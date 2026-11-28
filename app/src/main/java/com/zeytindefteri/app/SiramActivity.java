@@ -45,6 +45,7 @@ public final class SiramActivity extends Activity {
             return;
         }
         new SiraDefteri(new SiraDepo(this)).ekle(token);
+        SiraFcmKayit.kaydet(this, token);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(BG);
         govde = new LinearLayout(this);

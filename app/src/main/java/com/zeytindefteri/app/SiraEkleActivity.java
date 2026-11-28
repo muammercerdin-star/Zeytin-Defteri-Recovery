@@ -96,6 +96,7 @@ public final class SiraEkleActivity extends Activity {
                     return;
                 }
                 new SiraDefteri(new SiraDepo(this)).ekle(token);
+                SiraFcmKayit.kaydet(this, token);
                 startActivity(new Intent(this, SiramActivity.class).putExtra(SiramActivity.EXTRA_TOKEN, token));
                 finish();
             });

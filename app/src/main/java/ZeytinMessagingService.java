@@ -17,13 +17,18 @@ import java.util.Map;
 public final class ZeytinMessagingService extends FirebaseMessagingService {
     public static final String CHANNEL="meydan_replies";
     static volatile String visiblePost="";
-    @Override public void onNewToken(String token) { PushRegistration.saveToken(token); }
+    @Override public void onNewToken(String token) {
+        PushRegistration.saveToken(token);
+        // FCM anahtarı yenilendi: takip edilen sıraları yeni anahtarla sıra sunucusuna yeniden kaydet (anlık bildirim).
+        SiraFcmKayit.yenile(this, token);
+    }
     public static void ensureChannel(Context c) {
         if(Build.VERSION.SDK_INT>=26) ((NotificationManager)c.getSystemService(NOTIFICATION_SERVICE))
                 .createNotificationChannel(new NotificationChannel(CHANNEL,"Meydan Bildirimleri",NotificationManager.IMPORTANCE_DEFAULT));
     }
     @Override public void onMessageReceived(RemoteMessage message) {
         Map<String,String> d=message.getData();
+        if("sira".equals(d.get("type"))) { siraBildirimi(d); return; }
         String post=d.get("post_id"),comment=d.get("comment_id"),uid=d.get("recipient_uid"),session=d.get("session_id");
         if(!"meydan_reply".equals(d.get("type")) || !validId(post)||!validId(comment)||!PushRegistration.accepts(this,uid,session))return;
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED)return;
@@ -51,5 +56,49 @@ public final class ZeytinMessagingService extends FirebaseMessagingService {
             try { manager.notify(event,0,builder.build()); } catch(SecurityException ignored) { }
         }
     }
+    /**
+     * ANLIK sıra bildirimi (İP9-B / Yol B): fabrikacı "Başlat" der demez sunucu bu data-mesajını itti. Bildirimi
+     * uygulama kurar (metin istemcide; sunucu kişisel veri okumaz). Meydan'ın UID/oturum geçidi uygulanmaz:
+     * sıra anonimdir, kayıt yalnız cihazın sıra token'ına bağlıdır. Tekrar gelen itme için id ile tekilleştirilir.
+     */
+    private void siraBildirimi(Map<String,String> d) {
+        String token=d.get("sira_token");
+        String baslik=d.get("baslik");
+        String metin=d.get("metin");
+        String id=d.get("id");
+        if(!SiraBulut.gecerliToken(token) || baslik==null||baslik.isEmpty() || metin==null||metin.isEmpty()) {
+            return;
+        }
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        NotificationManager manager=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+        if(manager==null||!manager.areNotificationsEnabled()) {
+            return;
+        }
+        String event="sira:"+(id!=null&&!id.isEmpty()&&id.length()<=120?id:token);
+        synchronized(ZeytinMessagingService.class) {
+            SharedPreferences seen=getSharedPreferences("push_seen",MODE_PRIVATE);
+            if(seen.contains(event)) {
+                return;
+            }
+            SharedPreferences.Editor edit=seen.edit();
+            long cutoff=System.currentTimeMillis()-7L*86400000;
+            for(Map.Entry<String,?> e:seen.getAll().entrySet()) {
+                if(e.getValue() instanceof Long&&(Long)e.getValue()<cutoff) {
+                    edit.remove(e.getKey());
+                }
+            }
+            edit.putLong(event,System.currentTimeMillis()).commit();
+        }
+        if(baslik.length()>120) {
+            baslik=baslik.substring(0,120);
+        }
+        if(metin.length()>240) {
+            metin=metin.substring(0,240);
+        }
+        SiraBildirimci.goster(this, token, baslik, metin);
+    }
+
     static boolean validId(String id){return id!=null&&!id.isEmpty()&&id.length()<=1500&&!id.contains("/");}
 }

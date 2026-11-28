@@ -74,6 +74,39 @@ final class SiraBulut {
         }
     }
 
+    /**
+     * Cihazı bu sıraya kaydeder ki fabrikacı "Başlat/Bitti/İptal/Taşı" der demez sunucu ANLIK bildirim
+     * itebilsin (uygulama kapalıyken de). YALNIZ sıra token'ı + cihazın FCM kayıt anahtarı gider; ikisi de
+     * kişisel veri değildir (fcm bir cihaz tanımlayıcısıdır, ad/telefon değil). Sunucu çiftçiyi tanımaz.
+     * Dönen: kayıt başarılı mı (HTTP 201). Başarısızlık sessizdir; yerel yoklama (SiraYoklama) yedektir.
+     */
+    static boolean fcmKaydet(String token, String fcm) {
+        if (!gecerliToken(token) || fcm == null || fcm.isEmpty()) {
+            return false;
+        }
+        HttpURLConnection conn = null;
+        try {
+            JSONObject govde = new JSONObject();
+            govde.put("fcm", fcm);
+            conn = (HttpURLConnection) new URL(TABAN + "/api/sira/" + token + "/fcm").openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(CONNECT_MS);
+            conn.setReadTimeout(READ_MS);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setDoOutput(true);
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(govde.toString().getBytes("UTF-8"));
+            }
+            return conn.getResponseCode() == 201;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
     /** token'ın sıra durumu; null = ulaşılamadı ya da sıra yok / süresi dolmuş (HTTP 200 dışı). */
     static SiraDurumu durum(String token) {
         if (!gecerliToken(token)) {

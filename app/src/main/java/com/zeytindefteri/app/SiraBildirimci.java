@@ -42,6 +42,15 @@ final class SiraBildirimci implements SiraYoklama.Haberci {
 
     @Override
     public void haber(String token, SiraBildirim.Karar karar) {
+        goster(app, token, karar.baslik, karar.metin);
+    }
+
+    /**
+     * Sıram bildirimini gösterir. İki kaynaktan çağrılır: yerel yoklama (SiraYoklama, yedek) ve ANLIK sunucu
+     * itmesi (FCM, ZeytinMessagingService). İkisi de aynı görünümü ve aynı derin-linki (SiramActivity) kullanır.
+     */
+    static void goster(Context c, String token, String baslik, String metin) {
+        Context app = c.getApplicationContext();
         if (Build.VERSION.SDK_INT >= 33
                 && app.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
             return;
@@ -61,9 +70,9 @@ final class SiraBildirimci implements SiraYoklama.Haberci {
                 ? new Notification.Builder(app, CHANNEL)
                 : new Notification.Builder(app);
         b.setSmallIcon(R.drawable.ic_bell_line);
-        b.setContentTitle(karar.baslik);
-        b.setContentText(karar.metin);
-        b.setStyle(new Notification.BigTextStyle().bigText(karar.metin));
+        b.setContentTitle(baslik);
+        b.setContentText(metin);
+        b.setStyle(new Notification.BigTextStyle().bigText(metin));
         b.setContentIntent(pending);
         b.setAutoCancel(true);
         b.setCategory(Notification.CATEGORY_REMINDER);
