@@ -9,7 +9,8 @@ let zamanlayici = null;
 let bitti = false;
 
 function token() {
-  const yol = window.location.pathname.replace(/^\/+|\/+$/g, "");
+  // Hem /s/<token> (uygulama bağlantısı için önekli) hem eski /<token> desteklenir.
+  const yol = window.location.pathname.replace(/^\/+|\/+$/g, "").replace(/^s\//, "");
   return /^[A-Za-z0-9_-]{22}$/.test(yol) ? yol : null;
 }
 

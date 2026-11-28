@@ -260,7 +260,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(html.includes('id="qr-panel"') && html.includes('id="qr-yer"') && html.includes('id="qr-kapat"'), "ofis sayfasında QR paneli");
   check(/qrGoster\(bilgi\)/.test(of), "müşteri eklenince QR kendiliğinden açılır");
   check(of.includes('dugme("QR"'), "sıradaki satırda QR düğmesi");
-  check(/window\.location\.origin \+ "\/" \+ bilgi\.token/.test(of), "QR çiftçi linkini taşır (ad ya da telefon taşımaz)");
+  check(/window\.location\.origin \+ "\/s\/" \+ bilgi\.token/.test(of), "QR çiftçi linkini taşır (/s/ önekli; ad ya da telefon taşımaz)");
   check(/export function qrTuvali/.test(readFileSync(join(js, "fis.js"), "utf8")), "QR çizimi fiş ile ortak");
 }
 
@@ -322,7 +322,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 {
   const T = Date.parse("2026-11-22T08:00:00Z");
   esit(F.fisZamani(T), "22.11.2026 11:00", "fiş tarihi Türkiye saatiyle");
-  const link = "https://sira.zeytindefteri.tr/" + "A".repeat(22);
+  const link = "https://sira.zeytindefteri.tr/s/" + "A".repeat(22);
   const b = { fabrika: "[FABRİKA ADI]", kisaAd: "ornekyaghane", siraNo: 7, kod: "4827", kasa: 6, kg: 390.5, zaman: T, ad: "", link, site: "sira.zeytindefteri.tr" };
   const satirlar = F.fisSatirlari(b);
   const metin = satirlar.map((x) => x.metin).join("\n");

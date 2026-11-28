@@ -107,7 +107,7 @@ function fisBas(bilgi) {
     kg: bilgi.kg,
     zaman: bilgi.zaman,
     ad: bilgi.ad,
-    link: window.location.origin + "/" + bilgi.token,
+    link: window.location.origin + "/s/" + bilgi.token,
     site: window.location.host,
   });
 }
@@ -116,7 +116,7 @@ function fisBas(bilgi) {
 function qrGoster(bilgi) {
   const yer = $("qr-yer");
   yer.textContent = "";
-  yer.append(qrTuvali(window.location.origin + "/" + bilgi.token));
+  yer.append(qrTuvali(window.location.origin + "/s/" + bilgi.token));
   $("qr-kod").textContent = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
   durum.qrBilgi = bilgi;
   $("qr-panel").classList.remove("gizli");

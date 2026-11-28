@@ -30,7 +30,7 @@ form.addEventListener("submit", async (olay) => {
   }
   const body = await r.json().catch(() => null);
   if (r.ok && body && body.token) {
-    window.location.href = "/" + body.token;
+    window.location.href = "/s/" + body.token;
     return;
   }
   mesaj.textContent = (body && body.mesaj) || "Sıra bulunamadı.";
