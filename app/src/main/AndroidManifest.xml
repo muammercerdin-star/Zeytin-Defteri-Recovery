@@ -344,7 +344,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="sira.zeytindefteri.tr" />
+                <!-- Yalnız çiftçi sıra sayfaları (/s/<token>) uygulamayı açar; ofis girişi, /bul ve tanıtım tarayıcıda kalır. -->
+                <data android:scheme="https" android:host="sira.zeytindefteri.tr" android:pathPrefix="/s/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
