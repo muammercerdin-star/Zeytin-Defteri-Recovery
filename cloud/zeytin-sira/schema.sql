@@ -77,6 +77,20 @@ CREATE TABLE IF NOT EXISTS bildirim_abone (
   PRIMARY KEY (token, endpoint)
 );
 
+-- Çiftçi anlık bildirimi (İP9-B / Yol B): fabrikacı "Başlat" der demez uygulamaya (kapalıyken de) anında iter.
+-- KİŞİSEL VERİ YOK: yalnız sıra token'ına bağlanır; "fcm" cihazın Firebase kayıt anahtarıdır (bir cihaz
+-- tanımlayıcısı), isim/telefon değildir. İtilen mesaj kişisel veri taşımaz (yalnız kod + eşik). endpoint/anahtar
+-- yerine tek bir fcm dizgesi tutulur. bildirim_abone ile aynı ömür: 24 saat sonra silinir.
+CREATE TABLE IF NOT EXISTS fcm_abone (
+  yaghane_id INTEGER NOT NULL,
+  token TEXT NOT NULL,
+  fcm TEXT NOT NULL,
+  -- Gönderilen eşiklerin biti: 1 = yaklaştı (2 kala), 2 = sıra sende. Her eşik bir kez gider.
+  esik_durumu INTEGER NOT NULL DEFAULT 0,
+  olusturma INTEGER NOT NULL,
+  PRIMARY KEY (token, fcm)
+);
+
 -- Tahmin isabeti (isimsiz): çiftçiye söylenen başlama ile gerçek başlama farkı, gün bazında toplanır.
 -- Pilotta "tahmin tuttu mu?" sorusunu sayıyla yanıtlar. Kişisel veri yok.
 CREATE TABLE IF NOT EXISTS isabet (

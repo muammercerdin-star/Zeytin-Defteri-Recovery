@@ -268,7 +268,7 @@ const m = [];
   esit(r.status, 200, "çiftçi durumu");
   esit(
     Object.keys(r.body).sort(),
-    ["biter", "bildirim", "durum", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg"].sort(),
+    ["biter", "bildirim", "anlik", "durum", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg"].sort(),
     "çiftçi cevabındaki alanlar"
   );
   esit(r.body.onunde, 3, "önünde 3 kişi");
@@ -665,6 +665,133 @@ const m = [];
   }
 }
 
+// ---------------------------------------------------------------- çiftçi anlık bildirimi (İP9-B / FCM)
+{
+  const api = await import(join(dir, "src/api.mjs"));
+  const fcmMod = await import(join(dir, "src/fcm.mjs"));
+  const G = await import(join(dir, "src/guvenlik.mjs"));
+
+  // Test için RSA servis hesabı anahtarı üretilir (gerçek Google anahtarı gibi imzalanır, doğrulanır).
+  const rsa = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"]
+  );
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", rsa.privateKey));
+  let pkcs8b64 = "";
+  for (let i = 0; i < pkcs8.length; i++) {
+    pkcs8b64 += String.fromCharCode(pkcs8[i]);
+  }
+  pkcs8b64 = btoa(pkcs8b64);
+  const pem = "-----BEGIN PRIVATE KEY-----\n" + pkcs8b64.replace(/(.{64})/g, "$1\n") + "\n-----END PRIVATE KEY-----\n";
+  const hesap = { client_email: "svc@proj.iam.gserviceaccount.com", private_key: pem, project_id: "zeytin-proj" };
+  const fenv = { DB: db, GIZLI_TUZ: TUZ, SITE_ORIGIN: SITE, FCM_SERVIS_HESABI: JSON.stringify(hesap) };
+
+  // Servis hesabı JWT'si (RS256) doğru kurulur ve açık anahtarla doğrulanır.
+  const jwt = await fcmMod.servisJwt(hesap, T);
+  const [jh, jp, js] = jwt.split(".");
+  const jpay = JSON.parse(new TextDecoder().decode(G.unb64u(jp)));
+  esit(jpay.iss, hesap.client_email, "FCM JWT iss = client_email");
+  esit(jpay.aud, "https://oauth2.googleapis.com/token", "FCM JWT aud = OAuth2 token ucu");
+  check(/firebase\.messaging/.test(jpay.scope), "FCM JWT kapsamı firebase.messaging");
+  const jvok = await crypto.subtle.verify({ name: "RSASSA-PKCS1-v1_5" }, rsa.publicKey, G.unb64u(js), new TextEncoder().encode(jh + "." + jp));
+  check(jvok, "FCM servis hesabı JWT imzası açık anahtarla doğrulanır");
+  check(fcmMod.fcmAcikMi(fenv) && !fcmMod.fcmAcikMi(env), "FCM yalnız servis hesabı varken açık");
+
+  // Senaryo: 9002 fabrikasında dört sıra; cihaz C (önünde 2), cihaz E (önünde 4).
+  const gunF = yaghaneGunu(T, "05:00");
+  await db.prepare("INSERT INTO yaghane (id, ad, kisa_ad, kapasite_kg_saat, gun_baslangic, olusturma) VALUES (9002, 'FCM Test', 'fcmtest', 1200, '05:00', ?)").bind(T).run();
+  const tFa = yeniToken(), tFb = yeniToken(), tFc = yeniToken(), tFe = yeniToken();
+  async function siraF(id, no, konum, kod, token, durum) {
+    await db.prepare("INSERT INTO sira (id, yaghane_id, gun, sira_no, konum, kod, token, kasa, kg, durum, gelis) VALUES (?, 9002, ?, ?, ?, ?, ?, 10, 500, ?, ?)").bind(id, gunF, no, konum, kod, token, durum, T).run();
+  }
+  await siraF(9201, 1, 1, "1111", tFa, "sirada");
+  await siraF(9202, 2, 2, "2222", tFb, "sirada");
+  await siraF(9203, 3, 3, "3333", tFc, "sirada");
+  await siraF(9205, 5, 5, "5555", tFe, "sirada");
+  const fcmC = "fcmtokC" + "A".repeat(140);
+  const fcmE = "fcmtokE" + "B".repeat(140);
+  await db.prepare("INSERT INTO fcm_abone (yaghane_id, token, fcm, esik_durumu, olusturma) VALUES (9002, ?, ?, 0, ?)").bind(tFc, fcmC, T).run();
+
+  // fetch taklidi: OAuth2 token + FCM v1 gönderimi yakalanır, gerçek ağa çıkılmaz.
+  const fcmCagrilar = [];
+  let oauthSayisi = 0;
+  let olenFcm = null;
+  const asilFetch2 = globalThis.fetch;
+  globalThis.fetch = async (url, opt) => {
+    if (url === "https://oauth2.googleapis.com/token") {
+      oauthSayisi++;
+      return new Response(JSON.stringify({ access_token: "tok-123", expires_in: 3600 }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (typeof url === "string" && url.includes("fcm.googleapis.com")) {
+      const g = JSON.parse(opt.body);
+      fcmCagrilar.push({ mesaj: g.message, auth: opt.headers.Authorization, url });
+      if (g.message.token === olenFcm) {
+        return new Response(JSON.stringify({ error: { status: "UNREGISTERED" } }), { status: 404 });
+      }
+      return new Response(JSON.stringify({ name: "projects/zeytin-proj/messages/1" }), { status: 200 });
+    }
+    return new Response(null, { status: 200 });
+  };
+  const esikF = async (fcm) => (await db.prepare("SELECT esik_durumu FROM fcm_abone WHERE token = ? AND fcm = ?").bind(tFc, fcm).first())?.esik_durumu;
+
+  try {
+    // C önünde 2 → anlık "yaklaştı" (bit 1), bir kez.
+    await api.fcmTetikle(fenv, 9002, T);
+    esit(fcmCagrilar.length, 1, "FCM: yaklaştı eşiğinde bir anlık haber gider");
+    esit(fcmCagrilar[0].mesaj.token, fcmC, "FCM: haber doğru cihaza gider");
+    esit(fcmCagrilar[0].mesaj.data.type, "sira", "FCM: data.type = sira");
+    esit(fcmCagrilar[0].mesaj.data.sira_token, tFc, "FCM: data.sira_token sıra token'ı");
+    esit(fcmCagrilar[0].mesaj.data.baslik, "Sıran yaklaştı", "FCM: yaklaştı başlığı");
+    check(/\/s\//.test(fcmCagrilar[0].mesaj.data.url), "FCM: link uygulama derin-linki (/s/)");
+    esit(fcmCagrilar[0].mesaj.android.priority, "high", "FCM: yüksek öncelik (anlık)");
+    esit(fcmCagrilar[0].auth, "Bearer tok-123", "FCM: OAuth2 erişim token'ı ile yetki");
+    esit(await esikF(fcmC), 1, "FCM: yaklaştı biti işaretlenir");
+    esit(oauthSayisi, 1, "FCM: OAuth2 bir kez yapılır");
+    await api.fcmTetikle(fenv, 9002, T);
+    esit(fcmCagrilar.length, 1, "FCM: aynı eşik ikinci kez gönderilmez");
+    esit(oauthSayisi, 1, "FCM: erişim token'ı önbelleklenir (yeniden OAuth yok)");
+
+    // Önündekiler biter → C önünde 0 → "sıra sende" (bit 2).
+    await db.prepare("UPDATE sira SET durum = 'bitti' WHERE id IN (9201, 9202)").run();
+    await api.fcmTetikle(fenv, 9002, T);
+    esit(fcmCagrilar.length, 2, "FCM: sıra sende için ikinci haber gider");
+    esit(fcmCagrilar[1].mesaj.data.baslik, "Sıra sende", "FCM: sıra sende başlığı");
+    esit(await esikF(fcmC), 3, "FCM: yaklaştı + sıra sende bitleri");
+
+    // Ölü cihaz (UNREGISTERED) → silinir. E (tFe) önünde 1 → yaklaştı denenir, 404 döner.
+    await db.prepare("INSERT INTO fcm_abone (yaghane_id, token, fcm, esik_durumu, olusturma) VALUES (9002, ?, ?, 0, ?)").bind(tFe, fcmE, T).run();
+    olenFcm = fcmE;
+    await api.fcmTetikle(fenv, 9002, T);
+    const kalanE = await db.prepare("SELECT COUNT(*) AS n FROM fcm_abone WHERE fcm = ?").bind(fcmE).first();
+    esit(kalanE.n, 0, "FCM: UNREGISTERED dönen cihaz silinir");
+
+    // Kayıt ucu: FCM kapalıyken 503.
+    const kapali = await handle(new Request(SITE + "/api/sira/" + tFe + "/fcm", { method: "POST", headers: { "Content-Type": "application/json", Origin: SITE, "CF-Connecting-IP": "203.0.113.21" }, body: JSON.stringify({ fcm: fcmC }) }), env, null, T);
+    esit(kapali.status, 503, "FCM kapalıyken kayıt 503 KAPALI");
+
+    // Kayıt ucu (FCM açık): geçerli → 201, satır yalnız token'a bağlı.
+    const r201 = await handle(new Request(SITE + "/api/sira/" + tFe + "/fcm", { method: "POST", headers: { "Content-Type": "application/json", Origin: SITE, "CF-Connecting-IP": "203.0.113.22" }, body: JSON.stringify({ fcm: "yenicihaz" + "C".repeat(140) }) }), fenv, null, T);
+    esit(r201.status, 201, "geçerli FCM kaydı 201");
+    const satF = await db.prepare("SELECT token, yaghane_id FROM fcm_abone WHERE token = ? ORDER BY olusturma DESC").bind(tFe).first();
+    esit(satF.token, tFe, "FCM kaydı yalnız token'a bağlı");
+
+    // Geçersiz FCM (çok kısa) → 400.
+    const r400 = await handle(new Request(SITE + "/api/sira/" + tFe + "/fcm", { method: "POST", headers: { "Content-Type": "application/json", Origin: SITE, "CF-Connecting-IP": "203.0.113.23" }, body: JSON.stringify({ fcm: "kisa" }) }), fenv, null, T);
+    esit(r400.status, 400, "geçersiz FCM kaydı 400");
+
+    // Bitmiş sıraya kayıt → 409.
+    const r409 = await handle(new Request(SITE + "/api/sira/" + tFa + "/fcm", { method: "POST", headers: { "Content-Type": "application/json", Origin: SITE, "CF-Connecting-IP": "203.0.113.24" }, body: JSON.stringify({ fcm: "bitmis" + "D".repeat(140) }) }), fenv, null, T);
+    esit(r409.status, 409, "bitmiş sıraya FCM kaydı 409");
+
+    // fcm_abone tablosunda kişisel sütun yok.
+    const fk = (await db.prepare("PRAGMA table_info(fcm_abone)").all()).results.map((c) => c.name);
+    check(!fk.some((c) => /ad|isim|telefon|kg|kasa|endpoint/.test(c)), "fcm_abone'de kişisel alan yok");
+  } finally {
+    globalThis.fetch = asilFetch2;
+  }
+}
+
 // genel
 {
   esit((await istek("GET", "/api/yok")).status, 404, "bilinmeyen uç");
@@ -673,7 +800,7 @@ const m = [];
   const bozuk = await handle(new Request(SITE + "/api/yaghane/gun", { headers: { Cookie: "zs_oturum=" + "x".repeat(43) } }), { DB: { prepare() { throw new Error("gizli ayrıntı Ayşe"); } } , GIZLI_TUZ: TUZ }, null, T);
   const metin = await bozuk.text();
   check(bozuk.status === 500 && !metin.includes("Ayşe") && !metin.includes("gizli"), "iç hata ayrıntısı cevaba sızmaz");
-  const kaynak = ["worker.js", "src/api.mjs", "src/guvenlik.mjs", "src/temizlik.mjs", "src/tahmin.mjs", "src/bildirim.mjs"].map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
+  const kaynak = ["worker.js", "src/api.mjs", "src/guvenlik.mjs", "src/temizlik.mjs", "src/tahmin.mjs", "src/bildirim.mjs", "src/fcm.mjs"].map((f) => readFileSync(join(dir, f), "utf8")).join("\n");
   check(!/console\.(log|error|warn|info)/.test(kaynak), "sunucu koduna log yazılmaz");
   check(!/telefon/i.test(readFileSync(join(dir, "schema.sql"), "utf8").replace(/--.*$/gm, "")), "şemada telefon sütunu yok");
 

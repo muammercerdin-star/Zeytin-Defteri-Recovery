@@ -35,4 +35,10 @@ export async function temizle(db, simdi) {
     .bind(simdi - BILDIRIM_OMRU_MS)
     .run()
     .catch(() => {});
+  // FCM aboneleri (İP9-B) de aynı ömürle, aynı sebeple ayrı silinir.
+  await db
+    .prepare("DELETE FROM fcm_abone WHERE olusturma <= ?")
+    .bind(simdi - BILDIRIM_OMRU_MS)
+    .run()
+    .catch(() => {});
 }

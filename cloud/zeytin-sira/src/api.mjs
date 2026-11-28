@@ -27,6 +27,7 @@ import {
   yeniToken,
 } from "./guvenlik.mjs";
 import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
+import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
@@ -767,6 +768,8 @@ async function ciftciDurumu(env, token, simdi) {
   }
   // Çiftçi sayfası bildirim düğmesini bununla kurar: açık VAPID anahtarı sır değildir. Kapalıysa düğme gösterilmez.
   body.bildirim = bildirimAcikMi(env) ? { acik: true, anahtar: env.VAPID_ACIK_ANAHTAR } : { acik: false };
+  // Uygulama anlık bildirimi (FCM) bununla açar: açıksa sıra eklenince cihaz kaydını yollar. Sır değil.
+  body.anlik = fcmAcikMi(env);
   return json(body);
 }
 
@@ -883,9 +886,82 @@ async function bildirimVazgec(request, env, simdi, token) {
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }
 
+// FCM kayıt anahtarı: cihaz tanımlayıcısı (uzun, nokta/iki nokta/alt çizgi/tire içerebilir). Kişisel veri değil.
+function fcmTokenBicimi(v) {
+  return typeof v === "string" && /^[A-Za-z0-9:_.-]{64,4096}$/.test(v);
+}
+
+/** "Sıram gelince anında haber ver": çiftçinin cihazını bu sıraya (yalnız token'a) bağlar. İsim/telefon istenmez. */
+async function fcmAbone(request, env, simdi, token) {
+  if (!fcmAcikMi(env)) {
+    throw new Hata(503, "KAPALI", "Anlık bildirim şu an kapalı.");
+  }
+  const anahtar = "n:" + (await ipOzeti(request, gizliTuz(env), simdi));
+  const d = await denemeSayisi(env.DB, anahtar, simdi, BILDIRIM_PENCERE_MS);
+  if (d.n >= BILDIRIM_SINIRI) {
+    const bekle = Math.max(1, Math.ceil((d.ilk + BILDIRIM_PENCERE_MS - simdi) / 1000));
+    throw new Hata(429, "COK_DENEME", "Çok fazla istek. Biraz bekle.", { bekle_sn: bekle });
+  }
+  await denemeYaz(env.DB, anahtar, simdi);
+  const veri = await govdeOku(request);
+  const fcm = String(veri.fcm || "");
+  if (!fcmTokenBicimi(fcm)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Bildirim bilgisi geçersiz.");
+  }
+  const s = await tokenSatiri(env.DB, token, simdi);
+  if (!s) {
+    throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
+  }
+  if (s.durum === "bitti" || s.durum === "iptal") {
+    throw new Hata(409, "BITTI", "Bu sıra tamamlanmış; bildirim gerekmez.");
+  }
+  // Aynı cihaz aynı sıraya yeniden abone olursa esik_durumu korunur: gönderilmiş haber tekrar gitmez.
+  await env.DB.prepare(
+    "INSERT INTO fcm_abone (yaghane_id, token, fcm, esik_durumu, olusturma) VALUES (?, ?, ?, 0, ?) " +
+      "ON CONFLICT(token, fcm) DO UPDATE SET olusturma = excluded.olusturma"
+  )
+    .bind(s.yaghane_id, token, fcm, simdi)
+    .run();
+  return json({ ok: true }, 201);
+}
+
+/** "Vazgeç": bu cihazın (fcm verilirse) ya da bu sıraya bağlı tüm FCM aboneliklerinin silinmesi. */
+async function fcmVazgec(request, env, simdi, token) {
+  if (!tokenBicimi(token)) {
+    throw new Hata(404, "YOK", "Bulunamadı.");
+  }
+  const veri = await govdeOku(request).catch(() => ({}));
+  const fcm = String(veri.fcm || "");
+  if (fcm && fcm.length <= 4096) {
+    await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ? AND fcm = ?").bind(token, fcm).run().catch(() => {});
+  } else {
+    await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ?").bind(token).run().catch(() => {});
+  }
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
 function ciftciLinki(env, token) {
   const taban = env.SITE_ORIGIN || "https://sira.zeytindefteri.tr";
   return taban + "/" + token;
+}
+
+// Uygulamanın App Link'i /s/<token>'ı açar (AndroidManifest pathPrefix="/s/"). Anlık bildirim bu linki taşır.
+function ciftciAppLinki(env, token) {
+  const taban = env.SITE_ORIGIN || "https://sira.zeytindefteri.tr";
+  return taban + "/s/" + token;
+}
+
+/** Bir satırın hedef bildirimi: {bit, baslik, metin} ya da null. Web push ile FCM aynı metni kullanır. */
+function siraHedefMesaji(s, satirlar) {
+  const hedef = hedefEsik(s, satirlar);
+  if (hedef === 0) {
+    return null;
+  }
+  if (hedef === 2) {
+    return { bit: 2, baslik: "Sıra sende", metin: "Sıra sana geldi. (kod " + s.kod + ")" };
+  }
+  const onunde = onundekiler(satirlar, s);
+  return { bit: 1, baslik: "Sıran yaklaştı", metin: "Önünde " + onunde + " kişi kaldı, yola çıkabilirsin. (kod " + s.kod + ")" };
 }
 
 /** Bir satırın hedef eşiği: 2 = sıra sende (başladı ya da önünde 0), 1 = yaklaştı (önünde 1-2), 0 = yok. */
@@ -946,27 +1022,88 @@ export async function bildirimTetikle(env, yaghaneId, simdi) {
     if (!s) {
       continue;
     }
-    const hedef = hedefEsik(s, satirlar);
-    if (hedef === 0) {
+    const m = siraHedefMesaji(s, satirlar);
+    if (!m) {
       continue;
     }
-    const bit = hedef === 2 ? 2 : 1;
-    if ((a.esik_durumu & bit) !== 0) {
+    if ((a.esik_durumu & m.bit) !== 0) {
       continue;
     }
-    const onunde = s.durum === "sirada" ? onundekiler(satirlar, s) : 0;
-    const mesaj =
-      hedef === 2
-        ? mesajGovdesi("Sıra sende", "Sıra sana geldi. (kod " + s.kod + ")", ciftciLinki(env, s.token))
-        : mesajGovdesi("Sıran yaklaştı", "Önünde " + onunde + " kişi kaldı, yola çıkabilirsin. (kod " + s.kod + ")", ciftciLinki(env, s.token));
-    isler.push(aboneyeGonder(env, a, mesaj, bit, simdi));
+    const mesaj = mesajGovdesi(m.baslik, m.metin, ciftciLinki(env, s.token));
+    isler.push(aboneyeGonder(env, a, mesaj, m.bit, simdi));
   }
   await Promise.allSettled(isler);
 }
 
-/** Sıra işlemini bloklamadan tetikle: waitUntil ile cevaptan sonra çalışır, hatası yutulur. */
+/** Tek FCM cihazına gönderim + sonuç kaydı. Hata yutulur: bir çiftçiye ulaşılamaması ötekileri etkilemez. */
+async function fcmAboneyeGonder(env, a, s, m, simdi) {
+  try {
+    const veri = {
+      type: "sira",
+      sira_token: s.token,
+      baslik: m.baslik,
+      metin: m.metin,
+      url: ciftciAppLinki(env, s.token),
+      id: s.token + "-" + m.bit,
+    };
+    const r = await fcmGonder(env, a.fcm, veri, simdi);
+    if (r.sil) {
+      await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ? AND fcm = ?").bind(a.token, a.fcm).run().catch(() => {});
+      return;
+    }
+    // Yalnız başarılı gönderimde eşik işaretlenir: OAuth/FCM erişilemezse sonraki durum değişiminde yeniden denenir.
+    if (r.durum >= 200 && r.durum < 300) {
+      await env.DB.prepare("UPDATE fcm_abone SET esik_durumu = esik_durumu | ? WHERE token = ? AND fcm = ?").bind(m.bit, a.token, a.fcm).run().catch(() => {});
+    }
+  } catch {
+    // Gönderim hatası sıra işlemini etkilemez.
+  }
+}
+
+/** Durum değişince eşiğe inen çiftçilere ANLIK (FCM) haber atar. Web push'tan bağımsız; aynı eşik mantığı. */
+export async function fcmTetikle(env, yaghaneId, simdi) {
+  if (!fcmAcikMi(env)) {
+    return;
+  }
+  const abonelerR = await env.DB.prepare("SELECT token, fcm, esik_durumu FROM fcm_abone WHERE yaghane_id = ?")
+    .bind(yaghaneId)
+    .all()
+    .catch(() => null);
+  const aboneler = abonelerR && abonelerR.results ? abonelerR.results : [];
+  if (!aboneler.length) {
+    return;
+  }
+  const satirlarR = await env.DB.prepare("SELECT id, token, kod, durum, konum FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF).bind(yaghaneId).all();
+  const satirlar = satirlarR.results || [];
+  const satirByToken = new Map();
+  for (const s of satirlar) {
+    satirByToken.set(s.token, s);
+  }
+  const isler = [];
+  for (const a of aboneler) {
+    const s = satirByToken.get(a.token);
+    if (!s) {
+      continue;
+    }
+    const m = siraHedefMesaji(s, satirlar);
+    if (!m) {
+      continue;
+    }
+    if ((a.esik_durumu & m.bit) !== 0) {
+      continue;
+    }
+    isler.push(fcmAboneyeGonder(env, a, s, m, simdi));
+  }
+  await Promise.allSettled(isler);
+}
+
+/** Sıra işlemini bloklamadan tetikle: waitUntil ile cevaptan sonra çalışır, hatası yutulur.
+ *  Web push (VAPID) ve anlık FCM birbirinden bağımsız; biri kapalıyken öteki çalışır. */
 function bildirimTetikleGuvenli(env, ctx, yaghaneId, simdi) {
-  const is = bildirimTetikle(env, yaghaneId, simdi).catch(() => {});
+  const is = Promise.allSettled([
+    bildirimTetikle(env, yaghaneId, simdi),
+    fcmTetikle(env, yaghaneId, simdi),
+  ]);
   if (ctx && typeof ctx.waitUntil === "function") {
     ctx.waitUntil(is);
   }
@@ -1028,6 +1165,13 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (bildirim && yontem === "DELETE") {
       return await bildirimVazgec(request, env, simdi, bildirim[1]);
+    }
+    const fcm = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})\/fcm$/.exec(yol);
+    if (fcm && yontem === "POST") {
+      return await fcmAbone(request, env, simdi, fcm[1]);
+    }
+    if (fcm && yontem === "DELETE") {
+      return await fcmVazgec(request, env, simdi, fcm[1]);
     }
     throw new Hata(404, "YOK", "Bulunamadı.");
   } catch (e) {
