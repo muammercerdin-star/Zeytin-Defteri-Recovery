@@ -1,9 +1,11 @@
 package com.zeytindefteri.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -171,8 +173,47 @@ public final class SiramActivity extends Activity {
         }
 
         if (d.aktif()) {
-            govde.addView(not("Sıran yaklaşınca telefonuna haber vereceğiz; beklemeden gidebilirsin."));
+            govde.addView(sesliTakipDugmesi());
+            govde.addView(not("Sıran yaklaşınca telefonuna haber vereceğiz; beklemeden gidebilirsin. "
+                    + "Canlı sesli takibi açarsan telefon kilitliyken de önemli anları sesle söyler."));
         }
+    }
+
+    private View sesliTakipDugmesi() {
+        boolean acik = SiraTakipServisi.calisiyorMu();
+        TextView d = metin(acik ? "⏹  Sesli takibi durdur" : "🔊  Canlı sesli takip", 16, acik ? TEXT : BG, true);
+        d.setGravity(Gravity.CENTER);
+        d.setPadding(dp(16), dp(14), dp(16), dp(14));
+        d.setBackground(round(acik ? CARD : GREEN, 14, acik ? BORDER : Color.TRANSPARENT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(20);
+        d.setLayoutParams(lp);
+        d.setOnClickListener(v -> {
+            if (SiraTakipServisi.calisiyorMu()) {
+                sesliTakipDurdur();
+            } else {
+                sesliTakipBaslat();
+            }
+            yenile();
+        });
+        return d;
+    }
+
+    private void sesliTakipBaslat() {
+        Intent i = new Intent(this, SiraTakipServisi.class);
+        i.setAction(SiraTakipServisi.EYLEM_BASLAT);
+        i.putExtra(SiraTakipServisi.EK_TOKEN, token);
+        if (Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(i);
+        } else {
+            startService(i);
+        }
+    }
+
+    private void sesliTakipDurdur() {
+        Intent i = new Intent(this, SiraTakipServisi.class);
+        i.setAction(SiraTakipServisi.EYLEM_DURDUR);
+        startService(i);
     }
 
     private View tahminKutu(String deger) {

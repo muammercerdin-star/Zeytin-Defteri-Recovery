@@ -1,0 +1,249 @@
+package com.zeytindefteri.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.IBinder;
+import android.speech.tts.TextToSpeech;
+import java.util.HashMap;
+import java.util.Locale;
+
+/**
+ * Canlı SESLİ takip: çiftçi "Canlı sesli takip" deyince çalışır. Telefon kilitliyken de, ön plan servisi
+ * olarak ayakta kalır; sunucudan kendi sırasını yoklar ve kilometre taşlarında (önünde 5·3·1, sıradaki
+ * sensin, sıra sende, işlem bitti) Türkçe sesle anons eder. Ne zaman ne söyleneceği saf SiraSesli'de karara
+ * bağlanır; bu servis yalnız onu çağırır, konuşur ve ekranda sabit bir bildirim tutar.
+ *
+ * Kişisel veri taşımaz: yalnız bu çiftçinin kendi token'ı ile kendi sırası çekilir. Ses kapatılabilir
+ * (bildirimdeki düğme); kapalıyken takip sürer ama konuşmaz. Bitti/iptal olunca servis kendini durdurur.
+ */
+public final class SiraTakipServisi extends Service {
+
+    static final String CHANNEL = "zeytin_sira_takip";
+    static final String EYLEM_BASLAT = "com.zeytindefteri.app.TAKIP_BASLAT";
+    static final String EYLEM_DURDUR = "com.zeytindefteri.app.TAKIP_DURDUR";
+    static final String EYLEM_SES = "com.zeytindefteri.app.TAKIP_SES";
+    static final String EK_TOKEN = "zd_takip_token";
+    static final int NID = 0x5E51;
+    private static final long ARALIK_MS = 20000L;
+
+    private static volatile boolean calisiyor = false;
+
+    private final SiraSesli.Hafiza hafiza = new SiraSesli.Hafiza();
+    private volatile boolean canli = false;
+    private volatile boolean sesli = true;
+    private volatile boolean ttsHazir = false;
+    private String token;
+    private String sonDurumMetni = "Sıra bekleniyor…";
+    private TextToSpeech tts;
+    private Thread dongu;
+
+    /** Servis şu an bir sırayı takip ediyor mu (ekranda düğme durumunu göstermek için). */
+    static boolean calisiyorMu() {
+        return calisiyor;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        tts = new TextToSpeech(getApplicationContext(), durum -> {
+            if (durum == TextToSpeech.SUCCESS) {
+                int sonuc = tts.setLanguage(new Locale("tr", "TR"));
+                ttsHazir = sonuc != TextToSpeech.LANG_MISSING_DATA && sonuc != TextToSpeech.LANG_NOT_SUPPORTED;
+            }
+        });
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String eylem = intent != null ? intent.getAction() : null;
+        if (EYLEM_DURDUR.equals(eylem)) {
+            durdur();
+            return START_NOT_STICKY;
+        }
+        if (EYLEM_SES.equals(eylem)) {
+            sesli = !sesli;
+            if (!sesli && tts != null) {
+                tts.stop();
+            }
+            bildirimGuncelle();
+            return START_STICKY;
+        }
+        String yeni = intent != null ? intent.getStringExtra(EK_TOKEN) : null;
+        if (yeni != null && SiraBulut.gecerliToken(yeni)) {
+            token = yeni;
+        }
+        if (token == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        olusturKanal(this);
+        startForeground(NID, bildirimKur());
+        calisiyor = true;
+        if (dongu == null) {
+            canli = true;
+            dongu = new Thread(this::donguCalis, "zd-sira-takip");
+            dongu.start();
+        }
+        return START_STICKY;
+    }
+
+    private void donguCalis() {
+        while (canli) {
+            final SiraDurumu d = SiraBulut.durum(token);
+            if (!canli) {
+                return;
+            }
+            SiraSesli.Anons anons = SiraSesli.karar(d, hafiza);
+            if (d != null) {
+                sonDurumMetni = ekranMetni(d);
+                bildirimGuncelle();
+            }
+            if (anons.konus && sesli) {
+                konus(anons.metin);
+            }
+            if (anons.dur) {
+                bekle(3500L);
+                durdur();
+                return;
+            }
+            bekle(ARALIK_MS);
+        }
+    }
+
+    private String ekranMetni(SiraDurumu d) {
+        int adim = d.adim();
+        if (adim == SiraDurumu.ADIM_ISLENIYOR) {
+            return "Sıra sende · zeytinin işleniyor";
+        }
+        if (adim == SiraDurumu.ADIM_BITTI) {
+            return "İşlem bitti · yağın hazır";
+        }
+        if (adim == SiraDurumu.ADIM_IPTAL) {
+            return "Sıra iptal edildi";
+        }
+        if (d.onunde == 0) {
+            return "Sıradaki sensin";
+        }
+        return "Önünde " + d.onunde + " kişi var";
+    }
+
+    private void konus(String metin) {
+        if (!ttsHazir || tts == null) {
+            return;
+        }
+        HashMap<String, String> par = new HashMap<>();
+        par.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "zd-sira-" + System.currentTimeMillis());
+        tts.speak(metin, TextToSpeech.QUEUE_ADD, par);
+    }
+
+    private void bekle(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            canli = false;
+        }
+    }
+
+    private void durdur() {
+        canli = false;
+        calisiyor = false;
+        if (Build.VERSION.SDK_INT >= 24) {
+            stopForeground(Service.STOP_FOREGROUND_REMOVE);
+        } else {
+            stopForeground(true);
+        }
+        stopSelf();
+    }
+
+    // ----------------------------------------------------------------- bildirim
+
+    static void olusturKanal(Context c) {
+        if (Build.VERSION.SDK_INT < 26) {
+            return;
+        }
+        NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) {
+            return;
+        }
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Canlı sesli takip", NotificationManager.IMPORTANCE_LOW);
+        ch.setDescription("Sıra takibi açıkken ekranda duran bildirim; sesle haber verir.");
+        ch.setSound(null, null);
+        nm.createNotificationChannel(ch);
+    }
+
+    private Notification bildirimKur() {
+        Intent ac = new Intent(this, SiramActivity.class);
+        ac.setData(Uri.parse("zeytin-sira://" + token));
+        ac.putExtra(SiramActivity.EXTRA_TOKEN, token);
+        ac.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent ac1 = PendingIntent.getActivity(this, 1, ac, pending());
+
+        Intent ses = new Intent(this, SiraTakipServisi.class);
+        ses.setAction(EYLEM_SES);
+        PendingIntent ses1 = PendingIntent.getService(this, 2, ses, pending());
+
+        Intent dur = new Intent(this, SiraTakipServisi.class);
+        dur.setAction(EYLEM_DURDUR);
+        PendingIntent dur1 = PendingIntent.getService(this, 3, dur, pending());
+
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CHANNEL)
+                : new Notification.Builder(this);
+        b.setSmallIcon(R.drawable.ic_bell_line);
+        b.setContentTitle("Canlı sesli takip açık");
+        b.setContentText(sonDurumMetni);
+        b.setStyle(new Notification.BigTextStyle().bigText(sonDurumMetni));
+        b.setContentIntent(ac1);
+        b.setOngoing(true);
+        b.setOnlyAlertOnce(true);
+        b.setVisibility(Notification.VISIBILITY_PUBLIC);
+        b.addAction(new Notification.Action.Builder(null, sesli ? "Sesi kapat" : "Sesi aç", ses1).build());
+        b.addAction(new Notification.Action.Builder(null, "Takibi durdur", dur1).build());
+        return b.build();
+    }
+
+    private void bildirimGuncelle() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) {
+            return;
+        }
+        try {
+            nm.notify(NID, bildirimKur());
+        } catch (SecurityException ignored) {
+            // İzin çalışma anında geri alınmış olabilir; takip sürer, ekran bildirimi güncellenemez.
+        }
+    }
+
+    private int pending() {
+        int bayrak = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) {
+            bayrak |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return bayrak;
+    }
+
+    @Override
+    public void onDestroy() {
+        canli = false;
+        calisiyor = false;
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+            tts = null;
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}

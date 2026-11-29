@@ -42,6 +42,7 @@
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <application
         android:name=".ZeytinApplication"
@@ -392,6 +393,7 @@
         <activity android:name=".ModeratorManagementActivity" android:exported="false" />
         <activity android:name=".ModerationActivity" android:exported="false" />
         <service android:name=".TezgahWebReadyService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name=".SiraTakipServisi" android:exported="false" android:foregroundServiceType="dataSync" />
     </application>
 
 
