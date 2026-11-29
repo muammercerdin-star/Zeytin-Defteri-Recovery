@@ -2373,6 +2373,21 @@ public class ProducerFeedActivity extends Activity {
         greetingBox.addView(greeting);
         top.addView(greetingBox,new LinearLayout.LayoutParams(0,-2,1));
 
+        // Sohbet artık sağ üstte (alt menüden çıktı). Tur bu ikonu NAV+MEYDAN etiketinden bulur.
+        ImageView chat=new ImageView(this);
+        chat.setImageResource(R.drawable.ic_chat_nav);
+        chat.setColorFilter(TEXT);
+        chat.setPadding(dp(11),dp(11),dp(11),dp(11));
+        chat.setBackground(round(CARD,22,BORDER));
+        chat.setContentDescription("Sohbet");
+        chat.setClickable(true);
+        chat.setFocusable(true);
+        chat.setTag(TanecikTour.NAV + "MEYDAN");
+        chat.setOnClickListener(v -> showSection("MEYDAN"));
+        LinearLayout.LayoutParams chatParams=new LinearLayout.LayoutParams(dp(44),dp(44));
+        chatParams.setMargins(dp(8),0,0,0);
+        top.addView(chat,chatParams);
+
         ImageView bell=new ImageView(this);
         bell.setImageResource(R.drawable.ic_bell_line);
         bell.setColorFilter(TEXT);
@@ -2399,9 +2414,10 @@ public class ProducerFeedActivity extends Activity {
         top.addView(bellFrame,bellParams);
 
         TextView avatar=circle(HomeDashboardModel.initials(userName),14,GreenTheme.color(R.color.zd_green_chip),TEXT);
-        avatar.setContentDescription("Profil");
+        avatar.setContentDescription("Profil ve ayarlar");
         avatar.setClickable(true);
         avatar.setFocusable(true);
+        avatar.setTag(TanecikTour.NAV + "PROFILE");
         avatar.setOnClickListener(v -> showSection("PROFILE"));
         LinearLayout.LayoutParams avatarParams=new LinearLayout.LayoutParams(dp(44),dp(44));
         avatarParams.setMargins(dp(8),0,0,0);
@@ -7137,7 +7153,6 @@ public class ProducerFeedActivity extends Activity {
         bottomNav.removeAllViews();
         bottomNav.addView(navItem(R.drawable.ic_home_nav, "Ana Sayfa", "HOME"), navWeight());
         bottomNav.addView(navItem(R.drawable.ic_garden_nav, "Bahçelerim", "GARDENS"), navWeight());
-        bottomNav.addView(navItem(R.drawable.ic_elek_nav, "Elek", "ELEK"), navWeight());
 
         LinearLayout assistantItem = new LinearLayout(this);
         assistantItem.setOrientation(LinearLayout.VERTICAL);
@@ -7148,7 +7163,7 @@ public class ProducerFeedActivity extends Activity {
         plus.setContentDescription("Zeytin Asistanını aç. İşlem eklemek için uzun bas.");
         plus.setElevation(dp(8));
         assistantItem.addView(plus, new LinearLayout.LayoutParams(dp(60), dp(60)));
-        TextView assistantLabel = text("ASİSTAN", 10, TEXT, true);
+        TextView assistantLabel = text("ASİSTAN", 12, TEXT, true);
         assistantNavLabel = assistantLabel;
         assistantLabel.setGravity(Gravity.CENTER);
         assistantLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -7178,9 +7193,9 @@ public class ProducerFeedActivity extends Activity {
             return true;
         });
 
+        // Elek, mikrofonun sağında (2 sol + mikrofon + 2 sağ dengesi). Sohbet ve Ayarlar artık sağ üstte.
+        bottomNav.addView(navItem(R.drawable.ic_elek_nav, "Elek", "ELEK"), navWeight());
         bottomNav.addView(navItem(R.drawable.ic_league_nav, "Zeytin Ligi", "REPORTS"), navWeight());
-        bottomNav.addView(navItem(R.drawable.ic_chat_nav, "Sohbet", "MEYDAN"), navWeight());
-        bottomNav.addView(navItem(R.drawable.ic_settings_nav, "Ayarlar", "PROFILE"), navWeight());
     }
 
     private LinearLayout navItem(int icon, String label, String section) {
@@ -7191,26 +7206,34 @@ public class ProducerFeedActivity extends Activity {
         item.setContentDescription(label);
         item.setTag(TanecikTour.NAV + section);   // Tanecik turu bu düğmeye basar
         item.setSelected(active);
-        item.setPadding(dp(1), dp(6), dp(1), dp(4));
+        item.setPadding(dp(1), dp(4), dp(1), dp(4));
+
+        // Aktif göstergesi: ikonun üstünde küçük yeşil nokta (kayan daire yerine sade). Pasifte görünmez.
+        View dot = new View(this);
+        dot.setBackground(round(active ? GREEN : Color.TRANSPARENT, 3, active ? GREEN : Color.TRANSPARENT));
+        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(6), dp(6));
+        dotParams.bottomMargin = dp(4);
+        item.addView(dot, dotParams);
 
         ImageView image = new ImageView(this);
         image.setImageResource(icon);
         image.setColorFilter(active ? GREEN : MUTED);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        item.addView(image, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        item.addView(image, new LinearLayout.LayoutParams(dp(26), dp(26)));
 
-        TextView title = text(label, 10, active ? GREEN : MUTED, active);
+        // 4 sekmeye indiğimiz için yer açıldı: yazıları büyüttük (çiftçi için okunaklı).
+        TextView title = text(label, 13, active ? GREEN : MUTED, active);
         title.setGravity(Gravity.CENTER);
         // Tek satır: dar ekranda "Bahçelerim" kelimenin ortasından bölünmesin; sığmazsa yazı biraz küçülür.
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (android.os.Build.VERSION.SDK_INT >= 26) {
-            title.setAutoSizeTextTypeUniformWithConfiguration(7, 10, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            title.setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         }
         title.setIncludeFontPadding(false);
         title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
-        labelParams.topMargin = dp(5);
+        labelParams.topMargin = dp(4);
         item.addView(title, labelParams);
         item.setOnClickListener(v -> {
             // Elek artık alt menülü bir sekme; kayıt formu sekmeden açılır.
