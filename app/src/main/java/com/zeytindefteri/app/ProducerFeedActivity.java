@@ -1820,26 +1820,43 @@ public class ProducerFeedActivity extends Activity {
     private View siramKart() {
         final SiraDefteri defteri = new SiraDefteri(new SiraDepo(this));
         final java.util.List<String> tokenlar = defteri.tokenlar();
+        if (tokenlar.isEmpty()) {
+            return null;
+        }
+        final String token = tokenlar.get(0);
+        final int AMBER = GreenTheme.color(R.color.zd_warning);
+
         final LinearLayout kart = new LinearLayout(this);
         kart.setOrientation(LinearLayout.VERTICAL);
         kart.setBackground(round(CARD, 18, BORDER));
         kart.setPadding(dp(16), dp(14), dp(16), dp(14));
-        kart.addView(text("SIRAM", 12, GREEN, true));
-        if (tokenlar.isEmpty()) {
-            TextView bos = text("Yağhaneye zeytin götürdüysen sıranı ekle; sıran yaklaşınca haber veririz.", 14, MUTED, false);
-            bos.setPadding(0, dp(6), 0, dp(10));
-            kart.addView(bos);
-            TextView ekle = text("+ Sıra ekle", 15, GREEN, true);
-            ekle.setOnClickListener(v -> startActivity(new Intent(this, SiraEkleActivity.class)));
-            kart.addView(ekle);
-            return kart;
-        }
-        final String token = tokenlar.get(0);
         kart.setOnClickListener(v -> startActivity(
                 new Intent(this, SiramActivity.class).putExtra(SiramActivity.EXTRA_TOKEN, token)));
-        final TextView satir = text("Sıran yükleniyor…", 16, MUTED, false);
-        satir.setPadding(0, dp(6), 0, 0);
-        kart.addView(satir);
+
+        LinearLayout ust = new LinearLayout(this);
+        ust.setOrientation(LinearLayout.HORIZONTAL);
+        ust.setGravity(Gravity.CENTER_VERTICAL);
+        ust.addView(text("SIRAM", 12, GREEN, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        ust.addView(text("Detay ›", 13, GREEN, true));
+        kart.addView(ust);
+
+        final TextView fabrika = text("Sıran yükleniyor…", 15, MUTED, true);
+        fabrika.setPadding(0, dp(8), 0, 0);
+        kart.addView(fabrika);
+
+        final LinearLayout alt = new LinearLayout(this);
+        alt.setOrientation(LinearLayout.HORIZONTAL);
+        alt.setGravity(Gravity.CENTER_VERTICAL);
+        alt.setPadding(0, dp(10), 0, 0);
+        final TextView noYazi = text("", 34, TEXT, true);
+        alt.addView(noYazi, new LinearLayout.LayoutParams(-2, -2));
+        final LinearLayout sag = new LinearLayout(this);
+        sag.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams sagP = new LinearLayout.LayoutParams(0, -2, 1f);
+        sagP.setMargins(dp(14), 0, 0, 0);
+        alt.addView(sag, sagP);
+        kart.addView(alt);
+
         new Thread(() -> {
             final SiraDurumu d = SiraBulut.durum(token);
             runOnUiThread(() -> {
@@ -1852,17 +1869,70 @@ public class ProducerFeedActivity extends Activity {
                     }
                     return;
                 }
-                satir.setText(d.fabrika + " · " + d.siraNo + ". sıra");
-                satir.setTextColor(TEXT);
-                String altMetin = d.onundeMetni();
-                if (!d.gosterilenTahmin().isEmpty()) {
-                    altMetin = (altMetin.isEmpty() ? "" : altMetin + " · ") + d.gosterilenTahmin();
+                fabrika.setText(d.fabrika);
+                fabrika.setTextColor(TEXT);
+                noYazi.setText(d.siraNo + ".");
+
+                boolean sende = d.adim() == SiraDurumu.ADIM_ISLENIYOR;
+                boolean siradaki = "sirada".equals(d.durum) && d.onunde == 0;
+                String rozet;
+                int rozetBg;
+                int rozetFg;
+                if (sende) {
+                    rozet = "Sıra sende";
+                    rozetBg = GREEN;
+                    rozetFg = Color.WHITE;
+                } else if (siradaki) {
+                    rozet = "Sıradaki sensin";
+                    rozetBg = AMBER;
+                    rozetFg = Color.WHITE;
+                } else if ("teslim".equals(d.durum)) {
+                    rozet = "Teslim alındı";
+                    rozetBg = GREEN_SOFT;
+                    rozetFg = GREEN;
+                } else {
+                    rozet = "Sırada";
+                    rozetBg = GREEN_SOFT;
+                    rozetFg = GREEN;
                 }
-                TextView alt = text(altMetin, 14, MUTED, false);
-                alt.setPadding(0, dp(3), 0, 0);
-                kart.addView(alt);
+                TextView pill = text(rozet, 13, rozetFg, true);
+                pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+                pill.setBackground(round(rozetBg, 999, rozetBg));
+                LinearLayout pillWrap = new LinearLayout(ProducerFeedActivity.this);
+                pillWrap.addView(pill, new LinearLayout.LayoutParams(-2, -2));
+                sag.addView(pillWrap);
+
+                String bilgi = d.onundeMetni();
+                if (!d.gosterilenTahmin().isEmpty()) {
+                    bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + d.gosterilenTahmin();
+                }
+                if (!bilgi.isEmpty()) {
+                    TextView b = text(bilgi, 13, MUTED, false);
+                    b.setPadding(0, dp(4), 0, 0);
+                    sag.addView(b);
+                }
+                if (sende || siradaki) {
+                    kart.setBackground(round(GREEN_SOFT, 18, GREEN));
+                    noYazi.setTextColor(GREEN);
+                }
             });
         }, "zd-siram-kart").start();
+        return kart;
+    }
+
+    /** Takip edilen sıra yokken gösterilen düşük öncelikli "+Sıra ekle" kartı (hero'dan sonra, alt sırada). */
+    private View siramEkleKart() {
+        final LinearLayout kart = new LinearLayout(this);
+        kart.setOrientation(LinearLayout.VERTICAL);
+        kart.setBackground(round(CARD, 18, BORDER));
+        kart.setPadding(dp(16), dp(14), dp(16), dp(14));
+        kart.addView(text("SIRAM", 12, GREEN, true));
+        TextView bos = text("Yağhaneye zeytin götürdüysen sıranı ekle; sıran yaklaşınca telefonuna haber veririz.", 14, MUTED, false);
+        bos.setPadding(0, dp(6), 0, dp(10));
+        kart.addView(bos);
+        TextView ekle = text("+ Sıra ekle", 15, GREEN, true);
+        ekle.setOnClickListener(v -> startActivity(new Intent(this, SiraEkleActivity.class)));
+        kart.addView(ekle);
         return kart;
     }
 
@@ -1907,18 +1977,34 @@ public class ProducerFeedActivity extends Activity {
             body.addView(homeRoleSwitch(), sp);
         }
 
+        // Yağhane Sıram: takip edilen aktif sıra varsa EN ÜSTTE belirgin kart (hero'dan önce) — çiftçi için o an
+        // en önemli bilgi. Yoksa "+Sıra ekle" kartı hero'dan sonra, alt sırada. Tamamı korumalı.
+        boolean siraVar = false;
+        try {
+            siraVar = !new SiraDefteri(new SiraDepo(this)).tokenlar().isEmpty();
+        } catch (RuntimeException ignored) {
+        }
+        if (siraVar) {
+            try {
+                View siram = siramKart();
+                if (siram != null) {
+                    LinearLayout.LayoutParams siramP = new LinearLayout.LayoutParams(-1, -2);
+                    siramP.setMargins(dp(16), dp(4), dp(16), dp(4));
+                    body.addView(siram, siramP);
+                }
+            } catch (RuntimeException ignored) {
+            }
+        }
+
         body.addView(hero);
 
-        // Yağhane Sıram kartı: takip edilen aktif sıra varsa görünür (bağlama-duyarlı). Tamamı korumalı —
-        // hata olursa kart çıkmaz, ana ekran hiç etkilenmez.
-        try {
-            View siram = siramKart();
-            if (siram != null) {
+        if (!siraVar) {
+            try {
                 LinearLayout.LayoutParams siramP = new LinearLayout.LayoutParams(-1, -2);
                 siramP.setMargins(dp(16), dp(12), dp(16), 0);
-                body.addView(siram, siramP);
+                body.addView(siramEkleKart(), siramP);
+            } catch (RuntimeException ignored) {
             }
-        } catch (RuntimeException ignored) {
         }
 
         // "Bugünün eleği" kartı ana ekrandan kaldırıldı (Elek sekmesi aynı işi yapıyor; ana ekran sadeleşti).
