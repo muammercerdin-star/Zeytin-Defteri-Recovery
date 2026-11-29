@@ -7134,9 +7134,16 @@ public class ProducerFeedActivity extends Activity {
                 Gravity.CENTER
         );
 
-        nav.setBackgroundColor(
-                GreenTheme.color(R.color.zd_surface)
-        );
+        // Arka plandan ayrılsın: sayfa zemininden belirgin daha açık bir zemin + üstte ince ayırıcı çizgi.
+        // Böylece alt menü "ayrı bir çubuk" gibi durur, tonlar birbirine karışmaz.
+        android.graphics.drawable.GradientDrawable navFill = new android.graphics.drawable.GradientDrawable();
+        navFill.setColor(GreenTheme.color(R.color.zd_nav));
+        android.graphics.drawable.GradientDrawable navLine = new android.graphics.drawable.GradientDrawable();
+        navLine.setColor(GreenTheme.color(R.color.zd_border));
+        android.graphics.drawable.LayerDrawable navBg = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[]{navLine, navFill});
+        navBg.setLayerInset(1, 0, dp(1), 0, 0);
+        nav.setBackground(navBg);
 
         nav.setElevation(
                 dp(16)
