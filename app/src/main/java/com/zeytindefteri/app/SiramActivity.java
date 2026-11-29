@@ -77,6 +77,11 @@ public final class SiramActivity extends Activity {
         if (gecerli(t)) {
             return t;
         }
+        // Anlık FCM bildirimine dokunma: veri alanları intent ekstrası olarak gelir (sira_token).
+        String f = getIntent() != null ? getIntent().getStringExtra("sira_token") : null;
+        if (gecerli(f)) {
+            return f;
+        }
         Uri u = getIntent() != null ? getIntent().getData() : null;
         if (u == null) {
             return null;

@@ -11,6 +11,9 @@ public final class ZeytinApplication extends Application {
         paletteResources = getResources();
         PushRegistration.init(this);
         new LocalReminderScheduler(this).createChannel();
+        // Sıram bildirim kanalı açılışta hazır olmalı: anlık FCM "bildirim" mesajını sistem, uygulamayı
+        // uyandırmadan bu kanalda gösterir (kilitli/boştayken de). Kanal yoksa arka plan bildirimi düşmez.
+        SiraBildirimci.createChannel(this);
         // Telefonun ürettiği uyarılar (hava, alacak, gün sonu, takvim): kanal + ~4 saatte bir arka plan taraması.
         AlertCenter.onAppStart(this);
         // Activity resumes also reconcile locally restored/deleted cloud records; no cloud reads here.

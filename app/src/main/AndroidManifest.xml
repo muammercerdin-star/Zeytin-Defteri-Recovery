@@ -352,6 +352,11 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="zeytin-sira" />
             </intent-filter>
+            <!-- Anlık FCM bildirimine dokununca (click_action) doğrudan Sıram açılır; veri intent ekstrası olur. -->
+            <intent-filter>
+                <action android:name="com.zeytindefteri.app.SIRA_OPEN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
 
         <!-- QR okutamayan çiftçi için elle sıra ekleme (yağhane kısa adı + kod + son 2 hane). -->
