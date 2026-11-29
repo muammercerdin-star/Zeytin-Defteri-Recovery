@@ -26,8 +26,19 @@ public final class SiraYoklama {
     private SiraYoklama() {
     }
 
-    /** Bir tur: ulaşılamayan token'a dokunulmaz (geçici olabilir); karar gelirse haber verilip bit işaretlenir. */
+    /** Geriye dönük uyum: FCM yokmuş gibi (yedek bildirim) davranır. */
     public static void tur(SiraDefteri defteri, Getirici getirici, Haberci haberci) {
+        tur(defteri, getirici, haberci, false);
+    }
+
+    /**
+     * Bir tur: ulaşılamayan token'a dokunulmaz (geçici olabilir); karar gelirse bit işaretlenir.
+     *
+     * fcmAktif=true → anlık FCM BİRİNCİL kanaldır: eşik geçilince yerel bit İŞARETLENİR ama bildirim
+     * ATILMAZ. Böylece FCM arka planda gösterdikten sonra uygulama açılınca aynı haber İKİNCİ KEZ gitmez.
+     * fcmAktif=false → FCM yok/başarısız; yoklama YEDEK olarak eskisi gibi bildirir.
+     */
+    public static void tur(SiraDefteri defteri, Getirici getirici, Haberci haberci, boolean fcmAktif) {
         for (String token : defteri.tokenlar()) {
             SiraDurumu d = getirici.durum(token);
             if (d == null) {
@@ -35,7 +46,9 @@ public final class SiraYoklama {
             }
             SiraBildirim.Karar k = SiraBildirim.karar(d, defteri.esik(token), ESIK);
             if (k.gonder) {
-                haberci.haber(token, k);
+                if (!fcmAktif) {
+                    haberci.haber(token, k);
+                }
                 defteri.esikIsaretle(token, k.bit);
             }
         }

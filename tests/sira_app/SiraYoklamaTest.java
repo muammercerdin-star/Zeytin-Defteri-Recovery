@@ -86,6 +86,22 @@ public final class SiraYoklamaTest {
         SiraYoklama.tur(defteri, g, h);
         check(haberler.isEmpty(), "ulaşılamayan token sessizce atlanır");
 
+        // FCM aktif: eşik geçilince bit İŞARETLENİR ama bildirim ATILMAZ (çift bildirim önlenir).
+        SiraDefteri defteri2 = new SiraDefteri(new SahteDepo());
+        String c = token('c');
+        defteri2.ekle(c);
+        Map<String, SiraDurumu> dunya2 = new HashMap<>();
+        dunya2.put(c, durum("sirada", 2));
+        SiraYoklama.Getirici g2 = dunya2::get;
+        List<String> haberler2 = new ArrayList<>();
+        SiraYoklama.Haberci h2 = (token, karar) -> haberler2.add(token);
+        SiraYoklama.tur(defteri2, g2, h2, true);
+        check(haberler2.isEmpty(), "FCM aktif: yaklaştı bildirimi ATILMAZ");
+        check(defteri2.esik(c) == 1, "FCM aktif: yaklaştı biti yine de işaretlenir");
+        dunya2.put(c, durum("sirada", 0));
+        SiraYoklama.tur(defteri2, g2, h2, true);
+        check(haberler2.isEmpty() && defteri2.esik(c) == 3, "FCM aktif: sıra sende de atılmaz, bit işaretlenir");
+
         System.out.println((bad == 0 ? "PASS " : "FAIL ") + (n - bad) + "/" + n + " SiraYoklama");
         System.exit(bad == 0 ? 0 : 1);
     }

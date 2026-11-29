@@ -20,6 +20,8 @@ final class SiraTarama {
             return;
         }
         SiraBildirimci bildirimci = new SiraBildirimci(app);
-        SiraYoklama.tur(defteri, SiraBulut::durum, bildirimci);
+        // FCM aktifse anlık push birincildir: yoklama bildirim atmaz (çift önlenir), yalnız eşiği işaretler.
+        boolean fcmAktif = SiraFcmKayit.aktif(app);
+        SiraYoklama.tur(defteri, SiraBulut::durum, bildirimci, fcmAktif);
     }
 }
