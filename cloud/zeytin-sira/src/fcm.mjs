@@ -93,8 +93,15 @@ async function erisimToken(env, simdi) {
   return j.access_token;
 }
 
-/** Tek cihaza FCM v1 data-mesajı. Dönen {durum, sil}: sil=true ise kayıt ölmüş (404 / UNREGISTERED). */
-export async function fcmGonder(env, fcmToken, veri, simdi) {
+/**
+ * Tek cihaza FCM v1 bildirimi. icerik = {baslik, metin, data}. Dönen {durum, sil}: sil=true ise kayıt ölmüş.
+ *
+ * HİBRİT (bildirim + veri): Uygulama kapalı/boştayken sistem, "notification" bloğunu uygulamayı uyandırmadan
+ * KENDİSİ gösterir — MIUI/Doze gibi pil yönetimleri data-mesajını geciktirse de bildirim tipi anında düşer
+ * (WhatsApp'ın yaptığı). Uygulama önplandayken "data" ile onMessageReceived çalışır, bildirimi uygulama kurar;
+ * çift gösterim olmaz. Yüksek öncelik Doze'dan uyandırır; kısa TTL geç (bayat) teslimi engeller.
+ */
+export async function fcmGonder(env, fcmToken, icerik, simdi) {
   const hesap = servisHesabi(env);
   if (!hesap) {
     return { durum: 0, sil: false };
@@ -104,12 +111,21 @@ export async function fcmGonder(env, fcmToken, veri, simdi) {
     return { durum: 0, sil: false };
   }
   const url = "https://fcm.googleapis.com/v1/projects/" + hesap.project_id + "/messages:send";
-  // Data-mesajı: bildirimi uygulamanın kendisi kurar (metin istemcide, sunucu okuyamaz). Yüksek öncelik = anlık.
   const mesaj = {
     message: {
       token: fcmToken,
-      data: veri,
-      android: { priority: "high" },
+      notification: { title: icerik.baslik, body: icerik.metin },
+      data: icerik.data,
+      android: {
+        priority: "high",
+        ttl: "900s",
+        notification: {
+          channel_id: "zeytin_sira",
+          notification_priority: "PRIORITY_HIGH",
+          default_sound: true,
+          click_action: "com.zeytindefteri.app.SIRA_OPEN",
+        },
+      },
     },
   };
   const yanit = await fetch(url, {

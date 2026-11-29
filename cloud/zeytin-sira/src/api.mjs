@@ -1046,7 +1046,7 @@ async function fcmAboneyeGonder(env, a, s, m, simdi) {
       url: ciftciAppLinki(env, s.token),
       id: s.token + "-" + m.bit,
     };
-    const r = await fcmGonder(env, a.fcm, veri, simdi);
+    const r = await fcmGonder(env, a.fcm, { baslik: m.baslik, metin: m.metin, data: veri }, simdi);
     if (r.sil) {
       await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ? AND fcm = ?").bind(a.token, a.fcm).run().catch(() => {});
       return;
