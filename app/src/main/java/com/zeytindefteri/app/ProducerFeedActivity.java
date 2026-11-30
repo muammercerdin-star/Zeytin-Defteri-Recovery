@@ -53,6 +53,7 @@ public class ProducerFeedActivity extends Activity {
     private static final int TEXT = GreenTheme.color(R.color.zd_text);
     private static final int MUTED = GreenTheme.color(R.color.zd_muted);
     private static final int BORDER = GreenTheme.color(R.color.zd_border);
+    private static final int NAV_ACTIVE = GreenTheme.color(R.color.zd_nav_active);
     private static final int RED = GreenTheme.color(R.color.zd_danger);
 
     private static final String HOME_ACTIVE_GARDEN_SETTING =
@@ -570,6 +571,7 @@ public class ProducerFeedActivity extends Activity {
             settingsContent.refreshContent();
             return;
         }
+        final String fromSection = currentSection;   // cross-fade yalnız gerçek sekme değişiminde
         int previousHomeY = -1;
         HomeWeatherState previousWeather = homeWeather;
         if("HOME".equals(currentSection) && "HOME".equals(section) && contentHost!=null
@@ -683,6 +685,15 @@ public class ProducerFeedActivity extends Activity {
                             ? View.GONE
                             : View.VISIBLE
             );
+        }
+
+        // Videodaki gibi yumuşak çapraz geçiş: yeni bölüm içeriği hızlıca belirir (kayma yok).
+        // Yalnız gerçek sekme değişiminde; aynı sekme yenilenince (örn. HOME kaydırma geri yükleme) oynamaz.
+        if (!currentSection.equals(fromSection)) {
+            contentHost.setAlpha(0f);
+            contentHost.animate().alpha(1f).setDuration(170).start();
+        } else {
+            contentHost.setAlpha(1f);
         }
 
         refreshBottomNav();
@@ -7213,35 +7224,38 @@ public class ProducerFeedActivity extends Activity {
         item.setContentDescription(label);
         item.setTag(TanecikTour.NAV + section);   // Tanecik turu bu düğmeye basar
         item.setSelected(active);
-        item.setPadding(dp(1), dp(4), dp(1), dp(4));
 
-        // Aktif göstergesi: ikonun üstünde küçük yeşil nokta (kayan daire yerine sade). Pasifte görünmez.
-        View dot = new View(this);
-        dot.setBackground(round(active ? GREEN : Color.TRANSPARENT, 3, active ? GREEN : Color.TRANSPARENT));
-        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(6), dp(6));
-        dotParams.bottomMargin = dp(4);
-        item.addView(dot, dotParams);
+        // Claude tarzı aktif göstergesi: kayan daire / nokta yerine ikon+etiketi saran yumuşak bir "hap".
+        // Pasifte zemin şeffaf; böylece vurgu renk değil biçimdir, tonlar arka planla karışmaz.
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.VERTICAL);
+        pill.setGravity(Gravity.CENTER);
+        pill.setPadding(dp(14), dp(6), dp(14), dp(6));
+        pill.setBackground(round(active ? NAV_ACTIVE : Color.TRANSPARENT, 14, Color.TRANSPARENT));
+        pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         ImageView image = new ImageView(this);
         image.setImageResource(icon);
         image.setColorFilter(active ? GREEN : MUTED);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        item.addView(image, new LinearLayout.LayoutParams(dp(26), dp(26)));
+        pill.addView(image, new LinearLayout.LayoutParams(dp(24), dp(24)));
 
         // 4 sekmeye indiğimiz için yer açıldı: yazıları büyüttük (çiftçi için okunaklı).
-        TextView title = text(label, 13, active ? GREEN : MUTED, active);
+        TextView title = text(label, 12, active ? GREEN : MUTED, active);
         title.setGravity(Gravity.CENTER);
         // Tek satır: dar ekranda "Bahçelerim" kelimenin ortasından bölünmesin; sığmazsa yazı biraz küçülür.
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (android.os.Build.VERSION.SDK_INT >= 26) {
-            title.setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            title.setAutoSizeTextTypeUniformWithConfiguration(10, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         }
         title.setIncludeFontPadding(false);
         title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -2);
         labelParams.topMargin = dp(4);
-        item.addView(title, labelParams);
+        pill.addView(title, labelParams);
+
+        item.addView(pill, new LinearLayout.LayoutParams(-2, -2));
         item.setOnClickListener(v -> {
             // Elek artık alt menülü bir sekme; kayıt formu sekmeden açılır.
             showSection(section);
