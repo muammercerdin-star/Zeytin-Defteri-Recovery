@@ -4,6 +4,33 @@
 import { qrcode } from "./vendor/qrcode.js";
 
 /** Türkiye saatiyle "22.11.2026 21:14". */
+/**
+ * 58 mm termal kâğıt: fişin gerçek yüksekliğini ölçüp yazdırma sayfasını ona göre kurar (@page 58mm × boy).
+ * Böylece yazdırma penceresi A4 açmaz ve boş ikinci sayfa çıkmaz. Ölçüm ekranda görünmeden yapılır.
+ */
+export function sayfaBoyu(yukseklikPx) {
+  const mm = Math.ceil((Number(yukseklikPx) || 0) * 25.4 / 96) + 4;
+  return Math.max(60, Math.min(mm, 400));
+}
+
+function fisSayfasiKur(alan) {
+  alan.classList.add("olcum");
+  const boy = sayfaBoyu(alan.getBoundingClientRect().height);
+  alan.classList.remove("olcum");
+  // CSP (style-src 'self') <style> etiketine izin vermez; oluşturulan stil sayfası (adoptedStyleSheets) serbesttir.
+  // Desteklenmeyen tarayıcıda stil.css'teki sabit 58 × 120 mm sayfa kalır.
+  try {
+    if (!fisSayfasiKur.sayfa) {
+      fisSayfasiKur.sayfa = new CSSStyleSheet();
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, fisSayfasiKur.sayfa];
+    }
+    fisSayfasiKur.sayfa.replaceSync("@media print { @page { size: 58mm " + boy + "mm; margin: 0; } }");
+  } catch (e) {
+    // eski tarayıcı: sabit boy
+  }
+  return boy;
+}
+
 export function fisZamani(ms) {
   const t = new Date(Number(ms));
   const gun = t.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Istanbul" });
@@ -118,6 +145,7 @@ export function sonucFisiYazdir(b) {
     p.textContent = s.metin;
     alan.append(p);
   }
+  fisSayfasiKur(alan);
   window.print();
   return true;
 }
@@ -167,6 +195,7 @@ export function fisYazdir(b) {
     p.textContent = s.metin;
     alan.append(p);
   }
+  fisSayfasiKur(alan);
   window.print();
   return true;
 }
