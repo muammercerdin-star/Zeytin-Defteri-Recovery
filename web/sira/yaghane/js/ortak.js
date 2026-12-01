@@ -115,6 +115,62 @@ export function litre(n) {
   return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " lt";
 }
 
+// ---------------------------------------------------------------- sıkım sonucu (birim, hak yağı, kalan, asit)
+
+/** Fabrikanın yağ birimiyle: litre "185 lt" (bir ondalık), kg "1.033,5 kg" (iki ondalık; fişteki gibi). */
+export function yagMiktar(n, birim) {
+  if (birim === "kg") {
+    return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " kg";
+  }
+  return litre(n);
+}
+
+/** Çiftçiye kalan yağ: çıkan − hak yağı (iki ondalık). Yağ yoksa null. */
+export function kalanYag(s) {
+  if (!s || s.yag_kg === null || s.yag_kg === undefined) {
+    return null;
+  }
+  return Math.round((Number(s.yag_kg) - Number(s.hak_yag || 0)) * 100) / 100;
+}
+
+/** Asit "0,2" (en çok iki ondalık). */
+export function asitYazi(a) {
+  return Number(a).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+}
+
+/** Bitenler tablosundaki Sonuç: "1.033,5 kg · 5 kg/kg · hak 103,35 · kalan 930,15 · asit 0,2". */
+export function sonucOzeti(s, birim) {
+  if (!s || s.yag_kg === null || s.yag_kg === undefined) {
+    return "";
+  }
+  const parca = [yagMiktar(s.yag_kg, birim) + " · " + randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")];
+  if (s.hak_yag) {
+    parca.push("hak " + yagMiktar(s.hak_yag, birim) + " · kalan " + yagMiktar(kalanYag(s), birim));
+  }
+  if (s.asit !== null && s.asit !== undefined) {
+    parca.push("asit " + asitYazi(s.asit));
+  }
+  return parca.join(" · ");
+}
+
+/** Teslim geri alınabilir mi (30 dk içinde). */
+export function teslimGeriAlinabilir(s, simdi) {
+  return Boolean(s && s.teslim && Number(simdi) - Number(s.teslim) < GERI_AL_MS);
+}
+
+/** Yağ formundaki asit kutusu: boş = null (yazılmadı), sayı 0–10; geçersizse undefined. */
+export function asitGirdisi(metin) {
+  const t = String(metin || "").trim().replace(",", ".");
+  if (!t) {
+    return null;
+  }
+  const a = Number(t);
+  if (!Number.isFinite(a) || a < 0 || a > 10) {
+    return undefined;
+  }
+  return a;
+}
+
 export function saat(ms) {
   if (!ms) {
     return "";

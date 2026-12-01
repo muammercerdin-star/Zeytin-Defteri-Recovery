@@ -114,7 +114,7 @@ export class YedekKodlar {
 
 /**
  * Sunucudan son gelen listeye, henüz gönderilmemiş işlemleri uygular (ekranda hemen görünsün).
- * islem: {tur: "yeni"|"baslat"|"bitti"|"yag"|"iptal"|"tasi"|"geri", id, govde}. Sunucu cevabı gelince liste yenilenir.
+ * islem: {tur: "yeni"|"baslat"|"bitti"|"yag"|"iptal"|"tasi"|"geri"|"teslim", id, govde}. Sunucu cevabı gelince liste yenilenir.
  */
 export function yerelGorunum(sira, islemler, simdi) {
   const l = sira.map((s) => ({ ...s }));
@@ -149,8 +149,16 @@ export function yerelGorunum(sira, islemler, simdi) {
       s.durum = "bitti";
       s.bitis = simdi;
       s.yag_kg = is.govde.yag_kg ?? null;
-    } else if (is.tur === "yag" && s.durum === "bitti") {
+    } else if (is.tur === "yag" && s.durum === "bitti" && !s.teslim) {
       s.yag_kg = is.govde.yag_kg;
+      if (is.govde.asit !== undefined) {
+        s.asit = is.govde.asit;
+      }
+    } else if (is.tur === "teslim" && s.durum === "bitti" && s.yag_kg && !s.teslim) {
+      s.teslim = simdi;
+    } else if (is.tur === "geri" && is.govde.beklenen === "teslim") {
+      // Teslim geri al: yalnız teslim işareti kalkar, yağ ve durum aynı kalır.
+      s.teslim = null;
     } else if (is.tur === "iptal" && (s.durum === "sirada" || s.durum === "isleniyor")) {
       s.durum = "iptal";
       s.bitis = simdi;

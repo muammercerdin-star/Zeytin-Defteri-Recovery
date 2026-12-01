@@ -60,6 +60,68 @@ export function fisSatirlari(b) {
   return satirlar;
 }
 
+function miktarFis(n, birim) {
+  if (birim === "kg") {
+    return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kg";
+  }
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " lt";
+}
+
+/**
+ * Sıkım fişi (yağ yazılınca; fabrikalardaki "Yağ sıkım fişi" gibi): fiş no, tarih, isim (yalnız bu cihazda
+ * çözüldüyse), zeytin, çıkan yağ, randıman, asit, hak yağı, KALAN YAĞ ve teslim durumu. Telefon numarası yazılmaz.
+ * b: {fabrika, kisaAd, siraNo, kod, ad, kap, kasa, kg, yag, birim, asit, hakYag, teslim, zaman}
+ */
+export function sonucFisSatirlari(b) {
+  const satirlar = [{ tur: "fabrika", metin: b.fabrika }];
+  satirlar.push({ tur: "etiket", metin: "YAĞ SIKIM FİŞİ" });
+  satirlar.push({ tur: "bilgi", metin: "Fiş no " + (b.siraNo || "–") + " · Kod " + b.kod });
+  satirlar.push({ tur: "bilgi", metin: fisZamani(b.zaman) });
+  if (b.ad) {
+    satirlar.push({ tur: "ad", metin: b.ad });
+  }
+  let kap = "";
+  if (b.kap === "dokme") {
+    kap = " (dökme)";
+  } else if (Number(b.kasa) > 0) {
+    kap = " (" + b.kasa + (b.kap === "cuval" ? " çuval)" : " kasa)");
+  }
+  satirlar.push({ tur: "satir", metin: "Zeytin: " + kgMetni(b.kg) + kap });
+  satirlar.push({ tur: "satir", metin: "Çıkan yağ: " + miktarFis(b.yag, b.birim) });
+  const oran = (Number(b.kg) / Number(b.yag)).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let randiman = "Randıman: " + oran;
+  if (b.asit !== null && b.asit !== undefined) {
+    randiman += " · Asit " + Number(b.asit).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  satirlar.push({ tur: "satir", metin: randiman });
+  if (b.hakYag) {
+    satirlar.push({ tur: "satir", metin: "Hak yağı: " + miktarFis(b.hakYag, b.birim) });
+  }
+  const kalan = Math.round((Number(b.yag) - Number(b.hakYag || 0)) * 100) / 100;
+  satirlar.push({ tur: "no", metin: miktarFis(kalan, b.birim) });
+  satirlar.push({ tur: "not", metin: b.hakYag ? "Size kalan yağ" : "Size teslim edilecek yağ" });
+  satirlar.push({ tur: "etiket", metin: b.teslim ? "TESLİM EDİLDİ" : "TESLİM BEKLİYOR" });
+  satirlar.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Bereketli olsun" });
+  return satirlar;
+}
+
+/** Sıkım fişini #fis-alan içine kurar ve yazdırma penceresini açar. */
+export function sonucFisiYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  for (const s of sonucFisSatirlari(b)) {
+    const p = document.createElement("p");
+    p.className = "fis-" + s.tur;
+    p.textContent = s.metin;
+    alan.append(p);
+  }
+  window.print();
+  return true;
+}
+
 /** Linkin QR kodunu tuvale çizer (fiş ve ofis ekranındaki büyük QR ortak kullanır). */
 export function qrTuvali(link) {
   const qr = qrcode(0, "M");

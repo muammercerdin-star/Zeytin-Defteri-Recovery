@@ -61,10 +61,21 @@ function ciz(v) {
     $("saat-etiket").textContent = "Tahmini bitiş";
     $("saat").textContent = v.biter + " civarı";
   } else if (v.durum === "bitti") {
-    $("baslik").textContent = "Bitti · yağınız hazır";
+    $("baslik").textContent = v.teslim ? "Yağınız teslim edildi" : "Bitti · yağınız hazır";
     if (v.yag_kg) {
-      const yag = Number(v.yag_kg).toLocaleString("tr-TR");
-      $("onunde").textContent = kg + " kg zeytinden " + yag + " litre yağ çıktı.";
+      const birim = v.yag_birimi === "kg" ? " kg" : " litre";
+      const sayi = (x) => Number(x).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+      let metin = kg + " kg zeytinden " + sayi(v.yag_kg) + birim + " yağ çıktı.";
+      if (v.hak_yag) {
+        metin += " Hak yağı " + sayi(v.hak_yag) + birim + ", size kalan " + sayi(v.kalan_yag) + birim + ".";
+      }
+      if (v.asit !== null && v.asit !== undefined) {
+        metin += " Asit " + sayi(v.asit) + ".";
+      }
+      if (v.teslim) {
+        metin += " Teslim saati " + v.teslim + ".";
+      }
+      $("onunde").textContent = metin;
     } else {
       // Havuzcu yoğunken yağ litresini sonra yazar; sayfa yazılana kadar yenilenir.
       $("onunde").textContent = "Yağınızı yağhaneden alabilirsiniz. Yağ litresi birazdan burada görünür.";

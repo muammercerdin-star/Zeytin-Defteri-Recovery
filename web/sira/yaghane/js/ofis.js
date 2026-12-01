@@ -1,12 +1,12 @@
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
 import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
-import { fisYazdir, qrTuvali } from "./fis.js";
+import { sonucFisiYazdir, fisYazdir, qrTuvali } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -98,6 +98,9 @@ function isabetMetni(isabet) {
 
 function durumEtiketi(s) {
   const adlar = { sirada: "Sırada", isleniyor: "İşleniyor", bitti: "Bitti", iptal: "İptal" };
+  if (s.durum === "bitti" && s.teslim) {
+    return el("span", "durum teslim", "Teslim edildi");
+  }
   return el("span", "durum " + s.durum, adlar[s.durum]);
 }
 
@@ -117,6 +120,43 @@ function fisBas(bilgi) {
     link: listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam),
     site: window.location.host,
   });
+}
+
+/** Sıkım fişi: yağ yazılmış biten müşteri için. Ad yalnız bu bilgisayarda çözüldüyse; telefon yazılmaz. */
+function sonucFisBas(s, ad) {
+  const v = durum.veri;
+  sonucFisiYazdir({
+    fabrika: v.yaghane.ad,
+    kisaAd: v.yaghane.kisa_ad,
+    siraNo: s.sira_no,
+    kod: s.kod,
+    ad: ad || "",
+    kap: s.kap,
+    kasa: s.kasa,
+    kg: s.kg,
+    yag: s.yag_kg,
+    birim: v.ayar.yag_birimi,
+    asit: s.asit,
+    hakYag: s.hak_yag,
+    teslim: s.teslim,
+    zaman: s.bitis || v.simdi,
+  });
+}
+
+/** Teslim geri al (30 dk içinde, iki dokunuş). */
+function teslimGeriDugmesi(s, yol) {
+  if (!teslimGeriAlinabilir(s, Date.now())) {
+    return null;
+  }
+  const b = dugme("Teslimi geri al", "kucuk", () => {
+    if (b.dataset.emin === "1") {
+      islem(yol + "geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod);
+      return;
+    }
+    b.dataset.emin = "1";
+    b.textContent = "Evet, geri al";
+  });
+  return b;
 }
 
 /** Büyük QR: çiftçi ofis ekranından kendi telefonuyla okutur; telefon numarası ve yazıcı gerekmez. */
@@ -321,11 +361,19 @@ function islemHucresi(s, ilk, son, ad) {
       kutu.append(yagFormu(s, yol));
       return td;
     }
-    kutu.append(dugme(s.yag_kg ? "Yağı düzelt" : "Yağ yaz", "kucuk", () => {
-      durum.acik = s.id;
-      ciz(true);
-    }));
-    const geri = geriDugmesi(s, yol);
+    if (s.yag_kg && !s.teslim) {
+      kutu.append(dugme("Teslim et", "ana kucuk", () => islem(yol + "teslim", {}, "Teslim · kod " + s.kod)));
+    }
+    if (!s.teslim) {
+      kutu.append(dugme(s.yag_kg ? "Yağı düzelt" : "Yağ yaz", "kucuk", () => {
+        durum.acik = s.id;
+        ciz(true);
+      }));
+    }
+    if (s.yag_kg) {
+      kutu.append(dugme("Sıkım fişi", "kucuk", () => sonucFisBas(s, ad)));
+    }
+    const geri = s.teslim ? teslimGeriDugmesi(s, yol) : geriDugmesi(s, yol);
     if (geri) {
       kutu.append(geri);
     }
@@ -344,20 +392,29 @@ function islemHucresi(s, ilk, son, ad) {
   return td;
 }
 
-/** Biten müşterinin çıkan yağ litresi (yazma ya da düzeltme). */
+/** Biten müşterinin çıkan yağı (fabrikanın biriminde) ve isteğe bağlı asidi (yazma ya da düzeltme). */
 function yagFormu(s, yol) {
+  const birimAdi = durum.veri.ayar.yag_birimi === "kg" ? "kg" : "litre";
   const form = el("form", "islemler");
   const giris = el("input");
   giris.inputMode = "decimal";
-  giris.placeholder = "yağ litre";
-  giris.setAttribute("aria-label", "Çıkan yağ litresi, kod " + s.kod);
+  giris.placeholder = "yağ " + birimAdi;
+  giris.setAttribute("aria-label", "Çıkan yağ (" + birimAdi + "), kod " + s.kod);
   giris.style.width = "110px";
   if (s.yag_kg) {
     giris.value = String(s.yag_kg).replace(".", ",");
   }
+  const asitKutu = el("input");
+  asitKutu.inputMode = "decimal";
+  asitKutu.placeholder = "asit (boş olabilir)";
+  asitKutu.setAttribute("aria-label", "Asit, kod " + s.kod);
+  asitKutu.style.width = "130px";
+  if (s.asit !== null && s.asit !== undefined) {
+    asitKutu.value = String(s.asit).replace(".", ",");
+  }
   const kaydet = el("button", "ana kucuk", "Kaydet");
   kaydet.type = "submit";
-  form.append(giris, kaydet, dugme("Vazgeç", "kucuk", () => {
+  form.append(giris, asitKutu, kaydet, dugme("Vazgeç", "kucuk", () => {
     durum.acik = null;
     ciz(true);
   }));
@@ -365,7 +422,12 @@ function yagFormu(s, yol) {
     olay.preventDefault();
     const yag = Number(giris.value.replace(",", "."));
     if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
-      mesajGoster("Yağ litresi 0 ile " + s.kg + " arasında olmalı.", "hata");
+      mesajGoster("Yağ (" + birimAdi + ") 0 ile " + s.kg + " arasında olmalı.", "hata");
+      return;
+    }
+    const asit = asitGirdisi(asitKutu.value);
+    if (asit === undefined) {
+      mesajGoster("Asit 0 ile 10 arasında olmalı (örn. 0,2).", "hata");
       return;
     }
     const uyari = yagUyarisi(s.kg, yag);
@@ -373,7 +435,7 @@ function yagFormu(s, yol) {
       mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
       return;
     }
-    islem(yol + "yag", { yag_kg: yag }, "Yağ · kod " + s.kod);
+    islem(yol + "yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod);
   });
   setTimeout(() => giris.focus(), 0);
   return form;
@@ -395,7 +457,7 @@ async function ciz(zorla = false) {
   $("isleniyor-sayi").textContent = v.sira.filter((s) => s.durum === "isleniyor").length + " kişi";
   $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
   $("islenen").textContent = kg(v.ozet.islenen_kg);
-  $("cikan-yag").textContent = v.ozet.yag_kg ? litre(v.ozet.yag_kg) : "–";
+  $("cikan-yag").textContent = v.ozet.yag_kg ? yagMiktar(v.ozet.yag_kg, v.ayar.yag_birimi) : "–";
   $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "duraklatıldı" : "–");
   // Duraklat bandı yalnız durum değişince yeniden çizilir (iki dokunuşlu düğme yenilemede sıfırlanmasın).
   if (durum.sonDuraklama !== v.ayar.duraklama || !$("durakla-yer").childNodes.length && !v.ayar.duraklama) {
@@ -411,6 +473,8 @@ async function ciz(zorla = false) {
   } else {
     $("kapasite").value = v.ayar.kapasite_kg_saat;
     $("baslangic").value = v.ayar.gun_baslangic;
+    $("yag-birimi").value = v.ayar.yag_birimi === "kg" ? "kg" : "litre";
+    $("hak-orani").value = v.ayar.hak_orani === null || v.ayar.hak_orani === undefined ? "" : String(v.ayar.hak_orani).replace(".", ",");
   }
   const odak = document.activeElement;
   if (!zorla && (durum.acik || durum.duzenle) && odak && odak.tagName === "INPUT" && odak.closest && odak.closest("#tablo, #biten-tablo")) {
@@ -514,7 +578,7 @@ function bitenTablo(bitenler, adMap) {
     let sonuc = "iptal edildi";
     let sinif = "bilgi-h sonuc-yok";
     if (s.durum === "bitti" && s.yag_kg) {
-      sonuc = litre(s.yag_kg) + " · " + randiman(s.kg, s.yag_kg) + " kg/lt";
+      sonuc = sonucOzeti(s, durum.veri.ayar.yag_birimi);
       sinif = "bilgi-h";
     } else if (s.durum === "bitti") {
       sonuc = "yağ yazılmadı";
@@ -817,6 +881,21 @@ async function yeniEkle(olay) {
 async function ayarKaydet(olay) {
   olay.preventDefault();
   const govde = { kapasite_kg_saat: Number($("kapasite").value), gun_baslangic: $("baslangic").value };
+  // Sıkım ayarları yalnız değiştiyse gider: göç (goc-sonuc.sql) çalışmadıysa kapasite kaydı bozulmasın.
+  const ayar = durum.veri ? durum.veri.ayar : {};
+  const birim = $("yag-birimi").value;
+  const oranMetni = $("hak-orani").value.trim().replace(",", ".");
+  const oran = oranMetni === "" ? null : Number(oranMetni);
+  if (oran !== null && (!Number.isFinite(oran) || oran < 0 || oran > 50)) {
+    mesajGoster("Hak yağı oranı 0 ile 50 arasında olmalı (boş bırakılabilir).", "hata");
+    return;
+  }
+  if (birim !== (ayar.yag_birimi || "litre")) {
+    govde.yag_birimi = birim;
+  }
+  if (oran !== (ayar.hak_orani === undefined ? null : ayar.hak_orani)) {
+    govde.hak_orani = oran;
+  }
   const r = await api("/api/yaghane/ayar", "PUT", govde).catch(() => null);
   if (!r || r.status !== 200) {
     mesajGoster((r && r.body && r.body.mesaj) || "Ayar kaydedilemedi.", "hata");

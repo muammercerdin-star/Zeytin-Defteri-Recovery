@@ -249,7 +249,7 @@ try {
   await bitenSatir.locator("button", { hasText: "Yağ yaz" }).click();
   await hav.fill("#biten .yag-form input", "64");
   await hav.click("#biten .yag-form button[type=submit]");
-  await hav.waitForSelector("#biten >> text=64 lt yağ");
+  await hav.waitForSelector("#biten >> text=64 lt ·");
   await ciftci.waitForFunction(() => document.body.textContent.includes("64 litre yağ"), null, { timeout: 90000 }).catch(() => null);
   if (!(await ciftci.textContent("body")).includes("64 litre yağ")) {
     await ciftci.reload();
@@ -257,6 +257,20 @@ try {
   }
   check((await ciftci.textContent("body")).includes("64 litre yağ"), "sonradan yazılan yağ litresini çiftçi görür");
   await hav.screenshot({ path: cikti + "/7-bitti-yag.png", fullPage: true });
+  // Asit düzeltme ve teslim: çiftçi asidi ve "teslim edildi"yi görür.
+  await bitenSatir.locator("button", { hasText: "Düzelt" }).click();
+  await hav.locator("#biten .yag-form input").nth(1).fill("0,3");
+  await hav.click("#biten .yag-form button[type=submit]");
+  await hav.waitForSelector("#biten >> text=asit 0,3");
+  await bitenSatir.locator("button", { hasText: "Teslim et" }).click();
+  await hav.waitForSelector("#biten >> text=teslim edildi");
+  check(await bitenSatir.locator("button", { hasText: "Teslimi geri al" }).count() === 1, "teslim sonrası geri al düğmesi");
+  check(await bitenSatir.locator("button", { hasText: "Düzelt" }).count() === 0, "teslimden sonra yağ düzeltilemez");
+  await ciftci.reload();
+  await ciftci.waitForSelector("text=Yağınız teslim edildi");
+  const cb = await ciftci.textContent("body");
+  check(cb.includes("Asit 0,3") && cb.includes("Teslim saati"), "çiftçi asit ve teslimi görür");
+  await hav.screenshot({ path: cikti + "/7b-teslim.png", fullPage: true });
 
   // ------------------------------------------------ elle giriş
   await ciftci.goto(SITE + "/bul/?f=ornekyaghane");

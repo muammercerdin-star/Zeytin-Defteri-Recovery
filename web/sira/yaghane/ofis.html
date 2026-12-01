@@ -112,6 +112,13 @@
       <input id="kapasite" inputmode="numeric" autocomplete="off">
       <label for="baslangic">Gün başlangıcı (gece mesaisi bir önceki güne yazılır)</label>
       <input id="baslangic" type="time" step="60">
+      <label for="yag-birimi">Yağ birimi (fişte ve çiftçinin ekranında)</label>
+      <select id="yag-birimi">
+        <option value="litre">Litre</option>
+        <option value="kg">Kilogram</option>
+      </select>
+      <label for="hak-orani">Hak yağı oranı (%; fabrikanın aldığı pay, boş = yok)</label>
+      <input id="hak-orani" inputmode="decimal" autocomplete="off" placeholder="örn. 10">
       <div class="dugmeler"><button class="ana" type="submit">Kaydet</button></div>
     </form>
     <section class="kart" id="anahtar-kart">

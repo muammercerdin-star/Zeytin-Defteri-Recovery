@@ -294,10 +294,10 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const hv = readFileSync(join(js, "havuzcu.js"), "utf8");
     const rp = readFileSync(join(js, "rapor.js"), "utf8");
     const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
-    check(of.includes('"yağ litre"') && hv.includes('"yağ litre"'), "yağ kutusu litre ister");
+    check(of.includes('placeholder = "yağ " + birimAdi') && hv.includes('placeholder = "yağ " + birimAdi'), "yağ kutusu fabrikanın birimini ister");
     check(!of.includes("kg(s.yag_kg)") && !hv.includes("kg(s.yag_kg)"), "panelde yağ kg yazılmaz");
     check(rp.includes('"Çıkan yağ lt"') && rp.includes("litre(t.yag_kg)"), "kayıtlarda yağ litre");
-    check(cf.includes("litre yağ çıktı"), "çiftçi sayfasında litre");
+    check(cf.includes('" litre"') && cf.includes('" yağ çıktı."'), "çiftçi sayfasında litre");
   }
   // Paket 1: takılı "İşleniyor", geri alma süresi, olağan dışı değer uyarıları
   {
@@ -712,6 +712,51 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const ofisSrc = readFileSync(join(js, "ofis.js"), "utf8");
   const havSrc = readFileSync(join(js, "havuzcu.js"), "utf8");
   check(/maskeleriTamamla\(r\.body\.sira/.test(ofisSrc) && /maskeleriTamamla\(r\.body\.sira/.test(havSrc), "ofis ve havuzcu listeyi yükleyince maskeleri tamamlar");
+}
+
+// Sıkım sonucu: birim, hak yağı, kalan, asit, teslim ve sıkım fişi
+{
+  const js2 = join(dirname(fileURLToPath(import.meta.url)), "../../web/sira/yaghane/js");
+  const O = await import(join(js2, "ortak.js"));
+  const F = await import(join(js2, "fis.js"));
+  const K = await import(join(js2, "kuyruk.js"));
+  esit(O.yagMiktar(1033.5, "kg"), "1.033,5 kg", "kg birimi");
+  esit(O.yagMiktar(185, "litre"), "185 lt", "litre birimi");
+  esit(O.kalanYag({ yag_kg: 103.35, hak_yag: 10.34 }), 93.01, "kalan yağ");
+  esit(O.kalanYag({ yag_kg: 50 }), 50, "hak yoksa kalan = çıkan");
+  esit(O.kalanYag({ yag_kg: null }), null, "yağ yoksa kalan yok");
+  esit(O.asitGirdisi(""), null, "boş asit yazılmadı");
+  esit(O.asitGirdisi("0,2"), 0.2, "virgüllü asit");
+  esit(O.asitGirdisi("11"), undefined, "asit 10'dan büyük olamaz");
+  esit(O.asitGirdisi("abc"), undefined, "harfli asit geçersiz");
+  const oz = O.sonucOzeti({ kg: 800, yag_kg: 160, hak_yag: 16, asit: 0.3 }, "litre");
+  check(oz.includes("160 lt") && oz.includes("hak 16 lt") && oz.includes("kalan 144 lt") && oz.includes("asit 0,3"), "sonuç özeti: " + oz);
+  check(!O.sonucOzeti({ kg: 800, yag_kg: 160 }, "litre").includes("hak"), "hak yoksa özet yazmaz");
+  check(O.sonucOzeti({ kg: 800, yag_kg: 160 }, "kg").includes("kg/kg"), "kg biriminde randıman kg/kg");
+  check(O.teslimGeriAlinabilir({ teslim: 1000 }, 1000 + 60000), "teslim 30 dk içinde geri alınır");
+  check(!O.teslimGeriAlinabilir({ teslim: 1000 }, 1000 + 31 * 60000), "30 dk sonra geri alınmaz");
+  const b = { fabrika: "Örnek Fabrika", kisaAd: "ornek", siraNo: 2032, kod: "4821", kap: "cuval", kasa: 12, kg: 517.1, yag: 103.35, birim: "kg", asit: 0.2, hakYag: 10.34, teslim: null, zaman: 0 };
+  const sat = F.sonucFisSatirlari(b);
+  const metin = sat.map((x) => x.metin).join("\n");
+  check(metin.includes("YAĞ SIKIM FİŞİ") && metin.includes("Fiş no 2032"), "sıkım fişi başlığı ve no");
+  check(metin.includes("103,35 kg") && metin.includes("10,34 kg") && metin.includes("93,01 kg"), "fişte çıkan, hak ve kalan");
+  check(metin.includes("Asit 0,20") && metin.includes("Randıman: 5,00"), "fişte randıman ve asit");
+  check(metin.includes("TESLİM BEKLİYOR") && !metin.includes("TESLİM EDİLDİ"), "teslim edilmedi");
+  check(F.sonucFisSatirlari({ ...b, teslim: 5 }).some((x) => x.metin === "TESLİM EDİLDİ"), "teslim edildi fişte");
+  check(!/\+?90|5\d{9}/.test(metin), "fişte telefon yok");
+  check(!sat.some((x) => x.tur === "ad"), "ad çözülmediyse fişte isim yok");
+  check(!F.sonucFisSatirlari({ ...b, hakYag: null, birim: "litre" }).some((x) => x.metin.startsWith("Hak yağı")), "hak yoksa satır yok");
+  const tl = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: 100 }], [{ tur: "teslim", id: 7, govde: {} }], 5000);
+  esit(tl[0].teslim, 5000, "kuyrukta teslim iyimser işlenir");
+  const tg = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: 100, teslim: 5 }], [{ tur: "geri", id: 7, govde: { beklenen: "teslim" } }], 5000);
+  check(tg[0].teslim === null && tg[0].durum === "bitti" && tg[0].yag_kg === 100, "teslim geri alınınca yağ ve durum kalır");
+  const ty = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: null }], [{ tur: "teslim", id: 7, govde: {} }], 5000);
+  check(!ty[0].teslim, "yağ yazılmadan teslim olmaz");
+  const ta = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: null }], [{ tur: "yag", id: 7, govde: { yag_kg: 90, asit: 0.4 } }], 5000);
+  check(ta[0].yag_kg === 90 && ta[0].asit === 0.4, "kuyrukta asit işlenir");
+  const ofS = readFileSync(join(js2, "ofis.js"), "utf8");
+  check(ofS.includes("govde.yag_birimi = birim") && ofS.includes("govde.hak_orani = oran"), "ayar formu birim ve hak oranı gönderir");
+  check(/beklenen: "teslim"/.test(ofS) && /beklenen: "teslim"/.test(readFileSync(join(js2, "havuzcu.js"), "utf8")), "teslim geri al iki panelde");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

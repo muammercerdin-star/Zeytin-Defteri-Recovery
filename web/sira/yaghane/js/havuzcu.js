@@ -1,11 +1,11 @@
 // Havuzcu ekranı (telefon): yeni müşteri, Başlat, tek dokunuş Bitti, sonradan yağ kg, ↑↓, iptal. İnternet giderse işlemler
 // kuyruğa girer, ekranda hemen görünür, bağlantı gelince sırayla gönderilir.
 import { adCoz } from "./anahtar.js";
-import { fisYazdir } from "./fis.js";
+import { fisYazdir, sonucFisiYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -392,23 +392,73 @@ function isleniyorKarti(s, ad) {
   return k;
 }
 
-/** Biten müşterinin yağ litresini yazma ya da düzeltme formu (çevrimdışı da kuyruğa girer). */
+function yagBirimi() {
+  return durum.veri && durum.veri.ayar.yag_birimi === "kg" ? "kg" : "litre";
+}
+
+/** Teslim geri al (30 dk içinde, iki dokunuş, çevrimdışı da kuyruğa girer). */
+function teslimGeriDugmesi(s) {
+  if (s.bekliyor || !teslimGeriAlinabilir(s, Date.now())) {
+    return null;
+  }
+  const b = dugme("Teslimi geri al", "kucuk", () => {
+    if (b.dataset.emin === "1") {
+      islem("geri", s.id, "/api/yaghane/sira/" + s.id + "/geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod);
+      return;
+    }
+    b.dataset.emin = "1";
+    b.textContent = "Evet, geri al";
+  });
+  return b;
+}
+
+/** Sıkım fişi (yağ yazılmışsa). Ad yalnız bu telefonda çözüldüyse; telefon numarası yazılmaz. */
+function sonucFisBas(s, ad) {
+  const v = durum.veri;
+  sonucFisiYazdir({
+    fabrika: v.yaghane.ad,
+    kisaAd: v.yaghane.kisa_ad,
+    siraNo: s.sira_no,
+    kod: s.kod,
+    ad: ad || "",
+    kap: s.kap,
+    kasa: s.kasa,
+    kg: s.kg,
+    yag: s.yag_kg,
+    birim: v.ayar.yag_birimi,
+    asit: s.asit,
+    hakYag: s.hak_yag,
+    teslim: s.teslim,
+    zaman: s.bitis || Date.now(),
+  });
+}
+
+/** Biten müşterinin yağını (fabrikanın biriminde) ve isteğe bağlı asidi yazma ya da düzeltme formu (çevrimdışı da kuyruğa girer). */
 function yagFormu(s) {
+  const birimAdi = yagBirimi();
   const form = el("form", "yag-form");
   const giris = el("input");
   giris.id = "yag-" + s.id;
   giris.inputMode = "decimal";
   giris.autocomplete = "off";
-  giris.placeholder = "yağ litre";
-  giris.setAttribute("aria-label", "Çıkan yağ litresi, kod " + s.kod);
+  giris.placeholder = "yağ " + birimAdi;
+  giris.setAttribute("aria-label", "Çıkan yağ (" + birimAdi + "), kod " + s.kod);
   if (s.yag_kg) {
     giris.value = String(s.yag_kg).replace(".", ",");
+  }
+  const asitKutu = el("input");
+  asitKutu.inputMode = "decimal";
+  asitKutu.autocomplete = "off";
+  asitKutu.placeholder = "asit (boş olabilir)";
+  asitKutu.setAttribute("aria-label", "Asit, kod " + s.kod);
+  if (s.asit !== null && s.asit !== undefined) {
+    asitKutu.value = String(s.asit).replace(".", ",");
   }
   const hata = el("div", "hata gizli");
   hata.setAttribute("role", "alert");
   const kaydet = el("button", "ana kucuk", "Kaydet");
   kaydet.type = "submit";
-  form.append(giris, kaydet, dugme("Vazgeç", "kucuk", () => {
+  form.append(giris, asitKutu, kaydet, dugme("Vazgeç", "kucuk", () => {
     durum.acik = null;
     ciz();
   }), hata);
@@ -416,7 +466,13 @@ function yagFormu(s) {
     olay.preventDefault();
     const yag = Number(giris.value.replace(",", "."));
     if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
-      hata.textContent = "Yağ litresi 0 ile " + s.kg + " arasında olmalı.";
+      hata.textContent = "Yağ (" + birimAdi + ") 0 ile " + s.kg + " arasında olmalı.";
+      hata.classList.remove("gizli");
+      return;
+    }
+    const asit = asitGirdisi(asitKutu.value);
+    if (asit === undefined) {
+      hata.textContent = "Asit 0 ile 10 arasında olmalı (örn. 0,2).";
       hata.classList.remove("gizli");
       return;
     }
@@ -426,7 +482,7 @@ function yagFormu(s) {
       hata.classList.remove("gizli");
       return;
     }
-    islem("yag", s.id, "/api/yaghane/sira/" + s.id + "/yag", { yag_kg: yag }, "Yağ · kod " + s.kod);
+    islem("yag", s.id, "/api/yaghane/sira/" + s.id + "/yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod);
   });
   setTimeout(() => giris.focus(), 0);
   return form;
@@ -436,7 +492,10 @@ function bitenSatiri(s, ad) {
   const satir = el("div", "satir");
   let alt = "iptal";
   if (s.durum === "bitti") {
-    alt = s.yag_kg ? kg(s.kg) + " → " + litre(s.yag_kg) + " yağ" : kg(s.kg) + " · yağ yazılmadı";
+    alt = s.yag_kg ? kg(s.kg) + " → " + sonucOzeti(s, yagBirimi()) : kg(s.kg) + " · yağ yazılmadı";
+    if (s.teslim) {
+      alt += " · ✓ teslim edildi";
+    }
   }
   satir.append(el("div", "no", s.sira_no || "–"), el("div", "bilgi"));
   satir.lastChild.append(el("div", "ad", ad || "Kod " + s.kod), el("div", "alt", alt));
@@ -456,12 +515,21 @@ function bitenSatiri(s, ad) {
   if (durum.acik === anahtar) {
     return [satir, yagFormu(s)];
   }
-  is.append(dugme(s.yag_kg ? "Düzelt" : "Yağ yaz", "kucuk", () => {
-    durum.acik = anahtar;
-    ciz();
-  }));
-  if (geri) {
-    is.append(geri);
+  if (s.yag_kg && !s.teslim && !s.bekliyor) {
+    is.append(dugme("Teslim et", "ana kucuk", () => islem("teslim", s.id, "/api/yaghane/sira/" + s.id + "/teslim", {}, "Teslim · kod " + s.kod)));
+  }
+  if (!s.teslim) {
+    is.append(dugme(s.yag_kg ? "Düzelt" : "Yağ yaz", "kucuk", () => {
+      durum.acik = anahtar;
+      ciz();
+    }));
+  }
+  if (s.yag_kg) {
+    is.append(dugme("Fiş", "kucuk", () => sonucFisBas(s, ad)));
+  }
+  const geriSon = s.teslim ? teslimGeriDugmesi(s) : geri;
+  if (geriSon) {
+    is.append(geriSon);
   }
   return [satir];
 }
