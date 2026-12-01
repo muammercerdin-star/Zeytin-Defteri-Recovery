@@ -57,6 +57,46 @@ public final class SiraSonucMesajiTest {
         esit(SiraSonucMesaji.tarih(1, 12, 2026), "1 Aralık 2026", "tarih");
         esit(SiraSonucMesaji.tarih(30, 11, 2026), "30 Kasım 2026", "Kasım");
         esit(SiraSonucMesaji.tarih(5, 13, 2026), "", "geçersiz ay");
+        // Sıkım fişi uyarlaması: kg birimi, hak yağı, kalan, asit, teslim
+        JSONObject f = new JSONObject();
+        f.put("kod", "4821");
+        f.put("fabrika", "Örnek Fabrika");
+        f.put("durum", "bitti");
+        f.put("kg", 517.1);
+        f.put("yag_kg", 103.35);
+        f.put("yag_birimi", "kg");
+        f.put("hak_yag", 10.34);
+        f.put("kalan_yag", 93.01);
+        f.put("asit", 0.2);
+        f.put("teslim", JSONObject.NULL);
+        SiraDurumu fd = SiraDurumu.coz(f);
+        esit(fd.yagMetni(), "103,35 kg", "kg birimi iki ondalık");
+        esit(fd.yagKisaMetni(), "103,35 kg", "kg kısa");
+        esit(fd.hakMetni(), "10,34 kg", "hak yağı");
+        esit(fd.kalanMetni(), "93,01 kg", "kalan yağ");
+        esit(fd.asitMetni(), "0,2", "asit");
+        esit(fd.randimanMetni(), "5 kg zeytine 1 kg yağ", "kg randıman");
+        esit(fd.teslimEdildi(), false, "teslim edilmedi");
+        String fm = SiraSonucMesaji.metin("A", "1 Aralık 2026", fd);
+        esit(fm.contains("103,35 kg yağınız çıktı (1 kg yağ için 5 kg zeytin). Hak yağı 10,34 kg, size kalan 93,01 kg. Asit 0,2. Bereketli olsun."), true, "mesajda hak, kalan, asit: " + fm);
+        String fs = SiraSonucMesaji.sesli("A", "", fd);
+        esit(fs.contains("103,35 kilo yağınız çıktı. Bir kilo yağ için 5 kilo zeytin. Hak yağı 10,34 kilo. Size kalan 93,01 kilo. Asit 0,2."), true, "seslide kilo okunur: " + fs);
+        esit(SiraSonucMesaji.kisa(fd), "103,35 kg yağın çıktı · 1 kg yağ için 5 kg · kalan 93,01 kg", "kısa satırda kalan");
+        f.put("teslim", "14:20");
+        esit(SiraDurumu.coz(f).teslimEdildi(), true, "teslim edildi");
+        // Hak yoksa ve asit yoksa eski mesaj aynen kalır (litre).
+        JSONObject l = new JSONObject(f.toString());
+        l.put("yag_birimi", JSONObject.NULL);
+        l.put("hak_yag", JSONObject.NULL);
+        l.put("kalan_yag", 103.35);
+        l.put("asit", JSONObject.NULL);
+        SiraDurumu ld = SiraDurumu.coz(l);
+        esit(ld.yagMetni(), "103,4 litre", "birim yoksa litre");
+        esit(ld.kalanMetni(), "", "hak yoksa kalan yazılmaz");
+        esit(SiraSonucMesaji.sonucEki(ld), "", "ek yok");
+        esit(SiraDurumu.ondalik2(1033.5), "1.033,5", "ondalik2 binlik");
+        esit(SiraDurumu.ondalik2(10.05), "10,05", "ondalik2 baştaki sıfır");
+        esit(SiraDurumu.ondalik2(93.0), "93", "ondalik2 tam");
         System.out.println((bad == 0 ? "PASS " : "FAIL ") + (n - bad) + "/" + n + " SiraSonucMesaji");
         System.exit(bad == 0 ? 0 : 1);
     }

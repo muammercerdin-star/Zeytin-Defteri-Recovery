@@ -2076,7 +2076,7 @@ public class ProducerFeedActivity extends Activity {
             noYazi.setTextColor(GREEN);
             noYazi.setVisibility(View.VISIBLE);
         }
-        String rozet = yag.isEmpty() ? "Sıkım bitti" : "Yağın hazır";
+        String rozet = yag.isEmpty() ? "Sıkım bitti" : d.teslimEdildi() ? "Teslim edildi" : "Yağın hazır";
         TextView pill = text(rozet, 13, Color.WHITE, true);
         pill.setPadding(dp(10), dp(4), dp(10), dp(4));
         pill.setBackground(round(GREEN, 999, GREEN));
@@ -2091,6 +2091,12 @@ public class ProducerFeedActivity extends Activity {
             bilgi = "yağ çıktı · " + d.randimanMetni();
         } else {
             bilgi = "yağ çıktı";
+        }
+        if (!yag.isEmpty() && !d.kalanMetni().isEmpty()) {
+            bilgi = bilgi + " · size kalan " + d.kalanMetni();
+        }
+        if (!yag.isEmpty() && !d.asitMetni().isEmpty()) {
+            bilgi = bilgi + " · asit " + d.asitMetni();
         }
         if (!d.kod.isEmpty()) {
             bilgi = bilgi + " · Kod " + d.kod;

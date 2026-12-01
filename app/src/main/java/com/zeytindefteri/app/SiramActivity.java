@@ -428,7 +428,7 @@ public final class SiramActivity extends Activity {
         String yag = d.yagMetni();
         if (yag.isEmpty()) {
             box.addView(metin("Yağın tartılıyor…", 20, TEXT, true));
-            TextView not = metin("Operatör litresini yazınca burada görünür; bu ekran kendini yeniler.", 13, MUTED, false);
+            TextView not = metin("Operatör yağı yazınca burada görünür; bu ekran kendini yeniler.", 13, MUTED, false);
             not.setPadding(0, dp(4), 0, 0);
             box.addView(not);
         } else {
@@ -443,6 +443,25 @@ public final class SiramActivity extends Activity {
                 TextView z = metin(d.tartimMetni() + " zeytinden", 13, MUTED, false);
                 z.setPadding(0, dp(2), 0, 0);
                 box.addView(z);
+            }
+            // Sıkım fişindeki gibi: fabrikanın hak yağı ve çiftçiye kalan; asit.
+            if (!d.kalanMetni().isEmpty()) {
+                TextView h = metin("Hak yağı: " + d.hakMetni(), 15, TEXT, false);
+                h.setPadding(0, dp(8), 0, 0);
+                box.addView(h);
+                TextView k = metin("Size kalan: " + d.kalanMetni(), 20, GREEN, true);
+                k.setPadding(0, dp(2), 0, 0);
+                box.addView(k);
+            }
+            if (!d.asitMetni().isEmpty()) {
+                TextView a = metin("Asit: " + d.asitMetni(), 15, TEXT, false);
+                a.setPadding(0, dp(4), 0, 0);
+                box.addView(a);
+            }
+            if (d.teslimEdildi()) {
+                TextView t = metin("✓ Yağınız teslim edildi · " + d.teslim, 15, GREEN, true);
+                t.setPadding(0, dp(6), 0, 0);
+                box.addView(t);
             }
             // Telefonda kurulan "Yağın hazır" mesajı (isimli): sesli okunur ya da eşine/ortağına gönderilir.
             LinearLayout dugmeler = new LinearLayout(this);
@@ -605,8 +624,8 @@ public final class SiramActivity extends Activity {
     }
 
     private View adimlar(SiraDurumu d) {
-        String[] adlar = {"Teslim alındı", "Sırada", "İşleniyor", "Bitti · yağ hazır"};
-        int simdi = d.adim();
+        String[] adlar = {"Teslim alındı", "Sırada", "İşleniyor", "Bitti · yağ hazır", "Yağ teslim edildi"};
+        int simdi = d.teslimEdildi() ? SiraDurumu.ADIM_TESLIM_EDILDI : d.adim();
         LinearLayout kart = new LinearLayout(this);
         kart.setOrientation(LinearLayout.VERTICAL);
         kart.setPadding(dp(16), dp(10), dp(16), dp(10));
