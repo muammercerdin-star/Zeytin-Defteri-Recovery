@@ -250,6 +250,7 @@ body.tv main { max-width: none; padding: 3vw; }
   /* body'nin ekran boyu (min-height: 100vh) telefonda baskıya taşınıp boş 2. sayfa açıyordu. */
   html, body { background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; height: auto !important; }
   body > *:not(.fis-alan) { display: none !important; }
-  .fis-alan { display: block; }
+  .fis-alan { display: block; break-inside: avoid; page-break-inside: avoid; }
+  .fis-alan > * { break-after: avoid; }
 }
 }

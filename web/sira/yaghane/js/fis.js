@@ -9,7 +9,8 @@ import { qrcode } from "./vendor/qrcode.js";
  * Böylece yazdırma penceresi A4 açmaz ve boş ikinci sayfa çıkmaz. Ölçüm ekranda görünmeden yapılır.
  */
 export function sayfaBoyu(yukseklikPx) {
-  const mm = Math.ceil((Number(yukseklikPx) || 0) * 25.4 / 96) + 4;
+  // +14 mm pay: telefon yazıyı ekrandakinden biraz büyük basabiliyor; taşan birkaç mm boş 2. sayfa açıyordu.
+  const mm = Math.ceil((Number(yukseklikPx) || 0) * 25.4 / 96) + 14;
   return Math.max(60, Math.min(mm, 400));
 }
 

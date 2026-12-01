@@ -754,7 +754,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!ty[0].teslim, "yağ yazılmadan teslim olmaz");
   const ta = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: null }], [{ tur: "yag", id: 7, govde: { yag_kg: 90, asit: 0.4 } }], 5000);
   check(ta[0].yag_kg === 90 && ta[0].asit === 0.4, "kuyrukta asit işlenir");
-  esit(F.sayfaBoyu(340), 94, "fiş boyu px → mm (+4 mm pay)");
+  esit(F.sayfaBoyu(340), 104, "fiş boyu px → mm (+14 mm pay)");
   esit(F.sayfaBoyu(0), 60, "en az 60 mm");
   esit(F.sayfaBoyu(99999), 400, "en çok 400 mm");
   const css = readFileSync(join(js2, "../../stil.css"), "utf8");
