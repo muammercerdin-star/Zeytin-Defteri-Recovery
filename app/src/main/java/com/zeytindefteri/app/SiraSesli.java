@@ -18,6 +18,7 @@ final class SiraSesli {
         int esikBiti;        // anons edilen önünde kilometre taşlarının biti (ESIKLER indeksleri)
         boolean siradaki;    // "sıradaki sensin" anonsu yapıldı mı
         boolean isleniyor;   // "sıra sende / işleniyor" anonsu yapıldı mı
+        boolean bitti;       // "işlem bitti" anonsu yapıldı mı (servis yağı beklerken tekrar söylenmez)
     }
 
     /** Bir anons sonucu: konuşulacak mı, metin, ve takip bitsin mi. */
@@ -43,7 +44,9 @@ final class SiraSesli {
         }
         int adim = d.adim();
         if (adim == SiraDurumu.ADIM_BITTI) {
-            return new Anons(true, "İşlem bitti, yağın hazır.", true);
+            boolean ilk = !h.bitti;
+            h.bitti = true;
+            return new Anons(ilk, ilk ? "İşlem bitti, yağın hazır." : "", true);
         }
         if (adim == SiraDurumu.ADIM_IPTAL) {
             return new Anons(false, "", true);

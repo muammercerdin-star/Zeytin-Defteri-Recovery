@@ -50,6 +50,11 @@ final class SiraBildirimci implements SiraYoklama.Haberci {
      * itmesi (FCM, ZeytinMessagingService). İkisi de aynı görünümü ve aynı derin-linki (SiramActivity) kullanır.
      */
     static void goster(Context c, String token, String baslik, String metin) {
+        goster(c, token, baslik, metin, metin);
+    }
+
+    /** kisa: bildirim kapalıyken tek satır; uzun: açınca görünen tam metin ("Yağın hazır" mesajı gibi). */
+    static void goster(Context c, String token, String baslik, String kisa, String uzun) {
         Context app = c.getApplicationContext();
         if (Build.VERSION.SDK_INT >= 33
                 && app.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
@@ -71,8 +76,8 @@ final class SiraBildirimci implements SiraYoklama.Haberci {
                 : new Notification.Builder(app);
         b.setSmallIcon(R.drawable.ic_bell_line);
         b.setContentTitle(baslik);
-        b.setContentText(metin);
-        b.setStyle(new Notification.BigTextStyle().bigText(metin));
+        b.setContentText(kisa);
+        b.setStyle(new Notification.BigTextStyle().bigText(uzun));
         b.setContentIntent(pending);
         b.setAutoCancel(true);
         b.setCategory(Notification.CATEGORY_REMINDER);

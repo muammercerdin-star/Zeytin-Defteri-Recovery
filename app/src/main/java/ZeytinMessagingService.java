@@ -91,6 +91,10 @@ public final class ZeytinMessagingService extends FirebaseMessagingService {
             }
             edit.putLong(event,System.currentTimeMillis()).commit();
         }
+        // Yağ sinyali: mesajı telefon kurar (isim, kilo, litre Google'dan geçmez). Ağ yoksa kısa metne düşülür.
+        if("yag".equals(d.get("tur")) && SiraYagHaberi.dene(this, token)) {
+            return;
+        }
         if(baslik.length()>120) {
             baslik=baslik.substring(0,120);
         }

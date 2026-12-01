@@ -32,6 +32,10 @@ public final class SiraTakipServisi extends Service {
     static final String EK_TOKEN = "zd_takip_token";
     static final int NID = 0x5E51;
     private static final long ARALIK_MS = 20000L;
+    /** Sıkım bittikten sonra yağ yazılana kadar bakma aralığı ve en uzun süre (sinyal gecikirse yedek). */
+    static final long YAG_ARALIK_MS = 60000L;
+    static final long YAG_BEKLEME_MS = 3L * 60L * 60L * 1000L;
+    private long yagBeklemeBasi = 0L;
 
     private static volatile boolean calisiyor = false;
 
@@ -138,6 +142,30 @@ public final class SiraTakipServisi extends Service {
             }
             if (anons.konus && sesli) {
                 konus(anons.metin);
+            }
+            // Sıkım bitti: yağ yazılana kadar (en çok 3 saat) dakikada bir bak; yazılınca "Yağın hazır" mesajını
+            // telefonda kur. FCM sinyali önce gelirse SiraYagHaberi aynı sıra için ikinci kez göstermez.
+            if (d != null && d.durum.equals("bitti")) {
+                if (!d.yagMetni().isEmpty()) {
+                    boolean yeni = !SiraYagHaberi.gosterildiMi(this, token);
+                    SiraYagHaberi.goster(this, token, d);
+                    if (yeni && sesli) {
+                        konus("Yağın hazır. " + d.yagMetni() + " yağ çıktı.");
+                        bekle(6000L);
+                    }
+                    durdur();
+                    return;
+                }
+                long simdi = System.currentTimeMillis();
+                if (yagBeklemeBasi == 0L) {
+                    yagBeklemeBasi = simdi;
+                }
+                if (simdi - yagBeklemeBasi < YAG_BEKLEME_MS) {
+                    sonDurumMetni = "Sıkım bitti · yağ tartılıyor";
+                    bildirimGuncelle();
+                    bekle(YAG_ARALIK_MS);
+                    continue;
+                }
             }
             if (anons.dur) {
                 bekle(3500L);

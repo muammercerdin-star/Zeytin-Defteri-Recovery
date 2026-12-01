@@ -351,11 +351,35 @@ public final class SiramActivity extends Activity {
                 z.setPadding(0, dp(2), 0, 0);
                 box.addView(z);
             }
+            // Telefonda kurulan "Yağın hazır" mesajı (isimli); çiftçi eşine/ortağına gönderebilir.
+            TextView paylas = metin("Sonucu paylaş", 15, GREEN, true);
+            paylas.setPadding(dp(14), dp(10), dp(14), dp(10));
+            paylas.setBackground(round(CARD, 999, GREEN));
+            paylas.setContentDescription("Yağ sonucunu paylaş");
+            paylas.setOnClickListener(v -> sonucPaylas(d));
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
+            pp.topMargin = dp(12);
+            box.addView(paylas, pp);
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(12);
         box.setLayoutParams(lp);
         return box;
+    }
+
+    private void sonucPaylas(SiraDurumu d) {
+        String metin = SiraYagHaberi.paylasimMetni(this, d);
+        if (metin.isEmpty()) {
+            return;
+        }
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(android.content.Intent.EXTRA_TEXT, metin);
+        try {
+            startActivity(android.content.Intent.createChooser(i, "Sonucu paylaş"));
+        } catch (RuntimeException ignored) {
+            // Paylaşım uygulaması yoksa sessizce geçilir.
+        }
     }
 
     private View tartimKutu(SiraDurumu d) {

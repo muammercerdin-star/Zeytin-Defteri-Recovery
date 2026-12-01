@@ -63,6 +63,8 @@ public final class SiraSesliTest {
 
         a = SiraSesli.karar(durum("bitti", 0), h);
         check(a.konus && a.metin.contains("yağın hazır") && a.dur, "bitti: dur");
+        a = SiraSesli.karar(durum("bitti", 0), h);
+        check(!a.konus && a.dur, "bitti ikinci kez söylenmez (servis yağı beklerken)");
 
         // Senaryo 2: yakın başla (önünde 2) → geçilmiş eşikler (5,3) tekrar anons edilmez.
         SiraSesli.Hafiza h2 = new SiraSesli.Hafiza();
