@@ -160,6 +160,14 @@ td.tartim-h { white-space: nowrap; }
   border: 2px solid var(--kehribar); font-weight: 700; }
 .durakla-bant > button { flex: 0 0 auto; }
 #durakla-yer:empty { display: none; }
+/* Kullanıcılar kartı */
+select { font: inherit; font-size: 18px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 14px; border: 1.5px solid var(--cizgi); background: #fff; color: var(--yazi); }
+.kullanici-satir { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-top: 1px solid var(--cizgi-ince); }
+.kullanici-satir:first-child { border-top: 0; }
+.kullanici-satir .ad { flex: 1 1 140px; }
+.kullanici-satir .rol { font-size: 13px; color: var(--soluk); font-weight: 600; }
+.kullanici-satir form { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.kullanici-satir form input { flex: 1 1 160px; font-size: 16px; min-height: 42px; }
 /* Kodla arama: başlığın sağında; telefonda alta iner. */
 .sira-baslik { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sira-baslik h2 { flex: 1 1 auto; }

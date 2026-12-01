@@ -424,6 +424,47 @@ const m = [];
   simdi = T;
 }
 
+// kullanıcı yönetimi (yalnız ofis)
+{
+  const K = "/api/yaghane/kullanicilar";
+  esit((await istek("GET", K, undefined, H)).status, 403, "havuzcu kullanıcıları göremez");
+  const l0 = await istek("GET", K, undefined, O);
+  esit(l0.status, 200, "ofis kullanıcıları görür");
+  check(l0.body.kullanicilar.some((k) => k.kullanici_adi === "ofis1" && k.ben) && !l0.body.kullanicilar.some((k) => k.kullanici_adi === "ofis2"), "yalnız kendi fabrikasının kullanıcıları, kendisi işaretli");
+  check(!JSON.stringify(l0.body).includes("pbkdf2"), "liste şifre özeti vermez");
+  esit((await istek("POST", K, { kullanici_adi: "havuz9", sifre: "kisa", rol: "havuzcu" }, O)).status, 400, "kısa şifre reddedilir");
+  esit((await istek("POST", K, { kullanici_adi: "Ha vuz", sifre: "uzun-sifre-123", rol: "havuzcu" }, O)).status, 400, "geçersiz kullanıcı adı");
+  esit((await istek("POST", K, { kullanici_adi: "havuz9", sifre: "uzun-sifre-123", rol: "patron" }, O)).status, 400, "geçersiz rol");
+  esit((await istek("POST", K, { kullanici_adi: "ofis2", sifre: "uzun-sifre-123", rol: "havuzcu" }, O)).status, 409, "alınmış ad (başka fabrikada da) reddedilir");
+  esit((await istek("POST", K, { kullanici_adi: "havuz9", sifre: "uzun-sifre-123", rol: "havuzcu" }, H)).status, 403, "havuzcu kullanıcı ekleyemez");
+  const yeni = await istek("POST", K, { kullanici_adi: "Havuz9", sifre: "uzun-sifre-123", rol: "havuzcu" }, O);
+  check(yeni.status === 201 && yeni.body.kullanici_adi === "havuz9", "ofis havuzcu ekler (ad küçük harfe çevrilir)");
+  const ozet = (await db.prepare("SELECT sifre_ozeti FROM kullanici WHERE kullanici_adi = 'havuz9'").first()).sifre_ozeti;
+  check(ozet.startsWith("pbkdf2-sha256$") && !ozet.includes("uzun-sifre-123"), "yeni şifre yalnız özet olarak durur");
+  const g9 = await girisYap("havuz9", "uzun-sifre-123", "192.0.2.40");
+  esit([g9.r.status, g9.r.body.rol], [200, "havuzcu"], "yeni havuzcu giriş yapar");
+  const H9 = { Cookie: g9.cerez, Origin: SITE };
+  esit((await istek("GET", "/api/yaghane/gun", undefined, H9)).status, 200, "yeni havuzcu sırayı görür");
+  const ds = await istek("PUT", K + "/" + yeni.body.id + "/sifre", { sifre: "yeni-sifre-456" }, O);
+  esit(ds.status, 200, "ofis havuzcunun şifresini değiştirir");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, H9)).status, 401, "şifre değişince o kullanıcının oturumları kapanır");
+  esit((await girisYap("havuz9", "uzun-sifre-123", "192.0.2.41")).r.status, 401, "eski şifre geçmez");
+  esit((await girisYap("havuz9", "yeni-sifre-456", "192.0.2.42")).r.status, 200, "yeni şifre geçer");
+  const ofisId = l0.body.kullanicilar.find((k) => k.ben).id;
+  esit((await istek("PUT", K + "/" + ofisId + "/sifre", { sifre: "ofis-yeni-sifre", eski_sifre: "yanlis" }, O)).status, 403, "kendi şifresinde eski şifre şart");
+  esit((await istek("PUT", K + "/" + ofisId + "/sifre", { sifre: "ofis-yeni-sifre", eski_sifre: "ofis-sifresi-1" }, O)).status, 200, "kendi şifresini değiştirir");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).status, 200, "kendi oturumu açık kalır");
+  esit((await istek("PUT", K + "/" + ofisId + "/sifre", { sifre: "ofis-sifresi-1", eski_sifre: "ofis-yeni-sifre" }, O)).status, 200, "şifre eski hâline döner");
+  const ofis2Id = (await db.prepare("SELECT id FROM kullanici WHERE kullanici_adi = 'ofis2'").first()).id;
+  esit((await istek("PUT", K + "/" + ofis2Id + "/sifre", { sifre: "baska-fabrika-1" }, O)).status, 404, "başka fabrikanın kullanıcısına dokunulmaz");
+  esit((await istek("DELETE", K + "/" + ofis2Id, undefined, O)).status, 404, "başka fabrikanın kullanıcısı silinmez");
+  esit((await istek("DELETE", K + "/" + ofisId, undefined, O)).status, 409, "kendini silemez");
+  const sil = await istek("DELETE", K + "/" + yeni.body.id, undefined, O);
+  esit(sil.status, 200, "ofis havuzcuyu siler");
+  esit((await girisYap("havuz9", "yeni-sifre-456", "192.0.2.43")).r.status, 401, "silinen kullanıcı giremez");
+  esit((await db.prepare("SELECT COUNT(*) AS n FROM oturum WHERE kullanici_id = ?").bind(yeni.body.id).first()).n, 0, "silinenin oturumu kalmaz");
+}
+
 // ofis ayarları ve anahtar izi
 {
   esit((await istek("PUT", "/api/yaghane/ayar", { kapasite_kg_saat: 1500 }, H)).status, 403, "havuzcu kapasite değiştiremez");

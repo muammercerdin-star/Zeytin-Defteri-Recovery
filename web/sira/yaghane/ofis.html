@@ -113,6 +113,20 @@
       <p class="not">Müşteri isimleri bu anahtarla bilgisayarında ve havuzcunun telefonunda şifrelenir. Sunucu isimleri okuyamaz. Anahtar giriş şifresinden ayrıdır; kaybolursa o günün isimleri okunamaz, sıra çalışmaya devam eder.</p>
       <div id="anahtar-icerik"></div>
     </section>
+    <section class="kart" id="kullanici-kart">
+      <h2>Kullanıcılar</h2>
+      <p class="not">Havuzcu ve ofis hesapları. Şifreler yalnız özet olarak saklanır; şifreyi kişiye kendin söyle.</p>
+      <div id="kullanici-liste"></div>
+      <form id="kullanici-form" novalidate>
+        <label for="k-ad">Yeni kullanıcı adı</label>
+        <input id="k-ad" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="ör. havuz2">
+        <label for="k-sifre">Şifre (en az 10 karakter)</label>
+        <input id="k-sifre" type="password" autocomplete="new-password" maxlength="200">
+        <label for="k-rol">Rol</label>
+        <select id="k-rol"><option value="havuzcu">Havuzcu</option><option value="ofis">Ofis</option></select>
+        <div class="dugmeler"><button class="ana" type="submit">Kullanıcı ekle</button></div>
+      </form>
+    </section>
     <section class="kart">
       <h2>Kullanım</h2>
       <p id="isabet"><strong>Tahmin isabeti (son 7 gün):</strong> <span id="isabet-deger">henüz ölçülmedi</span></p>

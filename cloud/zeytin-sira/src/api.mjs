@@ -5,6 +5,7 @@ import {
   BUL_SINIRI,
   GIRIS_HATA_SINIRI,
   GIRIS_PENCERE_MS,
+  PBKDF2_EN_COK,
   PBKDF2_VARSAYILAN,
   bulOzeti,
   b64u,
@@ -687,6 +688,110 @@ async function kayitDuzelt(env, o, veri, id) {
       .catch(() => {});
   }
   return { durum: 200, sonuc: { id, kasa, kg } };
+}
+
+// ===================================================================== KULLANICILAR (yalnız ofis)
+
+export const YENI_SIFRE_EN_AZ = 10;
+const KULLANICI_EN_COK = 20;
+
+/** Mevcut özetin tekrar sayısı (yeni özetler aynı güçte olsun); okunamazsa varsayılan. */
+function ozetTekrari(kayit) {
+  const parca = String(kayit || "").split("$");
+  const n = Number(parca[1]);
+  if (parca.length === 4 && Number.isInteger(n) && n >= 1000 && n <= PBKDF2_EN_COK) {
+    return n;
+  }
+  return PBKDF2_VARSAYILAN;
+}
+
+function yeniSifreDenetle(sifre) {
+  if (typeof sifre !== "string" || sifre.length < YENI_SIFRE_EN_AZ || sifre.length > 200) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Şifre en az " + YENI_SIFRE_EN_AZ + " karakter olmalı.");
+  }
+}
+
+async function benimOzetim(db, o) {
+  const r = await db.prepare("SELECT sifre_ozeti FROM kullanici WHERE id = ?").bind(o.kullanici_id).first();
+  return r ? r.sifre_ozeti : "";
+}
+
+async function kullaniciListesi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const r = await env.DB.prepare("SELECT id, kullanici_adi, rol FROM kullanici WHERE yaghane_id = ? ORDER BY rol DESC, kullanici_adi")
+    .bind(o.yaghane_id)
+    .all();
+  const liste = (r.results || []).map((k) => ({ id: k.id, kullanici_adi: k.kullanici_adi, rol: k.rol, ben: k.id === o.kullanici_id }));
+  return json({ kullanicilar: liste, sifre_en_az: YENI_SIFRE_EN_AZ });
+}
+
+async function kullaniciEkle(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const veri = await govdeOku(request);
+  const ad = String(veri.kullanici_adi || "").trim().toLowerCase();
+  if (!KULLANICI_DESENI.test(ad)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kullanıcı adı 3-40 karakter; küçük harf, rakam, nokta, tire ya da alt çizgi.");
+  }
+  if (veri.rol !== "ofis" && veri.rol !== "havuzcu") {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Rol ofis ya da havuzcu olmalı.");
+  }
+  yeniSifreDenetle(veri.sifre);
+  const say = await env.DB.prepare("SELECT COUNT(*) AS n FROM kullanici WHERE yaghane_id = ?").bind(o.yaghane_id).first();
+  if (Number(say.n) >= KULLANICI_EN_COK) {
+    throw new Hata(409, "COK_KULLANICI", "Bir yağhanede en çok " + KULLANICI_EN_COK + " kullanıcı olabilir.");
+  }
+  const var_ = await env.DB.prepare("SELECT 1 AS x FROM kullanici WHERE kullanici_adi = ?").bind(ad).first();
+  if (var_) {
+    throw new Hata(409, "AD_ALINMIS", "Bu kullanıcı adı alınmış; başka bir ad seç.");
+  }
+  const ozet = await sifreOzeti(veri.sifre, ozetTekrari(await benimOzetim(env.DB, o)));
+  const r = await env.DB.prepare("INSERT INTO kullanici (yaghane_id, kullanici_adi, sifre_ozeti, rol) VALUES (?, ?, ?, ?)")
+    .bind(o.yaghane_id, ad, ozet, veri.rol)
+    .run();
+  return json({ id: Number(r.meta.last_row_id), kullanici_adi: ad, rol: veri.rol }, 201);
+}
+
+async function hedefKullanici(db, o, id) {
+  const k = await db.prepare("SELECT id, rol, sifre_ozeti FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
+  if (!k) {
+    throw new Hata(404, "YOK", "Bu kullanıcı bulunamadı.");
+  }
+  return k;
+}
+
+/** Şifre değiştir. Kendi şifresini değiştiren eski şifreyi yazar. O kullanıcının BAŞKA oturumları kapanır. */
+async function kullaniciSifre(request, env, simdi, id) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const veri = await govdeOku(request);
+  const k = await hedefKullanici(env.DB, o, id);
+  yeniSifreDenetle(veri.sifre);
+  if (k.id === o.kullanici_id && !(await sifreDogru(String(veri.eski_sifre || ""), k.sifre_ozeti))) {
+    throw new Hata(403, "ESKI_SIFRE", "Şu anki şifren yanlış.");
+  }
+  const ozet = await sifreOzeti(veri.sifre, ozetTekrari(k.sifre_ozeti));
+  await env.DB.batch([
+    env.DB.prepare("UPDATE kullanici SET sifre_ozeti = ? WHERE id = ?").bind(ozet, k.id),
+    env.DB.prepare("DELETE FROM oturum WHERE kullanici_id = ? AND ozet != ?").bind(k.id, o.ozet),
+  ]);
+  return json({ id: k.id, degisti: true });
+}
+
+/** Kullanıcıyı sil (oturumları da). Kendini silemezsin. */
+async function kullaniciSil(request, env, simdi, id) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const k = await hedefKullanici(env.DB, o, id);
+  if (k.id === o.kullanici_id) {
+    throw new Hata(409, "KENDIN", "Kendi hesabını silemezsin.");
+  }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM oturum WHERE kullanici_id = ?").bind(k.id),
+    env.DB.prepare("DELETE FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(k.id, o.yaghane_id),
+  ]);
+  return json({ id: k.id, silindi: true });
 }
 
 // ===================================================================== DURAKLATMA (arıza / mola)
@@ -1453,6 +1558,20 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/ayar" && yontem === "PUT") {
       return await ayarDegistir(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kullanicilar" && yontem === "GET") {
+      return await kullaniciListesi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kullanicilar" && yontem === "POST") {
+      return await kullaniciEkle(request, env, simdi);
+    }
+    const kSifre = /^\/api\/yaghane\/kullanicilar\/([0-9]{1,12})\/sifre$/.exec(yol);
+    if (kSifre && yontem === "PUT") {
+      return await kullaniciSifre(request, env, simdi, Number(kSifre[1]));
+    }
+    const kSil = /^\/api\/yaghane\/kullanicilar\/([0-9]{1,12})$/.exec(yol);
+    if (kSil && yontem === "DELETE") {
+      return await kullaniciSil(request, env, simdi, Number(kSil[1]));
     }
     if (yol === "/api/yaghane/durakla" && yontem === "POST") {
       return await duraklat(request, env, simdi, ctx);

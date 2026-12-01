@@ -655,6 +655,112 @@ function yenileDugmesi() {
   return kap;
 }
 
+// ---------------------------------------------------------------- kullanıcılar (yalnız ofis)
+
+const ROL_ADI = { ofis: "ofis", havuzcu: "havuzcu" };
+
+async function kullanicilariYukle() {
+  const r = await api("/api/yaghane/kullanicilar").catch(() => null);
+  if (!r || r.status !== 200) {
+    $("kullanici-liste").textContent = "Kullanıcılar yüklenemedi.";
+    return;
+  }
+  durum.kullanicilar = r.body.kullanicilar;
+  kullanicilariCiz();
+}
+
+/** Şifre değiştirme formu: kendi şifresinde eski şifre de sorulur. */
+function sifreFormu(k) {
+  const form = el("form");
+  let eski = null;
+  if (k.ben) {
+    eski = el("input");
+    eski.type = "password";
+    eski.autocomplete = "current-password";
+    eski.placeholder = "Şu anki şifren";
+    eski.setAttribute("aria-label", "Şu anki şifren");
+    form.append(eski);
+  }
+  const yeni = el("input");
+  yeni.type = "password";
+  yeni.autocomplete = "new-password";
+  yeni.placeholder = "Yeni şifre (en az 10)";
+  yeni.setAttribute("aria-label", "Yeni şifre, " + k.kullanici_adi);
+  const kaydet = el("button", "ana kucuk", "Kaydet");
+  kaydet.type = "submit";
+  form.append(yeni, kaydet, dugme("Vazgeç", "kucuk", () => {
+    durum.sifreAcik = null;
+    kullanicilariCiz();
+  }));
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const govde = { sifre: yeni.value };
+    if (eski) {
+      govde.eski_sifre = eski.value;
+    }
+    const r = await api("/api/yaghane/kullanicilar/" + k.id + "/sifre", "PUT", govde).catch(() => null);
+    if (!r || r.status !== 200) {
+      mesajGoster((r && r.body && r.body.mesaj) || "İnternet yok; şifre değişmedi.", "hata");
+      return;
+    }
+    durum.sifreAcik = null;
+    mesajGoster(k.kullanici_adi + " şifresi değişti." + (k.ben ? " Bu bilgisayar açık kaldı; diğer cihazlarda yeniden giriş gerekir." : " Diğer cihazlarındaki oturumları kapandı."));
+    kullanicilariCiz();
+  });
+  setTimeout(() => (eski || yeni).focus(), 0);
+  return form;
+}
+
+function kullanicilariCiz() {
+  const kap = $("kullanici-liste");
+  kap.textContent = "";
+  for (const k of durum.kullanicilar || []) {
+    const satir = el("div", "kullanici-satir");
+    const ad = el("div", "ad");
+    ad.append(el("strong", null, k.kullanici_adi), el("div", "rol", ROL_ADI[k.rol] + (k.ben ? " · sen" : "")));
+    satir.append(ad);
+    satir.append(dugme("Şifre değiştir", "kucuk", () => {
+      durum.sifreAcik = durum.sifreAcik === k.id ? null : k.id;
+      kullanicilariCiz();
+    }));
+    if (!k.ben) {
+      const sil = dugme("Sil", "kucuk tehlike", async () => {
+        if (sil.dataset.emin !== "1") {
+          sil.dataset.emin = "1";
+          sil.textContent = "Evet, " + k.kullanici_adi + " silinsin";
+          return;
+        }
+        const r = await api("/api/yaghane/kullanicilar/" + k.id, "DELETE").catch(() => null);
+        if (!r || r.status !== 200) {
+          mesajGoster((r && r.body && r.body.mesaj) || "İnternet yok; silinmedi.", "hata");
+          return;
+        }
+        mesajGoster(k.kullanici_adi + " silindi; açık oturumları kapandı.");
+        await kullanicilariYukle();
+      });
+      satir.append(sil);
+    }
+    if (durum.sifreAcik === k.id) {
+      satir.append(sifreFormu(k));
+    }
+    kap.append(satir);
+  }
+}
+
+async function kullaniciEkle(olay) {
+  olay.preventDefault();
+  const govde = { kullanici_adi: $("k-ad").value.trim().toLowerCase(), sifre: $("k-sifre").value, rol: $("k-rol").value };
+  const r = await api("/api/yaghane/kullanicilar", "POST", govde).catch(() => null);
+  if (!r || r.status !== 201) {
+    mesajGoster((r && r.body && r.body.mesaj) || "İnternet yok; kullanıcı eklenmedi.", "hata");
+    return;
+  }
+  $("k-ad").value = "";
+  $("k-sifre").value = "";
+  mesajGoster(r.body.kullanici_adi + " eklendi (" + ROL_ADI[r.body.rol] + "). Şifreyi kişiye kendin söyle; hiçbir yere kaydedilmedi.");
+  await kullanicilariYukle();
+}
+
 // ---------------------------------------------------------------- formlar
 
 async function yeniEkle(olay) {
@@ -727,6 +833,8 @@ function basla() {
     }
   });
   $("ayar-form").addEventListener("submit", ayarKaydet);
+  $("kullanici-form").addEventListener("submit", kullaniciEkle);
+  kullanicilariYukle();
   $("ara").addEventListener("input", () => {
     durum.ara = $("ara").value;
     ciz(true);

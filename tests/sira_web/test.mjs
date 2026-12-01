@@ -392,6 +392,15 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(of.includes("v.ayar.duraklama ? 0 : takiliDakika("), "duraklamada takılı uyarısı verilmez");
   }
 
+  // Paket 3: kullanıcı yönetimi
+  {
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    check(ofHtml.includes('id="kullanici-kart"') && ofHtml.includes('id="k-sifre" type="password" autocomplete="new-password"'), "ofiste kullanıcılar kartı, şifre gizli alan");
+    check(of.includes('"/api/yaghane/kullanicilar/" + k.id + "/sifre", "PUT"') && of.includes('"DELETE"'), "şifre değiştir ve sil");
+    check(of.includes("govde.eski_sifre = eski.value"), "kendi şifresinde eski şifre sorulur");
+    check(!/localStorage|setItem\(.*sifre/.test(of.slice(of.indexOf("kullanıcılar (yalnız ofis)"), of.indexOf("// ---------------------------------------------------------------- formlar"))), "şifre tarayıcıya kaydedilmez");
+  }
+
   // Paket 2: düzen
   {
     const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
