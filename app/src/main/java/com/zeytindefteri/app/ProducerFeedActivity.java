@@ -1913,10 +1913,15 @@ public class ProducerFeedActivity extends Activity {
                 secili[0] = dToken;
                 fabrika.setText(d.fabrika);
                 fabrika.setTextColor(TEXT);
-                noYazi.setText(d.siraNo + ".");
 
                 boolean sende = d.adim() == SiraDurumu.ADIM_ISLENIYOR;
                 boolean siradaki = "sirada".equals(d.durum) && d.onunde == 0;
+                // Büyük rakam: önünde kaç kişi (fiş no "11." yanıltıyordu). Sıradaki/sıra sende'de rakam yok, rozet konuşur.
+                if (sende || siradaki || d.onunde <= 0) {
+                    noYazi.setVisibility(View.GONE);
+                } else {
+                    noYazi.setText(String.valueOf(d.onunde));
+                }
                 String rozet;
                 int rozetBg;
                 int rozetFg;
@@ -1944,9 +1949,19 @@ public class ProducerFeedActivity extends Activity {
                 pillWrap.addView(pill, new LinearLayout.LayoutParams(-2, -2));
                 sag.addView(pillWrap);
 
-                String bilgi = d.onundeMetni();
-                if (!d.gosterilenTahmin().isEmpty()) {
+                String bilgi;
+                if (sende) {
+                    bilgi = "Zeytinin işleniyor";
+                } else if (siradaki) {
+                    bilgi = "Hazırlan, birazdan başlıyor";
+                } else {
+                    bilgi = d.onunde > 0 ? "kişi önünde" : "";
+                }
+                if (!sende && !d.gosterilenTahmin().isEmpty()) {
                     bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + d.gosterilenTahmin();
+                }
+                if (!d.kod.isEmpty()) {
+                    bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + "Kod " + d.kod;
                 }
                 if (!bilgi.isEmpty()) {
                     TextView b = text(bilgi, 13, MUTED, false);
