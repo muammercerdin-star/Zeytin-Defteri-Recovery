@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS sira (
   kod TEXT NOT NULL CHECK (length(kod) = 4),
   token TEXT NOT NULL UNIQUE CHECK (length(token) = 22),
   ad_sifreli TEXT CHECK (ad_sifreli IS NULL OR length(ad_sifreli) <= 160),
+  -- Sıra listesi maskesi ("Al* Özd**"), liste anahtarıyla şifreli; anahtar yalnız fiş QR'ının # parçasında. 24 saatte silinir.
+  ad_maske TEXT CHECK (ad_maske IS NULL OR length(ad_maske) <= 100),
   bul_tuz TEXT,
   bul_ozet TEXT,
   kasa INTEGER NOT NULL CHECK (kasa BETWEEN 0 AND 500),

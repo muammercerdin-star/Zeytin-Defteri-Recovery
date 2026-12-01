@@ -416,5 +416,66 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(readFileSync(join(js, "vendor/qrcode.js"), "utf8"), readFileSync(join(root, "web/tezgah/js/vendor/qrcode.js"), "utf8"), "QR kodlayıcı Web Tezgâh'takiyle aynı");
 }
 
+// ----------------------------------------------------------------- sıra listesi maskesi (şifreli)
+{
+  const Mk = await import(join(js, "maske.js"));
+  esit(Mk.adMaskele("Ali Özdemir"), "Al* Özd**", "maske: Ali Özdemir");
+  esit(Mk.adMaskele("  saadet ferda ADIRNAZLI "), "Sa* Adı**", "maske: orta ad gizli, harf düzeni");
+  esit(Mk.adMaskele("Mehmet"), "Me*", "maske: tek kelime");
+  esit(Mk.adMaskele("Al Öz"), "A* Ö**", "maske: kısa kelimede en az bir harf gizli");
+  esit(Mk.adMaskele("İsmail Işık"), "İs* Işı**", "maske: Türkçe büyük İ/I");
+  esit(Mk.adMaskele(""), "", "maske: boş");
+  esit(Mk.adMaskele("123 -"), "", "maske: harfsiz");
+  for (const ad of ["Ali Özdemir", "Mehmet", "Al Öz", "Saadet Ferda Adırnazlı", "İsmail Işık"]) {
+    check(Mk.MASKE_DESENI.test(Mk.adMaskele(ad)), "maske deseni tutar: " + ad);
+  }
+  check(!Mk.MASKE_DESENI.test("Ali Özdemir") && !Mk.MASKE_DESENI.test("Ali* Özdemir**"), "desen tam adı kabul etmez");
+
+  const sir = A.yeniSir();
+  const ham = await A.listeAnahtariHam(sir, "ornekyaghane");
+  esit(ham.length, 32, "liste anahtarı 32 bayt");
+  const baska = await A.listeAnahtariHam(sir, "baskayaghane");
+  check(A.b64u(ham) !== A.b64u(baska), "liste anahtarı fabrikaya özgü");
+  const adK = await A.adAnahtari(sir, "ornekyaghane");
+  const sif = await A.maskeSifrele(ham, "Al* Özd**");
+  check(/^1\.[A-Za-z0-9_-]{30,96}$/.test(sif), "şifreli maske biçimi (sunucu deseni): " + sif);
+  check(!sif.includes("Al") && !sif.includes("Özd"), "şifreli maskede açık harf yok");
+  esit(await A.maskeCoz(ham, sif), "Al* Özd**", "maske çözülür");
+  esit(await A.maskeCoz(baska, sif), null, "başka fabrikanın anahtarı çözemez");
+  esit(await A.maskeCoz(ham, "1.bozuk"), null, "bozuk maske null");
+  esit(await A.maskeSifrele(null, "Al*"), null, "anahtarsız maske gönderilmez");
+
+  const g = await M.yeniMusteriGovdesi({ ad: "Ali Özdemir", kasa: "48", kg: "480" }, adK, "ornekyaghane", "op-1", null, ham);
+  check(typeof g.govde.ad_maske === "string" && g.govde.ad_maske.startsWith("1."), "gövdede şifreli maske var");
+  check(!JSON.stringify(g.govde).includes("Al*") && !JSON.stringify(g.govde).includes("Özdemir"), "gövdede açık ad ya da açık maske yok");
+  esit(await A.maskeCoz(ham, g.govde.ad_maske), "Al* Özd**", "gövdedeki maske doğru");
+  const g2 = await M.yeniMusteriGovdesi({ ad: "Ali Özdemir", kasa: "48", kg: "480" }, adK, "ornekyaghane", "op-2", null, null);
+  check(!("ad_maske" in g2.govde), "liste anahtarı yoksa maske gönderilmez");
+  const g3 = await M.yeniMusteriGovdesi({ kasa: "48", kg: "480" }, null, "ornekyaghane", "op-3", null, ham);
+  check(!("ad_maske" in g3.govde), "isimsiz müşteride maske yok");
+
+  // Link # parçası: anahtar linke eklenir, sunucuya giden yol değişmez; anahtar yoksa # parçası atılır.
+  const ortakSrc = readFileSync(join(js, "ortak.js"), "utf8");
+  check(/export function listeliLink/.test(ortakSrc), "listeliLink var");
+  const ofisSrc = readFileSync(join(js, "ofis.js"), "utf8");
+  const havSrc = readFileSync(join(js, "havuzcu.js"), "utf8");
+  check((ofisSrc.match(/listeliLink\(/g) || []).length >= 2, "ofis fiş ve büyük QR liste anahtarlı");
+  check((havSrc.match(/listeliLink\(/g) || []).length >= 2, "havuzcu fiş ve WhatsApp mesajı liste anahtarlı");
+
+  // Uygulamanın Java testi için sabit vektör (anahtar 0..31, iv 12 bayt sabit). Burada Node ile doğrulanır.
+  const sabitHam = Uint8Array.from({ length: 32 }, (_, i) => i);
+  const iv = Uint8Array.from({ length: 12 }, (_, i) => 100 + i);
+  const k = await crypto.subtle.importKey("raw", sabitHam, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(A.LISTE_EK_VERI) }, k, new TextEncoder().encode("Al* Özd**")));
+  const bir = new Uint8Array(12 + ct.length);
+  bir.set(iv, 0);
+  bir.set(ct, 12);
+  const vektor = "1." + A.b64u(bir);
+  esit(await A.maskeCoz(sabitHam, vektor), "Al* Özd**", "sabit vektör çözülür");
+  if (process.env.VEKTOR_YAZ) {
+    console.log("VEKTOR " + A.b64u(sabitHam) + " " + vektor);
+  }
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
 process.exit(bad ? 1 : 0);

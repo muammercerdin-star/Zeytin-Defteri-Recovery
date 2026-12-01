@@ -5,7 +5,7 @@ import { fisYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, parolaKaydet, qrAnahtariniAl, saat } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, parolaKaydet, qrAnahtariniAl, saat } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -58,6 +58,7 @@ async function yukle() {
       durum.anahtarIzi = r.body.ayar.anahtar_izi;
       const a = await cihazAnahtari(d, r.body.yaghane.kisa_ad, r.body.ayar.anahtar_izi);
       durum.anahtar = a.anahtar;
+      durum.listeHam = a.liste || null;
       durum.anahtarDurumu = a.durum;
       anahtarUyarisi();
     }
@@ -177,7 +178,7 @@ async function yeniEkle(olay) {
   }
   const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kasa: $("y-kasa").value, kg: $("y-kg").value };
   const opId = islemKimligi();
-  const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, opId, yedek);
+  const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, opId, yedek, durum.listeHam);
   if (g.hata) {
     if (yedek) {
       yedekler.ekle([yedek]);
@@ -226,7 +227,7 @@ function gonderDugmeleri(kutu, kayit, kod) {
   if (!kayit || !kayit.tel || !kayit.link) {
     return;
   }
-  const mesaj = sirraMesaji(durum.veri.yaghane.ad, kayit.siraNo, kod, kayit.link);
+  const mesaj = sirraMesaji(durum.veri.yaghane.ad, kayit.siraNo, kod, listeliLink(kayit.link, durum.listeHam));
   const wa = el("a", "dugme ana", "WhatsApp'la gönder");
   wa.href = whatsappLinki(kayit.tel, mesaj);
   wa.target = "_blank";
@@ -312,7 +313,7 @@ function fisBas(bilgi) {
     kg: bilgi.kg,
     zaman: bilgi.zaman,
     ad: bilgi.ad,
-    link: bilgi.token ? window.location.origin + "/" + bilgi.token : bilgi.link,
+    link: listeliLink(bilgi.token ? window.location.origin + "/" + bilgi.token : bilgi.link, durum.listeHam),
     site: window.location.host,
   });
 }

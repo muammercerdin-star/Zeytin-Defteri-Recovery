@@ -29,6 +29,12 @@ export async function temizle(db, simdi) {
     db.prepare("DELETE FROM kod_yedegi WHERE ayrilma <= ?").bind(simdi - YEDEK_OMRU_MS),
     db.prepare("DELETE FROM sayac WHERE gun < ?").bind(new Date(simdi - SAYAC_OMRU_GUN * GUN_MS).toISOString().slice(0, 10)),
   ]);
+  // Şifreli liste maskesi de şifreli adla aynı ömürde (24 saat) silinir; göç uygulanmadıysa sessizce geçer.
+  await db
+    .prepare("UPDATE sira SET ad_maske = NULL WHERE gelis <= ? AND ad_maske IS NOT NULL")
+    .bind(sinirAd)
+    .run()
+    .catch(() => {});
   // Bildirim aboneleri ayrı silinir: göç henüz uygulanmadıysa (tablo yoksa) yukarıdaki toplu temizlik etkilenmesin.
   await db
     .prepare("DELETE FROM bildirim_abone WHERE olusturma <= ?")

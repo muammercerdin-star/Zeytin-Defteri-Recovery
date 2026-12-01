@@ -13,7 +13,11 @@
   anahtarıyla şifrelenir, sunucuda yalnız anahtarın parmak izi durur; telefon numarası sunucuya gitmez (yalnız
   havuzcunun tarayıcısında, o gün); elle giriş için son 2 hanenin yalnız tuzlu özeti. Sunucuda düz yalnız: kod,
   token, sıra no, konum, kasa, kg, durum, saatler, yağ kg. Şifreli ad ve özet 24 saat, satırlar 90 gün sonra
-  silinir. Web Tezgâh'ın `web.zeytindefteri.tr` Pages projesine route eklenmez.
+  silinir.
+- Çiftçinin gördüğü sıra listesi (İP9-C): başka müşteriler maskeli adla ("Al* Özd**") görünür. Maske tarayıcıda
+  üretilir ve fabrika sırrından türetilen liste anahtarıyla ŞİFRELİ gider (`ad_maske`); sunucu okuyamaz. Liste
+  anahtarı yalnız fiş/QR/WhatsApp linkinin `#l=` parçasında çiftçiye gider (sunucuya gitmez); uygulama telefonda
+  çözer. Liste cevabında kod, token, kasa, kg ve şifreli tam ad yoktur. Şifreli maske 24 saatte silinir. Web Tezgâh'ın `web.zeytindefteri.tr` Pages projesine route eklenmez.
 
 # Yayın günü notu
 

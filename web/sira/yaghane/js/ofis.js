@@ -6,7 +6,7 @@ import { yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, parolaKaydet, qrAnahtariniAl, randiman, saat } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, parolaKaydet, qrAnahtariniAl, randiman, saat } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -45,6 +45,7 @@ async function yukle() {
   if (izDegisti) {
     const a = await cihazAnahtari(d, r.body.yaghane.kisa_ad, r.body.ayar.anahtar_izi);
     durum.anahtar = a.anahtar;
+    durum.listeHam = a.liste || null;
     durum.anahtarDurumu = a.durum;
     durum.parola = a.parola || null;
     durum.adlar.clear();
@@ -107,7 +108,7 @@ function fisBas(bilgi) {
     kg: bilgi.kg,
     zaman: bilgi.zaman,
     ad: bilgi.ad,
-    link: window.location.origin + "/s/" + bilgi.token,
+    link: listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam),
     site: window.location.host,
   });
 }
@@ -116,7 +117,7 @@ function fisBas(bilgi) {
 function qrGoster(bilgi) {
   const yer = $("qr-yer");
   yer.textContent = "";
-  yer.append(qrTuvali(window.location.origin + "/s/" + bilgi.token));
+  yer.append(qrTuvali(listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam)));
   $("qr-kod").textContent = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
   durum.qrBilgi = bilgi;
   $("qr-panel").classList.remove("gizli");
@@ -402,7 +403,7 @@ async function yeniEkle(olay) {
   olay.preventDefault();
   const v = durum.veri;
   const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kasa: $("y-kasa").value, kg: $("y-kg").value };
-  const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, islemKimligi(), null);
+  const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, islemKimligi(), null, durum.listeHam);
   $("y-hata").classList.add("gizli");
   $("y-sonuc").classList.add("gizli");
   if (g.hata) {

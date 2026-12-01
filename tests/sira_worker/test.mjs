@@ -817,5 +817,78 @@ const m = [];
   check(alb[0].target.sha256_cert_fingerprints.length >= 1, "assetlinks parmak izi var");
 }
 
+// İP9-C: çiftçinin sıra listesi — maske yalnız ŞİFRELİ; liste kod/token/kasa/kg/tam ad vermez.
+{
+  const g = await girisYap("havuz1", "havuz-sifresi-1");
+  const HL = { Cookie: g.cerez, Origin: SITE };
+  const MASKE = "1." + "M".repeat(56);
+  const acik = await istek("POST", "/api/yaghane/sira", { op_id: op(), ad_sifreli: SIFRELI, ad_maske: "Al* Özd**", kasa: 3, kg: 100 }, HL);
+  esit(acik.status, 400, "açık (şifresiz) maske reddedilir");
+  const uzun = await istek("POST", "/api/yaghane/sira", { op_id: op(), ad_sifreli: SIFRELI, ad_maske: "1." + "M".repeat(200), kasa: 3, kg: 100 }, HL);
+  esit(uzun.status, 400, "boyu aşan maske reddedilir");
+  const a = await istek("POST", "/api/yaghane/sira", { op_id: op(), ad_sifreli: SIFRELI, ad_maske: MASKE, kasa: 48, kg: 480 }, HL);
+  esit(a.status, 201, "şifreli maskeyle müşteri eklenir");
+  const b = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 10, kg: 200 }, HL);
+  esit(b.status, 201, "maskesiz müşteri eklenir");
+  const kayit = await db.prepare("SELECT ad_maske FROM sira WHERE token = ?").bind(a.body.token).first();
+  esit(kayit.ad_maske, MASKE, "sunucuda yalnız şifreli maske durur");
+
+  const l = await istek("GET", "/api/sira/" + a.body.token + "/liste");
+  esit(l.status, 200, "liste 200");
+  const benim = l.body.liste.find((x) => x.sen);
+  check(Boolean(benim) && benim.sira_no === a.body.sira_no, "kendi satırım 'sen' işaretli");
+  esit(benim && benim.maske, MASKE, "kendi maskem şifreli gelir");
+  const diger = l.body.liste.find((x) => x.sira_no === b.body.sira_no);
+  check(Boolean(diger) && diger.maske === null && diger.sen === false, "maskesiz satır: maske null, sen değil");
+  check(l.body.liste.every((x) => Object.keys(x).every((k) => ["sira_no", "durum", "saat", "maske", "sen"].includes(k))), "liste satırında yalnız izinli alanlar");
+  check(l.body.liste.every((x) => x.durum === "sirada" || x.durum === "isleniyor"), "listede yalnız aktif satırlar");
+  check(!l.text.includes(b.body.token) && !l.text.includes(a.body.token), "listede token yok");
+  check(!/"(kod|kasa|kg|ad_sifreli|token|id)"/.test(l.text) && !l.text.includes(SIFRELI), "listede kod, kasa, kg, şifreli tam ad yok");
+  esit((await istek("GET", "/api/sira/" + "Z".repeat(22) + "/liste")).status, 404, "bilinmeyen token: 404");
+
+  const g2 = await girisYap("havuz2", "havuz-sifresi-2");
+  const c = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 5, kg: 300 }, { Cookie: g2.cerez, Origin: SITE });
+  esit(c.status, 201, "ikinci fabrikaya müşteri");
+  const l2 = await istek("GET", "/api/sira/" + c.body.token + "/liste");
+  check(l2.body.liste.every((x) => x.maske !== MASKE) && l2.body.liste.length === 1, "başka fabrikanın çiftçisi bu fabrikanın listesini görmez");
+
+  // Göç (goc-liste.sql) canlıda henüz yoksa: ekleme ve liste bozulmaz, maske sessizce atlanır.
+  const asil = env.DB;
+  const hatali = {
+    bind() {
+      return hatali;
+    },
+    async run() {
+      throw new Error("D1_ERROR: table sira has no column named ad_maske");
+    },
+    async all() {
+      throw new Error("D1_ERROR: no such column: ad_maske");
+    },
+    async first() {
+      throw new Error("D1_ERROR: no such column: ad_maske");
+    },
+  };
+  env.DB = new Proxy(asil, {
+    get(t, k) {
+      if (k === "prepare") {
+        return (sql) => (sql.includes("ad_maske") ? hatali : t.prepare(sql));
+      }
+      const v = t[k];
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+  const gocsuz = await istek("POST", "/api/yaghane/sira", { op_id: op(), ad_sifreli: SIFRELI, ad_maske: MASKE, kasa: 7, kg: 150 }, HL);
+  esit(gocsuz.status, 201, "göç yokken maskeli ekleme yine çalışır");
+  const lg = await istek("GET", "/api/sira/" + gocsuz.body.token + "/liste");
+  check(lg.status === 200 && lg.body.liste.every((x) => x.maske === null), "göç yokken liste maskesiz döner");
+  await temizle(env.DB, simdi);
+  env.DB = asil;
+
+  // 24 saat: şifreli maske de silinir.
+  await temizle(db, simdi + 25 * 3600 * 1000);
+  const sonra = await db.prepare("SELECT ad_maske FROM sira WHERE token = ?").bind(a.body.token).first();
+  esit(sonra && sonra.ad_maske, null, "şifreli maske 24 saat sonra silinir");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası sunucusu");
 process.exit(bad ? 1 : 0);

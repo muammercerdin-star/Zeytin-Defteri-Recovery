@@ -147,6 +147,54 @@ export async function adCoz(anahtar, kisaAd, metin) {
   }
 }
 
+// ----------------------------------------------------------------- sıra listesi maskesi
+// Çiftçilerin gördüğü sıra listesindeki "Al* Özd**" maskesi de sunucuda şifreli durur. Liste anahtarı fabrika
+// sırrından tek yönlü türetilir (fabrika anahtarını vermez); çiftçiye yalnız fiş/QR linkinin # parçasıyla gider
+// (tarayıcılar # sonrasını sunucuya göndermez). Uygulama maskeyi telefonda çözer.
+
+export const LISTE_EK_VERI = "zeytin-sira-liste";
+
+/** 32 baytlık ham liste anahtarı (çiftçiye link # parçasında b64u olarak verilir). */
+export async function listeAnahtariHam(sir, kisaAd) {
+  return hkdf(sir, "zeytin-sira/liste/" + kisaAd, 256);
+}
+
+async function listeAnahtari(ham, kullanim) {
+  return crypto.subtle.importKey("raw", ham, { name: "AES-GCM" }, false, [kullanim]);
+}
+
+/** Maskeyi şifreler: "1." + b64u(iv(12) + şifreli + etiket(16)). Maske boşsa null. */
+export async function maskeSifrele(ham, maske) {
+  const temiz = String(maske || "").trim();
+  if (!temiz || !ham) {
+    return null;
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv, additionalData: enc.encode(LISTE_EK_VERI) };
+  const anahtar = await listeAnahtari(ham, "encrypt");
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, enc.encode(temiz)));
+  const birlesik = new Uint8Array(iv.length + ct.length);
+  birlesik.set(iv, 0);
+  birlesik.set(ct, iv.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Çözülemezse null (testler ve web çiftçi sayfası için; uygulama aynısını Java'da yapar). */
+export async function maskeCoz(ham, metin) {
+  if (typeof metin !== "string" || !metin.startsWith(SURUM + ".") || !ham) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: enc.encode(LISTE_EK_VERI) };
+    const anahtar = await listeAnahtari(ham, "decrypt");
+    return dec.decode(await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12)));
+  } catch {
+    return null;
+  }
+}
+
 /** TV için kısaltma: "Ayşe Demir" → "Ayşe D." */
 export function kisalt(ad) {
   const parca = String(ad || "").trim().split(/\s+/).filter(Boolean);

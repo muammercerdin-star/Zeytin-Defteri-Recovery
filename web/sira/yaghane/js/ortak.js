@@ -1,6 +1,6 @@
 // Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
 // Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
-import { adAnahtari, iz, parolaOku, parolaYaz } from "./anahtar.js";
+import { adAnahtari, b64u, iz, listeAnahtariHam, parolaOku, parolaYaz } from "./anahtar.js";
 
 export function depo() {
   try {
@@ -124,7 +124,27 @@ export async function cihazAnahtari(d, kisaAd, sunucuIzi) {
   if (!sir || !sunucuIzi || (await iz(sir, kisaAd)) !== sunucuIzi) {
     return { anahtar: null, durum: sunucuIzi ? "eski" : "kurulmadi" };
   }
-  return { anahtar: await adAnahtari(sir, kisaAd), durum: "tamam", parola: kayitli };
+  return {
+    anahtar: await adAnahtari(sir, kisaAd),
+    liste: await listeAnahtariHam(sir, kisaAd),
+    durum: "tamam",
+    parola: kayitli,
+  };
+}
+
+/**
+ * Çiftçi linkine liste anahtarını # parçası olarak ekler ("…/<token>#l=<anahtar>"). # sonrası sunucuya gitmez;
+ * uygulama QR'dan bu anahtarı alıp sıra listesindeki maskeli adları telefonda çözer. Anahtar yoksa link aynen döner.
+ */
+export function listeliLink(link, listeHam) {
+  if (!link) {
+    return link;
+  }
+  const yalin = String(link).split("#")[0];
+  if (!listeHam) {
+    return yalin;
+  }
+  return yalin + "#l=" + b64u(listeHam);
 }
 
 /** Elle yazılan parolayı doğrulayıp kaydeder. */

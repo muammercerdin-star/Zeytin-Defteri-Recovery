@@ -1,12 +1,13 @@
 // Yeni müşteri isteğinin gövdesi: sunucuya giden alanlar burada tek yerde kurulur.
 // Ad yalnız şifreli; telefonun yalnız son 2 hanesi (sunucu tuzlu özetini saklar); numaranın kendisi hiç gitmez.
-import { adSifrele } from "./anahtar.js";
+import { adSifrele, maskeSifrele } from "./anahtar.js";
+import { adMaskele } from "./maske.js";
 import { sonIki, telefonDuzelt } from "./telefon.js";
 
-export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "son2", "kasa", "kg", "yedek"];
+export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kasa", "kg", "yedek"];
 
 /** form: {ad, telefon, kasa, kg}. anahtar yoksa ad gönderilmez (hata döner). */
-export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek) {
+export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, listeHam) {
   const kasa = Number(String(form.kasa || "").trim());
   const kg = Number(String(form.kg || "").replace(",", ".").trim());
   if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
@@ -29,6 +30,11 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek) 
       return { hata: "Bu cihazda fabrika anahtarı yok; ismi boş bırak ya da ofisten anahtarı aktar." };
     }
     govde.ad_sifreli = await adSifrele(adAnahtari, kisaAd, ad);
+    // Sıra listesinde başka çiftçilere görünen maske ("Al* Özd**") da şifreli gider; liste anahtarı yoksa gönderilmez.
+    const maske = adMaskele(ad);
+    if (listeHam && maske) {
+      govde.ad_maske = await maskeSifrele(listeHam, maske);
+    }
   }
   if (tel) {
     govde.son2 = sonIki(tel);

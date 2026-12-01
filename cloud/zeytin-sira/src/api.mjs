@@ -36,6 +36,9 @@ const AKTIF = "('sirada', 'isleniyor')";
 const TOKEN_OMRU_MS = GUN_MS;
 const YEDEK_EN_COK = 10;
 const AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
+// Sıra listesindeki maske ("Al* Özd**") liste anahtarıyla tarayıcıda şifrelenir; sunucu yalnız bu biçimi kabul eder.
+// En kısa maske ("A*") 12+2+16 = 30 bayt → 40 karakter; en uzunu ~ 12+22+16 bayt → 67 karakter.
+const MASKE_DESENI = /^1\.[A-Za-z0-9_-]{36,96}$/;
 const OP_DESENI = /^[A-Za-z0-9_-]{8,40}$/;
 const KULLANICI_DESENI = /^[a-z0-9._-]{3,40}$/;
 const IZ_DESENI = /^[A-Za-z0-9_-]{11}$/;
@@ -348,6 +351,13 @@ async function yeniMusteri(request, env, simdi) {
       }
       adSifreli = veri.ad_sifreli;
     }
+    let adMaske = null;
+    if (veri.ad_maske !== undefined && veri.ad_maske !== null && veri.ad_maske !== "") {
+      if (typeof veri.ad_maske !== "string" || !MASKE_DESENI.test(veri.ad_maske)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Liste maskesi şifreli gelmeli.");
+      }
+      adMaske = veri.ad_maske;
+    }
     let son2 = null;
     if (veri.son2 !== undefined && veri.son2 !== null && veri.son2 !== "") {
       if (typeof veri.son2 !== "string" || !/^[0-9]{2}$/.test(veri.son2)) {
@@ -403,10 +413,7 @@ async function yeniMusteri(request, env, simdi) {
           "FROM sira WHERE yaghane_id = ? AND gun = ?"
       ).bind(o.yaghane_id, o.yaghane_id, gun).first();
       try {
-        const r = await env.DB.prepare(
-          "INSERT INTO sira (yaghane_id, gun, sira_no, konum, kod, token, ad_sifreli, bul_tuz, bul_ozet, kasa, kg, durum, gelis, tahmin_baslama) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sirada', ?, ?)"
-        ).bind(o.yaghane_id, gun, ust.no, ust.konum, kod, token, adSifreli, bulTuz, bulOz, kasa, kg, simdi, tahminBaslama).run();
+        const r = await satirEkle(env.DB, [o.yaghane_id, gun, ust.no, ust.konum, kod, token, adSifreli, bulTuz, bulOz, kasa, kg, simdi, tahminBaslama], adMaske);
         const sonuc = {
           id: r.meta.last_row_id,
           sira_no: ust.no,
@@ -439,6 +446,25 @@ async function yeniMusteri(request, env, simdi) {
     }
     throw new Hata(503, "TEKRAR_DENE", "Şu an eklenemedi, tekrar dene.");
   });
+}
+
+/**
+ * Satırı ekler. ad_maske sütunu (goc-liste.sql) canlıda henüz yoksa maskesiz eklenir: göç ile yayının sırası
+ * müşteri eklemeyi hiçbir zaman bozmaz. Diğer hatalar aynen yukarı gider (UNIQUE yeniden denemesi dahil).
+ */
+async function satirEkle(db, d, adMaske) {
+  const temel = "yaghane_id, gun, sira_no, konum, kod, token, ad_sifreli, bul_tuz, bul_ozet, kasa, kg, durum, gelis, tahmin_baslama";
+  const yerler = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sirada', ?, ?";
+  if (adMaske !== null) {
+    try {
+      return await db.prepare("INSERT INTO sira (" + temel + ", ad_maske) VALUES (" + yerler + ", ?)").bind(...d, adMaske).run();
+    } catch (e) {
+      if (!/no such column|has no column/i.test(String(e && e.message))) {
+        throw e;
+      }
+    }
+  }
+  return db.prepare("INSERT INTO sira (" + temel + ") VALUES (" + yerler + ")").bind(...d).run();
 }
 
 /** Tahmin isabeti: gün bazında işlem sayısı, mutlak ve işaretli (gerçek - söylenen) dakika toplamı. */
@@ -771,6 +797,49 @@ async function ciftciDurumu(env, token, simdi) {
   // Uygulama anlık bildirimi (FCM) bununla açar: açıksa sıra eklenince cihaz kaydını yollar. Sır değil.
   body.anlik = fcmAcikMi(env);
   return json(body);
+}
+
+/**
+ * Çiftçinin gördüğü sıra listesi: aynı yağhanenin aktif satırları (işleniyor + sırada), sırayla.
+ * Her satırda yalnız sıra no, durum, tahmini saat ve ŞİFRELİ maske (ad_maske) gider; kod, token, kasa, kg ve
+ * şifreli tam ad gitmez. Maskeyi yalnız fişteki QR'ın # parçasındaki liste anahtarını taşıyan uygulama çözer.
+ */
+async function ciftciListesi(env, token, simdi) {
+  const s = await tokenSatiri(env.DB, token, simdi);
+  if (!s) {
+    throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
+  }
+  const temel = "SELECT id, durum, konum, kg, baslama, sira_no";
+  const kosul = " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF;
+  let r;
+  try {
+    r = await env.DB.prepare(temel + ", ad_maske" + kosul).bind(s.yaghane_id).all();
+  } catch (e) {
+    if (!/no such column|has no column/i.test(String(e && e.message))) {
+      throw e;
+    }
+    r = await env.DB.prepare(temel + kosul).bind(s.yaghane_id).all();
+  }
+  const satirlar = r.results || [];
+  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi);
+  const liste = sirala(satirlar).map((x) => {
+    const tah = t.byId[x.id];
+    let saat = null;
+    if (tah && x.durum === "sirada") {
+      saat = gosterilenGun(tah.baslangic, simdi);
+    }
+    if (tah && x.durum === "isleniyor") {
+      saat = gosterilenGun(tah.bitis, simdi);
+    }
+    return {
+      sira_no: x.sira_no,
+      durum: x.durum,
+      saat,
+      maske: x.ad_maske || null,
+      sen: x.id === s.id,
+    };
+  });
+  return json({ fabrika: s.fabrika, guncel: saatDakika(simdi), liste });
 }
 
 async function ciftciBul(request, env, simdi) {
@@ -1158,6 +1227,10 @@ export async function apiIstegi(request, env, ctx, simdi) {
     const ciftci = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})$/.exec(yol);
     if (ciftci && yontem === "GET") {
       return await ciftciDurumu(env, ciftci[1], simdi);
+    }
+    const liste = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})\/liste$/.exec(yol);
+    if (liste && yontem === "GET") {
+      return await ciftciListesi(env, liste[1], simdi);
     }
     const bildirim = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})\/bildirim$/.exec(yol);
     if (bildirim && yontem === "POST") {
