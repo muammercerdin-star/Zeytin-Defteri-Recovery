@@ -107,6 +107,39 @@ final class SiraBulut {
         }
     }
 
+    /** Çiftçinin gördüğü sıra listesi; null = ulaşılamadı / sıra yok. Maskeler şifreli gelir (SiraListe.maskeCoz). */
+    static java.util.List<SiraListe.Satir> liste(String token) {
+        if (!gecerliToken(token)) {
+            return null;
+        }
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(TABAN + "/api/sira/" + token + "/liste").openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(CONNECT_MS);
+            conn.setReadTimeout(READ_MS);
+            conn.setRequestProperty("Accept", "application/json");
+            if (conn.getResponseCode() != 200) {
+                return null;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                char[] buf = new char[1024];
+                int oku;
+                while ((oku = r.read(buf)) != -1 && sb.length() < MAX) {
+                    sb.append(buf, 0, oku);
+                }
+            }
+            return SiraListe.coz(sb.toString());
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
     /** token'ın sıra durumu; null = ulaşılamadı ya da sıra yok / süresi dolmuş (HTTP 200 dışı). */
     static SiraDurumu durum(String token) {
         if (!gecerliToken(token)) {

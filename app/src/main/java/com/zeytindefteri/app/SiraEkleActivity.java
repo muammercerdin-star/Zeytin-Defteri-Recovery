@@ -166,7 +166,7 @@ public final class SiraEkleActivity extends Activity {
     }
 
     /** Okunan QR metni: bizim sıra linkimiz mi? Öyleyse sırayı sunucuda doğrula ve aç. */
-    private void qrMetniGeldi(String ham) {
+    private void qrMetniGeldi(final String ham) {
         final String token = SiraQr.tokenCikar(ham);
         if (token == null) {
             qrBilgi(WARN, "Bu bir yağhane sıra QR'ı değil. Fişteki QR'ı okut.");
@@ -182,6 +182,8 @@ public final class SiraEkleActivity extends Activity {
                     qrBilgi(WARN, "Sıra bulunamadı ya da internet yok. Biraz sonra tekrar dene.");
                     return;
                 }
+                // Fiş QR'ındaki #l= liste anahtarı: sıra listesindeki maskeli adları bu telefonda çözmek için.
+                SiraListeAnahtar.linktenKaydet(this, token, ham);
                 siraAc(token);
             });
         }, "zd-sira-qr").start();

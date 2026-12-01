@@ -48,6 +48,10 @@ public final class SiramActivity extends Activity {
         }
         new SiraDefteri(new SiraDepo(this)).ekle(token);
         SiraFcmKayit.kaydet(this, token);
+        // Uygulama linkiyle (…/s/<token>#l=…) açıldıysa liste anahtarını sakla.
+        if (getIntent() != null && getIntent().getData() != null) {
+            SiraListeAnahtar.linktenKaydet(this, token, getIntent().getData().toString());
+        }
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(BG);
         govde = new LinearLayout(this);
@@ -125,10 +129,16 @@ public final class SiramActivity extends Activity {
         final String t = token;
         new Thread(() -> {
             final SiraDurumu d = SiraBulut.durum(t);
+            final java.util.List<SiraListe.Satir> l = d != null && d.aktif() ? SiraBulut.liste(t) : null;
             if (!canli) {
                 return;
             }
-            runOnUiThread(() -> ciz(d));
+            runOnUiThread(() -> {
+                ciz(d);
+                if (d != null && d.aktif() && l != null && !l.isEmpty()) {
+                    govde.addView(listeKart(l));
+                }
+            });
         }, "zd-siram").start();
     }
 
@@ -246,6 +256,70 @@ public final class SiramActivity extends Activity {
         lp.topMargin = dp(16);
         box.setLayoutParams(lp);
         return box;
+    }
+
+    /**
+     * Sıra listesi: aynı yağhanenin işlenen ve bekleyen satırları. Adlar maskeli ("Al* Özd**") ve telefonda,
+     * fişteki QR'dan gelen liste anahtarıyla çözülür; anahtar yoksa ad yerine "Müşteri" yazar.
+     */
+    private View listeKart(java.util.List<SiraListe.Satir> l) {
+        String anahtar = SiraListeAnahtar.al(this, token);
+        LinearLayout kart = new LinearLayout(this);
+        kart.setOrientation(LinearLayout.VERTICAL);
+        kart.setPadding(dp(16), dp(14), dp(16), dp(10));
+        kart.setBackground(round(CARD, 18, BORDER));
+        LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(-1, -2);
+        kp.topMargin = dp(16);
+        kart.setLayoutParams(kp);
+        kart.addView(metin("SIRA LİSTESİ", 12, GREEN, true));
+
+        boolean sifreliVar = false;
+        for (SiraListe.Satir s : l) {
+            if (s.maske != null) {
+                sifreliVar = true;
+            }
+            kart.addView(listeSatiri(s, anahtar));
+        }
+        if (sifreliVar && anahtar == null) {
+            TextView n = metin("Adları görmek için fişteki QR'ı okut.", 12, MUTED, false);
+            n.setPadding(0, dp(6), 0, 0);
+            kart.addView(n);
+        }
+        return kart;
+    }
+
+    private View listeSatiri(SiraListe.Satir s, String anahtar) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(10), dp(9), dp(10), dp(9));
+        if (s.sen) {
+            r.setBackground(round(GREEN_SOFT, 12, Color.TRANSPARENT));
+        }
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.topMargin = dp(6);
+        r.setLayoutParams(rp);
+
+        TextView no = metin(String.valueOf(s.siraNo), 16, s.sen ? GREEN : TEXT, true);
+        r.addView(no, new LinearLayout.LayoutParams(dp(34), -2));
+
+        String ad = SiraListe.maskeCoz(anahtar, s.maske);
+        if (ad == null) {
+            ad = "Müşteri";
+        }
+        if (s.sen) {
+            ad = ad + "  · Sen";
+        }
+        TextView adT = metin(ad, 15, s.sen ? GREEN : TEXT, s.sen);
+        r.addView(adT, new LinearLayout.LayoutParams(0, -2, 1));
+
+        String durum = "isleniyor".equals(s.durum) ? "İşleniyor" : "Sırada";
+        if (!s.saat.isEmpty()) {
+            durum = durum + " · ~" + s.saat;
+        }
+        TextView du = metin(durum, 13, "isleniyor".equals(s.durum) ? GREEN : MUTED, false);
+        r.addView(du, new LinearLayout.LayoutParams(-2, -2));
+        return r;
     }
 
     private View adimlar(SiraDurumu d) {

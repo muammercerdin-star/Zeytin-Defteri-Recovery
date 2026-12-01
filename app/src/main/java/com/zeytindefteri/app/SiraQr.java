@@ -49,6 +49,27 @@ final class SiraQr {
         return yolTokeni(govde.substring(bolu + 1));
     }
 
+    /**
+     * QR linkinin #l= parçasındaki liste anahtarı (sıra listesindeki maskeli adları çözmek için). Yalnız bizim
+     * adresimizden gelen ve token'ı geçerli olan linkte okunur; yoksa null.
+     */
+    static String listeAnahtari(String ham) {
+        if (ham == null || tokenCikar(ham) == null) {
+            return null;
+        }
+        int diyez = ham.indexOf('#');
+        if (diyez < 0) {
+            return null;
+        }
+        for (String parca : ham.substring(diyez + 1).trim().split("&")) {
+            if (parca.startsWith("l=")) {
+                String a = parca.substring(2);
+                return a.matches("[A-Za-z0-9_-]{43}") ? a : null;
+            }
+        }
+        return null;
+    }
+
     /** "s/<token>", "<token>", "<token>/", "<token>?x=1" gibi yollardan token'ı alır. */
     private static String yolTokeni(String yol) {
         String y = yol;
