@@ -567,8 +567,10 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const t = readFileSync(h, "utf8");
     check(!/<script(?![^>]*src="\/)/.test(t.replace(/<script type="module" src="\/[^"]+"><\/script>/g, "")), "satır içi script yok: " + h);
     check(!/style="/.test(t), "satır içi stil yok (CSP): " + h);
-    // Yalnız iki bağlantıya izin var: KVKK sayfası ve üst çubuktaki marka (zeytindefteri.tr ana sayfası). Kaynak yüklenmez.
-    check(!/https?:\/\/(?!zeytindefteri\.tr\/kvkk|zeytindefteri\.tr\/" rel="noopener")/.test(t.replace(/sira\.zeytindefteri\.tr/g, "")), "dış kaynak yok: " + h);
+    // Yalnız üç bağlantıya izin var: KVKK sayfası, üst çubuktaki marka (zeytindefteri.tr) ve uygulamanın Play sayfası
+    // (yalnız tıklanınca açılan bağlantı; sayfa açılırken hiçbir dış kaynak yüklenmez).
+    const play = /https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.zeytindefteri\.app" rel="noopener"/g;
+    check(!/https?:\/\/(?!zeytindefteri\.tr\/kvkk|zeytindefteri\.tr\/" rel="noopener")/.test(t.replace(/sira\.zeytindefteri\.tr/g, "").replace(play, "")), "dış kaynak yok: " + h);
     check(/<html lang="tr">/.test(t), "Türkçe sayfa: " + h);
   }
   for (const f of jsler) {
@@ -765,6 +767,13 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(yv.includes("Hak yağı: 9,25 lt") && yv.includes("175,75 lt"), "hak ve kalan toplamı çıkan yağa eşit: " + yv);
   const yo = O.sonucOzeti({ kg: 800, yag_kg: 185, hak_yag: 9.25 }, "litre");
   check(yo.includes("hak 9,25 lt") && yo.includes("kalan 175,75 lt"), "panelde de iki ondalık: " + yo);
+  // Sıra fişinde ilk kez gören üretici için QR tarifi ve uygulama tanıtımı
+  const sf = F.fisSatirlari({ fabrika: "F", kisaAd: "ortahan", siraNo: 25, kod: "7283", kap: "cuval", kasa: 28, kg: 1300, zaman: 0, link: "https://sira.zeytindefteri.tr/s/x", site: "sira.zeytindefteri.tr" }).map((x) => x.metin).join("\n");
+  check(sf.includes("kamerasını bu kareye tut") && sf.includes("Zeytin Defteri uygulamasıyla") && sf.includes("Play Store"), "fişte QR tarifi ve uygulama tanıtımı");
+  check(sf.includes("QR açılmazsa: sira.zeytindefteri.tr/bul") && sf.includes("Kod: 7283"), "fişte elle bulma yolu kalır");
+  const sfl = F.fisSatirlari({ fabrika: "F", kisaAd: "o", siraNo: 1, kod: "1", kap: "kasa", kasa: 1, kg: 10, zaman: 0 }).map((x) => x.metin).join("\n");
+  check(!sfl.includes("kamerasını") && sfl.includes("Sıranı görmek için: sira.zeytindefteri.tr/bul"), "QR yoksa kamera tarifi yok");
+  check(readFileSync(join(js2, "../../index.html"), "utf8").includes("details?id=com.zeytindefteri.app"), "çiftçi sayfasında uygulama bağlantısı");
   // Sıkım ücreti
   esit(O.sikimUcreti({ kg: 800, ucret_kg: 5 }), 4000, "ücret = kg × fiyat");
   esit(O.sikimUcreti({ kg: 800, ucret_kg: null }), null, "fiyat yoksa ücret yok");

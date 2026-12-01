@@ -72,12 +72,16 @@ export function fisSatirlari(b) {
   }
   satirlar.push({ tur: "bilgi", metin: tartimMetniFis(b) });
   satirlar.push({ tur: "bilgi", metin: fisZamani(b.zaman) });
+  // İlk kez fiş gören üretici için: QR'ı nasıl okutacağı ve uygulamanın ne işe yaradığı (tanıtım).
   if (b.link) {
+    satirlar.push({ tur: "etiket", metin: "TELEFONDAN TAKİP ET" });
     satirlar.push({ tur: "qr", metin: b.link });
-    satirlar.push({ tur: "not", metin: "Sıranı görmek için QR'ı okut" });
+    satirlar.push({ tur: "satir", metin: "Telefonunun kamerasını bu kareye tut, çıkan bağlantıya dokun: sıran açılır." });
   }
+  satirlar.push({ tur: "satir", metin: "Zeytin Defteri uygulamasıyla sıran yaklaşınca telefonun sesli haber verir; çıkan yağın bilgisi de gelir." });
+  satirlar.push({ tur: "not", metin: "Ücretsiz · Play Store'da “Zeytin Defteri” ara" });
   const site = (b.site || "sira.zeytindefteri.tr").replace(/^https?:\/\//, "");
-  satirlar.push({ tur: "not", metin: "Ya da: " + site + "/bul" });
+  satirlar.push({ tur: "not", metin: (b.link ? "QR açılmazsa: " : "Sıranı görmek için: ") + site + "/bul" });
   satirlar.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Kod: " + b.kod });
   // Dökmede adet yok: kodla elle bulmak için ikinci bilgi yalnız telefonun son 2 hanesi.
   if (b.kap === "dokme") {

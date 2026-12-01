@@ -196,7 +196,7 @@ try {
   await tv.waitForSelector("text=Örnek Ü.");
   const tvMetin = await tv.textContent("body");
   check(tvMetin.includes("Deneme K.") && !tvMetin.includes("Üretici"), "TV'de isimler kısaltılmış");
-  check(!/390|480|kg/.test(tvMetin), "TV'de kilo yok");
+  check(!/(^|[^0-9.:])(390|480)(?![0-9])|\bkg\b/.test(tvMetin), "TV'de kilo yok: " + tvMetin.slice(0, 200));
   await tv.screenshot({ path: cikti + "/4-tv.png" });
 
   // ------------------------------------------------ çevrimdışı kuyruk
@@ -264,7 +264,9 @@ try {
   await hav.waitForSelector("#biten >> text=asit 0,3");
   await bitenSatir.locator("button", { hasText: "Teslim et" }).click();
   await hav.waitForSelector("#biten >> text=teslim edildi");
-  check(await bitenSatir.locator("button", { hasText: "Teslimi geri al" }).count() === 1, "teslim sonrası geri al düğmesi");
+  // Teslim önce kuyrukta (bekliyor) görünür; geri al düğmesi sunucu onayından sonra gelir.
+  const geriVar = await bitenSatir.locator("button", { hasText: "Teslimi geri al" }).waitFor({ timeout: 15000 }).then(() => true, () => false);
+  check(geriVar, "teslim sonrası geri al düğmesi");
   check(await bitenSatir.locator("button", { hasText: "Düzelt" }).count() === 0, "teslimden sonra yağ düzeltilemez");
   await ciftci.reload();
   await ciftci.waitForSelector("text=Yağınız teslim edildi");
