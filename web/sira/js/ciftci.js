@@ -40,7 +40,14 @@ function ciz(v) {
   $("kod").textContent = "Kod " + v.kod;
   $("no").textContent = v.sira_no;
   const kg = Number(v.kg).toLocaleString("tr-TR");
-  $("teslim").textContent = kg + " kg · " + v.kasa + " kasa · teslim " + v.gelis;
+  // Kap: kasa, çuval ya da dökme (eski sunucu "kap" göndermez: kasa sayılır).
+  let kapYazi = "";
+  if (v.kap === "dokme") {
+    kapYazi = " · dökme";
+  } else if (Number(v.kasa) > 0) {
+    kapYazi = " · " + v.kasa + (v.kap === "cuval" ? " çuval" : " kasa");
+  }
+  $("teslim").textContent = kg + " kg" + kapYazi + " · teslim " + v.gelis;
   goster("sira-kutu", v.durum === "sirada");
   goster("saat-kutu", v.durum === "sirada" || v.durum === "isleniyor");
   if (v.durum === "sirada") {

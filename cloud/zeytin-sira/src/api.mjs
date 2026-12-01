@@ -215,7 +215,7 @@ function ofisGerekli(o) {
 
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
 async function gorunenSatirlar(db, o, gun) {
-  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg";
+  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "");
   const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + ")";
   // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
   // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
@@ -350,11 +350,12 @@ async function yeniMusteri(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   const veri = await govdeOku(request);
   return tekSefer(env, o, veri, simdi, async () => {
-    const kasa = tamSayi(veri.kasa, 0, 500);
+    const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
     const kg = sayi(veri.kg, 1, 100000);
-    if (kasa === null || kg === null) {
+    if (kasaGelen === null || kg === null) {
       throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
     }
+    const { kap, kasa } = kapOku(veri, kasaGelen);
     let adSifreli = null;
     if (veri.ad_sifreli !== undefined && veri.ad_sifreli !== null && veri.ad_sifreli !== "") {
       if (typeof veri.ad_sifreli !== "string" || !AD_DESENI.test(veri.ad_sifreli)) {
@@ -427,6 +428,9 @@ async function yeniMusteri(request, env, simdi) {
       ).bind(o.yaghane_id, o.yaghane_id, gun).first();
       try {
         const r = await satirEkle(env.DB, [o.yaghane_id, gun, ust.no, ust.konum, kod, token, adSifreli, bulTuz, bulOz, kasa, kg, simdi, tahminBaslama], adMaske);
+        if (kap !== "kasa") {
+          await kapYaz(env.DB, o.yaghane_id, r.meta.last_row_id, kap);
+        }
         const sonuc = {
           id: r.meta.last_row_id,
           sira_no: ust.no,
@@ -465,6 +469,47 @@ async function yeniMusteri(request, env, simdi) {
  * Satırı ekler. ad_maske sütunu (goc-liste.sql) canlıda henüz yoksa maskesiz eklenir: göç ile yayının sırası
  * müşteri eklemeyi hiçbir zaman bozmaz. Diğer hatalar aynen yukarı gider (UNIQUE yeniden denemesi dahil).
  */
+// ===================================================================== KAP (kasa / çuval / dökme)
+
+export const KAPLAR = ["kasa", "cuval", "dokme"];
+let kapSutunuVar = false;
+
+/** "kap" sütunu (goc-kap.sql) var mı. Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır (göç gelince açılsın). */
+async function kapVarMi(db) {
+  if (kapSutunuVar) {
+    return true;
+  }
+  try {
+    await db.prepare("SELECT kap FROM sira LIMIT 0").all();
+    kapSutunuVar = true;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** Yalnız testler için: göç öncesini taklit ederken hatırlanan bilgiyi siler. */
+export function kapOnbellegiSifirla() {
+  kapSutunuVar = false;
+}
+
+/** İstekten kap: yoksa kasa. Dökmede adet 0'a çekilir (sayılmaz). */
+function kapOku(veri, kasa) {
+  const kap = veri.kap === undefined || veri.kap === null || veri.kap === "" ? "kasa" : veri.kap;
+  if (!KAPLAR.includes(kap)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kap kasa, çuval ya da dökme olmalı.");
+  }
+  return { kap, kasa: kap === "dokme" ? 0 : kasa };
+}
+
+/** Kap yazımı (göç yoksa sessizce geçilir; kilo ve adet zaten yazılmıştır). */
+async function kapYaz(db, yaghaneId, id, kap) {
+  if (!(await kapVarMi(db))) {
+    return;
+  }
+  await db.prepare("UPDATE sira SET kap = ? WHERE id = ? AND yaghane_id = ?").bind(kap === "kasa" ? null : kap, id, yaghaneId).run();
+}
+
 async function satirEkle(db, d, adMaske) {
   const temel = "yaghane_id, gun, sira_no, konum, kod, token, ad_sifreli, bul_tuz, bul_ozet, kasa, kg, durum, gelis, tahmin_baslama";
   const yerler = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sirada', ?, ?";
@@ -640,11 +685,12 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
  * ad_maske birlikte yazılır (null = isim silindi). Biten satırda kilo yağdan az olamaz. İptal satırı düzeltilmez.
  */
 async function kayitDuzelt(env, o, veri, id) {
-  const kasa = tamSayi(veri.kasa, 0, 500);
+  const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
   const kg = sayi(veri.kg, 1, 100000);
-  if (kasa === null || kg === null) {
+  if (kasaGelen === null || kg === null) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
   }
+  const { kap, kasa } = kapOku(veri, kasaGelen);
   const s = await env.DB.prepare("SELECT id, durum, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?")
     .bind(id, o.yaghane_id)
     .first();
@@ -680,6 +726,7 @@ async function kayitDuzelt(env, o, veri, id) {
     sorgular.push(env.DB.prepare("UPDATE sira SET ad_sifreli = ? WHERE id = ? AND yaghane_id = ?").bind(adSifreli, id, o.yaghane_id));
   }
   await env.DB.batch(sorgular);
+  await kapYaz(env.DB, o.yaghane_id, id, kap);
   if (maskeVar) {
     // Maske sütunu (goc-liste.sql) yoksa sessizce geçilir; isim yine düzelir.
     await env.DB.prepare("UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ?")
@@ -687,7 +734,7 @@ async function kayitDuzelt(env, o, veri, id) {
       .run()
       .catch(() => {});
   }
-  return { durum: 200, sonuc: { id, kasa, kg } };
+  return { durum: 200, sonuc: { id, kap, kasa, kg } };
 }
 
 // ===================================================================== KULLANICILAR (yalnız ofis)
@@ -1048,8 +1095,9 @@ async function tokenSatiri(db, token, simdi) {
   if (!tokenBicimi(token)) {
     return null;
   }
+  const kapAlani = (await kapVarMi(db)) ? "s.kap, " : "";
   const sql =
-    "SELECT s.id, s.yaghane_id, s.sira_no, s.konum, s.kod, s.kasa, s.kg, s.durum, s.gelis, s.baslama, s.bitis, s.yag_kg, " +
+    "SELECT s.id, s.yaghane_id, s.sira_no, s.konum, s.kod, s.kasa, s.kg, s.durum, s.gelis, s.baslama, s.bitis, s.yag_kg, " + kapAlani +
     "y.ad AS fabrika, y.kapasite_kg_saat FROM sira s JOIN yaghane y ON y.id = s.yaghane_id WHERE s.token = ?";
   const s = await db.prepare(sql).bind(token).first();
   if (!s) {
@@ -1083,6 +1131,7 @@ async function ciftciDurumu(env, token, simdi) {
     tahmini: null,
     biter: null,
     kasa: s.kasa,
+    kap: s.kap || "kasa",
     kg: s.kg,
     gelis: saatDakika(Number(s.gelis)),
     yag_kg: s.durum === "bitti" ? s.yag_kg : null,
@@ -1178,7 +1227,8 @@ async function ciftciBul(request, env, simdi) {
       const oz = await bulOzeti(gizliTuz(env), a.bul_tuz, kod, ek);
       uyar = esit(oz, a.bul_ozet);
     } else {
-      uyar = ek === String(a.kasa);
+      // Kasa/çuval sayısı ikinci bilgidir; dökmede (0) ikinci bilgi yoktur, sıra yalnız QR/linkle açılır.
+      uyar = Number(a.kasa) > 0 && ek === String(a.kasa);
     }
     if (uyar && (await tokenSatiri(env.DB, a.token, simdi))) {
       return json({ token: a.token });

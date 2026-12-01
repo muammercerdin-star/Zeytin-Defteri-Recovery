@@ -98,6 +98,12 @@ Ofis ve havuzcu ekranındaki **Duraklat (arıza/mola)** düğmesi için `yaghane
 dokunmaz; kişisel veri değildir (yalnız duraklatıldığı an). Göç yapılmadan da sistem çalışır; yalnız Duraklat
 düğmesi "veritabanı güncellemesi uygulanmadı" der.
 
+## 4d. Kap göçü (kasa / çuval / dökme)
+
+Yeni müşteri formundaki **Nasıl geldi? Kasa · Çuval · Dökme** seçiminin saklanması için `sira` tablosuna bir sütun
+eklenir. `cloud/zeytin-sira/goc-kap.sql` içeriğini **D1 → zeytin-sira → Console**'a yapıştır, **Execute**. Kişisel
+veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bilgisi saklanmaz (kasa sayılır).
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

@@ -123,7 +123,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(Tel.tartimMetni({ kasa: 0, kg: 600 }), "Zeytininiz tartıldı: 600 kg. ", "kasasız tartım");
   esit(Tel.tartimMetni({ kasa: 5, kg: 0 }), "", "kg yoksa tartım metni yok");
   const havSrc2 = readFileSync(join(js, "havuzcu.js"), "utf8");
-  check(/kasa: son\.kasa, kg: son\.kg/.test(havSrc2) && /\{ kasa: kayit\.kasa, kg: kayit\.kg \}/.test(havSrc2), "havuzcu WhatsApp mesajına tartımı koyar");
+  check(/kap: son\.kap, kasa: son\.kasa, kg: son\.kg/.test(havSrc2) && /\{ kap: kayit\.kap, kasa: kayit\.kasa, kg: kayit\.kg \}/.test(havSrc2), "havuzcu WhatsApp mesajına tartımı (kapla) koyar");
+  esit(Tel.tartimMetni({ kap: "cuval", kasa: 12, kg: 600 }), "Zeytininiz tartıldı: 600 kg (12 çuval). ", "çuvallı tartım");
+  esit(Tel.tartimMetni({ kap: "dokme", kasa: 0, kg: 2400 }), "Zeytininiz tartıldı: 2.400 kg (dökme). ", "dökme tartım");
   const depo = new Depo();
   depo.setItem("zs_tel_2026-11-21", JSON.stringify({ 1111: { tel: "905001112233" } }));
   depo.setItem("zs_kuyruk", "[]");
@@ -363,7 +365,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const anahtar = await A.adAnahtari(sir, "ornekyaghane");
     const liste = await A.listeAnahtariHam(sir, "ornekyaghane");
     const g1 = await M.duzeltGovdesi({ ad: "Ali Veli", kasa: "8", kg: "500,5" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
-    esit(g1.govde, { op_id: "op-12345678", kasa: 8, kg: 500.5 }, "isim aynıysa yalnız tartım gider");
+    esit(g1.govde, { op_id: "op-12345678", kap: "kasa", kasa: 8, kg: 500.5 }, "isim aynıysa yalnız tartım gider");
     const g2 = await M.duzeltGovdesi({ ad: "Ali Yeni", kasa: "8", kg: "500" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
     check(g2.govde.ad_degisti === true && g2.govde.ad_sifreli && g2.govde.ad_maske, "isim değişince şifreli isim ve maske gider");
     esit(await A.adCoz(anahtar, "ornekyaghane", g2.govde.ad_sifreli), "Ali Yeni", "yeni isim çözülür");
@@ -399,6 +401,31 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(of.includes('"/api/yaghane/kullanicilar/" + k.id + "/sifre", "PUT"') && of.includes('"DELETE"'), "şifre değiştir ve sil");
     check(of.includes("govde.eski_sifre = eski.value"), "kendi şifresinde eski şifre sorulur");
     check(!/localStorage|setItem\(.*sifre/.test(of.slice(of.indexOf("kullanıcılar (yalnız ofis)"), of.indexOf("// ---------------------------------------------------------------- formlar"))), "şifre tarayıcıya kaydedilmez");
+  }
+
+  // Kap: kasa / çuval / dökme
+  {
+    const O = await import(join(js, "ortak.js"));
+    const M = await import(join(js, "musteri.js"));
+    const F = await import(join(js, "fis.js"));
+    esit(O.tartimYazi("kasa", 80, 800), "80 kasa · 800 kg", "kasa yazısı");
+    esit(O.tartimYazi(undefined, 80, 800), "80 kasa · 800 kg", "eski satır kasa");
+    esit(O.tartimYazi("cuval", 12, 600), "12 çuval · 600 kg", "çuval yazısı");
+    esit(O.tartimYazi("dokme", 0, 2400), "dökme · 2.400 kg", "dökme yazısı");
+    esit(O.tartimYazi("kasa", 0, 600), "600 kg", "adet yoksa yalnız kilo (\"0 kasa\" yazılmaz)");
+    esit(O.kasaUyarisi(0, 2400, "dokme"), "", "dökmede kasa uyarısı yok");
+    check(O.kasaUyarisi(2, 600, "cuval").startsWith("Çuval başına"), "çuvalda uyarı çuval der");
+    esit(M.kapVeAdet({ kap: "dokme", kasa: "" }), { kap: "dokme", kasa: 0 }, "dökmede adet sorulmaz");
+    check(Boolean(M.kapVeAdet({ kap: "cuval", kasa: "x" }).hata), "çuvalda adet denetlenir");
+    esit(M.kapVeAdet({ kap: "kamyon", kasa: "3" }), { kap: "kasa", kasa: 3 }, "bilinmeyen kap kasa sayılır");
+    check(M.IZINLI_ALANLAR.includes("kap"), "kap sunucuya izinli alan");
+    const fd = F.fisSatirlari({ fabrika: "F", kisaAd: "f", siraNo: 3, kod: "1234", kap: "dokme", kasa: 0, kg: 2400, zaman: 0 });
+    check(fd.some((x) => x.metin === "dökme · 2.400 kg") && fd.some((x) => x.metin.includes("yoksa QR")), "fişte dökme ve QR notu");
+    const fc = F.fisSatirlari({ fabrika: "F", kisaAd: "f", siraNo: 3, kod: "1234", kap: "cuval", kasa: 12, kg: 600, zaman: 0 });
+    check(fc.some((x) => x.metin === "12 çuval · 600 kg") && fc.some((x) => x.metin.includes("çuval sayın")), "fişte çuval");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const hvHtml = readFileSync(join(web, "yaghane/havuzcu.html"), "utf8");
+    check(ofHtml.includes('name="y-kap" value="dokme"') && hvHtml.includes('name="y-kap" value="dokme"'), "iki formda Kasa / Çuval / Dökme seçimi");
   }
 
   // Paket 2: düzen

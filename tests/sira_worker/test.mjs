@@ -268,7 +268,7 @@ const m = [];
   esit(r.status, 200, "çiftçi durumu");
   esit(
     Object.keys(r.body).sort(),
-    ["biter", "bildirim", "anlik", "duraklama", "durum", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg"].sort(),
+    ["biter", "bildirim", "anlik", "duraklama", "durum", "kap", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg"].sort(),
     "çiftçi cevabındaki alanlar"
   );
   esit(r.body.onunde, 3, "önünde 3 kişi");
@@ -463,6 +463,46 @@ const m = [];
   esit(sil.status, 200, "ofis havuzcuyu siler");
   esit((await girisYap("havuz9", "yeni-sifre-456", "192.0.2.43")).r.status, 401, "silinen kullanıcı giremez");
   esit((await db.prepare("SELECT COUNT(*) AS n FROM oturum WHERE kullanici_id = ?").bind(yeni.body.id).first()).n, 0, "silinenin oturumu kalmaz");
+}
+
+// kap: kasa / çuval / dökme
+{
+  const cuval = await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "cuval", kasa: 12, kg: 600 }, H);
+  esit(cuval.status, 201, "çuvalla gelen eklenir");
+  const dokme = await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "dokme", kasa: 7, kg: 2400 }, H);
+  esit(dokme.status, 201, "dökme eklenir");
+  esit((await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "dokme", kg: 2400 }, H)).status, 201, "dökmede adet gerekmez");
+  esit((await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "kamyon", kasa: 1, kg: 100 }, H)).status, 400, "geçersiz kap");
+  const db1 = await db.prepare("SELECT kap, kasa FROM sira WHERE id = ?").bind(dokme.body.id).first();
+  esit([db1.kap, db1.kasa], ["dokme", 0], "dökmede adet 0'a çekilir");
+  const cc = await istek("GET", "/api/sira/" + cuval.body.token);
+  esit([cc.body.kap, cc.body.kasa], ["cuval", 12], "çiftçi kap ve adedi görür");
+  esit((await istek("GET", "/api/sira/" + m[3].token)).body.kap, "kasa", "eski satır kasa sayılır");
+  const pl = await istek("GET", "/api/yaghane/gun", undefined, O);
+  esit(pl.body.sira.find((x) => x.id === dokme.body.id).kap, "dokme", "panel kapı görür");
+  const bulD = await istek("POST", "/api/sira/bul", { fabrika: "ornekyaghane", kod: dokme.body.kod, ek: "0" }, { "CF-Connecting-IP": "203.0.113.77" });
+  esit(bulD.status, 404, "dökmede '0' ikinci bilgi sayılmaz (kodu bilen sırayı açamaz)");
+  const bulC = await istek("POST", "/api/sira/bul", { fabrika: "ornekyaghane", kod: cuval.body.kod, ek: "12" }, { "CF-Connecting-IP": "203.0.113.78" });
+  check(bulC.status === 200 && bulC.body.token === cuval.body.token, "çuval sayısı ikinci bilgi olur");
+  const dz = await istek("POST", "/api/yaghane/sira/" + cuval.body.id + "/duzelt", { op_id: op(), kap: "dokme", kasa: 12, kg: 600 }, O);
+  esit([dz.status, dz.body.kap, dz.body.kasa], [200, "dokme", 0], "düzeltmede kap değişir, dökmede adet 0");
+  await istek("POST", "/api/yaghane/sira/" + cuval.body.id + "/duzelt", { op_id: op(), kap: "kasa", kasa: 12, kg: 600 }, O);
+  esit((await db.prepare("SELECT kap FROM sira WHERE id = ?").bind(cuval.body.id).first()).kap, null, "kasaya dönünce kap boş (kasa)");
+  // Göç yoksa: eklenir, panel ve çiftçi sayfası çalışır.
+  db.exec("ALTER TABLE sira DROP COLUMN kap");
+  (await import(join(dir, "src/api.mjs"))).kapOnbellegiSifirla();
+  const gocsuz = await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "cuval", kasa: 5, kg: 250 }, H);
+  esit(gocsuz.status, 201, "göç yokken de müşteri eklenir");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).status, 200, "göç yokken panel çalışır");
+  esit((await istek("GET", "/api/sira/" + gocsuz.body.token)).body.kap, "kasa", "göç yokken kap kasa sayılır");
+  db.exec(readFileSync(join(dir, "goc-kap.sql"), "utf8"));
+  for (const x of [cuval, dokme, gocsuz]) {
+    await istek("POST", "/api/yaghane/sira/" + x.body.id + "/iptal", { op_id: op() }, O);
+  }
+  const ucuncu = (await db.prepare("SELECT id FROM sira WHERE kap = 'dokme' AND durum = 'sirada'").all()).results;
+  for (const x of ucuncu) {
+    await istek("POST", "/api/yaghane/sira/" + x.id + "/iptal", { op_id: op() }, O);
+  }
 }
 
 // ofis ayarları ve anahtar izi

@@ -177,21 +177,67 @@ export function geriAlMetni(s) {
   return "İptali geri al";
 }
 
-/** Kasa başına kilo olağan dışıysa uyarı metni (engellemez, "emin misin" diye sorar); olağansa "". */
-export function kasaUyarisi(kasa, kgDeger) {
+// ---------------------------------------------------------------- kap: kasa / çuval / dökme
+
+export const KAP_ADI = { kasa: "kasa", cuval: "çuval", dokme: "dökme" };
+
+/** Tartım yazısı: "80 kasa · 800 kg", "12 çuval · 600 kg", "dökme · 2.400 kg"; adet yoksa yalnız kilo. */
+export function tartimYazi(kap, adet, kgDeger) {
+  if (kap === "dokme") {
+    return "dökme · " + kg(kgDeger);
+  }
+  const n = Number(adet);
+  if (!(n > 0)) {
+    return kg(kgDeger);
+  }
+  return n + " " + (KAP_ADI[kap] || "kasa") + " · " + kg(kgDeger);
+}
+
+/**
+ * Yeni müşteri formundaki "Nasıl geldi?" seçimi (name="y-kap"): seçilen kap, adet etiketini ve dökmede adet
+ * kutusunun gizlenmesini yönetir. Dönen: { kap(), sifirla() }.
+ */
+export function kapSecimiBagla(form) {
+  const radyolar = Array.from(form.querySelectorAll('input[name="y-kap"]'));
+  const etiket = form.querySelector("#y-kasa-etiket");
+  const kutu = form.querySelector("#y-kasa-kutu");
+  const kap = () => {
+    const secili = radyolar.find((r) => r.checked);
+    return secili ? secili.value : "kasa";
+  };
+  const guncelle = () => {
+    const k = kap();
+    etiket.textContent = k === "cuval" ? "Çuval sayısı" : "Kasa sayısı";
+    kutu.classList.toggle("gizli", k === "dokme");
+  };
+  for (const r of radyolar) {
+    r.addEventListener("change", guncelle);
+  }
+  guncelle();
+  return {
+    kap,
+    sifirla() {
+      for (const r of radyolar) {
+        r.checked = r.value === "kasa";
+      }
+      guncelle();
+    },
+  };
+}
+
+/** Kasa/çuval başına kilo olağan dışıysa uyarı metni (engellemez, "emin misin" diye sorar); olağansa "". Dökmede yok. */
+export function kasaUyarisi(kasa, kgDeger, kap = "kasa") {
   const k = Number(kasa);
   const z = Number(kgDeger);
-  if (!(k > 0) || !(z > 0)) {
+  if (kap === "dokme" || !(k > 0) || !(z > 0)) {
     return "";
   }
+  const birim = kap === "cuval" ? "Çuval" : "Kasa";
   const kasaBasi = z / k;
   const yazi = kasaBasi.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
   // Aralık geniş tutuldu: bazı yağhanelerde "kasa" çuval ya da sandıktır (kasa başı 45–70 kg görülüyor).
-  if (kasaBasi < 5) {
-    return "Kasa başına " + yazi + " kg düşüyor; kilo ya da kasa yanlış olabilir.";
-  }
-  if (kasaBasi > 80) {
-    return "Kasa başına " + yazi + " kg düşüyor; kilo ya da kasa yanlış olabilir.";
+  if (kasaBasi < 5 || kasaBasi > 80) {
+    return birim + " başına " + yazi + " kg düşüyor; kilo ya da " + birim.toLocaleLowerCase("tr-TR") + " sayısı yanlış olabilir.";
   }
   return "";
 }

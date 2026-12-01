@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS sira (
   bul_tuz TEXT,
   bul_ozet TEXT,
   kasa INTEGER NOT NULL CHECK (kasa BETWEEN 0 AND 500),
+  -- Kap: kasa (NULL da kasa sayılır), cuval ya da dokme (traktör/römork; adet 0). goc-kap.sql ekler.
+  kap TEXT CHECK (kap IS NULL OR kap IN ('kasa', 'cuval', 'dokme')),
   kg REAL NOT NULL CHECK (kg > 0 AND kg <= 100000),
   durum TEXT NOT NULL CHECK (durum IN ('sirada', 'isleniyor', 'bitti', 'iptal')),
   gelis INTEGER NOT NULL,

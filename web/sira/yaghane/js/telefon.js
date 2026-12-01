@@ -22,13 +22,13 @@ export function sonIki(tel) {
 }
 
 /** Çiftçiye giden mesaj: isim yok, yalnız fabrika, sıra no, kod ve link. */
-/** tartim (isteğe bağlı): {kasa, kg} — araç zeytini aldıysa çiftçi evde; kantar bilgisi mesajda gelir. */
+/** tartim (isteğe bağlı): {kap, kasa, kg} — araç zeytini aldıysa çiftçi evde; kantar bilgisi mesajda gelir. */
 export function sirraMesaji(fabrika, siraNo, kod, link, tartim) {
   const no = siraNo ? "Sıranız " + siraNo + " (kod " + kod + ")." : "Sıra kodunuz " + kod + ".";
   return fabrika + ": zeytininiz sıraya alındı. " + tartimMetni(tartim) + no + " Sıranızı buradan takip edebilirsiniz: " + link;
 }
 
-/** "Zeytininiz tartıldı: 1.500 kg (70 kasa). " ya da kg yoksa "". */
+/** "Zeytininiz tartıldı: 1.500 kg (70 kasa). " / "(12 çuval)" / "(dökme)"; kg yoksa "". */
 export function tartimMetni(tartim) {
   const kg = Math.round(Number(tartim && tartim.kg));
   if (!Number.isFinite(kg) || kg <= 0) {
@@ -36,7 +36,12 @@ export function tartimMetni(tartim) {
   }
   const kasa = Number(tartim.kasa);
   const kgYazi = kg.toLocaleString("tr-TR") + " kg";
-  const kasaYazi = Number.isInteger(kasa) && kasa > 0 ? " (" + kasa + " kasa)" : "";
+  let kasaYazi = "";
+  if (tartim.kap === "dokme") {
+    kasaYazi = " (dökme)";
+  } else if (Number.isInteger(kasa) && kasa > 0) {
+    kasaYazi = " (" + kasa + (tartim.kap === "cuval" ? " çuval)" : " kasa)");
+  }
   return "Zeytininiz tartıldı: " + kgYazi + kasaYazi + ". ";
 }
 

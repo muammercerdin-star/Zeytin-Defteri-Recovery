@@ -4,15 +4,30 @@ import { adSifrele, maskeSifrele } from "./anahtar.js";
 import { adMaskele } from "./maske.js";
 import { sonIki, telefonDuzelt } from "./telefon.js";
 
-export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kasa", "kg", "yedek"];
+export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kap", "kasa", "kg", "yedek"];
+export const KAPLAR = ["kasa", "cuval", "dokme"];
 
-/** form: {ad, telefon, kasa, kg}. anahtar yoksa ad gönderilmez (hata döner). */
-export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, listeHam) {
-  const kasa = Number(String(form.kasa || "").trim());
-  const kg = Number(String(form.kg || "").replace(",", ".").trim());
-  if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
-    return { hata: "Kasa sayısını yaz." };
+/** Kap ve adet: dökmede adet 0 (sorulmaz); kasa/çuvalda 0-500 tam sayı. Dönen {kap, kasa} ya da {hata}. */
+export function kapVeAdet(form) {
+  const kap = KAPLAR.includes(form.kap) ? form.kap : "kasa";
+  if (kap === "dokme") {
+    return { kap, kasa: 0 };
   }
+  const kasa = Number(String(form.kasa || "").trim());
+  if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
+    return { hata: kap === "cuval" ? "Çuval sayısını yaz." : "Kasa sayısını yaz." };
+  }
+  return { kap, kasa };
+}
+
+/** form: {ad, telefon, kap, kasa, kg}. anahtar yoksa ad gönderilmez (hata döner). */
+export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, listeHam) {
+  const ka = kapVeAdet(form);
+  if (ka.hata) {
+    return { hata: ka.hata };
+  }
+  const kasa = ka.kasa;
+  const kg = Number(String(form.kg || "").replace(",", ".").trim());
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
     return { hata: "Kantar kilosunu yaz." };
   }
@@ -23,7 +38,7 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
       return { hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
     }
   }
-  const govde = { op_id: opId, kasa, kg };
+  const govde = { op_id: opId, kap: ka.kap, kasa, kg };
   const ad = String(form.ad || "").trim();
   if (ad) {
     if (!adAnahtari) {
@@ -50,15 +65,16 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
  * yeniden şifrelenir. Boş isim = isim silinir. Anahtar yoksa isim değiştirilemez.
  */
 export async function duzeltGovdesi(form, eskiAd, adAnahtari, kisaAd, opId, listeHam) {
-  const kasa = Number(String(form.kasa || "").trim());
-  const kg = Number(String(form.kg || "").replace(",", ".").trim());
-  if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
-    return { hata: "Kasa sayısını yaz." };
+  const ka = kapVeAdet(form);
+  if (ka.hata) {
+    return { hata: ka.hata };
   }
+  const kasa = ka.kasa;
+  const kg = Number(String(form.kg || "").replace(",", ".").trim());
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
     return { hata: "Kantar kilosunu yaz." };
   }
-  const govde = { op_id: opId, kasa, kg };
+  const govde = { op_id: opId, kap: ka.kap, kasa, kg };
   const ad = String(form.ad || "").trim();
   if (ad === String(eskiAd || "").trim()) {
     return { govde };

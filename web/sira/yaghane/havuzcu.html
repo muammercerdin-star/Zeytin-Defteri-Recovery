@@ -43,8 +43,16 @@
     <input id="y-ad" autocomplete="off" maxlength="40">
     <label for="y-tel">Telefon (isteğe bağlı; sıra linki buradan gider, sunucuya gitmez)</label>
     <input id="y-tel" type="tel" inputmode="tel" autocomplete="off">
-    <label for="y-kasa">Kasa</label>
-    <input id="y-kasa" inputmode="numeric" autocomplete="off">
+    <span class="etiket-yazi">Nasıl geldi?</span>
+    <div class="kap-sec" role="radiogroup" aria-label="Zeytin nasıl geldi">
+        <label><input type="radio" name="y-kap" value="kasa" checked> Kasa</label>
+        <label><input type="radio" name="y-kap" value="cuval"> Çuval</label>
+        <label><input type="radio" name="y-kap" value="dokme"> Dökme</label>
+      </div>
+    <div id="y-kasa-kutu">
+      <label for="y-kasa" id="y-kasa-etiket">Kasa sayısı</label>
+      <input id="y-kasa" inputmode="numeric" autocomplete="off">
+    </div>
     <label for="y-kg">Kilo (kantar)</label>
     <input id="y-kg" inputmode="decimal" autocomplete="off">
     <div id="y-hata" class="hata gizli" role="alert"></div>

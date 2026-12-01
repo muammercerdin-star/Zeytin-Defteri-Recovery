@@ -129,6 +129,7 @@ export function yerelGorunum(sira, islemler, simdi) {
         kod: is.govde.yedek ? is.govde.yedek.kod : "····",
         token: is.govde.yedek ? is.govde.yedek.token : null,
         ad_sifreli: is.govde.ad_sifreli || null,
+        kap: is.govde.kap || "kasa",
         kasa: is.govde.kasa,
         kg: is.govde.kg,
         durum: "sirada",

@@ -6,7 +6,7 @@ import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -109,6 +109,7 @@ function fisBas(bilgi) {
     kisaAd: v.yaghane.kisa_ad,
     siraNo: bilgi.siraNo,
     kod: bilgi.kod,
+    kap: bilgi.kap,
     kasa: bilgi.kasa,
     kg: bilgi.kg,
     zaman: bilgi.zaman,
@@ -213,10 +214,18 @@ function duzenleFormu(s, ad, yol) {
   adGiris.maxLength = 40;
   adGiris.autocomplete = "off";
   adGiris.setAttribute("aria-label", "İsim, kod " + s.kod);
+  const kapSec = el("select");
+  for (const [deger, ad] of [["kasa", "Kasa"], ["cuval", "Çuval"], ["dokme", "Dökme"]]) {
+    const secenek = el("option", null, ad);
+    secenek.value = deger;
+    secenek.selected = (s.kap || "kasa") === deger;
+    kapSec.append(secenek);
+  }
+  kapSec.setAttribute("aria-label", "Nasıl geldi, kod " + s.kod);
   const kasaGiris = el("input");
   kasaGiris.inputMode = "numeric";
   kasaGiris.value = String(s.kasa);
-  kasaGiris.setAttribute("aria-label", "Kasa, kod " + s.kod);
+  kasaGiris.setAttribute("aria-label", "Adet (kasa ya da çuval), kod " + s.kod);
   const kgGiris = el("input");
   kgGiris.inputMode = "decimal";
   kgGiris.value = String(s.kg).replace(".", ",");
@@ -227,12 +236,12 @@ function duzenleFormu(s, ad, yol) {
     durum.duzenle = null;
     ciz(true);
   });
-  form.append(etiketli("İsim", adGiris), etiketli("Kasa", kasaGiris), etiketli("Kilo", kgGiris), kaydet, vazgec);
+  form.append(etiketli("İsim", adGiris), etiketli("Kap", kapSec), etiketli("Adet", kasaGiris), etiketli("Kilo", kgGiris), kaydet, vazgec);
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
     const v = durum.veri;
     const g = await duzeltGovdesi(
-      { ad: adGiris.value, kasa: kasaGiris.value, kg: kgGiris.value },
+      { ad: adGiris.value, kap: kapSec.value, kasa: kasaGiris.value, kg: kgGiris.value },
       ad || "",
       durum.anahtar,
       v.yaghane.kisa_ad,
@@ -243,7 +252,7 @@ function duzenleFormu(s, ad, yol) {
       mesajGoster(g.hata, "hata");
       return;
     }
-    const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg);
+    const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
     if (uyari && !onaylandiMi(durum.onay, "duzelt-" + s.id, g.govde.kasa + "|" + g.govde.kg)) {
       mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
       return;
@@ -275,7 +284,7 @@ function islemHucresi(s, ilk, son, ad) {
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
     kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
-    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token };
+    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
     menu.append(duzenleDugmesi(s));
     const ara = araDugmesi(s);
@@ -469,7 +478,7 @@ function aktifTablo(aktifler, adMap, v) {
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
-      hucre("bilgi-h tartim-h", s.kasa + " kasa · " + kg(s.kg), "Tartım"),
+      hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
       hucre("bilgi-h", saat(s.gelis), "Geliş"),
       hucre("bilgi-h tahmin-h", tahmini, s.durum === "isleniyor" ? "Bitiş" : "Tahmini"),
       durumHucresi(s),
@@ -515,7 +524,7 @@ function bitenTablo(bitenler, adMap) {
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
-      hucre("bilgi-h tartim-h", s.kasa + " kasa · " + kg(s.kg), "Tartım"),
+      hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
       hucre("bilgi-h", saat(s.gelis), "Geliş"),
       hucre("bilgi-h", saat(s.bitis), "Bitiş"),
       hucre(sinif, sonuc, "Sonuç"),
@@ -766,7 +775,7 @@ async function kullaniciEkle(olay) {
 async function yeniEkle(olay) {
   olay.preventDefault();
   const v = durum.veri;
-  const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kasa: $("y-kasa").value, kg: $("y-kg").value };
+  const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kap: durum.kapSecim.kap(), kasa: $("y-kasa").value, kg: $("y-kg").value };
   const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, islemKimligi(), null, durum.listeHam);
   $("y-hata").classList.add("gizli");
   $("y-sonuc").classList.add("gizli");
@@ -775,8 +784,8 @@ async function yeniEkle(olay) {
     $("y-hata").classList.remove("gizli");
     return;
   }
-  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg);
-  if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kasa + "|" + g.govde.kg)) {
+  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
+  if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
     $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
     $("y-hata").classList.remove("gizli");
     return;
@@ -789,7 +798,7 @@ async function yeniEkle(olay) {
   }
   const ad = String(form.ad || "").trim();
   $("y-sonuc").textContent = "✓ " + r.body.sira_no + ". sıra" + (ad ? " · " + kisalt(ad) : "") + " · kod " + r.body.kod + " ";
-  const bilgi = { siraNo: r.body.sira_no, kod: r.body.kod, kasa: g.govde.kasa, kg: g.govde.kg, zaman: Date.now(), ad, token: r.body.token };
+  const bilgi = { siraNo: r.body.sira_no, kod: r.body.kod, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg, zaman: Date.now(), ad, token: r.body.token };
   // Numara yalnız bu tarayıcıda: "Ara" düğmesi için koda bağlı deftere yazılır, sunucuya gitmez.
   if (g.tel) {
     defter().kaydet(r.body.kod, { tel: g.tel });
@@ -799,6 +808,7 @@ async function yeniEkle(olay) {
   qrGoster(bilgi);
   $("y-ad").value = "";
   $("y-kasa").value = "";
+  durum.kapSecim.sifirla();
   $("y-kg").value = "";
   $("y-tel").value = "";
   await yukle();
@@ -833,6 +843,7 @@ function basla() {
     }
   });
   $("ayar-form").addEventListener("submit", ayarKaydet);
+  durum.kapSecim = kapSecimiBagla($("yeni-form"));
   $("kullanici-form").addEventListener("submit", kullaniciEkle);
   kullanicilariYukle();
   $("ara").addEventListener("input", () => {

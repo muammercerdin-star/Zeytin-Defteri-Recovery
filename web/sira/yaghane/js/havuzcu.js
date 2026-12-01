@@ -5,7 +5,7 @@ import { fisYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -164,6 +164,7 @@ function formAc(ac) {
   $("y-hata").classList.add("gizli");
   if (ac) {
     $("yeni-form").reset();
+    durum.kapSecim.sifirla();
     $("y-kasa").focus();
   }
 }
@@ -180,7 +181,7 @@ async function yeniEkle(olay) {
     $("y-hata").classList.remove("gizli");
     return;
   }
-  const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kasa: $("y-kasa").value, kg: $("y-kg").value };
+  const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kap: durum.kapSecim.kap(), kasa: $("y-kasa").value, kg: $("y-kg").value };
   const opId = islemKimligi();
   const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, opId, yedek, durum.listeHam);
   if (g.hata) {
@@ -191,8 +192,8 @@ async function yeniEkle(olay) {
     $("y-hata").classList.remove("gizli");
     return;
   }
-  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg);
-  if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kasa + "|" + g.govde.kg)) {
+  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
+  if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
     if (yedek) {
       yedekler.ekle([yedek]);
     }
@@ -200,7 +201,7 @@ async function yeniEkle(olay) {
     $("y-hata").classList.remove("gizli");
     return;
   }
-  kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri " + form.kasa + " kasa" });
+  kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg) });
   durum.sonEklenen = {
     opId,
     tel: g.tel,
@@ -208,12 +209,13 @@ async function yeniEkle(olay) {
     link: yedek ? yedek.link : null,
     siraNo: null,
     ad: String(form.ad || "").trim(),
+    kap: g.govde.kap,
     kasa: g.govde.kasa,
     kg: g.govde.kg,
     zaman: Date.now(),
   };
   if (g.tel && yedek) {
-    defter().kaydet(yedek.kod, { tel: g.tel, link: yedek.link, siraNo: null, kasa: g.govde.kasa, kg: g.govde.kg });
+    defter().kaydet(yedek.kod, { tel: g.tel, link: yedek.link, siraNo: null, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg });
   }
   formAc(false);
   eklendiGoster();
@@ -230,7 +232,7 @@ function eklendiGuncelle(s) {
   son.link = s.body.link;
   son.siraNo = s.body.sira_no;
   if (son.tel) {
-    defter().kaydet(son.kod, { tel: son.tel, link: son.link, siraNo: son.siraNo, kasa: son.kasa, kg: son.kg });
+    defter().kaydet(son.kod, { tel: son.tel, link: son.link, siraNo: son.siraNo, kap: son.kap, kasa: son.kasa, kg: son.kg });
   }
   eklendiGoster();
 }
@@ -240,7 +242,7 @@ function gonderDugmeleri(kutu, kayit, kod) {
   if (!kayit || !kayit.tel || !kayit.link) {
     return;
   }
-  const mesaj = sirraMesaji(durum.veri.yaghane.ad, kayit.siraNo, kod, listeliLink(kayit.link, durum.listeHam), { kasa: kayit.kasa, kg: kayit.kg });
+  const mesaj = sirraMesaji(durum.veri.yaghane.ad, kayit.siraNo, kod, listeliLink(kayit.link, durum.listeHam), { kap: kayit.kap, kasa: kayit.kasa, kg: kayit.kg });
   const wa = el("a", "dugme ana", "WhatsApp'la gönder");
   wa.href = whatsappLinki(kayit.tel, mesaj);
   wa.target = "_blank";
@@ -271,7 +273,7 @@ function eklendiGoster() {
 function satirBilgisi(s, ad) {
   const b = el("div", "bilgi");
   b.append(el("div", "ad", ad || "Kod " + s.kod));
-  let alt = kg(s.kg) + " · " + s.kasa + " kasa";
+  let alt = tartimYazi(s.kap, s.kasa, s.kg);
   if (ad) {
     alt += " · kod " + s.kod;
   }
@@ -322,6 +324,7 @@ function fisBas(bilgi) {
     kisaAd: v.yaghane.kisa_ad,
     siraNo: bilgi.siraNo,
     kod: bilgi.kod,
+    kap: bilgi.kap,
     kasa: bilgi.kasa,
     kg: bilgi.kg,
     zaman: bilgi.zaman,
@@ -333,7 +336,7 @@ function fisBas(bilgi) {
 
 function digerIslemler(s, ad) {
   const kutu = el("div", "dugmeler");
-  kutu.append(dugme("Fiş yazdır", "", () => fisBas({ siraNo: s.sira_no, kod: s.kod, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token })));
+  kutu.append(dugme("Fiş yazdır", "", () => fisBas({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token })));
   const kayit = defter().al(s.kod);
   if (kayit) {
     const gonderKutu = el("div", "dugmeler");
@@ -372,7 +375,7 @@ function isleniyorKarti(s, ad) {
   const takili = durum.veri ? takiliDakika(s, durum.veri.ayar.kapasite_kg_saat, Date.now()) : 0;
   const k = el("div", takili ? "kart vurgu takili" : "kart vurgu");
   k.append(el("div", "ad", (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod)));
-  k.append(el("div", "alt", kg(s.kg) + " · " + s.kasa + " kasa · başladı " + saat(s.baslama) + (s.tahmini ? " · tahmini bitiş " + s.tahmini : "")));
+  k.append(el("div", "alt", tartimYazi(s.kap, s.kasa, s.kg) + " · başladı " + saat(s.baslama) + (s.tahmini ? " · tahmini bitiş " + s.tahmini : "")));
   if (takili) {
     // Unutulan "Bitti" sıradakilerin saatini kaydırır.
     k.append(el("div", "takili-not", "⚠ " + takili + " dk'dır işleniyor. Bittiyse “Bitti”ye bas."));
@@ -531,6 +534,7 @@ function basla() {
   $("yeni-ac").addEventListener("click", () => formAc(true));
   $("yeni-vazgec").addEventListener("click", () => formAc(false));
   $("yeni-form").addEventListener("submit", yeniEkle);
+  durum.kapSecim = kapSecimiBagla($("yeni-form"));
   $("eklendi-fis").addEventListener("click", () => {
     const son = durum.sonEklenen;
     if (son && son.kod) {

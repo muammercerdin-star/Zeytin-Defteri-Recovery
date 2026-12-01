@@ -168,6 +168,14 @@ select { font: inherit; font-size: 18px; width: 100%; min-height: 48px; padding:
 .kullanici-satir .rol { font-size: 13px; color: var(--soluk); font-weight: 600; }
 .kullanici-satir form { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .kullanici-satir form input { flex: 1 1 160px; font-size: 16px; min-height: 42px; }
+/* Kap seçimi: Kasa · Çuval · Dökme (büyük dokunma alanı). */
+.etiket-yazi { display: block; font-size: 14px; color: var(--soluk); font-weight: 600; margin: 12px 0 5px; }
+.kap-sec { display: flex; gap: 6px; flex-wrap: wrap; }
+.kap-sec label { margin: 0; flex: 1 1 0; min-width: 84px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 6px 10px; border: 1.5px solid var(--cizgi); border-radius: 14px; background: #fff;
+  color: var(--yazi); font-size: 16px; font-weight: 700; cursor: pointer; }
+.kap-sec label:has(input:checked) { border-color: var(--yesil-dolu); background: var(--yesil-acik); color: var(--yesil); }
+.kap-sec input { width: auto; min-height: 0; margin: 0; accent-color: var(--yesil); }
 /* Kodla arama: başlığın sağında; telefonda alta iner. */
 .sira-baslik { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sira-baslik h2 { flex: 1 1 auto; }

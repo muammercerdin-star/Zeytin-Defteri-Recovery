@@ -15,9 +15,21 @@ function kgMetni(kg) {
   return Number(kg || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg";
 }
 
+/** Fişteki tartım satırı: "80 kasa · 800 kg", "12 çuval · 600 kg", "dökme · 2.400 kg". */
+function tartimMetniFis(b) {
+  if (b.kap === "dokme") {
+    return "dökme · " + kgMetni(b.kg);
+  }
+  const birim = b.kap === "cuval" ? " çuval" : " kasa";
+  if (!(Number(b.kasa) > 0)) {
+    return kgMetni(b.kg);
+  }
+  return b.kasa + birim + " · " + kgMetni(b.kg);
+}
+
 /**
  * Fişin satırları (saf; testler bunu denetler).
- * b: {fabrika, kisaAd, siraNo, kod, kasa, kg, zaman, ad, link, site}
+ * b: {fabrika, kisaAd, siraNo, kod, kap, kasa, kg, zaman, ad, link, site}
  */
 export function fisSatirlari(b) {
   const satirlar = [{ tur: "fabrika", metin: b.fabrika }];
@@ -30,7 +42,7 @@ export function fisSatirlari(b) {
   if (b.ad) {
     satirlar.push({ tur: "ad", metin: b.ad });
   }
-  satirlar.push({ tur: "bilgi", metin: b.kasa + " kasa · " + kgMetni(b.kg) });
+  satirlar.push({ tur: "bilgi", metin: tartimMetniFis(b) });
   satirlar.push({ tur: "bilgi", metin: fisZamani(b.zaman) });
   if (b.link) {
     satirlar.push({ tur: "qr", metin: b.link });
@@ -39,7 +51,12 @@ export function fisSatirlari(b) {
   const site = (b.site || "sira.zeytindefteri.tr").replace(/^https?:\/\//, "");
   satirlar.push({ tur: "not", metin: "Ya da: " + site + "/bul" });
   satirlar.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Kod: " + b.kod });
-  satirlar.push({ tur: "not", metin: "Son 2 hane: telefonun (yoksa kasa sayın)" });
+  // Dökmede adet yok: kodla elle bulmak için ikinci bilgi yalnız telefonun son 2 hanesi.
+  if (b.kap === "dokme") {
+    satirlar.push({ tur: "not", metin: "Son 2 hane: telefonun (yoksa QR'ı okut)" });
+  } else {
+    satirlar.push({ tur: "not", metin: "Son 2 hane: telefonun (yoksa " + (b.kap === "cuval" ? "çuval" : "kasa") + " sayın)" });
+  }
   return satirlar;
 }
 
