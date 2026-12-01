@@ -809,6 +809,20 @@ const m = [];
     esit(fcmCagrilar[1].mesaj.data.baslik, "Sıra sende", "FCM: sıra sende başlığı");
     esit(await esikF(fcmC), 3, "FCM: yaklaştı + sıra sende bitleri");
 
+    // Yağ yazılınca "Yağın hazır" bir kez gider; mesajda litre yok (FCM içeriği Google'dan açık geçer).
+    await db.prepare("UPDATE sira SET durum = 'bitti', yag_kg = 80 WHERE id = 9203").run();
+    await api.yagBildir(fenv, 9002, 9203, T);
+    esit(fcmCagrilar.length, 3, "FCM: yağ hazır haberi gider");
+    esit(fcmCagrilar[2].mesaj.notification.title, "Yağın hazır", "FCM: yağ hazır başlığı");
+    check(!/80/.test(fcmCagrilar[2].mesaj.notification.body) && /3333/.test(fcmCagrilar[2].mesaj.notification.body), "FCM: yağ mesajında litre yok, yalnız kod");
+    esit(fcmCagrilar[2].mesaj.data.sira_token, tFc, "FCM: yağ haberi sıra sayfasını açar");
+    esit(await esikF(fcmC), 7, "FCM: yağ hazır biti işaretlenir");
+    await db.prepare("UPDATE sira SET yag_kg = 85 WHERE id = 9203").run();
+    await api.yagBildir(fenv, 9002, 9203, T);
+    esit(fcmCagrilar.length, 3, "FCM: yağ düzeltilince ikinci haber gitmez");
+    await api.yagBildir(fenv, 9001, 9203, T);
+    esit(fcmCagrilar.length, 3, "FCM: başka fabrikanın satırına haber gitmez");
+
     // Ölü cihaz (UNREGISTERED) → silinir. E (tFe) önünde 1 → yaklaştı denenir, 404 döner.
     await db.prepare("INSERT INTO fcm_abone (yaghane_id, token, fcm, esik_durumu, olusturma) VALUES (9002, ?, ?, 0, ?)").bind(tFe, fcmE, T).run();
     olenFcm = fcmE;

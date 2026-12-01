@@ -621,6 +621,13 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
   if (islem !== "yag") {
     bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
   }
+  // Yağ yazıldıysa (sonradan ya da Bitti'yle birlikte) çiftçiye "Yağın hazır".
+  if (islem === "yag" || islem === "bitti") {
+    const is = yagBildir(env, o.yaghane_id, id, simdi).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(is);
+    }
+  }
   return cevap;
 }
 
@@ -1301,6 +1308,45 @@ export async function fcmTetikle(env, yaghaneId, simdi) {
 
 /** Sıra işlemini bloklamadan tetikle: waitUntil ile cevaptan sonra çalışır, hatası yutulur.
  *  Web push (VAPID) ve anlık FCM birbirinden bağımsız; biri kapalıyken öteki çalışır. */
+/** Yağ hazır biti (eşik bitleriyle aynı alanda): 1 = yaklaştı, 2 = sıra sende, 4 = yağ hazır. */
+export const YAG_HAZIR_BITI = 4;
+
+/**
+ * Yağ yazılınca o sırayı takip eden cihazlara BİR KEZ "Yağın hazır" haberi. Mesajda litre yok: FCM bildirimi
+ * Google'dan açık geçer; miktar çiftçinin kendi sayfasında/uygulamasında görünür (yalnız kod gider).
+ * Yağ düzeltilince ya da geri alınıp yeniden yazılınca tekrar gönderilmez (bit işaretli).
+ */
+export async function yagBildir(env, yaghaneId, siraId, simdi) {
+  const s = await env.DB.prepare("SELECT id, token, kod, durum, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?")
+    .bind(siraId, yaghaneId)
+    .first();
+  if (!s || s.durum !== "bitti" || !s.yag_kg) {
+    return;
+  }
+  const m = { bit: YAG_HAZIR_BITI, baslik: "Yağın hazır", metin: "Sıkım bitti, yağın hazır. Litresini sıra sayfanda gör. (kod " + s.kod + ")" };
+  const isler = [];
+  if (fcmAcikMi(env)) {
+    const r = await env.DB.prepare("SELECT token, fcm, esik_durumu FROM fcm_abone WHERE token = ?").bind(s.token).all().catch(() => null);
+    for (const a of (r && r.results) || []) {
+      if ((a.esik_durumu & m.bit) === 0) {
+        isler.push(fcmAboneyeGonder(env, a, s, m, simdi));
+      }
+    }
+  }
+  if (bildirimAcikMi(env)) {
+    const r = await env.DB.prepare("SELECT token, endpoint, p256dh, auth, esik_durumu FROM bildirim_abone WHERE token = ?")
+      .bind(s.token)
+      .all()
+      .catch(() => null);
+    for (const a of (r && r.results) || []) {
+      if ((a.esik_durumu & m.bit) === 0) {
+        isler.push(aboneyeGonder(env, a, mesajGovdesi(m.baslik, m.metin, ciftciLinki(env, s.token)), m.bit, simdi));
+      }
+    }
+  }
+  await Promise.allSettled(isler);
+}
+
 function bildirimTetikleGuvenli(env, ctx, yaghaneId, simdi) {
   const is = Promise.allSettled([
     bildirimTetikle(env, yaghaneId, simdi),
