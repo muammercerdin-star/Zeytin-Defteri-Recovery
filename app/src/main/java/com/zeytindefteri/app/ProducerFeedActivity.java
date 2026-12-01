@@ -7440,11 +7440,17 @@ public class ProducerFeedActivity extends Activity {
         return nav;
     }
 
+    /** Alt menü en son hangi sekmeyle çizildi: yeni sekme "açılır", eskisi "söner" (Claude tarzı oynama). */
+    private String navSonBolum = null;
+    private String navOncekiBolum = null;
+
     private void refreshBottomNav() {
         if (bottomNav == null) {
             return;
         }
 
+        navOncekiBolum = navSonBolum;
+        navSonBolum = currentSection;
         bottomNav.removeAllViews();
         bottomNav.addView(navItem(R.drawable.ic_home_nav, "Ana Sayfa", "HOME"), navWeight());
         bottomNav.addView(navItem(R.drawable.ic_garden_nav, "Bahçelerim", "GARDENS"), navWeight());
@@ -7508,7 +7514,15 @@ public class ProducerFeedActivity extends Activity {
         pill.setOrientation(LinearLayout.VERTICAL);
         pill.setGravity(Gravity.CENTER);
         pill.setPadding(dp(14), dp(6), dp(14), dp(6));
-        pill.setBackground(round(active ? NAV_ACTIVE : Color.TRANSPARENT, 14, Color.TRANSPARENT));
+        // Hareket yalnız gerçek sekme değişiminde: yeni sekmenin hapı açılır, eskisininki söner.
+        boolean yeniAcilan = active && navOncekiBolum != null && !section.equals(navOncekiBolum);
+        boolean eskiSonen = !active && section.equals(navOncekiBolum) && !section.equals(currentSection);
+        GradientDrawable hapZemin = round(NAV_ACTIVE, 14, Color.TRANSPARENT);
+        if (active || eskiSonen) {
+            pill.setBackground(hapZemin);
+        } else {
+            pill.setBackground(round(Color.TRANSPARENT, 14, Color.TRANSPARENT));
+        }
         pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         ImageView image = new ImageView(this);
@@ -7533,11 +7547,70 @@ public class ProducerFeedActivity extends Activity {
         pill.addView(title, labelParams);
 
         item.addView(pill, new LinearLayout.LayoutParams(-2, -2));
+        navHareketi(item, pill, image, hapZemin, yeniAcilan, eskiSonen);
         item.setOnClickListener(v -> {
             // Elek artık alt menülü bir sekme; kayıt formu sekmeden açılır.
             showSection(section);
         });
         return item;
+    }
+
+    /**
+     * Alt menü hareketi (Claude uygulamasındaki gibi):
+     * - Dokunurken hap hafifçe içeri basılır (%92), bırakınca geri gelir.
+     * - Yeni sekme: hap zemini belirerek küçükten esneyerek büyür; simge bir an büyüyüp yerine oturur.
+     * - Eski sekme: hap zemini sönerek kaybolur.
+     * Telefonun "animasyonları kapat" ayarı açıksa Android süreleri sıfırlar; hareket kendiliğinden kapanır.
+     */
+    private void navHareketi(LinearLayout item, LinearLayout pill, ImageView image, GradientDrawable hapZemin,
+                             boolean yeniAcilan, boolean eskiSonen) {
+        item.setOnTouchListener((v, e) -> {
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) {
+                pill.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).start();
+            } else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                pill.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+            }
+            return false;
+        });
+        if (yeniAcilan) {
+            hapZemin.setAlpha(0);
+            pill.setScaleX(0.82f);
+            pill.setScaleY(0.82f);
+            ValueAnimator belir = ValueAnimator.ofInt(0, 255);
+            belir.setDuration(200);
+            belir.addUpdateListener(an -> {
+                hapZemin.setAlpha((Integer) an.getAnimatedValue());
+                pill.invalidate();
+            });
+            belir.start();
+            pill.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(320)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f))
+                    .start();
+            image.animate()
+                    .scaleX(1.22f)
+                    .scaleY(1.22f)
+                    .setDuration(130)
+                    .withEndAction(() -> image.animate()
+                            .scaleX(1f)
+                            .scaleY(1f)
+                            .setDuration(220)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(3f))
+                            .start())
+                    .start();
+        }
+        if (eskiSonen) {
+            ValueAnimator son = ValueAnimator.ofInt(255, 0);
+            son.setDuration(180);
+            son.addUpdateListener(an -> {
+                hapZemin.setAlpha((Integer) an.getAnimatedValue());
+                pill.invalidate();
+            });
+            son.start();
+        }
     }
 
     private LinearLayout.LayoutParams navWeight() {
