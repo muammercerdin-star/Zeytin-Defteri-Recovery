@@ -2047,6 +2047,7 @@ public class ProducerFeedActivity extends Activity {
     }
 
     private static final String SERIT_ETIKETI = "zd_sira_serit";
+    private static final String SIRAM_KART_ETIKETI = "zd_siram_kart";
 
     /** Takip edilen bir yağhane sırası var mı (hata olursa yok sayılır). */
     private boolean siraTakipVar() {
@@ -2152,26 +2153,33 @@ public class ProducerFeedActivity extends Activity {
             body.addView(homeRoleSwitch(), sp);
         }
 
-        // Yağhane Sıram: takip edilen aktif sıra varsa EN ÜSTTE belirgin kart (hero'dan önce) — çiftçi için o an
-        // en önemli bilgi. Yoksa "+Sıra ekle" kartı hero'dan sonra, alt sırada. Tamamı korumalı.
+        // Yağhane Sıram: aktif sıra varsa kart zeytin takviminin altında; yoksa mevsimde şerit (bahçe seçicinin
+        // altında), mevsim dışında "+Sıra ekle" kartı hero'dan sonra. Tamamı korumalı.
         boolean siraVar = false;
         try {
             siraVar = !new SiraDefteri(new SiraDepo(this)).tokenlar().isEmpty();
         } catch (RuntimeException ignored) {
         }
-        if (siraVar) {
-            try {
-                View siram = siramKart();
-                if (siram != null) {
-                    LinearLayout.LayoutParams siramP = new LinearLayout.LayoutParams(-1, -2);
-                    siramP.setMargins(dp(16), dp(4), dp(16), dp(4));
-                    body.addView(siram, siramP);
-                }
-            } catch (RuntimeException ignored) {
-            }
-        }
-
         body.addView(hero);
+
+        // Aktif sıra kartı: zeytin takviminin hemen altında (hava kartından önce). Hero önbellekten yeniden
+        // kullanılabildiği için önceki kart etiketiyle bulunup kaldırılır, yenisi takvimin arkasına konur.
+        try {
+            View eskiKart = hero.findViewWithTag(SIRAM_KART_ETIKETI);
+            if (eskiKart != null && eskiKart.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) eskiKart.getParent()).removeView(eskiKart);
+            }
+            if (siraVar) {
+                View siram = siramKart();
+                View takvim = hero.findViewWithTag(TanecikTour.TAG_TAKVIM);
+                if (siram != null && takvim != null && takvim.getParent() instanceof android.view.ViewGroup) {
+                    siram.setTag(SIRAM_KART_ETIKETI);
+                    android.view.ViewGroup kap = (android.view.ViewGroup) takvim.getParent();
+                    kap.addView(siram, kap.indexOfChild(takvim) + 1, homeCardParams(14));
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
         // Önbellekten gelen hero'daki şerit: takip edilen sıra varsa gizli, yoksa görünür.
         View serit = hero.findViewWithTag(SERIT_ETIKETI);
         if (serit != null) {
