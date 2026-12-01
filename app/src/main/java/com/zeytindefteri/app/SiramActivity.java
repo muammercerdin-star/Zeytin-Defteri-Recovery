@@ -75,7 +75,100 @@ public final class SiramActivity extends Activity {
     protected void onPause() {
         canli = false;
         zamanlayici.removeCallbacks(yenileIs);
+        // Ekrandan çıkınca sesli okuma susar.
+        if (tts != null) {
+            tts.stop();
+        }
+        okuYazisi(false);
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) {
+            tts.shutdown();
+            tts = null;
+        }
+        super.onDestroy();
+    }
+
+    // ----------------------------------------------------------------- "Sesli oku" (yağ sonucu)
+
+    private android.speech.tts.TextToSpeech tts;
+    private boolean ttsHazir = false;
+    private String bekleyenOkuma = null;
+    private TextView okuDugmesi;
+
+    /** "Sesli oku" düğmesi: aynı mesajı (telefonda kurulan, isimli) Türkçe sesle okur; okurken "Durdur" olur. */
+    private void okuDokun(SiraDurumu d) {
+        if (tts != null && tts.isSpeaking()) {
+            tts.stop();
+            okuYazisi(false);
+            return;
+        }
+        String metin = SiraYagHaberi.sesliMetin(this, d);
+        if (metin.isEmpty()) {
+            return;
+        }
+        if (tts == null) {
+            bekleyenOkuma = metin;
+            okuYazisi(true);
+            tts = new android.speech.tts.TextToSpeech(getApplicationContext(), durum -> runOnUiThread(() -> ttsKuruldu(durum)));
+            return;
+        }
+        if (ttsHazir) {
+            oku(metin);
+        }
+    }
+
+    private void ttsKuruldu(int durum) {
+        if (tts == null) {
+            return;
+        }
+        if (durum == android.speech.tts.TextToSpeech.SUCCESS) {
+            int sonuc = tts.setLanguage(new java.util.Locale("tr", "TR"));
+            ttsHazir = sonuc != android.speech.tts.TextToSpeech.LANG_MISSING_DATA
+                    && sonuc != android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED;
+        }
+        if (!ttsHazir) {
+            okuYazisi(false);
+            android.widget.Toast.makeText(this, "Telefonda Türkçe ses paketi yok; ses ayarlarından indirilebilir.",
+                    android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        tts.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+            @Override
+            public void onStart(String id) {
+                runOnUiThread(() -> okuYazisi(true));
+            }
+
+            @Override
+            public void onDone(String id) {
+                runOnUiThread(() -> okuYazisi(false));
+            }
+
+            @Override
+            public void onError(String id) {
+                runOnUiThread(() -> okuYazisi(false));
+            }
+        });
+        if (bekleyenOkuma != null) {
+            oku(bekleyenOkuma);
+            bekleyenOkuma = null;
+        }
+    }
+
+    private void oku(String metin) {
+        okuYazisi(true);
+        tts.speak(metin, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "zd-yag-sonuc");
+    }
+
+    private void okuYazisi(boolean okuyor) {
+        if (okuDugmesi == null) {
+            return;
+        }
+        okuDugmesi.setText(okuyor ? "■ Durdur" : "▶ Sesli oku");
+        okuDugmesi.setContentDescription(okuyor ? "Sesli okumayı durdur" : "Yağ sonucunu sesli oku");
     }
 
     private static final long YENILEME_MS = 30_000L;
@@ -351,15 +444,28 @@ public final class SiramActivity extends Activity {
                 z.setPadding(0, dp(2), 0, 0);
                 box.addView(z);
             }
-            // Telefonda kurulan "Yağın hazır" mesajı (isimli); çiftçi eşine/ortağına gönderebilir.
+            // Telefonda kurulan "Yağın hazır" mesajı (isimli): sesli okunur ya da eşine/ortağına gönderilir.
+            LinearLayout dugmeler = new LinearLayout(this);
+            dugmeler.setOrientation(LinearLayout.HORIZONTAL);
+            TextView oku = metin("▶ Sesli oku", 15, CARD, true);
+            oku.setPadding(dp(16), dp(10), dp(16), dp(10));
+            oku.setBackground(round(GREEN, 999, GREEN));
+            oku.setOnClickListener(v -> okuDokun(d));
+            okuDugmesi = oku;
+            boolean okuyor = tts != null && tts.isSpeaking();
+            okuYazisi(okuyor);
+            dugmeler.addView(oku, new LinearLayout.LayoutParams(-2, -2));
             TextView paylas = metin("Sonucu paylaş", 15, GREEN, true);
             paylas.setPadding(dp(14), dp(10), dp(14), dp(10));
             paylas.setBackground(round(CARD, 999, GREEN));
             paylas.setContentDescription("Yağ sonucunu paylaş");
             paylas.setOnClickListener(v -> sonucPaylas(d));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-2, -2);
+            sp.leftMargin = dp(10);
+            dugmeler.addView(paylas, sp);
             LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
             pp.topMargin = dp(12);
-            box.addView(paylas, pp);
+            box.addView(dugmeler, pp);
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(12);
