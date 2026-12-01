@@ -11,7 +11,7 @@ checks = [
     ("kenar isigi durum ve ses seviyesiyle", "glow.state(typing?State.IDLE:next,speaking)" in c and "glow.rms(rms)" in c),
     ("acilinca/kapaninca dugmeye haber", "host.opened(true);" in c and "host.opened(false);" in c),
     ("dugme acikken kure kalir", "public void open(boolean on)" in o and "(next==State.IDLE&&!open)" in o),
-    ("dugme yazisi durumu gosterir", 'label = "DİNLİYOR"' in p and 'label = "ASİSTAN"' in p),
+    ("dugme yazisi durumu gosterir", 'label = "Dinliyor"' in p and 'label = "Asistan"' in p),
     ("alt menu konumu verilir", "public int navTopOnScreen()" in p),
 ]
 bad = 0

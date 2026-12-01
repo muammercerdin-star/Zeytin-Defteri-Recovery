@@ -114,6 +114,6 @@ for name in ['ProfileActivity','BlockedUsersActivity','RemindersActivity','Priva
 for xml in (root/'app/src/main/res').rglob('*.xml'):ET.parse(xml)
 for icon in re.findall(r'R.drawable.(\w+)',view+access):assert any((root/'app/src/main/res/drawable').glob(icon+'.*')),icon
 nav=shell.split('private void refreshBottomNav()')[1].split('private LinearLayout navItem')[0]
-positions=[nav.index(x) for x in ['"Ana Sayfa"','"Bahçelerim"','"Elek"','"ASİSTAN"','"Zeytin Ligi"','"Sohbet"','"Ayarlar"']];assert positions==sorted(positions)
+positions=[nav.index(x) for x in ['"Ana Sayfa"','"Bahçelerim"','"Elek"','"Asistan"','"Zeytin Ligi"','"Sohbet"','"Ayarlar"']];assert positions==sorted(positions)
 assert 'section.equals(currentSection)' in shell
 print('PASS static: atomic host wiring, existing intents/logout, seven tabs, scrollbar, XML and Manifest')

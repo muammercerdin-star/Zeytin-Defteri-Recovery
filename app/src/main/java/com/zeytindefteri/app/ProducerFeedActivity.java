@@ -407,7 +407,7 @@ public class ProducerFeedActivity extends Activity {
                 bottomNav,
                 new LinearLayout.LayoutParams(
                         -1,
-                        dp(88)
+                        dp(80)
                 )
         );
 
@@ -7424,18 +7424,17 @@ public class ProducerFeedActivity extends Activity {
 
         // Arka plandan ayrılsın: sayfa zemininden belirgin daha açık bir zemin + üstte ince ayırıcı çizgi.
         // Böylece alt menü "ayrı bir çubuk" gibi durur, tonlar birbirine karışmaz.
+        // Claude tarzı sade çubuk: sayfayla aynı zemin, üstte yalnız saç teli kalınlığında çizgi, gölge yok.
         android.graphics.drawable.GradientDrawable navFill = new android.graphics.drawable.GradientDrawable();
-        navFill.setColor(GreenTheme.color(R.color.zd_nav));
+        navFill.setColor(BG);
         android.graphics.drawable.GradientDrawable navLine = new android.graphics.drawable.GradientDrawable();
         navLine.setColor(GreenTheme.color(R.color.zd_border));
         android.graphics.drawable.LayerDrawable navBg = new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[]{navLine, navFill});
-        navBg.setLayerInset(1, 0, dp(1), 0, 0);
+        navBg.setLayerInset(1, 0, 1, 0, 0);
         nav.setBackground(navBg);
 
-        nav.setElevation(
-                dp(16)
-        );
+        nav.setElevation(0f);
 
         return nav;
     }
@@ -7463,12 +7462,16 @@ public class ProducerFeedActivity extends Activity {
         plus.setTag(TanecikTour.TAG_MIKROFON);
         plus.setContentDescription("Zeytin Asistanını aç. İşlem eklemek için uzun bas.");
         plus.setElevation(dp(8));
-        assistantItem.addView(plus, new LinearLayout.LayoutParams(dp(60), dp(60)));
-        TextView assistantLabel = text("ASİSTAN", 12, TEXT, true);
+        assistantItem.addView(plus, new LinearLayout.LayoutParams(dp(54), dp(54)));
+        TextView assistantLabel = text("Asistan", 11, MUTED, false);
         assistantNavLabel = assistantLabel;
         assistantLabel.setGravity(Gravity.CENTER);
+        assistantLabel.setSingleLine(true);
+        assistantLabel.setIncludeFontPadding(false);
         assistantLabel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        assistantItem.addView(assistantLabel, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams assistantLabelParams = new LinearLayout.LayoutParams(-1, -2);
+        assistantLabelParams.topMargin = dp(3);
+        assistantItem.addView(assistantLabel, assistantLabelParams);
         bottomNav.addView(assistantItem, new LinearLayout.LayoutParams(dp(64), -1));
 
         plus.setOnClickListener(v -> {
@@ -7508,20 +7511,15 @@ public class ProducerFeedActivity extends Activity {
         item.setTag(TanecikTour.NAV + section);   // Tanecik turu bu düğmeye basar
         item.setSelected(active);
 
-        // Claude tarzı aktif göstergesi: kayan daire / nokta yerine ikon+etiketi saran yumuşak bir "hap".
-        // Pasifte zemin şeffaf; böylece vurgu renk değil biçimdir, tonlar arka planla karışmaz.
-        LinearLayout pill = new LinearLayout(this);
-        pill.setOrientation(LinearLayout.VERTICAL);
-        pill.setGravity(Gravity.CENTER);
-        pill.setPadding(dp(14), dp(6), dp(14), dp(6));
-        // Hareket yalnız gerçek sekme değişiminde: yeni sekmenin hapı açılır, eskisininki söner.
+        // Claude tarzı (Material 3) gösterge: yalnız SİMGENİN arkasında ince bir kapsül; yazı altta, kapsülün dışında.
+        // Seçili: simge yeşil, yazı beyaz yarı kalın. Diğerleri gri ve ince. Pasifte kapsül şeffaf.
+        android.widget.FrameLayout pill = new android.widget.FrameLayout(this);
+        // Hareket yalnız gerçek sekme değişiminde: yeni sekmenin kapsülü açılır, eskisininki söner.
         boolean yeniAcilan = active && navOncekiBolum != null && !section.equals(navOncekiBolum);
         boolean eskiSonen = !active && section.equals(navOncekiBolum) && !section.equals(currentSection);
-        GradientDrawable hapZemin = round(NAV_ACTIVE, 14, Color.TRANSPARENT);
+        GradientDrawable hapZemin = round(NAV_ACTIVE, 15, Color.TRANSPARENT);
         if (active || eskiSonen) {
             pill.setBackground(hapZemin);
-        } else {
-            pill.setBackground(round(Color.TRANSPARENT, 14, Color.TRANSPARENT));
         }
         pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
@@ -7529,24 +7527,22 @@ public class ProducerFeedActivity extends Activity {
         image.setImageResource(icon);
         image.setColorFilter(active ? GREEN : MUTED);
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        pill.addView(image, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        pill.addView(image, new android.widget.FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
 
-        // 4 sekmeye indiğimiz için yer açıldı: yazıları büyüttük (çiftçi için okunaklı).
-        TextView title = text(label, 12, active ? GREEN : MUTED, active);
+        TextView title = text(label, 11, active ? TEXT : MUTED, active);
         title.setGravity(Gravity.CENTER);
-        // Tek satır: dar ekranda "Bahçelerim" kelimenin ortasından bölünmesin; sığmazsa yazı biraz küçülür.
+        // Tek satır; dar ekranda sığmazsa yazı biraz küçülür ("Bahçelerim", "Zeytin Ligi" kesilmesin).
         title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if (android.os.Build.VERSION.SDK_INT >= 26) {
-            title.setAutoSizeTextTypeUniformWithConfiguration(10, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            title.setAutoSizeTextTypeUniformWithConfiguration(9, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         }
         title.setIncludeFontPadding(false);
         title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -2);
-        labelParams.topMargin = dp(4);
-        pill.addView(title, labelParams);
 
-        item.addView(pill, new LinearLayout.LayoutParams(-2, -2));
+        item.addView(pill, new LinearLayout.LayoutParams(dp(56), dp(30)));
+        LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
+        labelParams.topMargin = dp(5);
+        item.addView(title, labelParams);
         navHareketi(item, pill, image, hapZemin, yeniAcilan, eskiSonen);
         item.setOnClickListener(v -> {
             // Elek artık alt menülü bir sekme; kayıt formu sekmeden açılır.
@@ -7562,7 +7558,7 @@ public class ProducerFeedActivity extends Activity {
      * - Eski sekme: hap zemini sönerek kaybolur.
      * Telefonun "animasyonları kapat" ayarı açıksa Android süreleri sıfırlar; hareket kendiliğinden kapanır.
      */
-    private void navHareketi(LinearLayout item, LinearLayout pill, ImageView image, GradientDrawable hapZemin,
+    private void navHareketi(LinearLayout item, View pill, ImageView image, GradientDrawable hapZemin,
                              boolean yeniAcilan, boolean eskiSonen) {
         item.setOnTouchListener((v, e) -> {
             int a = e.getActionMasked();
@@ -7635,25 +7631,26 @@ public class ProducerFeedActivity extends Activity {
         }
     }
 
-    /** Alt menüdeki asistan yazısı: kapalıyken "ASİSTAN", açıkken durumu (Siri gibi). */
+    /** Alt menüdeki asistan yazısı: kapalıyken "Asistan", açıkken durumu (Siri gibi). Diğer sekmelerle aynı stil. */
     private void assistantNavLabel(ZeytinAssistantConversation.State state) {
         if (assistantNavLabel == null) {
             return;
         }
         String label;
         if (state == null) {
-            label = "ASİSTAN";
+            label = "Asistan";
         } else {
             switch (state) {
-                case LISTENING: label = "DİNLİYOR"; break;
-                case PROCESSING: label = "DÜŞÜNÜYOR"; break;
-                case ANSWERING: label = "KONUŞUYOR"; break;
-                case ERROR: label = "TEKRAR DENE"; break;
-                default: label = "DOKUN"; break;
+                case LISTENING: label = "Dinliyor"; break;
+                case PROCESSING: label = "Düşünüyor"; break;
+                case ANSWERING: label = "Konuşuyor"; break;
+                case ERROR: label = "Tekrar dene"; break;
+                default: label = "Dokun"; break;
             }
         }
         assistantNavLabel.setText(label);
-        assistantNavLabel.setTextColor(state == null ? TEXT : GREEN);
+        assistantNavLabel.setTextColor(state == null ? MUTED : GREEN);
+        assistantNavLabel.setTypeface(Typeface.DEFAULT, state == null ? Typeface.NORMAL : Typeface.BOLD);
     }
 
     private void openZeytinAssistant() {
