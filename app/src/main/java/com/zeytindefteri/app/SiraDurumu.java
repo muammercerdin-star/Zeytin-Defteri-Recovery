@@ -188,23 +188,34 @@ public final class SiraDurumu {
         return durum.equals("bitti") && yagKg == null;
     }
 
-    /** Çıkan yağ, örn. "92 kg" / "92,5 kg" / "1.040 kg"; bitmemiş ya da yağ yazılmamışsa boş. */
+    /**
+     * Çıkan yağ LİTRE (yağhane yağı litreyle teslim eder; sunucu alanı tarihî olarak "yag_kg", sayı litredir).
+     * Örn. "150 litre" / "92,5 litre"; bitmemiş ya da yağ yazılmamışsa boş.
+     */
     public String yagMetni() {
         if (!durum.equals("bitti") || yagKg == null || yagKg <= 0) {
             return "";
         }
-        return ondalik(yagKg) + " kg";
+        return ondalik(yagKg) + " litre";
+    }
+
+    /** Dar yer için kısa: "150 lt" (ana ekran kartının büyük yazısı). */
+    public String yagKisaMetni() {
+        if (!durum.equals("bitti") || yagKg == null || yagKg <= 0) {
+            return "";
+        }
+        return ondalik(yagKg) + " lt";
     }
 
     /**
-     * Randıman, yağhanenin dediği gibi: "5,2 kg zeytine 1 kg yağ · %19,2". Zeytin kilosu ya da yağ yoksa boş.
+     * Randıman, yağhanenin dediği gibi: "5,3 kg zeytine 1 litre yağ". Zeytin kilo, yağ litre olduğu için
+     * yüzde yazılmaz (kilo/litre yüzdesi yanıltır). Zeytin kilosu ya da yağ yoksa boş.
      */
     public String randimanMetni() {
-        Double r = randiman();
-        if (r == null || yagKg <= 0 || !durum.equals("bitti")) {
+        if (!durum.equals("bitti") || yagKg == null || yagKg <= 0 || kg <= 0) {
             return "";
         }
-        return ondalik(kg / yagKg) + " kg zeytine 1 kg yağ · %" + ondalik(r);
+        return ondalik(kg / yagKg) + " kg zeytine 1 litre yağ";
     }
 
     /** Bir ondalık, Türkçe virgül ve binlik nokta; ",0" yazılmaz: 92 → "92", 92.46 → "92,5", 1040 → "1.040". */

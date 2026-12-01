@@ -2057,12 +2057,12 @@ public class ProducerFeedActivity extends Activity {
     }
 
     /**
-     * Sıkım bitti: büyük yazı çıkan yağ ("92,5 kg"), altında randıman. Operatör yağı henüz yazmadıysa
+     * Sıkım bitti: büyük yazı çıkan yağ ("150 lt"), altında randıman. Operatör yağı henüz yazmadıysa
      * "Yağ tartılıyor" der; yazınca bir sonraki yenilemede kilo görünür.
      */
     private void siramSonucuDoldur(LinearLayout kart, TextView noYazi, LinearLayout sag, SiraDurumu d) {
         sag.removeAllViews();
-        String yag = d.yagMetni();
+        String yag = d.yagKisaMetni();
         if (yag.isEmpty()) {
             noYazi.setVisibility(View.GONE);
         } else {

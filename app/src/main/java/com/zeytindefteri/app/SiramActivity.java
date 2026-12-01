@@ -317,7 +317,7 @@ public final class SiramActivity extends Activity {
         String yag = d.yagMetni();
         if (yag.isEmpty()) {
             box.addView(metin("Yağın tartılıyor…", 20, TEXT, true));
-            TextView not = metin("Operatör kiloyu yazınca burada görünür; bu ekran kendini yeniler.", 13, MUTED, false);
+            TextView not = metin("Operatör litresini yazınca burada görünür; bu ekran kendini yeniler.", 13, MUTED, false);
             not.setPadding(0, dp(4), 0, 0);
             box.addView(not);
         } else {

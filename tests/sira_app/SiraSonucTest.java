@@ -34,14 +34,16 @@ public final class SiraSonucTest {
     public static void main(String[] args) {
         long S = SiraSonuc.SAAT_MS;
 
-        esit(d("bitti", 800, 150.0).yagMetni(), "150 kg", "tam kilo");
-        esit(d("bitti", 800, 92.46).yagMetni(), "92,5 kg", "bir ondalık, virgül");
-        esit(d("bitti", 9000, 1040.0).yagMetni(), "1.040 kg", "binlik nokta");
+        esit(d("bitti", 800, 150.0).yagMetni(), "150 litre", "tam litre");
+        esit(d("bitti", 800, 92.46).yagMetni(), "92,5 litre", "bir ondalık, virgül");
+        esit(d("bitti", 9000, 1040.0).yagMetni(), "1.040 litre", "binlik nokta");
         esit(d("bitti", 800, null).yagMetni(), "", "yağ yazılmadı");
+        esit(d("bitti", 800, 150.0).yagKisaMetni(), "150 lt", "kısa litre");
+        esit(d("bitti", 800, null).yagKisaMetni(), "", "kısa: yağ yok");
         esit(d("isleniyor", 800, 150.0).yagMetni(), "", "bitmeden yağ gösterilmez");
 
-        esit(d("bitti", 800, 150.0).randimanMetni(), "5,3 kg zeytine 1 kg yağ · %18,8", "randıman");
-        esit(d("bitti", 1000, 200.0).randimanMetni(), "5 kg zeytine 1 kg yağ · %20", "yuvarlak randıman");
+        esit(d("bitti", 800, 150.0).randimanMetni(), "5,3 kg zeytine 1 litre yağ", "randıman");
+        esit(d("bitti", 1000, 200.0).randimanMetni(), "5 kg zeytine 1 litre yağ", "yuvarlak randıman");
         esit(d("bitti", 0, 50.0).randimanMetni(), "", "zeytin kilosu yoksa randıman yok");
         esit(d("bitti", 800, null).randimanMetni(), "", "yağ yoksa randıman yok");
 
