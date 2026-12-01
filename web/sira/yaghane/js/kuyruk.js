@@ -114,7 +114,7 @@ export class YedekKodlar {
 
 /**
  * Sunucudan son gelen listeye, henüz gönderilmemiş işlemleri uygular (ekranda hemen görünsün).
- * islem: {tur: "yeni"|"baslat"|"bitti"|"yag"|"iptal"|"tasi", id, govde}. Sunucu cevabı gelince liste yenilenir.
+ * islem: {tur: "yeni"|"baslat"|"bitti"|"yag"|"iptal"|"tasi"|"geri", id, govde}. Sunucu cevabı gelince liste yenilenir.
  */
 export function yerelGorunum(sira, islemler, simdi) {
   const l = sira.map((s) => ({ ...s }));
@@ -153,6 +153,19 @@ export function yerelGorunum(sira, islemler, simdi) {
     } else if (is.tur === "iptal" && (s.durum === "sirada" || s.durum === "isleniyor")) {
       s.durum = "iptal";
       s.bitis = simdi;
+    } else if (is.tur === "geri" && s.durum === is.govde.beklenen) {
+      // Geri al: bitti → işleniyor (yağ silinir), iptal → başlamışsa işleniyor yoksa sırada, işleniyor → sırada.
+      if (s.durum === "bitti") {
+        s.durum = "isleniyor";
+        s.bitis = null;
+        s.yag_kg = null;
+      } else if (s.durum === "iptal") {
+        s.durum = s.baslama ? "isleniyor" : "sirada";
+        s.bitis = null;
+      } else if (s.durum === "isleniyor") {
+        s.durum = "sirada";
+        s.baslama = null;
+      }
     } else if (is.tur === "tasi" && s.durum === "sirada") {
       const sirada = l.filter((x) => x.durum === "sirada").sort((a, b) => a.konum - b.konum);
       const i = sirada.indexOf(s);

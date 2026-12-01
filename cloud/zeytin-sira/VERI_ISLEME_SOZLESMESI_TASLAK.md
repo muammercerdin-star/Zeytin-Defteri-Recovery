@@ -13,7 +13,9 @@
 ## 2. Konu ve amaç
 
 Zeytin Defteri, Yağhane'ye "Yağhane sırası" web hizmetini sağlar: Yağhane'nin çalışanları zeytin getiren
-üreticileri sıraya alır; üretici yalnız kendisine verilen linkten ya da koddan **yalnız kendi sırasını** görür.
+üreticileri sıraya alır; üretici kendisine verilen linkten ya da koddan **kendi sırasını** ve o günkü sıra
+listesini görür. Listede diğer üreticiler yalnız **maskeli adla** ("Al* Özd**") görünür; kilo, kasa, kod ve tam
+ad gösterilmez. Maske Yağhane'nin tarayıcısında şifrelenir; Zeytin Defteri ve barındırma sağlayıcısı okuyamaz.
 Zeytin Defteri verileri yalnız bu hizmeti sunmak için ve Yağhane'nin talimatlarıyla işler; kendi amaçları için
 kullanmaz, satmaz, reklamda kullanmaz, başkasıyla paylaşmaz.
 
@@ -22,6 +24,7 @@ kullanmaz, satmaz, reklamda kullanmaz, başkasıyla paylaşmaz.
 | Veri | Nerede, nasıl | Ne zaman silinir |
 | --- | --- | --- |
 | Üreticinin görünen adı (isteğe bağlı) | Yağhane'nin tarayıcısında **fabrika anahtarıyla şifrelenir**; sunucuda yalnız şifreli metin durur. Zeytin Defteri ve barındırma sağlayıcısı anahtara sahip değildir, adı okuyamaz. | 24 saat |
+| Liste için maskeli ad ("Al* Özd**") | Yağhane'nin tarayıcısında üretilir ve fabrika sırrından türetilen liste anahtarıyla **şifrelenir**; anahtar yalnız üreticinin linkinin sunucuya gitmeyen kısmındadır. Sunucu okuyamaz. | 24 saat |
 | Üreticinin telefon numarası | **Sunucuya gönderilmez.** Yalnız havuzcunun telefonundaki tarayıcıda, o günün kaydında durur; sıra linki havuzcunun kendi WhatsApp/SMS'iyle gönderilir. | Gün başlangıcında (tarayıcıda) |
 | Telefonun son 2 hanesi | Elle girişte ikinci bilgi olarak; düz yazı değil, gizli tuzla HMAC özeti olarak | 24 saat |
 | Sıra bilgisi: kod, sıra no, kasa, kilo, durum, geliş/başlama/bitiş saati, yağ kilosu | Sunucuda düz | 90 gün (sonra yalnız isimsiz gün toplamı: gün, toplam kilo, toplam yağ, işlem sayısı) |

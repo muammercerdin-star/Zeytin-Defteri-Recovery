@@ -609,6 +609,9 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       }
       return { durum: 200, sonuc: { id, durum: "iptal" } };
     }
+    if (islem === "geri") {
+      return geriAl(env, o, veri, id, simdi);
+    }
     return tasi(env, o, veri, id);
   });
   // Sıra değişti (yağ yazımı hariç): eşiğe inen çiftçilere haber at. Cevabı bloklamaz (waitUntil).
@@ -616,6 +619,52 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
     bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
   }
   return cevap;
+}
+
+/** Yanlış dokunuşu geri alma süresi: son işlemden bu kadar sonra geri alınamaz. */
+export const GERI_AL_MS = 30 * 60 * 1000;
+
+/**
+ * Geri al: bitti → işleniyor (yağ silinir), iptal → önceki hâli (başlamışsa işleniyor, yoksa sırada; yeri aynı),
+ * işleniyor → sırada (yanlış "Başlat"). "beklenen" şart: çift dokunuşta ikinci geri al uygulanmaz.
+ * Kod gün içinde başkasına verilmediği için iptal edilen satır çakışmadan geri gelir.
+ */
+async function geriAl(env, o, veri, id, simdi) {
+  const s = await env.DB.prepare("SELECT id, durum, baslama, bitis FROM sira WHERE id = ? AND yaghane_id = ?")
+    .bind(id, o.yaghane_id)
+    .first();
+  if (!s || veri.beklenen !== s.durum) {
+    await cakisma(env.DB, o, id);
+  }
+  const sinir = simdi - GERI_AL_MS;
+  let anan = null;
+  if (s.durum === "isleniyor") {
+    anan = Number(s.baslama || 0);
+  } else if (s.durum === "bitti" || s.durum === "iptal") {
+    anan = Number(s.bitis || 0);
+  } else {
+    throw new Hata(409, "GERI_YOK", "Bu müşteri için geri alınacak işlem yok.");
+  }
+  if (anan < sinir) {
+    throw new Hata(409, "GERI_SURE", "Geri alma süresi (30 dakika) doldu; işlem uygulanmadı.");
+  }
+  let sql;
+  let yeni;
+  if (s.durum === "bitti") {
+    yeni = "isleniyor";
+    sql = "UPDATE sira SET durum = 'isleniyor', bitis = NULL, yag_kg = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'";
+  } else if (s.durum === "iptal") {
+    yeni = s.baslama ? "isleniyor" : "sirada";
+    sql = "UPDATE sira SET durum = '" + yeni + "', bitis = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'iptal'";
+  } else {
+    yeni = "sirada";
+    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
+  }
+  const r = await env.DB.prepare(sql).bind(id, o.yaghane_id).run();
+  if (r.meta.changes !== 1) {
+    await cakisma(env.DB, o, id);
+  }
+  return { durum: 200, sonuc: { id, durum: yeni } };
 }
 
 async function tasi(env, o, veri, id) {
@@ -1247,7 +1296,7 @@ export async function apiIstegi(request, env, ctx, simdi) {
     if (maske && yontem === "PUT") {
       return await maskeYaz(request, env, simdi, Number(maske[1]));
     }
-    const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi)$/.exec(yol);
+    const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri)$/.exec(yol);
     if (islem && yontem === "POST") {
       return await durumIslemi(request, env, simdi, Number(islem[1]), islem[2], ctx);
     }

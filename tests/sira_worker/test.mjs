@@ -344,6 +344,32 @@ const m = [];
   esit(liste.body.sira.map((s) => s.durum), ["sirada", "sirada", "bitti", "iptal"], "liste sırası: işlenen, sıradakiler, biten, iptal");
   esit(liste.body.ozet.islenen_kg, 620, "bugün işlenen");
   esit(liste.body.ozet.yag_kg, 102, "bugünkü yağ");
+
+  // geri al (yanlış dokunuş): her adım sonunda satırlar eski hâline döner, aşağıdaki testler etkilenmez
+  const geri = (id, beklenen, b = H) => istek("POST", "/api/yaghane/sira/" + id + "/geri", { op_id: op(), beklenen }, b);
+  esit((await geri(m[0].id, "isleniyor")).status, 409, "geri al: beklenen durum tutmazsa uygulanmaz");
+  esit((await geri(m[0].id, undefined)).status, 409, "geri al: beklenen durum şart");
+  const g1 = await geri(m[0].id, "bitti");
+  check(g1.status === 200 && g1.body.durum === "isleniyor", "geri al: bitti → işleniyor");
+  const g1c = await istek("GET", "/api/sira/" + m[0].token);
+  check(g1c.body.durum === "isleniyor" && g1c.body.yag_kg === null, "geri alınan bitişte yağ silinir");
+  esit((await istek("POST", "/api/yaghane/sira/" + m[0].id + "/bitti", { op_id: op(), yag_kg: 102 }, H)).status, 200, "geri alınan yeniden bitirilir");
+  const g2 = await geri(m[2].id, "iptal", O);
+  check(g2.status === 200 && g2.body.durum === "isleniyor", "geri al: başlamış iptal → işleniyor");
+  const g3 = await geri(m[2].id, "isleniyor", O);
+  check(g3.status === 200 && g3.body.durum === "sirada", "geri al: yanlış başlat → sırada");
+  const g3c = await istek("GET", "/api/sira/" + m[2].token);
+  esit([g3c.body.durum, g3c.body.sira_no], ["sirada", 3], "geri gelen eski yerinde, fiş no aynı");
+  esit((await geri(m[2].id, "sirada", O)).status, 409, "sıradakinin geri alınacak işlemi yok");
+  esit((await geri(m[2].id, "sirada", O2)).status, 404, "başka fabrika geri alamaz");
+  await istek("POST", "/api/yaghane/sira/" + m[2].id + "/baslat", { op_id: op() }, O);
+  await istek("POST", "/api/yaghane/sira/" + m[2].id + "/iptal", { op_id: op(), beklenen: "isleniyor" }, O);
+  simdi = T + 41 * DAKIKA;
+  const gec2 = await geri(m[0].id, "bitti");
+  check(gec2.status === 409 && /30 dakika/.test(gec2.body.mesaj), "30 dakikadan eski işlem geri alınmaz");
+  simdi = T + 10 * DAKIKA;
+  const tekrarListe = await istek("GET", "/api/yaghane/gun", undefined, O);
+  esit(tekrarListe.body.sira.map((s) => s.durum), ["sirada", "sirada", "bitti", "iptal"], "geri al sonrası liste eski hâlinde");
   simdi = T;
 }
 

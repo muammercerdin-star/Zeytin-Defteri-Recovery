@@ -251,6 +251,30 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!l2[0].yag_kg, "sıradakine yağ yazılmaz");
   const l3 = K.yerelGorunum([{ id: 4, durum: "isleniyor", konum: 1, kod: "4824", kg: 620, kasa: 9 }], [{ tur: "bitti", id: 4, govde: {} }], 1000);
   esit(l3[0].yag_kg, null, "yağsız Bitti: yağ boş");
+  // geri al (çevrimdışı da ekranda hemen görünür; beklenen durum tutmazsa uygulanmaz)
+  const g = K.yerelGorunum(
+    [
+      { id: 1, durum: "bitti", konum: 1, kod: "1111", kg: 500, kasa: 20, baslama: 100, bitis: 900, yag_kg: 80 },
+      { id: 2, durum: "iptal", konum: 2, kod: "2222", kg: 300, kasa: 12, baslama: null, bitis: 900 },
+      { id: 3, durum: "isleniyor", konum: 3, kod: "3333", kg: 400, kasa: 16, baslama: 800 },
+      { id: 6, durum: "iptal", konum: 6, kod: "6666", kg: 200, kasa: 8, baslama: 700, bitis: 900 },
+      { id: 8, durum: "bitti", konum: 8, kod: "8888", kg: 200, kasa: 8, baslama: 700, bitis: 900 },
+    ],
+    [
+      { tur: "geri", id: 1, govde: { beklenen: "bitti" } },
+      { tur: "geri", id: 2, govde: { beklenen: "iptal" } },
+      { tur: "geri", id: 3, govde: { beklenen: "isleniyor" } },
+      { tur: "geri", id: 6, govde: { beklenen: "iptal" } },
+      { tur: "geri", id: 8, govde: { beklenen: "isleniyor" } },
+    ],
+    1000
+  );
+  const gb = (id) => g.find((x) => x.id === id);
+  check(gb(1).durum === "isleniyor" && gb(1).yag_kg === null && gb(1).bitis === null, "geri: bitti → işleniyor, yağ silinir");
+  esit(gb(2).durum, "sirada", "geri: başlamamış iptal → sırada");
+  check(gb(3).durum === "sirada" && gb(3).baslama === null, "geri: yanlış başlat → sırada");
+  esit(gb(6).durum, "isleniyor", "geri: başlamış iptal → işleniyor");
+  esit(gb(8).durum, "bitti", "geri: beklenen tutmazsa yerelde de uygulanmaz");
   const hv = readFileSync(join(js, "havuzcu.js"), "utf8");
   check(!hv.includes("Bitti · yağı yaz"), "havuzcu Bitti tek dokunuş (yağ formu açmaz)");
   check(hv.includes('"/yag"'), "havuzcu sonradan yağ yazar");
@@ -272,6 +296,47 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(!of.includes("kg(s.yag_kg)") && !hv.includes("kg(s.yag_kg)"), "panelde yağ kg yazılmaz");
     check(rp.includes('"Çıkan yağ lt"') && rp.includes("litre(t.yag_kg)"), "kayıtlarda yağ litre");
     check(cf.includes("litre yağ çıktı"), "çiftçi sayfasında litre");
+  }
+  // Paket 1: takılı "İşleniyor", geri alma süresi, olağan dışı değer uyarıları
+  {
+    const O = await import(join(js, "ortak.js"));
+    const DK = 60 * 1000;
+    const t0 = 10 * 60 * DK;
+    const isl = (kgDeger, dk) => ({ durum: "isleniyor", kg: kgDeger, baslama: t0 - dk * DK });
+    esit(O.takiliDakika(isl(500, 60), 5000, t0), 0, "1 saatlik işlem takılı sayılmaz (malaksör)");
+    esit(O.takiliDakika(isl(500, 95), 5000, t0), 95, "95 dk'dır işleniyor: takılı");
+    esit(O.takiliDakika(isl(3000, 95), 1200, t0), 0, "büyük parti: beklenen 150 dk, 95 dk takılı değil");
+    esit(O.takiliDakika(isl(3000, 181), 1200, t0), 181, "büyük parti beklenen + 30 dk aşınca takılı");
+    esit(O.takiliDakika({ durum: "sirada", kg: 500 }, 5000, t0), 0, "sıradaki takılı olmaz");
+    esit(O.takiliDakika({ durum: "isleniyor", kg: 500, baslama: null }, 5000, t0), 0, "başlama yoksa takılı denmez");
+    check(O.geriAlinabilir({ durum: "bitti", bitis: t0 - 29 * DK }, t0), "29 dk önceki Bitti geri alınır");
+    check(!O.geriAlinabilir({ durum: "bitti", bitis: t0 - 31 * DK }, t0), "31 dk önceki Bitti geri alınmaz");
+    check(O.geriAlinabilir({ durum: "isleniyor", baslama: t0 - 5 * DK }, t0), "yanlış başlat geri alınır");
+    check(O.geriAlinabilir({ durum: "iptal", bitis: t0 - 5 * DK }, t0), "iptal geri alınır");
+    check(!O.geriAlinabilir({ durum: "sirada" }, t0), "sıradakinin geri alınacak işlemi yok");
+    check(!O.geriAlinabilir({ durum: "bitti", bitis: t0, gecici: true }, t0), "gönderilmemiş satır geri alınmaz");
+    esit(O.geriAlMetni({ durum: "isleniyor" }), "Başlatmayı geri al", "geri al metni");
+    check(O.kasaUyarisi(40, 75).includes("1,9 kg"), "40 kasa · 75 kg uyarı verir");
+    esit(O.kasaUyarisi(80, 800), "", "80 kasa · 800 kg olağan");
+    check(O.kasaUyarisi(2, 200) !== "", "kasa başı 100 kg uyarı verir");
+    esit(O.kasaUyarisi(0, 600), "", "kasa yazılmadıysa uyarı yok");
+    check(O.yagUyarisi(800, 750).includes("1,1 kg"), "800 kg'a 750 lt uyarı verir");
+    esit(O.yagUyarisi(800, 150), "", "800 kg'a 150 lt olağan");
+    check(O.yagUyarisi(800, 50) !== "", "800 kg'a 50 lt (16 kg/lt) uyarı verir");
+    const h = {};
+    check(!O.onaylandiMi(h, "a", "40|75"), "ilk basışta sorar");
+    check(O.onaylandiMi(h, "a", "40|75"), "aynı değerle ikinci basış geçer");
+    check(!O.onaylandiMi(h, "a", "40|75"), "onay bir kez kullanılır");
+    check(!O.onaylandiMi(h, "a", "40|80") && !O.onaylandiMi(h, "a", "40|85"), "değer değişince yeniden sorar");
+    const hv2 = readFileSync(join(js, "havuzcu.js"), "utf8");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const hvHtml = readFileSync(join(web, "yaghane/havuzcu.html"), "utf8");
+    check(of.includes('yol + "geri"') && hv2.includes('"/geri"'), "ofis ve havuzcu geri al gönderir");
+    check(of.includes("kasaUyarisi(") && hv2.includes("kasaUyarisi("), "yeni müşteride kasa/kilo uyarısı");
+    check(of.includes("yagUyarisi(") && hv2.includes("yagUyarisi("), "yağ yazarken randıman uyarısı");
+    check(of.includes("takiliDakika(") && hv2.includes("takiliDakika(") && ofHtml.includes('id="takili-uyari"'), "takılı işleniyor uyarısı");
+    check(!ofHtml.includes("yalnız kendi sırasını") && !hvHtml.includes("yalnız kendi sırasını"), "eski gizlilik cümlesi kalmadı");
+    check(ofHtml.includes("maskeli adla") && hvHtml.includes("maskeli adla"), "gizlilik metni maskeli listeyi söyler");
   }
   check(/async function ciz\(zorla = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
   const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");

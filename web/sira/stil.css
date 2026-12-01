@@ -111,6 +111,11 @@ input:focus { outline: none; border-color: var(--yesil-dolu); box-shadow: 0 0 0 
 .durum.bitti { background: var(--yesil-acik); color: var(--yesil); }
 .durum.iptal { background: var(--kirmizi-acik); color: var(--kirmizi); }
 .uyari { background: var(--turuncu-acik); color: var(--turuncu); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
+/* Uzun süredir "İşleniyor" duran satır (Bitti unutulmuş olabilir). */
+tr.takili td { background: var(--turuncu-acik); }
+tr.takili td:nth-child(6) { color: var(--turuncu); font-weight: 700; }
+.kart.takili { border: 2px solid var(--kehribar); }
+.takili-not { color: var(--turuncu); font-weight: 700; margin-top: 4px; }
 .hata { background: var(--kirmizi-acik); color: var(--kirmizi); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
 .bilgilendirme { background: var(--yesil-acik); color: var(--yesil); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
 .cevrim { font-size: 14px; font-weight: 700; }

@@ -5,7 +5,7 @@ import { fisYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -19,6 +19,7 @@ const durum = {
   adlar: new Map(),
   gonderiliyor: false,
   acik: null,
+  onay: {},
 };
 
 const $ = (id) => document.getElementById(id);
@@ -190,6 +191,15 @@ async function yeniEkle(olay) {
     $("y-hata").classList.remove("gizli");
     return;
   }
+  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg);
+  if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kasa + "|" + g.govde.kg)) {
+    if (yedek) {
+      yedekler.ekle([yedek]);
+    }
+    $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
+    $("y-hata").classList.remove("gizli");
+    return;
+  }
   kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri " + form.kasa + " kasa" });
   durum.sonEklenen = {
     opId,
@@ -342,15 +352,40 @@ function digerIslemler(s, ad) {
   return kutu;
 }
 
+/** Yanlış dokunuşu geri alma (30 dk içinde, çevrimdışı da kuyruğa girer). İki dokunuş ister. */
+function geriDugmesi(s) {
+  if (s.bekliyor || !geriAlinabilir(s, Date.now())) {
+    return null;
+  }
+  const b = dugme(geriAlMetni(s), "kucuk", () => {
+    if (b.dataset.emin === "1") {
+      islem("geri", s.id, "/api/yaghane/sira/" + s.id + "/geri", { beklenen: s.durum }, geriAlMetni(s) + " · kod " + s.kod);
+      return;
+    }
+    b.dataset.emin = "1";
+    b.textContent = "Evet, geri al";
+  });
+  return b;
+}
+
 function isleniyorKarti(s, ad) {
-  const k = el("div", "kart vurgu");
+  const takili = durum.veri ? takiliDakika(s, durum.veri.ayar.kapasite_kg_saat, Date.now()) : 0;
+  const k = el("div", takili ? "kart vurgu takili" : "kart vurgu");
   k.append(el("div", "ad", (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod)));
   k.append(el("div", "alt", kg(s.kg) + " · " + s.kasa + " kasa · başladı " + saat(s.baslama) + (s.tahmini ? " · tahmini bitiş " + s.tahmini : "")));
+  if (takili) {
+    // Unutulan "Bitti" sıradakilerin saatini kaydırır.
+    k.append(el("div", "takili-not", "⚠ " + takili + " dk'dır işleniyor. Bittiyse “Bitti”ye bas."));
+  }
   // Yoğun saatte tek dokunuş: yağ litresi "Biten" listesinden sonra yazılır.
   k.append(el("div", "dugmeler"));
   k.lastChild.append(
     dugme("Bitti", "ana", () => islem("bitti", s.id, "/api/yaghane/sira/" + s.id + "/bitti", {}, "Bitti · kod " + s.kod))
   );
+  const geri = geriDugmesi(s);
+  if (geri) {
+    k.lastChild.append(geri);
+  }
   return k;
 }
 
@@ -382,6 +417,12 @@ function yagFormu(s) {
       hata.classList.remove("gizli");
       return;
     }
+    const uyari = yagUyarisi(s.kg, yag);
+    if (uyari && !onaylandiMi(durum.onay, "yag-" + s.id, String(yag))) {
+      hata.textContent = uyari + " Doğruysa yeniden Kaydet'e bas.";
+      hata.classList.remove("gizli");
+      return;
+    }
     islem("yag", s.id, "/api/yaghane/sira/" + s.id + "/yag", { yag_kg: yag }, "Yağ · kod " + s.kod);
   });
   setTimeout(() => giris.focus(), 0);
@@ -396,17 +437,29 @@ function bitenSatiri(s, ad) {
   }
   satir.append(el("div", "no", s.sira_no || "–"), el("div", "bilgi"));
   satir.lastChild.append(el("div", "ad", ad || "Kod " + s.kod), el("div", "alt", alt));
-  if (s.durum !== "bitti" || s.gecici) {
+  if (s.gecici) {
+    return [satir];
+  }
+  const is = el("div", "islemler");
+  satir.append(is);
+  const geri = geriDugmesi(s);
+  if (s.durum !== "bitti") {
+    if (geri) {
+      is.append(geri);
+    }
     return [satir];
   }
   const anahtar = "yag-" + s.id;
   if (durum.acik === anahtar) {
     return [satir, yagFormu(s)];
   }
-  satir.append(dugme(s.yag_kg ? "Düzelt" : "Yağ yaz", "kucuk", () => {
+  is.append(dugme(s.yag_kg ? "Düzelt" : "Yağ yaz", "kucuk", () => {
     durum.acik = anahtar;
     ciz();
   }));
+  if (geri) {
+    is.append(geri);
+  }
   return [satir];
 }
 

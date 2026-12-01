@@ -6,12 +6,12 @@ import { yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
 const d = depo();
-const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null };
+const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null, onay: {} };
 const $ = (id) => document.getElementById(id);
 
 function mesajGoster(metin, tur = "bilgilendirme") {
@@ -145,6 +145,22 @@ function araDugmesi(s) {
   return ara;
 }
 
+/** Yanlış dokunuşu geri alma (30 dk içinde). İki dokunuş: ilk basışta "Evet, geri al" olur. */
+function geriDugmesi(s, yol) {
+  if (!geriAlinabilir(s, Date.now())) {
+    return null;
+  }
+  const b = dugme(geriAlMetni(s), "kucuk", () => {
+    if (b.dataset.emin === "1") {
+      islem(yol + "geri", { beklenen: s.durum }, geriAlMetni(s) + " · kod " + s.kod);
+      return;
+    }
+    b.dataset.emin = "1";
+    b.textContent = "Evet, geri al";
+  });
+  return b;
+}
+
 function islemHucresi(s, ilk, son, ad) {
   const td = el("td");
   const kutu = el("div", "islemler");
@@ -176,6 +192,10 @@ function islemHucresi(s, ilk, son, ad) {
   if (s.durum === "isleniyor") {
     // Tek dokunuş: yağ litresi bitenler satırından sonra yazılır.
     kutu.append(dugme("Bitti", "ana kucuk", () => islem(yol + "bitti", {}, "Bitti · kod " + s.kod)));
+    const geri = geriDugmesi(s, yol);
+    if (geri) {
+      kutu.append(geri);
+    }
     const ara = araDugmesi(s);
     if (ara) {
       kutu.append(ara);
@@ -205,6 +225,11 @@ function islemHucresi(s, ilk, son, ad) {
           mesajGoster("Yağ litresi 0 ile " + s.kg + " arasında olmalı.", "hata");
           return;
         }
+        const uyari = yagUyarisi(s.kg, yag);
+        if (uyari && !onaylandiMi(durum.onay, "yag-" + s.id, String(yag))) {
+          mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
+          return;
+        }
         islem(yol + "yag", { yag_kg: yag }, "Yağ · kod " + s.kod);
       });
       kutu.append(form);
@@ -214,6 +239,16 @@ function islemHucresi(s, ilk, son, ad) {
         durum.acik = s.id;
         ciz(true);
       }));
+      const geri = geriDugmesi(s, yol);
+      if (geri) {
+        kutu.append(geri);
+      }
+    }
+  }
+  if (s.durum === "iptal") {
+    const geri = geriDugmesi(s, yol);
+    if (geri) {
+      kutu.append(geri);
     }
   }
   return td;
@@ -253,6 +288,8 @@ async function ciz(zorla = false) {
   const tablo = $("tablo");
   tablo.textContent = "";
   const sirada = v.sira.filter((s) => s.durum === "sirada");
+  const kapasite = v.ayar.kapasite_kg_saat;
+  let takiliSayi = 0;
   v.sira.forEach((s, i) => {
     const tr = el("tr");
     const ad = adlar[i];
@@ -262,6 +299,12 @@ async function ciz(zorla = false) {
     }
     if (s.durum === "isleniyor" && s.tahmini) {
       tahmini = s.tahmini + " biter";
+    }
+    const takili = takiliDakika(s, kapasite, v.simdi);
+    if (takili) {
+      takiliSayi += 1;
+      tr.className = "takili";
+      tahmini = "⚠ " + takili + " dk'dır işleniyor · bitti mi?";
     }
     if (s.durum === "bitti") {
       tahmini = s.yag_kg ? litre(s.yag_kg) + " yağ · " + randiman(s.kg, s.yag_kg) + " kg/lt" : "yağ yazılmadı";
@@ -280,6 +323,14 @@ async function ciz(zorla = false) {
     tr.append(islemHucresi(s, at === 0, at === sirada.length - 1, ad));
     tablo.append(tr);
   });
+  const takiliKutu = $("takili-uyari");
+  if (takiliSayi) {
+    takiliKutu.textContent = takiliSayi + " müşteri " + "uzun süredir “İşleniyor” görünüyor. Bittiyse “Bitti”ye bas; "
+      + "yoksa sıradakilere yanlış saat gider.";
+    takiliKutu.classList.remove("gizli");
+  } else {
+    takiliKutu.classList.add("gizli");
+  }
   if (!v.sira.length) {
     const tr = el("tr");
     const td = el("td", "not", "Bugün sıra boş.");
@@ -417,6 +468,12 @@ async function yeniEkle(olay) {
   $("y-sonuc").classList.add("gizli");
   if (g.hata) {
     $("y-hata").textContent = g.hata;
+    $("y-hata").classList.remove("gizli");
+    return;
+  }
+  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg);
+  if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kasa + "|" + g.govde.kg)) {
+    $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
     $("y-hata").classList.remove("gizli");
     return;
   }

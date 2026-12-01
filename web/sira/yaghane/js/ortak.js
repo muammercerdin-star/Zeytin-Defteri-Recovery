@@ -122,6 +122,107 @@ export function saat(ms) {
   return new Date(Number(ms)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 }
 
+// ---------------------------------------------------------------- yanlış dokunuş ve yazım hatasına karşı
+
+const DAKIKA_MS = 60 * 1000;
+
+/** Yanlış "Başlat/Bitti/İptal" bu süre içinde geri alınabilir (sunucudaki GERI_AL_MS ile aynı). */
+export const GERI_AL_MS = 30 * DAKIKA_MS;
+
+/** İşleniyor satırı en az bu kadar sürmeden "takıldı" sayılmaz (malaksör + dekantör bir saati bulur). */
+export const TAKILI_EN_AZ_DK = 90;
+
+/**
+ * "İşleniyor" unutuldu mu: geçen dakika, beklenen süreyi (kg / kapasite) 30 dk aşmış ve en az 90 dk ise
+ * geçen dakikayı döndürür; değilse 0. Unutulan "Bitti" tahminleri kaydırır, çiftçiye yanlış saat gider.
+ */
+export function takiliDakika(s, kapasite, simdi) {
+  if (!s || s.durum !== "isleniyor" || !s.baslama) {
+    return 0;
+  }
+  const gecen = Math.floor((Number(simdi) - Number(s.baslama)) / DAKIKA_MS);
+  const kap = Number(kapasite) > 0 ? Number(kapasite) : 1200;
+  const beklenen = (Number(s.kg) / kap) * 60;
+  const esik = Math.max(TAKILI_EN_AZ_DK, beklenen + 30);
+  if (gecen < esik) {
+    return 0;
+  }
+  return gecen;
+}
+
+/** Satırın son işlemi (başlat, bitti, iptal) hâlâ geri alınabilir mi. */
+export function geriAlinabilir(s, simdi) {
+  if (!s || s.gecici) {
+    return false;
+  }
+  let an = 0;
+  if (s.durum === "isleniyor") {
+    an = Number(s.baslama || 0);
+  } else if (s.durum === "bitti" || s.durum === "iptal") {
+    an = Number(s.bitis || 0);
+  } else {
+    return false;
+  }
+  return an > 0 && Number(simdi) - an < GERI_AL_MS;
+}
+
+/** "Geri al" düğmesinin söyleyeceği şey. */
+export function geriAlMetni(s) {
+  if (s.durum === "isleniyor") {
+    return "Başlatmayı geri al";
+  }
+  if (s.durum === "bitti") {
+    return "Bitti'yi geri al";
+  }
+  return "İptali geri al";
+}
+
+/** Kasa başına kilo olağan dışıysa uyarı metni (engellemez, "emin misin" diye sorar); olağansa "". */
+export function kasaUyarisi(kasa, kgDeger) {
+  const k = Number(kasa);
+  const z = Number(kgDeger);
+  if (!(k > 0) || !(z > 0)) {
+    return "";
+  }
+  const kasaBasi = z / k;
+  const yazi = kasaBasi.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  if (kasaBasi < 8) {
+    return "Kasa başına " + yazi + " kg düşüyor; kilo ya da kasa yanlış olabilir.";
+  }
+  if (kasaBasi > 40) {
+    return "Kasa başına " + yazi + " kg düşüyor; kilo ya da kasa yanlış olabilir.";
+  }
+  return "";
+}
+
+/** Randıman olağan dışıysa (1 litreye 3 kg'dan az ya da 12 kg'dan çok zeytin) uyarı metni; olağansa "". */
+export function yagUyarisi(zeytinKg, yagLt) {
+  const z = Number(zeytinKg);
+  const y = Number(yagLt);
+  if (!(z > 0) || !(y > 0)) {
+    return "";
+  }
+  const oran = z / y;
+  const yazi = oran.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  if (oran < 3 || oran > 12) {
+    return "1 litre yağa " + yazi + " kg zeytin düşüyor; litre yanlış yazılmış olabilir.";
+  }
+  return "";
+}
+
+/**
+ * İkinci basışta onay: uyarı ilk kez çıkınca false döner (form uyarıyı gösterir); aynı değerlerle tekrar
+ * basılırsa true. Değer değişirse yeniden sorar. hafiza düz bir nesnedir (tablo yeniden çizilse de kalır).
+ */
+export function onaylandiMi(hafiza, anahtar, imza) {
+  if (hafiza[anahtar] === imza) {
+    delete hafiza[anahtar];
+    return true;
+  }
+  hafiza[anahtar] = imza;
+  return false;
+}
+
 /** Randıman: 1 litre yağ için kaç kg zeytin gitti (örn. "5,3"). */
 export function randiman(zeytinKg, yagLt) {
   if (!yagLt) {
