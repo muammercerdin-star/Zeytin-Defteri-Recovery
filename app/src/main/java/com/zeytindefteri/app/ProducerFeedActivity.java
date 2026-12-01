@@ -403,12 +403,16 @@ public class ProducerFeedActivity extends Activity {
         bottomNav =
                 buildBottomNav();
 
+        // Menü kabının üstteki taşma şeridi (asistan düğmesi için) içeriğin ÜSTÜNE biner: kap şeffaf, içerik adanın
+        // üst kenarına kadar uzanır; arada koyu boşluk kalmaz. Şeritte yalnız asistan düğmesi dokunuş alır.
+        LinearLayout.LayoutParams navDisParams = new LinearLayout.LayoutParams(
+                -1,
+                dp(NAV_DIS_YUKSEKLIK)
+        );
+        navDisParams.topMargin = -dp(NAV_ORB_TASMA);
         root.addView(
                 navDisKap,
-                new LinearLayout.LayoutParams(
-                        -1,
-                        dp(NAV_DIS_YUKSEKLIK)
-                )
+                navDisParams
         );
 
         return root;
@@ -7439,7 +7443,8 @@ public class ProducerFeedActivity extends Activity {
         android.widget.FrameLayout dis = new android.widget.FrameLayout(this);
         dis.setClipChildren(false);
         dis.setClipToPadding(false);
-        dis.setBackgroundColor(BG);
+        // Şeffaf: üstteki taşma şeridinin arkasında sayfa içeriği görünür (bkz. negatif üst boşluk).
+        dis.setBackgroundColor(Color.TRANSPARENT);
         navDisKap = dis;
 
         // Ada zemini (gölge payı kadar taşar; oyuk asistan yerleşince açılır).
@@ -7553,7 +7558,8 @@ public class ProducerFeedActivity extends Activity {
         // Alttan hizalı: düğme + yazı adadan yüksek olduğu için düğme üst kenardan taşar (oyuğun içine).
         assistantItem.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
         assistantItem.setClipChildren(false);
-        assistantItem.setPadding(0, 0, 0, dp(6));
+        // Yazı diğer sekme yazılarıyla aynı hizada (sekme: 30 kapsül + 5 + yazı, 64 içinde ortalı → alttan 8).
+        assistantItem.setPadding(0, 0, 0, dp(8));
         ZeytinAssistantOrbView plus = new ZeytinAssistantOrbView(this);
         assistantOrb = plus;
         plus.setTag(TanecikTour.TAG_MIKROFON);
@@ -7561,7 +7567,7 @@ public class ProducerFeedActivity extends Activity {
         plus.setElevation(dp(8));
         // Düğme ile yazı arası açık: düğmenin merkezi adanın üst kenarının hemen altında, yazı oyuğun altında kalır.
         LinearLayout.LayoutParams orbParams = new LinearLayout.LayoutParams(dp(54), dp(54));
-        orbParams.bottomMargin = dp(11);
+        orbParams.bottomMargin = dp(10);
         assistantItem.addView(plus, orbParams);
         TextView assistantLabel = text("Asistan", 11, MUTED, false);
         assistantNavLabel = assistantLabel;
