@@ -7553,9 +7553,10 @@ public class ProducerFeedActivity extends Activity {
         plus.setTag(TanecikTour.TAG_MIKROFON);
         plus.setContentDescription("Zeytin Asistanını aç. İşlem eklemek için uzun bas.");
         plus.setElevation(dp(8));
-        // Düğme ile yazı arası açık: düğmenin merkezi adanın üst kenarının hemen altında, yazı oyuğun altında kalır.
-        LinearLayout.LayoutParams orbParams = new LinearLayout.LayoutParams(dp(54), dp(54));
-        orbParams.bottomMargin = dp(10);
+        // 60 dp düğme; merkezi adanın üst kenarının ~10 dp altında (yarısından fazlası adanın içinde). Satır 88 dp:
+        // üstten 4 + düğme 60 + 3 + yazı ~13 + alt 8 → yazı diğer sekme yazılarıyla aynı hizada kalır.
+        LinearLayout.LayoutParams orbParams = new LinearLayout.LayoutParams(dp(60), dp(60));
+        orbParams.bottomMargin = 0;
         assistantItem.addView(plus, orbParams);
         TextView assistantLabel = text("Asistan", 11, MUTED, false);
         assistantNavLabel = assistantLabel;
