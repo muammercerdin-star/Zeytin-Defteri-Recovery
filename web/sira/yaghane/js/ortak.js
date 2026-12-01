@@ -145,7 +145,9 @@ export function sonucOzeti(s, birim) {
   }
   const parca = [yagMiktar(s.yag_kg, birim) + " · " + randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")];
   if (s.hak_yag) {
-    parca.push("hak " + yagMiktar(s.hak_yag, birim) + " · kalan " + yagMiktar(kalanYag(s), birim));
+    // İki ondalık: toplam çıkan yağa birebir eşit görünsün (9,25 + 175,75 = 185).
+    const pay = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + (birim === "kg" ? " kg" : " lt");
+    parca.push("hak " + pay(s.hak_yag) + " · kalan " + pay(kalanYag(s)));
   }
   if (s.asit !== null && s.asit !== undefined) {
     parca.push("asit " + asitYazi(s.asit));

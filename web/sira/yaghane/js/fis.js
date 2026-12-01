@@ -88,6 +88,11 @@ export function fisSatirlari(b) {
   return satirlar;
 }
 
+/** Hak ve kalan iki ondalık (9,25 + 175,75 = 185): tek ondalıkta 9,3 + 175,8 = 185,1 görünüyordu. */
+function payFis(n, birim) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + (birim === "kg" ? " kg" : " lt");
+}
+
 function miktarFis(n, birim) {
   if (birim === "kg") {
     return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kg";
@@ -123,10 +128,10 @@ export function sonucFisSatirlari(b) {
   }
   satirlar.push({ tur: "satir", metin: randiman });
   if (b.hakYag) {
-    satirlar.push({ tur: "satir", metin: "Hak yağı: " + miktarFis(b.hakYag, b.birim) });
+    satirlar.push({ tur: "satir", metin: "Hak yağı: " + payFis(b.hakYag, b.birim) });
   }
   const kalan = Math.round((Number(b.yag) - Number(b.hakYag || 0)) * 100) / 100;
-  satirlar.push({ tur: "no", metin: miktarFis(kalan, b.birim) });
+  satirlar.push({ tur: "no", metin: payFis(kalan, b.birim) });
   satirlar.push({ tur: "not", metin: b.hakYag ? "Size kalan yağ" : "Size teslim edilecek yağ" });
   satirlar.push({ tur: "etiket", metin: b.teslim ? "TESLİM EDİLDİ" : "TESLİM BEKLİYOR" });
   satirlar.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Bereketli olsun" });
