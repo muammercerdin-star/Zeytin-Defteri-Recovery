@@ -288,6 +288,22 @@ public final class SiramActivity extends Activity {
         return kart;
     }
 
+    /** Telefondaki giriş adı (tanıtım modunda tanıtım adı); yoksa null. */
+    private String kendiAdim() {
+        if (TanitimModu.active(this)) {
+            return TanitimModu.NAME;
+        }
+        try {
+            com.google.firebase.auth.FirebaseUser u = com.google.firebase.auth.FirebaseAuth.getInstance().getCurrentUser();
+            if (u != null && u.getDisplayName() != null && !u.getDisplayName().trim().isEmpty()) {
+                return u.getDisplayName().trim();
+            }
+        } catch (RuntimeException ignored) {
+            // Firebase hazır değilse maske/“Müşteri”ye düşülür.
+        }
+        return null;
+    }
+
     private View listeSatiri(SiraListe.Satir s, String anahtar) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
@@ -303,7 +319,12 @@ public final class SiramActivity extends Activity {
         TextView no = metin(String.valueOf(s.siraNo), 16, s.sen ? GREEN : TEXT, true);
         r.addView(no, new LinearLayout.LayoutParams(dp(34), -2));
 
-        String ad = SiraListe.maskeCoz(anahtar, s.maske);
+        // Kendi satırın: telefondaki giriş adın tam yazılır (yalnız bu telefonda; sunucudan gelmez).
+        // Diğerleri: maskeli ad ("Al* Özd**"); maske yoksa ya da çözülemezse "Müşteri".
+        String ad = s.sen ? kendiAdim() : null;
+        if (ad == null) {
+            ad = SiraListe.maskeCoz(anahtar, s.maske);
+        }
         if (ad == null) {
             ad = "Müşteri";
         }
