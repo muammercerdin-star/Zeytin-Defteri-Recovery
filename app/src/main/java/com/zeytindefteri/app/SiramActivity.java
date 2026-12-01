@@ -148,19 +148,14 @@ public final class SiramActivity extends Activity {
             govde.addView(metin("Sıraya ulaşılamadı. Sıran tamamlanmış ya da bağlantın yok olabilir.", 16, MUTED, false));
             return;
         }
-        TextView fab = metin(d.fabrika + (d.kod.isEmpty() ? "" : " · Kod " + d.kod), 14, MUTED, true);
+        TextView fab = metin(d.fabrika, 14, MUTED, true);
         fab.setGravity(Gravity.CENTER);
         govde.addView(fab);
+        govde.addView(kodSatiri(d));
 
         if (d.aktif()) {
-            TextView no = metin(String.valueOf(d.siraNo), 72, TEXT, true);
-            no.setGravity(Gravity.CENTER);
-            govde.addView(no);
-            if (!d.onundeMetni().isEmpty()) {
-                TextView onunde = metin(d.onundeMetni(), 16, MUTED, false);
-                onunde.setGravity(Gravity.CENTER);
-                govde.addView(onunde);
-            }
+            // Büyük rakam: önünde kaç kişi (fişin sıra no'su yanıltıyordu: "11" görünce 11. sırada sanılıyordu).
+            govde.addView(buyukDurum(d));
         } else if (d.durum.equals("iptal")) {
             TextView ip = metin("Bu sıra iptal edildi.", 18, WARN, true);
             ip.setGravity(Gravity.CENTER);
@@ -197,6 +192,51 @@ public final class SiramActivity extends Activity {
             govde.addView(not("Canlı sesli takip açık: telefon kilitliyken de sıran yaklaşınca sesle söyler. "
                     + "İstemezsen durdurabilirsin; beklemeden gidebilirsin."));
         }
+    }
+
+    /** "Kod 6202" etiketi (tezgâhta göstermek için) ve yanında küçük "Fiş no 11". */
+    private View kodSatiri(SiraDurumu d) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER);
+        r.setPadding(0, dp(8), 0, 0);
+        if (!d.kod.isEmpty()) {
+            TextView kod = metin("Kod " + d.kod, 17, GREEN, true);
+            kod.setPadding(dp(14), dp(5), dp(14), dp(5));
+            kod.setBackground(round(GREEN_SOFT, 999, Color.TRANSPARENT));
+            r.addView(kod);
+        }
+        if (d.siraNo > 0) {
+            TextView no = metin("Fiş no " + d.siraNo, 14, MUTED, false);
+            no.setPadding(dp(10), 0, 0, 0);
+            r.addView(no);
+        }
+        return r;
+    }
+
+    /** Aktif sırada büyük gösterge: önünde kaç kişi; 0 ise "Sıradaki sensin", işleniyorsa "Sıra sende". */
+    private View buyukDurum(SiraDurumu d) {
+        LinearLayout k = new LinearLayout(this);
+        k.setOrientation(LinearLayout.VERTICAL);
+        k.setGravity(Gravity.CENTER_HORIZONTAL);
+        k.setPadding(0, dp(10), 0, 0);
+        TextView ust;
+        TextView alt;
+        if (d.adim() == SiraDurumu.ADIM_ISLENIYOR) {
+            ust = metin("Sıra sende", 40, GREEN, true);
+            alt = metin("Zeytinin işleniyor", 16, MUTED, false);
+        } else if (d.onunde <= 0) {
+            ust = metin("Sıradaki sensin", 36, GREEN, true);
+            alt = metin("Hazırlan, birazdan başlıyor", 16, MUTED, false);
+        } else {
+            ust = metin(String.valueOf(d.onunde), 72, TEXT, true);
+            alt = metin("kişi önünde", 16, MUTED, false);
+        }
+        ust.setGravity(Gravity.CENTER);
+        alt.setGravity(Gravity.CENTER);
+        k.addView(ust);
+        k.addView(alt);
+        return k;
     }
 
     /** Ekran açılınca bir kez kendiliğinden başlatma denendi mi. */
