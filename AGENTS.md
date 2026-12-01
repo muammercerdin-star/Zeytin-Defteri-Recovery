@@ -106,7 +106,7 @@ Her akıllı özellik şu döngüye uyar: **topla → iyileştir → ölç → g
   (topluluk izni gizli, ağ kapalı), Eğitim turu 1 ve Yönlendiren asistan + Tanecik sahneleri birlikte çıkar.
   `release/1.6.0` dalı `work/yonlendiren`'in son hâlinden açılır. Yasal metin **2.5** (21 Kasım 2026);
   site dalı `work/site-2.5`, Play'e yüklendiği gün `work/site`'a birleştirilir.
-- Güncelleme (1 Aralık 2026): 1.6.0 Yağhane sırası uygulama tarafıyla (Sıram ekranı, sesli takip, sıkım sonucu)
+- Güncelleme (1 Aralık 2026): 1.6.0 (versionCode 13) Play'e daha önce yüklendi. **1.6.1 (versionCode 14)** Yağhane sırası uygulama tarafıyla (Sıram ekranı, sesli takip, sıkım sonucu)
   birlikte çıkar; imzalı paket `work/ip9b-app-sira`'dan üretilir (release/1.6.0 içine birleştirildi). Yasal metin
   **2.8** (sıkım sonucu: kap, asit, hak yağı, sıkım ücreti, teslim); site dalı `work/kvkk-2-8`, Play'e yüklendiği gün
   `work/site`'a birleştirilir.
