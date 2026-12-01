@@ -72,6 +72,9 @@ function ciz(v) {
       if (v.asit !== null && v.asit !== undefined) {
         metin += " Asit " + sayi(v.asit) + ".";
       }
+      if (v.ucret) {
+        metin += " Sıkım ücreti " + sayi(v.ucret) + " TL (" + sayi(v.ucret_kg) + " TL/kg).";
+      }
       if (v.teslim) {
         metin += " Teslim saati " + v.teslim + ".";
       }

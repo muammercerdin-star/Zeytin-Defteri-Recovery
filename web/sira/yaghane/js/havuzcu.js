@@ -428,6 +428,7 @@ function sonucFisBas(s, ad) {
     birim: v.ayar.yag_birimi,
     asit: s.asit,
     hakYag: s.hak_yag,
+    ucretKg: s.ucret_kg,
     teslim: s.teslim,
     zaman: s.bitis || Date.now(),
   });

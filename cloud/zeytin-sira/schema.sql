@@ -18,7 +18,9 @@ CREATE TABLE IF NOT EXISTS yaghane (
   -- Sıkım sonucu ayarları (goc-sonuc.sql): yağ birimi (NULL = litre) ve fabrikanın hak yağı oranı (%; NULL = ücret
   -- parayla alınır, hak yağı yok).
   yag_birimi TEXT CHECK (yag_birimi IS NULL OR yag_birimi IN ('litre', 'kg')),
-  hak_orani REAL CHECK (hak_orani IS NULL OR (hak_orani >= 0 AND hak_orani <= 50))
+  hak_orani REAL CHECK (hak_orani IS NULL OR (hak_orani >= 0 AND hak_orani <= 50)),
+  -- Sıkım ücreti, zeytin kilosu başına TL (goc-ucret.sql). Boş = ücret yok.
+  ucret_kg REAL CHECK (ucret_kg IS NULL OR (ucret_kg >= 0 AND ucret_kg <= 1000))
 );
 
 CREATE TABLE IF NOT EXISTS kullanici (
@@ -50,6 +52,8 @@ CREATE TABLE IF NOT EXISTS sira (
   asit REAL CHECK (asit IS NULL OR (asit >= 0 AND asit <= 10)),
   hak_yag REAL CHECK (hak_yag IS NULL OR hak_yag >= 0),
   teslim INTEGER,
+  -- Sıkım ücreti TL/kg, sıkım bitince o anki fiyatla dondurulur (goc-ucret.sql). Ücret = kg × ucret_kg.
+  ucret_kg REAL CHECK (ucret_kg IS NULL OR (ucret_kg >= 0 AND ucret_kg <= 1000)),
   kg REAL NOT NULL CHECK (kg > 0 AND kg <= 100000),
   durum TEXT NOT NULL CHECK (durum IN ('sirada', 'isleniyor', 'bitti', 'iptal')),
   gelis INTEGER NOT NULL,

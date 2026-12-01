@@ -765,7 +765,16 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(yv.includes("Hak yağı: 9,25 lt") && yv.includes("175,75 lt"), "hak ve kalan toplamı çıkan yağa eşit: " + yv);
   const yo = O.sonucOzeti({ kg: 800, yag_kg: 185, hak_yag: 9.25 }, "litre");
   check(yo.includes("hak 9,25 lt") && yo.includes("kalan 175,75 lt"), "panelde de iki ondalık: " + yo);
+  // Sıkım ücreti
+  esit(O.sikimUcreti({ kg: 800, ucret_kg: 5 }), 4000, "ücret = kg × fiyat");
+  esit(O.sikimUcreti({ kg: 800, ucret_kg: null }), null, "fiyat yoksa ücret yok");
+  esit(O.tlYazi(4012.5), "4.012,5 TL", "TL biçimi");
+  check(O.sonucOzeti({ kg: 800, yag_kg: 185, ucret_kg: 5 }, "litre").includes("ücret 4.000 TL"), "bitenlerde ücret");
+  const uf = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: null, ucretKg: 5 }).map((x) => x.metin).join("\n");
+  check(uf.includes("Sıkım ücreti: 800 kg × 5 TL") && uf.includes("Ödenecek: 4.000 TL"), "fişte ücret: " + uf);
+  check(!F.sonucFisSatirlari({ ...b, ucretKg: null }).some((x) => x.metin.startsWith("Ödenecek")), "ücret yoksa fişte yok");
   const ofS = readFileSync(join(js2, "ofis.js"), "utf8");
+  check(ofS.includes("govde.ucret_kg = ucret") && ofS.includes("ucretKg: s.ucret_kg"), "ofis ücreti ayarlar ve fişe verir");
   check(ofS.includes("govde.yag_birimi = birim") && ofS.includes("govde.hak_orani = oran"), "ayar formu birim ve hak oranı gönderir");
   check(/beklenen: "teslim"/.test(ofS) && /beklenen: "teslim"/.test(readFileSync(join(js2, "havuzcu.js"), "utf8")), "teslim geri al iki panelde");
 }

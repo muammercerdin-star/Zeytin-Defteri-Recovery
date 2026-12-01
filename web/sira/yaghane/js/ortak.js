@@ -138,6 +138,19 @@ export function asitYazi(a) {
   return Number(a).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
 }
 
+/** Para: "4.000 TL" / "4.012,50 TL". */
+export function tlYazi(n) {
+  return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " TL";
+}
+
+/** Sıkım ücreti = kantar kilosu × bitince dondurulan TL/kg fiyatı; fiyat yoksa null. */
+export function sikimUcreti(s) {
+  if (!s || s.ucret_kg === null || s.ucret_kg === undefined) {
+    return null;
+  }
+  return Math.round(Number(s.kg) * Number(s.ucret_kg) * 100) / 100;
+}
+
 /** Bitenler tablosundaki Sonuç: "1.033,5 kg · 5 kg/kg · hak 103,35 · kalan 930,15 · asit 0,2". */
 export function sonucOzeti(s, birim) {
   if (!s || s.yag_kg === null || s.yag_kg === undefined) {
@@ -151,6 +164,10 @@ export function sonucOzeti(s, birim) {
   }
   if (s.asit !== null && s.asit !== undefined) {
     parca.push("asit " + asitYazi(s.asit));
+  }
+  const ucret = sikimUcreti(s);
+  if (ucret !== null && ucret > 0) {
+    parca.push("ücret " + tlYazi(ucret));
   }
   return parca.join(" · ");
 }

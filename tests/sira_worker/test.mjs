@@ -269,7 +269,7 @@ const m = [];
   esit(
     Object.keys(r.body).sort(),
     ["biter", "bildirim", "anlik", "duraklama", "durum", "kap", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg",
-      "yag_birimi", "asit", "hak_yag", "kalan_yag", "teslim"].sort(),
+      "yag_birimi", "asit", "hak_yag", "kalan_yag", "teslim", "ucret_kg", "ucret"].sort(),
     "çiftçi cevabındaki alanlar"
   );
   esit(r.body.onunde, 3, "önünde 3 kişi");
@@ -559,6 +559,41 @@ const m = [];
   esit((await AY({ hak_orani: 10 })).status, 503, "göç yokken hak oranı 503");
   esit((await AY({ kapasite_kg_saat: 1200 })).status, 200, "göç yokken kapasite ayarı çalışır");
   db.exec(readFileSync(join(dir, "goc-sonuc.sql"), "utf8"));
+}
+
+// sıkım (çıkartma) ücreti: TL / kg zeytin, bitince dondurulur; ücret = kg × fiyat
+{
+  const AY = (g, b = O) => istek("PUT", "/api/yaghane/ayar", g, b);
+  esit((await AY({ ucret_kg: 5 }, H)).status, 403, "havuzcu ücreti değiştiremez");
+  esit((await AY({ ucret_kg: 2000 })).status, 400, "ücret en çok 1000 TL/kg");
+  const u1 = await AY({ ucret_kg: 5 });
+  esit([u1.status, u1.body.ucret_kg], [200, 5], "ofis kilo başı ücreti ayarlar");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).body.ayar.ucret_kg, 5, "panel ücreti görür");
+  const s0 = await db.prepare("SELECT kg, ucret_kg FROM sira WHERE id = ?").bind(m[0].id).first();
+  esit(s0.ucret_kg, null, "fiyat yokken biten sıkımda ücret yok");
+  const yolU = "/api/yaghane/sira/" + m[0].id + "/";
+  await istek("POST", yolU + "yag", { op_id: op(), yag_kg: 102 }, O);
+  const c = await istek("GET", "/api/sira/" + m[0].token);
+  esit([c.body.ucret_kg, c.body.ucret], [5, Math.round(s0.kg * 5 * 100) / 100], "yağ yazılınca fiyat dondurulur, ücret = kg × fiyat");
+  await AY({ ucret_kg: 7 });
+  await istek("POST", yolU + "yag", { op_id: op(), yag_kg: 101 }, O);
+  esit((await istek("GET", "/api/sira/" + m[0].token)).body.ucret_kg, 5, "fiyat değişince eski sıkımın ücreti değişmez");
+  esit((await istek("GET", "/api/sira/" + m[3].token)).body.ucret, null, "bitmemiş sırada ücret yok");
+  const pg = await istek("GET", "/api/yaghane/gun", undefined, O);
+  esit(pg.body.sira.find((x) => x.id === m[0].id).ucret_kg, 5, "panel satırda dondurulan fiyatı görür");
+  await AY({ ucret_kg: null });
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).body.ayar.ucret_kg, null, "ücret kaldırılabilir");
+  // göç yoksa
+  db.exec("ALTER TABLE sira DROP COLUMN ucret_kg");
+  db.exec("ALTER TABLE yaghane DROP COLUMN ucret_kg");
+  (await import(join(dir, "src/api.mjs"))).sutunOnbellegiSifirla();
+  esit((await istek("GET", "/api/sira/" + m[0].token)).status, 200, "ücret göçü yokken çiftçi sayfası çalışır");
+  esit((await istek("POST", yolU + "yag", { op_id: op(), yag_kg: 102 }, O)).status, 200, "ücret göçü yokken yağ yazılır");
+  const g = await AY({ ucret_kg: 5 });
+  check(g.status === 503 && /goc-ucret/.test(g.body.mesaj), "ücret göçü yokken ayar 503 ve ne yapılacağını söyler");
+  esit((await AY({ kapasite_kg_saat: 1200 })).status, 200, "ücret göçü yokken kapasite ayarı çalışır");
+  db.exec(readFileSync(join(dir, "goc-ucret.sql"), "utf8"));
+  (await import(join(dir, "src/api.mjs"))).sutunOnbellegiSifirla();
 }
 
 // ofis ayarları ve anahtar izi

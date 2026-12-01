@@ -103,7 +103,7 @@ function miktarFis(n, birim) {
 /**
  * Sıkım fişi (yağ yazılınca; fabrikalardaki "Yağ sıkım fişi" gibi): fiş no, tarih, isim (yalnız bu cihazda
  * çözüldüyse), zeytin, çıkan yağ, randıman, asit, hak yağı, KALAN YAĞ ve teslim durumu. Telefon numarası yazılmaz.
- * b: {fabrika, kisaAd, siraNo, kod, ad, kap, kasa, kg, yag, birim, asit, hakYag, teslim, zaman}
+ * b: {fabrika, kisaAd, siraNo, kod, ad, kap, kasa, kg, yag, birim, asit, hakYag, ucretKg, teslim, zaman}
  */
 export function sonucFisSatirlari(b) {
   const satirlar = [{ tur: "fabrika", metin: b.fabrika }];
@@ -133,6 +133,12 @@ export function sonucFisSatirlari(b) {
   const kalan = Math.round((Number(b.yag) - Number(b.hakYag || 0)) * 100) / 100;
   satirlar.push({ tur: "no", metin: payFis(kalan, b.birim) });
   satirlar.push({ tur: "not", metin: b.hakYag ? "Size kalan yağ" : "Size teslim edilecek yağ" });
+  if (b.ucretKg !== null && b.ucretKg !== undefined && Number(b.ucretKg) > 0) {
+    const tl = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " TL";
+    const ucret = Math.round(Number(b.kg) * Number(b.ucretKg) * 100) / 100;
+    satirlar.push({ tur: "satir", metin: "Sıkım ücreti: " + kgMetni(b.kg) + " × " + tl(b.ucretKg) });
+    satirlar.push({ tur: "ad", metin: "Ödenecek: " + tl(ucret) });
+  }
   satirlar.push({ tur: "etiket", metin: b.teslim ? "TESLİM EDİLDİ" : "TESLİM BEKLİYOR" });
   satirlar.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Bereketli olsun" });
   return satirlar;

@@ -494,16 +494,38 @@ export function sutunOnbellegiSifirla() {
 }
 
 const GOC_SONUC = "Bu özellik için veritabanı güncellemesi (goc-sonuc.sql) henüz uygulanmadı.";
+const GOC_UCRET = "Sıkım ücreti için veritabanı güncellemesi (goc-ucret.sql) henüz uygulanmadı.";
+
+/** Fabrikanın sıkım ücreti (TL / kg zeytin); göç yoksa ya da girilmediyse null. */
+async function ucretAyari(db, yaghaneId) {
+  if (!(await sutunVar(db, "yaghane", "ucret_kg"))) {
+    return null;
+  }
+  const r = await db.prepare("SELECT ucret_kg FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  return r && r.ucret_kg !== null && r.ucret_kg !== undefined ? Number(r.ucret_kg) : null;
+}
+
+/** Sıkım bitince fiyat satıra DONDURULUR (fiyat sonra değişirse eski sıkım bozulmaz). Göç yoksa geçilir. */
+async function ucretDondur(env, o, id) {
+  if (!(await sutunVar(env.DB, "sira", "ucret_kg"))) {
+    return;
+  }
+  const fiyat = await ucretAyari(env.DB, o.yaghane_id);
+  await env.DB.prepare("UPDATE sira SET ucret_kg = ? WHERE id = ? AND yaghane_id = ? AND ucret_kg IS NULL")
+    .bind(fiyat, id, o.yaghane_id)
+    .run();
+}
 
 /** Fabrikanın sonuç ayarları; göç yoksa varsayılan (litre, hak yağı yok). */
 async function sonucAyari(db, yaghaneId) {
   if (!(await sutunVar(db, "yaghane", "hak_orani"))) {
-    return { yag_birimi: "litre", hak_orani: null };
+    return { yag_birimi: "litre", hak_orani: null, ucret_kg: await ucretAyari(db, yaghaneId) };
   }
   const r = await db.prepare("SELECT yag_birimi, hak_orani FROM yaghane WHERE id = ?").bind(yaghaneId).first();
   return {
     yag_birimi: r && r.yag_birimi === "kg" ? "kg" : "litre",
     hak_orani: r && r.hak_orani !== null && r.hak_orani !== undefined ? Number(r.hak_orani) : null,
+    ucret_kg: await ucretAyari(db, yaghaneId),
   };
 }
 
@@ -532,6 +554,7 @@ function yuvarla2(n) {
  * asit istekte varsa yazılır. Göç yoksa sessizce geçilir (yağ zaten yazıldı).
  */
 async function sonucEkYaz(env, o, id, yag, asit) {
+  await ucretDondur(env, o, id);
   if (!(await sutunVar(env.DB, "sira", "hak_yag"))) {
     return;
   }
@@ -570,7 +593,7 @@ async function teslimEt(env, o, id, simdi) {
 /** Satır sorgularına eklenecek sonuç sütunları (göç varsa). onEk: "s." gibi tablo öneki. */
 async function sonucSutunlari(db, onEk) {
   const parca = [];
-  for (const sutun of ["asit", "hak_yag", "teslim"]) {
+  for (const sutun of ["asit", "hak_yag", "teslim", "ucret_kg"]) {
     if (await sutunVar(db, "sira", sutun)) {
       parca.push(onEk + sutun);
     }
@@ -1169,6 +1192,21 @@ async function ayarDegistir(request, env, simdi) {
     sonuc.yag_birimi = birim;
     sonuc.hak_orani = oran;
   }
+  // Sıkım ücreti TL / kg zeytin (goc-ucret.sql). Boş = ücret yok. Yalnız bundan sonra biten sıkımlara uygulanır.
+  if (veri.ucret_kg !== undefined) {
+    if (!(await sutunVar(env.DB, "yaghane", "ucret_kg"))) {
+      throw new Hata(503, "GOC_GEREKLI", GOC_UCRET);
+    }
+    let fiyat = null;
+    if (veri.ucret_kg !== null && veri.ucret_kg !== "") {
+      fiyat = sayi(veri.ucret_kg, 0, 1000);
+      if (fiyat === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Sıkım ücreti kilo başına 0 ile 1000 TL arasında olmalı.");
+      }
+    }
+    await env.DB.prepare("UPDATE yaghane SET ucret_kg = ? WHERE id = ?").bind(fiyat, o.yaghane_id).run();
+    sonuc.ucret_kg = fiyat;
+  }
   return json(sonuc);
 }
 
@@ -1309,6 +1347,10 @@ async function ciftciDurumu(env, token, simdi) {
   body.hak_yag = bitti && s.hak_yag !== null && s.hak_yag !== undefined ? Number(s.hak_yag) : null;
   body.kalan_yag = bitti ? yuvarla2(Number(s.yag_kg) - (body.hak_yag || 0)) : null;
   body.teslim = bitti && s.teslim ? saatDakika(Number(s.teslim)) : null;
+  // Sıkım ücreti: bitince dondurulan fiyat × kantar kilosu (kilo sonradan düzeltilirse ücret de düzelir).
+  const fiyat = s.durum === "bitti" && s.ucret_kg !== null && s.ucret_kg !== undefined ? Number(s.ucret_kg) : null;
+  body.ucret_kg = fiyat;
+  body.ucret = fiyat !== null ? yuvarla2(Number(s.kg) * fiyat) : null;
   // Duraklama (arıza/mola): saat verilmez, "kısa ara" denir. Ne zaman başladığı söylenir (kişisel veri değil).
   const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
   body.duraklama = duraklama ? saatDakika(duraklama) : null;

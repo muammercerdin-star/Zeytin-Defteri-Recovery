@@ -138,6 +138,7 @@ function sonucFisBas(s, ad) {
     birim: v.ayar.yag_birimi,
     asit: s.asit,
     hakYag: s.hak_yag,
+    ucretKg: s.ucret_kg,
     teslim: s.teslim,
     zaman: s.bitis || v.simdi,
   });
@@ -474,6 +475,7 @@ async function ciz(zorla = false) {
     $("kapasite").value = v.ayar.kapasite_kg_saat;
     $("baslangic").value = v.ayar.gun_baslangic;
     $("yag-birimi").value = v.ayar.yag_birimi === "kg" ? "kg" : "litre";
+    $("ucret-kg").value = v.ayar.ucret_kg === null || v.ayar.ucret_kg === undefined ? "" : String(v.ayar.ucret_kg).replace(".", ",");
     $("hak-orani").value = v.ayar.hak_orani === null || v.ayar.hak_orani === undefined ? "" : String(v.ayar.hak_orani).replace(".", ",");
   }
   const odak = document.activeElement;
@@ -895,6 +897,16 @@ async function ayarKaydet(olay) {
   }
   if (oran !== (ayar.hak_orani === undefined ? null : ayar.hak_orani)) {
     govde.hak_orani = oran;
+  }
+  // Sıkım ücreti (goc-ucret.sql): yalnız değiştiyse gider.
+  const ucretMetni = $("ucret-kg").value.trim().replace(",", ".");
+  const ucret = ucretMetni === "" ? null : Number(ucretMetni);
+  if (ucret !== null && (!Number.isFinite(ucret) || ucret < 0 || ucret > 1000)) {
+    mesajGoster("Sıkım ücreti kilo başına 0 ile 1000 TL arasında olmalı (boş bırakılabilir).", "hata");
+    return;
+  }
+  if (ucret !== (ayar.ucret_kg === undefined ? null : ayar.ucret_kg)) {
+    govde.ucret_kg = ucret;
   }
   const r = await api("/api/yaghane/ayar", "PUT", govde).catch(() => null);
   if (!r || r.status !== 200) {
