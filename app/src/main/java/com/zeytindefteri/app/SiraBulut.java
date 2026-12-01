@@ -142,7 +142,18 @@ final class SiraBulut {
 
     /** token'ın sıra durumu; null = ulaşılamadı ya da sıra yok / süresi dolmuş (HTTP 200 dışı). */
     static SiraDurumu durum(String token) {
+        return durum(token, null);
+    }
+
+    /**
+     * kodCikti verilirse [0]'a HTTP kodu yazılır (0 = ağ hatası). 404 = sıra yok ya da süresi dolmuş: çağıran
+     * bunu defterden silebilir; ağ hatasında silmez.
+     */
+    static SiraDurumu durum(String token, int[] kodCikti) {
         if (!gecerliToken(token)) {
+            if (kodCikti != null) {
+                kodCikti[0] = 404;
+            }
             return null;
         }
         HttpURLConnection conn = null;
@@ -153,6 +164,9 @@ final class SiraBulut {
             conn.setReadTimeout(READ_MS);
             conn.setRequestProperty("Accept", "application/json");
             int kod = conn.getResponseCode();
+            if (kodCikti != null) {
+                kodCikti[0] = kod;
+            }
             if (kod != 200) {
                 return null;
             }

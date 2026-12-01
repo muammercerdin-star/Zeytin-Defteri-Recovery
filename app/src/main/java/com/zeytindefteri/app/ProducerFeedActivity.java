@@ -1834,7 +1834,8 @@ public class ProducerFeedActivity extends Activity {
         if (tokenlar.isEmpty()) {
             return null;
         }
-        final String token = tokenlar.get(0);
+        // Kart hangi sırayı gösteriyorsa ona gider; arka planda ilk AKTİF sıra bulununca güncellenir.
+        final String[] secili = {tokenlar.get(0)};
         final int AMBER = GreenTheme.color(R.color.zd_warning);
 
         final LinearLayout kart = new LinearLayout(this);
@@ -1842,7 +1843,7 @@ public class ProducerFeedActivity extends Activity {
         kart.setBackground(round(CARD, 18, BORDER));
         kart.setPadding(dp(16), dp(14), dp(16), dp(14));
         kart.setOnClickListener(v -> startActivity(
-                new Intent(this, SiramActivity.class).putExtra(SiramActivity.EXTRA_TOKEN, token)));
+                new Intent(this, SiramActivity.class).putExtra(SiramActivity.EXTRA_TOKEN, secili[0])));
 
         LinearLayout ust = new LinearLayout(this);
         ust.setOrientation(LinearLayout.HORIZONTAL);
@@ -1869,17 +1870,47 @@ public class ProducerFeedActivity extends Activity {
         kart.addView(alt);
 
         new Thread(() -> {
-            final SiraDurumu d = SiraBulut.durum(token);
+            // Defterdeki sıraları sırayla yokla: bitmiş/iptal ya da sunucuda olmayan (404, süresi dolmuş) sıralar
+            // silinir; ilk aktif sıra kartta gösterilir. Ağ hatasında hiçbir şey silinmez.
+            SiraDurumu bulunan = null;
+            String bulunanToken = null;
+            boolean agHatasi = false;
+            for (String t : tokenlar) {
+                int[] kod = {0};
+                SiraDurumu x = SiraBulut.durum(t, kod);
+                if (x != null && x.tamam()) {
+                    defteri.sil(t);
+                    continue;
+                }
+                if (x == null) {
+                    if (kod[0] == 404 || kod[0] == 410) {
+                        defteri.sil(t);
+                    } else {
+                        agHatasi = true;
+                    }
+                    continue;
+                }
+                bulunan = x;
+                bulunanToken = t;
+                break;
+            }
+            final SiraDurumu d = bulunan;
+            final String dToken = bulunanToken;
+            final boolean cevrimdisi = agHatasi;
             runOnUiThread(() -> {
-                if (d == null || d.tamam()) {
-                    if (kart.getParent() instanceof android.view.ViewGroup) {
-                        ((android.view.ViewGroup) kart.getParent()).removeView(kart);
-                    }
-                    if (d != null && d.tamam()) {
-                        defteri.sil(token);
-                    }
+                if (isFinishing() || isDestroyed()) {
                     return;
                 }
+                if (d == null) {
+                    if (cevrimdisi) {
+                        fabrika.setText("Sıran yüklenemedi · bağlantını kontrol et");
+                        return;
+                    }
+                    // Aktif sıra kalmadı: kartın yerine "Sıra ekle" girişi gelsin (ekran boş kalmasın).
+                    siramKartiniDegistir(kart);
+                    return;
+                }
+                secili[0] = dToken;
                 fabrika.setText(d.fabrika);
                 fabrika.setTextColor(TEXT);
                 noYazi.setText(d.siraNo + ".");
@@ -1932,6 +1963,22 @@ public class ProducerFeedActivity extends Activity {
     }
 
     /** Takip edilen sıra yokken gösterilen düşük öncelikli "+Sıra ekle" kartı (hero'dan sonra, alt sırada). */
+    /** Aktif sıra kalmadığında kartı, mevsimde şeritle, mevsim dışında "Sıra ekle" kartıyla değiştirir. */
+    private void siramKartiniDegistir(View kart) {
+        if (!(kart.getParent() instanceof android.view.ViewGroup)) {
+            return;
+        }
+        android.view.ViewGroup ebeveyn = (android.view.ViewGroup) kart.getParent();
+        int yer = ebeveyn.indexOfChild(kart);
+        android.view.ViewGroup.LayoutParams lp = kart.getLayoutParams();
+        ebeveyn.removeView(kart);
+        try {
+            View yedek = yaghaneMevsimiSimdi() ? siramSeritKart() : siramEkleKart();
+            ebeveyn.addView(yedek, yer, lp);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
     /** Takip edilen bir yağhane sırası var mı (hata olursa yok sayılır). */
     private boolean siraTakipVar() {
         try {
