@@ -1471,7 +1471,10 @@ async function fcmAboneyeGonder(env, a, s, m, simdi) {
       url: ciftciAppLinki(env, s.token),
       id: s.token + "-" + m.bit,
     };
-    const r = await fcmGonder(env, a.fcm, { baslik: m.baslik, metin: m.metin, data: veri }, simdi);
+    if (m.tur) {
+      veri.tur = m.tur;
+    }
+    const r = await fcmGonder(env, a.fcm, { baslik: m.baslik, metin: m.metin, data: veri, veriYalniz: Boolean(m.veriYalniz) }, simdi);
     if (r.sil) {
       await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ? AND fcm = ?").bind(a.token, a.fcm).run().catch(() => {});
       return;
@@ -1539,7 +1542,15 @@ export async function yagBildir(env, yaghaneId, siraId, simdi) {
   if (!s || s.durum !== "bitti" || !s.yag_kg) {
     return;
   }
-  const m = { bit: YAG_HAZIR_BITI, baslik: "Yağın hazır", metin: "Sıkım bitti, yağın hazır. Litresini sıra sayfanda gör. (kod " + s.kod + ")" };
+  // tur "yag" + yalnız veri: uygulama uyanır, isimli tam mesajı ("Sayın …, 718 kg zeytininizden 153 litre…")
+  // telefonda kendisi kurar. Buradaki kısa metin yalnız eski sürümler ve ağ yokken yedektir.
+  const m = {
+    bit: YAG_HAZIR_BITI,
+    tur: "yag",
+    veriYalniz: true,
+    baslik: "Yağın hazır",
+    metin: "Sıkım bitti, yağın hazır. Litresini sıra sayfanda gör. (kod " + s.kod + ")",
+  };
   const isler = [];
   if (fcmAcikMi(env)) {
     const r = await env.DB.prepare("SELECT token, fcm, esik_durumu FROM fcm_abone WHERE token = ?").bind(s.token).all().catch(() => null);

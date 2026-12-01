@@ -100,6 +100,11 @@ async function erisimToken(env, simdi) {
  * KENDİSİ gösterir — MIUI/Doze gibi pil yönetimleri data-mesajını geciktirse de bildirim tipi anında düşer
  * (WhatsApp'ın yaptığı). Uygulama önplandayken "data" ile onMessageReceived çalışır, bildirimi uygulama kurar;
  * çift gösterim olmaz. Yüksek öncelik Doze'dan uyandırır; kısa TTL geç (bayat) teslimi engeller.
+ *
+ * YALNIZ VERİ (icerik.veriYalniz): "notification" bloğu yok; uygulama her durumda uyanır ve bildirimi KENDİSİ
+ * kurar. "Yağın hazır" böyle gider: isim, kilo ve litre Google'dan geçmez, telefon kendi bağlantısıyla çeker.
+ * Eski uygulama sürümleri data'daki kısa başlık/metni gösterir. Pil yönetimi geciktirirse uygulamanın takip
+ * servisi yedektir.
  */
 export async function fcmGonder(env, fcmToken, icerik, simdi) {
   const hesap = servisHesabi(env);
@@ -128,6 +133,12 @@ export async function fcmGonder(env, fcmToken, icerik, simdi) {
       },
     },
   };
+  if (icerik.veriYalniz) {
+    delete mesaj.message.notification;
+    delete mesaj.message.android.notification;
+    // Yağ bekleyebilir: telefon kapalı/uyuyorsa birkaç saat içinde yine teslim edilsin.
+    mesaj.message.android.ttl = "10800s";
+  }
   const yanit = await fetch(url, {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
