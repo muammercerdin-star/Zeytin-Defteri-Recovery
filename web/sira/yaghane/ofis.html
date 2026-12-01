@@ -58,7 +58,14 @@
     <div class="kutu"><div class="etiket">Sıra biter</div><div class="deger" id="biter">–</div></div>
   </div>
 
-  <h2>Bugünkü sıra</h2>
+  <div class="sira-baslik">
+    <h2>Bugünkü sıra</h2>
+    <div class="ara-kutu">
+      <label for="ara" class="gizli-etiket">Kod, sıra no ya da isimle ara</label>
+      <input id="ara" type="search" inputmode="search" autocomplete="off" placeholder="Kod, sıra no ya da isim ara">
+    </div>
+  </div>
+  <p id="ara-sonuc" class="not gizli" aria-live="polite"></p>
   <div class="tablo-kutu">
     <table class="kart-tablo">
       <thead><tr><th>Sıra</th><th>Müşteri</th><th>Kod</th><th>Tartım</th><th>Geliş</th><th>Tahmini</th><th>Durum</th><th>İşlem</th></tr></thead>

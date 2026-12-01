@@ -149,6 +149,13 @@ th { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacin
 .bitenler-baslik { font-weight: 800; font-size: 17px; }
 td.sonuc-yok { color: var(--cok-soluk); }
 td.tartim-h { white-space: nowrap; }
+/* Kodla arama: başlığın sağında; telefonda alta iner. */
+.sira-baslik { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sira-baslik h2 { flex: 1 1 auto; }
+.ara-kutu { flex: 0 1 320px; }
+.ara-kutu input { font-size: 16px; min-height: 44px; }
+.gizli-etiket { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 720px) { .ara-kutu { flex: 1 1 100%; } }
 .teknik summary { cursor: pointer; color: var(--soluk); font-weight: 600; font-size: 14px; margin-top: 8px; }
 /* "⋯" menüsü açıkken ek düğmeler aynı hücrede alt satıra iner. */
 .islemler .menu { display: flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; flex: 1 1 100%; padding-top: 4px; }

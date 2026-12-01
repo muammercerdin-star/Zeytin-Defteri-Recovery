@@ -341,6 +341,20 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(!ofHtml.includes("yalnız kendi sırasını") && !hvHtml.includes("yalnız kendi sırasını"), "eski gizlilik cümlesi kalmadı");
     check(ofHtml.includes("maskeli adla") && hvHtml.includes("maskeli adla"), "gizlilik metni maskeli listeyi söyler");
   }
+  // Paket 3: kodla arama
+  {
+    const O = await import(join(js, "ortak.js"));
+    const s1 = { kod: "9224", sira_no: 15 };
+    check(O.aramaEslesir(s1, "Ahmet Mert", ""), "boş arama hepsini gösterir");
+    check(O.aramaEslesir(s1, "Ahmet Mert", "92"), "kodun başıyla bulunur");
+    check(!O.aramaEslesir(s1, "Ahmet Mert", "24"), "kodun ortası eşleşmez (yanlış satır çıkmasın)");
+    check(O.aramaEslesir(s1, "Ahmet Mert", "15"), "sıra no ile bulunur");
+    check(O.aramaEslesir(s1, "Ahmet Mert", "mert"), "isimle bulunur");
+    check(O.aramaEslesir({ kod: "1", sira_no: 1 }, "İsmail Işık", "ismail ışık"), "Türkçe büyük/küçük harf (İ/ı)");
+    check(!O.aramaEslesir(s1, "", "ahmet"), "isim çözülmediyse isimle eşleşmez");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    check(ofHtml.includes('id="ara"') && of.includes("aramaEslesir(s, adMap.get(s.id), durum.ara)"), "ofiste arama kutusu iki tabloyu süzer");
+  }
   // Paket 2: düzen
   {
     const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");

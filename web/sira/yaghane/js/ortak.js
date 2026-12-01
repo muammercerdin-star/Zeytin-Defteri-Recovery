@@ -224,6 +224,21 @@ export function onaylandiMi(hafiza, anahtar, imza) {
   return false;
 }
 
+/**
+ * Arama: rakamsa kodun başı ya da sıra no, yazıysa isim (Türkçe küçük harfle) eşleşir. Boşsa hepsi.
+ * İsimler yalnız bu bilgisayarda çözülür; arama sunucuya gitmez.
+ */
+export function aramaEslesir(s, ad, aranan) {
+  const q = String(aranan || "").trim().toLocaleLowerCase("tr-TR");
+  if (!q) {
+    return true;
+  }
+  if (/^[0-9]+$/.test(q)) {
+    return String(s.kod || "").startsWith(q) || String(s.sira_no || "") === q;
+  }
+  return String(ad || "").toLocaleLowerCase("tr-TR").includes(q);
+}
+
 /** Randıman: 1 litre yağ için kaç kg zeytin gitti (örn. "5,3"). */
 export function randiman(zeytinKg, yagLt) {
   if (!yagLt) {

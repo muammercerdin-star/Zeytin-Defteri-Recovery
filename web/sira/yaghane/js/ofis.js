@@ -6,12 +6,12 @@ import { yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
 const d = depo();
-const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null, onay: {}, menu: null };
+const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null, onay: {}, menu: null, ara: "" };
 const $ = (id) => document.getElementById(id);
 
 function mesajGoster(metin, tur = "bilgilendirme") {
@@ -314,13 +314,25 @@ async function ciz(zorla = false) {
   }
   const adlar = await Promise.all(v.sira.map(adOf));
   const adMap = new Map(v.sira.map((s, i) => [s.id, adlar[i]]));
-  const aktifler = v.sira.filter((s) => s.durum === "sirada" || s.durum === "isleniyor");
+  const gorunen = v.sira.filter((s) => aramaEslesir(s, adMap.get(s.id), durum.ara));
+  const aktifler = gorunen.filter((s) => s.durum === "sirada" || s.durum === "isleniyor");
   // Bitenler sıra numarasına göre, yeniden eskiye (en son gelen üstte).
-  const bitenler = v.sira
+  const bitenler = gorunen
     .filter((s) => s.durum === "bitti" || s.durum === "iptal")
     .sort((a, b) => Number(b.sira_no || 0) - Number(a.sira_no || 0));
   aktifTablo(aktifler, adMap, v);
   bitenTablo(bitenler, adMap);
+  const sonuc = $("ara-sonuc");
+  if (durum.ara.trim()) {
+    sonuc.textContent = gorunen.length ? gorunen.length + " eşleşme" : "Eşleşen müşteri yok.";
+    sonuc.classList.remove("gizli");
+    // Aranan müşteri bitmişse bitenler kendiliğinden açılır.
+    if (bitenler.length) {
+      $("bitenler").open = true;
+    }
+  } else {
+    sonuc.classList.add("gizli");
+  }
 }
 
 function adHucresi(s, ad) {
@@ -619,6 +631,10 @@ function basla() {
     }
   });
   $("ayar-form").addEventListener("submit", ayarKaydet);
+  $("ara").addEventListener("input", () => {
+    durum.ara = $("ara").value;
+    ciz(true);
+  });
   $("cikis").addEventListener("click", () => cikisYap(d, durum.veri ? durum.veri.yaghane.kisa_ad : ""));
   setInterval(() => {
     if (document.visibilityState === "visible") {
