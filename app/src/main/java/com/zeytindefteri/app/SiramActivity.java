@@ -173,14 +173,29 @@ public final class SiramActivity extends Activity {
         }
 
         if (d.aktif()) {
+            // Canlı sesli takip varsayılan AÇIK: kullanıcı bu sıra için kapatmadıysa kendiliğinden başlar.
+            if (!otoDenendi && !SiraTakipServisi.calisiyorMu() && !SiraTakipServisi.kapaliMi(this, token)) {
+                otoDenendi = true;
+                try {
+                    sesliTakipBaslat();
+                    otoBasladi = true;
+                } catch (RuntimeException ignored) {
+                    // Servis başlatılamadıysa düğme kapalı görünür; kullanıcı elle açabilir.
+                }
+            }
             govde.addView(sesliTakipDugmesi());
-            govde.addView(not("Sıran yaklaşınca telefonuna haber vereceğiz; beklemeden gidebilirsin. "
-                    + "Canlı sesli takibi açarsan telefon kilitliyken de önemli anları sesle söyler."));
+            govde.addView(not("Canlı sesli takip açık: telefon kilitliyken de sıran yaklaşınca sesle söyler. "
+                    + "İstemezsen durdurabilirsin; beklemeden gidebilirsin."));
         }
     }
 
+    /** Ekran açılınca bir kez kendiliğinden başlatma denendi mi. */
+    private boolean otoDenendi = false;
+    /** Kendiliğinden başlatıldı, servis henüz ayağa kalkmamış olabilir: düğme açık görünsün. */
+    private boolean otoBasladi = false;
+
     private View sesliTakipDugmesi() {
-        boolean acik = SiraTakipServisi.calisiyorMu();
+        boolean acik = SiraTakipServisi.calisiyorMu() || otoBasladi;
         TextView d = metin(acik ? "⏹  Sesli takibi durdur" : "🔊  Canlı sesli takip", 16, acik ? TEXT : BG, true);
         d.setGravity(Gravity.CENTER);
         d.setPadding(dp(16), dp(14), dp(16), dp(14));
@@ -189,7 +204,8 @@ public final class SiramActivity extends Activity {
         lp.topMargin = dp(20);
         d.setLayoutParams(lp);
         d.setOnClickListener(v -> {
-            if (SiraTakipServisi.calisiyorMu()) {
+            if (SiraTakipServisi.calisiyorMu() || otoBasladi) {
+                otoBasladi = false;
                 sesliTakipDurdur();
             } else {
                 sesliTakipBaslat();
@@ -200,6 +216,7 @@ public final class SiramActivity extends Activity {
     }
 
     private void sesliTakipBaslat() {
+        SiraTakipServisi.kapatmayiUnut(this, token);
         Intent i = new Intent(this, SiraTakipServisi.class);
         i.setAction(SiraTakipServisi.EYLEM_BASLAT);
         i.putExtra(SiraTakipServisi.EK_TOKEN, token);
@@ -211,6 +228,8 @@ public final class SiramActivity extends Activity {
     }
 
     private void sesliTakipDurdur() {
+        // Kullanıcı durdurdu: bu sıra için ekran açılınca kendiliğinden yeniden başlamasın.
+        SiraTakipServisi.kullaniciKapatti(this, token);
         Intent i = new Intent(this, SiraTakipServisi.class);
         i.setAction(SiraTakipServisi.EYLEM_DURDUR);
         startService(i);

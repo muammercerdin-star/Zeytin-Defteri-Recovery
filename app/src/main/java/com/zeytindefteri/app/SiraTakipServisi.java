@@ -44,6 +44,33 @@ public final class SiraTakipServisi extends Service {
     private TextToSpeech tts;
     private Thread dongu;
 
+    // ----------------------------------------------------------------- kullanıcı tercihi
+
+    private static final String PREF = "sira_sesli";
+
+    /** Kullanıcı bu sıranın sesli takibini kapattı: Sıram ekranı açılınca kendiliğinden başlatılmaz. */
+    static void kullaniciKapatti(Context c, String siraToken) {
+        if (siraToken == null) {
+            return;
+        }
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putBoolean("kapali_" + siraToken, true).apply();
+    }
+
+    /** Kullanıcı yeniden açtı: kapatma kaydını sil. */
+    static void kapatmayiUnut(Context c, String siraToken) {
+        if (siraToken == null) {
+            return;
+        }
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove("kapali_" + siraToken).apply();
+    }
+
+    static boolean kapaliMi(Context c, String siraToken) {
+        if (siraToken == null) {
+            return true;
+        }
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean("kapali_" + siraToken, false);
+    }
+
     /** Servis şu an bir sırayı takip ediyor mu (ekranda düğme durumunu göstermek için). */
     static boolean calisiyorMu() {
         return calisiyor;
@@ -64,6 +91,10 @@ public final class SiraTakipServisi extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String eylem = intent != null ? intent.getAction() : null;
         if (EYLEM_DURDUR.equals(eylem)) {
+            // Kullanıcı kendisi durdurdu (bildirim ya da ekran düğmesi): bu sıra için bir daha kendiliğinden açılmasın.
+            if (token != null) {
+                kullaniciKapatti(this, token);
+            }
             durdur();
             return START_NOT_STICKY;
         }
