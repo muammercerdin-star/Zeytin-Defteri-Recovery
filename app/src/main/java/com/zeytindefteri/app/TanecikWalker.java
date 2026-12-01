@@ -129,6 +129,22 @@ final class TanecikWalker {
     private TextToSpeech tts;
     private boolean ttsReady, ttsFailed, talking;
 
+    /**
+     * Zeminin (alt menü adasının üst kenarı) sahnedeki Y'si. floorRef artık sahnenin doğrudan çocuğu olmayabilir
+     * (menü bir kabın içinde), bu yüzden getTop() yerine iki görünümün pencere konumları farkı kullanılır.
+     * Henüz yerleşmediyse 0 (çağıranlar bekler).
+     */
+    private int zeminY() {
+        if (floorRef.getHeight() == 0 && floorRef.getWidth() == 0) {
+            return 0;
+        }
+        int[] zemin = new int[2];
+        int[] sahne = new int[2];
+        floorRef.getLocationInWindow(zemin);
+        layer.getLocationInWindow(sahne);
+        return zemin[1] - sahne[1];
+    }
+
     TanecikWalker(Activity activity, FrameLayout layer, View floorRef, Supplier<ScrollView> page,
                   Supplier<TanecikLines.Facts> facts, Consumer<String> onAction) {
         this.page = page;
@@ -268,7 +284,7 @@ final class TanecikWalker {
 
     private void startAfterLayout() {
         if (!active) return;
-        if (floorRef.getTop() <= 0 || layer.getWidth() <= 0) { handler.postDelayed(this::startAfterLayout, 300); return; }
+        if (zeminY() <= 0 || layer.getWidth() <= 0) { handler.postDelayed(this::startAfterLayout, 300); return; }
         sleeping = shouldSleep();
         platform = null;
         watchScroll(true);
@@ -1418,7 +1434,7 @@ final class TanecikWalker {
         }
         int size = dismissTarget.getLayoutParams().width;
         dismissTarget.setTranslationX(TanecikDismiss.centerX(layer.getWidth()) - size / 2f);
-        dismissTarget.setTranslationY(TanecikDismiss.centerY(floorRef.getTop(), getDensity()) - size / 2f);
+        dismissTarget.setTranslationY(TanecikDismiss.centerY(zeminY(), getDensity()) - size / 2f);
         overDismiss = false;
         setDismissLook(false);
         dismissTarget.setVisibility(View.VISIBLE);
@@ -1486,7 +1502,7 @@ final class TanecikWalker {
 
     private float floorY() {
         // Ayaklar alt menünün üst kenarına basar.
-        return floorRef.getTop() - h + dp(2);
+        return zeminY() - h + dp(2);
     }
 
     private float maxX() {

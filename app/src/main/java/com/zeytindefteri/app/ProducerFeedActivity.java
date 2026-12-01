@@ -251,7 +251,7 @@ public class ProducerFeedActivity extends Activity {
         FrameLayout stage = new FrameLayout(this);
         stage.addView(appShell, new FrameLayout.LayoutParams(-1, -1));
         setContentView(stage);
-        tanecik = new TanecikWalker(this, stage, bottomNav, this::homeScroll, this::tanecikFacts, this::tanecikAction);
+        tanecik = new TanecikWalker(this, stage, navZeminIsareti, this::homeScroll, this::tanecikFacts, this::tanecikAction);
         // Kullanım şekli henüz seçilmediyse bir kez sorulur (eski kullanıcılar dahil).
         if (new SessionManager(this).hasSession() && !UserRole.chosen(RoleActivity.role(this))) {
             contentHost.post(() -> { if (!isFinishing()) RoleActivity.open(this, false, true); });
@@ -404,10 +404,10 @@ public class ProducerFeedActivity extends Activity {
                 buildBottomNav();
 
         root.addView(
-                bottomNav,
+                navDisKap,
                 new LinearLayout.LayoutParams(
                         -1,
-                        dp(80)
+                        dp(NAV_DIS_YUKSEKLIK)
                 )
         );
 
@@ -7415,28 +7415,122 @@ public class ProducerFeedActivity extends Activity {
     // ALT MENÜ
     // =========================================================
 
+    // ---- Alt menü: "yüzen ada" (A tasarımı) ----
+    // Kenarlardan boşluklu, köşeleri yuvarlak, gölgeli bir ada; seçili sekmeyi gösteren TEK bir kapsül sekmeler
+    // arasında yana kayar; ortadaki asistan düğmesi adanın üst kenarından taşar, arkasında yumuşak bir oyuk açılır.
+    private static final int NAV_ADA_YUKSEKLIK = 64;
+    /** Asistan düğmesinin adanın üstüne taşma payı: satır bu kadar yukarı uzar ki taşan kısım da dokunulabilsin. */
+    private static final int NAV_ORB_TASMA = 24;
+    private static final int NAV_DIS_YUKSEKLIK = 64 + 10 + 24;
+    private static final int NAV_ADA_YAN = 12;
+    private static final int NAV_ADA_ALT = 10;
+    private static final int NAV_GOLGE = 8;
+    private static final int NAV_KAPSUL_EN = 56;
+    private static final int NAV_KAPSUL_BOY = 30;
+
+    private android.widget.FrameLayout navDisKap;
+    /** Adanın üst kenarındaki görünmez çizgi: Tanecik bunun üstünde yürür (eskiden menünün üst kenarıydı). */
+    private View navZeminIsareti;
+    private NavAdaZemin navAdaZemin;
+    private View navKapsul;
+    private float navKapsulX = Float.NaN;
+
     private LinearLayout buildBottomNav() {
+        android.widget.FrameLayout dis = new android.widget.FrameLayout(this);
+        dis.setClipChildren(false);
+        dis.setClipToPadding(false);
+        dis.setBackgroundColor(BG);
+        navDisKap = dis;
+
+        // Ada zemini (gölge payı kadar taşar; oyuk asistan yerleşince açılır).
+        navAdaZemin = new NavAdaZemin(this, GreenTheme.color(R.color.zd_nav), GreenTheme.color(R.color.zd_border),
+                dp(24), dp(NAV_GOLGE));
+        android.widget.FrameLayout.LayoutParams zp = new android.widget.FrameLayout.LayoutParams(
+                -1, dp(NAV_ADA_YUKSEKLIK + 2 * NAV_GOLGE), Gravity.BOTTOM);
+        zp.leftMargin = dp(NAV_ADA_YAN - NAV_GOLGE);
+        zp.rightMargin = dp(NAV_ADA_YAN - NAV_GOLGE);
+        zp.bottomMargin = dp(NAV_ADA_ALT - NAV_GOLGE);
+        dis.addView(navAdaZemin, zp);
+
+        navZeminIsareti = new View(this);
+        navZeminIsareti.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        android.widget.FrameLayout.LayoutParams ip = new android.widget.FrameLayout.LayoutParams(-1, 1, Gravity.BOTTOM);
+        ip.bottomMargin = dp(NAV_ADA_ALT + NAV_ADA_YUKSEKLIK) - 1;
+        dis.addView(navZeminIsareti, ip);
+
+        // Kayan kapsül: sekmelerin altında tek bir görünüm; konumu seçili sekmenin simgesine göre ayarlanır.
+        navKapsul = new View(this);
+        navKapsul.setBackground(round(NAV_ACTIVE, 15, Color.TRANSPARENT));
+        navKapsul.setAlpha(0f);
+        navKapsul.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        dis.addView(navKapsul, new android.widget.FrameLayout.LayoutParams(dp(NAV_KAPSUL_EN), dp(NAV_KAPSUL_BOY)));
+
+        // Satır adadan NAV_ORB_TASMA kadar yüksek: sekmeler alta (adanın içine) hizalı, asistan düğmesi tepeye uzanır.
         LinearLayout nav = row();
-
-        nav.setGravity(
-                Gravity.CENTER
-        );
-
-        // Arka plandan ayrılsın: sayfa zemininden belirgin daha açık bir zemin + üstte ince ayırıcı çizgi.
-        // Böylece alt menü "ayrı bir çubuk" gibi durur, tonlar birbirine karışmaz.
-        // Claude tarzı sade çubuk: sayfayla aynı zemin, üstte yalnız saç teli kalınlığında çizgi, gölge yok.
-        android.graphics.drawable.GradientDrawable navFill = new android.graphics.drawable.GradientDrawable();
-        navFill.setColor(BG);
-        android.graphics.drawable.GradientDrawable navLine = new android.graphics.drawable.GradientDrawable();
-        navLine.setColor(GreenTheme.color(R.color.zd_border));
-        android.graphics.drawable.LayerDrawable navBg = new android.graphics.drawable.LayerDrawable(
-                new android.graphics.drawable.Drawable[]{navLine, navFill});
-        navBg.setLayerInset(1, 0, 1, 0, 0);
-        nav.setBackground(navBg);
-
-        nav.setElevation(0f);
-
+        nav.setGravity(Gravity.BOTTOM);
+        nav.setClipChildren(false);
+        nav.setClipToPadding(false);
+        android.widget.FrameLayout.LayoutParams np = new android.widget.FrameLayout.LayoutParams(
+                -1, dp(NAV_ADA_YUKSEKLIK + NAV_ORB_TASMA), Gravity.BOTTOM);
+        np.leftMargin = dp(NAV_ADA_YAN + 4);
+        np.rightMargin = dp(NAV_ADA_YAN + 4);
+        np.bottomMargin = dp(NAV_ADA_ALT);
+        dis.addView(nav, np);
+        // Sekmeler yerleşince (ilk açılış, döndürme) kapsül ve oyuk yerine oturur; hareketsiz.
+        nav.addOnLayoutChangeListener((v, l, t, rr, bb, ol, ot, or, ob) -> navKapsulYerlestir(false));
         return nav;
+    }
+
+    /**
+     * Kapsülü seçili sekmenin simgesinin arkasına koyar; kay=true ise eski yerinden kayarak gider (Overshoot).
+     * Seçili sekme menüde değilse (Sohbet, Ayarlar) kapsül söner. Oyuk da asistan düğmesine göre güncellenir.
+     */
+    private void navKapsulYerlestir(boolean kay) {
+        if (bottomNav == null || navKapsul == null || navDisKap == null) {
+            return;
+        }
+        centikGuncelle();
+        View item = bottomNav.findViewWithTag(TanecikTour.NAV + currentSection);
+        if (!(item instanceof LinearLayout) || ((LinearLayout) item).getChildCount() == 0 || item.getWidth() == 0) {
+            navKapsul.animate().alpha(0f).setDuration(150).start();
+            navKapsulX = Float.NaN;
+            return;
+        }
+        View simge = ((LinearLayout) item).getChildAt(0);
+        float x = bottomNav.getLeft() + item.getLeft() + simge.getLeft();
+        float y = bottomNav.getTop() + item.getTop() + simge.getTop();
+        navKapsul.setY(y);
+        boolean ilk = Float.isNaN(navKapsulX);
+        if (!kay || ilk) {
+            navKapsul.animate().cancel();
+            navKapsul.setX(x);
+            navKapsul.animate().alpha(1f).setDuration(ilk && kay ? 160 : 0).start();
+        } else {
+            navKapsul.setAlpha(1f);
+            navKapsul.animate()
+                    .x(x)
+                    .setDuration(320)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f))
+                    .start();
+            // Kayarken hafif esneme: yatayda uzayıp toplanır (sıvı hissi).
+            navKapsul.setScaleX(1.18f);
+            navKapsul.animate().scaleX(1f);
+        }
+        navKapsulX = x;
+    }
+
+    /** Asistan düğmesinin arkasındaki oyuk: düğmenin merkezine, düğmeden biraz geniş. */
+    private void centikGuncelle() {
+        if (navAdaZemin == null || assistantOrb == null || assistantOrb.getWidth() == 0) {
+            return;
+        }
+        int[] zemin = new int[2];
+        int[] orb = new int[2];
+        navAdaZemin.getLocationInWindow(zemin);
+        assistantOrb.getLocationInWindow(orb);
+        float cx = orb[0] - zemin[0] + assistantOrb.getWidth() / 2f;
+        float cy = orb[1] - zemin[1] + assistantOrb.getHeight() / 2f;
+        navAdaZemin.centikAyarla(cx, cy, assistantOrb.getWidth() / 2f + dp(6));
     }
 
     /** Alt menü en son hangi sekmeyle çizildi: yeni sekme "açılır", eskisi "söner" (Claude tarzı oynama). */
@@ -7456,13 +7550,19 @@ public class ProducerFeedActivity extends Activity {
 
         LinearLayout assistantItem = new LinearLayout(this);
         assistantItem.setOrientation(LinearLayout.VERTICAL);
-        assistantItem.setGravity(Gravity.CENTER);
+        // Alttan hizalı: düğme + yazı adadan yüksek olduğu için düğme üst kenardan taşar (oyuğun içine).
+        assistantItem.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+        assistantItem.setClipChildren(false);
+        assistantItem.setPadding(0, 0, 0, dp(6));
         ZeytinAssistantOrbView plus = new ZeytinAssistantOrbView(this);
         assistantOrb = plus;
         plus.setTag(TanecikTour.TAG_MIKROFON);
         plus.setContentDescription("Zeytin Asistanını aç. İşlem eklemek için uzun bas.");
         plus.setElevation(dp(8));
-        assistantItem.addView(plus, new LinearLayout.LayoutParams(dp(54), dp(54)));
+        // Düğme ile yazı arası açık: düğmenin merkezi adanın üst kenarının hemen altında, yazı oyuğun altında kalır.
+        LinearLayout.LayoutParams orbParams = new LinearLayout.LayoutParams(dp(54), dp(54));
+        orbParams.bottomMargin = dp(11);
+        assistantItem.addView(plus, orbParams);
         TextView assistantLabel = text("Asistan", 11, MUTED, false);
         assistantNavLabel = assistantLabel;
         assistantLabel.setGravity(Gravity.CENTER);
@@ -7500,6 +7600,8 @@ public class ProducerFeedActivity extends Activity {
         // Elek, mikrofonun sağında (2 sol + mikrofon + 2 sağ dengesi). Sohbet ve Ayarlar artık sağ üstte.
         bottomNav.addView(navItem(R.drawable.ic_elek_nav, "Elek", "ELEK"), navWeight());
         bottomNav.addView(navItem(R.drawable.ic_league_nav, "Zeytin Ligi", "REPORTS"), navWeight());
+        final boolean kay = navOncekiBolum != null && !navOncekiBolum.equals(currentSection);
+        bottomNav.post(() -> navKapsulYerlestir(kay));
     }
 
     private LinearLayout navItem(int icon, String label, String section) {
@@ -7514,13 +7616,8 @@ public class ProducerFeedActivity extends Activity {
         // Claude tarzı (Material 3) gösterge: yalnız SİMGENİN arkasında ince bir kapsül; yazı altta, kapsülün dışında.
         // Seçili: simge yeşil, yazı beyaz yarı kalın. Diğerleri gri ve ince. Pasifte kapsül şeffaf.
         android.widget.FrameLayout pill = new android.widget.FrameLayout(this);
-        // Hareket yalnız gerçek sekme değişiminde: yeni sekmenin kapsülü açılır, eskisininki söner.
+        // Kapsül artık tek ve ortak (navKapsul): sekmeler arasında kayar. Buradaki yuva yalnız simgeyi taşır.
         boolean yeniAcilan = active && navOncekiBolum != null && !section.equals(navOncekiBolum);
-        boolean eskiSonen = !active && section.equals(navOncekiBolum) && !section.equals(currentSection);
-        GradientDrawable hapZemin = round(NAV_ACTIVE, 15, Color.TRANSPARENT);
-        if (active || eskiSonen) {
-            pill.setBackground(hapZemin);
-        }
         pill.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         ImageView image = new ImageView(this);
@@ -7543,7 +7640,7 @@ public class ProducerFeedActivity extends Activity {
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-1, -2);
         labelParams.topMargin = dp(5);
         item.addView(title, labelParams);
-        navHareketi(item, pill, image, hapZemin, yeniAcilan, eskiSonen);
+        navHareketi(item, pill, image, yeniAcilan);
         item.setOnClickListener(v -> {
             // Elek artık alt menülü bir sekme; kayıt formu sekmeden açılır.
             showSection(section);
@@ -7552,14 +7649,11 @@ public class ProducerFeedActivity extends Activity {
     }
 
     /**
-     * Alt menü hareketi (Claude uygulamasındaki gibi):
-     * - Dokunurken hap hafifçe içeri basılır (%92), bırakınca geri gelir.
-     * - Yeni sekme: hap zemini belirerek küçükten esneyerek büyür; simge bir an büyüyüp yerine oturur.
-     * - Eski sekme: hap zemini sönerek kaybolur.
-     * Telefonun "animasyonları kapat" ayarı açıksa Android süreleri sıfırlar; hareket kendiliğinden kapanır.
+     * Sekme hareketi: dokunurken simge yuvası hafifçe içeri basılır (%92); yeni seçilen sekmenin simgesi bir an
+     * büyüyüp (%122) yerine oturur. Kapsülün kayması navKapsulYerlestir'de. Telefonun "animasyonları kapat"
+     * ayarında Android süreleri sıfırlar.
      */
-    private void navHareketi(LinearLayout item, View pill, ImageView image, GradientDrawable hapZemin,
-                             boolean yeniAcilan, boolean eskiSonen) {
+    private void navHareketi(LinearLayout item, View pill, ImageView image, boolean yeniAcilan) {
         item.setOnTouchListener((v, e) -> {
             int a = e.getActionMasked();
             if (a == android.view.MotionEvent.ACTION_DOWN) {
@@ -7570,49 +7664,27 @@ public class ProducerFeedActivity extends Activity {
             return false;
         });
         if (yeniAcilan) {
-            hapZemin.setAlpha(0);
-            pill.setScaleX(0.82f);
-            pill.setScaleY(0.82f);
-            ValueAnimator belir = ValueAnimator.ofInt(0, 255);
-            belir.setDuration(200);
-            belir.addUpdateListener(an -> {
-                hapZemin.setAlpha((Integer) an.getAnimatedValue());
-                pill.invalidate();
-            });
-            belir.start();
-            pill.animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(320)
-                    .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f))
-                    .start();
             image.animate()
                     .scaleX(1.22f)
                     .scaleY(1.22f)
+                    .setStartDelay(90)
                     .setDuration(130)
                     .withEndAction(() -> image.animate()
                             .scaleX(1f)
                             .scaleY(1f)
+                            .setStartDelay(0)
                             .setDuration(220)
                             .setInterpolator(new android.view.animation.OvershootInterpolator(3f))
                             .start())
                     .start();
         }
-        if (eskiSonen) {
-            ValueAnimator son = ValueAnimator.ofInt(255, 0);
-            son.setDuration(180);
-            son.addUpdateListener(an -> {
-                hapZemin.setAlpha((Integer) an.getAnimatedValue());
-                pill.invalidate();
-            });
-            son.start();
-        }
     }
 
     private LinearLayout.LayoutParams navWeight() {
+        // Sekmeler adanın yüksekliğinde (satır asistan için daha yüksek; sekmeler alta hizalı).
         return new LinearLayout.LayoutParams(
                 0,
-                -1,
+                dp(NAV_ADA_YUKSEKLIK),
                 1
         );
     }
