@@ -48,10 +48,18 @@ final class SiraYagHaberi {
         return SiraSonucMesaji.sesli(ad(c), bugun(), d);
     }
 
-    /** Zil normal mi (sessiz/titreşimdeyse okunmaz; gece sessizdeki telefon konuşmasın). */
-    static boolean zilNormal(Context c) {
+    /** Okumaya uygun mu: tam sessizde ya da "Rahatsız Etmeyin"de okunmaz; titreşimde okunur. */
+    static boolean okumaUygun(Context c, String token) {
         android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-        return am != null && am.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL;
+        boolean tamSessiz = am != null && am.getRingerMode() == android.media.AudioManager.RINGER_MODE_SILENT;
+        boolean rahatsizEtmeyin = false;
+        android.app.NotificationManager nm = (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && android.os.Build.VERSION.SDK_INT >= 23) {
+            int f = nm.getCurrentInterruptionFilter();
+            rahatsizEtmeyin = f != android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+                    && f != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN;
+        }
+        return SiraSonucMesaji.okunsunMu(SiraTakipServisi.kapaliMi(c, token), tamSessiz, rahatsizEtmeyin);
     }
 
     /**
@@ -59,7 +67,7 @@ final class SiraYagHaberi {
      * başlatabilir). Servis zaten bu sırayı takip ediyorsa orada okunur. Kurallar SiraSonucMesaji.okunsunMu'da.
      */
     static void sesliOku(Context c, String token, SiraDurumu d) {
-        if (!SiraSonucMesaji.okunsunMu(SiraTakipServisi.kapaliMi(c, token), zilNormal(c))) {
+        if (!okumaUygun(c, token)) {
             return;
         }
         String metin = sesliMetin(c, d);

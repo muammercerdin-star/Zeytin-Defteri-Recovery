@@ -50,9 +50,10 @@ public final class SiraSonucMesajiTest {
         esit(SiraSonucMesaji.sesli("", "x", tam).startsWith("Merhaba. "), true, "sesli isimsiz");
         esit(SiraSonucMesaji.sesli("A", "x", tam).contains(" kg"), false, "seslide kısaltma yok");
         esit(SiraSonucMesaji.sesli("A", "x", d("bitti", 718, null, "F")), "", "seslide yağ yoksa boş");
-        esit(SiraSonucMesaji.okunsunMu(false, true), true, "okunur");
-        esit(SiraSonucMesaji.okunsunMu(true, true), false, "sesli takibi kapattıysa okunmaz");
-        esit(SiraSonucMesaji.okunsunMu(false, false), false, "sessiz/titreşimde okunmaz");
+        esit(SiraSonucMesaji.okunsunMu(false, false, false), true, "zil açık ya da titreşimde okunur");
+        esit(SiraSonucMesaji.okunsunMu(true, false, false), false, "sesli takibi kapattıysa okunmaz");
+        esit(SiraSonucMesaji.okunsunMu(false, true, false), false, "tam sessizde okunmaz");
+        esit(SiraSonucMesaji.okunsunMu(false, false, true), false, "Rahatsız Etmeyin'de okunmaz");
         esit(SiraSonucMesaji.tarih(1, 12, 2026), "1 Aralık 2026", "tarih");
         esit(SiraSonucMesaji.tarih(30, 11, 2026), "30 Kasım 2026", "Kasım");
         esit(SiraSonucMesaji.tarih(5, 13, 2026), "", "geçersiz ay");

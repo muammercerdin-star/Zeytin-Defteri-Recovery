@@ -83,9 +83,12 @@ final class SiraSonucMesaji {
         return b.toString();
     }
 
-    /** Okunsun mu: çiftçi bu sıranın sesli takibini kapatmadıysa ve telefon sessizde/titreşimde değilse. */
-    static boolean okunsunMu(boolean kullaniciKapatti, boolean zilNormal) {
-        return !kullaniciKapatti && zilNormal;
+    /**
+     * Okunsun mu: çiftçi bu sıranın sesli takibini kapatmadıysa ve telefon TAM SESSİZDE ya da "Rahatsız Etmeyin"de
+     * değilse. Titreşimde okunur (sesli takip anonsları da titreşimde konuşur; çiftçi yağını kaçırmasın).
+     */
+    static boolean okunsunMu(boolean kullaniciKapatti, boolean tamSessiz, boolean rahatsizEtmeyin) {
+        return !kullaniciKapatti && !tamSessiz && !rahatsizEtmeyin;
     }
 
     /** Tam metin; yağ yazılmadıysa boş. ad boşsa "Merhaba," ile başlar. */

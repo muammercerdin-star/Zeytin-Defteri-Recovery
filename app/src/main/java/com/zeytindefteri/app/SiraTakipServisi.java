@@ -185,7 +185,7 @@ public final class SiraTakipServisi extends Service {
                 if (!d.yagMetni().isEmpty()) {
                     boolean yeni = !SiraYagHaberi.gosterildiMi(this, token);
                     SiraYagHaberi.goster(this, token, d);
-                    boolean oku = SiraSonucMesaji.okunsunMu(kapaliMi(this, token), SiraYagHaberi.zilNormal(this));
+                    boolean oku = SiraYagHaberi.okumaUygun(this, token);
                     if (yeni && sesli && oku) {
                         sonDurumMetni = "Yağın hazır · mesaj okunuyor";
                         bildirimGuncelle();
