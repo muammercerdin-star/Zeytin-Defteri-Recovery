@@ -252,6 +252,9 @@ public final class ZeytinAssistantController {
         conversation.nextTurn();lastAnswer="";lastQuestion="";ttsReady=false;ttsLanguageMissing=false;typing=false;speaking=false;
         int navTop=host.navTopOnScreen();
         navMode=navTop>dp(200);
+        // Kısa ekran kademesi: panelin kullanabileceği yükseklik (alt menünün üstü) küçükse ölçüler bir kademe küçülür.
+        int kullanilir=navMode?navTop:activity.getResources().getDisplayMetrics().heightPixels;
+        sikisik=kullanilir<dp(GuideSettings.SIKISIK_ALTI_DP);
         View root=buildPanel();
         frame=new android.widget.FrameLayout(activity);
         glow=new AssistantEdgeGlowView(activity);
@@ -1392,17 +1395,92 @@ public final class ZeytinAssistantController {
         scroll.addView(box);
         int most=activity.getResources().getDisplayMetrics().heightPixels*55/100;
         hintBox.addView(scroll,new LinearLayout.LayoutParams(-1,most));
+        sigdir(scroll,box,0);
         return box;
+    }
+
+    /** Kısa ekran mı (panelin kullanabileceği yükseklik SIKISIK_ALTI_DP altında): ölçüler bir kademe küçülür. */
+    private boolean sikisik=false;
+
+    private int butonDp(){
+        if(sikisik){
+            return dp(GuideSettings.BUTTON_DP_SIKISIK);
+        }
+        return dp(GuideSettings.BUTTON_DP);
+    }
+
+    private int butonSp(){
+        if(sikisik){
+            return GuideSettings.BUTTON_SP_SIKISIK;
+        }
+        return GuideSettings.BUTTON_SP;
+    }
+
+    private int soruSp(){
+        if(sikisik){
+            return GuideSettings.QUESTION_SP_SIKISIK;
+        }
+        return GuideSettings.QUESTION_SP;
+    }
+
+    /** Durum çubuğu yüksekliği (panelin tepesi altına girmesin); bulunamazsa 24 dp. */
+    private int durumCubugu(){
+        int id=activity.getResources().getIdentifier("status_bar_height","dimen","android");
+        if(id>0){
+            return activity.getResources().getDimensionPixelSize(id);
+        }
+        return dp(24);
+    }
+
+    /**
+     * Yönlendirme listesini pencereye SIĞDIRIR (her telefonda ölçerek): panelin istediği boy pencereyi aşıyorsa liste
+     * aşan kadar kısalır ve kendi içinde kayar; içerik kısaysa liste içerik kadar olur (boşluk kalmaz). Panel henüz
+     * yerleşmediyse kısa aralıkla birkaç kez yeniden dener.
+     */
+    private void sigdir(ScrollView scroll,View icerik,int deneme){
+        main.postDelayed(()->{
+            if(frame==null||frame.getChildCount()<2||scroll.getParent()==null){
+                return;
+            }
+            View panel=frame.getChildAt(1);
+            int en=hintBox.getWidth();
+            if(frame.getHeight()==0||panel.getWidth()==0||en==0){
+                if(deneme<5){
+                    sigdir(scroll,icerik,deneme+1);
+                }
+                return;
+            }
+            icerik.measure(View.MeasureSpec.makeMeasureSpec(en,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            int icerikBoy=icerik.getMeasuredHeight();
+            ViewGroup.LayoutParams lp=scroll.getLayoutParams();
+            int simdiki=lp.height;
+            panel.measure(View.MeasureSpec.makeMeasureSpec(panel.getWidth(),View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            int istenen=panel.getMeasuredHeight();
+            int altPay=0;
+            if(panel.getLayoutParams() instanceof ViewGroup.MarginLayoutParams){
+                altPay=((ViewGroup.MarginLayoutParams)panel.getLayoutParams()).bottomMargin;
+            }
+            int sigan=frame.getHeight()-altPay-durumCubugu()-dp(8);
+            int fazla=Math.max(0,istenen-sigan);
+            int yeni=Math.min(icerikBoy,simdiki-fazla);
+            yeni=Math.max(dp(140),yeni);
+            if(yeni!=simdiki){
+                lp.height=yeni;
+                scroll.setLayoutParams(lp);
+            }
+        },deneme==0?0:60);
     }
 
     /** Yaşlı kullanıcı için büyük düğme: yazı en az 19 sp, yükseklik en az 60 dp; altında isteğe bağlı gerekçe. */
     private View bigButton(String title,String reason,boolean primary,View.OnClickListener click){
         LinearLayout b=column();
         b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setMinimumHeight(dp(GuideSettings.BUTTON_DP));
+        b.setMinimumHeight(butonDp());
         b.setPadding(dp(16),dp(10),dp(16),dp(10));
         b.setBackground(round(primary?green:surface,primary?green:border,16));
-        TextView t=label(title,GuideSettings.BUTTON_SP,primary?bg:text,true);
+        TextView t=label(title,butonSp(),primary?bg:text,true);
         b.addView(t);
         if(!reason.isEmpty()){
             TextView r=label(reason,GuideSettings.REASON_SP,primary?bg:soft,false);
@@ -1432,7 +1510,7 @@ public final class ZeytinAssistantController {
         conversation.nextTurn();
         clearAnswerExtras();
         lastAnswer=spoken;
-        answer.setTextSize(GuideSettings.QUESTION_SP);
+        answer.setTextSize(soruSp());
         answer.setText(question);
         source.setText(label);
         lastCmd=null;
@@ -1569,7 +1647,7 @@ public final class ZeytinAssistantController {
     }
 
     private void dialogButtons(OperationVoiceDialog.Step step,String type,int remaining){
-        answer.setTextSize(GuideSettings.QUESTION_SP);
+        answer.setTextSize(soruSp());
         LinearLayout box=guideBox();
         box.addView(progressLine(guideAsked+1,guideAsked+remaining));
         guideAsked++;
@@ -1603,7 +1681,7 @@ public final class ZeytinAssistantController {
     }
 
     private void recordButtons(){
-        answer.setTextSize(GuideSettings.QUESTION_SP);
+        answer.setTextSize(soruSp());
         LinearLayout box=guideBox();
         box.addView(progressLine(guideAsked+1,guideAsked+recDialog.remaining()));
         guideAsked++;
@@ -1648,7 +1726,7 @@ public final class ZeytinAssistantController {
         long shown=GuideDb.count(activity,owner,"kisa_yol:"+job);
         if(!GuidedFlow.shortcutAllowed((int)shown)||!GuidedFlow.verified(shortcut,ActionCatalog.ISLEM,type,d.entry.quantity))return;
         GuideDb.add(activity,owner,"kisa_yol:"+job);
-        TextView tip=label("Bir dahaki sefere sadece şunu demen yeter: “"+shortcut+"”",GuideSettings.BUTTON_SP,green,true);
+        TextView tip=label("Bir dahaki sefere sadece şunu demen yeter: “"+shortcut+"”",butonSp(),green,true);
         tip.setPadding(0,dp(12),0,0);
         hintBox.addView(tip);
     }
@@ -1660,7 +1738,7 @@ public final class ZeytinAssistantController {
         c.setBackground(round(surface,warning,16));
         TextView title=label(card.title.toUpperCase(new Locale("tr","TR")),GuideSettings.REASON_SP,warning,true);
         c.addView(title);
-        TextView q=label(card.text,GuideSettings.BUTTON_SP,text,true);
+        TextView q=label(card.text,butonSp(),text,true);
         q.setPadding(0,dp(6),0,dp(4));
         c.addView(q);
         c.addView(label(card.reason,GuideSettings.REASON_SP,soft,false));

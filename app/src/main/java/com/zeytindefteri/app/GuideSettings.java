@@ -47,6 +47,14 @@ final class GuideSettings {
     static final int BUTTON_SP = 19;
     static final int BUTTON_DP = 60;
     static final int REASON_SP = 15;
+    /**
+     * Kısa ekran kademesi: panelin kullanabileceği yükseklik SIKISIK_ALTI_DP'nin altındaysa (çoğu telefon, alt menü
+     * düşülünce) ölçüler bir kademe küçülür; yaşlı kullanıcı için okunur kalacak kadar. Yine sığmazsa liste kayar.
+     */
+    static final int SIKISIK_ALTI_DP = 760;
+    static final int QUESTION_SP_SIKISIK = 24;
+    static final int BUTTON_SP_SIKISIK = 18;
+    static final int BUTTON_DP_SIKISIK = 54;
 
     /** Gece mi (22:00–05:00). */
     static boolean night(int hour) {
