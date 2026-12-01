@@ -1932,6 +1932,54 @@ public class ProducerFeedActivity extends Activity {
     }
 
     /** Takip edilen sıra yokken gösterilen düşük öncelikli "+Sıra ekle" kartı (hero'dan sonra, alt sırada). */
+    /** Takip edilen bir yağhane sırası var mı (hata olursa yok sayılır). */
+    private boolean siraTakipVar() {
+        try {
+            return !new SiraDefteri(new SiraDepo(this)).tokenlar().isEmpty();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Bu ay yağhane mevsimi mi (Ekim–Şubat). */
+    private boolean yaghaneMevsimiSimdi() {
+        int ay = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1;
+        return SiraMevsim.yaghaneMevsimi(ay);
+    }
+
+    /**
+     * Mevsimde, takip edilen sıra yokken ana ekranın üstünde (bahçe seçicinin altında) duran kısa, belirgin şerit.
+     * Tamamına dokununca sıra ekleme açılır.
+     */
+    private View siramSeritKart() {
+        LinearLayout serit = new LinearLayout(this);
+        serit.setOrientation(LinearLayout.HORIZONTAL);
+        serit.setGravity(Gravity.CENTER_VERTICAL);
+        serit.setBackground(round(NAV_ACTIVE, 18, GREEN));
+        serit.setPadding(dp(16), dp(12), dp(12), dp(12));
+        serit.setContentDescription("Yağhaneye zeytin götürdüysen sıranı ekle");
+
+        LinearLayout yazilar = new LinearLayout(this);
+        yazilar.setOrientation(LinearLayout.VERTICAL);
+        TextView baslik = text("Yağhaneye zeytin mi götürdün?", 15, TEXT, true);
+        yazilar.addView(baslik);
+        TextView alt = text("Sıranı ekle, yaklaşınca haber verelim.", 13, MUTED, false);
+        alt.setPadding(0, dp(2), 0, 0);
+        yazilar.addView(alt);
+        serit.addView(yazilar, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView dugme = text("+ Sıra ekle", 14, BG, true);
+        dugme.setBackground(round(GREEN, 14, GREEN));
+        dugme.setPadding(dp(14), dp(9), dp(14), dp(9));
+        dugme.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams dp1 = new LinearLayout.LayoutParams(-2, -2);
+        dp1.leftMargin = dp(10);
+        serit.addView(dugme, dp1);
+
+        serit.setOnClickListener(v -> startActivity(new Intent(this, SiraEkleActivity.class)));
+        return serit;
+    }
+
     private View siramEkleKart() {
         final LinearLayout kart = new LinearLayout(this);
         kart.setOrientation(LinearLayout.VERTICAL);
@@ -2009,7 +2057,8 @@ public class ProducerFeedActivity extends Activity {
 
         body.addView(hero);
 
-        if (!siraVar) {
+        // Mevsimde boş kart zaten üstte şerit olarak duruyor; aşağıda ikinci kez gösterme.
+        if (!siraVar && !yaghaneMevsimiSimdi()) {
             try {
                 LinearLayout.LayoutParams siramP = new LinearLayout.LayoutParams(-1, -2);
                 siramP.setMargins(dp(16), dp(12), dp(16), 0);
@@ -2483,6 +2532,14 @@ public class ProducerFeedActivity extends Activity {
         placeParams.setMargins(0,dp(14),0,0);
         hero.addView(place,placeParams);
 
+
+        // 2b) Yağhane mevsiminde sıra yoksa: belirgin "Sıra ekle" şeridi (takvimden önce, kaydırmadan görünür).
+        if (yaghaneMevsimiSimdi() && !siraTakipVar()) {
+            try {
+                hero.addView(siramSeritKart(), homeCardParams(14));
+            } catch (RuntimeException ignored) {
+            }
+        }
 
         // 3) Zeytin takvimi
         View seasonCard=buildHomeSeasonCard(today,gold);
