@@ -130,7 +130,7 @@ function tamSayi(deger, alt, ust) {
   return Number.isInteger(n) && n >= alt && n <= ust ? n : null;
 }
 
-/** Yağ kilosu alanı doldurulmuş mu (boş, null ya da hiç yoksa "yazılmadı" sayılır). */
+/** Yağ alanı (litre; adı tarihî olarak yag_kg) doldurulmuş mu (boş, null ya da hiç yoksa "yazılmadı" sayılır). */
 function yagGeldi(deger) {
   if (deger === undefined || deger === null) {
     return false;
@@ -564,12 +564,12 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       return { durum: 200, sonuc: { id, durum: "isleniyor" } };
     }
     if (islem === "bitti") {
-      // Yoğun saatte havuzcu tek dokunuşla bitirir; yağ kilosu isteğe bağlıdır, sonradan "yag" ile yazılır.
+      // Yoğun saatte havuzcu tek dokunuşla bitirir; yağ litresi isteğe bağlıdır, sonradan "yag" ile yazılır.
       const s = await satirGetir(env.DB, o, id);
       const yagVar = yagGeldi(veri.yag_kg);
       const yag = s && yagVar ? sayi(veri.yag_kg, 0.1, Number(s.kg)) : null;
       if (s && s.durum === "isleniyor" && yagVar && yag === null) {
-        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ kilosu 0 ile zeytin kilosu arasında olmalı.");
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ litresi 0 ile zeytin kilosu arasında olmalı.");
       }
       const r = await env.DB.prepare(
         "UPDATE sira SET durum = 'bitti', bitis = ?, yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'"
@@ -580,11 +580,11 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       return { durum: 200, sonuc: { id, durum: "bitti", yag_kg: yag } };
     }
     if (islem === "yag") {
-      // Biten müşterinin yağ kilosu sonradan yazılır ya da düzeltilir (yalnız "bitti" satırında).
+      // Biten müşterinin yağ litresi sonradan yazılır ya da düzeltilir (yalnız "bitti" satırında).
       const s = await satirGetir(env.DB, o, id);
       const yag = s ? sayi(veri.yag_kg, 0.1, Number(s.kg)) : null;
       if (s && s.durum === "bitti" && yag === null) {
-        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ kilosu 0 ile zeytin kilosu arasında olmalı.");
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ litresi 0 ile zeytin kilosu arasında olmalı.");
       }
       const r = await env.DB.prepare(
         "UPDATE sira SET yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'"

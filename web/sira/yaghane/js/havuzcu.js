@@ -5,7 +5,7 @@ import { fisYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -346,7 +346,7 @@ function isleniyorKarti(s, ad) {
   const k = el("div", "kart vurgu");
   k.append(el("div", "ad", (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod)));
   k.append(el("div", "alt", kg(s.kg) + " · " + s.kasa + " kasa · başladı " + saat(s.baslama) + (s.tahmini ? " · tahmini bitiş " + s.tahmini : "")));
-  // Yoğun saatte tek dokunuş: yağ kilosu "Biten" listesinden sonra yazılır.
+  // Yoğun saatte tek dokunuş: yağ litresi "Biten" listesinden sonra yazılır.
   k.append(el("div", "dugmeler"));
   k.lastChild.append(
     dugme("Bitti", "ana", () => islem("bitti", s.id, "/api/yaghane/sira/" + s.id + "/bitti", {}, "Bitti · kod " + s.kod))
@@ -354,15 +354,15 @@ function isleniyorKarti(s, ad) {
   return k;
 }
 
-/** Biten müşterinin yağ kilosunu yazma ya da düzeltme formu (çevrimdışı da kuyruğa girer). */
+/** Biten müşterinin yağ litresini yazma ya da düzeltme formu (çevrimdışı da kuyruğa girer). */
 function yagFormu(s) {
   const form = el("form", "yag-form");
   const giris = el("input");
   giris.id = "yag-" + s.id;
   giris.inputMode = "decimal";
   giris.autocomplete = "off";
-  giris.placeholder = "yağ kg";
-  giris.setAttribute("aria-label", "Çıkan yağ kilosu, kod " + s.kod);
+  giris.placeholder = "yağ litre";
+  giris.setAttribute("aria-label", "Çıkan yağ litresi, kod " + s.kod);
   if (s.yag_kg) {
     giris.value = String(s.yag_kg).replace(".", ",");
   }
@@ -378,7 +378,7 @@ function yagFormu(s) {
     olay.preventDefault();
     const yag = Number(giris.value.replace(",", "."));
     if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
-      hata.textContent = "Yağ kilosu 0 ile " + s.kg + " arasında olmalı.";
+      hata.textContent = "Yağ litresi 0 ile " + s.kg + " arasında olmalı.";
       hata.classList.remove("gizli");
       return;
     }
@@ -392,7 +392,7 @@ function bitenSatiri(s, ad) {
   const satir = el("div", "satir");
   let alt = "iptal";
   if (s.durum === "bitti") {
-    alt = s.yag_kg ? kg(s.kg) + " → " + kg(s.yag_kg) + " yağ" : kg(s.kg) + " · yağ yazılmadı";
+    alt = s.yag_kg ? kg(s.kg) + " → " + litre(s.yag_kg) + " yağ" : kg(s.kg) + " · yağ yazılmadı";
   }
   satir.append(el("div", "no", s.sira_no || "–"), el("div", "bilgi"));
   satir.lastChild.append(el("div", "ad", ad || "Kod " + s.kod), el("div", "alt", alt));

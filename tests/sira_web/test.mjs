@@ -259,9 +259,23 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   // "Yağ yaz" düğmesi formu açabilmeli: düğmeyle çizim zorlanır, otomatik yenileme yalnız yağ kutusu odaktayken durur.
   check(of.includes("durum.acik = s.id;\n        ciz(true);"), "ofis Yağ yaz formu zorla çizer");
   check(of.includes("durum.acik = null;\n        ciz(true);"), "ofis Vazgeç zorla çizer");
+  // Çıkan yağ litre: panel, havuzcu, kayıtlar ve çiftçi sayfası "lt"/"litre" yazar, yağ için "kg" yazmaz.
+  {
+    const O = await import(join(js, "ortak.js"));
+    esit(O.litre(150), "150 lt", "litre biçimi");
+    esit(O.litre(92.46), "92,5 lt", "litre ondalık");
+    esit(O.randiman(800, 150), "5,3", "randıman kg/lt");
+    const hv = readFileSync(join(js, "havuzcu.js"), "utf8");
+    const rp = readFileSync(join(js, "rapor.js"), "utf8");
+    const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
+    check(of.includes('"yağ litre"') && hv.includes('"yağ litre"'), "yağ kutusu litre ister");
+    check(!of.includes("kg(s.yag_kg)") && !hv.includes("kg(s.yag_kg)"), "panelde yağ kg yazılmaz");
+    check(rp.includes('"Çıkan yağ lt"') && rp.includes("litre(t.yag_kg)"), "kayıtlarda yağ litre");
+    check(cf.includes("litre yağ çıktı"), "çiftçi sayfasında litre");
+  }
   check(/async function ciz\(zorla = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
   const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
-  check(cf.includes("Yağ kilosu birazdan"), "çiftçi sayfası yağsız bitişi söyler");
+  check(cf.includes("Yağ litresi birazdan"), "çiftçi sayfası yağsız bitişi söyler");
 }
 
 // ---------------------------------------------------------------- ofiste büyük QR

@@ -57,10 +57,10 @@ function ciz(v) {
     $("baslik").textContent = "Bitti · yağınız hazır";
     if (v.yag_kg) {
       const yag = Number(v.yag_kg).toLocaleString("tr-TR");
-      $("onunde").textContent = kg + " kg zeytinden " + yag + " kg yağ çıktı.";
+      $("onunde").textContent = kg + " kg zeytinden " + yag + " litre yağ çıktı.";
     } else {
-      // Havuzcu yoğunken yağ kilosunu sonra yazar; sayfa yazılana kadar yenilenir.
-      $("onunde").textContent = "Yağınızı yağhaneden alabilirsiniz. Yağ kilosu birazdan burada görünür.";
+      // Havuzcu yoğunken yağ litresini sonra yazar; sayfa yazılana kadar yenilenir.
+      $("onunde").textContent = "Yağınızı yağhaneden alabilirsiniz. Yağ litresi birazdan burada görünür.";
     }
   } else {
     $("baslik").textContent = "Bu sıra iptal edildi";

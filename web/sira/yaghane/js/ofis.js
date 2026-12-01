@@ -6,7 +6,7 @@ import { yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -174,7 +174,7 @@ function islemHucresi(s, ilk, son, ad) {
     }
   }
   if (s.durum === "isleniyor") {
-    // Tek dokunuş: yağ kilosu bitenler satırından sonra yazılır.
+    // Tek dokunuş: yağ litresi bitenler satırından sonra yazılır.
     kutu.append(dugme("Bitti", "ana kucuk", () => islem(yol + "bitti", {}, "Bitti · kod " + s.kod)));
     const ara = araDugmesi(s);
     if (ara) {
@@ -186,8 +186,8 @@ function islemHucresi(s, ilk, son, ad) {
       const form = el("form", "islemler");
       const giris = el("input");
       giris.inputMode = "decimal";
-      giris.placeholder = "yağ kg";
-      giris.setAttribute("aria-label", "Çıkan yağ kilosu, kod " + s.kod);
+      giris.placeholder = "yağ litre";
+      giris.setAttribute("aria-label", "Çıkan yağ litresi, kod " + s.kod);
       giris.style.width = "110px";
       if (s.yag_kg) {
         giris.value = String(s.yag_kg).replace(".", ",");
@@ -202,7 +202,7 @@ function islemHucresi(s, ilk, son, ad) {
         olay.preventDefault();
         const yag = Number(giris.value.replace(",", "."));
         if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
-          mesajGoster("Yağ kilosu 0 ile " + s.kg + " arasında olmalı.", "hata");
+          mesajGoster("Yağ litresi 0 ile " + s.kg + " arasında olmalı.", "hata");
           return;
         }
         islem(yol + "yag", { yag_kg: yag }, "Yağ · kod " + s.kod);
@@ -264,7 +264,7 @@ async function ciz(zorla = false) {
       tahmini = s.tahmini + " biter";
     }
     if (s.durum === "bitti") {
-      tahmini = s.yag_kg ? kg(s.yag_kg) + " yağ · " + randiman(s.kg, s.yag_kg) : "yağ yazılmadı";
+      tahmini = s.yag_kg ? litre(s.yag_kg) + " yağ · " + randiman(s.kg, s.yag_kg) + " kg/lt" : "yağ yazılmadı";
     }
     const at = sirada.indexOf(s);
     tr.append(

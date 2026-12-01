@@ -241,18 +241,18 @@ try {
   await hav.waitForSelector("#biten >> text=yağ yazılmadı");
   await ciftci.goto(ciftciLink);
   await ciftci.waitForSelector("text=Bitti · yağınız hazır");
-  check((await ciftci.textContent("body")).includes("Yağ kilosu birazdan"), "yağ yazılmadan çiftçi bitti görür");
+  check((await ciftci.textContent("body")).includes("Yağ litresi birazdan"), "yağ yazılmadan çiftçi bitti görür");
   const bitenSatir = hav.locator("#biten .satir").filter({ hasText: "Örnek Üretici" });
   await bitenSatir.locator("button", { hasText: "Yağ yaz" }).click();
   await hav.fill("#biten .yag-form input", "64");
   await hav.click("#biten .yag-form button[type=submit]");
-  await hav.waitForSelector("#biten >> text=64 kg yağ");
-  await ciftci.waitForFunction(() => document.body.textContent.includes("64 kg yağ"), null, { timeout: 90000 }).catch(() => null);
-  if (!(await ciftci.textContent("body")).includes("64 kg yağ")) {
+  await hav.waitForSelector("#biten >> text=64 lt yağ");
+  await ciftci.waitForFunction(() => document.body.textContent.includes("64 litre yağ"), null, { timeout: 90000 }).catch(() => null);
+  if (!(await ciftci.textContent("body")).includes("64 litre yağ")) {
     await ciftci.reload();
     await ciftci.waitForSelector("text=Bitti · yağınız hazır");
   }
-  check((await ciftci.textContent("body")).includes("64 kg yağ"), "sonradan yazılan yağ kilosunu çiftçi görür");
+  check((await ciftci.textContent("body")).includes("64 litre yağ"), "sonradan yazılan yağ litresini çiftçi görür");
   await hav.screenshot({ path: cikti + "/7-bitti-yag.png", fullPage: true });
 
   // ------------------------------------------------ elle giriş

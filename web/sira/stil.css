@@ -95,7 +95,7 @@ input:focus { outline: none; border-color: var(--yesil-dolu); box-shadow: 0 0 0 
 /* Telefonda düğmeler bilginin altına iner: isim ve kilolar sıkışmaz. */
 .satir > .islemler { flex: 1 1 100%; justify-content: flex-start; padding-left: 54px; }
 .satir > .islemler > button.ana { flex: 1 1 auto; }
-/* Biten müşteriye sonradan yağ kilosu: satırın altında kısa form. */
+/* Biten müşteriye sonradan yağ litresi: satırın altında kısa form. */
 .yag-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px 54px; }
 .yag-form input { flex: 0 0 130px; width: 130px; }
 .yag-form .hata { flex: 1 1 100%; margin: 0; }

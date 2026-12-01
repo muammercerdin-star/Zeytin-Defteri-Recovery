@@ -107,6 +107,14 @@ export function kg(n) {
   return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg";
 }
 
+/**
+ * Çıkan yağ LİTRE yazılır (yağhane yağı litreyle teslim eder). Alan adı tarihî olarak "yag_kg" kaldı;
+ * içindeki sayı litredir. Zeytin kilo, yağ litre.
+ */
+export function litre(n) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " lt";
+}
+
 export function saat(ms) {
   if (!ms) {
     return "";
@@ -114,11 +122,12 @@ export function saat(ms) {
   return new Date(Number(ms)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 }
 
-export function randiman(zeytinKg, yagKg) {
-  if (!yagKg) {
+/** Randıman: 1 litre yağ için kaç kg zeytin gitti (örn. "5,3"). */
+export function randiman(zeytinKg, yagLt) {
+  if (!yagLt) {
     return "";
   }
-  return (Number(zeytinKg) / Number(yagKg)).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  return (Number(zeytinKg) / Number(yagLt)).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
 }
 
 // ---------------------------------------------------------------- fabrika anahtarı (bu cihazda)

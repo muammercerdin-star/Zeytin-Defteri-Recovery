@@ -1,6 +1,6 @@
 // Ofis "Kayıtlar" bölümü: gün gün gelen müşteri, zeytin, işlenen, yağ, randıman, bekleme.
 // Kayıtlarda isim, kod ya da link yoktur. Saf yardımcılar (aralık, süre, CSV) testte DOM'suz çalışır.
-import { api, dugme, el, kg, randiman } from "./ortak.js";
+import { api, dugme, el, kg, litre, randiman } from "./ortak.js";
 
 export const ARALIKLAR = [
   { tur: "bugun", ad: "Bugün" },
@@ -57,7 +57,7 @@ function sayiCsv(n) {
 
 /** Excel'in Türkçe ayarıyla açılan CSV: noktalı virgül, ondalık virgül, UTF-8 BOM. */
 export function csvOlustur(veri) {
-  const baslik = ["Gün", "Gelen müşteri", "Gelen zeytin kg", "İşlenen müşteri", "İşlenen zeytin kg", "Çıkan yağ kg", "Randıman (kg zeytin / 1 kg yağ)", "Ort. bekleme dk", "İptal"];
+  const baslik = ["Gün", "Gelen müşteri", "Gelen zeytin kg", "İşlenen müşteri", "İşlenen zeytin kg", "Çıkan yağ lt", "Randıman (kg zeytin / 1 lt yağ)", "Ort. bekleme dk", "İptal"];
   const satirlar = [baslik];
   const ekle = (g, ad) => {
     const rand = g.yag_kg ? Number(g.yagli_kg) / Number(g.yag_kg) : null;
@@ -100,8 +100,8 @@ function ciz() {
     kutu("Gelen müşteri", eskiVar ? String(t.gelen) + "+" : String(t.gelen)),
     kutu("Gelen zeytin", kg(t.gelen_kg)),
     kutu("İşlenen zeytin", kg(t.islenen_kg)),
-    kutu("Çıkan yağ", kg(t.yag_kg)),
-    kutu("Randıman", t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + " kg / 1 kg yağ" : "–"),
+    kutu("Çıkan yağ", litre(t.yag_kg)),
+    kutu("Randıman", t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + " kg / 1 lt yağ" : "–"),
     kutu("Ort. bekleme", sureYaz(t.bekleme_ms, t.baslayan))
   );
   if (!v.gunler.length) {
@@ -119,7 +119,7 @@ function ciz() {
       el("td", "", bos(g.gelen === null ? null : String(g.gelen))),
       el("td", "", g.gelen_kg === null ? "–" : kg(g.gelen_kg)),
       el("td", "", String(g.islenen) + " · " + kg(g.islenen_kg)),
-      el("td", "", g.yag_kg ? kg(g.yag_kg) : "–"),
+      el("td", "", g.yag_kg ? litre(g.yag_kg) : "–"),
       el("td", "", g.yag_kg ? randiman(g.yagli_kg, g.yag_kg) : "–"),
       el("td", "", sureYaz(g.bekleme_ms, g.baslayan)),
       el("td", "", bos(g.iptal === null ? null : String(g.iptal)))
