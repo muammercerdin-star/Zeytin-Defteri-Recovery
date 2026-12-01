@@ -7421,7 +7421,7 @@ public class ProducerFeedActivity extends Activity {
 
     // ---- Alt menü: "yüzen ada" (A tasarımı) ----
     // Kenarlardan boşluklu, köşeleri yuvarlak, gölgeli bir ada; seçili sekmeyi gösteren TEK bir kapsül sekmeler
-    // arasında yana kayar; ortadaki asistan düğmesi adanın üst kenarından taşar, arkasında yumuşak bir oyuk açılır.
+    // arasında yana kayar; ortadaki asistan düğmesi adanın üst kenarından taşar (oyuksuz).
     private static final int NAV_ADA_YUKSEKLIK = 64;
     /** Asistan düğmesinin adanın üstüne taşma payı: satır bu kadar yukarı uzar ki taşan kısım da dokunulabilsin. */
     private static final int NAV_ORB_TASMA = 24;
@@ -7447,7 +7447,9 @@ public class ProducerFeedActivity extends Activity {
         dis.setBackgroundColor(Color.TRANSPARENT);
         navDisKap = dis;
 
-        // Ada zemini (gölge payı kadar taşar; oyuk asistan yerleşince açılır).
+        // Ada zemini (gölge payı kadar taşar). Asistan düğmesi üst kenardan taşar; arkasında oyuk YOK: düğmenin üst
+        // yarısının arkasında sayfa içeriği akar, alt yarısı adanın üstünde durur (oyuk açılınca koyu daire kalıyordu
+        // ve asistan açılıp düğme büyürken yanlış yere çiziliyordu).
         navAdaZemin = new NavAdaZemin(this, GreenTheme.color(R.color.zd_nav), GreenTheme.color(R.color.zd_border),
                 dp(24), dp(NAV_GOLGE));
         android.widget.FrameLayout.LayoutParams zp = new android.widget.FrameLayout.LayoutParams(
@@ -7488,13 +7490,12 @@ public class ProducerFeedActivity extends Activity {
 
     /**
      * Kapsülü seçili sekmenin simgesinin arkasına koyar; kay=true ise eski yerinden kayarak gider (Overshoot).
-     * Seçili sekme menüde değilse (Sohbet, Ayarlar) kapsül söner. Oyuk da asistan düğmesine göre güncellenir.
+     * Seçili sekme menüde değilse (Sohbet, Ayarlar) kapsül söner.
      */
     private void navKapsulYerlestir(boolean kay) {
         if (bottomNav == null || navKapsul == null || navDisKap == null) {
             return;
         }
-        centikGuncelle();
         View item = bottomNav.findViewWithTag(TanecikTour.NAV + currentSection);
         if (!(item instanceof LinearLayout) || ((LinearLayout) item).getChildCount() == 0 || item.getWidth() == 0) {
             navKapsul.animate().alpha(0f).setDuration(150).start();
@@ -7524,19 +7525,6 @@ public class ProducerFeedActivity extends Activity {
         navKapsulX = x;
     }
 
-    /** Asistan düğmesinin arkasındaki oyuk: düğmenin merkezine, düğmeden biraz geniş. */
-    private void centikGuncelle() {
-        if (navAdaZemin == null || assistantOrb == null || assistantOrb.getWidth() == 0) {
-            return;
-        }
-        int[] zemin = new int[2];
-        int[] orb = new int[2];
-        navAdaZemin.getLocationInWindow(zemin);
-        assistantOrb.getLocationInWindow(orb);
-        float cx = orb[0] - zemin[0] + assistantOrb.getWidth() / 2f;
-        float cy = orb[1] - zemin[1] + assistantOrb.getHeight() / 2f;
-        navAdaZemin.centikAyarla(cx, cy, assistantOrb.getWidth() / 2f + dp(6));
-    }
 
     /** Alt menü en son hangi sekmeyle çizildi: yeni sekme "açılır", eskisi "söner" (Claude tarzı oynama). */
     private String navSonBolum = null;

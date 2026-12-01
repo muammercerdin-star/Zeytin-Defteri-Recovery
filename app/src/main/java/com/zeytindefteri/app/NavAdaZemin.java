@@ -9,22 +9,16 @@ import android.view.View;
 
 /**
  * Alt menünün "yüzen ada" zemini: köşeleri yuvarlak kart, yumuşak gölge ve ince kenar. Ortadaki asistan düğmesi
- * adanın üst kenarından taşar; arkasında düğmeyi saran yumuşak bir OYUK açılır (videodaki "çubuktan taşan daire").
- *
- * Oyuk merkezi ve yarıçapı dışarıdan verilir (düğme yerleşince): centikAyarla(cx, cy, r). Oyuk yoksa düz ada.
+ * adanın üst kenarından taşar; arkasında oyuk yoktur (düğmenin üst yarısının arkasında sayfa içeriği akar).
  */
 final class NavAdaZemin extends View {
 
     private final Paint dolgu = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint kenar = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path yol = new Path();
-    private final Path daire = new Path();
     private final RectF kutu = new RectF();
     private final float kose;
     private final float golge;
-    private float centikX = -1f;
-    private float centikY = -1f;
-    private float centikR = 0f;
 
     NavAdaZemin(Context c, int renk, int kenarRengi, float koseYaricapi, float golgeYaricapi) {
         super(c);
@@ -41,17 +35,6 @@ final class NavAdaZemin extends View {
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    /** Asistan düğmesinin merkezi (bu görünümün koordinatlarında) ve oyuk yarıçapı; r <= 0 ise oyuk yok. */
-    void centikAyarla(float cx, float cy, float r) {
-        if (cx == centikX && cy == centikY && r == centikR) {
-            return;
-        }
-        centikX = cx;
-        centikY = cy;
-        centikR = r;
-        invalidate();
-    }
-
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
@@ -62,11 +45,6 @@ final class NavAdaZemin extends View {
         }
         yol.reset();
         yol.addRoundRect(kutu, kose, kose, Path.Direction.CW);
-        if (centikR > 0 && android.os.Build.VERSION.SDK_INT >= 19) {
-            daire.reset();
-            daire.addCircle(centikX, centikY, centikR, Path.Direction.CW);
-            yol.op(daire, Path.Op.DIFFERENCE);
-        }
         canvas.drawPath(yol, dolgu);
         canvas.drawPath(yol, kenar);
     }
