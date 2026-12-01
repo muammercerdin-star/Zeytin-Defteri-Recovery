@@ -1854,7 +1854,10 @@ public class ProducerFeedActivity extends Activity {
         LinearLayout ust = new LinearLayout(this);
         ust.setOrientation(LinearLayout.HORIZONTAL);
         ust.setGravity(Gravity.CENTER_VERTICAL);
-        ust.addView(text("SIRAM", 12, GREEN, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView baslik = text("ZEYTİNYAĞI SIRA SİSTEMİ", 12, GREEN, true);
+        baslik.setSingleLine(true);
+        baslik.setEllipsize(TextUtils.TruncateAt.END);
+        ust.addView(baslik, new LinearLayout.LayoutParams(0, -2, 1f));
         ust.addView(text("Detay ›", 13, GREEN, true));
         kart.addView(ust);
 
@@ -2102,7 +2105,7 @@ public class ProducerFeedActivity extends Activity {
         kart.setOrientation(LinearLayout.VERTICAL);
         kart.setBackground(round(CARD, 18, BORDER));
         kart.setPadding(dp(16), dp(14), dp(16), dp(14));
-        kart.addView(text("SIRAM", 12, GREEN, true));
+        kart.addView(text("ZEYTİNYAĞI SIRA SİSTEMİ", 12, GREEN, true));
         TextView bos = text("Yağhaneye zeytin götürdüysen sıranı ekle; sıran yaklaşınca telefonuna haber veririz.", 14, MUTED, false);
         bos.setPadding(0, dp(6), 0, dp(10));
         kart.addView(bos);
