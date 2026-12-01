@@ -11,14 +11,20 @@ public final class ZeytinApplication extends Application {
         paletteResources = getResources();
         PushRegistration.init(this);
         new LocalReminderScheduler(this).createChannel();
+        // Sıram bildirim kanalı açılışta hazır olmalı: anlık FCM "bildirim" mesajını sistem, uygulamayı
+        // uyandırmadan bu kanalda gösterir (kilitli/boştayken de). Kanal yoksa arka plan bildirimi düşmez.
+        SiraBildirimci.createChannel(this);
         // Telefonun ürettiği uyarılar (hava, alacak, gün sonu, takvim): kanal + ~4 saatte bir arka plan taraması.
         AlertCenter.onAppStart(this);
         // Activity resumes also reconcile locally restored/deleted cloud records; no cloud reads here.
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             private long last;
+            private long fcmLast;
             public void onActivityResumed(android.app.Activity activity) {
                 long now=android.os.SystemClock.elapsedRealtime();
                 if(last==0 || now-last>60000){last=now;LocalReminderScheduler.requestReschedule(ZeytinApplication.this);}
+                // Takip edilen sıra varsa FCM kaydını tazele (sunucudaki 24 saatlik satır düşmesin); en çok ~30 dk'da bir.
+                if(fcmLast==0 || now-fcmLast>1800000){fcmLast=now;SiraFcmKayit.yenileTakip(ZeytinApplication.this);}
                 // Zorunlu/isteğe bağlı güncelleme (GitHub Pages ayarı; Firebase kotası harcamaz).
                 UpdateGate.onResume(activity);
                 AlertCenter.onResume(activity);

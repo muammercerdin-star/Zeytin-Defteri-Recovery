@@ -7,6 +7,8 @@
     <color name="zd_green_chip">#274B39</color>
     <color name="zd_bg">#0B1D28</color>
     <color name="zd_surface">#102632</color>
+    <color name="zd_nav">#1A3340</color>
+    <color name="zd_nav_active">#214A30</color>
     <color name="zd_card">#132A38</color>
     <color name="zd_input">#102632</color>
     <color name="zd_text">#F4F7F4</color>
