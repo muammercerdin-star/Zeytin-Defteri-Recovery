@@ -256,6 +256,10 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(hv.includes('"/yag"'), "havuzcu sonradan yağ yazar");
   const of = readFileSync(join(js, "ofis.js"), "utf8");
   check(of.includes('yol + "bitti", {}'), "ofis Bitti tek dokunuş");
+  // "Yağ yaz" düğmesi formu açabilmeli: düğmeyle çizim zorlanır, otomatik yenileme yalnız yağ kutusu odaktayken durur.
+  check(of.includes("durum.acik = s.id;\n        ciz(true);"), "ofis Yağ yaz formu zorla çizer");
+  check(of.includes("durum.acik = null;\n        ciz(true);"), "ofis Vazgeç zorla çizer");
+  check(/async function ciz\(zorla = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
   const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
   check(cf.includes("Yağ kilosu birazdan"), "çiftçi sayfası yağsız bitişi söyler");
 }

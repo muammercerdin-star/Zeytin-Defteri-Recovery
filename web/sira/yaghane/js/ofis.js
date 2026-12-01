@@ -196,7 +196,7 @@ function islemHucresi(s, ilk, son, ad) {
       kaydet.type = "submit";
       form.append(giris, kaydet, dugme("Vazgeç", "kucuk", () => {
         durum.acik = null;
-        ciz();
+        ciz(true);
       }));
       form.addEventListener("submit", (olay) => {
         olay.preventDefault();
@@ -212,14 +212,19 @@ function islemHucresi(s, ilk, son, ad) {
     } else {
       kutu.append(dugme(s.yag_kg ? "Düzelt" : "Yağ yaz", "kucuk", () => {
         durum.acik = s.id;
-        ciz();
+        ciz(true);
       }));
     }
   }
   return td;
 }
 
-async function ciz() {
+/**
+ * Tabloyu yeniden çizer. Otomatik yenileme (zorla=false), yağ kutusuna yazılırken tabloyu bozmaz.
+ * Düğmeyle açma/kapama zorla=true çağırır: yoksa basılan düğme tabloda odakta kaldığı için çizim atlanıyor,
+ * "Yağ yaz" formu hiç açılmıyordu.
+ */
+async function ciz(zorla = false) {
   const v = durum.veri;
   if (!v) {
     return;
@@ -240,7 +245,8 @@ async function ciz() {
     $("kapasite").value = v.ayar.kapasite_kg_saat;
     $("baslangic").value = v.ayar.gun_baslangic;
   }
-  if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#tablo") && durum.acik) {
+  const odak = document.activeElement;
+  if (!zorla && durum.acik && odak && odak.tagName === "INPUT" && odak.closest && odak.closest("#tablo")) {
     return;
   }
   const adlar = await Promise.all(v.sira.map(adOf));
