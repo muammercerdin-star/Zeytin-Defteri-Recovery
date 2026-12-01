@@ -121,8 +121,9 @@ try {
   check(m1.wa && m1.wa.startsWith("https://wa.me/905321112233?text="), "WhatsApp linki havuzcunun telefonunda");
   const mesaj = decodeURIComponent(m1.wa.split("text=")[1]);
   check(!mesaj.includes("Örnek"), "WhatsApp mesajında isim yok");
-  const link = /(http\S+)$/.exec(mesaj)[1];
-  check(link.includes("/") && /\/[A-Za-z0-9_-]{22}$/.test(link), "mesajda çiftçi linki");
+  // Link, liste anahtarını sunucuya gitmeyen "#l=" parçasında taşır; token ondan öncedir.
+  const link = /(http\S+)/.exec(mesaj)[1].split("#")[0];
+  check(link.includes("/") && /\/[A-Za-z0-9_-]{22}$/.test(link), "mesajda çiftçi linki: " + link);
   const m2 = await musteriEkle("", "", "7", "480");
   const m3 = await musteriEkle("Deneme Kişi", "", "16", "1150");
   const satirlar = (await db.prepare("SELECT * FROM sira ORDER BY id").all()).results;
@@ -183,7 +184,9 @@ try {
       window.__yazdir += 1;
     };
   });
-  await ofis.locator("#tablo tr").filter({ hasText: "Deneme Kişi" }).locator("button", { hasText: "Fiş" }).click();
+  // Fiş, QR, Ara ve İptal "⋯" menüsünde.
+  await ofis.locator("#tablo tr").filter({ hasText: "Deneme Kişi" }).getByRole("button", { name: /Diğer işlemler/ }).click();
+  await ofis.locator("#tablo tr").filter({ hasText: "Deneme Kişi" }).locator("button", { hasText: "Fiş yazdır" }).click();
   const ofisFis = await ofis.textContent("#fis-alan");
   check((await ofis.evaluate(() => window.__yazdir)) === 1 && ofisFis.includes("Deneme Kişi") && ofisFis.includes("Kod " + m3.kod) && ofisFis.includes("16 kasa"), "ofis de fiş basar: " + ofisFis);
   check((await ofis.locator("#fis-alan canvas.fis-qr").count()) === 1, "ofis fişinde QR");
@@ -273,7 +276,7 @@ try {
   await ofis.click("#rapor-aralik button[data-tur=hafta]");
   await ofis.waitForFunction(() => document.querySelector("#rapor-aralik button[data-tur=hafta]").getAttribute("aria-pressed") === "true" && document.querySelectorAll("#rapor-tablo tr").length >= 1, null, { timeout: 8000 });
   const ozet = await ofis.textContent("#rapor-ozet");
-  check(ozet.includes("Gelen müşteri") && ozet.includes("64 kg") && ozet.includes("Randıman"), "kayıtlar: gelen, yağ, randıman: " + ozet);
+  check(ozet.includes("Gelen müşteri") && ozet.includes("64 lt") && ozet.includes("Randıman"), "kayıtlar: gelen, yağ, randıman: " + ozet);
   const raporMetni = await ofis.textContent("#rapor-tablo");
   check(!raporMetni.includes("Örnek Üretici"), "kayıtlarda isim yok");
   const [indirme] = await Promise.all([ofis.waitForEvent("download"), ofis.click("#rapor-indir")]);
@@ -307,7 +310,7 @@ try {
   check(cspHatalari.length === 0, "CSP ihlali ya da JS hatası yok: " + cspHatalari.join(" | "));
 } catch (e) {
   bad++;
-  console.log("FAIL beklenmeyen hata: " + e.message.split("\n")[0]);
+  console.log("FAIL beklenmeyen hata: " + e.message.split("\n").slice(0, 3).join(" / "));
   for (const ctx of tarayici.contexts()) {
     for (const p of ctx.pages()) {
       console.log("  sayfa: " + p.url());

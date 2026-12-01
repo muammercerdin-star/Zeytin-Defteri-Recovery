@@ -319,6 +319,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(O.kasaUyarisi(40, 75).includes("1,9 kg"), "40 kasa · 75 kg uyarı verir");
     esit(O.kasaUyarisi(80, 800), "", "80 kasa · 800 kg olağan");
     check(O.kasaUyarisi(2, 200) !== "", "kasa başı 100 kg uyarı verir");
+    esit(O.kasaUyarisi(10, 450), "", "kasa başı 45 kg (çuval/sandık) olağan");
+    esit(O.kasaUyarisi(16, 1150), "", "kasa başı 72 kg olağan");
+    check(O.kasaUyarisi(10, 45) !== "", "10 kasa · 45 kg uyarı verir");
     esit(O.kasaUyarisi(0, 600), "", "kasa yazılmadıysa uyarı yok");
     check(O.yagUyarisi(800, 750).includes("1,1 kg"), "800 kg'a 750 lt uyarı verir");
     esit(O.yagUyarisi(800, 150), "", "800 kg'a 150 lt olağan");
@@ -338,6 +341,19 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(!ofHtml.includes("yalnız kendi sırasını") && !hvHtml.includes("yalnız kendi sırasını"), "eski gizlilik cümlesi kalmadı");
     check(ofHtml.includes("maskeli adla") && hvHtml.includes("maskeli adla"), "gizlilik metni maskeli listeyi söyler");
   }
+  // Paket 2: düzen
+  {
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const css = readFileSync(join(web, "stil.css"), "utf8");
+    check(ofHtml.includes('<details id="bitenler"') && ofHtml.includes('id="biten-tablo"'), "bitenler katlanır ayrı bölümde");
+    check(ofHtml.includes("<th>Sonuç</th>") && ofHtml.includes("<th>Bitiş</th>"), "bitenlerde Bitiş ve Sonuç sütunu");
+    check(ofHtml.includes('id="isleniyor-sayi"') && ofHtml.includes('id="cikan-yag"'), "üstte İşleniyor ve Bugün çıkan yağ kutuları");
+    check(/<details class="teknik">[\s\S]*id="istek"[\s\S]*id="giris-suresi"[\s\S]*<\/details>/.test(ofHtml), "teknik bilgiler katlı");
+    check(of.includes("menuDegistir(s.id)") && of.includes('"Fiş yazdır"') && of.includes('"QR göster"'), "QR, Fiş, Ara, İptal ⋯ menüsünde");
+    check(of.includes("Number(b.sira_no || 0) - Number(a.sira_no || 0)"), "bitenler sıra no'ya göre yeniden eskiye");
+    check(of.includes('odak.closest("#tablo, #biten-tablo")'), "yağ yazarken iki tabloda da yenileme bozmaz");
+    check(css.includes(".kart-tablo td::before") === false && css.includes(".kart-tablo td.bilgi-h::before"), "telefonda kart görünümü etiketleri");
+  }
   check(/async function ciz\(zorla = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
   const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
   check(cf.includes("Yağ litresi birazdan"), "çiftçi sayfası yağsız bitişi söyler");
@@ -349,7 +365,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const html = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
   check(html.includes('id="qr-panel"') && html.includes('id="qr-yer"') && html.includes('id="qr-kapat"'), "ofis sayfasında QR paneli");
   check(/qrGoster\(bilgi\)/.test(of), "müşteri eklenince QR kendiliğinden açılır");
-  check(of.includes('dugme("QR"'), "sıradaki satırda QR düğmesi");
+  check(of.includes('dugme("QR göster"') && of.includes("menuDegistir(s.id)"), "sıradaki satırda QR düğmesi (⋯ menüsünde)");
   check(/window\.location\.origin \+ "\/s\/" \+ bilgi\.token/.test(of), "QR çiftçi linkini taşır (/s/ önekli; ad ya da telefon taşımaz)");
   check(/export function qrTuvali/.test(readFileSync(join(js, "fis.js"), "utf8")), "QR çizimi fiş ile ortak");
 }

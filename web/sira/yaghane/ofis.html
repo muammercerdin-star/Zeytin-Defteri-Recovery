@@ -49,20 +49,32 @@
     <div class="dugmeler"><button type="button" id="qr-kapat">Kapat</button><button type="button" id="qr-fis">Fiş yazdır</button></div>
   </section>
 
-  <div class="ofis-ust">
+  <div class="ofis-ust alti">
     <div class="kutu"><div class="etiket">Bekleyen</div><div class="deger" id="bekleyen">–</div></div>
+    <div class="kutu"><div class="etiket">İşleniyor</div><div class="deger" id="isleniyor-sayi">–</div></div>
     <div class="kutu"><div class="etiket">Bekleyen zeytin</div><div class="deger" id="bekleyen-kg">–</div></div>
     <div class="kutu"><div class="etiket">Bugün işlenen</div><div class="deger" id="islenen">–</div></div>
+    <div class="kutu"><div class="etiket">Bugün çıkan yağ</div><div class="deger" id="cikan-yag">–</div></div>
     <div class="kutu"><div class="etiket">Sıra biter</div><div class="deger" id="biter">–</div></div>
   </div>
 
   <h2>Bugünkü sıra</h2>
   <div class="tablo-kutu">
-    <table>
-      <thead><tr><th>Sıra</th><th>Müşteri</th><th>Kod</th><th>Kasa · kg</th><th>Geliş</th><th>Tahmini</th><th>Durum</th><th>İşlem</th></tr></thead>
+    <table class="kart-tablo">
+      <thead><tr><th>Sıra</th><th>Müşteri</th><th>Kod</th><th>Tartım</th><th>Geliş</th><th>Tahmini</th><th>Durum</th><th>İşlem</th></tr></thead>
       <tbody id="tablo"></tbody>
     </table>
   </div>
+
+  <details id="bitenler" class="bitenler">
+    <summary><span class="bitenler-baslik">Bitenler</span> <span id="bitenler-ozet" class="not"></span></summary>
+    <div class="tablo-kutu">
+      <table class="kart-tablo">
+        <thead><tr><th>Sıra</th><th>Müşteri</th><th>Kod</th><th>Tartım</th><th>Geliş</th><th>Bitiş</th><th>Sonuç</th><th>Durum</th><th>İşlem</th></tr></thead>
+        <tbody id="biten-tablo"></tbody>
+      </table>
+    </div>
+  </details>
 
   <h2>Kayıtlar</h2>
   <section class="kart rapor-kart" aria-label="Kayıtlar">
@@ -95,8 +107,11 @@
     <section class="kart">
       <h2>Kullanım</h2>
       <p id="isabet"><strong>Tahmin isabeti (son 7 gün):</strong> <span id="isabet-deger">henüz ölçülmedi</span></p>
-      <p id="istek">Bugünkü istek sayısı: –</p>
-      <p id="giris-suresi" class="not"></p>
+      <details class="teknik">
+        <summary>Teknik bilgiler</summary>
+        <p id="istek">Bugünkü istek sayısı: –</p>
+        <p id="giris-suresi" class="not"></p>
+      </details>
       <p class="not">Çiftçi kendi sırasını ve o günkü sıra listesini görür. Listede başka müşteriler yalnız maskeli adla (“Al* Özd**”) görünür; kilo, kasa ve kodları gösterilmez. Maske bu bilgisayarda şifrelenir, sunucu okuyamaz. Tahminler kapasiteye göre hesaplanır. Telefon numaraları sunucuya gitmez; şifreli isimler ve maskeler 24 saat, sıra satırları 90 gün sonra silinir.</p>
     </section>
   </div>

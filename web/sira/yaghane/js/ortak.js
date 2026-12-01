@@ -186,10 +186,11 @@ export function kasaUyarisi(kasa, kgDeger) {
   }
   const kasaBasi = z / k;
   const yazi = kasaBasi.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
-  if (kasaBasi < 8) {
+  // Aralık geniş tutuldu: bazı yağhanelerde "kasa" çuval ya da sandıktır (kasa başı 45–70 kg görülüyor).
+  if (kasaBasi < 5) {
     return "Kasa başına " + yazi + " kg düşüyor; kilo ya da kasa yanlış olabilir.";
   }
-  if (kasaBasi > 40) {
+  if (kasaBasi > 80) {
     return "Kasa başına " + yazi + " kg düşüyor; kilo ya da kasa yanlış olabilir.";
   }
   return "";

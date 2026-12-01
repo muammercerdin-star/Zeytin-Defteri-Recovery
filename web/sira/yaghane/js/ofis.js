@@ -11,7 +11,7 @@ import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, list
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
 const d = depo();
-const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null, onay: {} };
+const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null, onay: {}, menu: null };
 const $ = (id) => document.getElementById(id);
 
 function mesajGoster(metin, tur = "bilgilendirme") {
@@ -71,6 +71,7 @@ async function islem(yol, govde, ozet) {
   govde.op_id = islemKimligi();
   const r = await api(yol, "POST", govde).catch(() => null);
   durum.acik = null;
+  durum.menu = null;
   if (!r) {
     mesajGoster("İnternet yok: " + ozet + " uygulanmadı.", "hata");
   } else if (r.status >= 400) {
@@ -161,8 +162,23 @@ function geriDugmesi(s, yol) {
   return b;
 }
 
+/** Tablo hücresi: telefonda kart görünümü için sınıf ve etiket (data-etiket) taşır. */
+function hucre(sinif, metin, etiket) {
+  const td = el("td", sinif, metin === undefined || metin === null ? "" : String(metin));
+  if (etiket) {
+    td.dataset.etiket = etiket;
+  }
+  return td;
+}
+
+/** "⋯" menüsünü açar/kapar (tek satırda açık kalır). */
+function menuDegistir(id) {
+  durum.menu = durum.menu === id ? null : id;
+  ciz(true);
+}
+
 function islemHucresi(s, ilk, son, ad) {
-  const td = el("td");
+  const td = el("td", "islem-h");
   const kutu = el("div", "islemler");
   td.append(kutu);
   const yol = "/api/yaghane/sira/" + s.id + "/";
@@ -173,20 +189,30 @@ function islemHucresi(s, ilk, son, ad) {
     const asagi = dugme("↓", "kucuk", () => islem(yol + "tasi", { yon: "asagi" }, "↓ kod " + s.kod));
     asagi.setAttribute("aria-label", "Aşağı taşı");
     asagi.disabled = son;
-    const iptal = dugme("İptal", "kucuk tehlike", () => {
-      if (iptal.dataset.emin === "1") {
-        islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod);
-        return;
+    // Sık kullanılan üçü görünür; QR, Fiş, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
+    const diger = dugme(durum.menu === s.id ? "✕" : "⋯", "kucuk", () => menuDegistir(s.id));
+    diger.setAttribute("aria-label", durum.menu === s.id ? "Menüyü kapat" : "Diğer işlemler: QR, fiş, ara, iptal");
+    diger.setAttribute("aria-expanded", durum.menu === s.id ? "true" : "false");
+    kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi, diger);
+    if (durum.menu === s.id) {
+      const menu = el("div", "menu");
+      const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token };
+      menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
+      const ara = araDugmesi(s);
+      if (ara) {
+        menu.append(ara);
       }
-      iptal.dataset.emin = "1";
-      iptal.textContent = "Evet, iptal";
-    });
-    kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi, iptal);
-    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token };
-    kutu.append(dugme("QR", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş", "kucuk", () => fisBas(satirBilgi)));
-    const ara = araDugmesi(s);
-    if (ara) {
-      kutu.append(ara);
+      const iptal = dugme("İptal", "kucuk tehlike", () => {
+        if (iptal.dataset.emin === "1") {
+          durum.menu = null;
+          islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod);
+          return;
+        }
+        iptal.dataset.emin = "1";
+        iptal.textContent = "Evet, iptal";
+      });
+      menu.append(iptal);
+      kutu.append(menu);
     }
   }
   if (s.durum === "isleniyor") {
@@ -267,8 +293,10 @@ async function ciz(zorla = false) {
   $("fabrika").textContent = v.yaghane.ad;
   $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (ofis)";
   $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
+  $("isleniyor-sayi").textContent = v.sira.filter((s) => s.durum === "isleniyor").length + " kişi";
   $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
   $("islenen").textContent = kg(v.ozet.islenen_kg);
+  $("cikan-yag").textContent = v.ozet.yag_kg ? litre(v.ozet.yag_kg) : "–";
   $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : "–";
   $("isabet-deger").textContent = isabetMetni(v.isabet);
   $("istek").textContent = "Bugünkü API isteği: " + v.istek_bugun.toLocaleString("tr-TR") + " / " + UCRETSIZ_SINIR.toLocaleString("tr-TR") + " (ücretsiz plan, UTC gün)";
@@ -281,18 +309,40 @@ async function ciz(zorla = false) {
     $("baslangic").value = v.ayar.gun_baslangic;
   }
   const odak = document.activeElement;
-  if (!zorla && durum.acik && odak && odak.tagName === "INPUT" && odak.closest && odak.closest("#tablo")) {
+  if (!zorla && durum.acik && odak && odak.tagName === "INPUT" && odak.closest && odak.closest("#tablo, #biten-tablo")) {
     return;
   }
   const adlar = await Promise.all(v.sira.map(adOf));
+  const adMap = new Map(v.sira.map((s, i) => [s.id, adlar[i]]));
+  const aktifler = v.sira.filter((s) => s.durum === "sirada" || s.durum === "isleniyor");
+  // Bitenler sıra numarasına göre, yeniden eskiye (en son gelen üstte).
+  const bitenler = v.sira
+    .filter((s) => s.durum === "bitti" || s.durum === "iptal")
+    .sort((a, b) => Number(b.sira_no || 0) - Number(a.sira_no || 0));
+  aktifTablo(aktifler, adMap, v);
+  bitenTablo(bitenler, adMap);
+}
+
+function adHucresi(s, ad) {
+  return hucre("ad", ad || (s.ad_sifreli ? "(okunamadı)" : "–"));
+}
+
+function durumHucresi(s) {
+  const td = hucre("durum-h", "", "Durum");
+  td.append(durumEtiketi(s));
+  return td;
+}
+
+/** Açık sıra: işlenenler ve sıradakiler. Takılı "İşleniyor" turuncu ve üstte toplu uyarı. */
+function aktifTablo(aktifler, adMap, v) {
   const tablo = $("tablo");
   tablo.textContent = "";
-  const sirada = v.sira.filter((s) => s.durum === "sirada");
+  const sirada = aktifler.filter((s) => s.durum === "sirada");
   const kapasite = v.ayar.kapasite_kg_saat;
   let takiliSayi = 0;
-  v.sira.forEach((s, i) => {
+  for (const s of aktifler) {
     const tr = el("tr");
-    const ad = adlar[i];
+    const ad = adMap.get(s.id);
     let tahmini = "";
     if (s.durum === "sirada" && s.tahmini) {
       tahmini = "~" + s.tahmini;
@@ -306,23 +356,19 @@ async function ciz(zorla = false) {
       tr.className = "takili";
       tahmini = "⚠ " + takili + " dk'dır işleniyor · bitti mi?";
     }
-    if (s.durum === "bitti") {
-      tahmini = s.yag_kg ? litre(s.yag_kg) + " yağ · " + randiman(s.kg, s.yag_kg) + " kg/lt" : "yağ yazılmadı";
-    }
     const at = sirada.indexOf(s);
     tr.append(
-      el("td", "no", s.sira_no),
-      el("td", "ad", ad || (s.ad_sifreli ? "(okunamadı)" : "–")),
-      el("td", null, s.kod),
-      el("td", null, s.kasa + " · " + kg(s.kg)),
-      el("td", null, saat(s.gelis)),
-      el("td", null, tahmini),
-      el("td")
+      hucre("no", s.sira_no),
+      adHucresi(s, ad),
+      hucre("bilgi-h", s.kod, "Kod"),
+      hucre("bilgi-h tartim-h", s.kasa + " kasa · " + kg(s.kg), "Tartım"),
+      hucre("bilgi-h", saat(s.gelis), "Geliş"),
+      hucre("bilgi-h tahmin-h", tahmini, s.durum === "isleniyor" ? "Bitiş" : "Tahmini"),
+      durumHucresi(s),
+      islemHucresi(s, at === 0, at === sirada.length - 1, ad)
     );
-    tr.lastChild.append(durumEtiketi(s));
-    tr.append(islemHucresi(s, at === 0, at === sirada.length - 1, ad));
     tablo.append(tr);
-  });
+  }
   const takiliKutu = $("takili-uyari");
   if (takiliSayi) {
     takiliKutu.textContent = takiliSayi + " müşteri " + "uzun süredir “İşleniyor” görünüyor. Bittiyse “Bitti”ye bas; "
@@ -331,10 +377,54 @@ async function ciz(zorla = false) {
   } else {
     takiliKutu.classList.add("gizli");
   }
-  if (!v.sira.length) {
+  if (!aktifler.length) {
     const tr = el("tr");
-    const td = el("td", "not", "Bugün sıra boş.");
+    const td = el("td", "not", "Şu an sırada bekleyen ya da işlenen yok.");
     td.colSpan = 8;
+    tr.append(td);
+    tablo.append(tr);
+  }
+}
+
+/** Bitenler ve iptaller (katlanır bölüm): bitiş saati, sonuç (yağ · randıman), yağ yaz / geri al. */
+function bitenTablo(bitenler, adMap) {
+  const tablo = $("biten-tablo");
+  tablo.textContent = "";
+  let yagsiz = 0;
+  for (const s of bitenler) {
+    const tr = el("tr");
+    const ad = adMap.get(s.id);
+    let sonuc = "iptal edildi";
+    let sinif = "bilgi-h sonuc-yok";
+    if (s.durum === "bitti" && s.yag_kg) {
+      sonuc = litre(s.yag_kg) + " · " + randiman(s.kg, s.yag_kg) + " kg/lt";
+      sinif = "bilgi-h";
+    } else if (s.durum === "bitti") {
+      sonuc = "yağ yazılmadı";
+      yagsiz += 1;
+    }
+    tr.append(
+      hucre("no", s.sira_no),
+      adHucresi(s, ad),
+      hucre("bilgi-h", s.kod, "Kod"),
+      hucre("bilgi-h tartim-h", s.kasa + " kasa · " + kg(s.kg), "Tartım"),
+      hucre("bilgi-h", saat(s.gelis), "Geliş"),
+      hucre("bilgi-h", saat(s.bitis), "Bitiş"),
+      hucre(sinif, sonuc, "Sonuç"),
+      durumHucresi(s),
+      islemHucresi(s, false, false, ad)
+    );
+    tablo.append(tr);
+  }
+  let ozet = bitenler.length ? bitenler.length + " müşteri" : "bugün biten yok";
+  if (yagsiz) {
+    ozet += " · " + yagsiz + " yağ yazılmadı";
+  }
+  $("bitenler-ozet").textContent = ozet;
+  if (!bitenler.length) {
+    const tr = el("tr");
+    const td = el("td", "not", "Bugün biten yok.");
+    td.colSpan = 9;
     tr.append(td);
     tablo.append(tr);
   }
