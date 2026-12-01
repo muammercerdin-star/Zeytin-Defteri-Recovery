@@ -30,6 +30,11 @@ public final class SiraTakipServisi extends Service {
     static final String EYLEM_DURDUR = "com.zeytindefteri.app.TAKIP_DURDUR";
     static final String EYLEM_SES = "com.zeytindefteri.app.TAKIP_SES";
     static final String EK_TOKEN = "zd_takip_token";
+    /** "Yağın hazır" mesajını sesli oku (FCM sinyalinden); okunacak metin telefonda kurulmuş olarak gelir. */
+    static final String EYLEM_YAG_OKU = "com.zeytindefteri.app.TAKIP_YAG_OKU";
+    static final String EK_OKUNACAK = "zd_okunacak";
+    /** Tek bir okuma en çok bu kadar sürer; sonra servis kapanır. */
+    private static final long OKUMA_EN_COK_MS = 90000L;
     static final int NID = 0x5E51;
     private static final long ARALIK_MS = 20000L;
     /** Sıkım bittikten sonra yağ yazılana kadar bakma aralığı ve en uzun süre (sinyal gecikirse yedek). */
@@ -43,6 +48,8 @@ public final class SiraTakipServisi extends Service {
     private volatile boolean canli = false;
     private volatile boolean sesli = true;
     private volatile boolean ttsHazir = false;
+    /** Bir "Yağın hazır" okuması sürüyor: servis kapanmadan önce bitmesi beklenir (yarıda kesilmesin). */
+    private volatile boolean okunuyor = false;
     private String token;
     private String sonDurumMetni = "Sıra bekleniyor…";
     private TextToSpeech tts;
@@ -102,6 +109,35 @@ public final class SiraTakipServisi extends Service {
             durdur();
             return START_NOT_STICKY;
         }
+        if (EYLEM_YAG_OKU.equals(eylem)) {
+            String metin = intent.getStringExtra(EK_OKUNACAK);
+            String t = intent.getStringExtra(EK_TOKEN);
+            if (metin == null || metin.isEmpty() || !SiraBulut.gecerliToken(t)) {
+                if (dongu == null) {
+                    stopSelf();
+                }
+                return START_NOT_STICKY;
+            }
+            if (dongu != null) {
+                // Servis zaten takipte: burada oku (sessize alınmadıysa); döngü yağı görünce kendisi kapanır.
+                if (sesli) {
+                    new Thread(() -> okuVeBekle(metin), "zd-sira-oku").start();
+                }
+                return START_STICKY;
+            }
+            token = t;
+            sonDurumMetni = "Yağın hazır · mesaj okunuyor";
+            olusturKanal(this);
+            startForeground(NID, bildirimKur());
+            calisiyor = true;
+            canli = true;
+            dongu = new Thread(() -> {
+                okuVeBekle(metin);
+                durdur();
+            }, "zd-sira-oku");
+            dongu.start();
+            return START_NOT_STICKY;
+        }
         if (EYLEM_SES.equals(eylem)) {
             sesli = !sesli;
             if (!sesli && tts != null) {
@@ -149,9 +185,17 @@ public final class SiraTakipServisi extends Service {
                 if (!d.yagMetni().isEmpty()) {
                     boolean yeni = !SiraYagHaberi.gosterildiMi(this, token);
                     SiraYagHaberi.goster(this, token, d);
-                    if (yeni && sesli) {
-                        konus("Yağın hazır. " + d.yagMetni() + " yağ çıktı.");
-                        bekle(6000L);
+                    boolean oku = SiraSonucMesaji.okunsunMu(kapaliMi(this, token), SiraYagHaberi.zilNormal(this));
+                    if (yeni && sesli && oku) {
+                        sonDurumMetni = "Yağın hazır · mesaj okunuyor";
+                        bildirimGuncelle();
+                        okuVeBekle(SiraYagHaberi.sesliMetin(this, d));
+                    }
+                    // Sinyal önce geldiyse okuma başka iş parçacığında sürüyor olabilir: bitmeden kapanma.
+                    long son = System.currentTimeMillis() + OKUMA_EN_COK_MS;
+                    bekle(1500L);
+                    while (okunuyor && System.currentTimeMillis() < son) {
+                        bekle(300L);
                     }
                     durdur();
                     return;
@@ -200,6 +244,31 @@ public final class SiraTakipServisi extends Service {
         HashMap<String, String> par = new HashMap<>();
         par.put(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "zd-sira-" + System.currentTimeMillis());
         tts.speak(metin, TextToSpeech.QUEUE_ADD, par);
+    }
+
+    /** TextToSpeech hazır olunca metni okur ve bitene kadar bekler (en çok OKUMA_EN_COK_MS). */
+    private void okuVeBekle(String metin) {
+        okunuyor = true;
+        try {
+            okuVeBekleIc(metin);
+        } finally {
+            okunuyor = false;
+        }
+    }
+
+    private void okuVeBekleIc(String metin) {
+        long son = System.currentTimeMillis() + OKUMA_EN_COK_MS;
+        while (!ttsHazir && System.currentTimeMillis() < son && canli) {
+            bekle(300L);
+        }
+        if (!ttsHazir || tts == null) {
+            return;
+        }
+        konus(metin);
+        bekle(1200L);
+        while (tts != null && tts.isSpeaking() && System.currentTimeMillis() < son) {
+            bekle(300L);
+        }
     }
 
     private void bekle(long ms) {

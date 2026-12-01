@@ -43,6 +43,44 @@ final class SiraYagHaberi {
         return true;
     }
 
+    /** Okunacak metin (servis konuşur). */
+    static String sesliMetin(Context c, SiraDurumu d) {
+        return SiraSonucMesaji.sesli(ad(c), bugun(), d);
+    }
+
+    /** Zil normal mi (sessiz/titreşimdeyse okunmaz; gece sessizdeki telefon konuşmasın). */
+    static boolean zilNormal(Context c) {
+        android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        return am != null && am.getRingerMode() == android.media.AudioManager.RINGER_MODE_NORMAL;
+    }
+
+    /**
+     * Mesajı sesli okutur: takip servisini "oku" eylemiyle başlatır (yüksek öncelikli FCM ön plan servisi
+     * başlatabilir). Servis zaten bu sırayı takip ediyorsa orada okunur. Kurallar SiraSonucMesaji.okunsunMu'da.
+     */
+    static void sesliOku(Context c, String token, SiraDurumu d) {
+        if (!SiraSonucMesaji.okunsunMu(SiraTakipServisi.kapaliMi(c, token), zilNormal(c))) {
+            return;
+        }
+        String metin = sesliMetin(c, d);
+        if (metin.isEmpty()) {
+            return;
+        }
+        android.content.Intent i = new android.content.Intent(c, SiraTakipServisi.class);
+        i.setAction(SiraTakipServisi.EYLEM_YAG_OKU);
+        i.putExtra(SiraTakipServisi.EK_TOKEN, token);
+        i.putExtra(SiraTakipServisi.EK_OKUNACAK, metin);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                c.startForegroundService(i);
+            } else {
+                c.startService(i);
+            }
+        } catch (RuntimeException ignored) {
+            // Sistem arka planda servis başlatmaya izin vermediyse yalnız bildirim kalır.
+        }
+    }
+
     /** Bu sıra için "Yağın hazır" zaten gösterildi mi. */
     static boolean gosterildiMi(Context c, String token) {
         return c.getApplicationContext().getSharedPreferences(DOSYA, Context.MODE_PRIVATE).getBoolean(token, false);

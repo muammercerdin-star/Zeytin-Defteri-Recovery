@@ -49,6 +49,45 @@ final class SiraSonucMesaji {
         return s;
     }
 
+    /**
+     * Sesli okunacak hâli (TextToSpeech): kısaltma yok ("kg" yerine "kilo"), satır yerine nokta, imza cümle olarak.
+     * Yağ yazılmadıysa boş.
+     */
+    static String sesli(String ad, String tarih, SiraDurumu d) {
+        if (d.yagMetni().isEmpty()) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder();
+        String temizAd = ad == null ? "" : ad.trim();
+        if (temizAd.isEmpty()) {
+            b.append("Merhaba. ");
+        } else {
+            b.append("Sayın ").append(temizAd).append(". ");
+        }
+        if (tarih == null || tarih.isEmpty()) {
+            b.append("Sıkımınız tamamlandı. ");
+        } else {
+            b.append(tarih).append(" tarihli sıkımınız tamamlandı. ");
+        }
+        if (d.kg > 0) {
+            b.append(SiraDurumu.binlik(Math.round(d.kg))).append(" kilo zeytininizden ");
+        }
+        b.append(d.yagMetni()).append(" yağınız çıktı. ");
+        if (d.kg > 0 && d.yagKg != null && d.yagKg > 0) {
+            b.append("Bir litre için ").append(SiraDurumu.ondalik(d.kg / d.yagKg)).append(" kilo zeytin. ");
+        }
+        b.append("Bereketli olsun. Yağınızı teslim almaya gelebilirsiniz.");
+        if (!d.fabrika.isEmpty()) {
+            b.append(" ").append(d.fabrika).append(".");
+        }
+        return b.toString();
+    }
+
+    /** Okunsun mu: çiftçi bu sıranın sesli takibini kapatmadıysa ve telefon sessizde/titreşimde değilse. */
+    static boolean okunsunMu(boolean kullaniciKapatti, boolean zilNormal) {
+        return !kullaniciKapatti && zilNormal;
+    }
+
     /** Tam metin; yağ yazılmadıysa boş. ad boşsa "Merhaba," ile başlar. */
     static String metin(String ad, String tarih, SiraDurumu d) {
         if (d.yagMetni().isEmpty()) {

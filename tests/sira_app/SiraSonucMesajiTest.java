@@ -42,6 +42,17 @@ public final class SiraSonucMesajiTest {
         esit(SiraSonucMesaji.kisa(tam), "153 litre yağın çıktı · 1 litre için 4,7 kg", "kısa satır");
         esit(SiraSonucMesaji.baslik(tam), "Yağın hazır · Ortahan Zeytin Yağı Fabrikası", "başlık");
         esit(SiraSonucMesaji.baslik(d("bitti", 1, 1.0, "")), "Yağın hazır", "fabrikasız başlık");
+        esit(SiraSonucMesaji.sesli("M. Çerdin", "1 Aralık 2026", tam),
+                "Sayın M. Çerdin. 1 Aralık 2026 tarihli sıkımınız tamamlandı. 718 kilo zeytininizden 153 litre yağınız"
+                        + " çıktı. Bir litre için 4,7 kilo zeytin. Bereketli olsun. Yağınızı teslim almaya gelebilirsiniz."
+                        + " Ortahan Zeytin Yağı Fabrikası.",
+                "sesli metin");
+        esit(SiraSonucMesaji.sesli("", "x", tam).startsWith("Merhaba. "), true, "sesli isimsiz");
+        esit(SiraSonucMesaji.sesli("A", "x", tam).contains(" kg"), false, "seslide kısaltma yok");
+        esit(SiraSonucMesaji.sesli("A", "x", d("bitti", 718, null, "F")), "", "seslide yağ yoksa boş");
+        esit(SiraSonucMesaji.okunsunMu(false, true), true, "okunur");
+        esit(SiraSonucMesaji.okunsunMu(true, true), false, "sesli takibi kapattıysa okunmaz");
+        esit(SiraSonucMesaji.okunsunMu(false, false), false, "sessiz/titreşimde okunmaz");
         esit(SiraSonucMesaji.tarih(1, 12, 2026), "1 Aralık 2026", "tarih");
         esit(SiraSonucMesaji.tarih(30, 11, 2026), "30 Kasım 2026", "Kasım");
         esit(SiraSonucMesaji.tarih(5, 13, 2026), "", "geçersiz ay");
