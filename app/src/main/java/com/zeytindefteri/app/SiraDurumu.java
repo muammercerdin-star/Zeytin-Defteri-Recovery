@@ -33,11 +33,14 @@ public final class SiraDurumu {
     public final String biter;
     public final Double yagKg;
     public final String guncel;
+    /** Zeytinin geldiği kap: "kasa", "cuval" ya da "dokme" (eski sunucu göndermez: kasa). */
+    public final String kap;
     /** Fabrika sırayı duraklattıysa (arıza/mola) başladığı saat, örn. "11:10"; değilse boş. */
     public final String duraklama;
 
     private SiraDurumu(String fabrika, String kod, int siraNo, String durum, int onunde, int kasa, double kg,
-                       String gelis, String tahmini, String biter, Double yagKg, String guncel, String duraklama) {
+                       String gelis, String tahmini, String biter, Double yagKg, String guncel, String duraklama,
+                       String kap) {
         this.fabrika = fabrika;
         this.kod = kod;
         this.siraNo = siraNo;
@@ -51,6 +54,7 @@ public final class SiraDurumu {
         this.yagKg = yagKg;
         this.guncel = guncel;
         this.duraklama = duraklama;
+        this.kap = kap;
     }
 
     public static SiraDurumu coz(String json) {
@@ -81,7 +85,16 @@ public final class SiraDurumu {
                 metin(o, "biter"),
                 yag,
                 o.optString("guncel", ""),
-                metin(o, "duraklama"));
+                metin(o, "duraklama"),
+                kapOku(o));
+    }
+
+    private static String kapOku(JSONObject o) {
+        String k = metin(o, "kap");
+        if (k.equals("cuval") || k.equals("dokme")) {
+            return k;
+        }
+        return "kasa";
     }
 
     private static String metin(JSONObject o, String alan) {
@@ -122,8 +135,12 @@ public final class SiraDurumu {
             return "";
         }
         String s = binlik(Math.round(kg)) + " kg";
+        if (kap.equals("dokme")) {
+            return s + " · dökme";
+        }
         if (kasa > 0) {
-            s = s + " · " + kasa + " kasa";
+            String birim = kap.equals("cuval") ? " çuval" : " kasa";
+            s = s + " · " + kasa + birim;
         }
         return s;
     }
