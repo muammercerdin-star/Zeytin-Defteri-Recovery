@@ -1895,12 +1895,28 @@ public class ProducerFeedActivity extends Activity {
         new Thread(() -> {
             // Defterdeki sıraları sırayla yokla: bitmiş/iptal ya da sunucuda olmayan (404, süresi dolmuş) sıralar
             // silinir; ilk aktif sıra kartta gösterilir. Ağ hatasında hiçbir şey silinmez.
+            // Bitmiş sıra hemen silinmez: çıkan yağ yazılınca çiftçi sonucu karttan görsün (SiraSonuc ömrü kadar).
+            // Aktif sıra varsa o öne geçer; yoksa ilk bitmiş sıranın sonucu gösterilir.
             SiraDurumu bulunan = null;
             String bulunanToken = null;
+            SiraDurumu biten = null;
+            String bitenToken = null;
             boolean agHatasi = false;
+            long simdi = System.currentTimeMillis();
             for (String t : tokenlar) {
                 int[] kod = {0};
                 SiraDurumu x = SiraBulut.durum(t, kod);
+                if (x != null && x.durum.equals("bitti")) {
+                    long ilk = SiraSonucDepo.ilkGorulme(this, t, simdi);
+                    if (!SiraSonuc.tutulsunMu(ilk, simdi, x.yagKg != null)) {
+                        defteri.sil(t);
+                        SiraSonucDepo.unut(this, t);
+                    } else if (biten == null) {
+                        biten = x;
+                        bitenToken = t;
+                    }
+                    continue;
+                }
                 if (x != null && x.tamam()) {
                     defteri.sil(t);
                     continue;
@@ -1908,6 +1924,7 @@ public class ProducerFeedActivity extends Activity {
                 if (x == null) {
                     if (kod[0] == 404 || kod[0] == 410) {
                         defteri.sil(t);
+                        SiraSonucDepo.unut(this, t);
                     } else {
                         agHatasi = true;
                     }
@@ -1916,6 +1933,10 @@ public class ProducerFeedActivity extends Activity {
                 bulunan = x;
                 bulunanToken = t;
                 break;
+            }
+            if (bulunan == null && biten != null) {
+                bulunan = biten;
+                bulunanToken = bitenToken;
             }
             final SiraDurumu d = bulunan;
             final String dToken = bulunanToken;
@@ -1945,6 +1966,10 @@ public class ProducerFeedActivity extends Activity {
                 }
                 secili[0] = dToken;
                 siramKartiDoldur(kart, fabrika, tartim, noYazi, sag, d);
+                View serit = kart.getRootView().findViewWithTag(SERIT_ETIKETI);
+                if (serit != null) {
+                    serit.setVisibility(d.durum.equals("bitti") ? View.VISIBLE : View.GONE);
+                }
             });
         }, "zd-siram-kart").start();
         return kart;
@@ -1962,6 +1987,11 @@ public class ProducerFeedActivity extends Activity {
         } else {
             tartim.setText("Tartım: " + d.tartimMetni());
             tartim.setVisibility(View.VISIBLE);
+        }
+
+        if (d.durum.equals("bitti")) {
+            siramSonucuDoldur(kart, noYazi, sag, d);
+            return;
         }
 
         boolean sende = d.adim() == SiraDurumu.ADIM_ISLENIYOR;
@@ -2026,6 +2056,45 @@ public class ProducerFeedActivity extends Activity {
         }
     }
 
+    /**
+     * Sıkım bitti: büyük yazı çıkan yağ ("92,5 kg"), altında randıman. Operatör yağı henüz yazmadıysa
+     * "Yağ tartılıyor" der; yazınca bir sonraki yenilemede kilo görünür.
+     */
+    private void siramSonucuDoldur(LinearLayout kart, TextView noYazi, LinearLayout sag, SiraDurumu d) {
+        sag.removeAllViews();
+        String yag = d.yagMetni();
+        if (yag.isEmpty()) {
+            noYazi.setVisibility(View.GONE);
+        } else {
+            noYazi.setText(yag);
+            noYazi.setTextColor(GREEN);
+            noYazi.setVisibility(View.VISIBLE);
+        }
+        String rozet = yag.isEmpty() ? "Sıkım bitti" : "Yağın hazır";
+        TextView pill = text(rozet, 13, Color.WHITE, true);
+        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        pill.setBackground(round(GREEN, 999, GREEN));
+        LinearLayout pillWrap = new LinearLayout(this);
+        pillWrap.addView(pill, new LinearLayout.LayoutParams(-2, -2));
+        sag.addView(pillWrap);
+
+        String bilgi;
+        if (yag.isEmpty()) {
+            bilgi = "Yağ tartılıyor · operatör yazınca burada görünür";
+        } else if (!d.randimanMetni().isEmpty()) {
+            bilgi = "yağ çıktı · " + d.randimanMetni();
+        } else {
+            bilgi = "yağ çıktı";
+        }
+        if (!d.kod.isEmpty()) {
+            bilgi = bilgi + " · Kod " + d.kod;
+        }
+        TextView b = text(bilgi, 13, MUTED, false);
+        b.setPadding(0, dp(4), 0, 0);
+        sag.addView(b);
+        kart.setBackground(round(GREEN_SOFT, 18, GREEN));
+    }
+
     /** Takip edilen sıra yokken gösterilen düşük öncelikli "+Sıra ekle" kartı (hero'dan sonra, alt sırada). */
     /** Aktif sıra kalmadığında kartı, mevsimde şeritle, mevsim dışında "Sıra ekle" kartıyla değiştirir. */
     private void siramKartiniDegistir(View kart) {
@@ -2059,6 +2128,18 @@ public class ProducerFeedActivity extends Activity {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    /**
+     * "Sıra ekle" şeridi görünsün mü: takip edilen sıra yoksa ya da kartta yalnız bitmiş bir sıranın sonucu
+     * duruyorsa (yağını almış çiftçi yeni sıra ekleyebilsin). Aktif sıra varken gizli.
+     */
+    private boolean seritGorunsun() {
+        if (!siraTakipVar()) {
+            return true;
+        }
+        SiraDurumu son = sonSiraDurumu;
+        return son != null && "bitti".equals(son.durum);
     }
 
     /** Bu ay yağhane mevsimi mi (Ekim–Şubat). */
@@ -2186,7 +2267,7 @@ public class ProducerFeedActivity extends Activity {
         // Önbellekten gelen hero'daki şerit: takip edilen sıra varsa gizli, yoksa görünür.
         View serit = hero.findViewWithTag(SERIT_ETIKETI);
         if (serit != null) {
-            serit.setVisibility(siraVar ? View.GONE : View.VISIBLE);
+            serit.setVisibility(seritGorunsun() ? View.VISIBLE : View.GONE);
         }
 
         // Mevsimde boş kart zaten üstte şerit olarak duruyor; aşağıda ikinci kez gösterme.
@@ -2672,7 +2753,7 @@ public class ProducerFeedActivity extends Activity {
             try {
                 View serit = siramSeritKart();
                 serit.setTag(SERIT_ETIKETI);
-                serit.setVisibility(siraTakipVar() ? View.GONE : View.VISIBLE);
+                serit.setVisibility(seritGorunsun() ? View.VISIBLE : View.GONE);
                 hero.addView(serit, homeCardParams(14));
             } catch (RuntimeException ignored) {
             }

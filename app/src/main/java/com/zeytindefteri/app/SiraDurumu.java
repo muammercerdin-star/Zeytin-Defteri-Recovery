@@ -183,6 +183,42 @@ public final class SiraDurumu {
         return HABER_YOK;
     }
 
+    /** Sıkım bitti ama operatör yağı henüz yazmadı. */
+    public boolean yagBekleniyor() {
+        return durum.equals("bitti") && yagKg == null;
+    }
+
+    /** Çıkan yağ, örn. "92 kg" / "92,5 kg" / "1.040 kg"; bitmemiş ya da yağ yazılmamışsa boş. */
+    public String yagMetni() {
+        if (!durum.equals("bitti") || yagKg == null || yagKg <= 0) {
+            return "";
+        }
+        return ondalik(yagKg) + " kg";
+    }
+
+    /**
+     * Randıman, yağhanenin dediği gibi: "5,2 kg zeytine 1 kg yağ · %19,2". Zeytin kilosu ya da yağ yoksa boş.
+     */
+    public String randimanMetni() {
+        Double r = randiman();
+        if (r == null || yagKg <= 0 || !durum.equals("bitti")) {
+            return "";
+        }
+        return ondalik(kg / yagKg) + " kg zeytine 1 kg yağ · %" + ondalik(r);
+    }
+
+    /** Bir ondalık, Türkçe virgül ve binlik nokta; ",0" yazılmaz: 92 → "92", 92.46 → "92,5", 1040 → "1.040". */
+    static String ondalik(double v) {
+        long onda = Math.round(v * 10.0);
+        long tam = onda / 10;
+        long kesir = Math.abs(onda % 10);
+        String s = binlik(tam);
+        if (kesir == 0) {
+            return s;
+        }
+        return s + "," + kesir;
+    }
+
     /** Randıman (% — 100 kg zeytinden çıkan yağ): bitti ve yağ yazılmışsa; yoksa null. Deftere yazmak için. */
     public Double randiman() {
         if (yagKg == null || kg <= 0) {

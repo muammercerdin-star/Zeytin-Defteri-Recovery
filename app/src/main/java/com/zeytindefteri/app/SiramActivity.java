@@ -7,13 +7,14 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import java.util.Locale;
 
 /**
  * "Sıram" detay ekranı: büyük sıra no, adımlar, tahmin, bilgi. Durumu arka planda SiraBulut'tan çeker.
@@ -73,7 +74,23 @@ public final class SiramActivity extends Activity {
     @Override
     protected void onPause() {
         canli = false;
+        zamanlayici.removeCallbacks(yenileIs);
         super.onPause();
+    }
+
+    private static final long YENILEME_MS = 30_000L;
+    private final Handler zamanlayici = new Handler(Looper.getMainLooper());
+    private final Runnable yenileIs = () -> {
+        if (canli) {
+            yenile();
+        }
+    };
+
+    private void sonrakiYenileme() {
+        zamanlayici.removeCallbacks(yenileIs);
+        if (canli) {
+            zamanlayici.postDelayed(yenileIs, YENILEME_MS);
+        }
     }
 
     // ----------------------------------------------------------------- token
@@ -174,11 +191,12 @@ public final class SiramActivity extends Activity {
 
         govde.addView(adimlar(d));
 
-        if (d.durum.equals("bitti") && d.randiman() != null) {
-            String s = "Yağın hazır: " + kg(d.yagKg) + " kg · randıman %" + String.format(Locale.US, "%.1f", d.randiman());
-            TextView y = metin(s, 16, GREEN, true);
-            y.setPadding(dp(2), dp(14), dp(2), 0);
-            govde.addView(y);
+        if (d.durum.equals("bitti")) {
+            govde.addView(yagKutu(d));
+        }
+        // Sıra sürerken ya da yağ henüz yazılmamışken ekran açıkken kendiliğinden yenilenir.
+        if (d.aktif() || d.yagBekleniyor()) {
+            sonrakiYenileme();
         }
 
         if (d.aktif()) {
@@ -287,6 +305,39 @@ public final class SiramActivity extends Activity {
         Intent i = new Intent(this, SiraTakipServisi.class);
         i.setAction(SiraTakipServisi.EYLEM_DURDUR);
         startService(i);
+    }
+
+    /** Sıkım bitti: çıkan yağ (operatörün yazdığı) ve randıman; yazılmadıysa "tartılıyor". */
+    private View yagKutu(SiraDurumu d) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(14), dp(16), dp(14));
+        box.setBackground(round(GREEN_SOFT, 16, GREEN));
+        box.addView(metin("ÇIKAN YAĞ", 12, GREEN, true));
+        String yag = d.yagMetni();
+        if (yag.isEmpty()) {
+            box.addView(metin("Yağın tartılıyor…", 20, TEXT, true));
+            TextView not = metin("Operatör kiloyu yazınca burada görünür; bu ekran kendini yeniler.", 13, MUTED, false);
+            not.setPadding(0, dp(4), 0, 0);
+            box.addView(not);
+        } else {
+            box.addView(metin(yag, 30, GREEN, true));
+            String rand = d.randimanMetni();
+            if (!rand.isEmpty()) {
+                TextView rm = metin("Randıman: " + rand, 15, TEXT, true);
+                rm.setPadding(0, dp(4), 0, 0);
+                box.addView(rm);
+            }
+            if (!d.tartimMetni().isEmpty()) {
+                TextView z = metin(d.tartimMetni() + " zeytinden", 13, MUTED, false);
+                z.setPadding(0, dp(2), 0, 0);
+                box.addView(z);
+            }
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(12);
+        box.setLayoutParams(lp);
+        return box;
     }
 
     private View tartimKutu(SiraDurumu d) {
@@ -462,13 +513,6 @@ public final class SiramActivity extends Activity {
             g.setStroke(dp(1), cizgi);
         }
         return g;
-    }
-
-    private String kg(Double v) {
-        if (v == null) {
-            return "0";
-        }
-        return String.valueOf(Math.round(v));
     }
 
     private int dp(int v) {
