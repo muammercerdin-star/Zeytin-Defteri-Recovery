@@ -6,7 +6,7 @@ import { yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, parolaKaydet, qrAnahtariniAl, randiman, saat } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -52,6 +52,9 @@ async function yukle() {
     anahtarCiz();
   }
   await ciz();
+  // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
+  durum.maskeDenenen = durum.maskeDenenen || new Set();
+  maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
 }
 
 async function adOf(s) {

@@ -890,5 +890,40 @@ const m = [];
   esit(sonra && sonra.ad_maske, null, "şifreli maske 24 saat sonra silinir");
 }
 
+// İP9-D: eski (maskesiz) aktif satırın liste maskesini panel sonradan yazar.
+{
+  const g = await girisYap("havuz1", "havuz-sifresi-1");
+  const HM = { Cookie: g.cerez, Origin: SITE };
+  const MASKE = "1." + "K".repeat(56);
+  const eski = await istek("POST", "/api/yaghane/sira", { op_id: op(), ad_sifreli: SIFRELI, kasa: 4, kg: 120 }, HM);
+  esit(eski.status, 201, "maskesiz eski müşteri");
+  const panel = await istek("GET", "/api/yaghane/gun", undefined, HM);
+  const satir = panel.body.sira.find((x) => x.token === eski.body.token);
+  esit(satir && satir.maske_var, false, "panel maskenin eksik olduğunu görür");
+  check(!("ad_maske" in satir), "panele maskenin kendisi gitmez");
+  const acik = await istek("PUT", "/api/yaghane/sira/" + eski.body.id + "/maske", { ad_maske: "Al* Özd**" }, HM);
+  esit(acik.status, 400, "açık maske yazılamaz");
+  const yaz = await istek("PUT", "/api/yaghane/sira/" + eski.body.id + "/maske", { ad_maske: MASKE }, HM);
+  esit(yaz.status, 200, "şifreli maske yazılır");
+  esit(yaz.body.yazildi, true, "yazıldı");
+  const tekrar = await istek("PUT", "/api/yaghane/sira/" + eski.body.id + "/maske", { ad_maske: "1." + "Z".repeat(56) }, HM);
+  esit(tekrar.body.yazildi, false, "var olan maskenin üstüne yazılmaz");
+  const kayit = await db.prepare("SELECT ad_maske FROM sira WHERE id = ?").bind(eski.body.id).first();
+  esit(kayit.ad_maske, MASKE, "ilk maske duruyor");
+  const l = await istek("GET", "/api/sira/" + eski.body.token + "/liste");
+  esit(l.body.liste.find((x) => x.sen).maske, MASKE, "çiftçi listesinde artık maske var");
+  const g2 = await girisYap("havuz2", "havuz-sifresi-2");
+  const bas = await istek("POST", "/api/yaghane/sira", { op_id: op(), ad_sifreli: SIFRELI, kasa: 2, kg: 80 }, HM);
+  const yabanci = await istek("PUT", "/api/yaghane/sira/" + bas.body.id + "/maske", { ad_maske: MASKE }, { Cookie: g2.cerez, Origin: SITE });
+  esit(yabanci.body.yazildi, false, "başka fabrika bu fabrikanın satırına yazamaz");
+  const oturumsuz = await istek("PUT", "/api/yaghane/sira/" + bas.body.id + "/maske", { ad_maske: MASKE }, { Origin: SITE });
+  esit(oturumsuz.status, 401, "oturumsuz yazılamaz");
+  const kotuKaynak = await istek("PUT", "/api/yaghane/sira/" + bas.body.id + "/maske", { ad_maske: MASKE }, { Cookie: g.cerez, Origin: "https://kotu.example" });
+  esit(kotuKaynak.status, 403, "başka siteden istek reddedilir");
+  await istek("POST", "/api/yaghane/sira/" + bas.body.id + "/iptal", { op_id: op(), beklenen: "sirada" }, HM);
+  const iptalde = await istek("PUT", "/api/yaghane/sira/" + bas.body.id + "/maske", { ad_maske: MASKE }, HM);
+  esit(iptalde.body.yazildi, false, "aktif olmayan satıra yazılmaz");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası sunucusu");
 process.exit(bad ? 1 : 0);

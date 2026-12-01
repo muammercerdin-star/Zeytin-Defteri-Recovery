@@ -5,7 +5,7 @@ import { fisYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, parolaKaydet, qrAnahtariniAl, saat } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -63,6 +63,9 @@ async function yukle() {
       anahtarUyarisi();
     }
     yedekTamamla();
+    // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
+    durum.maskeDenenen = durum.maskeDenenen || new Set();
+    maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
   } else {
     durum.cevrimici = false;
     if (!durum.veri) {

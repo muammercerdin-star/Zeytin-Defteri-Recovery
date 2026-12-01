@@ -477,5 +477,49 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   }
 }
 
+// ----------------------------------------------------------------- eski müşterilerin maskesini tamamlama
+{
+  const O = await import(join(js, "ortak.js"));
+  const sir = A.yeniSir();
+  const ham = await A.listeAnahtariHam(sir, "ornekyaghane");
+  const adlar = { 1: "Ali Özdemir", 2: "Mehmet Yılmaz", 3: "Ayşe Kaya", 4: "Bitti Adam", 5: "Var Olan", 6: "Ağ Hatası" };
+  const adOf = async (s) => adlar[s.id] || "";
+  const satirlar = [
+    { id: 1, durum: "sirada", maske_var: false, ad_sifreli: "1.x" },
+    { id: 2, durum: "isleniyor", maske_var: false, ad_sifreli: "1.x" },
+    { id: 3, durum: "sirada", maske_var: false, ad_sifreli: null },
+    { id: 4, durum: "bitti", maske_var: false, ad_sifreli: "1.x" },
+    { id: 5, durum: "sirada", maske_var: true, ad_sifreli: "1.x" },
+    { id: 7, durum: "sirada", ad_sifreli: "1.x" },
+  ];
+  const giden = [];
+  const sahteApi = async (yol, yontem, govde) => {
+    giden.push({ yol, yontem, govde });
+    return { status: 200, body: { yazildi: true } };
+  };
+  const denenen = new Set();
+  const n1 = await O.maskeleriTamamla(satirlar, adOf, ham, denenen, sahteApi);
+  esit(n1, 2, "yalnız aktif, maskesiz ve adlı satırlar tamamlanır");
+  esit(giden.map((g) => g.yol), ["/api/yaghane/sira/1/maske", "/api/yaghane/sira/2/maske"], "doğru satırlara PUT");
+  check(giden.every((g) => g.yontem === "PUT"), "yöntem PUT");
+  esit(await A.maskeCoz(ham, giden[0].govde.ad_maske), "Al* Özd**", "giden maske şifreli ve doğru");
+  check(!JSON.stringify(giden).includes("Özdemir") && !JSON.stringify(giden).includes("Al*"), "sunucuya açık ad/maske gitmez");
+  const n2 = await O.maskeleriTamamla(satirlar, adOf, ham, denenen, sahteApi);
+  esit(n2, 0, "aynı oturumda ikinci kez gönderilmez");
+  esit(await O.maskeleriTamamla(satirlar, adOf, null, new Set(), sahteApi), 0, "liste anahtarı yoksa hiçbir şey gönderilmez");
+  let say = 0;
+  const kopukApi = async () => {
+    say++;
+    throw new Error("ağ yok");
+  };
+  const d2 = new Set();
+  await O.maskeleriTamamla([{ id: 6, durum: "sirada", maske_var: false, ad_sifreli: "1.x" }], adOf, ham, d2, kopukApi);
+  check(!d2.has(6), "ağ hatasında satır yeniden denenmek üzere bırakılır");
+  check(say === 1, "ağ hatası bir kez denendi");
+  const ofisSrc = readFileSync(join(js, "ofis.js"), "utf8");
+  const havSrc = readFileSync(join(js, "havuzcu.js"), "utf8");
+  check(/maskeleriTamamla\(r\.body\.sira/.test(ofisSrc) && /maskeleriTamamla\(r\.body\.sira/.test(havSrc), "ofis ve havuzcu listeyi yükleyince maskeleri tamamlar");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
 process.exit(bad ? 1 : 0);

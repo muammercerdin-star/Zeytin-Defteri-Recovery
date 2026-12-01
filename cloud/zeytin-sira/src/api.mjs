@@ -214,11 +214,20 @@ function ofisGerekli(o) {
 
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
 async function gorunenSatirlar(db, o, gun) {
-  const sql =
-    "SELECT id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg FROM sira " +
-    "WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + ")";
-  const r = await db.prepare(sql).bind(o.yaghane_id, gun).all();
-  return r.results || [];
+  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg";
+  const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + ")";
+  // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
+  // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
+  try {
+    const r = await db.prepare("SELECT " + alanlar + ", (ad_maske IS NOT NULL) AS maske_var" + kosul).bind(o.yaghane_id, gun).all();
+    return (r.results || []).map((s) => ({ ...s, maske_var: Boolean(s.maske_var) }));
+  } catch (e) {
+    if (!/no such column|has no column/i.test(String(e && e.message))) {
+      throw e;
+    }
+    const r = await db.prepare("SELECT " + alanlar + kosul).bind(o.yaghane_id, gun).all();
+    return r.results || [];
+  }
 }
 
 function sirala(satirlar) {
@@ -465,6 +474,23 @@ async function satirEkle(db, d, adMaske) {
     }
   }
   return db.prepare("INSERT INTO sira (" + temel + ") VALUES (" + yerler + ")").bind(...d).run();
+}
+
+/**
+ * Liste maskesini sonradan yazar (maske özelliğinden önce eklenmiş aktif müşteriler için). Panel adı kendi
+ * cihazında çözer, maskeleyip liste anahtarıyla şifreler; sunucu yalnız şifreli biçimi kabul eder. Yalnız bu
+ * fabrikanın AKTİF ve maskesi BOŞ satırına yazılır (var olan maskenin üstüne yazılmaz; tekrar gönderim zararsız).
+ */
+async function maskeYaz(request, env, simdi, id) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  if (typeof veri.ad_maske !== "string" || !MASKE_DESENI.test(veri.ad_maske)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Liste maskesi şifreli gelmeli.");
+  }
+  const r = await env.DB.prepare(
+    "UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ? AND durum IN " + AKTIF + " AND ad_maske IS NULL"
+  ).bind(veri.ad_maske, id, o.yaghane_id).run();
+  return json({ yazildi: Number(r.meta && r.meta.changes) > 0 });
 }
 
 /** Tahmin isabeti: gün bazında işlem sayısı, mutlak ve işaretli (gerçek - söylenen) dakika toplamı. */
@@ -1216,6 +1242,10 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/anahtar" && yontem === "PUT") {
       return await anahtarIzi(request, env, simdi);
+    }
+    const maske = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/maske$/.exec(yol);
+    if (maske && yontem === "PUT") {
+      return await maskeYaz(request, env, simdi, Number(maske[1]));
     }
     const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi)$/.exec(yol);
     if (islem && yontem === "POST") {

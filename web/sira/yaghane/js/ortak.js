@@ -1,6 +1,7 @@
 // Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
 // Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
-import { adAnahtari, b64u, iz, listeAnahtariHam, parolaOku, parolaYaz } from "./anahtar.js";
+import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz } from "./anahtar.js";
+import { adMaskele } from "./maske.js";
 
 export function depo() {
   try {
@@ -44,6 +45,44 @@ export async function api(yol, yontem = "GET", govde) {
     body = null;
   }
   return { status: res.status, body };
+}
+
+/**
+ * Maske özelliğinden önce eklenmiş (maske_var === false) AKTİF müşterilerin liste maskesini tamamlar: ad bu
+ * cihazda çözülür, maskelenir, liste anahtarıyla şifrelenip sunucuya yazılır. Her satır oturumda bir kez denenir;
+ * ağ hatasında sonraki çizimde yeniden denenir. Dönen: yazılan satır sayısı.
+ * api ve adOf dışarıdan verilir (testlerde sahte).
+ */
+export async function maskeleriTamamla(satirlar, adOf, listeHam, denenen, apiCagri = api) {
+  if (!listeHam || !Array.isArray(satirlar) || !denenen) {
+    return 0;
+  }
+  let yazilan = 0;
+  for (const s of satirlar) {
+    if (s.maske_var !== false || !s.ad_sifreli || typeof s.id !== "number" || denenen.has(s.id)) {
+      continue;
+    }
+    if (s.durum !== "sirada" && s.durum !== "isleniyor") {
+      continue;
+    }
+    denenen.add(s.id);
+    const maske = adMaskele(await adOf(s));
+    if (!maske) {
+      continue;
+    }
+    const sifreli = await maskeSifrele(listeHam, maske);
+    try {
+      const r = await apiCagri("/api/yaghane/sira/" + s.id + "/maske", "PUT", { ad_maske: sifreli });
+      if (r && r.status === 200) {
+        yazilan++;
+      } else if (!r || r.status >= 500) {
+        denenen.delete(s.id);
+      }
+    } catch {
+      denenen.delete(s.id);
+    }
+  }
+  return yazilan;
 }
 
 export function el(etiket, sinif, metin) {
