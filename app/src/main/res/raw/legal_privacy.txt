@@ -83,7 +83,7 @@ Yağhane sırası, yağhanelerin zeytin sıkım sırasını tuttuğu ve üretici
 - Üreticinin isteğe bağlı görünen adı, yağhanenin bilgisayarında ve havuzcunun telefonunda yağhaneye özel bir anahtarla şifrelenir; sunucuda (Cloudflare) yalnızca şifreli hâli durur, Zeytin Defteri ve Cloudflare okuyamaz.
 - Telefon numarası sunucuya gönderilmez; yalnızca havuzcunun telefonunda o gün durur ve sıra linki havuzcunun kendi WhatsApp'ından ya da SMS'inden gönderilir.
 - Üretici, sıra linkini uygulamada açarsa o günkü sıra listesini de görür; listede diğer üreticiler yalnızca maskeli adla (ör. "Al* Özd**") görünür, kodları, kasa ve kiloları gösterilmez. Maskeli ad da yağhanenin cihazında şifrelenir; Zeytin Defteri ve Cloudflare okuyamaz.
-- Sunucuda adsız olarak kod, sıra numarası, kasa, kilo, saatler, durum ve yağ miktarı tutulur. Sıra sayfası çerez, reklam ya da analitik kullanmaz; IP adresi saklanmaz.
+- Sunucuda adsız olarak kod, sıra numarası, kap ve adedi, kilo, saatler, durum ve sıkım sonucu (yağ miktarı, asit, hak yağı, sıkım ücreti, teslim saati) tutulur. Sıra sayfası çerez, reklam ya da analitik kullanmaz; IP adresi saklanmaz.
 - Üretici sıra linkinde yalnızca kendi sırasını görür; başkasının adı, kodu ya da kilosu gösterilmez.
 Ayrıntılar ve silme süreleri KVKK Aydınlatma Metni'nin 10. bölümünde ve yukarıdaki "Saklama ve silme" bölümündedir.
 

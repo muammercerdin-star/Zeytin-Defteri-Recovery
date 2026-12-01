@@ -18,7 +18,7 @@ final class LegalDocuments {
     static final String CONTACT_EMAIL = "muammercerdin@gmail.com";
     /** Veri sorumlusunun doğrulanmış ad soyadı. Doğrulanmadan doldurulmamalı. */
     static final String CONTROLLER_NAME = "Muammer Çerdin";
-    static final String VERSION = "2.7";
+    static final String VERSION = "2.8";
     static final String DATE = "1 Aralık 2026";
     /**
      * Yayıncı onayı: 13.10.2026 tarihinde yayıncı (Muammer Çerdin) metinleri sürüm 1.0 olarak
