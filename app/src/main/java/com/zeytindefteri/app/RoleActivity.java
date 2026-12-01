@@ -139,17 +139,11 @@ public final class RoleActivity extends Activity {
 
     private void done() {
         setRole(this, picked);
-        if (firstRun && !UserRole.needsFirstGarden(picked)) {
-            // Tezgâhçı: bahçe eklemeden doğrudan Tezgâh. İlk kurulum tamamlandı sayılır.
+        if (firstRun) {
+            // İlk açılış: kimse bahçe formuna zorlanmaz. Üretici doğrudan ana ekrana gelir; bahçesini istediği an
+            // "Bahçeni ekle" kartından ya da Bahçeler'den ekler. İlk kurulum tamamlandı sayılır.
             getSharedPreferences("ZeytinDefteriPrefs", MODE_PRIVATE).edit()
                     .putBoolean("welcome_completed", true).putBoolean("onboarding_completed", true).apply();
-        }
-        if (firstRun && UserRole.needsFirstGarden(picked)) {
-            setLastView(this, UserRole.VIEW_GARDEN);
-            startActivity(new Intent(this, AddGardenActivity.class).putExtra("first_garden", true)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
-            finish();
-            return;
         }
         if (fromFeed && !UserRole.TRADER.equals(picked)) {
             setLastView(this, UserRole.VIEW_GARDEN);
@@ -165,26 +159,9 @@ public final class RoleActivity extends Activity {
             next = new Intent(this, MainActivity.class).putExtra(TezgahHomeActivity.EXTRA_STAY_FEED, true);
         }
         next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        if (UserRole.needsFirstGarden(picked) && gardenCount() == 0) {
-            // Tezgâhçıyken bahçe eklemeden üretici moduna geçen: üretici ekranının üstünde önce bahçe ekleme açılır.
-            android.widget.Toast.makeText(this, "Üretici ekranları için önce bahçeni ekle.", android.widget.Toast.LENGTH_LONG).show();
-            startActivities(new Intent[]{next, new Intent(this, AddGardenActivity.class).putExtra("first_garden", false)});
-        } else {
-            startActivity(next);
-        }
+        // Bahçesi olmayan üretici de formla karşılanmaz: ana ekrandaki "Bahçeni ekle" kartı yol gösterir.
+        startActivity(next);
         finish();
-    }
-
-    private int gardenCount() {
-        DatabaseHelper h = new DatabaseHelper(this);
-        try {
-            String u = h.getActiveOwnerUid();
-            return h.getGardenCountForOwner(u == null ? "" : u);
-        } catch (RuntimeException e) {
-            return 1; // emin değilsek zorlamayalım
-        } finally {
-            h.close();
-        }
     }
 
     private TextView text(String v, int sp, int color, boolean bold) {

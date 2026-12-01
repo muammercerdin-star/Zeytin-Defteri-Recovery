@@ -2618,34 +2618,10 @@ public class LoginActivity extends Activity {
             finish();
             return;
         }
-        if (!UserRole.needsFirstGarden(role)) {
-            openMainForUser(true);
-            return;
-        }
-
-        Intent intent =
-                new Intent(
-                        LoginActivity.this,
-                        AddGardenActivity.class
-                );
-
-        intent.putExtra(
-                "first_garden",
-                true
-        );
-
-        intent.addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP
-        );
-
-        startActivity(intent);
-
-        overridePendingTransition(
-                android.R.anim.fade_in,
-                android.R.anim.fade_out
-        );
-
-        finish();
+        // İlk açılışta bahçe formuna zorlanmaz: uygulama doğrudan açılır, bahçe sonra ana ekrandan eklenir.
+        getSharedPreferences("ZeytinDefteriPrefs", MODE_PRIVATE).edit()
+                .putBoolean("welcome_completed", true).putBoolean("onboarding_completed", true).apply();
+        openMainForUser(!UserRole.needsFirstGarden(role));
     }
 
 
