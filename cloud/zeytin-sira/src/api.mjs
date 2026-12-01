@@ -251,6 +251,7 @@ async function gunListesi(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   const gun = yaghaneGunu(simdi, o.gun_baslangic);
   const satirlar = await gorunenSatirlar(env.DB, o, gun);
+  const duraklama = await duraklamaOku(env.DB, o.yaghane_id);
   const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi);
   let islenenKg = 0;
   let yagKg = 0;
@@ -261,7 +262,7 @@ async function gunListesi(request, env, simdi) {
     }
   }
   const sira = sirala(satirlar).map((s) => {
-    const tah = t.byId[s.id];
+    const tah = duraklama ? null : t.byId[s.id];
     let tahmini = null;
     if (tah && s.durum === "sirada") {
       tahmini = gosterilenGun(tah.baslangic, simdi);
@@ -279,13 +280,13 @@ async function gunListesi(request, env, simdi) {
     saat: saatDakika(simdi),
     ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
     yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
-    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi },
+    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama },
     ozet: {
       bekleyen: t.bekleyen,
       bekleyen_kg: t.bekleyenKg,
       islenen_kg: islenenKg,
       yag_kg: yagKg,
-      biter: t.bekleyen > 0 || satirlar.some((s) => s.durum === "isleniyor") ? gosterilenGun(t.kuyrukSonu, simdi) : null,
+      biter: !duraklama && (t.bekleyen > 0 || satirlar.some((s) => s.durum === "isleniyor")) ? gosterilenGun(t.kuyrukSonu, simdi) : null,
     },
     istek_bugun: Number(sayac?.n || 0),
     isabet,
@@ -379,7 +380,9 @@ async function yeniMusteri(request, env, simdi) {
     const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
       .bind(o.yaghane_id)
       .all();
-    const tahminBaslama = Math.round(tahminEt(kuyruk.results || [], o.kapasite_kg_saat, simdi).kuyrukSonu);
+    // Sıra duraklatılmışken söylenen saat yoktur: isabet ölçümüne yanlış veri girmesin.
+    const durakli = await duraklamaOku(env.DB, o.yaghane_id);
+    const tahminBaslama = durakli ? null : Math.round(tahminEt(kuyruk.results || [], o.kapasite_kg_saat, simdi).kuyrukSonu);
     let kod = null;
     let token = null;
     let kodDegisti = false;
@@ -686,6 +689,60 @@ async function kayitDuzelt(env, o, veri, id) {
   return { durum: 200, sonuc: { id, kasa, kg } };
 }
 
+// ===================================================================== DURAKLATMA (arıza / mola)
+
+/** Sıra duraklatıldıysa o an (ms), değilse null. Göç (goc-durakla.sql) uygulanmadıysa null: sistem çalışır. */
+export async function duraklamaOku(db, yaghaneId) {
+  try {
+    const r = await db.prepare("SELECT duraklama FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+    return r && r.duraklama ? Number(r.duraklama) : null;
+  } catch (e) {
+    if (/no such column|has no column/i.test(String(e && e.message))) {
+      return null;
+    }
+    throw e;
+  }
+}
+
+/**
+ * Duraklat / devam et (ofis ve havuzcu). Duraklarken tahminler gösterilmez, çiftçiye "kısa ara" denir.
+ * Devamda işlenen satırların başlama anı ara süresi kadar ileri alınır: kalan kilo ve takılı uyarısı doğru kalır.
+ */
+async function duraklat(request, env, simdi, ctx) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  if (veri.durakla !== true && veri.durakla !== false) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "durakla true ya da false olmalı.");
+  }
+  let simdiki;
+  try {
+    simdiki = await env.DB.prepare("SELECT duraklama FROM yaghane WHERE id = ?").bind(o.yaghane_id).first();
+  } catch (e) {
+    if (/no such column|has no column/i.test(String(e && e.message))) {
+      throw new Hata(503, "GOC_GEREKLI", "Duraklatma için veritabanı güncellemesi (goc-durakla.sql) henüz uygulanmadı.");
+    }
+    throw e;
+  }
+  const once = simdiki && simdiki.duraklama ? Number(simdiki.duraklama) : null;
+  if (veri.durakla) {
+    if (!once) {
+      await env.DB.prepare("UPDATE yaghane SET duraklama = ? WHERE id = ? AND duraklama IS NULL").bind(simdi, o.yaghane_id).run();
+    }
+    return json({ duraklama: once || simdi });
+  }
+  if (once) {
+    const fark = Math.max(0, simdi - once);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE sira SET baslama = baslama + ? WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL")
+        .bind(fark, o.yaghane_id),
+      env.DB.prepare("UPDATE yaghane SET duraklama = NULL WHERE id = ?").bind(o.yaghane_id),
+    ]);
+    // Sıra yeniden akınca eşiğe inen çiftçilere haber gider.
+    bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
+  }
+  return json({ duraklama: null });
+}
+
 /** Yanlış dokunuşu geri alma süresi: son işlemden bu kadar sonra geri alınamaz. */
 export const GERI_AL_MS = 30 * 60 * 1000;
 
@@ -926,10 +983,13 @@ async function ciftciDurumu(env, token, simdi) {
     yag_kg: s.durum === "bitti" ? s.yag_kg : null,
     guncel: saatDakika(simdi),
   };
-  if (tah && s.durum === "sirada") {
+  // Duraklama (arıza/mola): saat verilmez, "kısa ara" denir. Ne zaman başladığı söylenir (kişisel veri değil).
+  const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
+  body.duraklama = duraklama ? saatDakika(duraklama) : null;
+  if (tah && s.durum === "sirada" && !duraklama) {
     body.tahmini = gosterilenGun(tah.baslangic, simdi);
   }
-  if (tah && s.durum === "isleniyor") {
+  if (tah && s.durum === "isleniyor" && !duraklama) {
     body.biter = gosterilenGun(tah.bitis, simdi);
   }
   // Çiftçi sayfası bildirim düğmesini bununla kurar: açık VAPID anahtarı sır değildir. Kapalıysa düğme gösterilmez.
@@ -961,9 +1021,10 @@ async function ciftciListesi(env, token, simdi) {
     r = await env.DB.prepare(temel + kosul).bind(s.yaghane_id).all();
   }
   const satirlar = r.results || [];
+  const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
   const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi);
   const liste = sirala(satirlar).map((x) => {
-    const tah = t.byId[x.id];
+    const tah = duraklama ? null : t.byId[x.id];
     let saat = null;
     if (tah && x.durum === "sirada") {
       saat = gosterilenGun(tah.baslangic, simdi);
@@ -979,7 +1040,7 @@ async function ciftciListesi(env, token, simdi) {
       sen: x.id === s.id,
     };
   });
-  return json({ fabrika: s.fabrika, guncel: saatDakika(simdi), liste });
+  return json({ fabrika: s.fabrika, guncel: saatDakika(simdi), duraklama: duraklama ? saatDakika(duraklama) : null, liste });
 }
 
 async function ciftciBul(request, env, simdi) {
@@ -1392,6 +1453,9 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/ayar" && yontem === "PUT") {
       return await ayarDegistir(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/durakla" && yontem === "POST") {
+      return await duraklat(request, env, simdi, ctx);
     }
     if (yol === "/api/yaghane/anahtar" && yontem === "PUT") {
       return await anahtarIzi(request, env, simdi);

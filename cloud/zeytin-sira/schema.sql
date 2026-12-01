@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS yaghane (
   gun_baslangic TEXT NOT NULL DEFAULT '05:00',
   -- Fabrika anahtarının parmak izi (anahtarın kendisi değil): cihaz doğru anahtarı taşıyor mu diye bakılır.
   anahtar_izi TEXT,
-  olusturma INTEGER NOT NULL
+  olusturma INTEGER NOT NULL,
+  -- Sıra duraklatıldıysa o an (ms; arıza/mola). NULL = çalışıyor. Var olan veritabanına goc-durakla.sql ekler.
+  duraklama INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS kullanici (

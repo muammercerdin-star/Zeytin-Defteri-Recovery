@@ -40,6 +40,9 @@ async function yukle() {
     parcalar.push(s.sira_no + " · " + (await kisaAd(v, s)));
   }
   $("isleniyor").textContent = parcalar.length ? "Şimdi işleniyor: " + parcalar.join(", ") : "Şu an işlenen yok";
+  if (v.ayar.duraklama) {
+    $("isleniyor").textContent = "Kısa ara · makineler durdu, saatler ara bitince güncellenir";
+  }
   const liste = $("liste");
   liste.textContent = "";
   const sirada = v.sira.filter((s) => s.durum === "sirada").slice(0, GOSTERILEN);

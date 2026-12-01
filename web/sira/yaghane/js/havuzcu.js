@@ -5,7 +5,7 @@ import { fisYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -480,7 +480,11 @@ async function ciz() {
   $("fabrika").textContent = v.yaghane.ad;
   $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
   $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
-  $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : "–";
+  $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "ara" : "–");
+  if (durum.sonDuraklama !== v.ayar.duraklama || !$("durakla-yer").childNodes.length && !v.ayar.duraklama) {
+    durum.sonDuraklama = v.ayar.duraklama;
+    duraklamaCiz($("durakla-bant"), $("durakla-yer"), v.ayar.duraklama, yukle, mesajGoster);
+  }
   const liste = yerelGorunum(v.sira, kuyruk.liste(), Date.now());
   const adlar = await Promise.all(liste.map(adOf));
   const isleniyor = $("isleniyor");

@@ -268,7 +268,7 @@ const m = [];
   esit(r.status, 200, "çiftçi durumu");
   esit(
     Object.keys(r.body).sort(),
-    ["biter", "bildirim", "anlik", "durum", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg"].sort(),
+    ["biter", "bildirim", "anlik", "duraklama", "durum", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg"].sort(),
     "çiftçi cevabındaki alanlar"
   );
   esit(r.body.onunde, 3, "önünde 3 kişi");
@@ -390,6 +390,37 @@ const m = [];
   esit((await duzelt(m[0].id, { kasa: 9, kg: 620 })).status, 200, "biten satırın tartımı düzeltilir");
   esit((await duzelt(m[2].id, { kasa: 16, kg: 1150 })).status, 409, "iptal edilen düzeltilmez");
   esit((await duzelt(m[1].id, { kasa: 7, kg: 480 }, O2)).status, 404, "başka fabrika düzeltemez");
+
+  // duraklatma (arıza/mola): saat gösterilmez; devamda işlenenin başlaması ara kadar kayar
+  const durakla = (deger, b = H) => istek("POST", "/api/yaghane/durakla", { durakla: deger }, b);
+  esit((await durakla("evet")).status, 400, "durakla true/false olmalı");
+  const dk1 = await durakla(true);
+  esit([dk1.status, dk1.body.duraklama], [200, simdi], "havuzcu duraklatır");
+  esit((await durakla(true)).body.duraklama, simdi, "ikinci duraklatma anı değiştirmez");
+  const dc = await istek("GET", "/api/sira/" + m[1].token);
+  esit([dc.body.tahmini, dc.body.duraklama], [null, "11:10"], "çiftçi: saat yok, kısa ara saati var");
+  const dl = await istek("GET", "/api/sira/" + m[1].token + "/liste");
+  check(dl.body.duraklama === "11:10" && dl.body.liste.every((x) => x.saat === null), "liste: duraklamada saat yok");
+  const dg = await istek("GET", "/api/yaghane/gun", undefined, O);
+  check(dg.body.ayar.duraklama === simdi && dg.body.ozet.biter === null && dg.body.sira.every((x) => x.tahmini === null), "panel: duraklama ve saatsiz liste");
+  esit((await istek("POST", "/api/yaghane/sira/" + m[1].id + "/baslat", { op_id: op() }, O)).status, 200, "duraklamada da başlatılabilir");
+  const baslamaOnce = (await db.prepare("SELECT baslama FROM sira WHERE id = ?").bind(m[1].id).first()).baslama;
+  simdi = T + 30 * DAKIKA;
+  const dv = await durakla(false, O);
+  esit([dv.status, dv.body.duraklama], [200, null], "ofis devam ettirir");
+  const baslamaSonra = (await db.prepare("SELECT baslama FROM sira WHERE id = ?").bind(m[1].id).first()).baslama;
+  esit(baslamaSonra - baslamaOnce, 20 * DAKIKA, "devamda işlenenin başlaması ara süresi kadar kayar");
+  check((await istek("GET", "/api/sira/" + m[3].token)).body.tahmini !== null, "devamdan sonra saat yine görünür");
+  esit((await durakla(false)).body.duraklama, null, "duraklı değilken devam zararsız");
+  esit((await istek("POST", "/api/yaghane/sira/" + m[1].id + "/geri", { op_id: op(), beklenen: "isleniyor" }, O)).status, 200, "deneme başlatması geri alınır");
+  // Göç uygulanmadıysa: sistem çalışır, yalnız duraklatma 503 der.
+  db.exec("ALTER TABLE yaghane DROP COLUMN duraklama");
+  esit((await istek("GET", "/api/sira/" + m[3].token)).status, 200, "göç yokken çiftçi sayfası çalışır");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).status, 200, "göç yokken panel çalışır");
+  const gocYok = await durakla(true);
+  check(gocYok.status === 503 && /goc-durakla/.test(gocYok.body.mesaj), "göç yokken duraklatma 503 ve ne yapılacağını söyler");
+  db.exec(readFileSync(join(dir, "goc-durakla.sql"), "utf8"));
+  simdi = T + 10 * DAKIKA;
   simdi = T;
 }
 

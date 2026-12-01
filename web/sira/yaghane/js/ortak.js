@@ -239,6 +239,47 @@ export function aramaEslesir(s, ad, aranan) {
   return String(ad || "").toLocaleLowerCase("tr-TR").includes(q);
 }
 
+/** Duraklama bandının metni ("11:10" gibi saatle; Türkçe ek sorunu olmasın diye "başlangıç" denir). */
+export function duraklamaMetni(saatYazi) {
+  return "⏸ Sıra duraklatıldı · başlangıç " + saatYazi + ". Çiftçiler “kısa ara” görüyor; tahmini saatler gizli.";
+}
+
+/**
+ * Duraklat / devam et bandı ve düğmesi (ofis ve havuzcu aynı). bant: uyarı kutusu, dugmeYeri: düğmenin konacağı
+ * kap, duraklama: ms ya da null, yenile: işlemden sonra listeyi yeniden yükleyen fonksiyon, mesaj: mesaj gösterici.
+ * Duraklatmak iki dokunuş ister; devam etmek tek dokunuş.
+ */
+export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
+  dugmeYeri.textContent = "";
+  const gonder = async (deger) => {
+    const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
+    if (!r || r.status !== 200) {
+      mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
+      return;
+    }
+    await yenile();
+  };
+  if (duraklama) {
+    bant.textContent = "";
+    const saatYazi = new Date(Number(duraklama)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+    bant.append(el("span", null, duraklamaMetni(saatYazi)));
+    bant.append(dugme("Devam et", "ana kucuk", () => gonder(false)));
+    bant.classList.remove("gizli");
+    return;
+  }
+  bant.classList.add("gizli");
+  const b = dugme("Duraklat (arıza/mola)", "", () => {
+    if (b.dataset.emin === "1") {
+      gonder(true);
+      return;
+    }
+    b.dataset.emin = "1";
+    b.textContent = "Evet, duraklat";
+  });
+  b.title = "Makine durduysa: çiftçilere kısa ara denir, tahmini saatler gizlenir.";
+  dugmeYeri.append(b);
+}
+
 /** Randıman: 1 litre yağ için kaç kg zeytin gitti (örn. "5,3"). */
 export function randiman(zeytinKg, yagLt) {
   if (!yagLt) {

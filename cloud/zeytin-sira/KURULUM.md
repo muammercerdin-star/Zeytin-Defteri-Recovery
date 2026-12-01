@@ -91,6 +91,13 @@ taşımaz, 24 saatte silinir. iPhone'da bildirim yalnız sayfa Ana Ekrana ekleni
 desteklemeyen telefonda çiftçiye "sayfayı açık tut" denir. Fabrikalar gece de çalıştığı için bildirim 7/24 gider
 (gece kuralı yoktur).
 
+## 4c. Duraklatma göçü (arıza / mola)
+
+Ofis ve havuzcu ekranındaki **Duraklat (arıza/mola)** düğmesi için `yaghane` tablosuna bir sütun eklenir.
+`cloud/zeytin-sira/goc-durakla.sql` içeriğini **D1 → zeytin-sira → Console**'a yapıştır, **Execute**. Mevcut veriye
+dokunmaz; kişisel veri değildir (yalnız duraklatıldığı an). Göç yapılmadan da sistem çalışır; yalnız Duraklat
+düğmesi "veritabanı güncellemesi uygulanmadı" der.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

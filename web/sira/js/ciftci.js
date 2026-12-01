@@ -66,6 +66,13 @@ function ciz(v) {
     $("baslik").textContent = "Bu sıra iptal edildi";
     $("onunde").textContent = "Bilgi için yağhaneye sor.";
   }
+  // Fabrikada arıza/mola: saat verilmez (yanlış saatle yola çıkılmasın).
+  if (v.duraklama && (v.durum === "sirada" || v.durum === "isleniyor")) {
+    $("saat-etiket").textContent = "Fabrikada kısa ara";
+    $("saat").textContent = "Saat, ara bitince güncellenir";
+    const once = $("onunde").textContent;
+    $("onunde").textContent = (once ? once + " " : "") + "Makineler " + v.duraklama + " itibarıyla kısa bir süre durdu.";
+  }
   adimlar(v.durum);
   bildirimKur(token(), v.bildirim, v.durum);
   $("guncel").textContent = "Son güncelleme " + v.guncel + (v.durum === "sirada" || v.durum === "isleniyor" ? " · sayfa kendiliğinden yenilenir" : "");

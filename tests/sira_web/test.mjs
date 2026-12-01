@@ -376,6 +376,22 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(of.includes('islem(yol + "duzelt"') && of.includes("duzenleDugmesi(s)"), "ofiste Düzenle menüde, düzeltme gönderilir");
   }
 
+  // Paket 3: duraklatma
+  {
+    const O = await import(join(js, "ortak.js"));
+    check(O.duraklamaMetni("11:10").includes("11:10") && O.duraklamaMetni("11:10").includes("kısa ara"), "duraklama bandı saati ve kısa arayı söyler");
+    const hv3 = readFileSync(join(js, "havuzcu.js"), "utf8");
+    const cf3 = readFileSync(join(web, "js/ciftci.js"), "utf8");
+    const tv3 = readFileSync(join(js, "tv.js"), "utf8");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const hvHtml = readFileSync(join(web, "yaghane/havuzcu.html"), "utf8");
+    check(of.includes("duraklamaCiz(") && hv3.includes("duraklamaCiz("), "ofis ve havuzcuda Duraklat / Devam et");
+    check(ofHtml.includes('id="durakla-bant"') && hvHtml.includes('id="durakla-bant"') && hvHtml.includes('id="durakla-yer"'), "duraklama bandı iki sayfada");
+    check(cf3.includes("Fabrikada kısa ara") && cf3.includes("v.duraklama"), "çiftçi sayfası kısa arayı söyler, saat vermez");
+    check(tv3.includes("v.ayar.duraklama"), "TV kısa arayı gösterir");
+    check(of.includes("v.ayar.duraklama ? 0 : takiliDakika("), "duraklamada takılı uyarısı verilmez");
+  }
+
   // Paket 2: düzen
   {
     const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");

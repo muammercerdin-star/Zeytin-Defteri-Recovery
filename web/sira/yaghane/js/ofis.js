@@ -6,7 +6,7 @@ import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir } from "./ortak.js";
+import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, litre, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -387,7 +387,12 @@ async function ciz(zorla = false) {
   $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
   $("islenen").textContent = kg(v.ozet.islenen_kg);
   $("cikan-yag").textContent = v.ozet.yag_kg ? litre(v.ozet.yag_kg) : "–";
-  $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : "–";
+  $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "duraklatıldı" : "–");
+  // Duraklat bandı yalnız durum değişince yeniden çizilir (iki dokunuşlu düğme yenilemede sıfırlanmasın).
+  if (durum.sonDuraklama !== v.ayar.duraklama || !$("durakla-yer").childNodes.length && !v.ayar.duraklama) {
+    durum.sonDuraklama = v.ayar.duraklama;
+    duraklamaCiz($("durakla-bant"), $("durakla-yer"), v.ayar.duraklama, yukle, mesajGoster);
+  }
   $("isabet-deger").textContent = isabetMetni(v.isabet);
   $("istek").textContent = "Bugünkü API isteği: " + v.istek_bugun.toLocaleString("tr-TR") + " / " + UCRETSIZ_SINIR.toLocaleString("tr-TR") + " (ücretsiz plan, UTC gün)";
   const ms = d.getItem("zs_giris_ms");
@@ -452,7 +457,8 @@ function aktifTablo(aktifler, adMap, v) {
     if (s.durum === "isleniyor" && s.tahmini) {
       tahmini = s.tahmini + " biter";
     }
-    const takili = takiliDakika(s, kapasite, v.simdi);
+    // Duraklamada takılı uyarısı verilmez: makine zaten durdu, devamda başlama kaydırılır.
+    const takili = v.ayar.duraklama ? 0 : takiliDakika(s, kapasite, v.simdi);
     if (takili) {
       takiliSayi += 1;
       tr.className = "takili";
