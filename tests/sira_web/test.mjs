@@ -281,8 +281,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const of = readFileSync(join(js, "ofis.js"), "utf8");
   check(of.includes('yol + "bitti", {}'), "ofis Bitti tek dokunuş");
   // "Yağ yaz" düğmesi formu açabilmeli: düğmeyle çizim zorlanır, otomatik yenileme yalnız yağ kutusu odaktayken durur.
-  check(of.includes("durum.acik = s.id;\n        ciz(true);"), "ofis Yağ yaz formu zorla çizer");
-  check(of.includes("durum.acik = null;\n        ciz(true);"), "ofis Vazgeç zorla çizer");
+  check(/durum\.acik = s\.id;\s+ciz\(true\);/.test(of), "ofis Yağ yaz formu zorla çizer");
+  check(/durum\.acik = null;\s+ciz\(true\);/.test(of), "ofis Vazgeç zorla çizer");
   // Çıkan yağ litre: panel, havuzcu, kayıtlar ve çiftçi sayfası "lt"/"litre" yazar, yağ için "kg" yazmaz.
   {
     const O = await import(join(js, "ortak.js"));
@@ -355,6 +355,27 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
     check(ofHtml.includes('id="ara"') && of.includes("aramaEslesir(s, adMap.get(s.id), durum.ara)"), "ofiste arama kutusu iki tabloyu süzer");
   }
+  // Paket 3: kayıt düzeltme gövdesi
+  {
+    const M = await import(join(js, "musteri.js"));
+    const A = await import(join(js, "anahtar.js"));
+    const sir = A.yeniSir();
+    const anahtar = await A.adAnahtari(sir, "ornekyaghane");
+    const liste = await A.listeAnahtariHam(sir, "ornekyaghane");
+    const g1 = await M.duzeltGovdesi({ ad: "Ali Veli", kasa: "8", kg: "500,5" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
+    esit(g1.govde, { op_id: "op-12345678", kasa: 8, kg: 500.5 }, "isim aynıysa yalnız tartım gider");
+    const g2 = await M.duzeltGovdesi({ ad: "Ali Yeni", kasa: "8", kg: "500" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
+    check(g2.govde.ad_degisti === true && g2.govde.ad_sifreli && g2.govde.ad_maske, "isim değişince şifreli isim ve maske gider");
+    esit(await A.adCoz(anahtar, "ornekyaghane", g2.govde.ad_sifreli), "Ali Yeni", "yeni isim çözülür");
+    check(!JSON.stringify(g2.govde).includes("Ali Yeni"), "isim düz gitmez");
+    const g3 = await M.duzeltGovdesi({ ad: "", kasa: "8", kg: "500" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
+    check(g3.govde.ad_degisti === true && g3.govde.ad_sifreli === null && g3.govde.ad_maske === null, "isim silinir");
+    const g4 = await M.duzeltGovdesi({ ad: "Ali Yeni", kasa: "8", kg: "500" }, "Ali Veli", null, "ornekyaghane", "op-12345678", liste);
+    check(Boolean(g4.hata), "anahtar yoksa isim değişmez");
+    check(Boolean((await M.duzeltGovdesi({ ad: "", kasa: "x", kg: "500" }, "", anahtar, "ornekyaghane", "op-1", liste)).hata), "kasa denetlenir");
+    check(of.includes('islem(yol + "duzelt"') && of.includes("duzenleDugmesi(s)"), "ofiste Düzenle menüde, düzeltme gönderilir");
+  }
+
   // Paket 2: düzen
   {
     const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");

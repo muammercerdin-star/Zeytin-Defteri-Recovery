@@ -44,3 +44,37 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
   }
   return { govde, tel };
 }
+
+/**
+ * Kayıt düzeltme gövdesi: kasa ve kilo her zaman; isim yalnız değiştiyse (ad_degisti) şifreli gider, maske de
+ * yeniden şifrelenir. Boş isim = isim silinir. Anahtar yoksa isim değiştirilemez.
+ */
+export async function duzeltGovdesi(form, eskiAd, adAnahtari, kisaAd, opId, listeHam) {
+  const kasa = Number(String(form.kasa || "").trim());
+  const kg = Number(String(form.kg || "").replace(",", ".").trim());
+  if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
+    return { hata: "Kasa sayısını yaz." };
+  }
+  if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
+    return { hata: "Kantar kilosunu yaz." };
+  }
+  const govde = { op_id: opId, kasa, kg };
+  const ad = String(form.ad || "").trim();
+  if (ad === String(eskiAd || "").trim()) {
+    return { govde };
+  }
+  if (!adAnahtari) {
+    return { hata: "Bu bilgisayarda fabrika anahtarı yok; isim değiştirilemez." };
+  }
+  govde.ad_degisti = true;
+  govde.ad_sifreli = null;
+  govde.ad_maske = null;
+  if (ad) {
+    govde.ad_sifreli = await adSifrele(adAnahtari, kisaAd, ad);
+    const maske = adMaskele(ad);
+    if (listeHam && maske) {
+      govde.ad_maske = await maskeSifrele(listeHam, maske);
+    }
+  }
+  return { govde };
+}

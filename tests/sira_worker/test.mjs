@@ -370,6 +370,26 @@ const m = [];
   simdi = T + 10 * DAKIKA;
   const tekrarListe = await istek("GET", "/api/yaghane/gun", undefined, O);
   esit(tekrarListe.body.sira.map((s) => s.durum), ["sirada", "sirada", "bitti", "iptal"], "geri al sonrası liste eski hâlinde");
+
+  // kayıt düzeltme (kasa, kilo, isim); her adım sonunda eski hâline döner
+  const duzelt = (id, govde, b = O) => istek("POST", "/api/yaghane/sira/" + id + "/duzelt", { op_id: op(), ...govde }, b);
+  const d1 = await duzelt(m[1].id, { kasa: 8, kg: 500 });
+  esit([d1.status, d1.body.kasa, d1.body.kg], [200, 8, 500], "kasa ve kilo düzeltilir");
+  const d1c = await istek("GET", "/api/sira/" + m[1].token);
+  esit([d1c.body.kasa, d1c.body.kg], [8, 500], "çiftçi düzeltilmiş tartımı görür");
+  esit((await duzelt(m[1].id, { kasa: 8 })).status, 400, "kilo şart");
+  esit((await duzelt(m[1].id, { kasa: 8, kg: 500, ad_degisti: true, ad_sifreli: "Düz İsim" })).status, 400, "isim düz gelmez");
+  const MASKE_D = "1." + "D".repeat(56);
+  esit((await duzelt(m[1].id, { kasa: 8, kg: 500, ad_degisti: true, ad_sifreli: SIFRELI, ad_maske: MASKE_D })).status, 200, "isim şifreli düzeltilir");
+  const d1db = await db.prepare("SELECT ad_sifreli, ad_maske FROM sira WHERE id = ?").bind(m[1].id).first();
+  esit([d1db.ad_sifreli, d1db.ad_maske], [SIFRELI, MASKE_D], "şifreli isim ve maske birlikte yazılır");
+  esit((await duzelt(m[1].id, { kasa: 7, kg: 480, ad_degisti: true, ad_sifreli: null, ad_maske: null })).status, 200, "isim silinir, tartım geri");
+  const d1db2 = await db.prepare("SELECT kasa, kg, ad_sifreli, ad_maske FROM sira WHERE id = ?").bind(m[1].id).first();
+  esit([d1db2.kasa, d1db2.kg, d1db2.ad_sifreli, d1db2.ad_maske], [7, 480, null, null], "isim silme ve eski tartım");
+  esit((await duzelt(m[0].id, { kasa: 9, kg: 100 })).status, 400, "biten satırda kilo yağdan az olamaz");
+  esit((await duzelt(m[0].id, { kasa: 9, kg: 620 })).status, 200, "biten satırın tartımı düzeltilir");
+  esit((await duzelt(m[2].id, { kasa: 16, kg: 1150 })).status, 409, "iptal edilen düzeltilmez");
+  esit((await duzelt(m[1].id, { kasa: 7, kg: 480 }, O2)).status, 404, "başka fabrika düzeltemez");
   simdi = T;
 }
 

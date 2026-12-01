@@ -2,7 +2,7 @@
 import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
 import { fisYazdir, qrTuvali } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
-import { yeniMusteriGovdesi } from "./musteri.js";
+import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
@@ -11,7 +11,7 @@ import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, list
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
 const d = depo();
-const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null, onay: {}, menu: null, ara: "" };
+const durum = { veri: null, anahtar: null, anahtarDurumu: null, parola: null, adlar: new Map(), acik: null, qr: false, qrBilgi: null, onay: {}, menu: null, ara: "", duzenle: null };
 const $ = (id) => document.getElementById(id);
 
 function mesajGoster(metin, tur = "bilgilendirme") {
@@ -72,6 +72,7 @@ async function islem(yol, govde, ozet) {
   const r = await api(yol, "POST", govde).catch(() => null);
   durum.acik = null;
   durum.menu = null;
+  durum.duzenle = null;
   if (!r) {
     mesajGoster("İnternet yok: " + ozet + " uygulanmadı.", "hata");
   } else if (r.status >= 400) {
@@ -177,11 +178,93 @@ function menuDegistir(id) {
   ciz(true);
 }
 
+/** "⋯" düğmesi: açıkken "✕" olur. aciklama, ekran okuyucuya menüde ne olduğunu söyler. */
+function menuDugmesi(s, aciklama) {
+  const acik = durum.menu === s.id;
+  const b = dugme(acik ? "✕" : "⋯", "kucuk", () => menuDegistir(s.id));
+  b.setAttribute("aria-label", acik ? "Menüyü kapat" : "Diğer işlemler: " + aciklama);
+  b.setAttribute("aria-expanded", acik ? "true" : "false");
+  return b;
+}
+
+/** Satırın "Düzenle" düğmesi: kasa, kilo ve isim formu satırın içinde açılır. */
+function duzenleDugmesi(s) {
+  return dugme("Düzenle", "kucuk", () => {
+    durum.menu = null;
+    durum.duzenle = s.id;
+    ciz(true);
+  });
+}
+
+/** Küçük başlıklı giriş kutusu (dolu kutuda da ne olduğu görünsün). */
+function etiketli(baslik, giris) {
+  const l = el("label", "mini");
+  l.append(el("span", null, baslik), giris);
+  return l;
+}
+
+/** Kayıt düzeltme formu: isim bu bilgisayarda yeniden şifrelenir (maske de); kasa ve kilo düz gider. */
+function duzenleFormu(s, ad, yol) {
+  const form = el("form", "duzenle-form");
+  const adGiris = el("input");
+  adGiris.placeholder = durum.anahtar ? "İsim (boş = isimsiz)" : "İsim (anahtar yok)";
+  adGiris.value = ad || "";
+  adGiris.disabled = !durum.anahtar;
+  adGiris.maxLength = 40;
+  adGiris.autocomplete = "off";
+  adGiris.setAttribute("aria-label", "İsim, kod " + s.kod);
+  const kasaGiris = el("input");
+  kasaGiris.inputMode = "numeric";
+  kasaGiris.value = String(s.kasa);
+  kasaGiris.setAttribute("aria-label", "Kasa, kod " + s.kod);
+  const kgGiris = el("input");
+  kgGiris.inputMode = "decimal";
+  kgGiris.value = String(s.kg).replace(".", ",");
+  kgGiris.setAttribute("aria-label", "Kilo, kod " + s.kod);
+  const kaydet = el("button", "ana kucuk", "Kaydet");
+  kaydet.type = "submit";
+  const vazgec = dugme("Vazgeç", "kucuk", () => {
+    durum.duzenle = null;
+    ciz(true);
+  });
+  form.append(etiketli("İsim", adGiris), etiketli("Kasa", kasaGiris), etiketli("Kilo", kgGiris), kaydet, vazgec);
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const v = durum.veri;
+    const g = await duzeltGovdesi(
+      { ad: adGiris.value, kasa: kasaGiris.value, kg: kgGiris.value },
+      ad || "",
+      durum.anahtar,
+      v.yaghane.kisa_ad,
+      islemKimligi(),
+      durum.listeHam
+    );
+    if (g.hata) {
+      mesajGoster(g.hata, "hata");
+      return;
+    }
+    const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg);
+    if (uyari && !onaylandiMi(durum.onay, "duzelt-" + s.id, g.govde.kasa + "|" + g.govde.kg)) {
+      mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
+      return;
+    }
+    durum.duzenle = null;
+    islem(yol + "duzelt", g.govde, "Düzelt · kod " + s.kod);
+  });
+  setTimeout(() => kasaGiris.focus(), 0);
+  return form;
+}
+
 function islemHucresi(s, ilk, son, ad) {
   const td = el("td", "islem-h");
   const kutu = el("div", "islemler");
   td.append(kutu);
   const yol = "/api/yaghane/sira/" + s.id + "/";
+  if (durum.duzenle === s.id && s.durum !== "iptal") {
+    kutu.append(duzenleFormu(s, ad, yol));
+    return td;
+  }
+  const menu = el("div", "menu");
   if (s.durum === "sirada") {
     const yukari = dugme("↑", "kucuk", () => islem(yol + "tasi", { yon: "yukari" }, "↑ kod " + s.kod));
     yukari.setAttribute("aria-label", "Yukarı taşı");
@@ -189,31 +272,26 @@ function islemHucresi(s, ilk, son, ad) {
     const asagi = dugme("↓", "kucuk", () => islem(yol + "tasi", { yon: "asagi" }, "↓ kod " + s.kod));
     asagi.setAttribute("aria-label", "Aşağı taşı");
     asagi.disabled = son;
-    // Sık kullanılan üçü görünür; QR, Fiş, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
-    const diger = dugme(durum.menu === s.id ? "✕" : "⋯", "kucuk", () => menuDegistir(s.id));
-    diger.setAttribute("aria-label", durum.menu === s.id ? "Menüyü kapat" : "Diğer işlemler: QR, fiş, ara, iptal");
-    diger.setAttribute("aria-expanded", durum.menu === s.id ? "true" : "false");
-    kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi, diger);
-    if (durum.menu === s.id) {
-      const menu = el("div", "menu");
-      const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token };
-      menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
-      const ara = araDugmesi(s);
-      if (ara) {
-        menu.append(ara);
-      }
-      const iptal = dugme("İptal", "kucuk tehlike", () => {
-        if (iptal.dataset.emin === "1") {
-          durum.menu = null;
-          islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod);
-          return;
-        }
-        iptal.dataset.emin = "1";
-        iptal.textContent = "Evet, iptal";
-      });
-      menu.append(iptal);
-      kutu.append(menu);
+    // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
+    kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi);
+    kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
+    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token };
+    menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
+    menu.append(duzenleDugmesi(s));
+    const ara = araDugmesi(s);
+    if (ara) {
+      menu.append(ara);
     }
+    const iptal = dugme("İptal", "kucuk tehlike", () => {
+      if (iptal.dataset.emin === "1") {
+        durum.menu = null;
+        islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod);
+        return;
+      }
+      iptal.dataset.emin = "1";
+      iptal.textContent = "Evet, iptal";
+    });
+    menu.append(iptal);
   }
   if (s.durum === "isleniyor") {
     // Tek dokunuş: yağ litresi bitenler satırından sonra yazılır.
@@ -222,54 +300,28 @@ function islemHucresi(s, ilk, son, ad) {
     if (geri) {
       kutu.append(geri);
     }
+    kutu.append(menuDugmesi(s, "düzenle, ara"));
+    menu.append(duzenleDugmesi(s));
     const ara = araDugmesi(s);
     if (ara) {
-      kutu.append(ara);
+      menu.append(ara);
     }
   }
   if (s.durum === "bitti") {
     if (durum.acik === s.id) {
-      const form = el("form", "islemler");
-      const giris = el("input");
-      giris.inputMode = "decimal";
-      giris.placeholder = "yağ litre";
-      giris.setAttribute("aria-label", "Çıkan yağ litresi, kod " + s.kod);
-      giris.style.width = "110px";
-      if (s.yag_kg) {
-        giris.value = String(s.yag_kg).replace(".", ",");
-      }
-      const kaydet = el("button", "ana kucuk", "Kaydet");
-      kaydet.type = "submit";
-      form.append(giris, kaydet, dugme("Vazgeç", "kucuk", () => {
-        durum.acik = null;
-        ciz(true);
-      }));
-      form.addEventListener("submit", (olay) => {
-        olay.preventDefault();
-        const yag = Number(giris.value.replace(",", "."));
-        if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
-          mesajGoster("Yağ litresi 0 ile " + s.kg + " arasında olmalı.", "hata");
-          return;
-        }
-        const uyari = yagUyarisi(s.kg, yag);
-        if (uyari && !onaylandiMi(durum.onay, "yag-" + s.id, String(yag))) {
-          mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
-          return;
-        }
-        islem(yol + "yag", { yag_kg: yag }, "Yağ · kod " + s.kod);
-      });
-      kutu.append(form);
-      setTimeout(() => giris.focus(), 0);
-    } else {
-      kutu.append(dugme(s.yag_kg ? "Düzelt" : "Yağ yaz", "kucuk", () => {
-        durum.acik = s.id;
-        ciz(true);
-      }));
-      const geri = geriDugmesi(s, yol);
-      if (geri) {
-        kutu.append(geri);
-      }
+      kutu.append(yagFormu(s, yol));
+      return td;
     }
+    kutu.append(dugme(s.yag_kg ? "Yağı düzelt" : "Yağ yaz", "kucuk", () => {
+      durum.acik = s.id;
+      ciz(true);
+    }));
+    const geri = geriDugmesi(s, yol);
+    if (geri) {
+      kutu.append(geri);
+    }
+    kutu.append(menuDugmesi(s, "düzenle"));
+    menu.append(duzenleDugmesi(s));
   }
   if (s.durum === "iptal") {
     const geri = geriDugmesi(s, yol);
@@ -277,7 +329,45 @@ function islemHucresi(s, ilk, son, ad) {
       kutu.append(geri);
     }
   }
+  if (durum.menu === s.id && menu.childNodes.length) {
+    kutu.append(menu);
+  }
   return td;
+}
+
+/** Biten müşterinin çıkan yağ litresi (yazma ya da düzeltme). */
+function yagFormu(s, yol) {
+  const form = el("form", "islemler");
+  const giris = el("input");
+  giris.inputMode = "decimal";
+  giris.placeholder = "yağ litre";
+  giris.setAttribute("aria-label", "Çıkan yağ litresi, kod " + s.kod);
+  giris.style.width = "110px";
+  if (s.yag_kg) {
+    giris.value = String(s.yag_kg).replace(".", ",");
+  }
+  const kaydet = el("button", "ana kucuk", "Kaydet");
+  kaydet.type = "submit";
+  form.append(giris, kaydet, dugme("Vazgeç", "kucuk", () => {
+    durum.acik = null;
+    ciz(true);
+  }));
+  form.addEventListener("submit", (olay) => {
+    olay.preventDefault();
+    const yag = Number(giris.value.replace(",", "."));
+    if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
+      mesajGoster("Yağ litresi 0 ile " + s.kg + " arasında olmalı.", "hata");
+      return;
+    }
+    const uyari = yagUyarisi(s.kg, yag);
+    if (uyari && !onaylandiMi(durum.onay, "yag-" + s.id, String(yag))) {
+      mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
+      return;
+    }
+    islem(yol + "yag", { yag_kg: yag }, "Yağ · kod " + s.kod);
+  });
+  setTimeout(() => giris.focus(), 0);
+  return form;
 }
 
 /**
@@ -309,7 +399,7 @@ async function ciz(zorla = false) {
     $("baslangic").value = v.ayar.gun_baslangic;
   }
   const odak = document.activeElement;
-  if (!zorla && durum.acik && odak && odak.tagName === "INPUT" && odak.closest && odak.closest("#tablo, #biten-tablo")) {
+  if (!zorla && (durum.acik || durum.duzenle) && odak && odak.tagName === "INPUT" && odak.closest && odak.closest("#tablo, #biten-tablo")) {
     return;
   }
   const adlar = await Promise.all(v.sira.map(adOf));

@@ -149,6 +149,12 @@ th { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacin
 .bitenler-baslik { font-weight: 800; font-size: 17px; }
 td.sonuc-yok { color: var(--cok-soluk); }
 td.tartim-h { white-space: nowrap; }
+/* Kayıt düzeltme: satırın içinde isim, kasa, kilo. */
+.duzenle-form { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; align-items: center; }
+.duzenle-form label.mini { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cok-soluk); display: flex; flex-direction: column; gap: 2px; }
+.duzenle-form input { font-size: 16px; min-height: 42px; padding: 6px 12px; width: 92px; }
+.duzenle-form label.mini:first-child input { width: 180px; }
+.duzenle-form > button { align-self: flex-end; }
 /* Kodla arama: başlığın sağında; telefonda alta iner. */
 .sira-baslik { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sira-baslik h2 { flex: 1 1 auto; }

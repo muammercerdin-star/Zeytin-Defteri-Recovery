@@ -612,6 +612,9 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
     if (islem === "geri") {
       return geriAl(env, o, veri, id, simdi);
     }
+    if (islem === "duzelt") {
+      return kayitDuzelt(env, o, veri, id);
+    }
     return tasi(env, o, veri, id);
   });
   // Sıra değişti (yağ yazımı hariç): eşiğe inen çiftçilere haber at. Cevabı bloklamaz (waitUntil).
@@ -619,6 +622,61 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
     bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
   }
   return cevap;
+}
+
+/**
+ * Kayıt düzeltme: kasa, kilo ve (istenirse) isim. İsim yalnız şifreli gelir; ad_degisti=true ise ad_sifreli ve
+ * ad_maske birlikte yazılır (null = isim silindi). Biten satırda kilo yağdan az olamaz. İptal satırı düzeltilmez.
+ */
+async function kayitDuzelt(env, o, veri, id) {
+  const kasa = tamSayi(veri.kasa, 0, 500);
+  const kg = sayi(veri.kg, 1, 100000);
+  if (kasa === null || kg === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
+  }
+  const s = await env.DB.prepare("SELECT id, durum, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?")
+    .bind(id, o.yaghane_id)
+    .first();
+  if (!s) {
+    await cakisma(env.DB, o, id);
+  }
+  if (s.durum === "iptal") {
+    throw new Hata(409, "CAKISMA", "İptal edilen müşteri düzeltilmez; önce iptali geri al.");
+  }
+  if (s.yag_kg !== null && s.yag_kg !== undefined && Number(s.yag_kg) > kg) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Zeytin kilosu yazılan yağdan az olamaz.");
+  }
+  const sorgular = [
+    env.DB.prepare("UPDATE sira SET kasa = ?, kg = ? WHERE id = ? AND yaghane_id = ? AND durum != 'iptal'").bind(kasa, kg, id, o.yaghane_id),
+  ];
+  let maskeVar = false;
+  let adMaske = null;
+  if (veri.ad_degisti === true) {
+    let adSifreli = null;
+    if (veri.ad_sifreli !== null && veri.ad_sifreli !== undefined && veri.ad_sifreli !== "") {
+      if (typeof veri.ad_sifreli !== "string" || !AD_DESENI.test(veri.ad_sifreli)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "İsim şifreli gelmeli.");
+      }
+      adSifreli = veri.ad_sifreli;
+    }
+    if (veri.ad_maske !== null && veri.ad_maske !== undefined && veri.ad_maske !== "") {
+      if (typeof veri.ad_maske !== "string" || !MASKE_DESENI.test(veri.ad_maske)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Liste maskesi şifreli gelmeli.");
+      }
+      adMaske = veri.ad_maske;
+    }
+    maskeVar = true;
+    sorgular.push(env.DB.prepare("UPDATE sira SET ad_sifreli = ? WHERE id = ? AND yaghane_id = ?").bind(adSifreli, id, o.yaghane_id));
+  }
+  await env.DB.batch(sorgular);
+  if (maskeVar) {
+    // Maske sütunu (goc-liste.sql) yoksa sessizce geçilir; isim yine düzelir.
+    await env.DB.prepare("UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ?")
+      .bind(adMaske, id, o.yaghane_id)
+      .run()
+      .catch(() => {});
+  }
+  return { durum: 200, sonuc: { id, kasa, kg } };
 }
 
 /** Yanlış dokunuşu geri alma süresi: son işlemden bu kadar sonra geri alınamaz. */
@@ -1296,7 +1354,7 @@ export async function apiIstegi(request, env, ctx, simdi) {
     if (maske && yontem === "PUT") {
       return await maskeYaz(request, env, simdi, Number(maske[1]));
     }
-    const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri)$/.exec(yol);
+    const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri|duzelt)$/.exec(yol);
     if (islem && yontem === "POST") {
       return await durumIslemi(request, env, simdi, Number(islem[1]), islem[2], ctx);
     }
