@@ -1,6 +1,6 @@
+• Yeni görünüm: sade ana ekran, yüzen alt menü, ortada Asistan.
 • Yağhane sırası: fişteki QR'ı okut, sıran yaklaşınca telefon sesli haber versin.
 • Sıkım bitince yağ, randıman, asit, hak yağı ve ücret gelir; sesli dinle, paylaş.
 • Asistan soruyor: "Bugün bahçede ne yaptın?" Adım adım kaydet.
 • Tek cümleyle birkaç iş: "Ali Usta'ya 300 kilo sattım, parası haftaya".
-• Sözlerini öğrenir, formlar alışkanlığına göre hazır gelir.
-• Yeni alt menü; ilk açılışta bahçe eklemek zorunlu değil.
+• İlk açılışta bahçe eklemek zorunlu değil.
