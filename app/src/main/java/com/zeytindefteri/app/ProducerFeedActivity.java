@@ -1913,6 +1913,12 @@ public class ProducerFeedActivity extends Activity {
                 secili[0] = dToken;
                 fabrika.setText(d.fabrika);
                 fabrika.setTextColor(TEXT);
+                // Tartım (fabrikanın kantarı): çiftçi evdeyken kaç kilo geldiğini karttan görür.
+                if (!d.tartimMetni().isEmpty()) {
+                    TextView tartim = text("Tartım: " + d.tartimMetni(), 13, MUTED, false);
+                    tartim.setPadding(0, dp(2), 0, 0);
+                    kart.addView(tartim, kart.indexOfChild(fabrika) + 1);
+                }
 
                 boolean sende = d.adim() == SiraDurumu.ADIM_ISLENIYOR;
                 boolean siradaki = "sirada".equals(d.durum) && d.onunde == 0;
@@ -1988,11 +1994,19 @@ public class ProducerFeedActivity extends Activity {
         android.view.ViewGroup.LayoutParams lp = kart.getLayoutParams();
         ebeveyn.removeView(kart);
         try {
+            // Hero'da gizli bekleyen şerit varsa onu aç (aynı şerit iki kez görünmesin); yoksa yerine kart koy.
+            View gizliSerit = ebeveyn.getRootView().findViewWithTag(SERIT_ETIKETI);
+            if (gizliSerit != null) {
+                gizliSerit.setVisibility(View.VISIBLE);
+                return;
+            }
             View yedek = yaghaneMevsimiSimdi() ? siramSeritKart() : siramEkleKart();
             ebeveyn.addView(yedek, yer, lp);
         } catch (RuntimeException ignored) {
         }
     }
+
+    private static final String SERIT_ETIKETI = "zd_sira_serit";
 
     /** Takip edilen bir yağhane sırası var mı (hata olursa yok sayılır). */
     private boolean siraTakipVar() {
@@ -2118,6 +2132,11 @@ public class ProducerFeedActivity extends Activity {
         }
 
         body.addView(hero);
+        // Önbellekten gelen hero'daki şerit: takip edilen sıra varsa gizli, yoksa görünür.
+        View serit = hero.findViewWithTag(SERIT_ETIKETI);
+        if (serit != null) {
+            serit.setVisibility(siraVar ? View.GONE : View.VISIBLE);
+        }
 
         // Mevsimde boş kart zaten üstte şerit olarak duruyor; aşağıda ikinci kez gösterme.
         if (!siraVar && !yaghaneMevsimiSimdi()) {
@@ -2596,9 +2615,14 @@ public class ProducerFeedActivity extends Activity {
 
 
         // 2b) Yağhane mevsiminde sıra yoksa: belirgin "Sıra ekle" şeridi (takvimden önce, kaydırmadan görünür).
-        if (yaghaneMevsimiSimdi() && !siraTakipVar()) {
+        // Ana sayfa hero'su önbellekten yeniden kullanılabildiği için şerit her zaman eklenir (etiketli);
+        // görünürlüğü buildHomeSection'da o anki sıra durumuna göre ayarlanır.
+        if (yaghaneMevsimiSimdi()) {
             try {
-                hero.addView(siramSeritKart(), homeCardParams(14));
+                View serit = siramSeritKart();
+                serit.setTag(SERIT_ETIKETI);
+                serit.setVisibility(siraTakipVar() ? View.GONE : View.VISIBLE);
+                hero.addView(serit, homeCardParams(14));
             } catch (RuntimeException ignored) {
             }
         }

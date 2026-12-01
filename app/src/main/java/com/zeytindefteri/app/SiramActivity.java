@@ -167,6 +167,10 @@ public final class SiramActivity extends Activity {
         if (!tah.isEmpty()) {
             govde.addView(tahminKutu(tah));
         }
+        // Tartım: araç zeytini aldıysa çiftçi evde; kantarda kaç kilo geldiğini buradan görür.
+        if (!d.tartimMetni().isEmpty()) {
+            govde.addView(tartimKutu(d));
+        }
 
         govde.addView(adimlar(d));
 
@@ -283,6 +287,24 @@ public final class SiramActivity extends Activity {
         Intent i = new Intent(this, SiraTakipServisi.class);
         i.setAction(SiraTakipServisi.EYLEM_DURDUR);
         startService(i);
+    }
+
+    private View tartimKutu(SiraDurumu d) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(13), dp(16), dp(13));
+        box.setBackground(round(CARD, 16, BORDER));
+        box.addView(metin("TARTIM", 12, GREEN, true));
+        box.addView(metin(d.tartimMetni(), 19, TEXT, true));
+        if (!d.gelis.isEmpty()) {
+            TextView saat = metin(d.gelis + "'de fabrikada tartıldı", 13, MUTED, false);
+            saat.setPadding(0, dp(2), 0, 0);
+            box.addView(saat);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(12);
+        box.setLayoutParams(lp);
+        return box;
     }
 
     private View tahminKutu(String deger) {

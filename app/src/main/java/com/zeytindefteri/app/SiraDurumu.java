@@ -112,6 +112,36 @@ public final class SiraDurumu {
     }
 
     /** Ekranda gösterilecek tahmin değeri: sırada tahmini, işleniyorsa bitiş; yoksa boş. */
+    /** Tartım: "1.500 kg · 70 kasa" (kg yoksa ""; kasa 0 ise yalnız kg). Fabrikanın girdiği kantar bilgisi. */
+    public String tartimMetni() {
+        if (kg <= 0) {
+            return "";
+        }
+        String s = binlik(Math.round(kg)) + " kg";
+        if (kasa > 0) {
+            s = s + " · " + kasa + " kasa";
+        }
+        return s;
+    }
+
+    /** 1500 → "1.500" (Türkçe binlik ayraç; cihaz diline bakmaz). */
+    static String binlik(long n) {
+        String r = String.valueOf(Math.abs(n));
+        StringBuilder b = new StringBuilder();
+        int say = 0;
+        for (int i = r.length() - 1; i >= 0; i--) {
+            b.append(r.charAt(i));
+            say++;
+            if (say % 3 == 0 && i > 0) {
+                b.append('.');
+            }
+        }
+        if (n < 0) {
+            b.append('-');
+        }
+        return b.reverse().toString();
+    }
+
     public String gosterilenTahmin() {
         if (durum.equals("sirada")) {
             return tahmini;
