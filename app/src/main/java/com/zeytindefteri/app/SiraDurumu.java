@@ -33,9 +33,11 @@ public final class SiraDurumu {
     public final String biter;
     public final Double yagKg;
     public final String guncel;
+    /** Fabrika sırayı duraklattıysa (arıza/mola) başladığı saat, örn. "11:10"; değilse boş. */
+    public final String duraklama;
 
     private SiraDurumu(String fabrika, String kod, int siraNo, String durum, int onunde, int kasa, double kg,
-                       String gelis, String tahmini, String biter, Double yagKg, String guncel) {
+                       String gelis, String tahmini, String biter, Double yagKg, String guncel, String duraklama) {
         this.fabrika = fabrika;
         this.kod = kod;
         this.siraNo = siraNo;
@@ -48,6 +50,7 @@ public final class SiraDurumu {
         this.biter = biter;
         this.yagKg = yagKg;
         this.guncel = guncel;
+        this.duraklama = duraklama;
     }
 
     public static SiraDurumu coz(String json) {
@@ -77,7 +80,8 @@ public final class SiraDurumu {
                 metin(o, "tahmini"),
                 metin(o, "biter"),
                 yag,
-                o.optString("guncel", ""));
+                o.optString("guncel", ""),
+                metin(o, "duraklama"));
     }
 
     private static String metin(JSONObject o, String alan) {
@@ -181,6 +185,19 @@ public final class SiraDurumu {
             return HABER_YAKLASTI;
         }
         return HABER_YOK;
+    }
+
+    /** Fabrikada kısa ara (arıza/mola) ve sıra hâlâ sürüyor mu: o sırada saat verilmez. */
+    public boolean durakli() {
+        return aktif() && !duraklama.isEmpty();
+    }
+
+    /** Kısa ara metni; ara yoksa boş. */
+    public String duraklamaMetni() {
+        if (!durakli()) {
+            return "";
+        }
+        return "Makineler " + duraklama + " itibarıyla kısa bir süre durdu. Saat, ara bitince güncellenir.";
     }
 
     /** Sıkım bitti ama operatör yağı henüz yazmadı. */

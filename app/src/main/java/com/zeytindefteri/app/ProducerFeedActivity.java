@@ -2036,7 +2036,9 @@ public class ProducerFeedActivity extends Activity {
         } else {
             bilgi = d.onunde > 0 ? "kişi önünde" : "";
         }
-        if (!sende && !d.gosterilenTahmin().isEmpty()) {
+        if (d.durakli()) {
+            bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + "Fabrikada kısa ara";
+        } else if (!sende && !d.gosterilenTahmin().isEmpty()) {
             bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + d.gosterilenTahmin();
         }
         if (!d.kod.isEmpty()) {

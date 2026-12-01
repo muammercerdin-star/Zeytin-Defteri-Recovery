@@ -181,7 +181,9 @@ public final class SiramActivity extends Activity {
         }
 
         String tah = d.gosterilenTahmin();
-        if (!tah.isEmpty()) {
+        if (d.durakli()) {
+            govde.addView(araKutu(d));
+        } else if (!tah.isEmpty()) {
             govde.addView(tahminKutu(tah));
         }
         // Tartım: araç zeytini aldıysa çiftçi evde; kantarda kaç kilo geldiğini buradan görür.
@@ -305,6 +307,22 @@ public final class SiramActivity extends Activity {
         Intent i = new Intent(this, SiraTakipServisi.class);
         i.setAction(SiraTakipServisi.EYLEM_DURDUR);
         startService(i);
+    }
+
+    /** Fabrikada kısa ara (arıza/mola): saat yerine bu kutu çıkar. */
+    private View araKutu(SiraDurumu d) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(13), dp(16), dp(13));
+        box.setBackground(round(CARD, 16, WARN));
+        box.addView(metin("FABRİKADA KISA ARA", 12, WARN, true));
+        TextView t = metin(d.duraklamaMetni(), 15, TEXT, false);
+        t.setPadding(0, dp(4), 0, 0);
+        box.addView(t);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(12);
+        box.setLayoutParams(lp);
+        return box;
     }
 
     /** Sıkım bitti: çıkan yağ (operatörün yazdığı) ve randıman; yazılmadıysa "tartılıyor". */
