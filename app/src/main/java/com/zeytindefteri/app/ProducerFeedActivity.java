@@ -1828,6 +1828,13 @@ public class ProducerFeedActivity extends Activity {
      * durumu arka planda SiraBulut'tan çeker. Takip edilen token yoksa null döner (kart hiç çıkmaz).
      * Sıra bittiyse/ulaşılamazsa kart kendini kaldırır. Dokununca SiramActivity (detay) açılır.
      */
+    /**
+     * Son bilinen sıra durumu (süreç boyunca bellekte). Ana ekrana dönünce kart bununla ANINDA tam boyda çizilir;
+     * arkadan gelen güncel durum yalnız yazıları değiştirir. Yoksa kart "yükleniyor"dan büyüyüp altını iterdi.
+     */
+    private static volatile SiraDurumu sonSiraDurumu;
+    private static volatile String sonSiraToken;
+
     private View siramKart() {
         final SiraDefteri defteri = new SiraDefteri(new SiraDepo(this));
         final java.util.List<String> tokenlar = defteri.tokenlar();
@@ -1836,7 +1843,6 @@ public class ProducerFeedActivity extends Activity {
         }
         // Kart hangi sırayı gösteriyorsa ona gider; arka planda ilk AKTİF sıra bulununca güncellenir.
         final String[] secili = {tokenlar.get(0)};
-        final int AMBER = GreenTheme.color(R.color.zd_warning);
 
         final LinearLayout kart = new LinearLayout(this);
         kart.setOrientation(LinearLayout.VERTICAL);
@@ -1856,6 +1862,12 @@ public class ProducerFeedActivity extends Activity {
         fabrika.setPadding(0, dp(8), 0, 0);
         kart.addView(fabrika);
 
+        // Tartım satırı baştan yerinde durur (boşsa gizli); sonradan eklenip kartı büyütmez.
+        final TextView tartim = text("", 13, MUTED, false);
+        tartim.setPadding(0, dp(2), 0, 0);
+        tartim.setVisibility(View.GONE);
+        kart.addView(tartim);
+
         final LinearLayout alt = new LinearLayout(this);
         alt.setOrientation(LinearLayout.HORIZONTAL);
         alt.setGravity(Gravity.CENTER_VERTICAL);
@@ -1868,6 +1880,14 @@ public class ProducerFeedActivity extends Activity {
         sagP.setMargins(dp(14), 0, 0, 0);
         alt.addView(sag, sagP);
         kart.addView(alt);
+
+        // Son bilinen durum bu defterdeki bir sıraya aitse kartı hemen onunla doldur (sıçrama yok).
+        final SiraDurumu onceki = sonSiraDurumu;
+        final String oncekiToken = sonSiraToken;
+        if (onceki != null && oncekiToken != null && tokenlar.contains(oncekiToken)) {
+            secili[0] = oncekiToken;
+            siramKartiDoldur(kart, fabrika, tartim, noYazi, sag, onceki);
+        }
 
         new Thread(() -> {
             // Defterdeki sıraları sırayla yokla: bitmiş/iptal ya da sunucuda olmayan (404, süresi dolmuş) sıralar
@@ -1897,13 +1917,23 @@ public class ProducerFeedActivity extends Activity {
             final SiraDurumu d = bulunan;
             final String dToken = bulunanToken;
             final boolean cevrimdisi = agHatasi;
+            if (d != null) {
+                sonSiraDurumu = d;
+                sonSiraToken = dToken;
+            } else if (!cevrimdisi) {
+                sonSiraDurumu = null;
+                sonSiraToken = null;
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) {
                     return;
                 }
                 if (d == null) {
                     if (cevrimdisi) {
-                        fabrika.setText("Sıran yüklenemedi · bağlantını kontrol et");
+                        // Önceki durum gösteriliyorsa onu bırak; hiç yoksa uyar.
+                        if (onceki == null) {
+                            fabrika.setText("Sıran yüklenemedi · bağlantını kontrol et");
+                        }
                         return;
                     }
                     // Aktif sıra kalmadı: kartın yerine "Sıra ekle" girişi gelsin (ekran boş kalmasın).
@@ -1911,76 +1941,86 @@ public class ProducerFeedActivity extends Activity {
                     return;
                 }
                 secili[0] = dToken;
-                fabrika.setText(d.fabrika);
-                fabrika.setTextColor(TEXT);
-                // Tartım (fabrikanın kantarı): çiftçi evdeyken kaç kilo geldiğini karttan görür.
-                if (!d.tartimMetni().isEmpty()) {
-                    TextView tartim = text("Tartım: " + d.tartimMetni(), 13, MUTED, false);
-                    tartim.setPadding(0, dp(2), 0, 0);
-                    kart.addView(tartim, kart.indexOfChild(fabrika) + 1);
-                }
-
-                boolean sende = d.adim() == SiraDurumu.ADIM_ISLENIYOR;
-                boolean siradaki = "sirada".equals(d.durum) && d.onunde == 0;
-                // Büyük rakam: önünde kaç kişi (fiş no "11." yanıltıyordu). Sıradaki/sıra sende'de rakam yok, rozet konuşur.
-                if (sende || siradaki || d.onunde <= 0) {
-                    noYazi.setVisibility(View.GONE);
-                } else {
-                    noYazi.setText(String.valueOf(d.onunde));
-                }
-                String rozet;
-                int rozetBg;
-                int rozetFg;
-                if (sende) {
-                    rozet = "Sıra sende";
-                    rozetBg = GREEN;
-                    rozetFg = Color.WHITE;
-                } else if (siradaki) {
-                    rozet = "Sıradaki sensin";
-                    rozetBg = AMBER;
-                    rozetFg = Color.WHITE;
-                } else if ("teslim".equals(d.durum)) {
-                    rozet = "Teslim alındı";
-                    rozetBg = GREEN_SOFT;
-                    rozetFg = GREEN;
-                } else {
-                    rozet = "Sırada";
-                    rozetBg = GREEN_SOFT;
-                    rozetFg = GREEN;
-                }
-                TextView pill = text(rozet, 13, rozetFg, true);
-                pill.setPadding(dp(10), dp(4), dp(10), dp(4));
-                pill.setBackground(round(rozetBg, 999, rozetBg));
-                LinearLayout pillWrap = new LinearLayout(ProducerFeedActivity.this);
-                pillWrap.addView(pill, new LinearLayout.LayoutParams(-2, -2));
-                sag.addView(pillWrap);
-
-                String bilgi;
-                if (sende) {
-                    bilgi = "Zeytinin işleniyor";
-                } else if (siradaki) {
-                    bilgi = "Hazırlan, birazdan başlıyor";
-                } else {
-                    bilgi = d.onunde > 0 ? "kişi önünde" : "";
-                }
-                if (!sende && !d.gosterilenTahmin().isEmpty()) {
-                    bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + d.gosterilenTahmin();
-                }
-                if (!d.kod.isEmpty()) {
-                    bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + "Kod " + d.kod;
-                }
-                if (!bilgi.isEmpty()) {
-                    TextView b = text(bilgi, 13, MUTED, false);
-                    b.setPadding(0, dp(4), 0, 0);
-                    sag.addView(b);
-                }
-                if (sende || siradaki) {
-                    kart.setBackground(round(GREEN_SOFT, 18, GREEN));
-                    noYazi.setTextColor(GREEN);
-                }
+                siramKartiDoldur(kart, fabrika, tartim, noYazi, sag, d);
             });
         }, "zd-siram-kart").start();
         return kart;
+    }
+
+    /** Sıram kartının içini verilen durumla doldurur (yeniden çağrılabilir: önce sağ sütunu temizler). */
+    private void siramKartiDoldur(LinearLayout kart, TextView fabrika, TextView tartim, TextView noYazi,
+                                  LinearLayout sag, SiraDurumu d) {
+        final int AMBER = GreenTheme.color(R.color.zd_warning);
+        fabrika.setText(d.fabrika);
+        fabrika.setTextColor(TEXT);
+        // Tartım (fabrikanın kantarı): çiftçi evdeyken kaç kilo geldiğini karttan görür.
+        if (d.tartimMetni().isEmpty()) {
+            tartim.setVisibility(View.GONE);
+        } else {
+            tartim.setText("Tartım: " + d.tartimMetni());
+            tartim.setVisibility(View.VISIBLE);
+        }
+
+        boolean sende = d.adim() == SiraDurumu.ADIM_ISLENIYOR;
+        boolean siradaki = "sirada".equals(d.durum) && d.onunde == 0;
+        // Büyük rakam: önünde kaç kişi (fiş no "11." yanıltıyordu). Sıradaki/sıra sende'de rakam yok, rozet konuşur.
+        if (sende || siradaki || d.onunde <= 0) {
+            noYazi.setVisibility(View.GONE);
+        } else {
+            noYazi.setText(String.valueOf(d.onunde));
+            noYazi.setVisibility(View.VISIBLE);
+        }
+
+        String rozet;
+        int rozetBg;
+        int rozetFg;
+        if (sende) {
+            rozet = "Sıra sende";
+            rozetBg = GREEN;
+            rozetFg = Color.WHITE;
+        } else if (siradaki) {
+            rozet = "Sıradaki sensin";
+            rozetBg = AMBER;
+            rozetFg = Color.WHITE;
+        } else {
+            rozet = "Sırada";
+            rozetBg = GREEN_SOFT;
+            rozetFg = GREEN;
+        }
+        sag.removeAllViews();
+        TextView pill = text(rozet, 13, rozetFg, true);
+        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        pill.setBackground(round(rozetBg, 999, rozetBg));
+        LinearLayout pillWrap = new LinearLayout(this);
+        pillWrap.addView(pill, new LinearLayout.LayoutParams(-2, -2));
+        sag.addView(pillWrap);
+
+        String bilgi;
+        if (sende) {
+            bilgi = "Zeytinin işleniyor";
+        } else if (siradaki) {
+            bilgi = "Hazırlan, birazdan başlıyor";
+        } else {
+            bilgi = d.onunde > 0 ? "kişi önünde" : "";
+        }
+        if (!sende && !d.gosterilenTahmin().isEmpty()) {
+            bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + d.gosterilenTahmin();
+        }
+        if (!d.kod.isEmpty()) {
+            bilgi = (bilgi.isEmpty() ? "" : bilgi + " · ") + "Kod " + d.kod;
+        }
+        if (!bilgi.isEmpty()) {
+            TextView b = text(bilgi, 13, MUTED, false);
+            b.setPadding(0, dp(4), 0, 0);
+            sag.addView(b);
+        }
+        if (sende || siradaki) {
+            kart.setBackground(round(GREEN_SOFT, 18, GREEN));
+            noYazi.setTextColor(GREEN);
+        } else {
+            kart.setBackground(round(CARD, 18, BORDER));
+            noYazi.setTextColor(TEXT);
+        }
     }
 
     /** Takip edilen sıra yokken gösterilen düşük öncelikli "+Sıra ekle" kartı (hero'dan sonra, alt sırada). */
