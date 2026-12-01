@@ -268,7 +268,8 @@ const m = [];
   esit(r.status, 200, "çiftçi durumu");
   esit(
     Object.keys(r.body).sort(),
-    ["biter", "bildirim", "anlik", "duraklama", "durum", "kap", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg"].sort(),
+    ["biter", "bildirim", "anlik", "duraklama", "durum", "kap", "fabrika", "gelis", "guncel", "kasa", "kg", "kod", "onunde", "sira_no", "tahmini", "yag_kg",
+      "yag_birimi", "asit", "hak_yag", "kalan_yag", "teslim"].sort(),
     "çiftçi cevabındaki alanlar"
   );
   esit(r.body.onunde, 3, "önünde 3 kişi");
@@ -278,7 +279,9 @@ const m = [];
   for (const baska of m.slice(0, 3)) {
     check(!r.text.includes(baska.kod) && !r.text.includes(baska.token), "başkasının kodu/token'ı yok");
   }
-  check(!r.text.includes("620") && !r.text.includes("1150") && !r.text.includes("480"), "başkasının kilosu yok");
+  // Rastgele 4 haneli kod "480" gibi bir kilo içerebilir: kendi kodu çıkarılıp bakılır (test kırılgan olmasın).
+  const kodsuz = r.text.split(r.body.kod).join("");
+  check(!kodsuz.includes("620") && !kodsuz.includes("1150") && !kodsuz.includes("480"), "başkasının kilosu yok");
   esit((await istek("GET", "/api/sira/" + m[3].kod)).status, 404, "4 haneli kod tek başına hiçbir şey göstermez");
   esit((await istek("GET", "/api/sira/" + "A".repeat(22))).status, 404, "uydurma token");
   esit((await istek("GET", "/api/sira/" + m[3].token.slice(0, 21))).status, 404, "kısa token");
@@ -503,6 +506,59 @@ const m = [];
   for (const x of ucuncu) {
     await istek("POST", "/api/yaghane/sira/" + x.id + "/iptal", { op_id: op() }, O);
   }
+}
+
+// sıkım sonucu: yağ birimi, hak yağı (dondurulur), asit, kalan yağ, teslim
+{
+  const AY = (g, b = O) => istek("PUT", "/api/yaghane/ayar", g, b);
+  esit((await AY({ hak_orani: 10 }, H)).status, 403, "havuzcu sonuç ayarını değiştiremez");
+  esit((await AY({ yag_birimi: "ton" })).status, 400, "geçersiz yağ birimi");
+  esit((await AY({ hak_orani: 60 })).status, 400, "hak yağı oranı en çok %50");
+  const a1 = await AY({ yag_birimi: "kg", hak_orani: 10 });
+  esit([a1.status, a1.body.yag_birimi, a1.body.hak_orani], [200, "kg", 10], "ofis birimi ve hak oranını ayarlar");
+  const pg = await istek("GET", "/api/yaghane/gun", undefined, O);
+  esit([pg.body.ayar.yag_birimi, pg.body.ayar.hak_orani], ["kg", 10], "panel ayarı görür");
+  const yolY = "/api/yaghane/sira/" + m[0].id + "/";
+  esit((await istek("POST", yolY + "yag", { op_id: op(), yag_kg: 103.35, asit: 11 }, O)).status, 400, "asit en çok 10");
+  esit((await istek("POST", yolY + "yag", { op_id: op(), yag_kg: 103.35, asit: 0.2 }, O)).status, 200, "yağ ve asit yazılır");
+  const c1 = await istek("GET", "/api/sira/" + m[0].token);
+  esit([c1.body.yag_birimi, c1.body.asit, c1.body.hak_yag, c1.body.kalan_yag, c1.body.teslim], ["kg", 0.2, 10.34, 93.01, null],
+    "çiftçi: birim, asit, hak yağı (%10, iki ondalık), kalan, teslim yok");
+  await AY({ hak_orani: 5 });
+  esit((await istek("GET", "/api/sira/" + m[0].token)).body.hak_yag, 10.34, "oran değişince eski sıkımın hak yağı değişmez");
+  esit((await istek("POST", yolY + "yag", { op_id: op(), yag_kg: 102 }, O)).status, 200, "yağ düzeltilir");
+  const c2 = await istek("GET", "/api/sira/" + m[0].token);
+  esit([c2.body.asit, c2.body.hak_yag, c2.body.kalan_yag], [0.2, 5.1, 96.9], "düzeltmede asit korunur, hak yağı güncel orandan");
+  esit((await istek("POST", "/api/yaghane/sira/" + m[1].id + "/teslim", { op_id: op() }, O)).status, 409, "bitmemiş teslim edilmez");
+  const t1 = await istek("POST", yolY + "teslim", { op_id: op() }, H);
+  esit(t1.status, 200, "havuzcu teslim eder");
+  check(/^\d\d:\d\d$/.test((await istek("GET", "/api/sira/" + m[0].token)).body.teslim), "çiftçi teslim saatini görür");
+  esit((await istek("POST", yolY + "teslim", { op_id: op() }, O)).status, 409, "ikinci teslim uygulanmaz");
+  check((await istek("GET", "/api/yaghane/gun", undefined, O)).body.sira.find((x) => x.id === m[0].id).teslim > 0, "panel teslimi görür");
+  esit((await istek("POST", yolY + "geri", { op_id: op(), beklenen: "teslim" }, O)).status, 200, "teslim geri alınır");
+  esit((await istek("GET", "/api/sira/" + m[0].token)).body.teslim, null, "geri alınan teslim kalkar");
+  esit((await istek("POST", yolY + "geri", { op_id: op(), beklenen: "teslim" }, O)).status, 409, "teslimsiz satırda teslim geri alınmaz");
+  esit((await istek("POST", "/api/yaghane/sira/" + m[0].id + "/teslim", { op_id: op() }, O2)).status, 404, "başka fabrika teslim edemez");
+  const s1 = await istek("GET", "/api/sira/" + m[3].token);
+  esit([s1.body.asit, s1.body.hak_yag, s1.body.kalan_yag, s1.body.teslim], [null, null, null, null], "bitmemiş sırada sonuç yok");
+  // eski hâline: litre, hak yağı yok; m[0] yağı 102, asit boş
+  await AY({ yag_birimi: "litre", hak_orani: null });
+  await istek("POST", yolY + "yag", { op_id: op(), yag_kg: 102, asit: null }, O);
+  const c3 = await istek("GET", "/api/sira/" + m[0].token);
+  esit([c3.body.yag_birimi, c3.body.asit, c3.body.hak_yag, c3.body.kalan_yag], ["litre", null, null, 102], "hak yağı yokken kalan = çıkan");
+  // Göç uygulanmadıysa: sistem çalışır, yalnız teslim ve ayar 503 der.
+  for (const [tb, su] of [["sira", "asit"], ["sira", "hak_yag"], ["sira", "teslim"], ["yaghane", "yag_birimi"], ["yaghane", "hak_orani"]]) {
+    db.exec("ALTER TABLE " + tb + " DROP COLUMN " + su);
+  }
+  (await import(join(dir, "src/api.mjs"))).sutunOnbellegiSifirla();
+  esit((await istek("GET", "/api/sira/" + m[0].token)).status, 200, "göç yokken çiftçi sayfası çalışır");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).status, 200, "göç yokken panel çalışır");
+  esit((await istek("POST", yolY + "yag", { op_id: op(), yag_kg: 102, asit: 0.3 }, O)).status, 200, "göç yokken yağ yazılır");
+  const g503 = await istek("POST", yolY + "teslim", { op_id: op() }, O);
+  check(g503.status === 503 && /goc-sonuc/.test(g503.body.mesaj), "göç yokken teslim 503 ve ne yapılacağını söyler");
+  esit((await AY({ hak_orani: 10 })).status, 503, "göç yokken hak oranı 503");
+  esit((await AY({ kapasite_kg_saat: 1200 })).status, 200, "göç yokken kapasite ayarı çalışır");
+  db.exec(readFileSync(join(dir, "goc-sonuc.sql"), "utf8"));
 }
 
 // ofis ayarları ve anahtar izi

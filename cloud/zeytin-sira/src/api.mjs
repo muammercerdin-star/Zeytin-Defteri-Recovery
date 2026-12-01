@@ -215,7 +215,7 @@ function ofisGerekli(o) {
 
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
 async function gorunenSatirlar(db, o, gun) {
-  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "");
+  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, ""));
   const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + ")";
   // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
   // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
@@ -281,7 +281,7 @@ async function gunListesi(request, env, simdi) {
     saat: saatDakika(simdi),
     ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
     yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
-    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama },
+    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)) },
     ozet: {
       bekleyen: t.bekleyen,
       bekleyen_kg: t.bekleyenKg,
@@ -469,6 +469,115 @@ async function yeniMusteri(request, env, simdi) {
  * Satırı ekler. ad_maske sütunu (goc-liste.sql) canlıda henüz yoksa maskesiz eklenir: göç ile yayının sırası
  * müşteri eklemeyi hiçbir zaman bozmaz. Diğer hatalar aynen yukarı gider (UNIQUE yeniden denemesi dahil).
  */
+// ===================================================================== SIKIM SONUCU (birim, hak yağı, asit, teslim)
+
+const sutunlar = new Set();
+
+/** Sütun var mı (göç uygulanmış mı). Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır. */
+async function sutunVar(db, tablo, sutun) {
+  const anahtar = tablo + "." + sutun;
+  if (sutunlar.has(anahtar)) {
+    return true;
+  }
+  try {
+    await db.prepare("SELECT " + sutun + " FROM " + tablo + " LIMIT 0").all();
+  } catch {
+    return false;
+  }
+  sutunlar.add(anahtar);
+  return true;
+}
+
+/** Yalnız testler için: göç öncesini taklit ederken hatırlanan sütunları siler. */
+export function sutunOnbellegiSifirla() {
+  sutunlar.clear();
+}
+
+const GOC_SONUC = "Bu özellik için veritabanı güncellemesi (goc-sonuc.sql) henüz uygulanmadı.";
+
+/** Fabrikanın sonuç ayarları; göç yoksa varsayılan (litre, hak yağı yok). */
+async function sonucAyari(db, yaghaneId) {
+  if (!(await sutunVar(db, "yaghane", "hak_orani"))) {
+    return { yag_birimi: "litre", hak_orani: null };
+  }
+  const r = await db.prepare("SELECT yag_birimi, hak_orani FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  return {
+    yag_birimi: r && r.yag_birimi === "kg" ? "kg" : "litre",
+    hak_orani: r && r.hak_orani !== null && r.hak_orani !== undefined ? Number(r.hak_orani) : null,
+  };
+}
+
+/** İstekteki asit: alan yoksa undefined (dokunma), boşsa null (sil), sayıysa 0–10 arası; geçersizse hata. */
+function asitOku(veri) {
+  if (!Object.prototype.hasOwnProperty.call(veri, "asit")) {
+    return undefined;
+  }
+  if (veri.asit === null || veri.asit === "") {
+    return null;
+  }
+  const a = sayi(veri.asit, 0, 10);
+  if (a === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Asit 0 ile 10 arasında olmalı.");
+  }
+  return a;
+}
+
+/** İki ondalığa yuvarlar (hak yağı fişteki gibi: 1.033,50 × %10 = 103,35). */
+function yuvarla2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+/**
+ * Yağ yazılınca: hak yağı o anki orana göre hesaplanıp satıra DONDURULUR (oran sonra değişirse eski sıkım bozulmaz);
+ * asit istekte varsa yazılır. Göç yoksa sessizce geçilir (yağ zaten yazıldı).
+ */
+async function sonucEkYaz(env, o, id, yag, asit) {
+  if (!(await sutunVar(env.DB, "sira", "hak_yag"))) {
+    return;
+  }
+  const ayar = await sonucAyari(env.DB, o.yaghane_id);
+  let hak = null;
+  if (yag !== null && ayar.hak_orani !== null && ayar.hak_orani > 0) {
+    hak = yuvarla2((yag * ayar.hak_orani) / 100);
+  }
+  await env.DB.prepare("UPDATE sira SET hak_yag = ? WHERE id = ? AND yaghane_id = ?").bind(hak, id, o.yaghane_id).run();
+  if (asit !== undefined) {
+    await env.DB.prepare("UPDATE sira SET asit = ? WHERE id = ? AND yaghane_id = ?").bind(asit, id, o.yaghane_id).run();
+  }
+}
+
+/** Yağ teslim edildi (yalnız bitmiş ve yağı yazılmış satır, bir kez). */
+async function teslimEt(env, o, id, simdi) {
+  if (!(await sutunVar(env.DB, "sira", "teslim"))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_SONUC);
+  }
+  const s = await env.DB.prepare("SELECT durum, yag_kg, teslim FROM sira WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
+  if (!s) {
+    await cakisma(env.DB, o, id);
+  }
+  if (s.durum === "bitti" && (s.yag_kg === null || s.yag_kg === undefined)) {
+    throw new Hata(409, "YAG_YOK", "Önce çıkan yağı yaz, sonra teslim et.");
+  }
+  const r = await env.DB.prepare(
+    "UPDATE sira SET teslim = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL"
+  ).bind(simdi, id, o.yaghane_id).run();
+  if (r.meta.changes !== 1) {
+    await cakisma(env.DB, o, id);
+  }
+  return { durum: 200, sonuc: { id, durum: "bitti", teslim: simdi } };
+}
+
+/** Satır sorgularına eklenecek sonuç sütunları (göç varsa). onEk: "s." gibi tablo öneki. */
+async function sonucSutunlari(db, onEk) {
+  const parca = [];
+  for (const sutun of ["asit", "hak_yag", "teslim"]) {
+    if (await sutunVar(db, "sira", sutun)) {
+      parca.push(onEk + sutun);
+    }
+  }
+  return parca.length ? ", " + parca.join(", ") : "";
+}
+
 // ===================================================================== KAP (kasa / çuval / dökme)
 
 export const KAPLAR = ["kasa", "cuval", "dokme"];
@@ -618,13 +727,17 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       const yagVar = yagGeldi(veri.yag_kg);
       const yag = s && yagVar ? sayi(veri.yag_kg, 0.1, Number(s.kg)) : null;
       if (s && s.durum === "isleniyor" && yagVar && yag === null) {
-        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ litresi 0 ile zeytin kilosu arasında olmalı.");
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ miktarı 0 ile zeytin kilosu arasında olmalı.");
       }
+      const asit = asitOku(veri);
       const r = await env.DB.prepare(
         "UPDATE sira SET durum = 'bitti', bitis = ?, yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'"
       ).bind(simdi, yag, id, o.yaghane_id).run();
       if (r.meta.changes !== 1) {
         await cakisma(env.DB, o, id);
+      }
+      if (yag !== null) {
+        await sonucEkYaz(env, o, id, yag, asit);
       }
       return { durum: 200, sonuc: { id, durum: "bitti", yag_kg: yag } };
     }
@@ -633,14 +746,16 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       const s = await satirGetir(env.DB, o, id);
       const yag = s ? sayi(veri.yag_kg, 0.1, Number(s.kg)) : null;
       if (s && s.durum === "bitti" && yag === null) {
-        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ litresi 0 ile zeytin kilosu arasında olmalı.");
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ miktarı 0 ile zeytin kilosu arasında olmalı.");
       }
+      const asit = asitOku(veri);
       const r = await env.DB.prepare(
         "UPDATE sira SET yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'"
       ).bind(yag, id, o.yaghane_id).run();
       if (r.meta.changes !== 1) {
         await cakisma(env.DB, o, id);
       }
+      await sonucEkYaz(env, o, id, yag, asit);
       return { durum: 200, sonuc: { id, durum: "bitti", yag_kg: yag } };
     }
     if (islem === "iptal") {
@@ -664,10 +779,13 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
     if (islem === "duzelt") {
       return kayitDuzelt(env, o, veri, id);
     }
+    if (islem === "teslim") {
+      return teslimEt(env, o, id, simdi);
+    }
     return tasi(env, o, veri, id);
   });
   // Sıra değişti (yağ yazımı hariç): eşiğe inen çiftçilere haber at. Cevabı bloklamaz (waitUntil).
-  if (islem !== "yag") {
+  if (islem !== "yag" && islem !== "teslim") {
     bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
   }
   // Yağ yazıldıysa (sonradan ya da Bitti'yle birlikte) çiftçiye "Yağın hazır".
@@ -904,6 +1022,21 @@ export const GERI_AL_MS = 30 * 60 * 1000;
  * Kod gün içinde başkasına verilmediği için iptal edilen satır çakışmadan geri gelir.
  */
 async function geriAl(env, o, veri, id, simdi) {
+  // Teslimi geri al ("beklenen: teslim"): satır bitmiş kalır, teslim anı silinir.
+  if (veri.beklenen === "teslim") {
+    let t = null;
+    if (await sutunVar(env.DB, "sira", "teslim")) {
+      t = await env.DB.prepare("SELECT teslim FROM sira WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'").bind(id, o.yaghane_id).first();
+    }
+    if (!t || !t.teslim) {
+      await cakisma(env.DB, o, id);
+    }
+    if (Number(t.teslim) < simdi - GERI_AL_MS) {
+      throw new Hata(409, "GERI_SURE", "Geri alma süresi (30 dakika) doldu; işlem uygulanmadı.");
+    }
+    await env.DB.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
+    return { durum: 200, sonuc: { id, durum: "bitti", teslim: null } };
+  }
   const s = await env.DB.prepare("SELECT id, durum, baslama, bitis FROM sira WHERE id = ? AND yaghane_id = ?")
     .bind(id, o.yaghane_id)
     .first();
@@ -1005,7 +1138,38 @@ async function ayarDegistir(request, env, simdi) {
   await env.DB.prepare("UPDATE yaghane SET kapasite_kg_saat = ?, gun_baslangic = ? WHERE id = ?")
     .bind(kapasite, baslangic, o.yaghane_id)
     .run();
-  return json({ kapasite_kg_saat: kapasite, gun_baslangic: baslangic });
+  const sonuc = { kapasite_kg_saat: kapasite, gun_baslangic: baslangic };
+  // Yağ birimi ve hak yağı oranı (goc-sonuc.sql). Oran boş = ücret parayla alınır (hak yağı yok).
+  if (veri.yag_birimi !== undefined || veri.hak_orani !== undefined) {
+    if (!(await sutunVar(env.DB, "yaghane", "hak_orani"))) {
+      throw new Hata(503, "GOC_GEREKLI", GOC_SONUC);
+    }
+    const ayar = await sonucAyari(env.DB, o.yaghane_id);
+    let birim = ayar.yag_birimi;
+    let oran = ayar.hak_orani;
+    if (veri.yag_birimi !== undefined) {
+      if (veri.yag_birimi !== "litre" && veri.yag_birimi !== "kg") {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ birimi litre ya da kg olmalı.");
+      }
+      birim = veri.yag_birimi;
+    }
+    if (veri.hak_orani !== undefined) {
+      if (veri.hak_orani === null || veri.hak_orani === "") {
+        oran = null;
+      } else {
+        oran = sayi(veri.hak_orani, 0, 50);
+        if (oran === null) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Hak yağı oranı %0 ile %50 arasında olmalı.");
+        }
+      }
+    }
+    await env.DB.prepare("UPDATE yaghane SET yag_birimi = ?, hak_orani = ? WHERE id = ?")
+      .bind(birim === "kg" ? "kg" : null, oran, o.yaghane_id)
+      .run();
+    sonuc.yag_birimi = birim;
+    sonuc.hak_orani = oran;
+  }
+  return json(sonuc);
 }
 
 async function anahtarIzi(request, env, simdi) {
@@ -1097,7 +1261,7 @@ async function tokenSatiri(db, token, simdi) {
   }
   const kapAlani = (await kapVarMi(db)) ? "s.kap, " : "";
   const sql =
-    "SELECT s.id, s.yaghane_id, s.sira_no, s.konum, s.kod, s.kasa, s.kg, s.durum, s.gelis, s.baslama, s.bitis, s.yag_kg, " + kapAlani +
+    "SELECT s.id, s.yaghane_id, s.sira_no, s.konum, s.kod, s.kasa, s.kg, s.durum, s.gelis, s.baslama, s.bitis, s.yag_kg" + (await sonucSutunlari(db, "s.")) + ", " + kapAlani +
     "y.ad AS fabrika, y.kapasite_kg_saat FROM sira s JOIN yaghane y ON y.id = s.yaghane_id WHERE s.token = ?";
   const s = await db.prepare(sql).bind(token).first();
   if (!s) {
@@ -1137,6 +1301,14 @@ async function ciftciDurumu(env, token, simdi) {
     yag_kg: s.durum === "bitti" ? s.yag_kg : null,
     guncel: saatDakika(simdi),
   };
+  // Sıkım sonucu (fişteki gibi): birim, asit, hak yağı, size kalan yağ, teslim saati. Kişisel veri değil.
+  const ayar = await sonucAyari(env.DB, s.yaghane_id);
+  body.yag_birimi = ayar.yag_birimi;
+  const bitti = s.durum === "bitti" && s.yag_kg !== null && s.yag_kg !== undefined;
+  body.asit = bitti && s.asit !== null && s.asit !== undefined ? Number(s.asit) : null;
+  body.hak_yag = bitti && s.hak_yag !== null && s.hak_yag !== undefined ? Number(s.hak_yag) : null;
+  body.kalan_yag = bitti ? yuvarla2(Number(s.yag_kg) - (body.hak_yag || 0)) : null;
+  body.teslim = bitti && s.teslim ? saatDakika(Number(s.teslim)) : null;
   // Duraklama (arıza/mola): saat verilmez, "kısa ara" denir. Ne zaman başladığı söylenir (kişisel veri değil).
   const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
   body.duraklama = duraklama ? saatDakika(duraklama) : null;
@@ -1644,7 +1816,7 @@ export async function apiIstegi(request, env, ctx, simdi) {
     if (maske && yontem === "PUT") {
       return await maskeYaz(request, env, simdi, Number(maske[1]));
     }
-    const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri|duzelt)$/.exec(yol);
+    const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri|duzelt|teslim)$/.exec(yol);
     if (islem && yontem === "POST") {
       return await durumIslemi(request, env, simdi, Number(islem[1]), islem[2], ctx);
     }

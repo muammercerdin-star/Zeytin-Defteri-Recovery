@@ -14,7 +14,11 @@ CREATE TABLE IF NOT EXISTS yaghane (
   anahtar_izi TEXT,
   olusturma INTEGER NOT NULL,
   -- Sıra duraklatıldıysa o an (ms; arıza/mola). NULL = çalışıyor. Var olan veritabanına goc-durakla.sql ekler.
-  duraklama INTEGER
+  duraklama INTEGER,
+  -- Sıkım sonucu ayarları (goc-sonuc.sql): yağ birimi (NULL = litre) ve fabrikanın hak yağı oranı (%; NULL = ücret
+  -- parayla alınır, hak yağı yok).
+  yag_birimi TEXT CHECK (yag_birimi IS NULL OR yag_birimi IN ('litre', 'kg')),
+  hak_orani REAL CHECK (hak_orani IS NULL OR (hak_orani >= 0 AND hak_orani <= 50))
 );
 
 CREATE TABLE IF NOT EXISTS kullanici (
@@ -42,6 +46,10 @@ CREATE TABLE IF NOT EXISTS sira (
   kasa INTEGER NOT NULL CHECK (kasa BETWEEN 0 AND 500),
   -- Kap: kasa (NULL da kasa sayılır), cuval ya da dokme (traktör/römork; adet 0). goc-kap.sql ekler.
   kap TEXT CHECK (kap IS NULL OR kap IN ('kasa', 'cuval', 'dokme')),
+  -- Sıkım sonucu (goc-sonuc.sql): asit (%), hak yağı (yazıldığı andaki oranla dondurulur) ve teslim anı (ms).
+  asit REAL CHECK (asit IS NULL OR (asit >= 0 AND asit <= 10)),
+  hak_yag REAL CHECK (hak_yag IS NULL OR hak_yag >= 0),
+  teslim INTEGER,
   kg REAL NOT NULL CHECK (kg > 0 AND kg <= 100000),
   durum TEXT NOT NULL CHECK (durum IN ('sirada', 'isleniyor', 'bitti', 'iptal')),
   gelis INTEGER NOT NULL,
