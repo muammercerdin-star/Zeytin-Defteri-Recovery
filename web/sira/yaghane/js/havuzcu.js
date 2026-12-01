@@ -203,7 +203,7 @@ async function yeniEkle(olay) {
     zaman: Date.now(),
   };
   if (g.tel && yedek) {
-    defter().kaydet(yedek.kod, { tel: g.tel, link: yedek.link, siraNo: null });
+    defter().kaydet(yedek.kod, { tel: g.tel, link: yedek.link, siraNo: null, kasa: g.govde.kasa, kg: g.govde.kg });
   }
   formAc(false);
   eklendiGoster();
@@ -220,7 +220,7 @@ function eklendiGuncelle(s) {
   son.link = s.body.link;
   son.siraNo = s.body.sira_no;
   if (son.tel) {
-    defter().kaydet(son.kod, { tel: son.tel, link: son.link, siraNo: son.siraNo });
+    defter().kaydet(son.kod, { tel: son.tel, link: son.link, siraNo: son.siraNo, kasa: son.kasa, kg: son.kg });
   }
   eklendiGoster();
 }
@@ -230,7 +230,7 @@ function gonderDugmeleri(kutu, kayit, kod) {
   if (!kayit || !kayit.tel || !kayit.link) {
     return;
   }
-  const mesaj = sirraMesaji(durum.veri.yaghane.ad, kayit.siraNo, kod, listeliLink(kayit.link, durum.listeHam));
+  const mesaj = sirraMesaji(durum.veri.yaghane.ad, kayit.siraNo, kod, listeliLink(kayit.link, durum.listeHam), { kasa: kayit.kasa, kg: kayit.kg });
   const wa = el("a", "dugme ana", "WhatsApp'la gönder");
   wa.href = whatsappLinki(kayit.tel, mesaj);
   wa.target = "_blank";

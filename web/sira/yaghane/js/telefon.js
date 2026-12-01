@@ -22,9 +22,22 @@ export function sonIki(tel) {
 }
 
 /** Çiftçiye giden mesaj: isim yok, yalnız fabrika, sıra no, kod ve link. */
-export function sirraMesaji(fabrika, siraNo, kod, link) {
+/** tartim (isteğe bağlı): {kasa, kg} — araç zeytini aldıysa çiftçi evde; kantar bilgisi mesajda gelir. */
+export function sirraMesaji(fabrika, siraNo, kod, link, tartim) {
   const no = siraNo ? "Sıranız " + siraNo + " (kod " + kod + ")." : "Sıra kodunuz " + kod + ".";
-  return fabrika + ": zeytininiz sıraya alındı. " + no + " Sıranızı buradan takip edebilirsiniz: " + link;
+  return fabrika + ": zeytininiz sıraya alındı. " + tartimMetni(tartim) + no + " Sıranızı buradan takip edebilirsiniz: " + link;
+}
+
+/** "Zeytininiz tartıldı: 1.500 kg (70 kasa). " ya da kg yoksa "". */
+export function tartimMetni(tartim) {
+  const kg = Math.round(Number(tartim && tartim.kg));
+  if (!Number.isFinite(kg) || kg <= 0) {
+    return "";
+  }
+  const kasa = Number(tartim.kasa);
+  const kgYazi = kg.toLocaleString("tr-TR") + " kg";
+  const kasaYazi = Number.isInteger(kasa) && kasa > 0 ? " (" + kasa + " kasa)" : "";
+  return "Zeytininiz tartıldı: " + kgYazi + kasaYazi + ". ";
 }
 
 export function whatsappLinki(tel, mesaj) {
