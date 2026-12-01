@@ -94,6 +94,18 @@ public final class SiraSonucMesajiTest {
         esit(ld.yagMetni(), "103,4 litre", "birim yoksa litre");
         esit(ld.kalanMetni(), "", "hak yoksa kalan yazılmaz");
         esit(SiraSonucMesaji.sonucEki(ld), "", "ek yok");
+        JSONObject u = new JSONObject(l.toString());
+        u.put("kg", 800);
+        u.put("yag_kg", 185);
+        u.put("kalan_yag", 185);
+        u.put("ucret", 4000);
+        u.put("ucret_kg", 5);
+        SiraDurumu ud = SiraDurumu.coz(u);
+        esit(ud.ucretMetni(), "4.000 TL", "ücret");
+        esit(ud.ucretAyrinti(), "800 kg × 5 TL", "ücret ayrıntısı");
+        esit(SiraSonucMesaji.metin("A", "", ud).contains("Sıkım ücreti 4.000 TL (800 kg × 5 TL). Bereketli olsun."), true, "mesajda ücret");
+        esit(SiraSonucMesaji.sesli("A", "", ud).contains("Sıkım ücreti 4.000 lira. Bereketli"), true, "seslide lira");
+        esit(ld.ucretMetni(), "", "ücret yoksa boş");
         esit(SiraDurumu.ondalik2(1033.5), "1.033,5", "ondalik2 binlik");
         esit(SiraDurumu.ondalik2(10.05), "10,05", "ondalik2 baştaki sıfır");
         esit(SiraDurumu.ondalik2(93.0), "93", "ondalik2 tam");

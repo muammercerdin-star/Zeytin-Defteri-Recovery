@@ -47,13 +47,18 @@ public final class SiraDurumu {
     public final Double kalanYag;
     /** Yağ teslim edildiyse saati, örn. "14:20"; değilse boş. */
     public final String teslim;
+    /** Sıkım ücreti TL (kg × bitince dondurulan TL/kg fiyatı), fiyat yoksa null. */
+    public final Double ucret;
+    /** Dondurulan kilo başı fiyat (TL/kg), yoksa null. */
+    public final Double ucretKg;
 
     /** Sıram ekranındaki 5. adım: yağ teslim edildi (adim() bunu döndürmez; takip servisi BITTI'ye bakar). */
     public static final int ADIM_TESLIM_EDILDI = 4;
 
     private SiraDurumu(String fabrika, String kod, int siraNo, String durum, int onunde, int kasa, double kg,
                        String gelis, String tahmini, String biter, Double yagKg, String guncel, String duraklama,
-                       String kap, String yagBirimi, Double asit, Double hakYag, Double kalanYag, String teslim) {
+                       String kap, String yagBirimi, Double asit, Double hakYag, Double kalanYag, String teslim,
+                       Double ucret, Double ucretKg) {
         this.fabrika = fabrika;
         this.kod = kod;
         this.siraNo = siraNo;
@@ -73,6 +78,8 @@ public final class SiraDurumu {
         this.hakYag = hakYag;
         this.kalanYag = kalanYag;
         this.teslim = teslim;
+        this.ucret = ucret;
+        this.ucretKg = ucretKg;
     }
 
     public static SiraDurumu coz(String json) {
@@ -109,7 +116,9 @@ public final class SiraDurumu {
                 sayiOku(o, "asit"),
                 sayiOku(o, "hak_yag"),
                 sayiOku(o, "kalan_yag"),
-                metin(o, "teslim"));
+                metin(o, "teslim"),
+                sayiOku(o, "ucret"),
+                sayiOku(o, "ucret_kg"));
     }
 
     private static Double sayiOku(JSONObject o, String alan) {
@@ -338,6 +347,22 @@ public final class SiraDurumu {
             return "";
         }
         return ondalik2(asit);
+    }
+
+    /** Sıkım ücreti: "4.000 TL" / "4.012,5 TL"; fiyat yoksa ya da bitmediyse boş. */
+    public String ucretMetni() {
+        if (!durum.equals("bitti") || ucret == null || ucret <= 0) {
+            return "";
+        }
+        return ondalik2(ucret) + " TL";
+    }
+
+    /** "800 kg × 5 TL"; ücret yoksa boş. */
+    public String ucretAyrinti() {
+        if (ucretMetni().isEmpty() || ucretKg == null) {
+            return "";
+        }
+        return binlik(Math.round(kg)) + " kg × " + ondalik2(ucretKg) + " TL";
     }
 
     /** Yağ teslim edildi mi (operatör "Teslim et"e bastı). */

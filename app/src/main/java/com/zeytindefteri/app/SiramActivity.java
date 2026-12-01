@@ -458,6 +458,11 @@ public final class SiramActivity extends Activity {
                 a.setPadding(0, dp(4), 0, 0);
                 box.addView(a);
             }
+            if (!d.ucretMetni().isEmpty()) {
+                TextView u = metin("Sıkım ücreti: " + d.ucretMetni() + " (" + d.ucretAyrinti() + ")", 15, TEXT, true);
+                u.setPadding(0, dp(4), 0, 0);
+                box.addView(u);
+            }
             if (d.teslimEdildi()) {
                 TextView t = metin("✓ Yağınız teslim edildi · " + d.teslim, 15, GREEN, true);
                 t.setPadding(0, dp(6), 0, 0);

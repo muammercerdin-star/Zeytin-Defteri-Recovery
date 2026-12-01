@@ -54,6 +54,9 @@ final class SiraSonucMesaji {
         if (!d.asitMetni().isEmpty()) {
             b.append("Asit ").append(d.asitMetni()).append(". ");
         }
+        if (!d.ucretMetni().isEmpty()) {
+            b.append("Sıkım ücreti ").append(d.ucretMetni()).append(" (").append(d.ucretAyrinti()).append("). ");
+        }
         return b.toString();
     }
 
@@ -106,6 +109,9 @@ final class SiraSonucMesaji {
         }
         if (!d.asitMetni().isEmpty()) {
             b.append("Asit ").append(d.asitMetni()).append(". ");
+        }
+        if (!d.ucretMetni().isEmpty()) {
+            b.append("Sıkım ücreti ").append(d.ucretMetni().replace(" TL", " lira")).append(". ");
         }
         b.append("Bereketli olsun. Yağınızı teslim almaya gelebilirsiniz.");
         if (!d.fabrika.isEmpty()) {
