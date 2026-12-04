@@ -17,7 +17,8 @@ import okhttp3.ResponseBody;
 import org.json.JSONObject;
 
 /**
- * Patron Kokpiti'nin sira.zeytindefteri.tr istemcisi (Faz 2, salt okunur; tek yazma /olaylar/okundu).
+ * Patron Kokpiti'nin sira.zeytindefteri.tr istemcisi (Faz 2 salt okunur; yazmalar: /olaylar/okundu ve Faz 3'te
+ * bildirim kaydı /patron/cihaz ile hat eşiği /patron/ayar).
  * Oturum çerezi (zs_oturum) PatronDepo'da Keystore ile şifreli durur; her istekte "Cookie" başlığıyla gider.
  * Origin başlığı gönderilmez. Bütün ağ çağrıları arka plan iş parçacığında (calistir) yapılır; UI iş
  * parçacığından çağrılırsa IllegalStateException. Çerez, şifre ve cevap gövdesi hiçbir yere loglanmaz.
@@ -42,6 +43,13 @@ final class SiraPatronIstemci {
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.SECONDS)
             .followRedirects(false)
+            .build();
+    /**
+     * Bildirim itmesi gelince (FirebaseMessagingService arka plan iş parçacığı) kısa süreli istemci: işletim sistemi
+     * servisi uzun süre beklemez. Bağlantı havuzu ortaktır.
+     */
+    private static final OkHttpClient KISA = HTTP.newBuilder()
+            .callTimeout(8, TimeUnit.SECONDS)
             .build();
     private static final String GUN_DESENI = "\\d{4}-\\d{2}-\\d{2}";
 
@@ -153,6 +161,78 @@ final class SiraPatronIstemci {
         }
     }
 
+    /**
+     * GET /api/yaghane/olaylar?sonra=&limit= bildirim için: kısa zaman aşımı, önbelleğe YAZMAZ (olay ekranının
+     * önbelleği yalnız o ekranın tam listesiyle güncellenir). Ham JSON döner.
+     */
+    String yeniOlaylar(long sonra, int limit) throws PatronYanit.Hata {
+        arkaPlandaMi();
+        long s = Math.max(0, sonra);
+        int l = Math.max(1, Math.min(200, limit));
+        Request istek = oturumlu("/api/yaghane/olaylar?sonra=" + s + "&limit=" + l).get().build();
+        String metin = calis(KISA, istek);
+        if (OlayModel.oku(metin) == null) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /**
+     * POST /api/yaghane/patron/cihaz {fcm, gece}: bu telefonun bildirim kaydı (Faz 3). FCM jetonu yalnız gövdede
+     * gider; hiçbir yere loglanmaz.
+     */
+    void cihazKaydet(String fcm, boolean gece) throws PatronYanit.Hata {
+        arkaPlandaMi();
+        JSONObject govde = new JSONObject();
+        try {
+            govde.put("fcm", fcm);
+            govde.put("gece", gece ? 1 : 0);
+        } catch (Exception e) {
+            throw PatronYanit.cevrimdisi();
+        }
+        Request istek = oturumlu("/api/yaghane/patron/cihaz")
+                .post(RequestBody.create(govde.toString(), JSON))
+                .build();
+        calis(istek);
+    }
+
+    /** DELETE /api/yaghane/patron/cihaz {fcm}: bildirimler kapatılınca ve çıkışta kayıt silinir. */
+    void cihazSil(String fcm) throws PatronYanit.Hata {
+        arkaPlandaMi();
+        JSONObject govde = new JSONObject();
+        try {
+            govde.put("fcm", fcm);
+        } catch (Exception e) {
+            throw PatronYanit.cevrimdisi();
+        }
+        Request istek = oturumlu("/api/yaghane/patron/cihaz")
+                .delete(RequestBody.create(govde.toString(), JSON))
+                .build();
+        calis(istek);
+    }
+
+    /** POST /api/yaghane/patron/ayar {hat_esik_dk}: null = hat uyarısı kapalı. Sunucunun yazdığı değer döner. */
+    Integer hatEsigiYaz(Integer dakika) throws PatronYanit.Hata {
+        arkaPlandaMi();
+        JSONObject govde = new JSONObject();
+        try {
+            govde.put("hat_esik_dk", dakika == null ? JSONObject.NULL : dakika);
+        } catch (Exception e) {
+            throw PatronYanit.cevrimdisi();
+        }
+        Request istek = oturumlu("/api/yaghane/patron/ayar")
+                .post(RequestBody.create(govde.toString(), JSON))
+                .build();
+        String metin = calis(istek);
+        try {
+            JSONObject ayar = new JSONObject(metin).optJSONObject("ayar");
+            Double d = KokpitModel.sayi(ayar, "hat_esik_dk");
+            return d == null ? null : d.intValue();
+        } catch (Exception e) {
+            throw PatronYanit.hata(502, null, false);
+        }
+    }
+
     /** POST /api/yaghane/cikis. Ağ hatası yok sayılır; yerel silme çağıranın (PatronDepo.cikis) işidir. */
     void cikis() {
         arkaPlandaMi();
@@ -191,7 +271,11 @@ final class SiraPatronIstemci {
     }
 
     private String calis(Request istek) throws PatronYanit.Hata {
-        try (Response r = HTTP.newCall(istek).execute()) {
+        return calis(HTTP, istek);
+    }
+
+    private String calis(OkHttpClient istemci, Request istek) throws PatronYanit.Hata {
+        try (Response r = istemci.newCall(istek).execute()) {
             String metin = govdeOku(r);
             if (r.code() == 200) {
                 return metin;

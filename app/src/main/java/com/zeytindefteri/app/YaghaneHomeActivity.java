@@ -62,6 +62,8 @@ public final class YaghaneHomeActivity extends Activity {
         depo = new PatronDepo(this);
         istemci = new SiraPatronIstemci(depo);
         body = PatronEkran.iskelet(this, YaghaneUi.TAB_HOME);
+        // Faz 3: kokpit açılışında bildirim kaydı (açıksa ve izin varsa; en çok 10 dakikada bir, hata sessiz).
+        PatronBildirimKayit.kaydet(this, false, null);
     }
 
     @Override
@@ -114,11 +116,23 @@ public final class YaghaneHomeActivity extends Activity {
                 return;
             }
             sonHata = hata;
+            if (hata == null) {
+                kayitDenetle(json);
+            }
             ciz();
             if (acik) {
                 zamanlayici.postDelayed(periyodik, YENILEME_MS);
             }
         });
+    }
+
+    /** Kokpit "bildirim.cihaz_kayitli: false" derse (sunucu kaydı düşmüşse) yeniden kayıt denenir. */
+    private void kayitDenetle(String json) {
+        KokpitModel k = KokpitModel.oku(json);
+        if (k == null || !Boolean.FALSE.equals(k.cihazKayitli)) {
+            return;
+        }
+        PatronBildirimKayit.kaydet(this, false, null);
     }
 
     // ------------------------------------------------------------------ çizim

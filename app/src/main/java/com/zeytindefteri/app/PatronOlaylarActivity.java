@@ -39,6 +39,8 @@ public final class PatronOlaylarActivity extends Activity {
             return;
         }
         istemci = new SiraPatronIstemci(depo);
+        // Bildirimden ya da kokpitten açıldı: uyarılar görüldü, bildirim kaldırılır (Faz 3).
+        PatronBildirim.kapat(this);
         Intent i = getIntent();
         sonOlayId = i == null ? 0 : i.getLongExtra(EK_SON_ID, 0);
         body = PatronEkran.iskelet(this, -1);

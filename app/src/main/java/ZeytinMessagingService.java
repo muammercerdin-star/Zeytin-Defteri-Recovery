@@ -21,6 +21,8 @@ public final class ZeytinMessagingService extends FirebaseMessagingService {
         PushRegistration.saveToken(token);
         // FCM anahtarı yenilendi: takip edilen sıraları yeni anahtarla sıra sunucusuna yeniden kaydet (anlık bildirim).
         SiraFcmKayit.yenile(this, token);
+        // Faz 3: patron oturumu varsa yeni jeton patron bildirim kaydına da yazılır.
+        PatronBildirimKayit.yeniJeton(this, token);
     }
     public static void ensureChannel(Context c) {
         if(Build.VERSION.SDK_INT>=26) ((NotificationManager)c.getSystemService(NOTIFICATION_SERVICE))
@@ -29,6 +31,11 @@ public final class ZeytinMessagingService extends FirebaseMessagingService {
     @Override public void onMessageReceived(RemoteMessage message) {
         Map<String,String> d=message.getData();
         if("sira".equals(d.get("type"))) { siraBildirimi(d); return; }
+        // Faz 3: içeriksiz patron itmesi. Olaylar telefonun kendi oturumuyla çekilir, bildirim telefonda kurulur.
+        if(PatronBildirim.TUR.equals(d.get("type"))) {
+            PatronBildirim.itmeGeldi(this);
+            return;
+        }
         String post=d.get("post_id"),comment=d.get("comment_id"),uid=d.get("recipient_uid"),session=d.get("session_id");
         if(!"meydan_reply".equals(d.get("type")) || !validId(post)||!validId(comment)||!PushRegistration.accepts(this,uid,session))return;
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=PackageManager.PERMISSION_GRANTED)return;

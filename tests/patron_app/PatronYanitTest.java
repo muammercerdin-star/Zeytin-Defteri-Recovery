@@ -53,6 +53,13 @@ public final class PatronYanitTest {
         esit(PatronYanit.Tur.GOC_GEREKLI, goc.tur, "503 GOC_GEREKLI");
         esit("Sunucu güncelleniyor. Biraz sonra yeniden deneyin.", goc.getMessage(), "503 mesajı");
         esit(PatronYanit.Tur.SUNUCU, PatronYanit.hata(503, "<html>", false).tur, "503 başka → SUNUCU");
+        PatronYanit.Hata fcm = PatronYanit.hata(503, "{\"hata\":\"FCM_KAPALI\",\"mesaj\":\"…\"}", false);
+        esit(PatronYanit.Tur.FCM_KAPALI, fcm.tur, "503 FCM_KAPALI");
+        esit(true, PatronYanit.bildirimSessiz(fcm), "FCM_KAPALI sessiz geçilir");
+        esit(true, PatronYanit.bildirimSessiz(PatronYanit.hata(404, "{\"hata\":\"YOK\"}", false)), "404 (sunucu güncellenmedi) sessiz");
+        esit(true, PatronYanit.bildirimSessiz(goc), "GOC_GEREKLI sessiz");
+        esit(false, PatronYanit.bildirimSessiz(PatronYanit.hata(500, null, false)), "500 sessiz değil");
+        esit(false, PatronYanit.bildirimSessiz(PatronYanit.hata(403, null, false)), "403 sessiz değil");
         esit(PatronYanit.Tur.SUNUCU, PatronYanit.hata(500, null, false).tur, "500 → SUNUCU");
         esit(PatronYanit.Tur.CEVRIMDISI, PatronYanit.cevrimdisi().tur, "ağ yok → ÇEVRİMDIŞI");
         esit(PatronYanit.Tur.PATRON_DEGIL, PatronYanit.patronDegil().tur, "patron:false → patron değil");

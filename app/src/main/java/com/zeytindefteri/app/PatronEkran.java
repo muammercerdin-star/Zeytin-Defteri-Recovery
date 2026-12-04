@@ -89,7 +89,10 @@ final class PatronEkran {
         a.startActivity(new Intent(a, FabrikaParolaActivity.class));
     }
 
-    /** Onaylı çıkış: sunucu oturumu kapatılır (ağ yoksa yine de), çerez, sır ve önbellek silinir. */
+    /**
+     * Onaylı çıkış: önce bu telefonun bildirim kaydı silinir (DELETE /patron/cihaz; başarısızsa da çıkış sürer),
+     * sonra sunucu oturumu kapatılır (ağ yoksa yine de), çerez, sır ve önbellek silinir, bildirim kaldırılır.
+     */
     static void cikis(Activity a) {
         String mesaj = "Bu telefondaki patron oturumu, fabrika parolası ve kayıtlı kokpit bilgileri silinir. "
                 + "Yeniden girmek için kullanıcı adı, şifre ve fabrika parolası gerekir.";
@@ -98,13 +101,27 @@ final class PatronEkran {
             SiraPatronIstemci istemci = new SiraPatronIstemci(depo);
             SiraPatronIstemci.calistir(() -> {
                 try {
+                    bildirimKaydiniSil(depo, istemci);
                     istemci.cikis();
                 } finally {
                     depo.cikis();
                 }
                 return Boolean.TRUE;
-            }, (tamam, hata) -> giriseDon(a));
+            }, (tamam, hata) -> {
+                PatronBildirim.kapat(a);
+                giriseDon(a);
+            });
         });
+    }
+
+    /** Çıkışta bildirim kaydını siler; ağ ya da sunucu hatası çıkışı durdurmaz. */
+    private static void bildirimKaydiniSil(PatronDepo depo, SiraPatronIstemci istemci) {
+        try {
+            PatronBildirimKayit.silArkaPlanda(depo, istemci);
+        } catch (PatronYanit.Hata h) {
+            // Sunucudaki kayıt ilk itmede (oturum yok → kokpit çekilemez) işe yaramaz; jeton ölünce de silinir.
+            return;
+        }
     }
 
     /** Sır varsa ve sunucudaki izle eşleşiyorsa ad anahtarı (çağıran işi bitince sıfırlar); yoksa null. */

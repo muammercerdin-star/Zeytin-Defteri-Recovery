@@ -55,6 +55,7 @@ public final class KokpitModelTest {
         eksik(oku(dir.resolve("eksik.json")));
         bicimler();
         bozuk();
+        bildirim(ornekJson);
 
         System.out.println("PASS " + gecen + "/" + toplam + " KokpitModel");
         if (gecen != toplam) {
@@ -202,6 +203,28 @@ public final class KokpitModelTest {
         esit("den", KokpitModel.saatEki("12:00"), "12:00'den");
         esit("dan", KokpitModel.saatEki("00:00"), "00:00'dan");
         esit("dan", KokpitModel.saatEki("16:09"), "16:09'dan");
+    }
+
+    /** Faz 3: hat eşiği ve "bildirim" alanı (eski sunucuda alan yoksa null). */
+    private static void bildirim(String ornekJson) throws Exception {
+        KokpitModel k = KokpitModel.oku(ornekJson);
+        esit(Integer.valueOf(60), k.hatEsikDk, "hat eşiği 60");
+        esit(Boolean.TRUE, k.cihazKayitli, "bildirim: cihaz kayıtlı");
+        esit(Integer.valueOf(0), k.bildirimGece, "bildirim: gece 0");
+        JSONObject o = new JSONObject(ornekJson);
+        o.remove("bildirim");
+        o.getJSONObject("ayar").put("hat_esik_dk", JSONObject.NULL);
+        KokpitModel eski = KokpitModel.oku(o.toString());
+        esit(null, eski.cihazKayitli, "bildirim alanı yoksa cihazKayitli null (eski sunucu)");
+        esit(null, eski.bildirimGece, "bildirim alanı yoksa gece null");
+        esit(null, eski.hatEsikDk, "hat eşiği null → kapalı");
+        o.put("bildirim", new JSONObject("{\"cihaz_kayitli\":false,\"gece\":null}"));
+        KokpitModel kayitsiz = KokpitModel.oku(o.toString());
+        esit(Boolean.FALSE, kayitsiz.cihazKayitli, "bildirim: kayıtsız → false (yeniden kayıt tetiklenir)");
+        esit(null, kayitsiz.bildirimGece, "bildirim: gece null");
+        o.put("bildirim", new JSONObject("{}"));
+        esit(null, KokpitModel.oku(o.toString()).cihazKayitli, "bildirim nesnesi boşsa null");
+        esit(null, KokpitModel.oku("{}").cihazKayitli, "boş kokpit: null");
     }
 
     private static void bozuk() {

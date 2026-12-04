@@ -393,6 +393,8 @@
         <activity android:name=".PatronDefterActivity" android:exported="false" />
         <activity android:name=".PatronCariActivity" android:exported="false" />
         <activity android:name=".PatronKasaActivity" android:exported="false" />
+        <!-- Faz 3: patron bildirim ayarları (Daha Fazla → Bildirimler). POST_NOTIFICATIONS izni zaten var. -->
+        <activity android:name=".PatronBildirimAyarActivity" android:exported="false" />
         <activity android:name=".OilActivity" android:exported="false" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".LearnedActivity" android:exported="false" android:screenOrientation="portrait" />

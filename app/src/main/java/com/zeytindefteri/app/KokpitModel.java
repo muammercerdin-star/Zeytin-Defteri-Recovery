@@ -96,6 +96,12 @@ final class KokpitModel {
     final double beklenenUcretToplam;
     final int okunmamis;
     final long sonOlayId;
+    /** Hat durma eşiği (dakika); null = hat uyarısı kapalı (Faz 3). */
+    final Integer hatEsikDk;
+    /** Bu patron hesabının kayıtlı bildirim cihazı var mı; sunucu eskiyse (alan yoksa) null. */
+    final Boolean cihazKayitli;
+    /** En son kaydedilen cihazın gece ayarı (0/1); yoksa null. */
+    final Integer bildirimGece;
     final List<Satir> sira;
 
     private KokpitModel(JSONObject o) {
@@ -127,6 +133,12 @@ final class KokpitModel {
         beklenenUcretToplam = sifirIse(sayi(oz, "beklenen_ucret_toplam"));
         okunmamis = (int) uzun(ol, "okunmamis", 0);
         sonOlayId = uzun(ol, "son_id", 0);
+        Double esik = sayi(a, "hat_esik_dk");
+        hatEsikDk = esik == null ? null : esik.intValue();
+        JSONObject bil = nesne(o, "bildirim");
+        cihazKayitli = bil == null || !bil.has("cihaz_kayitli") ? null : dogru(bil, "cihaz_kayitli");
+        Double gece = sayi(bil, "gece");
+        bildirimGece = gece == null ? null : gece.intValue();
         List<Satir> l = new ArrayList<>();
         JSONArray dizi = o.optJSONArray("sira");
         if (dizi != null) {

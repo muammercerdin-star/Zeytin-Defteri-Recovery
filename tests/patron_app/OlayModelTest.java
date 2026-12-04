@@ -41,7 +41,18 @@ public final class OlayModelTest {
 
         esit("Sıra 2 · Tarife altı ücret · ofis2 · 14:20", metin(9, t1, "TARIFE_ALTI", 2, null, null, "ofis2"), "TARIFE_ALTI");
         esit("Kasa kaydı silindi · ofis1 · 14:20", metin(10, t1, "KASA_SILINDI", null, null, null, "ofis1"), "KASA_SILINDI");
-        esit("Sıra 7 · Randıman uyarısı · 14:25", metin(11, t2, "RANDIMAN", 7, 4.1, 5.6, null), "RANDIMAN");
+        esit("Sıra 7 randıman düşük: 6,1 kg/lt (7 günlük ort. 5,0) · 14:25", metin(11, t2, "RANDIMAN", 7, 5.0, 6.1, null), "RANDIMAN (Faz 3 metni)");
+        esit("Sıra 7 randıman düşük: 6,3 kg/lt (7 günlük ort. 5,2) · 14:25", metin(16, t2, "RANDIMAN", 7, 5.17, 6.25, null), "RANDIMAN bir ondalık, yukarı yuvarlama");
+        esit("Bir sıra randıman düşük: 6,0 kg/lt (7 günlük ort. 5,0) · 14:25", metin(17, t2, "RANDIMAN", null, 5.0, 6.0, null), "RANDIMAN sıra no yok");
+        esit("Sıra 7 · Randıman uyarısı · 14:25", metin(18, t2, "RANDIMAN", 7, null, null, null), "RANDIMAN değer yoksa genel metin");
+        esit("Hat 45 dakikadır durdu · 14:20", metin(19, t1, "HAT_DURDU", null, 45.0, null, null), "HAT_DURDU (Faz 3 metni)");
+        esit("Hat 31 dakikadır durdu · 14:20", metin(20, t1, "HAT_DURDU", 3, 31.0, null, null), "HAT_DURDU sıra no gösterilmez");
+        esit("Yağhane uyarısı", OlayModel.bildirimBasligi(1), "bildirim başlığı: tek uyarı");
+        esit("Yağhane uyarısı", OlayModel.bildirimBasligi(0), "bildirim başlığı: 0 → tek");
+        esit("2 yeni uyarı", OlayModel.bildirimBasligi(2), "bildirim başlığı: 2 yeni uyarı");
+        esit("3 yeni uyarı", OlayModel.bildirimBasligi(3), "bildirim başlığı: 3 yeni uyarı");
+        esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı metni içeriksiz");
+        esit(7L, m.enYeni().id, "en yeni olay");
         esit("Olay: YENI_KOD · havuz1 · 14:20", metin(12, t1, "YENI_KOD", null, null, null, "havuz1"), "bilinmeyen kod");
         esit("Bir sıra iptal edildi (1.250 kg) · ofis1 · 14:20", metin(13, t1, "IPTAL", null, 1250.0, null, "ofis1"), "sıra no yoksa");
         esit("Sıra 3 kilo değişti: 390,5 → 410 kg", metin(14, 0, "KILO_DEGISTI", 3, 390.5, 410.0, ""), "ondalıklı kilo, kişi ve saat yok");
@@ -50,6 +61,7 @@ public final class OlayModelTest {
         OlayModel bos = OlayModel.oku("{\"olaylar\":[],\"okunmamis\":0}");
         esit(0, bos.olaylar.size(), "boş liste");
         esit(0L, bos.sonId(), "boş: son id 0");
+        esit(null, bos.enYeni(), "boş: en yeni yok");
         esit(0, OlayModel.oku("{}").olaylar.size(), "olaylar alanı yok → boş");
         esit(null, OlayModel.oku("bozuk"), "bozuk → null");
         esit(null, OlayModel.oku(null), "null → null");

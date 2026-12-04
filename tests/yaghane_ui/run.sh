@@ -15,6 +15,9 @@ PATRON="$M/TezgahWebProtocol.java $M/TezgahWebCrypto.java $M/SifreliMetin.java $
 PATRON="$PATRON $M/KokpitModel.java $M/OlayModel.java $M/PatronYanit.java $M/PatronDepo.java $M/SiraPatronIstemci.java"
 PATRON="$PATRON $M/PatronEkran.java $M/PatronGirisActivity.java $M/FabrikaParolaActivity.java $M/PatronOlaylarActivity.java"
 PATRON="$PATRON $M/PatronDefterActivity.java $M/PatronBilgiActivity.java $M/PatronCariActivity.java $M/PatronKasaActivity.java"
+# Faz 3: patron bildirimi (Notification/FCM stub'ları tests/patron_app/stubs'ta). ZeytinMessagingService burada
+# derlenmez (Meydan/Sıram bağımlılıkları); patron dalı tests/patron_app/check_wiring.py ile denetlenir.
+PATRON="$PATRON $M/PatronBildirim.java $M/PatronBildirimKayit.java $M/PatronBildirimAyarActivity.java"
 java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -Xlint:-serial -Werror -encoding UTF-8 --release 11 -d "$D" $STUBS \
   $M/UserRole.java $M/YaghaneQueue.java $M/YaghaneFinance.java $M/TurkishText.java $M/RoleActivity.java \
   $M/YaghaneUi.java $M/YaghaneHomeActivity.java $M/YaghaneLedgerActivity.java $M/YaghaneCariActivity.java \

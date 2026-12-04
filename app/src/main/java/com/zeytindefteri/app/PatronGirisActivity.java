@@ -86,6 +86,8 @@ public final class PatronGirisActivity extends Activity {
                 hataGoster(h.getMessage());
                 return;
             }
+            // Faz 3: bildirim açıksa (ve izin varsa) bu telefon patron bildirimine kaydedilir; hata sessizdir.
+            PatronBildirimKayit.kaydet(this, true, null);
             if (depo.sir() == null && !depo.parolaAtlandi()) {
                 PatronEkran.parolaEkrani(this);
                 finish();

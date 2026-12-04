@@ -37,5 +37,6 @@
     { "id": 15, "sira_no": 5, "kod": "2121", "durum": "sirada", "kap": "kasa", "kasa": 40, "kg": 1000, "gelis": 1763790400000, "baslama": null, "bitis": null, "tahmini": "18:30", "yag_kg": null, "asit": null, "hak_yag": null, "ucret_kg": null, "teslim": 0, "ad_sifreli": "__AD3__" },
     { "id": 16, "sira_no": 6, "kod": "2122", "durum": "sirada", "kap": "kasa", "kasa": 10, "kg": 250, "gelis": 1763790500000, "baslama": null, "bitis": null, "tahmini": "19:45", "yag_kg": null, "asit": null, "hak_yag": null, "ucret_kg": null, "teslim": 0, "ad_sifreli": "1.bozukmetin" }
   ],
-  "olay": { "okunmamis": 2, "son_id": 7 }
+  "olay": { "okunmamis": 2, "son_id": 7 },
+  "bildirim": { "cihaz_kayitli": true, "gece": 0 }
 }

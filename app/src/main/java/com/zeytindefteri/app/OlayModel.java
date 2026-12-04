@@ -19,6 +19,11 @@ final class OlayModel {
     static final String HAT_DURDU = "HAT_DURDU";
     static final String RANDIMAN = "RANDIMAN";
 
+    /** Patron bildiriminin kilit ekranı (herkese açık) sürümü: içerik yok (Faz 3). */
+    static final String KILIT_METNI = "Yağhane: yeni uyarı";
+    /** Tek yeni uyarıda bildirim başlığı. */
+    static final String TEK_UYARI_BASLIGI = "Yağhane uyarısı";
+
     /** Bir olay satırı. */
     static final class Olay {
         final long id;
@@ -104,7 +109,9 @@ final class OlayModel {
      * Tek satır metin:
      * IPTAL → "Sıra 4 iptal edildi (200 kg) · ofis1 · 14:20"
      * KILO_DEGISTI → "Sıra 3 kilo değişti: 390 → 410 kg · ofis1 · 14:25"
-     * diğerleri → "Sıra 4 · Hat durdu · ofis1 · 14:20" (olmayan parçalar atlanır).
+     * HAT_DURDU → "Hat 45 dakikadır durdu · 14:20" (dakika yoksa "Hat durdu · 14:20")
+     * RANDIMAN → "Sıra 7 randıman düşük: 6,1 kg/lt (7 günlük ort. 5,0) · 14:25" (değer yoksa genel metin)
+     * diğerleri → "Sıra 4 · Tarife altı ücret · ofis1 · 14:20" (olmayan parçalar atlanır).
      */
     static String metin(Olay o) {
         StringBuilder b = new StringBuilder();
@@ -116,6 +123,12 @@ final class OlayModel {
         } else if (KILO_DEGISTI.equals(o.kod)) {
             b.append(siraOnEki(o)).append(" kilo değişti: ");
             b.append(sayi(o.eski)).append(" → ").append(sayi(o.yeni)).append(" kg");
+        } else if (HAT_DURDU.equals(o.kod) && o.eski != null) {
+            b.append("Hat ").append(KokpitModel.sayiYaz(o.eski, 0, 0)).append(" dakikadır durdu");
+        } else if (RANDIMAN.equals(o.kod) && o.eski != null && o.yeni != null) {
+            b.append(siraOnEki(o)).append(" randıman düşük: ");
+            b.append(KokpitModel.sayiYaz(o.yeni, 1, 1)).append(" kg/lt (7 günlük ort. ");
+            b.append(KokpitModel.sayiYaz(o.eski, 1, 1)).append(')');
         } else {
             if (o.siraNo != null) {
                 b.append("Sıra ").append(o.siraNo).append(" · ");
@@ -152,6 +165,28 @@ final class OlayModel {
             return "Randıman uyarısı";
         }
         return kod == null || kod.isEmpty() ? "Olay" : "Olay: " + kod;
+    }
+
+    /**
+     * Patron bildiriminin başlığı: okunmamış uyarı sayısı 1 ya da daha azsa "Yağhane uyarısı", çoksa "3 yeni uyarı".
+     * Bildirim tek ve sabit etiketlidir; her yeni olayda başlık sayıyla güncellenir.
+     */
+    static String bildirimBasligi(int okunmamis) {
+        if (okunmamis <= 1) {
+            return TEK_UYARI_BASLIGI;
+        }
+        return okunmamis + " yeni uyarı";
+    }
+
+    /** Listedeki en yeni (kimliği en büyük) olay; liste boşsa null. */
+    Olay enYeni() {
+        Olay son = null;
+        for (Olay o : olaylar) {
+            if (son == null || o.id > son.id) {
+                son = o;
+            }
+        }
+        return son;
     }
 
     private static String siraOnEki(Olay o) {

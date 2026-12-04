@@ -18,8 +18,10 @@ import javax.crypto.spec.GCMParameterSpec;
  * Patron Kokpiti'nin telefondaki deposu.
  * - "patron_kokpit": oturum çerezi ve fabrika sırrı, Android Keystore'da (AndroidKeyStore, AES/GCM) bu uygulama
  *   kullanıcısına özel takma adla üretilen anahtarla şifreli; ayrıca kısa ad, fabrika adı, kullanıcı adı.
- * - "patron_onbellek": son kokpit ve olay JSON'u, ham hâliyle (isimler şifreli) ve alındığı zamanla.
- *   Çözülmüş isim diske hiç yazılmaz.
+ * - "patron_onbellek": son kokpit ve olay JSON'u, ham hâliyle (isimler şifreli) ve alındığı zamanla; Faz 3'te
+ *   bildirilen son olay kimliği (aynı olay iki kez bildirilmez). Çözülmüş isim diske hiç yazılmaz.
+ * - Faz 3 bildirim ayarları ("patron_kokpit"): bildirim açık mı (varsayılan açık), gece de bildir (varsayılan açık)
+ *   ve sunucuya kaydedilen FCM jetonu (kapatırken / çıkışta silmek için). Jeton bir cihaz tanımlayıcısıdır, loglanmaz.
  * İki tercih dosyası da Google yedeğine ve cihaz aktarımına girmez (res/xml/push_*_rules.xml).
  * Keystore kullanılamazsa sır ve çerez yalnız bu süreçte bellekte tutulur (diske düz yazılmaz).
  * Hiçbir değer loglanmaz.
@@ -40,6 +42,10 @@ final class PatronDepo {
     private static final String K_KOKPIT_ZAMAN = "kokpit_zaman";
     private static final String K_OLAY = "olay_json";
     private static final String K_OLAY_ZAMAN = "olay_zaman";
+    private static final String K_SON_BILDIRILEN = "son_bildirilen_olay";
+    private static final String K_BILDIRIM = "bildirim_acik";
+    private static final String K_GECE = "bildirim_gece";
+    private static final String K_FCM = "bildirim_fcm";
 
     /** Keystore yoksa yedek: yalnız bu süreçte bellekte. */
     private static volatile String bellekCerez;
@@ -169,6 +175,52 @@ final class PatronDepo {
     Onbellek olayOnbellek() {
         String j = onbellek().getString(K_OLAY, null);
         return j == null ? null : new Onbellek(j, onbellek().getLong(K_OLAY_ZAMAN, 0));
+    }
+
+    // ------------------------------------------------------------------ bildirim (Faz 3)
+
+    /** Bildirilen son olay kimliği; hiç bildirilmediyse 0. */
+    long sonBildirilen() {
+        return onbellek().getLong(K_SON_BILDIRILEN, 0);
+    }
+
+    /** Bildirilen son olay kimliği yalnız ileri gider. */
+    void sonBildirilenYaz(long id) {
+        if (id <= sonBildirilen()) {
+            return;
+        }
+        onbellek().edit().putLong(K_SON_BILDIRILEN, id).commit();
+    }
+
+    /** Bildirimler açık mı (varsayılan açık; Android 13+ izni ayrıca gerekir). */
+    boolean bildirimAcik() {
+        return prefs().getBoolean(K_BILDIRIM, true);
+    }
+
+    void bildirimAcikYaz(boolean acik) {
+        prefs().edit().putBoolean(K_BILDIRIM, acik).apply();
+    }
+
+    /** Gece de bildir (22:00–05:00); varsayılan açık. */
+    boolean geceBildir() {
+        return prefs().getBoolean(K_GECE, true);
+    }
+
+    void geceBildirYaz(boolean gece) {
+        prefs().edit().putBoolean(K_GECE, gece).apply();
+    }
+
+    /** Sunucuya kaydedilen FCM jetonu; yoksa null. */
+    String kayitliFcm() {
+        return prefs().getString(K_FCM, null);
+    }
+
+    void kayitliFcmYaz(String fcm) {
+        if (fcm == null) {
+            prefs().edit().remove(K_FCM).apply();
+            return;
+        }
+        prefs().edit().putString(K_FCM, fcm).apply();
     }
 
     void onbellekSil() {

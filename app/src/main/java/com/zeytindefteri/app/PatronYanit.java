@@ -25,6 +25,8 @@ final class PatronYanit {
         COK_DENEME,
         /** 503 GOC_GEREKLI. */
         GOC_GEREKLI,
+        /** 503 FCM_KAPALI: sunucuda anlık bildirim kapalı (Faz 3). */
+        FCM_KAPALI,
         /** Ağ yok / zaman aşımı / sunucuya ulaşılamıyor. */
         CEVRIMDISI,
         /** Diğer her şey. */
@@ -149,10 +151,24 @@ final class PatronYanit {
             long bekle = KokpitModel.uzun(o, "bekle_sn", 0);
             return new Hata(Tur.COK_DENEME, http, cokDenemeMesaji(bekle));
         }
+        if (http == 503 && "FCM_KAPALI".equals(kod)) {
+            return new Hata(Tur.FCM_KAPALI, http, "Anlık bildirim şu an sunucuda kapalı. Uyarılar kokpitte görünmeye devam eder.");
+        }
         if (http == 503 && "GOC_GEREKLI".equals(kod)) {
             return new Hata(Tur.GOC_GEREKLI, http, "Sunucu güncelleniyor. Biraz sonra yeniden deneyin.");
         }
         return new Hata(Tur.SUNUCU, http, "Sunucuda bir sorun oldu (HTTP " + http + "). Biraz sonra yeniden deneyin.");
+    }
+
+    /**
+     * Bildirim kaydında sessizce geçilecek hata mı: sunucuda FCM kapalı (503 FCM_KAPALI), sunucu henüz güncellenmedi
+     * (404) ya da göç eksik (503 GOC_GEREKLI). Kokpit bu hatalarla bozulmaz; kayıt sonra yeniden denenir.
+     */
+    static boolean bildirimSessiz(Hata h) {
+        if (h == null) {
+            return true;
+        }
+        return h.tur == Tur.FCM_KAPALI || h.tur == Tur.GOC_GEREKLI || h.http == 404;
     }
 
     static Hata patronDegil() {

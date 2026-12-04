@@ -1,4 +1,4 @@
-"""Faz 2 Patron Kokpiti: bağlantı ve güvenlik kurallarının statik denetimi.
+"""Faz 2 Patron Kokpiti + Faz 3 patron bildirimi: bağlantı ve güvenlik kurallarının statik denetimi.
 
 Derleme denetimi tests/yaghane_ui/run.sh'tadır (Android imza stub'larıyla); burada iş emrindeki kurallar
 (log yok, Origin yok, tek yazma /okundu, FLAG_SECURE, yedekten çıkarma, exported=false, yerel kasa yok…)
@@ -31,6 +31,7 @@ YENI = [
     "SiraPatronIstemci.java", "PatronDepo.java", "PatronEkran.java", "PatronGirisActivity.java",
     "FabrikaParolaActivity.java", "PatronOlaylarActivity.java", "PatronDefterActivity.java",
     "PatronBilgiActivity.java", "PatronCariActivity.java", "PatronKasaActivity.java", "YaghaneHomeActivity.java",
+    "PatronBildirim.java", "PatronBildirimKayit.java", "PatronBildirimAyarActivity.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java"]
 
@@ -51,9 +52,16 @@ check(not re.search(r"header\(\s*\"Origin\"", ist) and "addHeader" not in ist, "
 check('header("Cookie", PatronYanit.CEREZ_ADI + "=" + cerez)' in ist, "çerez Cookie başlığıyla gider")
 uclar = sorted(set(re.findall(r'"(/api/yaghane/[a-z/]+)', ist)))
 check(uclar == ["/api/yaghane/cikis", "/api/yaghane/giris", "/api/yaghane/kokpit", "/api/yaghane/olaylar",
-                "/api/yaghane/olaylar/okundu"], "yalnız giris, cikis, kokpit, olaylar, okundu: " + str(uclar))
-check(ist.count(".post(RequestBody") == 3, "POST yalnız giris, okundu ve cikis")
-check(not re.search(r"\.(put|patch)\(RequestBody|\.delete\(", ist), "PUT/DELETE/PATCH yok")
+                "/api/yaghane/olaylar/okundu", "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz"],
+      "yalnız giris, cikis, kokpit, olaylar, okundu + Faz 3 patron/cihaz, patron/ayar: " + str(uclar))
+check(ist.count(".post(RequestBody") == 5, "POST yalnız giris, okundu, cikis, patron/cihaz ve patron/ayar")
+check(not re.search(r"\.(put|patch)\(RequestBody", ist), "PUT/PATCH yok")
+check(ist.count(".delete(RequestBody") == 1, "DELETE yalnız bir yerde")
+sil_govde = ist[ist.index("void cihazSil("):ist.index("Integer hatEsigiYaz(")]
+check(".delete(RequestBody" in sil_govde and '"/api/yaghane/patron/cihaz"' in sil_govde, "DELETE yalnız /patron/cihaz (cihazSil)")
+yeni = ist[ist.index("String yeniOlaylar("):ist.index("void cihazKaydet(")]
+check("calis(KISA, istek)" in yeni and "OnbellekYaz" not in yeni, "itme için olaylar kısa zaman aşımıyla, önbelleğe yazmadan")
+check(".callTimeout(8, TimeUnit.SECONDS)" in ist, "kısa istemci 8 sn")
 check("Looper.myLooper() == Looper.getMainLooper()" in ist, "UI iş parçacığında ağ engellenir")
 check("Executors.newSingleThreadExecutor()" in ist, "ağ arka plan iş parçacığında")
 check("depo.cerezSil()" in ist and "Tur.OTURUM_YOK" in ist, "401'de çerez silinir")
@@ -138,5 +146,80 @@ for act in ["PatronGirisActivity", "FabrikaParolaActivity", "PatronOlaylarActivi
 check("PatronBilgiActivity" not in manifest, "soyut taban sınıf manifestte yok")
 gradle = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 check("versionCode 14" in gradle and "versionName '1.6.1'" in gradle, "versionCode/versionName değişmedi")
+
+# ================================================================ Faz 3: patron bildirimi
+SUNUCU = ROOT / "cloud/zeytin-sira/src"
+pb = (SUNUCU / "patron_bildirim.mjs").read_text(encoding="utf-8")
+api = (SUNUCU / "api.mjs").read_text(encoding="utf-8")
+# FCM iletisinde içerik yok: tek veri alanı type, notification bloğu yok (veriYalniz:true).
+check("return { data: { type: PATRON_ITME_TURU }, veriYalniz: true };" in pb, "sunucu: patron iletisi yalnız type + veriYalniz:true")
+check('PATRON_ITME_TURU = "patron_olay"' in pb, "sunucu: type = patron_olay")
+fcm_cagrilari = re.findall(r"fcmGonder\(([^;]*);", pb)
+check(fcm_cagrilari == ["env, c.fcm, patronIletisi(), simdi)"], "sunucu: patron FCM gönderimi yalnız patronIletisi() ile: " + str(fcm_cagrilari))
+check(not re.search(r"baslik|metin|notification:", pb), "sunucu: patron_bildirim.mjs başlık/metin/notification kurmaz")
+check("console." not in pb, "sunucu: patron_bildirim.mjs log yazmaz")
+check(api.count("patronItele(") == 1, "api.mjs'de patronItele tek yerde (patronIteleGuvenli)")
+check(re.search(r"fcmGonder\(env, a\.fcm", api) is not None and api.count("fcmGonder(") == 1, "api.mjs'deki tek fcmGonder çiftçi akışı (değişmedi)")
+
+bil = read("PatronBildirim.java")
+check('TUR = "patron_olay"' in bil, "telefon: type patron_olay")
+check('KANAL_ADI = "Yağhane uyarıları"' in bil and "NotificationManager.IMPORTANCE_HIGH" in bil, "kanal Yağhane uyarıları, IMPORTANCE_HIGH")
+check("b.setVisibility(Notification.VISIBILITY_PRIVATE);" in bil, "bildirim görünürlüğü PRIVATE")
+check("b.setPublicVersion(genel.build());" in bil and "genel.setContentTitle(OlayModel.KILIT_METNI);" in bil,
+      "kilit ekranı publicVersion: Yağhane: yeni uyarı")
+genel = bil[bil.index("Notification.Builder genel"):bil.index("Notification.Builder b =")]
+check("setContentText" not in genel and "setStyle" not in genel, "publicVersion içeriksiz")
+check('OlayModel.KILIT_METNI' in bil and '"Yağhane: yeni uyarı"' in read("OlayModel.java"), "kilit metni OlayModel'de")
+check("nm.notify(ETIKET, KIMLIK," in bil and 'ETIKET = "zd-patron-uyari"' in bil, "tek bildirim, sabit etiket")
+check("new Intent(app, PatronOlaylarActivity.class)" in bil, "dokununca PatronOlaylarActivity")
+check("depo.sonBildirilen()" in bil and "depo.sonBildirilenYaz(son.id)" in bil, "aynı olay iki kez bildirilmez")
+itme = bil[bil.index("static void itmeGeldi("):bil.index("static void goster(")]
+check(itme.index("izinVar(app)") < itme.index("yeniOlaylar("), "Android 13+ izin yoksa ağa çıkmadan sessizce çıkar")
+check("depo.bildirimAcik()" in itme and "depo.oturumVar()" in itme, "oturum ve bildirim ayarı denetlenir")
+check('"android.permission.POST_NOTIFICATIONS"' in bil and "Build.VERSION.SDK_INT < 33" in bil, "izin denetimi 13+")
+
+ms = (ROOT / "app/src/main/java/ZeytinMessagingService.java").read_text(encoding="utf-8")
+check('if("sira".equals(d.get("type"))) { siraBildirimi(d); return; }' in ms, "mesaj servisi: sira dalı duruyor")
+check('if(!"meydan_reply".equals(d.get("type"))' in ms, "mesaj servisi: meydan_reply dalı duruyor")
+check("PushRegistration.saveToken(token);" in ms and "SiraFcmKayit.yenile(this, token);" in ms, "onNewToken eski satırlar duruyor")
+check("PatronBildirimKayit.yeniJeton(this, token);" in ms, "onNewToken patron kaydını yeniler")
+check("if(PatronBildirim.TUR.equals(d.get(\"type\"))) {\n            PatronBildirim.itmeGeldi(this);" in ms,
+      "mesaj servisi: patron_olay → PatronBildirim.itmeGeldi (iletiden veri okunmaz)")
+check(ms.index('"sira".equals(d.get("type"))') < ms.index("PatronBildirim.TUR") < ms.index('"meydan_reply"'), "patron dalı sira ile meydan arasında")
+
+kayit = read("PatronBildirimKayit.java")
+check("FirebaseMessaging.getInstance().getToken()" in kayit and "istemci.cihazKaydet(fcm, gece)" in kayit, "kayıt: jeton alınıp /patron/cihaz'a")
+check("depo.bildirimAcik()" in kayit and "PatronBildirim.izinVar(c)" in kayit, "kayıt yalnız bildirim açık ve izin varken")
+check("istemci.cihazSil(fcm)" in kayit, "kapatma/çıkış: DELETE /patron/cihaz")
+
+pe = read("PatronEkran.java")
+cik = pe[pe.index("static void cikis(Activity a)"):pe.index("private static void bildirimKaydiniSil(")]
+check(cik.index("bildirimKaydiniSil(depo, istemci);") < cik.index("istemci.cikis();") < cik.index("depo.cikis();"),
+      "çıkış: önce DELETE /patron/cihaz, sonra oturum kapatma ve yerel temizlik")
+check("finally" in cik and "PatronBildirim.kapat(a);" in cik, "çıkış: DELETE başarısızsa da sürer, bildirim kaldırılır")
+sil = pe[pe.index("private static void bildirimKaydiniSil("):]
+check("catch (PatronYanit.Hata h)" in sil, "çıkışta DELETE hatası yutulur")
+
+ayar = read("PatronBildirimAyarActivity.java")
+check('"Gece de bildir (22:00–05:00)"' in ayar and "depo.geceBildir()" in ayar, "ayar: gece seçeneği")
+check('{"", "30", "60", "90", "120"}' in ayar and '{"Kapalı", "30 dk", "60 dk", "90 dk", "120 dk"}' in ayar, "ayar: hat Kapalı/30/60/90/120")
+check("istemci.hatEsigiYaz(yeni)" in ayar, "ayar: hat → /patron/ayar")
+check("requestPermissions(new String[] {IZIN}, IZIN_ISTEGI)" in ayar, "ayar: açarken 13+ izin istenir")
+kapa = ayar[ayar.index("private void acikDegisti("):ayar.index("public void onRequestPermissionsResult(")]
+check("PatronBildirimKayit.silArkaPlanda(depo, istemci)" in kapa, "ayar: kapatınca DELETE /patron/cihaz")
+check("hata.getMessage()" in ayar, "ayar: ağ hatası mevcut eşlemeyle gösterilir")
+more = ui[ui.index("public static void more"):]
+check('"Bildirimler",' in more and "new Intent(a, PatronBildirimAyarActivity.class)" in more, "Daha Fazla → Bildirimler")
+check('<activity android:name=".PatronBildirimAyarActivity" android:exported="false" />' in manifest,
+      "PatronBildirimAyarActivity manifestte, exported=false")
+home = read("YaghaneHomeActivity.java")
+check("PatronBildirimKayit.kaydet(this, false, null);" in home and "Boolean.FALSE.equals(k.cihazKayitli)" in home,
+      "kokpit açılışında ve cihaz_kayitli false iken kayıt")
+check("PatronBildirimKayit.kaydet(this, true, null);" in read("PatronGirisActivity.java"), "girişten sonra kayıt")
+check("PatronBildirim.kapat(this);" in read("PatronOlaylarActivity.java"), "uyarılar açılınca bildirim kalkar")
+check("PatronYanit.Tur.FCM_KAPALI" in read("PatronYanit.java") or "Tur.FCM_KAPALI" in read("PatronYanit.java"), "503 FCM_KAPALI eşlemesi")
+# Jeton/çerez/olay içeriği log'a yazılmaz (YENI listesindeki log denetimi yeni dosyaları da kapsar).
+check(not re.search(r"\bLog\.[a-z]\(|System\.(out|err)|printStackTrace", ms[ms.index("PatronBildirim.TUR") - 200:ms.index("PatronBildirim.TUR") + 200]),
+      "mesaj servisi patron dalında log yok")
 
 print("PASS: %d patron kokpiti bağlantı/güvenlik denetimi" % checks)

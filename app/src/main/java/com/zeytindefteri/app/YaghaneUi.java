@@ -564,13 +564,14 @@ public final class YaghaneUi {
     }
 
     /**
-     * Daha Fazla (Patron Kokpiti): fabrika parolasını yeniden gir, kullanım şekli (rol değiştir), ayarlar,
-     * yedekle, onaylı çıkış ve sürüm bilgisi.
+     * Daha Fazla (Patron Kokpiti): fabrika parolasını yeniden gir, bildirimler (Faz 3), kullanım şekli (rol değiştir),
+     * ayarlar, yedekle, onaylı çıkış ve sürüm bilgisi.
      */
     public static void more(Activity a) {
         String role = UserRole.label(RoleActivity.role(a));
         final String[] items = {
             "Fabrika parolasını yeniden gir",
+            "Bildirimler",
             "Kullanım şekli · " + role,
             "Ayarlar",
             "Yedekle / Geri yükle",
@@ -586,14 +587,16 @@ public final class YaghaneUi {
         if (which == 0) {
             PatronEkran.parolaEkrani(a);
         } else if (which == 1) {
-            RoleActivity.open(a, false);
+            a.startActivity(new Intent(a, PatronBildirimAyarActivity.class));
         } else if (which == 2) {
+            RoleActivity.open(a, false);
+        } else if (which == 3) {
             Intent settings = new Intent(a, MainActivity.class);
             settings.putExtra("open_section", "PROFILE");
             a.startActivity(settings);
-        } else if (which == 3) {
-            a.startActivity(new Intent(a, BackupActivity.class));
         } else if (which == 4) {
+            a.startActivity(new Intent(a, BackupActivity.class));
+        } else if (which == 5) {
             PatronEkran.cikis(a);
         } else {
             String surum = "Zeytin Defteri " + BuildConfig.VERSION_NAME + "\n\n"
