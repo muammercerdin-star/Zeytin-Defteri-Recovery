@@ -10,7 +10,7 @@ Belge Faz 0 iş emriyle (4 Aralık 2026) yazıldı.
 1. 1.6.1 (versionCode 14) `work/ip9b-app-sira` dalındaki 17ceed1 commit'idir; Play durumuna göre
    `v1.6.1` ya da `v1.6.1-aday` etiketiyle işaretlenir.
 2. Patron bildirimi Google'dan içeriksiz geçer: yalnız veri taşıyan (data-only) FCM iletisi
-   `{tip:"patron_olay"}` gider. Uygulama olayları `/api/yaghane/olaylar` adresinden çeker ve bildirimi
+   `{type:"patron_olay"}` gider (anahtar adı uygulamadaki öteki FCM dallarıyla aynı: `type`). Uygulama olayları `/api/yaghane/olaylar` adresinden çeker ve bildirimi
    telefonda kendisi kurar. Bildirim metni Google sunucularından geçmez.
 3. Eşzamanlı kasa kaydında son yazan kazanır; ezilen yazım için olay düşülür.
 4. Fabrika parolası kurulurken "basılı yedek alın" uyarısı zorunludur; atlanamaz.
@@ -54,7 +54,7 @@ kalan sistem çalışmaya devam eder.
 ### goc-patron.sql
 
 - `kullanici.patron`
-- `yaghane.hat_esik_dk` (varsayılan 60)
+- `yaghane.hat_esik_dk` (varsayılan NULL = hat uyarısı kapalı; Faz 3'te kesinleşti, aşağıya bkz.)
 - `yaghane.kantar_acik` (varsayılan 0)
 - `yaghane.kasa_acik` (varsayılan 0)
 - `patron_cihaz(kullanici_id, fcm, gece DEFAULT 1, olusturma, PRIMARY KEY(kullanici_id, fcm))`
@@ -90,15 +90,46 @@ Bütün uçlar çerez oturumuyla çalışır.
 - `GET /api/yaghane/olaylar?sonra=` ve `POST /api/yaghane/olaylar/okundu`.
 - `POST /api/yaghane/olay` — ofis; yalnız `TARIFE_ALTI`.
 - `POST /api/yaghane/patron/cihaz`, `DELETE /api/yaghane/patron/cihaz` — FCM jetonu + gece ayarı.
+- `POST /api/yaghane/patron/ayar` — patron; `{hat_esik_dk: null | 15..600}`. Ofis ekranında bu ayar yoktur.
 - `POST /api/yaghane/kantar`, `POST /api/yaghane/kantar/:id/parca` — yalnız `kantar_acik` ise.
 
 Bildirim ve zamanlama kuralları:
 
-- Patron bildirimi data-only `{tip:"patron_olay"}` iletisidir.
+- Patron bildirimi data-only `{type:"patron_olay"}` iletisidir.
 - Gece (22:00–05:00) bildirim yalnız patrona ve yalnız `patron_cihaz.gece = 1` ise gider.
 - Çiftçi bildirim kuralı aynen kalır (gece bildirim yok).
 - `HAT_DURDU` için Worker cron'u `*/10` olur. Bu `wrangler.toml` değişikliğidir; dağıtımı kullanıcı yapar.
 - `RANDIMAN`: yağ yazılınca randıman son 7 günün ortalamasıyla karşılaştırılır.
+
+### Faz 3 uygulama kararları (4 Aralık 2026)
+
+- **FCM iletisi:** yalnız `data: {type: "patron_olay"}`, `notification` bloğu yok (`veriYalniz`), yüksek öncelik,
+  TTL 3 saat. İsim, kg, litre, sıra no, fabrika adı ve olay kodu gitmez. Kod: `src/patron_bildirim.mjs`
+  (`patronIletisi`, `patronItele`). Telefon `/api/yaghane/olaylar?sonra=<son bildirilen>` ile çeker ve tek bildirim
+  kurar (görünürlük PRIVATE; kilit ekranında yalnız "Yağhane: yeni uyarı").
+- **İtme sırası:** olay kaydı başarılıysa itilir (IPTAL, KILO_DEGISTI, RANDIMAN, HAT_DURDU). İtme `waitUntil` ile
+  cevabı bekletmez; hata yutulur, `UNREGISTERED`/404 dönen jeton `patron_cihaz`'dan silinir.
+- **Gece:** 22:00–05:00 (Türkiye saati, `zaman.mjs` → `geceMi`). Gece yalnız `gece = 1` cihaza gider; olay yine
+  yazılır. Çiftçi akışı (`fcm_abone`) değişmedi.
+- **Cihaz kaydı:** kullanıcı başına en çok 5 cihaz (fazlası en eskiden silinir). Aynı jeton başka patron hesabına
+  kaydedilirse eski hesaptan kalkar. FCM kapalıysa `503 FCM_KAPALI`; göç yoksa `503 GOC_GEREKLI`.
+  Kokpitte `bildirim: {cihaz_kayitli, gece}` (kullanıcı başına; `gece` en son kaydedilen cihazınki).
+- **Hat eşiği:** `NULL` = hat uyarısı kapalı (varsayılan). Kokpit `ayar.hat_esik_dk` alanı NULL'da `null` döner
+  (Faz 1'deki "boşsa 60" kaldırıldı). Telefondaki seçenekler: Kapalı / 30 / 60 / 90 / 120 dk; sunucu 15–600 kabul eder.
+- **RANDIMAN:** randıman = zeytin kg ÷ yağ (kg/lt; büyük değer kötü). Ortalama: aynı fabrikanın `bitis`'i son 7
+  günde olan, yağı yazılmış ÖTEKİ `sira` satırlarının Σkg ÷ Σyağ değeri (kokpit özetindeki tartılı hesap).
+  `gun_ozet` kullanılmaz: o tablo yalnız 90 günü dolan günler için yazılır. Örnek < 5 ise karşılaştırma yok. Eşik
+  `RANDIMAN_ESIK = 1.2` (tek yerde): sıranın değeri ≥ ortalama × 1,20 (iki ondalığa yuvarlanmış) ise olay; `eski` =
+  ortalama, `yeni` = sıranın değeri. İlk yazımda ve düzeltmede denetlenir; aynı sıra için ikinci RANDIMAN yazılmaz.
+- **HAT_DURDU:** hat eşiği açık fabrikada; aktif (sırada/işleniyor) satır var, duraklama yok ve son hareket eşikten
+  eskiyse. Son hareket = en son `baslama`/`bitis` ile en eski aktif satırın `gelis`'inden yenisi (yağ yazma anı ayrı
+  tutulmadığı için girmez). `eski` = duruş dakikası, `sira_id` = en eski aktif satır. Aynı duruş için tek olay
+  (son HAT_DURDU kaydı hareketten yeniyse yazılmaz); yeni tablo yok.
+- **Cron ayrımı:** `wrangler.toml` → `crons = ["17 * * * *", "*/10 * * * *"]`. `"17 * * * *"` yalnız temizlik
+  (saatlik, bugünkü gibi), `"*/10 * * * *"` yalnız hat denetimi (`worker.js` → `zamanli`).
+- **Android:** Daha Fazla → Bildirimler (aç/kapat, gece varsayılan açık, hat eşiği). Kayıt girişten sonra, kokpit
+  açılışında ve `cihaz_kayitli = false` iken (en çok 10 dakikada bir); 503 `FCM_KAPALI` ve 404 sessiz geçilir.
+  Çıkışta önce `DELETE /patron/cihaz` (başarısızsa da çıkış sürer). Bildirilen son olay kimliği `patron_onbellek`'te.
 
 ## F) Sezon kuralı
 
@@ -110,7 +141,9 @@ Bildirim ve zamanlama kuralları:
 
 - **Korunur:** `YaghaneUi`, 4 ekranın tasarımı (veri kaynağı sıra API'si olur),
   `YaghaneFinance.cashbox()` / `cari()` saf hesapları, `UserRole.MILL`, CI.
-- **Dönüşür:** `YaghaneQueue` → kokpit önbelleği. Son cevap SQLite'ta tutulur; çevrimdışıyken gösterilir.
+- **Dönüşür:** `YaghaneQueue` → kokpit önbelleği. Son cevap çevrimdışıyken gösterilir. Faz 2'de önbellek
+  SQLite yerine SharedPreferences'ta (`patron_onbellek`, ham JSON, isimler şifreli; Google yedeğine ve cihaz
+  aktarımına girmez) tutuldu; `YaghaneQueue` sınıfı Faz 6'ya kadar dokunulmadan durur.
 - **Kalkar (Faz 6):** `TezgahWebMill`, `YaghaneWebBridge`, `web/tezgah` yağhane paneli ve TV.
   `web/tezgah/js/scale-serial.js` sıra paneline taşınır.
 - Şifreleme Java'da yazılır. JS ile aynı sonucu verdiği ortak test vektörleriyle sınanır.
