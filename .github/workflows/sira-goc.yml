@@ -1,0 +1,94 @@
+# Yağhane sırası (sira.zeytindefteri.tr) — D1 göçü, yalnız elle tetiklenir.
+# GitHub → Actions → "sira-goc" → Run workflow: göç dosyasının adını ve onay için tam olarak ONAYLIYORUM yaz.
+# Yalnız main dalında çalışır. Göç dosyası cloud/zeytin-sira/goc-*.sql olmalıdır.
+# Gizli bilgiler GitHub Secrets'tadır (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID); bu dosyaya yazılmaz.
+name: sira-goc
+
+on:
+  workflow_dispatch:
+    inputs:
+      goc_dosyasi:
+        description: "cloud/zeytin-sira altındaki göç dosyası (örn. goc-patron.sql)"
+        required: true
+        type: string
+      onay:
+        description: "Onay için tam olarak ONAYLIYORUM yaz"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sira-goc
+  cancel-in-progress: false
+
+jobs:
+  goc:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GOC: ${{ inputs.goc_dosyasi }}
+      ONAY: ${{ inputs.onay }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Girdileri doğrula
+        run: |
+          set -eu
+          if [ "$ONAY" != "ONAYLIYORUM" ]; then
+            echo "::error::Onay alanına tam olarak ONAYLIYORUM yazılmalı."
+            exit 1
+          fi
+          case "$GOC" in
+            *..*|*/*)
+              echo "::error::Dosya adında '..' ya da '/' olamaz; yalnız dosya adı yazılır."
+              exit 1
+              ;;
+          esac
+          if ! printf '%s\n' "$GOC" | grep -Eq '^goc-[a-z0-9-]+\.sql$'; then
+            echo "::error::Dosya adı ^goc-[a-z0-9-]+\.sql\$ kalıbına uymuyor."
+            exit 1
+          fi
+          yol="cloud/zeytin-sira/$GOC"
+          if [ -L "$yol" ] || [ ! -f "$yol" ]; then
+            echo "::error::Dosya bulunamadı: $yol"
+            exit 1
+          fi
+          echo "Göç dosyası: $yol"
+
+      - name: Anahtar kontrolü
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::GitHub Secrets eksik: CLOUDFLARE_API_TOKEN ve CLOUDFLARE_ACCOUNT_ID eklenmeli."
+            exit 1
+          fi
+
+      - name: Göç dosyasının içeriği (yalnız şema, kişisel veri yok)
+        working-directory: cloud/zeytin-sira
+        run: |
+          set -eu
+          echo "----- $GOC -----"
+          cat -- "$GOC"
+          echo "----- son -----"
+
+      - name: Göçü canlı D1'e uygula
+        working-directory: cloud/zeytin-sira
+        run: |
+          set -u
+          set +e
+          npx --yes wrangler@4 d1 execute zeytin-sira --remote --file "$GOC" 2>&1 | tee "$RUNNER_TEMP/goc.log"
+          durum=${PIPESTATUS[0]}
+          set -e
+          if [ "$durum" -ne 0 ] && grep -qi "duplicate column" "$RUNNER_TEMP/goc.log"; then
+            echo "::warning::NOT: 'duplicate column' hatası bu göçün daha önce uygulandığını gösterir; sütun zaten var."
+            echo "::warning::Birden çok ALTER içeren göçlerde ilk hatadan sonraki satırlar çalışmamış olabilir; şemayı denetleyin."
+          fi
+          exit "$durum"
