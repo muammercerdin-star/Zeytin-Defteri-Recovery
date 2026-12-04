@@ -20,7 +20,12 @@ CREATE TABLE IF NOT EXISTS yaghane (
   yag_birimi TEXT CHECK (yag_birimi IS NULL OR yag_birimi IN ('litre', 'kg')),
   hak_orani REAL CHECK (hak_orani IS NULL OR (hak_orani >= 0 AND hak_orani <= 50)),
   -- Sıkım ücreti, zeytin kilosu başına TL (goc-ucret.sql). Boş = ücret yok.
-  ucret_kg REAL CHECK (ucret_kg IS NULL OR (ucret_kg >= 0 AND ucret_kg <= 1000))
+  ucret_kg REAL CHECK (ucret_kg IS NULL OR (ucret_kg >= 0 AND ucret_kg <= 1000)),
+  -- Patron ayarları (goc-patron.sql). Hat durdu eşiği dakika (NULL = 60); kantar ve kasa özellikleri varsayılan
+  -- kapalı (0). Kişisel veri değil.
+  hat_esik_dk INTEGER CHECK (hat_esik_dk IS NULL OR hat_esik_dk BETWEEN 15 AND 600),
+  kantar_acik INTEGER NOT NULL DEFAULT 0,
+  kasa_acik INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS kullanici (
@@ -28,8 +33,37 @@ CREATE TABLE IF NOT EXISTS kullanici (
   yaghane_id INTEGER NOT NULL REFERENCES yaghane(id),
   kullanici_adi TEXT NOT NULL UNIQUE,
   sifre_ozeti TEXT NOT NULL,
-  rol TEXT NOT NULL CHECK (rol IN ('ofis', 'havuzcu'))
+  rol TEXT NOT NULL CHECK (rol IN ('ofis', 'havuzcu')),
+  -- Patron = rol 'ofis' ve patron = 1 (goc-patron.sql). Rol CHECK'i SQLite'ta sonradan değişmediği için yeni rol
+  -- açılmaz. olay_son_okunan: patronun okuduğu son olay kimliği (okunmamış sayısı için).
+  patron INTEGER NOT NULL DEFAULT 0,
+  olay_son_okunan INTEGER NOT NULL DEFAULT 0
 );
+
+-- Patronun telefon bildirim kaydı (goc-patron.sql; uçları Faz 3'te). fcm cihazın Firebase kayıt anahtarıdır (bir
+-- cihaz tanımlayıcısı), isim/telefon değildir. gece = 1: gece (22:00–05:00) de bildirim alır.
+CREATE TABLE IF NOT EXISTS patron_cihaz (
+  kullanici_id INTEGER NOT NULL REFERENCES kullanici(id),
+  fcm TEXT NOT NULL,
+  gece INTEGER NOT NULL DEFAULT 1,
+  olusturma INTEGER NOT NULL,
+  PRIMARY KEY (kullanici_id, fcm)
+);
+
+-- Denetim olayları (goc-olay.sql): sunucu yazar, patron okur. KİŞİSEL VERİ YOK: yalnız kod, kimlik (sayı) ve
+-- eski/yeni sayı (kg). İsim, telefon, plaka ya da tutar yazılmaz. 90 gün sonra silinir (temizlik.mjs).
+CREATE TABLE IF NOT EXISTS olay (
+  id INTEGER PRIMARY KEY,
+  yaghane_id INTEGER NOT NULL,
+  zaman INTEGER NOT NULL,
+  kod TEXT NOT NULL CHECK (kod IN ('IPTAL', 'KILO_DEGISTI', 'TARIFE_ALTI', 'KASA_SILINDI', 'HAT_DURDU', 'RANDIMAN')),
+  sira_id INTEGER,
+  kasa_id INTEGER,
+  kullanici_id INTEGER,
+  eski REAL,
+  yeni REAL
+);
+CREATE INDEX IF NOT EXISTS olay_yaghane ON olay (yaghane_id, id);
 
 CREATE TABLE IF NOT EXISTS sira (
   id INTEGER PRIMARY KEY,
