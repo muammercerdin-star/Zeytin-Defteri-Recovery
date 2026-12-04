@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#050F16">
+  <title>Üretim Sırası · TV</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./js/yaghane-tv.js"></script>
+</head>
+<body class="tv-body">
+  <div id="tv-root" class="tv">
+    <header class="tv-top">
+      <div class="tv-brand">
+        <span class="brand-mark" aria-hidden="true">Z</span>
+        <h1 id="tv-title">Zeytin Defteri · Üretim Sırası</h1>
+      </div>
+      <div class="tv-time">
+        <strong id="tv-clock">--:--</strong>
+        <span id="tv-date"></span>
+      </div>
+      <div class="tv-controls">
+        <span id="tv-wait" class="tv-wait" role="status">Veri bekleniyor</span>
+        <button id="tv-sound" class="primary" type="button">Sesi aç · Test et</button>
+        <button id="tv-full" class="quiet" type="button">Tam ekran</button>
+      </div>
+    </header>
+    <div id="tv-banner" class="tv-banner" role="alert" hidden>
+      <strong id="tv-banner-name">YAĞINIZ HAZIR</strong>
+    </div>
+    <section class="tv-hero" aria-live="polite">
+      <p class="tv-label">ÜRETİME SON GİREN</p>
+      <h2 id="tv-hero-name">Veri bekleniyor</h2>
+      <div class="tv-hero-meta">
+        <span id="tv-hero-kg"></span>
+        <span id="tv-hero-no"></span>
+      </div>
+    </section>
+    <section id="tv-ready" class="tv-ready" aria-live="polite">
+      <p class="tv-label">YAĞI HAZIR OLANLAR</p>
+      <ul id="tv-ready-list"></ul>
+      <p id="tv-ready-empty" class="tv-muted">Şu an teslim bekleyen yağ yok.</p>
+    </section>
+    <section id="tv-table-box" class="tv-table">
+      <div class="tv-table-head">
+        <p class="tv-label">ÜRETİM SIRASI</p>
+        <span id="tv-page" class="tv-muted"></span>
+      </div>
+      <table>
+        <thead><tr><th>Sıra No</th><th>Üretici</th><th>Net kg</th></tr></thead>
+        <tbody id="tv-rows"></tbody>
+      </table>
+      <p id="tv-empty" class="tv-muted tv-empty">Sırada bekleyen üretici yok.</p>
+    </section>
+    <footer class="tv-foot">
+      <span>Sırada bekleyen: <strong id="tv-count">0</strong> üretici</span>
+      <span>Toplam bekleyen: <strong id="tv-total">0 kg</strong></span>
+      <span>Kantarda: <strong id="tv-scale">0</strong> araç</span>
+      <span class="tv-muted">Adınız okunduğunda yağınızı teslim almak için kantar ofisine gelin.</span>
+    </footer>
+  </div>
+</body>
+</html>

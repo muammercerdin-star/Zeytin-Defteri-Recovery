@@ -16,13 +16,17 @@
         <span class="brand-mark" aria-hidden="true">Z</span>
         <span>ZEYTİN DEFTERİ <small>TEZGÂH BAĞLANTISI</small></span>
       </a>
+      <nav id="mode-switch" class="mode-switch" aria-label="Görünüm" hidden>
+        <button id="mode-tezgah" type="button" aria-pressed="true">Tezgâh</button>
+        <button id="mode-yaghane" type="button" aria-pressed="false">Yağhane Kantar</button>
+      </nav>
       <div class="connection">
         <span class="status" id="status" role="status" aria-live="polite">Bağlanıyor</span>
         <button class="quiet" id="disconnect" type="button">Bağlantıyı kes</button>
       </div>
     </header>
     <main>
-      <section class="heading">
+      <section id="tezgah-heading" class="heading">
         <div><p class="eyebrow">BİLGİSAYARDA TEZGÂHINIZ</p>
           <h1>Tezgâh <span class="separator">·</span> <span id="period">Açık dönem</span></h1>
           <p class="subtitle">Veriler doğrudan telefonunuzdan gelir, bu bilgisayarda saklanmaz.</p>
@@ -85,6 +89,7 @@
         </div>
       </section>
       <section id="operations" hidden></section>
+      <section id="yaghane" class="yaghane" aria-label="Yağhane Kantar Paneli" hidden></section>
     </main>
     <footer><span>Zeytin Defteri</span><span>5 dakika işlem yapılmazsa bağlantı güvenliğiniz için kapanır.</span></footer>
   </div>

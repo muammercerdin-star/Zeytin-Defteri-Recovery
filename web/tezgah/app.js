@@ -6,6 +6,7 @@ import { DeviceTransport } from './js/device-transport.js';
 import { RELAY_URL } from './config.js';
 import qrCode from './js/vendor/qrcode.js';
 import { Operations } from './js/operations.js';
+import { YaghanePanel } from './js/yaghane-panel.js';
 
 const IDLE_MS = 300000;
 const MAX_AGE_MS = 28800000;
@@ -952,6 +953,7 @@ export function boot(document) {
   let updated;
   let previousPermission;
   let operations;
+  let yaghane;
   const app = new TezgahPage({
     qr: text => {
       drawCode(byId('qr'), text);
@@ -993,9 +995,27 @@ export function boot(document) {
         updated = data ? updateLabel(data.asOf, data.timezone) : '';
       }
       byId('updated').textContent = updated ? 'Son güncelleme ' + updated : '';
+      // Yağhane Kantar modu en son uygulanır: Tezgâh alanlarını yalnız gizler, durumlarını değiştirmez.
+      yaghane?.state(state);
     }
   });
   operations = new Operations(document, app);
+  yaghane = new YaghanePanel(document, app);
+  const tezgahCommand = app.onCommand;
+  const tezgahWipe = app.onWipe;
+  const tezgahChange = app.onChange;
+  app.onCommand = result => {
+    tezgahCommand(result);
+    yaghane.result(result);
+  };
+  app.onWipe = () => {
+    tezgahWipe();
+    yaghane.wipe();
+  };
+  app.onChange = () => {
+    tezgahChange();
+    yaghane.changed();
+  };
   const remember = document.getElementById('remember');
   if (remember) {
     app.remember = remember.checked;
@@ -1026,6 +1046,7 @@ export function boot(document) {
   });
   let ticking = false;
   const timer = setInterval(async () => {
+    yaghane.poll();
     if (ticking) {
       return;
     }
