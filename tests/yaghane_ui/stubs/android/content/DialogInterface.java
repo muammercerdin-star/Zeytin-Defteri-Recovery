@@ -3,4 +3,5 @@ public interface DialogInterface {
     void dismiss();
     interface OnClickListener { void onClick(DialogInterface dialog, int which); }
     interface OnShowListener { void onShow(DialogInterface dialog); }
+    interface OnCancelListener { void onCancel(DialogInterface dialog); }
 }

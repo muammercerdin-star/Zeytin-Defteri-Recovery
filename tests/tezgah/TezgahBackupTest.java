@@ -80,7 +80,8 @@ public class TezgahBackupTest {
     bad("ZEYTIN-DEFTERI-YEDEK 1\n#TABLE tezgah_z\n#TABLE tezgah_purchases\n#COLS id\nI1\n"); // sütunsuz tablo
     bad("ZEYTIN-DEFTERI-YEDEK 1\n#TABLE tezgah_z\nI1\n"); // sütun satırından önce kayıt
     bad("ZEYTIN-DEFTERI-YEDEK 1\n#TABLE tezgah_z\n"); // son tablo yarım
-    ok(text.contains("\n@tables 9\n")&&text.contains("\n@rows "),"kayıt sayısı işareti yazılır");
+    // İş Emri #03: yağhane fişleri ve kasası (yaghane_queue, yaghane_finance) yedeğe girdi: 9 → 11 tablo.
+    ok(text.contains("\n@tables 11\n")&&text.contains("\n@rows "),"kayıt sayısı işareti yazılır");
     ok(text.indexOf("@rows ")<text.indexOf("#TABLE "),"işaret tablolardan önce (eski sürüm yok sayar)");
     String[] ls=text.split("\n",-1);
     StringBuilder cut=new StringBuilder(); boolean dropped=false;

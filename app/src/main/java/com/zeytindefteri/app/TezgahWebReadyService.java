@@ -138,7 +138,7 @@ public final class TezgahWebReadyService extends Service implements TezgahWebCha
         } else builder = new Notification.Builder(this);
         builder.setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(text)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(device == null)
-                .setContentIntent(PendingIntent.getActivity(this, ID, new Intent(this, TezgahHomeActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                .setContentIntent(PendingIntent.getActivity(this, ID, new Intent(this, YaghaneWebBridge.home(this)), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         if (device != null) {
             builder.addAction(android.R.drawable.ic_menu_save, "Onayla", action("approve", device, command));
             builder.addAction(android.R.drawable.ic_menu_close_clear_cancel, "Reddet", action("reject", device, command));

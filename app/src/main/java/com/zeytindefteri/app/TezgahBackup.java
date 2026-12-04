@@ -11,7 +11,8 @@ import java.util.Map;
 
 /**
  * Yalnız telefonda duran kayıtların yedeği: tezgah alımları, ödemeleri, akşam hesapları, gün sonu (Z) raporları
- * Elek satışlarının ödeme geçmişi ve yağhane sıkımları; ayrıca tezgah fiyatları/darası.
+ * Elek satışlarının ödeme geçmişi ve yağhane sıkımları; yağhane (fabrika) kantar/sıra fişleri ve kasa/cari
+ * hareketleri (YaghaneQueue.TABLE, YaghaneFinance.TABLE); ayrıca tezgah fiyatları/darası.
  *
  * Dosya sade metindir (kütüphane gerekmez, sürümden bağımsız):
  *   ZEYTIN-DEFTERI-YEDEK 1
@@ -35,7 +36,10 @@ public final class TezgahBackup {
     public static final String MAGIC = "ZEYTIN-DEFTERI-YEDEK";
     public static final int VERSION = 1;
     /** Sıra önemli: geri yüklemede bağlı tablolar sonra yazılır. */
-    public static final String[] TABLES = {"tezgah_z", "tezgah_purchases", "tezgah_payments", "tezgah_closings", "sale_payments", "oil_pressings", "tezgah_crates", "tezgah_ledger", "tezgah_producers"};
+    public static final String[] TABLES = {"tezgah_z", "tezgah_purchases", "tezgah_payments", "tezgah_closings", "sale_payments", "oil_pressings", "tezgah_crates", "tezgah_ledger", "tezgah_producers",
+            // Yağhane: önce fişler, sonra fişe (fiş numarasıyla) bağlı kasa/cari hareketleri. Eski yedeklerde yoksa
+            // geri yüklemede atlanır (telefondaki yağhane kayıtları olduğu gibi kalır).
+            YaghaneQueue.TABLE, YaghaneFinance.TABLE};
 
     private TezgahBackup() {}
 
@@ -60,6 +64,8 @@ public final class TezgahBackup {
         OilPressings.ensure(db);
         TezgahCrates.ensure(db);
         TezgahLedger.ensure(db);
+        YaghaneQueue.ensure(db);
+        YaghaneFinance.ensure(db);
     }
 
     // ------------------------------------------------------------------ dışa aktar
@@ -321,6 +327,14 @@ public final class TezgahBackup {
         if (d.rowCount("oil_pressings") > 0) b.append(" · ").append(d.rowCount("oil_pressings")).append(" sıkım");
         if (d.rowCount("tezgah_ledger") > 0) b.append(" · ").append(d.rowCount("tezgah_ledger")).append(" cari satırı");
         if (d.rowCount("tezgah_crates") > 0) b.append(" · ").append(d.rowCount("tezgah_crates")).append(" kasa hareketi");
+        int mill = d.rowCount(YaghaneQueue.TABLE);
+        if (mill > 0) {
+            b.append(" · ").append(mill).append(" yağhane fişi");
+        }
+        int millCash = d.rowCount(YaghaneFinance.TABLE);
+        if (millCash > 0) {
+            b.append(" · ").append(millCash).append(" yağhane kasa hareketi");
+        }
         return b.toString();
     }
 }

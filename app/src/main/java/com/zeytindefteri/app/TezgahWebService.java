@@ -334,7 +334,7 @@ public final class TezgahWebService extends Service implements TezgahWebChanges.
     }
 
     private PendingIntent open() {
-        return PendingIntent.getActivity(this, ID, new Intent(this, TezgahHomeActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getActivity(this, ID, new Intent(this, YaghaneWebBridge.home(this)), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     private Notification notification() {

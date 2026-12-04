@@ -5,6 +5,7 @@ public class Intent {
     public static final int FLAG_ACTIVITY_CLEAR_TOP = 0x04000000;
     public static final int FLAG_ACTIVITY_SINGLE_TOP = 0x20000000;
     public Intent(Context packageContext, Class<?> cls) {}
+    public Intent(String action) {}
     public Intent putExtra(String name, String value) { return this; }
     public Intent putExtra(String name, boolean value) { return this; }
     public Intent addFlags(int flags) { return this; }

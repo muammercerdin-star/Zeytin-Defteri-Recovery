@@ -23,6 +23,8 @@ public final class YaghaneHomeActivity extends Activity {
     private SQLiteDatabase db;
     private String owner = "";
     private LinearLayout body;
+    /** Kantar bilgisayarı ve TV panosu bağlantısı (Tezgâh'taki bilgisayar bağlantısının aynısı). */
+    private YaghaneWebBridge web;
 
     /**
      * Uygulama açılışında (ProducerFeedActivity) yağhane rolü bu ekrana yönlendirilir.
@@ -54,6 +56,7 @@ public final class YaghaneHomeActivity extends Activity {
         helper = new DatabaseHelper(this);
         owner = YaghaneUi.owner(helper);
         db = YaghaneUi.open(helper);
+        web = new YaghaneWebBridge(this, owner, this::refresh);
         getWindow().setStatusBarColor(YaghaneUi.BG);
         getWindow().setNavigationBarColor(YaghaneUi.BG);
 
@@ -75,7 +78,35 @@ public final class YaghaneHomeActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (db != null) {
+        if (db == null) {
+            return;
+        }
+        render();
+        // Kayıtlı bilgisayarlar (kantar PC, TV) kendiliğinden bağlansın; bekleyen telefon onayı varsa gösterilsin.
+        TezgahWebReadyService.prepare(this);
+        TezgahWebService.review(this, owner);
+        web.start();
+    }
+
+    @Override
+    protected void onPause() {
+        if (web != null) {
+            web.pause();
+        }
+        super.onPause();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (web != null) {
+            web.permissionResult(requestCode, results);
+        }
+    }
+
+    /** Bağlantı durumu değişince ekranı yeniler (ekran kapanıyorsa dokunmaz). */
+    private void refresh() {
+        if (body != null && !isFinishing()) {
             render();
         }
     }
@@ -114,22 +145,26 @@ public final class YaghaneHomeActivity extends Activity {
                 v -> startActivity(new Intent(this, YaghaneCariActivity.class))), YaghaneUi.margins(this, -1, -2, 10));
     }
 
-    /** "Bilgisayara bağlan · Kantar & TV yayını" satırı. */
+    /** "Bilgisayara bağlan · Kantar & TV yayını" satırı: canlı durum, dokununca QR / bağlı bilgisayarlar. */
     private LinearLayout connectionRow() {
-        boolean ready = TezgahWebClient.configured();
-        String sub = ready
-                ? "Bağlantı hizmeti bu sürümde hazır · yağhane yayını bir sonraki adımda açılacak"
-                : "Bu sürümde bilgisayar bağlantısı kapalı";
-        LinearLayout row = YaghaneUi.navCard(this, "Bilgisayara bağlan · Kantar & TV yayını", sub, v -> connectionInfo(ready));
+        TezgahWebLink.Row r = web.row();
+        if (r == null) {
+            String off = "Bu sürümde bilgisayar bağlantısı kapalı";
+            return YaghaneUi.navCard(this, YaghaneWebBridge.TITLE, off, v -> connectionInfo());
+        }
+        String title = r.title.equals("Bilgisayara bağlan") ? YaghaneWebBridge.TITLE : r.title + " · Kantar & TV";
+        String sub = r.warn ? "⚠ " + r.sub : r.sub;
+        LinearLayout row = YaghaneUi.navCard(this, title, sub, v -> web.connect());
+        if (r.warn) {
+            row.setBackground(YaghaneUi.round(this, YaghaneUi.CARD, YaghaneUi.AMBER, 18));
+        }
         return row;
     }
 
-    private void connectionInfo(boolean ready) {
-        String msg = "Kantar bilgisayarı ve TV panosu, Tezgâh'taki bilgisayar bağlantısının aynısıyla bağlanacak.\n\n"
+    private void connectionInfo() {
+        String msg = "Kantar bilgisayarı ve TV panosu, Tezgâh'taki bilgisayar bağlantısının aynısıyla bağlanır.\n\n"
                 + "TV panosunda üreticinin adı yazar; telefon ve plaka hiçbir zaman gösterilmez.\n\n"
-                + (ready
-                ? "Bağlantı hizmeti bu sürümde hazır; yağhane sırasının bilgisayara yayını bir sonraki adımda açılacak."
-                : "Bu sürümde bağlantı adresi tanımlı değil; sıra ve kasa şimdilik yalnız bu telefonda tutulur.");
+                + "Bu sürümde bağlantı adresi tanımlı değil; sıra ve kasa şimdilik yalnız bu telefonda tutulur.";
         YaghaneUi.info(this, "Kantar & TV yayını", msg);
     }
 

@@ -35,6 +35,8 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
     private final LongSupplier mono;
     private final DoubleSupplier defaultRate;
     private final Host host;
+    /** Yağhane (fabrika) kantar/sıra ve kasa komutları; aynı yetki, idempotency ve onay kurallarıyla. */
+    private final TezgahWebMill mill;
     private final Map<String, Long> deadlines = new HashMap<>();
     private Consumer<JSONObject> output = value -> { };
     private volatile boolean writable;
@@ -81,6 +83,9 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
         TezgahLedger.ensure(db);
         TezgahZ.ensure(db);
         TezgahClosing.ensure(db);
+        YaghaneQueue.ensure(db);
+        YaghaneFinance.ensure(db);
+        this.mill = new TezgahWebMill(db, owner);
         db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE + " (id TEXT NOT NULL, owner_uid TEXT NOT NULL, "
                 + "session_id TEXT NOT NULL, hash TEXT NOT NULL, request TEXT NOT NULL, result TEXT NOT NULL, "
                 + "state TEXT NOT NULL, scope_hash TEXT DEFAULT '', deadline INTEGER DEFAULT 0, "
@@ -220,7 +225,7 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
         return value instanceof String ? JSONObject.quote((String) value) : String.valueOf(value);
     }
 
-    private static String hash(Object value) throws Exception {
+    static String hash(Object value) throws Exception {
         return TezgahWebCrypto.base64(TezgahWebCrypto.sha256(TezgahWebProtocol.utf8(canonical(value))));
     }
 
@@ -528,6 +533,9 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
     private JSONObject prepare(JSONObject request) throws Exception {
         String type = text(request, "tur", 40, false);
         JSONObject a = request.getJSONObject("alanlar");
+        if (TezgahWebMill.writes(type)) {
+            return mill.prepare(type, a, today());
+        }
         boolean approval = false;
         String message;
         String scope = "";
@@ -702,6 +710,9 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
         String type = request.getString("tur");
         long saved = 0;
         long now = wall.getAsLong();
+        if (TezgahWebMill.writes(type)) {
+            return millDone(type, prepared, mill.execute(type, a, today(), now));
+        }
         switch (type) {
             case "uretici_ekle":
                 saved = TezgahProducers.add(db, owner, text(a, "ad", 100, false), text(a, "telefon", 32, true), now);
@@ -783,11 +794,30 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
                 throw new IllegalArgumentException("Bu komut kaydedilemez.");
         }
         require(saved > 0, "Kayıt tamamlanamadı; hiçbir değişiklik kaydedilmedi.");
-        return TezgahWebDto.json("kayitId", Long.toString(saved), "mesaj", prepared.getString("mesaj")
+        return TezgahWebDto.json("kayitId", Long.toString(saved), "mesaj", done(prepared.getString("mesaj")));
+    }
+
+    private static String done(String message) {
+        return message
                 .replace("eklenecek", "eklendi").replace("düzenlenecek", "düzenlendi")
                 .replace("silinecek", "silindi").replace("kaydedilecek", "kaydedildi")
                 .replace("yapılacak", "yapıldı").replace("güncellenecek", "güncellendi")
-                .replace("kapatılacak", "kapatıldı").replace("işlenecek", "işlendi"));
+                .replace("kapatılacak", "kapatıldı").replace("işlenecek", "işlendi")
+                .replace("işaretlenecek", "işaretlendi").replace("alınacak", "alındı")
+                .replace("edilecek", "edildi");
+    }
+
+    /** Yağhane komutunun sonucu: kayıt numarası, mesaj ve (fiş komutlarında) güncel fiş. */
+    private JSONObject millDone(String type, JSONObject prepared, long saved) throws Exception {
+        require(saved > 0, "Kayıt tamamlanamadı; hiçbir değişiklik kaydedilmedi.");
+        JSONObject summary = TezgahWebDto.json("kayitId", Long.toString(saved), "mesaj", done(prepared.getString("mesaj")));
+        if (TezgahWebMill.returnsTicket(type)) {
+            JSONObject ticket = mill.ticketResult(saved);
+            if (ticket != null) {
+                summary.put("fis", ticket);
+            }
+        }
+        return summary;
     }
 
     private JSONObject detail(TezgahPurchases.Purchase p) throws Exception {
@@ -912,6 +942,9 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
                         "cariyeIslendi", TezgahLedger.hasZ(db, owner, z.id)));
                 return page(rows, args);
             }
+            case "yaghane_pano":
+            case "yaghane_ozet":
+                return mill.read(op, args, today());
             default:
                 throw new IllegalArgumentException("Bu görünüm desteklenmiyor.");
         }
