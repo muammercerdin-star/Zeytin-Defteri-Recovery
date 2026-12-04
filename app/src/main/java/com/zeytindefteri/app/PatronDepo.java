@@ -1,0 +1,275 @@
+package com.zeytindefteri.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.util.Arrays;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+/**
+ * Patron Kokpiti'nin telefondaki deposu.
+ * - "patron_kokpit": oturum çerezi ve fabrika sırrı, Android Keystore'da (AndroidKeyStore, AES/GCM) bu uygulama
+ *   kullanıcısına özel takma adla üretilen anahtarla şifreli; ayrıca kısa ad, fabrika adı, kullanıcı adı.
+ * - "patron_onbellek": son kokpit ve olay JSON'u, ham hâliyle (isimler şifreli) ve alındığı zamanla.
+ *   Çözülmüş isim diske hiç yazılmaz.
+ * İki tercih dosyası da Google yedeğine ve cihaz aktarımına girmez (res/xml/push_*_rules.xml).
+ * Keystore kullanılamazsa sır ve çerez yalnız bu süreçte bellekte tutulur (diske düz yazılmaz).
+ * Hiçbir değer loglanmaz.
+ */
+final class PatronDepo {
+
+    static final String PREF = "patron_kokpit";
+    static final String ONBELLEK = "patron_onbellek";
+    private static final String KEYSTORE = "AndroidKeyStore";
+    private static final String TAKMA_AD_ONEKI = "zd_patron_kokpit_";
+    private static final String K_CEREZ = "cerez";
+    private static final String K_SIR = "sir";
+    private static final String K_KISA_AD = "kisa_ad";
+    private static final String K_FABRIKA = "fabrika_ad";
+    private static final String K_KULLANICI = "kullanici_adi";
+    private static final String K_ATLA = "parola_atla";
+    private static final String K_KOKPIT = "kokpit_json";
+    private static final String K_KOKPIT_ZAMAN = "kokpit_zaman";
+    private static final String K_OLAY = "olay_json";
+    private static final String K_OLAY_ZAMAN = "olay_zaman";
+
+    /** Keystore yoksa yedek: yalnız bu süreçte bellekte. */
+    private static volatile String bellekCerez;
+    private static volatile byte[] bellekSir;
+
+    private final Context c;
+    private final String takmaAd;
+
+    PatronDepo(Context context) {
+        c = context.getApplicationContext();
+        takmaAd = TAKMA_AD_ONEKI + kullaniciEki(new SessionManager(context).getUserUid());
+    }
+
+    /** Önbellekteki ham JSON ve alındığı zaman. */
+    static final class Onbellek {
+        final String json;
+        final long zaman;
+
+        Onbellek(String json, long zaman) {
+            this.json = json;
+            this.zaman = zaman;
+        }
+    }
+
+    // ------------------------------------------------------------------ oturum
+
+    void oturumKaydet(String cerez, PatronYanit.Giris g) {
+        String eskiKisaAd = kisaAd();
+        if (eskiKisaAd != null && !eskiKisaAd.equals(g.kisaAd)) {
+            // Başka fabrikaya giriş: eski fabrikanın sırrı ve önbelleği kalmasın.
+            sirSil();
+            onbellekSil();
+        }
+        sifreliYaz(K_CEREZ, cerez.getBytes(StandardCharsets.UTF_8));
+        bellekCerez = cerez;
+        prefs().edit()
+                .putString(K_KISA_AD, g.kisaAd)
+                .putString(K_FABRIKA, g.fabrikaAd)
+                .putString(K_KULLANICI, g.kullaniciAdi)
+                .apply();
+    }
+
+    boolean oturumVar() {
+        return cerez() != null;
+    }
+
+    String cerez() {
+        byte[] b = sifreliOku(K_CEREZ);
+        if (b == null) {
+            return bellekCerez;
+        }
+        String s = new String(b, StandardCharsets.UTF_8);
+        Arrays.fill(b, (byte) 0);
+        return s;
+    }
+
+    void cerezSil() {
+        bellekCerez = null;
+        prefs().edit().remove(K_CEREZ).apply();
+    }
+
+    String kisaAd() {
+        return prefs().getString(K_KISA_AD, null);
+    }
+
+    String fabrikaAd() {
+        return prefs().getString(K_FABRIKA, "");
+    }
+
+    String kullaniciAdi() {
+        return prefs().getString(K_KULLANICI, "");
+    }
+
+    // ------------------------------------------------------------------ fabrika sırrı
+
+    /** Doğrulanmış sırrı saklar (iz eşleşmesinden sonra çağrılır). Keystore yoksa false (yalnız bellekte). */
+    boolean sirKaydet(byte[] sir) {
+        bellekSir = sir.clone();
+        boolean kalici = sifreliYaz(K_SIR, sir);
+        prefs().edit().putBoolean(K_ATLA, false).apply();
+        return kalici;
+    }
+
+    /** Sır (20 bayt) ya da null. Çağıran işi bitince Arrays.fill ile sıfırlayabilir. */
+    byte[] sir() {
+        byte[] b = sifreliOku(K_SIR);
+        if (b != null && b.length == FabrikaAnahtari.SIR_BAYT) {
+            return b;
+        }
+        byte[] m = bellekSir;
+        return m == null ? null : m.clone();
+    }
+
+    void sirSil() {
+        byte[] m = bellekSir;
+        if (m != null) {
+            Arrays.fill(m, (byte) 0);
+        }
+        bellekSir = null;
+        prefs().edit().remove(K_SIR).apply();
+    }
+
+    /** "Şimdilik atla" seçildi mi (isimler kodla görünür). */
+    boolean parolaAtlandi() {
+        return prefs().getBoolean(K_ATLA, false);
+    }
+
+    void parolaAtla(boolean atla) {
+        prefs().edit().putBoolean(K_ATLA, atla).apply();
+    }
+
+    // ------------------------------------------------------------------ önbellek (ham JSON, isimler şifreli)
+
+    void kokpitOnbellekYaz(String json, long zaman) {
+        onbellek().edit().putString(K_KOKPIT, json).putLong(K_KOKPIT_ZAMAN, zaman).apply();
+    }
+
+    Onbellek kokpitOnbellek() {
+        String j = onbellek().getString(K_KOKPIT, null);
+        return j == null ? null : new Onbellek(j, onbellek().getLong(K_KOKPIT_ZAMAN, 0));
+    }
+
+    void olayOnbellekYaz(String json, long zaman) {
+        onbellek().edit().putString(K_OLAY, json).putLong(K_OLAY_ZAMAN, zaman).apply();
+    }
+
+    Onbellek olayOnbellek() {
+        String j = onbellek().getString(K_OLAY, null);
+        return j == null ? null : new Onbellek(j, onbellek().getLong(K_OLAY_ZAMAN, 0));
+    }
+
+    void onbellekSil() {
+        onbellek().edit().clear().apply();
+    }
+
+    /** Çıkış: çerez, sır, önbellek ve Keystore anahtarı silinir. */
+    void cikis() {
+        bellekCerez = null;
+        sirSil();
+        prefs().edit().clear().commit();
+        onbellek().edit().clear().commit();
+        try {
+            KeyStore ks = KeyStore.getInstance(KEYSTORE);
+            ks.load(null);
+            if (ks.containsAlias(takmaAd)) {
+                ks.deleteEntry(takmaAd);
+            }
+        } catch (Exception e) {
+            // Anahtar silinemese de şifreli veriler silindi; anahtar tek başına bir şey açmaz.
+            return;
+        }
+    }
+
+    // ------------------------------------------------------------------ Keystore
+
+    private boolean sifreliYaz(String anahtarAdi, byte[] acik) {
+        try {
+            Cipher c1 = Cipher.getInstance("AES/GCM/NoPadding");
+            c1.init(Cipher.ENCRYPT_MODE, anahtar());
+            byte[] iv = c1.getIV();
+            byte[] sifreli = c1.doFinal(acik);
+            String deger = SifreliMetin.b64u(iv) + "." + SifreliMetin.b64u(sifreli);
+            prefs().edit().putString(anahtarAdi, deger).apply();
+            return true;
+        } catch (Exception e) {
+            prefs().edit().remove(anahtarAdi).apply();
+            return false;
+        }
+    }
+
+    private byte[] sifreliOku(String anahtarAdi) {
+        String deger = prefs().getString(anahtarAdi, null);
+        if (deger == null) {
+            return null;
+        }
+        int nokta = deger.indexOf('.');
+        if (nokta <= 0) {
+            return null;
+        }
+        byte[] iv = SifreliMetin.b64uCoz(deger.substring(0, nokta));
+        byte[] sifreli = SifreliMetin.b64uCoz(deger.substring(nokta + 1));
+        if (iv == null || sifreli == null) {
+            return null;
+        }
+        try {
+            KeyStore ks = KeyStore.getInstance(KEYSTORE);
+            ks.load(null);
+            if (!ks.containsAlias(takmaAd)) {
+                return null;
+            }
+            SecretKey k = (SecretKey) ks.getKey(takmaAd, null);
+            Cipher c1 = Cipher.getInstance("AES/GCM/NoPadding");
+            c1.init(Cipher.DECRYPT_MODE, k, new GCMParameterSpec(128, iv));
+            return c1.doFinal(sifreli);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private SecretKey anahtar() throws Exception {
+        KeyStore ks = KeyStore.getInstance(KEYSTORE);
+        ks.load(null);
+        if (ks.containsAlias(takmaAd)) {
+            return (SecretKey) ks.getKey(takmaAd, null);
+        }
+        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE);
+        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(takmaAd,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build();
+        g.init(spec);
+        return g.generateKey();
+    }
+
+    /** Takma ad uygulama kullanıcısına özel; kimlik açık yazılmaz (SHA-256'nın ilk 8 baytı). */
+    static String kullaniciEki(String uid) {
+        if (uid == null || uid.isEmpty()) {
+            return "yerel";
+        }
+        byte[] ozet = TezgahWebCrypto.sha256(uid.getBytes(StandardCharsets.UTF_8));
+        return SifreliMetin.b64u(Arrays.copyOf(ozet, 8));
+    }
+
+    private SharedPreferences prefs() {
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+    }
+
+    private SharedPreferences onbellek() {
+        return c.getSharedPreferences(ONBELLEK, Context.MODE_PRIVATE);
+    }
+}
