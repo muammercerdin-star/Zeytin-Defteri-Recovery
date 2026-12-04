@@ -58,6 +58,16 @@ public final class FabrikaAnahtariTest {
         bak(Arrays.equals(FabrikaAnahtari.parolaOku("  " + parola + "\n"), sir), "baştaki/sondaki boşluk atılır");
         bak(Arrays.equals(FabrikaAnahtari.parolaOku(parola.replace("-", " ")), sir), "bölünmez boşluk da atılır (JS \\s)");
         tekHarfTaramasi(parola);
+        java.util.Locale onceki = java.util.Locale.getDefault();
+        java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));
+        try {
+            String kucuk = parola.toLowerCase(java.util.Locale.ROOT).replace("1", "i");
+            bak(Arrays.equals(FabrikaAnahtari.parolaOku(kucuk), sir), "telefon dili Türkçe: küçük 'i' yine 1 okunur (İ değil)");
+            bak(v.getString("iz").equals(FabrikaAnahtari.iz(sir, kisaAd)), "telefon dili Türkçe: iz aynı");
+            bak("1.250 kg".equals(KokpitModel.kg(1250)), "telefon dili Türkçe: biçim aynı");
+        } finally {
+            java.util.Locale.setDefault(onceki);
+        }
 
         // iz: JS ile birebir.
         bak(v.getString("iz").equals(FabrikaAnahtari.iz(sir, kisaAd)), "iz JS ile aynı");
