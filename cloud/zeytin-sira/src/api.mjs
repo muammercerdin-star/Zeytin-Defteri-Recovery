@@ -269,11 +269,12 @@ function sirala(satirlar) {
   });
 }
 
-async function gunListesi(request, env, simdi) {
-  const o = await oturumGerekli(request, env, simdi);
-  const gun = yaghaneGunu(simdi, o.gun_baslangic);
-  const satirlar = await gorunenSatirlar(env.DB, o, gun);
-  const duraklama = await duraklamaOku(env.DB, o.yaghane_id);
+/**
+ * Panelin (/gun) ve patron kokpitinin ortak gün hesabı: duraklama, tahmin, o günün işlenen kilosu ve yağı,
+ * tahmini saatleriyle sıralı satırlar ve kuyruğun tahmini bitişi. Hesap tek yerde durur; iki uç kopyalamaz.
+ */
+async function gunHesabi(db, o, gun, satirlar, simdi) {
+  const duraklama = await duraklamaOku(db, o.yaghane_id);
   const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi);
   let islenenKg = 0;
   let yagKg = 0;
@@ -294,6 +295,20 @@ async function gunListesi(request, env, simdi) {
     }
     return { ...s, tahmini };
   });
+  const isleniyorVar = satirlar.some((s) => s.durum === "isleniyor");
+  let biter = null;
+  if (!duraklama && (t.bekleyen > 0 || isleniyorVar)) {
+    biter = gosterilenGun(t.kuyrukSonu, simdi);
+  }
+  return { duraklama, t, islenenKg, yagKg, sira, biter };
+}
+
+async function gunListesi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  const gun = yaghaneGunu(simdi, o.gun_baslangic);
+  const satirlar = await gorunenSatirlar(env.DB, o, gun);
+  const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
+  const duraklama = h.duraklama;
   const sayac = await env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first();
   const isabet = await isabetOzeti(env.DB, o.yaghane_id, gun);
   return json({
@@ -304,15 +319,159 @@ async function gunListesi(request, env, simdi) {
     yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
     ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)) },
     ozet: {
-      bekleyen: t.bekleyen,
-      bekleyen_kg: t.bekleyenKg,
-      islenen_kg: islenenKg,
-      yag_kg: yagKg,
-      biter: !duraklama && (t.bekleyen > 0 || satirlar.some((s) => s.durum === "isleniyor")) ? gosterilenGun(t.kuyrukSonu, simdi) : null,
+      bekleyen: h.t.bekleyen,
+      bekleyen_kg: h.t.bekleyenKg,
+      islenen_kg: h.islenenKg,
+      yag_kg: h.yagKg,
+      biter: h.biter,
     },
     istek_bugun: Number(sayac?.n || 0),
     isabet,
-    sira,
+    sira: h.sira,
+  });
+}
+
+// ===================================================================== PATRON KOKPİTİ (yalnız patron)
+
+const VARSAYILAN_HAT_ESIK_DK = 60;
+
+/** Kokpit satırında gönderilen alanlar (beyaz liste). token, bul_*, ad_maske ve kişisel veri yoktur. */
+export const KOKPIT_SATIR_ALANLARI = [
+  "id", "sira_no", "kod", "durum", "kap", "kasa", "kg", "gelis", "baslama", "bitis", "tahmini",
+  "yag_kg", "asit", "hak_yag", "ucret_kg", "teslim", "ad_sifreli",
+];
+
+function bosIse(deger) {
+  return deger === undefined || deger === null;
+}
+
+/** Kokpit satırı: yalnız beyaz listedeki alanlar; göç yoksa olmayan alan null, kap boşsa "kasa". */
+function kokpitSatiri(s) {
+  const satir = {};
+  for (const alan of KOKPIT_SATIR_ALANLARI) {
+    satir[alan] = bosIse(s[alan]) ? null : s[alan];
+  }
+  satir.kap = s.kap || "kasa";
+  return satir;
+}
+
+/** Patron ayarları (goc-patron.sql): hat eşiği (boş = 60 dk), kantar ve kasa açık mı. */
+async function patronAyari(db, yaghaneId) {
+  const y = await db.prepare("SELECT hat_esik_dk, kantar_acik, kasa_acik FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  return {
+    hat_esik_dk: y && !bosIse(y.hat_esik_dk) ? Number(y.hat_esik_dk) : VARSAYILAN_HAT_ESIK_DK,
+    kantar_acik: Boolean(y && Number(y.kantar_acik) === 1),
+    kasa_acik: Boolean(y && Number(y.kasa_acik) === 1),
+  };
+}
+
+/** Kokpit özeti: sayılar isimsizdir. Randıman = yağı yazılmış satırların kilosu ÷ çıkan yağ (2 ondalık). */
+function kokpitOzeti(h, satirlar, gun, teslimVar) {
+  const oz = {
+    sirada_sayi: 0,
+    sirada_kg: 0,
+    isleniyor_sayi: 0,
+    bitti_sayi: 0,
+    teslim_bekleyen_sayi: teslimVar ? 0 : null,
+  };
+  let yagliKg = 0;
+  let hakToplam = 0;
+  let ucretToplam = 0;
+  for (const s of satirlar) {
+    if (s.durum === "sirada") {
+      oz.sirada_sayi++;
+      oz.sirada_kg += Number(s.kg);
+    }
+    if (s.durum === "isleniyor") {
+      oz.isleniyor_sayi++;
+    }
+    if (s.durum !== "bitti" || s.gun !== gun) {
+      continue;
+    }
+    oz.bitti_sayi++;
+    const yagVar = !bosIse(s.yag_kg);
+    if (yagVar) {
+      yagliKg += Number(s.kg);
+    }
+    hakToplam += Number(s.hak_yag || 0);
+    if (!bosIse(s.ucret_kg)) {
+      ucretToplam += Number(s.kg) * Number(s.ucret_kg);
+    }
+    if (teslimVar && yagVar && !s.teslim) {
+      oz.teslim_bekleyen_sayi++;
+    }
+  }
+  const randiman = h.yagKg > 0 ? yuvarla2(yagliKg / h.yagKg) : null;
+  return {
+    islenen_kg: h.islenenKg,
+    cikan_yag: yuvarla2(h.yagKg),
+    randiman,
+    sirada_sayi: oz.sirada_sayi,
+    sirada_kg: oz.sirada_kg,
+    isleniyor_sayi: oz.isleniyor_sayi,
+    bitti_sayi: oz.bitti_sayi,
+    teslim_bekleyen_sayi: oz.teslim_bekleyen_sayi,
+    biter: h.biter,
+    hak_yag_toplam: yuvarla2(hakToplam),
+    beklenen_ucret_toplam: yuvarla2(ucretToplam),
+  };
+}
+
+/** Patronun okunmamış olay sayısı ve son olay kimliği; goc-olay yoksa ikisi de 0. */
+async function olayDurumu(db, o) {
+  if (!(await gocOlayVar(db))) {
+    return { okunmamis: 0, son_id: 0 };
+  }
+  const k = await db.prepare("SELECT olay_son_okunan FROM kullanici WHERE id = ?").bind(o.kullanici_id).first();
+  const okunan = Number(k && k.olay_son_okunan) || 0;
+  const r = await db.prepare(
+    "SELECT COALESCE(MAX(id), 0) AS son, COALESCE(SUM(CASE WHEN id > ? THEN 1 ELSE 0 END), 0) AS n FROM olay WHERE yaghane_id = ?"
+  ).bind(okunan, o.yaghane_id).first();
+  return { okunmamis: Number(r && r.n) || 0, son_id: Number(r && r.son) || 0 };
+}
+
+/**
+ * GET /api/yaghane/kokpit?gun=YYYY-MM-DD (gun yoksa bugün). Yalnız patron. Panelle aynı hesap (gunHesabi).
+ * Bugün için aktif (önceki günden kalan) satırlar da gelir; başka bir gün için yalnız o günün satırları.
+ * Ad şifreli kalır (ad_sifreli); telefon cihazda fabrika anahtarıyla çözer.
+ */
+async function kokpit(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  await gocPatronGerekli(env.DB);
+  patronGerekli(o);
+  const bugun = yaghaneGunu(simdi, o.gun_baslangic);
+  const gun = new URL(request.url).searchParams.get("gun") || bugun;
+  if (!GUN_DESENI.test(gun) || Number.isNaN(Date.parse(gun + "T00:00:00Z"))) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Gün YYYY-AA-GG biçiminde olmalı.");
+  }
+  let satirlar = await gorunenSatirlar(env.DB, o, gun);
+  if (gun !== bugun) {
+    satirlar = satirlar.filter((s) => s.gun === gun);
+  }
+  const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
+  const teslimVar = await sutunVar(env.DB, "sira", "teslim");
+  const sonuc = await sonucAyari(env.DB, o.yaghane_id);
+  const patron = await patronAyari(env.DB, o.yaghane_id);
+  return json({
+    yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
+    gun,
+    saat: saatDakika(simdi),
+    simdi,
+    ayar: {
+      kapasite_kg_saat: o.kapasite_kg_saat,
+      gun_baslangic: o.gun_baslangic,
+      yag_birimi: sonuc.yag_birimi,
+      hak_orani: sonuc.hak_orani,
+      ucret_kg: sonuc.ucret_kg,
+      hat_esik_dk: patron.hat_esik_dk,
+      kantar_acik: patron.kantar_acik,
+      kasa_acik: patron.kasa_acik,
+      anahtar_izi: o.anahtar_izi,
+      duraklama: h.duraklama,
+    },
+    ozet: kokpitOzeti(h, satirlar, gun, teslimVar),
+    sira: h.sira.map(kokpitSatiri),
+    olay: await olayDurumu(env.DB, o),
   });
 }
 
@@ -1893,6 +2052,9 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/gun" && yontem === "GET") {
       return await gunListesi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kokpit" && yontem === "GET") {
+      return await kokpit(request, env, simdi);
     }
     if (yol === "/api/yaghane/sira" && yontem === "POST") {
       return await yeniMusteri(request, env, simdi);
