@@ -346,7 +346,7 @@ esit(olayTekrarHata, null, "goc-olay tekrar çalıştırmak güvenli (IF NOT EXI
   esit(ol.status, 200, "olaylar: patron 200");
   esit(anahtarlar(ol.body), ["okunmamis", "olaylar"], "olaylar: cevap alanları");
   esit(ol.body.olaylar.map((x) => x.kod), ["IPTAL", "KILO_DEGISTI"], "olaylar: yalnız kendi fabrikası, eskiden yeniye");
-  esit(anahtarlar(ol.body.olaylar[0]), ["eski", "id", "kod", "kullanici_adi", "sira_id", "sira_no", "yeni", "zaman"], "olaylar: olay alanları");
+  esit(anahtarlar(ol.body.olaylar[0]), ["ad_sifreli", "eski", "id", "kod", "kullanici_adi", "sira_id", "sira_no", "yeni", "zaman"], "olaylar: olay alanları");
   esit([ol.body.olaylar[0].sira_no, ol.body.olaylar[0].kullanici_adi, ol.body.olaylar[0].eski], [F.sira_no, "havuz1", 200], "olaylar: IPTAL sıra no, kullanıcı, eski kg");
   esit([ol.body.olaylar[1].sira_no, ol.body.olaylar[1].kullanici_adi, ol.body.olaylar[1].eski, ol.body.olaylar[1].yeni], [D.sira_no, "ofis1", 390, 410], "olaylar: KILO_DEGISTI");
   esit(ol.body.okunmamis, 2, "olaylar: okunmamış 2");
@@ -370,6 +370,13 @@ esit(olayTekrarHata, null, "goc-olay tekrar çalıştırmak güvenli (IF NOT EXI
   esit((await istek("GET", "/api/yaghane/olaylar", undefined, P)).body.okunmamis, 0, "olaylar: okundu sonrası okunmamış 0");
   esit((await istek("GET", "/api/yaghane/kokpit", undefined, P)).body.olay, { okunmamis: 0, son_id: sonId }, "kokpit: okundu sonrası 0, son_id");
   esit((await db.prepare("SELECT olay_son_okunan FROM kullanici WHERE id = ?").bind(patronId).first()).olay_son_okunan, sonId, "okunan sınır patronun satırında");
+  esit(ol.body.olaylar[0].ad_sifreli, null, "olaylar: adsız sırada ad_sifreli null");
+  // Adı şifreli sıranın olayı: ad sıra satırından şifreli hâliyle gelir (telefon çözer); olay tablosuna yazılmaz.
+  db.exec("INSERT INTO olay (yaghane_id, zaman, kod, sira_id, eski) VALUES (1, " + simdi + ", 'IPTAL', " + A.id + ", 620)");
+  const adli = (await istek("GET", "/api/yaghane/olaylar?sonra=" + sonId, undefined, P)).body.olaylar;
+  esit([adli.length, adli[0].sira_no, adli[0].ad_sifreli], [1, A.sira_no, SIFRELI], "olaylar: şifreli ad sıra satırından gelir");
+  check(!JSON.stringify((await db.prepare("SELECT * FROM olay").all()).results).includes(SIFRELI), "olay tablosunda şifreli ad yok");
+  await istek("POST", "/api/yaghane/olaylar/okundu", { son_id: adli[0].id }, P);
 
   // ---------------------------------------------------------------- cron temizliği: 90 günden eski olaylar silinir
   const eski = simdi - 91 * GUN_MS;
@@ -379,7 +386,7 @@ esit(olayTekrarHata, null, "goc-olay tekrar çalıştırmak güvenli (IF NOT EXI
   await temizle(db, simdi);
   esit((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE sira_id = 999999").first()).n, 0, "temizlik: 90 günden eski olay silinir");
   esit((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE sira_id = 999998").first()).n, 1, "temizlik: 90 günden yeni olay kalır");
-  esit((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE zaman = ?").bind(T + 30 * DAKIKA).first()).n, 3, "temizlik: bugünün olayları kalır");
+  esit((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE zaman = ?").bind(T + 30 * DAKIKA).first()).n, 4, "temizlik: bugünün olayları kalır");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane patron temeli (Faz 1)");

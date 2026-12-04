@@ -88,6 +88,8 @@ Bütün uçlar çerez oturumuyla çalışır.
 - `POST /api/yaghane/kasa`, `PUT /api/yaghane/kasa/:id`, `DELETE /api/yaghane/kasa/:id` — `op_id` ile
   tekrar koruması.
 - `GET /api/yaghane/olaylar?sonra=` ve `POST /api/yaghane/olaylar/okundu`.
+  Olay satırı sıranın adını yalnız şifreli hâliyle (`ad_sifreli`, sıra tablosundan) taşır; olay tablosuna ad
+  yazılmaz. Patron telefonu adı fabrika anahtarıyla çözer (Uyarılar ve bildirim metni); kilit ekranında ad görünmez.
 - `POST /api/yaghane/olay` — ofis; yalnız `TARIFE_ALTI`.
 - `POST /api/yaghane/patron/cihaz`, `DELETE /api/yaghane/patron/cihaz` — FCM jetonu + gece ayarı.
 - `POST /api/yaghane/patron/ayar` — patron; `{hat_esik_dk: null | 15..600}`. Ofis ekranında bu ayar yoktur.

@@ -1,6 +1,10 @@
 package com.zeytindefteri.app;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.time.Instant;
+import org.json.JSONObject;
 
 /** OlayModel: /olaylar cevabının okunması ve Türkçe tek satır metinler. */
 public final class OlayModelTest {
@@ -21,7 +25,7 @@ public final class OlayModelTest {
         return Instant.parse(utc).toEpochMilli();
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         long t1 = ms("2026-11-22T11:20:00Z");
         long t2 = ms("2026-11-22T11:25:00Z");
         long t3 = ms("2026-11-22T14:55:00Z");
@@ -66,10 +70,54 @@ public final class OlayModelTest {
         esit(null, OlayModel.oku("bozuk"), "bozuk → null");
         esit(null, OlayModel.oku(null), "null → null");
 
+        if (args.length > 0) {
+            adliOlaylar(args[0], t1);
+        }
         System.out.println("PASS " + gecen + "/" + toplam + " OlayModel");
         if (gecen != toplam) {
             System.exit(1);
         }
+    }
+
+    /**
+     * Şifreli adlı olay (Faz 3 ek): ad_sifreli JS'in (web/sira/yaghane/js/anahtar.js) şifrelediği metin; telefon
+     * fabrika anahtarıyla çözer. Anahtar yoksa, yanlışsa ya da başka fabrikanınsa yalnız sıra no görünür.
+     */
+    private static void adliOlaylar(String vektorYolu, long t1) throws Exception {
+        String ham = new String(Files.readAllBytes(Paths.get(vektorYolu)), StandardCharsets.UTF_8);
+        JSONObject v = new JSONObject(ham);
+        byte[] sir = FabrikaAnahtari.parolaOku(v.getString("parola"));
+        byte[] baskaSir = FabrikaAnahtari.parolaOku(v.getString("parola_baska_sir"));
+        String kisaAd = v.getString("kisa_ad");
+        JSONObject a = v.getJSONArray("adlar").getJSONObject(1);
+        String ad = a.getString("ad");
+        JSONObject satir = new JSONObject();
+        satir.put("id", 9);
+        satir.put("zaman", t1);
+        satir.put("kod", "IPTAL");
+        satir.put("sira_no", 2);
+        satir.put("eski", 600);
+        satir.put("kullanici_adi", "ortahan.ofis");
+        satir.put("ad_sifreli", a.getString("metin"));
+        String json = "{\"olaylar\":[" + satir + "],\"okunmamis\":1}";
+        OlayModel m = OlayModel.oku(json);
+        esit(a.getString("metin"), m.olaylar.get(0).adSifreli, "ad_sifreli okunur");
+        esit(null, m.olaylar.get(0).ad, "çözülmeden ad yok");
+        esit("Sıra 2 iptal edildi (600 kg) · ortahan.ofis · 14:20", OlayModel.metin(m.olaylar.get(0)), "anahtarsız: yalnız sıra no");
+        OlayModel cozulmus = m.adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd);
+        esit(ad, cozulmus.olaylar.get(0).ad, "ad JS ile aynı çözülür");
+        esit("Sıra 2 · " + ad + " iptal edildi (600 kg) · ortahan.ofis · 14:20", OlayModel.metin(cozulmus.olaylar.get(0)), "adlı IPTAL metni");
+        esit("Sıra 2 · " + ad + " iptal edildi (600 kg) · ortahan.ofis · 14:20", OlayModel.metin(cozulmus.enYeni()), "bildirimdeki en yeni olay adlı");
+        esit(1, cozulmus.okunmamis, "okunmamış korunur");
+        OlayModel yanlis = m.adlariCoz(FabrikaAnahtari.adAnahtari(baskaSir, kisaAd), kisaAd);
+        esit(null, yanlis.olaylar.get(0).ad, "başka fabrikanın anahtarı: ad yok");
+        OlayModel baskaKisa = m.adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), v.getString("baska_kisa_ad"));
+        esit(null, baskaKisa.olaylar.get(0).ad, "başka kısa ad (AAD): ad yok");
+        esit(true, m == m.adlariCoz(null, kisaAd), "anahtar yoksa aynı model");
+        String tarife = "{\"olaylar\":[{\"id\":10,\"zaman\":" + t1 + ",\"kod\":\"TARIFE_ALTI\",\"sira_no\":2,"
+                + "\"kullanici_adi\":\"ofis2\",\"ad_sifreli\":" + JSONObject.quote(a.getString("metin")) + "}],\"okunmamis\":0}";
+        OlayModel t = OlayModel.oku(tarife).adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd);
+        esit("Sıra 2 · " + ad + " · Tarife altı ücret · ofis2 · 14:20", OlayModel.metin(t.olaylar.get(0)), "genel metinde ad");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {

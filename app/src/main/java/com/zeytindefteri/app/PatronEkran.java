@@ -124,6 +124,30 @@ final class PatronEkran {
         }
     }
 
+    /**
+     * Olay listesindeki şifreli adları, son kayıtlı kokpitteki fabrika bilgisi ve telefondaki sırla çözer.
+     * Parola girilmemişse ya da anahtar değişmişse model aynen döner (metinde yalnız sıra no görünür).
+     */
+    static OlayModel olayAdlariniCoz(PatronDepo depo, OlayModel m) {
+        if (m == null) {
+            return null;
+        }
+        PatronDepo.Onbellek ob = depo.kokpitOnbellek();
+        KokpitModel k = ob == null ? null : KokpitModel.oku(ob.json);
+        if (k == null) {
+            return m;
+        }
+        byte[] anahtar = adAnahtari(depo, k);
+        if (anahtar == null) {
+            return m;
+        }
+        try {
+            return m.adlariCoz(anahtar, k.kisaAd);
+        } finally {
+            java.util.Arrays.fill(anahtar, (byte) 0);
+        }
+    }
+
     /** Sır varsa ve sunucudaki izle eşleşiyorsa ad anahtarı (çağıran işi bitince sıfırlar); yoksa null. */
     static byte[] adAnahtari(PatronDepo depo, KokpitModel k) {
         byte[] sir = depo.sir();

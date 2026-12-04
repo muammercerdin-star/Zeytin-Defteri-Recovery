@@ -487,7 +487,7 @@ async function olaylar(request, env, simdi) {
   const sonra = sorguSayisi(url, "sonra", 0, 0, Number.MAX_SAFE_INTEGER);
   const limit = sorguSayisi(url, "limit", OLAY_LIMIT_VARSAYILAN, 1, OLAY_LIMIT_EN_COK);
   const sql =
-    "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, ol.eski, ol.yeni, k.kullanici_adi " +
+    "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, s.ad_sifreli, ol.eski, ol.yeni, k.kullanici_adi " +
     "FROM olay ol " +
     "LEFT JOIN sira s ON s.id = ol.sira_id AND s.yaghane_id = ol.yaghane_id " +
     "LEFT JOIN kullanici k ON k.id = ol.kullanici_id AND k.yaghane_id = ol.yaghane_id " +
@@ -499,6 +499,8 @@ async function olaylar(request, env, simdi) {
     kod: x.kod,
     sira_id: bosIse(x.sira_id) ? null : x.sira_id,
     sira_no: bosIse(x.sira_no) ? null : x.sira_no,
+    // Sıranın adı fabrika anahtarıyla şifreli gelir; sunucu okuyamaz, patron telefonu çözer. Olay tablosuna yazılmaz.
+    ad_sifreli: x.ad_sifreli || null,
     eski: bosIse(x.eski) ? null : x.eski,
     yeni: bosIse(x.yeni) ? null : x.yeni,
     kullanici_adi: x.kullanici_adi || null,

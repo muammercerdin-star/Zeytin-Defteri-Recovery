@@ -79,7 +79,7 @@ final class PatronBildirim {
                 if (m == null || m.olaylar.isEmpty()) {
                     break;
                 }
-                son = m.enYeni();
+                son = PatronEkran.olayAdlariniCoz(depo, m).enYeni();
                 okunmamis = m.okunmamis;
                 sonra = son.id;
                 if (m.olaylar.size() < SAYFA) {

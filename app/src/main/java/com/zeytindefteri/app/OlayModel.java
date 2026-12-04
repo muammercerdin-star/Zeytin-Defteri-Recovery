@@ -8,7 +8,8 @@ import org.json.JSONObject;
 
 /**
  * GET /api/yaghane/olaylar cevabı ve her olayın Türkçe tek satırlık metni (saf Java + org.json).
- * Olaylarda isim, telefon ya da tutar yoktur: yalnız kod, sayılar, sıra no ve işlemi yapan kullanıcı adı.
+ * Olaylarda telefon ya da tutar yoktur: kod, sayılar, sıra no, işlemi yapan kullanıcı adı ve sıranın fabrika
+ * anahtarıyla şifreli adı (ad_sifreli). Ad yalnız telefonda, adlariCoz ile çözülür; çözülmüş ad diske yazılmaz.
  */
 final class OlayModel {
 
@@ -33,8 +34,16 @@ final class OlayModel {
         final Double eski;
         final Double yeni;
         final String kullaniciAdi;
+        final String adSifreli;
+        /** Çözülmüş müşteri adı; anahtar yoksa ya da çözülemezse null. */
+        final String ad;
 
         Olay(long id, long zaman, String kod, Integer siraNo, Double eski, Double yeni, String kullaniciAdi) {
+            this(id, zaman, kod, siraNo, eski, yeni, kullaniciAdi, null, null);
+        }
+
+        Olay(long id, long zaman, String kod, Integer siraNo, Double eski, Double yeni, String kullaniciAdi,
+                String adSifreli, String ad) {
             this.id = id;
             this.zaman = zaman;
             this.kod = kod == null ? "" : kod;
@@ -42,6 +51,20 @@ final class OlayModel {
             this.eski = eski;
             this.yeni = yeni;
             this.kullaniciAdi = kullaniciAdi;
+            this.adSifreli = adSifreli;
+            this.ad = ad;
+        }
+
+        /** Aynı olay, şifreli adı çözülmüş hâliyle (anahtar null ya da çözülemezse ad null kalır). */
+        Olay adiCozulmus(byte[] adAnahtari, String kisaAd) {
+            if (adAnahtari == null || kisaAd == null || adSifreli == null) {
+                return this;
+            }
+            String cozulen = FabrikaAnahtari.adCoz(adAnahtari, kisaAd, adSifreli);
+            if (cozulen == null || cozulen.isEmpty()) {
+                return this;
+            }
+            return new Olay(id, zaman, kod, siraNo, eski, yeni, kullaniciAdi, adSifreli, cozulen);
         }
     }
 
@@ -86,7 +109,8 @@ final class OlayModel {
         Double eski = KokpitModel.sayi(x, "eski");
         Double yeni = KokpitModel.sayi(x, "yeni");
         String kim = KokpitModel.metin(x, "kullanici_adi");
-        return new Olay(id, zaman, kod, siraNo, eski, yeni, kim);
+        String adSifreli = KokpitModel.metin(x, "ad_sifreli");
+        return new Olay(id, zaman, kod, siraNo, eski, yeni, kim, adSifreli, null);
     }
 
     /** En büyük olay kimliği (okundu işareti için); liste boşsa 0. */
@@ -107,7 +131,7 @@ final class OlayModel {
 
     /**
      * Tek satır metin:
-     * IPTAL → "Sıra 4 iptal edildi (200 kg) · ofis1 · 14:20"
+     * IPTAL → "Sıra 4 iptal edildi (200 kg) · ofis1 · 14:20" (adı çözülmüşse "Sıra 4 · Ayşe Öztürk iptal edildi …")
      * KILO_DEGISTI → "Sıra 3 kilo değişti: 390 → 410 kg · ofis1 · 14:25"
      * HAT_DURDU → "Hat 45 dakikadır durdu · 14:20" (dakika yoksa "Hat durdu · 14:20")
      * RANDIMAN → "Sıra 7 randıman düşük: 6,1 kg/lt (7 günlük ort. 5,0) · 14:25" (değer yoksa genel metin)
@@ -131,7 +155,7 @@ final class OlayModel {
             b.append(KokpitModel.sayiYaz(o.eski, 1, 1)).append(')');
         } else {
             if (o.siraNo != null) {
-                b.append("Sıra ").append(o.siraNo).append(" · ");
+                b.append(siraOnEki(o)).append(" · ");
             }
             b.append(etiket(o.kod));
         }
@@ -178,6 +202,18 @@ final class OlayModel {
         return okunmamis + " yeni uyarı";
     }
 
+    /** Bütün olayların adları çözülmüş kopyası; anahtar yoksa aynı model döner. */
+    OlayModel adlariCoz(byte[] adAnahtari, String kisaAd) {
+        if (adAnahtari == null || kisaAd == null) {
+            return this;
+        }
+        List<Olay> l = new ArrayList<>();
+        for (Olay o : olaylar) {
+            l.add(o.adiCozulmus(adAnahtari, kisaAd));
+        }
+        return new OlayModel(l, okunmamis);
+    }
+
     /** Listedeki en yeni (kimliği en büyük) olay; liste boşsa null. */
     Olay enYeni() {
         Olay son = null;
@@ -189,8 +225,13 @@ final class OlayModel {
         return son;
     }
 
+    /** "Sıra 4" ya da adı çözülmüşse "Sıra 4 · Ayşe Öztürk"; sıra no yoksa "Bir sıra". */
     private static String siraOnEki(Olay o) {
-        return o.siraNo == null ? "Bir sıra" : "Sıra " + o.siraNo;
+        String on = o.siraNo == null ? "Bir sıra" : "Sıra " + o.siraNo;
+        if (o.ad == null || o.ad.isEmpty()) {
+            return on;
+        }
+        return on + " · " + o.ad;
     }
 
     private static String sayi(Double d) {

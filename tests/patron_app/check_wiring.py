@@ -136,6 +136,13 @@ iz_govde = parola[parola.index("private void izGetir()"):parola.index("private v
 check("istemci.kokpit(null)" in iz_govde and "kokpitOnbellek" not in iz_govde, "parola ekranı izi sunucudan taze alır")
 check("izOnbellektenAyarla(h.getMessage())" in iz_govde, "önbellekteki iz yalnız sunucuya ulaşılamazsa")
 
+# Uyarılarda müşteri adı: sunucu sıranın ŞİFRELİ adını gönderir, telefon çözer; çözülmüş ad diske yazılmaz.
+api_ol = (ROOT / "cloud/zeytin-sira/src/api.mjs").read_text(encoding="utf-8")
+check("s.ad_sifreli, ol.eski" in api_ol and "ad_sifreli: x.ad_sifreli || null" in api_ol, "olaylar: şifreli ad sıra satırından")
+check("PatronEkran.olayAdlariniCoz(depo, m)" in read("PatronOlaylarActivity.java"), "Uyarılar ekranı adları telefonda çözer")
+check("PatronEkran.olayAdlariniCoz(depo, m).enYeni()" in read("PatronBildirim.java"), "bildirim metni adı telefonda çözer")
+check("olayOnbellekYaz" not in read("OlayModel.java") and "adlariCoz" in read("OlayModel.java"), "çözme saf modelde; önbelleğe ham JSON")
+
 # ---------------------------------------------------------------- korunan sınıflar ve manifest
 for name in ["TezgahWebMill.java", "YaghaneWebBridge.java", "YaghaneQueue.java", "YaghaneFinance.java"]:
     check((APP / name).exists(), name + " silinmedi (Faz 6)")

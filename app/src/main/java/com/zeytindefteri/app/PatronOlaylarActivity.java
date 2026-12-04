@@ -89,6 +89,7 @@ public final class PatronOlaylarActivity extends Activity {
             body.addView(YaghaneUi.text(this, durum, 14, YaghaneUi.AMBER, true), YaghaneUi.margins(this, -1, -2, 8));
         }
         OlayModel m = ob == null ? null : OlayModel.oku(ob.json);
+        m = PatronEkran.olayAdlariniCoz(depo, m);
         if (m == null || m.olaylar.isEmpty()) {
             String bos = "Kayıtlı uyarı yok. Ofiste bir sıra iptal edilir ya da kilosu değiştirilirse burada görünür.";
             body.addView(PatronEkran.bilgiKarti(this, "Uyarı yok", bos), YaghaneUi.margins(this, -1, -2, 12));
