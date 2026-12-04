@@ -1,0 +1,1898 @@
+// Yağhane sırası API'si. Kişisel veri: sunucu adı yalnız şifreli görür, telefonu hiç görmez.
+// Hata cevapları sebebi ayrıntılandırmaz (bilinmeyen token ve yanlış kod aynı 404'ü alır).
+import {
+  BUL_PENCERE_MS,
+  BUL_SINIRI,
+  GIRIS_HATA_SINIRI,
+  GIRIS_PENCERE_MS,
+  PBKDF2_EN_COK,
+  PBKDF2_VARSAYILAN,
+  bulOzeti,
+  b64u,
+  denemeleriSil,
+  denemeSayisi,
+  denemeYaz,
+  esit,
+  ipOzeti,
+  kodBicimi,
+  oturumAc,
+  oturumBul,
+  oturumCerezi,
+  oturumKapat,
+  oturumSilCerezi,
+  rastgele,
+  sifreDogru,
+  sifreOzeti,
+  tokenBicimi,
+  yeniKod,
+  yeniToken,
+} from "./guvenlik.mjs";
+import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
+import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
+import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
+import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
+
+const GOVDE_SINIRI = 4096;
+const AKTIF = "('sirada', 'isleniyor')";
+const TOKEN_OMRU_MS = GUN_MS;
+const YEDEK_EN_COK = 10;
+const AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
+// Sıra listesindeki maske ("Al* Özd**") liste anahtarıyla tarayıcıda şifrelenir; sunucu yalnız bu biçimi kabul eder.
+// En kısa maske ("A*") 12+2+16 = 30 bayt → 40 karakter; en uzunu ~ 12+22+16 bayt → 67 karakter.
+const MASKE_DESENI = /^1\.[A-Za-z0-9_-]{36,96}$/;
+const OP_DESENI = /^[A-Za-z0-9_-]{8,40}$/;
+const KULLANICI_DESENI = /^[a-z0-9._-]{3,40}$/;
+const IZ_DESENI = /^[A-Za-z0-9_-]{11}$/;
+const B64U_DESENI = /^[A-Za-z0-9_-]+={0,2}$/;
+const BILDIRIM_PENCERE_MS = 10 * DAKIKA;
+const BILDIRIM_SINIRI = 20;
+const ENDPOINT_EN_COK = 1024;
+
+export class Hata extends Error {
+  constructor(durum, kod, mesaj, ek) {
+    super(kod);
+    this.durum = durum;
+    this.kod = kod;
+    this.mesaj = mesaj;
+    this.ek = ek || {};
+  }
+}
+
+export function json(body, durum = 200, basliklar = {}) {
+  const headers = {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    ...basliklar,
+  };
+  return new Response(JSON.stringify(body), { status: durum, headers });
+}
+
+function hataCevabi(h) {
+  return json({ hata: h.kod, mesaj: h.mesaj, ...h.ek }, h.durum);
+}
+
+async function govdeOku(request) {
+  const tur = (request.headers.get("Content-Type") || "").toLowerCase();
+  if (!tur.startsWith("application/json")) {
+    throw new Hata(415, "GECERSIZ_ISTEK", "İstek biçimi geçersiz.");
+  }
+  const metin = await request.text();
+  if (metin.length > GOVDE_SINIRI) {
+    throw new Hata(413, "GECERSIZ_ISTEK", "İstek çok büyük.");
+  }
+  try {
+    const veri = metin ? JSON.parse(metin) : {};
+    if (!veri || typeof veri !== "object" || Array.isArray(veri)) {
+      throw new Error("nesne");
+    }
+    return veri;
+  } catch {
+    throw new Hata(400, "GECERSIZ_ISTEK", "İstek okunamadı.");
+  }
+}
+
+/** Tarayıcı isteği başka bir siteden gelmiş olamaz (SameSite=Strict çereze ek ikinci kilit). */
+function kaynakDenetle(request, env) {
+  if (request.method === "GET") {
+    return;
+  }
+  const origin = request.headers.get("Origin");
+  if (!origin) {
+    return;
+  }
+  const izinli = new Set([new URL(request.url).origin]);
+  if (env.SITE_ORIGIN) {
+    izinli.add(env.SITE_ORIGIN);
+  }
+  if (!izinli.has(origin)) {
+    throw new Hata(403, "YETKI_YOK", "Bu istek kabul edilmedi.");
+  }
+}
+
+function gizliTuz(env) {
+  const tuz = env.GIZLI_TUZ;
+  if (typeof tuz !== "string" || tuz.length < 32) {
+    throw new Hata(503, "YAPILANDIRILMADI", "Sunucu ayarı eksik (GIZLI_TUZ).");
+  }
+  return tuz;
+}
+
+function siteOrigin(env, request) {
+  if (env.SITE_ORIGIN) {
+    return env.SITE_ORIGIN;
+  }
+  return new URL(request.url).origin;
+}
+
+function tamSayi(deger, alt, ust) {
+  const n = Number(deger);
+  return Number.isInteger(n) && n >= alt && n <= ust ? n : null;
+}
+
+/** Yağ alanı (litre; adı tarihî olarak yag_kg) doldurulmuş mu (boş, null ya da hiç yoksa "yazılmadı" sayılır). */
+function yagGeldi(deger) {
+  if (deger === undefined || deger === null) {
+    return false;
+  }
+  return String(deger).trim() !== "";
+}
+
+function sayi(deger, alt, ust) {
+  const n = Number(deger);
+  return Number.isFinite(n) && n >= alt && n <= ust ? n : null;
+}
+
+async function istekSay(env, ctx, simdi) {
+  const is = env.DB.prepare("INSERT INTO sayac (gun, n) VALUES (?, 1) ON CONFLICT(gun) DO UPDATE SET n = n + 1")
+    .bind(utcGunu(simdi))
+    .run()
+    .catch(() => null);
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(is);
+    return;
+  }
+  await is;
+}
+
+// ===================================================================== GİRİŞ
+
+async function giris(request, env, simdi) {
+  const veri = await govdeOku(request);
+  const ad = String(veri.kullanici_adi || "").trim().toLowerCase();
+  const sifre = String(veri.sifre || "");
+  const ipKey = "i:" + (await ipOzeti(request, gizliTuz(env), simdi));
+  const adKey = "k:" + ad;
+  for (const anahtar of [adKey, ipKey]) {
+    const d = await denemeSayisi(env.DB, anahtar, simdi, GIRIS_PENCERE_MS);
+    if (d.n >= GIRIS_HATA_SINIRI) {
+      const bekle = Math.max(1, Math.ceil((d.ilk + GIRIS_PENCERE_MS - simdi) / 1000));
+      throw new Hata(429, "COK_DENEME", "Çok fazla hatalı deneme. Biraz bekle.", { bekle_sn: bekle });
+    }
+  }
+  let kullanici = null;
+  if (KULLANICI_DESENI.test(ad) && sifre.length >= 8 && sifre.length <= 200) {
+    kullanici = await env.DB.prepare("SELECT id, sifre_ozeti, rol FROM kullanici WHERE kullanici_adi = ?").bind(ad).first();
+  }
+  // Kullanıcı yoksa da özet hesaplanır: cevap süresinden kullanıcı adının varlığı anlaşılmasın.
+  const kayit = kullanici ? kullanici.sifre_ozeti : "pbkdf2-sha256$" + PBKDF2_VARSAYILAN + "$AAAAAAAAAAAAAAAAAAAAAA$x";
+  const dogru = await sifreDogru(sifre, kayit);
+  if (!kullanici || !dogru) {
+    await denemeYaz(env.DB, adKey, simdi);
+    await denemeYaz(env.DB, ipKey, simdi);
+    throw new Hata(401, "GIRIS", "Kullanıcı adı ya da şifre yanlış.");
+  }
+  await denemeleriSil(env.DB, adKey);
+  const deger = await oturumAc(env.DB, kullanici.id, simdi);
+  const ben = await env.DB.prepare(
+    "SELECT y.ad, y.kisa_ad FROM kullanici k JOIN yaghane y ON y.id = k.yaghane_id WHERE k.id = ?"
+  ).bind(kullanici.id).first();
+  const body = { rol: kullanici.rol, kullanici_adi: ad, yaghane: { ad: ben.ad, kisa_ad: ben.kisa_ad } };
+  return json(body, 200, { "Set-Cookie": oturumCerezi(deger, simdi) });
+}
+
+async function cikis(request, env) {
+  await oturumKapat(env.DB, request);
+  return new Response(null, { status: 204, headers: { "Set-Cookie": oturumSilCerezi(), "Cache-Control": "no-store" } });
+}
+
+async function oturumGerekli(request, env, simdi) {
+  const o = await oturumBul(env.DB, request, simdi);
+  if (!o) {
+    throw new Hata(401, "OTURUM_YOK", "Önce giriş yap.");
+  }
+  return o;
+}
+
+function ofisGerekli(o) {
+  if (o.rol !== "ofis") {
+    throw new Hata(403, "YETKI_YOK", "Bu ayarı yalnız ofis değiştirebilir.");
+  }
+}
+
+// ===================================================================== GÜN LİSTESİ
+
+/** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
+async function gorunenSatirlar(db, o, gun) {
+  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, ""));
+  const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + ")";
+  // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
+  // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
+  try {
+    const r = await db.prepare("SELECT " + alanlar + ", (ad_maske IS NOT NULL) AS maske_var" + kosul).bind(o.yaghane_id, gun).all();
+    return (r.results || []).map((s) => ({ ...s, maske_var: Boolean(s.maske_var) }));
+  } catch (e) {
+    if (!/no such column|has no column/i.test(String(e && e.message))) {
+      throw e;
+    }
+    const r = await db.prepare("SELECT " + alanlar + kosul).bind(o.yaghane_id, gun).all();
+    return r.results || [];
+  }
+}
+
+function sirala(satirlar) {
+  const sira = { isleniyor: 0, sirada: 1, bitti: 2, iptal: 3 };
+  return satirlar.slice().sort((a, b) => {
+    const fark = sira[a.durum] - sira[b.durum];
+    if (fark !== 0) {
+      return fark;
+    }
+    if (a.durum === "sirada") {
+      return Number(a.konum) - Number(b.konum);
+    }
+    if (a.durum === "isleniyor") {
+      return Number(a.baslama) - Number(b.baslama);
+    }
+    return Number(b.bitis || 0) - Number(a.bitis || 0);
+  });
+}
+
+async function gunListesi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  const gun = yaghaneGunu(simdi, o.gun_baslangic);
+  const satirlar = await gorunenSatirlar(env.DB, o, gun);
+  const duraklama = await duraklamaOku(env.DB, o.yaghane_id);
+  const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi);
+  let islenenKg = 0;
+  let yagKg = 0;
+  for (const s of satirlar) {
+    if (s.durum === "bitti" && s.gun === gun) {
+      islenenKg += Number(s.kg);
+      yagKg += Number(s.yag_kg || 0);
+    }
+  }
+  const sira = sirala(satirlar).map((s) => {
+    const tah = duraklama ? null : t.byId[s.id];
+    let tahmini = null;
+    if (tah && s.durum === "sirada") {
+      tahmini = gosterilenGun(tah.baslangic, simdi);
+    }
+    if (tah && s.durum === "isleniyor") {
+      tahmini = gosterilenGun(tah.bitis, simdi);
+    }
+    return { ...s, tahmini };
+  });
+  const sayac = await env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first();
+  const isabet = await isabetOzeti(env.DB, o.yaghane_id, gun);
+  return json({
+    gun,
+    simdi,
+    saat: saatDakika(simdi),
+    ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
+    yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
+    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)) },
+    ozet: {
+      bekleyen: t.bekleyen,
+      bekleyen_kg: t.bekleyenKg,
+      islenen_kg: islenenKg,
+      yag_kg: yagKg,
+      biter: !duraklama && (t.bekleyen > 0 || satirlar.some((s) => s.durum === "isleniyor")) ? gosterilenGun(t.kuyrukSonu, simdi) : null,
+    },
+    istek_bugun: Number(sayac?.n || 0),
+    isabet,
+    sira,
+  });
+}
+
+// ===================================================================== İŞLEMLER (çevrimdışı kuyruk: op_id ile tek sefer)
+
+async function tekSefer(env, o, veri, simdi, is) {
+  const op = veri.op_id;
+  if (typeof op !== "string" || !OP_DESENI.test(op)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "İşlem kimliği eksik.");
+  }
+  const once = await env.DB.prepare("SELECT durum, sonuc FROM islem_kaydi WHERE yaghane_id = ? AND op_id = ?")
+    .bind(o.yaghane_id, op)
+    .first();
+  if (once) {
+    return json({ ...JSON.parse(once.sonuc), tekrar: true }, Number(once.durum));
+  }
+  let durum = 200;
+  let sonuc;
+  try {
+    const r = await is();
+    durum = r.durum;
+    sonuc = r.sonuc;
+  } catch (e) {
+    if (!(e instanceof Hata) || e.durum >= 500 || e.durum === 401) {
+      throw e;
+    }
+    durum = e.durum;
+    sonuc = { hata: e.kod, mesaj: e.mesaj, ...e.ek };
+  }
+  await env.DB.prepare("INSERT OR IGNORE INTO islem_kaydi (yaghane_id, op_id, durum, sonuc, zaman) VALUES (?, ?, ?, ?, ?)")
+    .bind(o.yaghane_id, op, durum, JSON.stringify(sonuc), simdi)
+    .run();
+  return json(sonuc, durum);
+}
+
+async function kodKullanildi(db, yaghaneId, gun, kod) {
+  const a = await db.prepare("SELECT 1 AS x FROM sira WHERE yaghane_id = ? AND gun = ? AND kod = ?").bind(yaghaneId, gun, kod).first();
+  if (a) {
+    return true;
+  }
+  const b = await db.prepare("SELECT 1 AS x FROM kod_yedegi WHERE yaghane_id = ? AND gun = ? AND kod = ?").bind(yaghaneId, gun, kod).first();
+  return Boolean(b);
+}
+
+async function bosKod(db, yaghaneId, gun) {
+  for (let i = 0; i < 40; i++) {
+    const kod = yeniKod();
+    if (!(await kodKullanildi(db, yaghaneId, gun, kod))) {
+      return kod;
+    }
+  }
+  throw new Hata(503, "KOD_YOK", "Bugün için boş kod kalmadı.");
+}
+
+async function yeniMusteri(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  return tekSefer(env, o, veri, simdi, async () => {
+    const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
+    const kg = sayi(veri.kg, 1, 100000);
+    if (kasaGelen === null || kg === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
+    }
+    const { kap, kasa } = kapOku(veri, kasaGelen);
+    let adSifreli = null;
+    if (veri.ad_sifreli !== undefined && veri.ad_sifreli !== null && veri.ad_sifreli !== "") {
+      if (typeof veri.ad_sifreli !== "string" || !AD_DESENI.test(veri.ad_sifreli)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "İsim şifreli gelmeli.");
+      }
+      adSifreli = veri.ad_sifreli;
+    }
+    let adMaske = null;
+    if (veri.ad_maske !== undefined && veri.ad_maske !== null && veri.ad_maske !== "") {
+      if (typeof veri.ad_maske !== "string" || !MASKE_DESENI.test(veri.ad_maske)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Liste maskesi şifreli gelmeli.");
+      }
+      adMaske = veri.ad_maske;
+    }
+    let son2 = null;
+    if (veri.son2 !== undefined && veri.son2 !== null && veri.son2 !== "") {
+      if (typeof veri.son2 !== "string" || !/^[0-9]{2}$/.test(veri.son2)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Telefonun son iki hanesi geçersiz.");
+      }
+      son2 = veri.son2;
+    }
+    const gun = yaghaneGunu(simdi, o.gun_baslangic);
+    // Çiftçiye söylenen tahmini başlama: kuyruğun o anki sonu (bu müşteri eklenmeden önce). İsabet ölçümü için saklanır.
+    const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+      .bind(o.yaghane_id)
+      .all();
+    // Sıra duraklatılmışken söylenen saat yoktur: isabet ölçümüne yanlış veri girmesin.
+    const durakli = await duraklamaOku(env.DB, o.yaghane_id);
+    const tahminBaslama = durakli ? null : Math.round(tahminEt(kuyruk.results || [], o.kapasite_kg_saat, simdi).kuyrukSonu);
+    let kod = null;
+    let token = null;
+    let kodDegisti = false;
+    if (veri.yedek) {
+      const y = veri.yedek;
+      if (!kodBicimi(y.kod) || !tokenBicimi(y.token)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yedek kod geçersiz.");
+      }
+      const ayrilan = await env.DB.prepare("SELECT gun FROM kod_yedegi WHERE yaghane_id = ? AND kod = ? AND token = ?")
+        .bind(o.yaghane_id, y.kod, y.token)
+        .first();
+      if (!ayrilan) {
+        throw new Hata(409, "YEDEK_YOK", "Yedek kod bulunamadı; müşteriyi yeniden ekle.");
+      }
+      await env.DB.prepare("DELETE FROM kod_yedegi WHERE yaghane_id = ? AND token = ?").bind(o.yaghane_id, y.token).run();
+      token = y.token;
+      kod = y.kod;
+      // Yedek dünkü güne ayrıldıysa ve kod bugün doluysa: yeni kod verilir, havuzcuya söylenir. Token aynı kalır.
+      if (ayrilan.gun !== gun && (await kodKullanildi(env.DB, o.yaghane_id, gun, kod))) {
+        kod = await bosKod(env.DB, o.yaghane_id, gun);
+        kodDegisti = true;
+      }
+    }
+    let bulTuz = null;
+    let bulOz = null;
+    for (let deneme = 0; deneme < 5; deneme++) {
+      if (!token) {
+        token = yeniToken();
+      }
+      if (!kod) {
+        kod = await bosKod(env.DB, o.yaghane_id, gun);
+      }
+      if (son2) {
+        bulTuz = b64u(rastgele(16));
+        bulOz = await bulOzeti(gizliTuz(env), bulTuz, kod, son2);
+      }
+      const ust = await env.DB.prepare(
+        "SELECT COALESCE(MAX(sira_no), 0) + 1 AS no, " +
+          "(SELECT COALESCE(MAX(konum), 0) + 1 FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF + ") AS konum " +
+          "FROM sira WHERE yaghane_id = ? AND gun = ?"
+      ).bind(o.yaghane_id, o.yaghane_id, gun).first();
+      try {
+        const r = await satirEkle(env.DB, [o.yaghane_id, gun, ust.no, ust.konum, kod, token, adSifreli, bulTuz, bulOz, kasa, kg, simdi, tahminBaslama], adMaske);
+        if (kap !== "kasa") {
+          await kapYaz(env.DB, o.yaghane_id, r.meta.last_row_id, kap);
+        }
+        const sonuc = {
+          id: r.meta.last_row_id,
+          sira_no: ust.no,
+          kod,
+          token,
+          link: siteOrigin(env, request) + "/" + token,
+          gun,
+        };
+        if (kodDegisti) {
+          sonuc.kod_degisti = true;
+        }
+        return { durum: 201, sonuc };
+      } catch (e) {
+        if (!/UNIQUE/i.test(String(e && e.message))) {
+          throw e;
+        }
+        // Aynı anda iki ekleme: numara, kod ya da token çakıştı; çakışan değer yenilenip yeniden denenir.
+        // Yedek token korunur; yedek kod yalnız kod çakıştıysa değişir ve havuzcuya söylenir.
+        const mesaj = String(e.message);
+        if (mesaj.includes("sira.kod")) {
+          kod = null;
+          if (veri.yedek) {
+            kodDegisti = true;
+          }
+        }
+        if (mesaj.includes("sira.token") && !veri.yedek) {
+          token = null;
+        }
+      }
+    }
+    throw new Hata(503, "TEKRAR_DENE", "Şu an eklenemedi, tekrar dene.");
+  });
+}
+
+/**
+ * Satırı ekler. ad_maske sütunu (goc-liste.sql) canlıda henüz yoksa maskesiz eklenir: göç ile yayının sırası
+ * müşteri eklemeyi hiçbir zaman bozmaz. Diğer hatalar aynen yukarı gider (UNIQUE yeniden denemesi dahil).
+ */
+// ===================================================================== SIKIM SONUCU (birim, hak yağı, asit, teslim)
+
+const sutunlar = new Set();
+
+/** Sütun var mı (göç uygulanmış mı). Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır. */
+async function sutunVar(db, tablo, sutun) {
+  const anahtar = tablo + "." + sutun;
+  if (sutunlar.has(anahtar)) {
+    return true;
+  }
+  try {
+    await db.prepare("SELECT " + sutun + " FROM " + tablo + " LIMIT 0").all();
+  } catch {
+    return false;
+  }
+  sutunlar.add(anahtar);
+  return true;
+}
+
+/** Yalnız testler için: göç öncesini taklit ederken hatırlanan sütunları siler. */
+export function sutunOnbellegiSifirla() {
+  sutunlar.clear();
+}
+
+const GOC_SONUC = "Bu özellik için veritabanı güncellemesi (goc-sonuc.sql) henüz uygulanmadı.";
+const GOC_UCRET = "Sıkım ücreti için veritabanı güncellemesi (goc-ucret.sql) henüz uygulanmadı.";
+
+/** Fabrikanın sıkım ücreti (TL / kg zeytin); göç yoksa ya da girilmediyse null. */
+async function ucretAyari(db, yaghaneId) {
+  if (!(await sutunVar(db, "yaghane", "ucret_kg"))) {
+    return null;
+  }
+  const r = await db.prepare("SELECT ucret_kg FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  return r && r.ucret_kg !== null && r.ucret_kg !== undefined ? Number(r.ucret_kg) : null;
+}
+
+/** Sıkım bitince fiyat satıra DONDURULUR (fiyat sonra değişirse eski sıkım bozulmaz). Göç yoksa geçilir. */
+async function ucretDondur(env, o, id) {
+  if (!(await sutunVar(env.DB, "sira", "ucret_kg"))) {
+    return;
+  }
+  const fiyat = await ucretAyari(env.DB, o.yaghane_id);
+  await env.DB.prepare("UPDATE sira SET ucret_kg = ? WHERE id = ? AND yaghane_id = ? AND ucret_kg IS NULL")
+    .bind(fiyat, id, o.yaghane_id)
+    .run();
+}
+
+/** Fabrikanın sonuç ayarları; göç yoksa varsayılan (litre, hak yağı yok). */
+async function sonucAyari(db, yaghaneId) {
+  if (!(await sutunVar(db, "yaghane", "hak_orani"))) {
+    return { yag_birimi: "litre", hak_orani: null, ucret_kg: await ucretAyari(db, yaghaneId) };
+  }
+  const r = await db.prepare("SELECT yag_birimi, hak_orani FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  return {
+    yag_birimi: r && r.yag_birimi === "kg" ? "kg" : "litre",
+    hak_orani: r && r.hak_orani !== null && r.hak_orani !== undefined ? Number(r.hak_orani) : null,
+    ucret_kg: await ucretAyari(db, yaghaneId),
+  };
+}
+
+/** İstekteki asit: alan yoksa undefined (dokunma), boşsa null (sil), sayıysa 0–10 arası; geçersizse hata. */
+function asitOku(veri) {
+  if (!Object.prototype.hasOwnProperty.call(veri, "asit")) {
+    return undefined;
+  }
+  if (veri.asit === null || veri.asit === "") {
+    return null;
+  }
+  const a = sayi(veri.asit, 0, 10);
+  if (a === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Asit 0 ile 10 arasında olmalı.");
+  }
+  return a;
+}
+
+/** İki ondalığa yuvarlar (hak yağı fişteki gibi: 1.033,50 × %10 = 103,35). */
+function yuvarla2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+/**
+ * Yağ yazılınca: hak yağı o anki orana göre hesaplanıp satıra DONDURULUR (oran sonra değişirse eski sıkım bozulmaz);
+ * asit istekte varsa yazılır. Göç yoksa sessizce geçilir (yağ zaten yazıldı).
+ */
+async function sonucEkYaz(env, o, id, yag, asit) {
+  await ucretDondur(env, o, id);
+  if (!(await sutunVar(env.DB, "sira", "hak_yag"))) {
+    return;
+  }
+  const ayar = await sonucAyari(env.DB, o.yaghane_id);
+  let hak = null;
+  if (yag !== null && ayar.hak_orani !== null && ayar.hak_orani > 0) {
+    hak = yuvarla2((yag * ayar.hak_orani) / 100);
+  }
+  await env.DB.prepare("UPDATE sira SET hak_yag = ? WHERE id = ? AND yaghane_id = ?").bind(hak, id, o.yaghane_id).run();
+  if (asit !== undefined) {
+    await env.DB.prepare("UPDATE sira SET asit = ? WHERE id = ? AND yaghane_id = ?").bind(asit, id, o.yaghane_id).run();
+  }
+}
+
+/** Yağ teslim edildi (yalnız bitmiş ve yağı yazılmış satır, bir kez). */
+async function teslimEt(env, o, id, simdi) {
+  if (!(await sutunVar(env.DB, "sira", "teslim"))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_SONUC);
+  }
+  const s = await env.DB.prepare("SELECT durum, yag_kg, teslim FROM sira WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
+  if (!s) {
+    await cakisma(env.DB, o, id);
+  }
+  if (s.durum === "bitti" && (s.yag_kg === null || s.yag_kg === undefined)) {
+    throw new Hata(409, "YAG_YOK", "Önce çıkan yağı yaz, sonra teslim et.");
+  }
+  const r = await env.DB.prepare(
+    "UPDATE sira SET teslim = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL"
+  ).bind(simdi, id, o.yaghane_id).run();
+  if (r.meta.changes !== 1) {
+    await cakisma(env.DB, o, id);
+  }
+  return { durum: 200, sonuc: { id, durum: "bitti", teslim: simdi } };
+}
+
+/** Satır sorgularına eklenecek sonuç sütunları (göç varsa). onEk: "s." gibi tablo öneki. */
+async function sonucSutunlari(db, onEk) {
+  const parca = [];
+  for (const sutun of ["asit", "hak_yag", "teslim", "ucret_kg"]) {
+    if (await sutunVar(db, "sira", sutun)) {
+      parca.push(onEk + sutun);
+    }
+  }
+  return parca.length ? ", " + parca.join(", ") : "";
+}
+
+// ===================================================================== KAP (kasa / çuval / dökme)
+
+export const KAPLAR = ["kasa", "cuval", "dokme"];
+let kapSutunuVar = false;
+
+/** "kap" sütunu (goc-kap.sql) var mı. Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır (göç gelince açılsın). */
+async function kapVarMi(db) {
+  if (kapSutunuVar) {
+    return true;
+  }
+  try {
+    await db.prepare("SELECT kap FROM sira LIMIT 0").all();
+    kapSutunuVar = true;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** Yalnız testler için: göç öncesini taklit ederken hatırlanan bilgiyi siler. */
+export function kapOnbellegiSifirla() {
+  kapSutunuVar = false;
+}
+
+/** İstekten kap: yoksa kasa. Dökmede adet 0'a çekilir (sayılmaz). */
+function kapOku(veri, kasa) {
+  const kap = veri.kap === undefined || veri.kap === null || veri.kap === "" ? "kasa" : veri.kap;
+  if (!KAPLAR.includes(kap)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kap kasa, çuval ya da dökme olmalı.");
+  }
+  return { kap, kasa: kap === "dokme" ? 0 : kasa };
+}
+
+/** Kap yazımı (göç yoksa sessizce geçilir; kilo ve adet zaten yazılmıştır). */
+async function kapYaz(db, yaghaneId, id, kap) {
+  if (!(await kapVarMi(db))) {
+    return;
+  }
+  await db.prepare("UPDATE sira SET kap = ? WHERE id = ? AND yaghane_id = ?").bind(kap === "kasa" ? null : kap, id, yaghaneId).run();
+}
+
+async function satirEkle(db, d, adMaske) {
+  const temel = "yaghane_id, gun, sira_no, konum, kod, token, ad_sifreli, bul_tuz, bul_ozet, kasa, kg, durum, gelis, tahmin_baslama";
+  const yerler = "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sirada', ?, ?";
+  if (adMaske !== null) {
+    try {
+      return await db.prepare("INSERT INTO sira (" + temel + ", ad_maske) VALUES (" + yerler + ", ?)").bind(...d, adMaske).run();
+    } catch (e) {
+      if (!/no such column|has no column/i.test(String(e && e.message))) {
+        throw e;
+      }
+    }
+  }
+  return db.prepare("INSERT INTO sira (" + temel + ") VALUES (" + yerler + ")").bind(...d).run();
+}
+
+/**
+ * Liste maskesini sonradan yazar (maske özelliğinden önce eklenmiş aktif müşteriler için). Panel adı kendi
+ * cihazında çözer, maskeleyip liste anahtarıyla şifreler; sunucu yalnız şifreli biçimi kabul eder. Yalnız bu
+ * fabrikanın AKTİF ve maskesi BOŞ satırına yazılır (var olan maskenin üstüne yazılmaz; tekrar gönderim zararsız).
+ */
+async function maskeYaz(request, env, simdi, id) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  if (typeof veri.ad_maske !== "string" || !MASKE_DESENI.test(veri.ad_maske)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Liste maskesi şifreli gelmeli.");
+  }
+  const r = await env.DB.prepare(
+    "UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ? AND durum IN " + AKTIF + " AND ad_maske IS NULL"
+  ).bind(veri.ad_maske, id, o.yaghane_id).run();
+  return json({ yazildi: Number(r.meta && r.meta.changes) > 0 });
+}
+
+/** Tahmin isabeti: gün bazında işlem sayısı, mutlak ve işaretli (gerçek - söylenen) dakika toplamı. */
+async function isabetYaz(db, yaghaneId, gun, farkMs) {
+  const dk = farkMs / 60000;
+  const mutlak = Math.abs(dk);
+  await db
+    .prepare(
+      "INSERT INTO isabet (yaghane_id, gun, n, toplam_mutlak_dk, toplam_isaretli_dk) VALUES (?, ?, 1, ?, ?) " +
+        "ON CONFLICT(yaghane_id, gun) DO UPDATE SET n = n + 1, " +
+        "toplam_mutlak_dk = toplam_mutlak_dk + ?, toplam_isaretli_dk = toplam_isaretli_dk + ?"
+    )
+    .bind(yaghaneId, gun, mutlak, dk, mutlak, dk)
+    .run();
+}
+
+/** Son 7 günün isabet özeti: {n, ort_mutlak_dk, ort_isaretli_dk}. Panelde "tahmin tuttu mu?" yanıtı. */
+async function isabetOzeti(db, yaghaneId, bugun) {
+  const yediOnce = gunGeri(bugun, 7);
+  const r = await db
+    .prepare(
+      "SELECT COALESCE(SUM(n), 0) AS n, COALESCE(SUM(toplam_mutlak_dk), 0) AS m, COALESCE(SUM(toplam_isaretli_dk), 0) AS i " +
+        "FROM isabet WHERE yaghane_id = ? AND gun >= ?"
+    )
+    .bind(yaghaneId, yediOnce)
+    .first();
+  const n = Number(r?.n || 0);
+  if (n === 0) {
+    return { n: 0, ort_mutlak_dk: null, ort_isaretli_dk: null };
+  }
+  return {
+    n,
+    ort_mutlak_dk: Math.round(Number(r.m) / n),
+    ort_isaretli_dk: Math.round(Number(r.i) / n),
+  };
+}
+
+async function satirGetir(db, o, id) {
+  return db.prepare("SELECT id, durum, konum, kg FROM sira WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
+}
+
+const DURUM_ADI = { sirada: "sırada", isleniyor: "işleniyor", bitti: "bitti", iptal: "iptal edildi" };
+
+async function cakisma(db, o, id) {
+  const s = await satirGetir(db, o, id);
+  if (!s) {
+    throw new Hata(404, "YOK", "Bu müşteri bulunamadı.");
+  }
+  const mesaj = "Bu müşteri şu an " + DURUM_ADI[s.durum] + "; işlem uygulanmadı.";
+  throw new Hata(409, "CAKISMA", mesaj, { simdiki: { durum: s.durum } });
+}
+
+async function durumIslemi(request, env, simdi, id, islem, ctx) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  const cevap = await tekSefer(env, o, veri, simdi, async () => {
+    if (islem === "baslat") {
+      const once = await env.DB.prepare("SELECT gun, tahmin_baslama FROM sira WHERE id = ? AND yaghane_id = ?")
+        .bind(id, o.yaghane_id)
+        .first();
+      const r = await env.DB.prepare(
+        "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
+      ).bind(simdi, id, o.yaghane_id).run();
+      if (r.meta.changes !== 1) {
+        await cakisma(env.DB, o, id);
+      }
+      // İsabet: çiftçiye söylenen başlama ile gerçek başlama farkı (op_id ile korunduğu için iki kez sayılmaz).
+      if (once && once.tahmin_baslama !== null && once.tahmin_baslama !== undefined) {
+        await isabetYaz(env.DB, o.yaghane_id, once.gun, simdi - Number(once.tahmin_baslama));
+      }
+      return { durum: 200, sonuc: { id, durum: "isleniyor" } };
+    }
+    if (islem === "bitti") {
+      // Yoğun saatte havuzcu tek dokunuşla bitirir; yağ litresi isteğe bağlıdır, sonradan "yag" ile yazılır.
+      const s = await satirGetir(env.DB, o, id);
+      const yagVar = yagGeldi(veri.yag_kg);
+      const yag = s && yagVar ? sayi(veri.yag_kg, 0.1, Number(s.kg)) : null;
+      if (s && s.durum === "isleniyor" && yagVar && yag === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ miktarı 0 ile zeytin kilosu arasında olmalı.");
+      }
+      const asit = asitOku(veri);
+      const r = await env.DB.prepare(
+        "UPDATE sira SET durum = 'bitti', bitis = ?, yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'"
+      ).bind(simdi, yag, id, o.yaghane_id).run();
+      if (r.meta.changes !== 1) {
+        await cakisma(env.DB, o, id);
+      }
+      if (yag !== null) {
+        await sonucEkYaz(env, o, id, yag, asit);
+      }
+      return { durum: 200, sonuc: { id, durum: "bitti", yag_kg: yag } };
+    }
+    if (islem === "yag") {
+      // Biten müşterinin yağ litresi sonradan yazılır ya da düzeltilir (yalnız "bitti" satırında).
+      const s = await satirGetir(env.DB, o, id);
+      const yag = s ? sayi(veri.yag_kg, 0.1, Number(s.kg)) : null;
+      if (s && s.durum === "bitti" && yag === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ miktarı 0 ile zeytin kilosu arasında olmalı.");
+      }
+      const asit = asitOku(veri);
+      const r = await env.DB.prepare(
+        "UPDATE sira SET yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'"
+      ).bind(yag, id, o.yaghane_id).run();
+      if (r.meta.changes !== 1) {
+        await cakisma(env.DB, o, id);
+      }
+      await sonucEkYaz(env, o, id, yag, asit);
+      return { durum: 200, sonuc: { id, durum: "bitti", yag_kg: yag } };
+    }
+    if (islem === "iptal") {
+      // Çevrimdışı kuyruktan gelen iptal, havuzcunun o an gördüğü durumu taşır ("beklenen"). Bu arada başka
+      // cihaz durumu değiştirdiyse (ör. ofis başlattı) iptal uygulanmaz: sunucu kazanır, havuzcuya söylenir.
+      let kosul = "durum IN " + AKTIF;
+      if (veri.beklenen === "sirada" || veri.beklenen === "isleniyor") {
+        kosul = "durum = '" + veri.beklenen + "'";
+      }
+      const r = await env.DB.prepare(
+        "UPDATE sira SET durum = 'iptal', bitis = ? WHERE id = ? AND yaghane_id = ? AND " + kosul
+      ).bind(simdi, id, o.yaghane_id).run();
+      if (r.meta.changes !== 1) {
+        await cakisma(env.DB, o, id);
+      }
+      return { durum: 200, sonuc: { id, durum: "iptal" } };
+    }
+    if (islem === "geri") {
+      return geriAl(env, o, veri, id, simdi);
+    }
+    if (islem === "duzelt") {
+      return kayitDuzelt(env, o, veri, id);
+    }
+    if (islem === "teslim") {
+      return teslimEt(env, o, id, simdi);
+    }
+    return tasi(env, o, veri, id);
+  });
+  // Sıra değişti (yağ yazımı hariç): eşiğe inen çiftçilere haber at. Cevabı bloklamaz (waitUntil).
+  if (islem !== "yag" && islem !== "teslim") {
+    bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
+  }
+  // Yağ yazıldıysa (sonradan ya da Bitti'yle birlikte) çiftçiye "Yağın hazır".
+  if (islem === "yag" || islem === "bitti") {
+    const is = yagBildir(env, o.yaghane_id, id, simdi).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(is);
+    }
+  }
+  return cevap;
+}
+
+/**
+ * Kayıt düzeltme: kasa, kilo ve (istenirse) isim. İsim yalnız şifreli gelir; ad_degisti=true ise ad_sifreli ve
+ * ad_maske birlikte yazılır (null = isim silindi). Biten satırda kilo yağdan az olamaz. İptal satırı düzeltilmez.
+ */
+async function kayitDuzelt(env, o, veri, id) {
+  const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
+  const kg = sayi(veri.kg, 1, 100000);
+  if (kasaGelen === null || kg === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
+  }
+  const { kap, kasa } = kapOku(veri, kasaGelen);
+  const s = await env.DB.prepare("SELECT id, durum, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?")
+    .bind(id, o.yaghane_id)
+    .first();
+  if (!s) {
+    await cakisma(env.DB, o, id);
+  }
+  if (s.durum === "iptal") {
+    throw new Hata(409, "CAKISMA", "İptal edilen müşteri düzeltilmez; önce iptali geri al.");
+  }
+  if (s.yag_kg !== null && s.yag_kg !== undefined && Number(s.yag_kg) > kg) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Zeytin kilosu yazılan yağdan az olamaz.");
+  }
+  const sorgular = [
+    env.DB.prepare("UPDATE sira SET kasa = ?, kg = ? WHERE id = ? AND yaghane_id = ? AND durum != 'iptal'").bind(kasa, kg, id, o.yaghane_id),
+  ];
+  let maskeVar = false;
+  let adMaske = null;
+  if (veri.ad_degisti === true) {
+    let adSifreli = null;
+    if (veri.ad_sifreli !== null && veri.ad_sifreli !== undefined && veri.ad_sifreli !== "") {
+      if (typeof veri.ad_sifreli !== "string" || !AD_DESENI.test(veri.ad_sifreli)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "İsim şifreli gelmeli.");
+      }
+      adSifreli = veri.ad_sifreli;
+    }
+    if (veri.ad_maske !== null && veri.ad_maske !== undefined && veri.ad_maske !== "") {
+      if (typeof veri.ad_maske !== "string" || !MASKE_DESENI.test(veri.ad_maske)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Liste maskesi şifreli gelmeli.");
+      }
+      adMaske = veri.ad_maske;
+    }
+    maskeVar = true;
+    sorgular.push(env.DB.prepare("UPDATE sira SET ad_sifreli = ? WHERE id = ? AND yaghane_id = ?").bind(adSifreli, id, o.yaghane_id));
+  }
+  await env.DB.batch(sorgular);
+  await kapYaz(env.DB, o.yaghane_id, id, kap);
+  if (maskeVar) {
+    // Maske sütunu (goc-liste.sql) yoksa sessizce geçilir; isim yine düzelir.
+    await env.DB.prepare("UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ?")
+      .bind(adMaske, id, o.yaghane_id)
+      .run()
+      .catch(() => {});
+  }
+  return { durum: 200, sonuc: { id, kap, kasa, kg } };
+}
+
+// ===================================================================== KULLANICILAR (yalnız ofis)
+
+export const YENI_SIFRE_EN_AZ = 10;
+const KULLANICI_EN_COK = 20;
+
+/** Mevcut özetin tekrar sayısı (yeni özetler aynı güçte olsun); okunamazsa varsayılan. */
+function ozetTekrari(kayit) {
+  const parca = String(kayit || "").split("$");
+  const n = Number(parca[1]);
+  if (parca.length === 4 && Number.isInteger(n) && n >= 1000 && n <= PBKDF2_EN_COK) {
+    return n;
+  }
+  return PBKDF2_VARSAYILAN;
+}
+
+function yeniSifreDenetle(sifre) {
+  if (typeof sifre !== "string" || sifre.length < YENI_SIFRE_EN_AZ || sifre.length > 200) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Şifre en az " + YENI_SIFRE_EN_AZ + " karakter olmalı.");
+  }
+}
+
+async function benimOzetim(db, o) {
+  const r = await db.prepare("SELECT sifre_ozeti FROM kullanici WHERE id = ?").bind(o.kullanici_id).first();
+  return r ? r.sifre_ozeti : "";
+}
+
+async function kullaniciListesi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const r = await env.DB.prepare("SELECT id, kullanici_adi, rol FROM kullanici WHERE yaghane_id = ? ORDER BY rol DESC, kullanici_adi")
+    .bind(o.yaghane_id)
+    .all();
+  const liste = (r.results || []).map((k) => ({ id: k.id, kullanici_adi: k.kullanici_adi, rol: k.rol, ben: k.id === o.kullanici_id }));
+  return json({ kullanicilar: liste, sifre_en_az: YENI_SIFRE_EN_AZ });
+}
+
+async function kullaniciEkle(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const veri = await govdeOku(request);
+  const ad = String(veri.kullanici_adi || "").trim().toLowerCase();
+  if (!KULLANICI_DESENI.test(ad)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kullanıcı adı 3-40 karakter; küçük harf, rakam, nokta, tire ya da alt çizgi.");
+  }
+  if (veri.rol !== "ofis" && veri.rol !== "havuzcu") {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Rol ofis ya da havuzcu olmalı.");
+  }
+  yeniSifreDenetle(veri.sifre);
+  const say = await env.DB.prepare("SELECT COUNT(*) AS n FROM kullanici WHERE yaghane_id = ?").bind(o.yaghane_id).first();
+  if (Number(say.n) >= KULLANICI_EN_COK) {
+    throw new Hata(409, "COK_KULLANICI", "Bir yağhanede en çok " + KULLANICI_EN_COK + " kullanıcı olabilir.");
+  }
+  const var_ = await env.DB.prepare("SELECT 1 AS x FROM kullanici WHERE kullanici_adi = ?").bind(ad).first();
+  if (var_) {
+    throw new Hata(409, "AD_ALINMIS", "Bu kullanıcı adı alınmış; başka bir ad seç.");
+  }
+  const ozet = await sifreOzeti(veri.sifre, ozetTekrari(await benimOzetim(env.DB, o)));
+  const r = await env.DB.prepare("INSERT INTO kullanici (yaghane_id, kullanici_adi, sifre_ozeti, rol) VALUES (?, ?, ?, ?)")
+    .bind(o.yaghane_id, ad, ozet, veri.rol)
+    .run();
+  return json({ id: Number(r.meta.last_row_id), kullanici_adi: ad, rol: veri.rol }, 201);
+}
+
+async function hedefKullanici(db, o, id) {
+  const k = await db.prepare("SELECT id, rol, sifre_ozeti FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
+  if (!k) {
+    throw new Hata(404, "YOK", "Bu kullanıcı bulunamadı.");
+  }
+  return k;
+}
+
+/** Şifre değiştir. Kendi şifresini değiştiren eski şifreyi yazar. O kullanıcının BAŞKA oturumları kapanır. */
+async function kullaniciSifre(request, env, simdi, id) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const veri = await govdeOku(request);
+  const k = await hedefKullanici(env.DB, o, id);
+  yeniSifreDenetle(veri.sifre);
+  if (k.id === o.kullanici_id && !(await sifreDogru(String(veri.eski_sifre || ""), k.sifre_ozeti))) {
+    throw new Hata(403, "ESKI_SIFRE", "Şu anki şifren yanlış.");
+  }
+  const ozet = await sifreOzeti(veri.sifre, ozetTekrari(k.sifre_ozeti));
+  await env.DB.batch([
+    env.DB.prepare("UPDATE kullanici SET sifre_ozeti = ? WHERE id = ?").bind(ozet, k.id),
+    env.DB.prepare("DELETE FROM oturum WHERE kullanici_id = ? AND ozet != ?").bind(k.id, o.ozet),
+  ]);
+  return json({ id: k.id, degisti: true });
+}
+
+/** Kullanıcıyı sil (oturumları da). Kendini silemezsin. */
+async function kullaniciSil(request, env, simdi, id) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const k = await hedefKullanici(env.DB, o, id);
+  if (k.id === o.kullanici_id) {
+    throw new Hata(409, "KENDIN", "Kendi hesabını silemezsin.");
+  }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM oturum WHERE kullanici_id = ?").bind(k.id),
+    env.DB.prepare("DELETE FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(k.id, o.yaghane_id),
+  ]);
+  return json({ id: k.id, silindi: true });
+}
+
+// ===================================================================== DURAKLATMA (arıza / mola)
+
+/** Sıra duraklatıldıysa o an (ms), değilse null. Göç (goc-durakla.sql) uygulanmadıysa null: sistem çalışır. */
+export async function duraklamaOku(db, yaghaneId) {
+  try {
+    const r = await db.prepare("SELECT duraklama FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+    return r && r.duraklama ? Number(r.duraklama) : null;
+  } catch (e) {
+    if (/no such column|has no column/i.test(String(e && e.message))) {
+      return null;
+    }
+    throw e;
+  }
+}
+
+/**
+ * Duraklat / devam et (ofis ve havuzcu). Duraklarken tahminler gösterilmez, çiftçiye "kısa ara" denir.
+ * Devamda işlenen satırların başlama anı ara süresi kadar ileri alınır: kalan kilo ve takılı uyarısı doğru kalır.
+ */
+async function duraklat(request, env, simdi, ctx) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  if (veri.durakla !== true && veri.durakla !== false) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "durakla true ya da false olmalı.");
+  }
+  let simdiki;
+  try {
+    simdiki = await env.DB.prepare("SELECT duraklama FROM yaghane WHERE id = ?").bind(o.yaghane_id).first();
+  } catch (e) {
+    if (/no such column|has no column/i.test(String(e && e.message))) {
+      throw new Hata(503, "GOC_GEREKLI", "Duraklatma için veritabanı güncellemesi (goc-durakla.sql) henüz uygulanmadı.");
+    }
+    throw e;
+  }
+  const once = simdiki && simdiki.duraklama ? Number(simdiki.duraklama) : null;
+  if (veri.durakla) {
+    if (!once) {
+      await env.DB.prepare("UPDATE yaghane SET duraklama = ? WHERE id = ? AND duraklama IS NULL").bind(simdi, o.yaghane_id).run();
+    }
+    return json({ duraklama: once || simdi });
+  }
+  if (once) {
+    const fark = Math.max(0, simdi - once);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE sira SET baslama = baslama + ? WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL")
+        .bind(fark, o.yaghane_id),
+      env.DB.prepare("UPDATE yaghane SET duraklama = NULL WHERE id = ?").bind(o.yaghane_id),
+    ]);
+    // Sıra yeniden akınca eşiğe inen çiftçilere haber gider.
+    bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
+  }
+  return json({ duraklama: null });
+}
+
+/** Yanlış dokunuşu geri alma süresi: son işlemden bu kadar sonra geri alınamaz. */
+export const GERI_AL_MS = 30 * 60 * 1000;
+
+/**
+ * Geri al: bitti → işleniyor (yağ silinir), iptal → önceki hâli (başlamışsa işleniyor, yoksa sırada; yeri aynı),
+ * işleniyor → sırada (yanlış "Başlat"). "beklenen" şart: çift dokunuşta ikinci geri al uygulanmaz.
+ * Kod gün içinde başkasına verilmediği için iptal edilen satır çakışmadan geri gelir.
+ */
+async function geriAl(env, o, veri, id, simdi) {
+  // Teslimi geri al ("beklenen: teslim"): satır bitmiş kalır, teslim anı silinir.
+  if (veri.beklenen === "teslim") {
+    let t = null;
+    if (await sutunVar(env.DB, "sira", "teslim")) {
+      t = await env.DB.prepare("SELECT teslim FROM sira WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'").bind(id, o.yaghane_id).first();
+    }
+    if (!t || !t.teslim) {
+      await cakisma(env.DB, o, id);
+    }
+    if (Number(t.teslim) < simdi - GERI_AL_MS) {
+      throw new Hata(409, "GERI_SURE", "Geri alma süresi (30 dakika) doldu; işlem uygulanmadı.");
+    }
+    await env.DB.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
+    return { durum: 200, sonuc: { id, durum: "bitti", teslim: null } };
+  }
+  const s = await env.DB.prepare("SELECT id, durum, baslama, bitis FROM sira WHERE id = ? AND yaghane_id = ?")
+    .bind(id, o.yaghane_id)
+    .first();
+  if (!s || veri.beklenen !== s.durum) {
+    await cakisma(env.DB, o, id);
+  }
+  const sinir = simdi - GERI_AL_MS;
+  let anan = null;
+  if (s.durum === "isleniyor") {
+    anan = Number(s.baslama || 0);
+  } else if (s.durum === "bitti" || s.durum === "iptal") {
+    anan = Number(s.bitis || 0);
+  } else {
+    throw new Hata(409, "GERI_YOK", "Bu müşteri için geri alınacak işlem yok.");
+  }
+  if (anan < sinir) {
+    throw new Hata(409, "GERI_SURE", "Geri alma süresi (30 dakika) doldu; işlem uygulanmadı.");
+  }
+  let sql;
+  let yeni;
+  if (s.durum === "bitti") {
+    yeni = "isleniyor";
+    sql = "UPDATE sira SET durum = 'isleniyor', bitis = NULL, yag_kg = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'";
+  } else if (s.durum === "iptal") {
+    yeni = s.baslama ? "isleniyor" : "sirada";
+    sql = "UPDATE sira SET durum = '" + yeni + "', bitis = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'iptal'";
+  } else {
+    yeni = "sirada";
+    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
+  }
+  const r = await env.DB.prepare(sql).bind(id, o.yaghane_id).run();
+  if (r.meta.changes !== 1) {
+    await cakisma(env.DB, o, id);
+  }
+  return { durum: 200, sonuc: { id, durum: yeni } };
+}
+
+async function tasi(env, o, veri, id) {
+  if (veri.yon !== "yukari" && veri.yon !== "asagi") {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Yön yukarı ya da aşağı olmalı.");
+  }
+  const s = await satirGetir(env.DB, o, id);
+  if (!s || s.durum !== "sirada") {
+    await cakisma(env.DB, o, id);
+  }
+  const yukari = veri.yon === "yukari";
+  const sql = yukari
+    ? "SELECT id, konum FROM sira WHERE yaghane_id = ? AND durum = 'sirada' AND konum < ? ORDER BY konum DESC LIMIT 1"
+    : "SELECT id, konum FROM sira WHERE yaghane_id = ? AND durum = 'sirada' AND konum > ? ORDER BY konum ASC LIMIT 1";
+  const komsu = await env.DB.prepare(sql).bind(o.yaghane_id, s.konum).first();
+  if (!komsu) {
+    return { durum: 200, sonuc: { id, degisti: false } };
+  }
+  await env.DB.batch([
+    env.DB.prepare("UPDATE sira SET konum = ? WHERE id = ? AND yaghane_id = ?").bind(komsu.konum, id, o.yaghane_id),
+    env.DB.prepare("UPDATE sira SET konum = ? WHERE id = ? AND yaghane_id = ?").bind(s.konum, komsu.id, o.yaghane_id),
+  ]);
+  return { durum: 200, sonuc: { id, degisti: true } };
+}
+
+async function kodYedegi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  const adet = tamSayi(veri.adet, 1, YEDEK_EN_COK);
+  if (adet === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "En çok " + YEDEK_EN_COK + " yedek kod alınır.");
+  }
+  const gun = yaghaneGunu(simdi, o.gun_baslangic);
+  const liste = [];
+  for (let i = 0; i < adet; i++) {
+    const kod = await bosKod(env.DB, o.yaghane_id, gun);
+    const token = yeniToken();
+    await env.DB.prepare("INSERT INTO kod_yedegi (yaghane_id, gun, kod, token, ayrilma) VALUES (?, ?, ?, ?, ?)")
+      .bind(o.yaghane_id, gun, kod, token, simdi)
+      .run();
+    liste.push({ kod, token, gun, link: siteOrigin(env, request) + "/" + token });
+  }
+  return json({ yedek: liste }, 201);
+}
+
+async function ayarDegistir(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const veri = await govdeOku(request);
+  let kapasite = o.kapasite_kg_saat;
+  let baslangic = o.gun_baslangic;
+  if (veri.kapasite_kg_saat !== undefined) {
+    kapasite = tamSayi(veri.kapasite_kg_saat, 100, 20000);
+    if (kapasite === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Kapasite saatte 100 ile 20.000 kg arasında olmalı.");
+    }
+  }
+  if (veri.gun_baslangic !== undefined) {
+    if (!gecerliSaat(veri.gun_baslangic)) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Gün başlangıcı SS:DD biçiminde olmalı.");
+    }
+    baslangic = veri.gun_baslangic;
+  }
+  await env.DB.prepare("UPDATE yaghane SET kapasite_kg_saat = ?, gun_baslangic = ? WHERE id = ?")
+    .bind(kapasite, baslangic, o.yaghane_id)
+    .run();
+  const sonuc = { kapasite_kg_saat: kapasite, gun_baslangic: baslangic };
+  // Yağ birimi ve hak yağı oranı (goc-sonuc.sql). Oran boş = ücret parayla alınır (hak yağı yok).
+  if (veri.yag_birimi !== undefined || veri.hak_orani !== undefined) {
+    if (!(await sutunVar(env.DB, "yaghane", "hak_orani"))) {
+      throw new Hata(503, "GOC_GEREKLI", GOC_SONUC);
+    }
+    const ayar = await sonucAyari(env.DB, o.yaghane_id);
+    let birim = ayar.yag_birimi;
+    let oran = ayar.hak_orani;
+    if (veri.yag_birimi !== undefined) {
+      if (veri.yag_birimi !== "litre" && veri.yag_birimi !== "kg") {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yağ birimi litre ya da kg olmalı.");
+      }
+      birim = veri.yag_birimi;
+    }
+    if (veri.hak_orani !== undefined) {
+      if (veri.hak_orani === null || veri.hak_orani === "") {
+        oran = null;
+      } else {
+        oran = sayi(veri.hak_orani, 0, 50);
+        if (oran === null) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Hak yağı oranı %0 ile %50 arasında olmalı.");
+        }
+      }
+    }
+    await env.DB.prepare("UPDATE yaghane SET yag_birimi = ?, hak_orani = ? WHERE id = ?")
+      .bind(birim === "kg" ? "kg" : null, oran, o.yaghane_id)
+      .run();
+    sonuc.yag_birimi = birim;
+    sonuc.hak_orani = oran;
+  }
+  // Sıkım ücreti TL / kg zeytin (goc-ucret.sql). Boş = ücret yok. Yalnız bundan sonra biten sıkımlara uygulanır.
+  if (veri.ucret_kg !== undefined) {
+    if (!(await sutunVar(env.DB, "yaghane", "ucret_kg"))) {
+      throw new Hata(503, "GOC_GEREKLI", GOC_UCRET);
+    }
+    let fiyat = null;
+    if (veri.ucret_kg !== null && veri.ucret_kg !== "") {
+      fiyat = sayi(veri.ucret_kg, 0, 1000);
+      if (fiyat === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Sıkım ücreti kilo başına 0 ile 1000 TL arasında olmalı.");
+      }
+    }
+    await env.DB.prepare("UPDATE yaghane SET ucret_kg = ? WHERE id = ?").bind(fiyat, o.yaghane_id).run();
+    sonuc.ucret_kg = fiyat;
+  }
+  return json(sonuc);
+}
+
+async function anahtarIzi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const veri = await govdeOku(request);
+  if (typeof veri.iz !== "string" || !IZ_DESENI.test(veri.iz)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Anahtar izi geçersiz.");
+  }
+  if (o.anahtar_izi && veri.yenile !== true) {
+    throw new Hata(409, "ANAHTAR_VAR", "Fabrika anahtarı zaten var.");
+  }
+  await env.DB.prepare("UPDATE yaghane SET anahtar_izi = ? WHERE id = ?").bind(veri.iz, o.yaghane_id).run();
+  return json({ anahtar_izi: veri.iz });
+}
+
+// ===================================================================== KAYITLAR (yalnız ofis; isimsiz gün toplamları)
+
+const GUN_DESENI = /^\d{4}-\d{2}-\d{2}$/;
+const RAPOR_EN_COK_GUN = 400;
+
+function gunSayisi(bas, son) {
+  return Math.round((Date.parse(son + "T00:00:00Z") - Date.parse(bas + "T00:00:00Z")) / GUN_MS) + 1;
+}
+
+/** Ofis kayıtları: gün gün gelen, işlenen, kilo, yağ, bekleme. Ad, kod, token yoktur; 90 günden eskisi gun_ozet'ten. */
+async function rapor(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  const url = new URL(request.url);
+  const bugun = yaghaneGunu(simdi, o.gun_baslangic);
+  const son = url.searchParams.get("son") || bugun;
+  const bas = url.searchParams.get("bas") || son;
+  if (!GUN_DESENI.test(bas) || !GUN_DESENI.test(son) || Number.isNaN(Date.parse(bas)) || Number.isNaN(Date.parse(son))) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Tarihler YYYY-AA-GG biçiminde olmalı.");
+  }
+  const n = gunSayisi(bas, son);
+  if (n < 1 || n > RAPOR_EN_COK_GUN) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Aralık 1 ile " + RAPOR_EN_COK_GUN + " gün arasında olmalı.");
+  }
+  const sql =
+    "SELECT gun, " +
+    "SUM(CASE WHEN durum != 'iptal' THEN 1 ELSE 0 END) AS gelen, " +
+    "SUM(CASE WHEN durum = 'iptal' THEN 1 ELSE 0 END) AS iptal, " +
+    "SUM(CASE WHEN durum != 'iptal' THEN kg ELSE 0 END) AS gelen_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' THEN 1 ELSE 0 END) AS islenen, " +
+    "SUM(CASE WHEN durum = 'bitti' THEN kg ELSE 0 END) AS islenen_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL THEN yag_kg ELSE 0 END) AS yag_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL THEN kg ELSE 0 END) AS yagli_kg, " +
+    "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN 1 ELSE 0 END) AS baslayan, " +
+    "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN baslama - gelis ELSE 0 END) AS bekleme_ms " +
+    "FROM sira WHERE yaghane_id = ? AND gun >= ? AND gun <= ? GROUP BY gun";
+  const canli = (await env.DB.prepare(sql).bind(o.yaghane_id, bas, son).all()).results || [];
+  const eski = (await env.DB.prepare(
+    "SELECT gun, toplam_kg, toplam_yag_kg, islem_sayisi FROM gun_ozet WHERE yaghane_id = ? AND gun >= ? AND gun <= ?"
+  ).bind(o.yaghane_id, bas, son).all()).results || [];
+  const gunler = new Map();
+  for (const g of eski) {
+    gunler.set(g.gun, {
+      gun: g.gun, ozet: true, gelen: null, iptal: null, gelen_kg: null,
+      islenen: Number(g.islem_sayisi), islenen_kg: Number(g.toplam_kg), yag_kg: Number(g.toplam_yag_kg),
+      yagli_kg: Number(g.toplam_yag_kg) > 0 ? Number(g.toplam_kg) : 0, baslayan: 0, bekleme_ms: 0,
+    });
+  }
+  for (const g of canli) {
+    const satir = { gun: g.gun, ozet: false };
+    for (const k of ["gelen", "iptal", "gelen_kg", "islenen", "islenen_kg", "yag_kg", "yagli_kg", "baslayan", "bekleme_ms"]) {
+      satir[k] = Number(g[k] || 0);
+    }
+    gunler.set(g.gun, satir);
+  }
+  const liste = [...gunler.values()].sort((a, b) => (a.gun < b.gun ? 1 : -1));
+  const toplam = { gun_sayisi: liste.length, gelen: 0, iptal: 0, gelen_kg: 0, islenen: 0, islenen_kg: 0, yag_kg: 0, yagli_kg: 0, baslayan: 0, bekleme_ms: 0 };
+  for (const g of liste) {
+    for (const k of Object.keys(toplam)) {
+      if (k !== "gun_sayisi") {
+        toplam[k] += Number(g[k] || 0);
+      }
+    }
+  }
+  return json({ bas, son, bugun, gunler: liste, toplam });
+}
+
+// ===================================================================== ÇİFTÇİ (yalnız token; başkasının hiçbir bilgisi yok)
+
+async function tokenSatiri(db, token, simdi) {
+  if (!tokenBicimi(token)) {
+    return null;
+  }
+  const kapAlani = (await kapVarMi(db)) ? "s.kap, " : "";
+  const sql =
+    "SELECT s.id, s.yaghane_id, s.sira_no, s.konum, s.kod, s.kasa, s.kg, s.durum, s.gelis, s.baslama, s.bitis, s.yag_kg" + (await sonucSutunlari(db, "s.")) + ", " + kapAlani +
+    "y.ad AS fabrika, y.kapasite_kg_saat FROM sira s JOIN yaghane y ON y.id = s.yaghane_id WHERE s.token = ?";
+  const s = await db.prepare(sql).bind(token).first();
+  if (!s) {
+    return null;
+  }
+  const bittiMi = s.durum === "bitti" || s.durum === "iptal";
+  if (bittiMi && simdi - Number(s.bitis || s.gelis) > TOKEN_OMRU_MS) {
+    return null;
+  }
+  return s;
+}
+
+async function ciftciDurumu(env, token, simdi) {
+  const s = await tokenSatiri(env.DB, token, simdi);
+  if (!s) {
+    throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
+  }
+  // Tahmin için yalnız sayılar okunur: başka satırların adı, kodu ya da kilosu cevaba girmez.
+  const aktif = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+    .bind(s.yaghane_id)
+    .all();
+  const satirlar = aktif.results || [];
+  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi);
+  const tah = t.byId[s.id];
+  const body = {
+    fabrika: s.fabrika,
+    kod: s.kod,
+    sira_no: s.sira_no,
+    durum: s.durum,
+    onunde: onundekiler(satirlar, s),
+    tahmini: null,
+    biter: null,
+    kasa: s.kasa,
+    kap: s.kap || "kasa",
+    kg: s.kg,
+    gelis: saatDakika(Number(s.gelis)),
+    yag_kg: s.durum === "bitti" ? s.yag_kg : null,
+    guncel: saatDakika(simdi),
+  };
+  // Sıkım sonucu (fişteki gibi): birim, asit, hak yağı, size kalan yağ, teslim saati. Kişisel veri değil.
+  const ayar = await sonucAyari(env.DB, s.yaghane_id);
+  body.yag_birimi = ayar.yag_birimi;
+  const bitti = s.durum === "bitti" && s.yag_kg !== null && s.yag_kg !== undefined;
+  body.asit = bitti && s.asit !== null && s.asit !== undefined ? Number(s.asit) : null;
+  body.hak_yag = bitti && s.hak_yag !== null && s.hak_yag !== undefined ? Number(s.hak_yag) : null;
+  body.kalan_yag = bitti ? yuvarla2(Number(s.yag_kg) - (body.hak_yag || 0)) : null;
+  body.teslim = bitti && s.teslim ? saatDakika(Number(s.teslim)) : null;
+  // Sıkım ücreti: bitince dondurulan fiyat × kantar kilosu (kilo sonradan düzeltilirse ücret de düzelir).
+  const fiyat = s.durum === "bitti" && s.ucret_kg !== null && s.ucret_kg !== undefined ? Number(s.ucret_kg) : null;
+  body.ucret_kg = fiyat;
+  body.ucret = fiyat !== null ? yuvarla2(Number(s.kg) * fiyat) : null;
+  // Duraklama (arıza/mola): saat verilmez, "kısa ara" denir. Ne zaman başladığı söylenir (kişisel veri değil).
+  const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
+  body.duraklama = duraklama ? saatDakika(duraklama) : null;
+  if (tah && s.durum === "sirada" && !duraklama) {
+    body.tahmini = gosterilenGun(tah.baslangic, simdi);
+  }
+  if (tah && s.durum === "isleniyor" && !duraklama) {
+    body.biter = gosterilenGun(tah.bitis, simdi);
+  }
+  // Çiftçi sayfası bildirim düğmesini bununla kurar: açık VAPID anahtarı sır değildir. Kapalıysa düğme gösterilmez.
+  body.bildirim = bildirimAcikMi(env) ? { acik: true, anahtar: env.VAPID_ACIK_ANAHTAR } : { acik: false };
+  // Uygulama anlık bildirimi (FCM) bununla açar: açıksa sıra eklenince cihaz kaydını yollar. Sır değil.
+  body.anlik = fcmAcikMi(env);
+  return json(body);
+}
+
+/**
+ * Çiftçinin gördüğü sıra listesi: aynı yağhanenin aktif satırları (işleniyor + sırada), sırayla.
+ * Her satırda yalnız sıra no, durum, tahmini saat ve ŞİFRELİ maske (ad_maske) gider; kod, token, kasa, kg ve
+ * şifreli tam ad gitmez. Maskeyi yalnız fişteki QR'ın # parçasındaki liste anahtarını taşıyan uygulama çözer.
+ */
+async function ciftciListesi(env, token, simdi) {
+  const s = await tokenSatiri(env.DB, token, simdi);
+  if (!s) {
+    throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
+  }
+  const temel = "SELECT id, durum, konum, kg, baslama, sira_no";
+  const kosul = " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF;
+  let r;
+  try {
+    r = await env.DB.prepare(temel + ", ad_maske" + kosul).bind(s.yaghane_id).all();
+  } catch (e) {
+    if (!/no such column|has no column/i.test(String(e && e.message))) {
+      throw e;
+    }
+    r = await env.DB.prepare(temel + kosul).bind(s.yaghane_id).all();
+  }
+  const satirlar = r.results || [];
+  const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
+  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi);
+  const liste = sirala(satirlar).map((x) => {
+    const tah = duraklama ? null : t.byId[x.id];
+    let saat = null;
+    if (tah && x.durum === "sirada") {
+      saat = gosterilenGun(tah.baslangic, simdi);
+    }
+    if (tah && x.durum === "isleniyor") {
+      saat = gosterilenGun(tah.bitis, simdi);
+    }
+    return {
+      sira_no: x.sira_no,
+      durum: x.durum,
+      saat,
+      maske: x.ad_maske || null,
+      sen: x.id === s.id,
+    };
+  });
+  return json({ fabrika: s.fabrika, guncel: saatDakika(simdi), duraklama: duraklama ? saatDakika(duraklama) : null, liste });
+}
+
+async function ciftciBul(request, env, simdi) {
+  const veri = await govdeOku(request);
+  const anahtar = "b:" + (await ipOzeti(request, gizliTuz(env), simdi));
+  const d = await denemeSayisi(env.DB, anahtar, simdi, BUL_PENCERE_MS);
+  if (d.n >= BUL_SINIRI) {
+    const bekle = Math.max(1, Math.ceil((d.ilk + BUL_PENCERE_MS - simdi) / 1000));
+    throw new Hata(429, "COK_DENEME", "Çok fazla deneme. Biraz bekle.", { bekle_sn: bekle });
+  }
+  await denemeYaz(env.DB, anahtar, simdi);
+  const fabrika = String(veri.fabrika || "").trim().toLowerCase();
+  const kod = String(veri.kod || "").trim();
+  const ek = String(veri.ek || "").trim();
+  const bulunamadi = new Hata(404, "YOK", "Bu bilgilerle sıra bulunamadı.");
+  if (!/^[a-z0-9]{2,32}$/.test(fabrika) || !kodBicimi(kod) || !/^[0-9]{1,3}$/.test(ek)) {
+    throw bulunamadi;
+  }
+  const y = await env.DB.prepare("SELECT id, gun_baslangic FROM yaghane WHERE kisa_ad = ?").bind(fabrika).first();
+  if (!y) {
+    throw bulunamadi;
+  }
+  const gun = yaghaneGunu(simdi, y.gun_baslangic);
+  const adaylar = await env.DB.prepare(
+    "SELECT token, kasa, bul_tuz, bul_ozet FROM sira WHERE yaghane_id = ? AND kod = ? AND gun IN (?, ?)"
+  ).bind(y.id, kod, gun, oncekiGun(gun)).all();
+  for (const a of adaylar.results || []) {
+    let uyar = false;
+    if (a.bul_ozet) {
+      const oz = await bulOzeti(gizliTuz(env), a.bul_tuz, kod, ek);
+      uyar = esit(oz, a.bul_ozet);
+    } else {
+      // Kasa/çuval sayısı ikinci bilgidir; dökmede (0) ikinci bilgi yoktur, sıra yalnız QR/linkle açılır.
+      uyar = Number(a.kasa) > 0 && ek === String(a.kasa);
+    }
+    if (uyar && (await tokenSatiri(env.DB, a.token, simdi))) {
+      return json({ token: a.token });
+    }
+  }
+  throw bulunamadi;
+}
+
+// ===================================================================== ÇİFTÇİ BİLDİRİMİ
+
+/** Bildirim yalnız açık VAPID anahtarı tanımlıysa çalışır; yoksa özellik uykudadır (düğme gösterilmez). */
+function bildirimAcikMi(env) {
+  return typeof env.VAPID_ACIK_ANAHTAR === "string" && env.VAPID_ACIK_ANAHTAR.length >= 80;
+}
+
+/** Tarayıcının push aboneliğinden gelen üç alan. Kişisel veri değil; endpoint bir cihaz tanımlayıcısıdır. */
+function abonelikOku(veri) {
+  const endpoint = String(veri.endpoint || "");
+  const p256dh = String(veri.p256dh || "");
+  const auth = String(veri.auth || "");
+  if (!/^https:\/\//.test(endpoint) || endpoint.length > ENDPOINT_EN_COK) {
+    return null;
+  }
+  if (!B64U_DESENI.test(p256dh) || p256dh.length < 40 || p256dh.length > 200) {
+    return null;
+  }
+  if (!B64U_DESENI.test(auth) || auth.length < 8 || auth.length > 100) {
+    return null;
+  }
+  return { endpoint, p256dh, auth };
+}
+
+/** "Sıram gelince haber ver": çiftçinin telefonunu bu sıraya (yalnız token'a) bağlar. İsim/telefon istenmez. */
+async function bildirimAbone(request, env, simdi, token) {
+  if (!bildirimAcikMi(env)) {
+    throw new Hata(503, "KAPALI", "Bildirim şu an kapalı.");
+  }
+  const anahtar = "n:" + (await ipOzeti(request, gizliTuz(env), simdi));
+  const d = await denemeSayisi(env.DB, anahtar, simdi, BILDIRIM_PENCERE_MS);
+  if (d.n >= BILDIRIM_SINIRI) {
+    const bekle = Math.max(1, Math.ceil((d.ilk + BILDIRIM_PENCERE_MS - simdi) / 1000));
+    throw new Hata(429, "COK_DENEME", "Çok fazla istek. Biraz bekle.", { bekle_sn: bekle });
+  }
+  await denemeYaz(env.DB, anahtar, simdi);
+  const veri = await govdeOku(request);
+  const ab = abonelikOku(veri);
+  if (!ab) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Bildirim bilgisi geçersiz.");
+  }
+  const s = await tokenSatiri(env.DB, token, simdi);
+  if (!s) {
+    throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
+  }
+  if (s.durum === "bitti" || s.durum === "iptal") {
+    throw new Hata(409, "BITTI", "Bu sıra tamamlanmış; bildirim gerekmez.");
+  }
+  // Aynı telefon aynı sıraya yeniden abone olursa esik_durumu korunur: gönderilmiş haber tekrar gitmez.
+  await env.DB.prepare(
+    "INSERT INTO bildirim_abone (yaghane_id, token, endpoint, p256dh, auth, esik_durumu, olusturma) " +
+      "VALUES (?, ?, ?, ?, ?, 0, ?) " +
+      "ON CONFLICT(token, endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, olusturma = excluded.olusturma"
+  )
+    .bind(s.yaghane_id, token, ab.endpoint, ab.p256dh, ab.auth, simdi)
+    .run();
+  return json({ ok: true }, 201);
+}
+
+/** "Vazgeç": bu telefonun (endpoint verilirse) ya da bu sıraya bağlı tüm aboneliklerin silinmesi. */
+async function bildirimVazgec(request, env, simdi, token) {
+  if (!tokenBicimi(token)) {
+    throw new Hata(404, "YOK", "Bulunamadı.");
+  }
+  const veri = await govdeOku(request).catch(() => ({}));
+  const endpoint = String(veri.endpoint || "");
+  if (endpoint && endpoint.length <= ENDPOINT_EN_COK) {
+    await env.DB.prepare("DELETE FROM bildirim_abone WHERE token = ? AND endpoint = ?").bind(token, endpoint).run().catch(() => {});
+  } else {
+    await env.DB.prepare("DELETE FROM bildirim_abone WHERE token = ?").bind(token).run().catch(() => {});
+  }
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+// FCM kayıt anahtarı: cihaz tanımlayıcısı (uzun, nokta/iki nokta/alt çizgi/tire içerebilir). Kişisel veri değil.
+function fcmTokenBicimi(v) {
+  return typeof v === "string" && /^[A-Za-z0-9:_.-]{64,4096}$/.test(v);
+}
+
+/** "Sıram gelince anında haber ver": çiftçinin cihazını bu sıraya (yalnız token'a) bağlar. İsim/telefon istenmez. */
+async function fcmAbone(request, env, simdi, token) {
+  if (!fcmAcikMi(env)) {
+    throw new Hata(503, "KAPALI", "Anlık bildirim şu an kapalı.");
+  }
+  const anahtar = "n:" + (await ipOzeti(request, gizliTuz(env), simdi));
+  const d = await denemeSayisi(env.DB, anahtar, simdi, BILDIRIM_PENCERE_MS);
+  if (d.n >= BILDIRIM_SINIRI) {
+    const bekle = Math.max(1, Math.ceil((d.ilk + BILDIRIM_PENCERE_MS - simdi) / 1000));
+    throw new Hata(429, "COK_DENEME", "Çok fazla istek. Biraz bekle.", { bekle_sn: bekle });
+  }
+  await denemeYaz(env.DB, anahtar, simdi);
+  const veri = await govdeOku(request);
+  const fcm = String(veri.fcm || "");
+  if (!fcmTokenBicimi(fcm)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Bildirim bilgisi geçersiz.");
+  }
+  const s = await tokenSatiri(env.DB, token, simdi);
+  if (!s) {
+    throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
+  }
+  if (s.durum === "bitti" || s.durum === "iptal") {
+    throw new Hata(409, "BITTI", "Bu sıra tamamlanmış; bildirim gerekmez.");
+  }
+  // Aynı cihaz aynı sıraya yeniden abone olursa esik_durumu korunur: gönderilmiş haber tekrar gitmez.
+  await env.DB.prepare(
+    "INSERT INTO fcm_abone (yaghane_id, token, fcm, esik_durumu, olusturma) VALUES (?, ?, ?, 0, ?) " +
+      "ON CONFLICT(token, fcm) DO UPDATE SET olusturma = excluded.olusturma"
+  )
+    .bind(s.yaghane_id, token, fcm, simdi)
+    .run();
+  return json({ ok: true }, 201);
+}
+
+/** "Vazgeç": bu cihazın (fcm verilirse) ya da bu sıraya bağlı tüm FCM aboneliklerinin silinmesi. */
+async function fcmVazgec(request, env, simdi, token) {
+  if (!tokenBicimi(token)) {
+    throw new Hata(404, "YOK", "Bulunamadı.");
+  }
+  const veri = await govdeOku(request).catch(() => ({}));
+  const fcm = String(veri.fcm || "");
+  if (fcm && fcm.length <= 4096) {
+    await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ? AND fcm = ?").bind(token, fcm).run().catch(() => {});
+  } else {
+    await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ?").bind(token).run().catch(() => {});
+  }
+  return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+function ciftciLinki(env, token) {
+  const taban = env.SITE_ORIGIN || "https://sira.zeytindefteri.tr";
+  return taban + "/" + token;
+}
+
+// Uygulamanın App Link'i /s/<token>'ı açar (AndroidManifest pathPrefix="/s/"). Anlık bildirim bu linki taşır.
+function ciftciAppLinki(env, token) {
+  const taban = env.SITE_ORIGIN || "https://sira.zeytindefteri.tr";
+  return taban + "/s/" + token;
+}
+
+/** Bir satırın hedef bildirimi: {bit, baslik, metin} ya da null. Web push ile FCM aynı metni kullanır. */
+function siraHedefMesaji(s, satirlar) {
+  const hedef = hedefEsik(s, satirlar);
+  if (hedef === 0) {
+    return null;
+  }
+  if (hedef === 2) {
+    return { bit: 2, baslik: "Sıra sende", metin: "Sıra sana geldi. (kod " + s.kod + ")" };
+  }
+  const onunde = onundekiler(satirlar, s);
+  return { bit: 1, baslik: "Sıran yaklaştı", metin: "Önünde " + onunde + " kişi kaldı, yola çıkabilirsin. (kod " + s.kod + ")" };
+}
+
+/** Bir satırın hedef eşiği: 2 = sıra sende (başladı ya da önünde 0), 1 = yaklaştı (önünde 1-2), 0 = yok. */
+function hedefEsik(s, satirlar) {
+  if (s.durum === "isleniyor") {
+    return 2;
+  }
+  if (s.durum !== "sirada") {
+    return 0;
+  }
+  const onunde = onundekiler(satirlar, s);
+  if (onunde === 0) {
+    return 2;
+  }
+  if (onunde <= 2) {
+    return 1;
+  }
+  return 0;
+}
+
+/** Tek aboneye gönderim + sonuç kaydı. Hata yutulur: bir çiftçiye ulaşılamaması ötekileri etkilemez. */
+async function aboneyeGonder(env, a, mesaj, bit, simdi) {
+  try {
+    const r = await webPushGonder(env, a, mesaj, simdi);
+    if (r.sil) {
+      await env.DB.prepare("DELETE FROM bildirim_abone WHERE token = ? AND endpoint = ?").bind(a.token, a.endpoint).run().catch(() => {});
+      return;
+    }
+    await env.DB.prepare("UPDATE bildirim_abone SET esik_durumu = esik_durumu | ? WHERE token = ? AND endpoint = ?").bind(bit, a.token, a.endpoint).run().catch(() => {});
+  } catch {
+    // Gönderim hatası sıra işlemini etkilemez; sonraki durum değişiminde yeniden denenir.
+  }
+}
+
+/** Durum değişince eşiğe inen çiftçilere haber atar. Her eşik bir kez (esik_durumu biti).
+ *  Gece kuralı yok: fabrikalar sezonda gece de çalışır, çiftçi gece de sırasını bekler. */
+export async function bildirimTetikle(env, yaghaneId, simdi) {
+  if (!bildirimAcikMi(env)) {
+    return;
+  }
+  const abonelerR = await env.DB.prepare("SELECT token, endpoint, p256dh, auth, esik_durumu FROM bildirim_abone WHERE yaghane_id = ?")
+    .bind(yaghaneId)
+    .all()
+    .catch(() => null);
+  const aboneler = abonelerR && abonelerR.results ? abonelerR.results : [];
+  if (!aboneler.length) {
+    return;
+  }
+  const satirlarR = await env.DB.prepare("SELECT id, token, kod, durum, konum FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF).bind(yaghaneId).all();
+  const satirlar = satirlarR.results || [];
+  const satirByToken = new Map();
+  for (const s of satirlar) {
+    satirByToken.set(s.token, s);
+  }
+  const isler = [];
+  for (const a of aboneler) {
+    const s = satirByToken.get(a.token);
+    if (!s) {
+      continue;
+    }
+    const m = siraHedefMesaji(s, satirlar);
+    if (!m) {
+      continue;
+    }
+    if ((a.esik_durumu & m.bit) !== 0) {
+      continue;
+    }
+    const mesaj = mesajGovdesi(m.baslik, m.metin, ciftciLinki(env, s.token));
+    isler.push(aboneyeGonder(env, a, mesaj, m.bit, simdi));
+  }
+  await Promise.allSettled(isler);
+}
+
+/** Tek FCM cihazına gönderim + sonuç kaydı. Hata yutulur: bir çiftçiye ulaşılamaması ötekileri etkilemez. */
+async function fcmAboneyeGonder(env, a, s, m, simdi) {
+  try {
+    const veri = {
+      type: "sira",
+      sira_token: s.token,
+      baslik: m.baslik,
+      metin: m.metin,
+      url: ciftciAppLinki(env, s.token),
+      id: s.token + "-" + m.bit,
+    };
+    if (m.tur) {
+      veri.tur = m.tur;
+    }
+    const r = await fcmGonder(env, a.fcm, { baslik: m.baslik, metin: m.metin, data: veri, veriYalniz: Boolean(m.veriYalniz) }, simdi);
+    if (r.sil) {
+      await env.DB.prepare("DELETE FROM fcm_abone WHERE token = ? AND fcm = ?").bind(a.token, a.fcm).run().catch(() => {});
+      return;
+    }
+    // Yalnız başarılı gönderimde eşik işaretlenir: OAuth/FCM erişilemezse sonraki durum değişiminde yeniden denenir.
+    if (r.durum >= 200 && r.durum < 300) {
+      await env.DB.prepare("UPDATE fcm_abone SET esik_durumu = esik_durumu | ? WHERE token = ? AND fcm = ?").bind(m.bit, a.token, a.fcm).run().catch(() => {});
+    }
+  } catch {
+    // Gönderim hatası sıra işlemini etkilemez.
+  }
+}
+
+/** Durum değişince eşiğe inen çiftçilere ANLIK (FCM) haber atar. Web push'tan bağımsız; aynı eşik mantığı. */
+export async function fcmTetikle(env, yaghaneId, simdi) {
+  if (!fcmAcikMi(env)) {
+    return;
+  }
+  const abonelerR = await env.DB.prepare("SELECT token, fcm, esik_durumu FROM fcm_abone WHERE yaghane_id = ?")
+    .bind(yaghaneId)
+    .all()
+    .catch(() => null);
+  const aboneler = abonelerR && abonelerR.results ? abonelerR.results : [];
+  if (!aboneler.length) {
+    return;
+  }
+  const satirlarR = await env.DB.prepare("SELECT id, token, kod, durum, konum FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF).bind(yaghaneId).all();
+  const satirlar = satirlarR.results || [];
+  const satirByToken = new Map();
+  for (const s of satirlar) {
+    satirByToken.set(s.token, s);
+  }
+  const isler = [];
+  for (const a of aboneler) {
+    const s = satirByToken.get(a.token);
+    if (!s) {
+      continue;
+    }
+    const m = siraHedefMesaji(s, satirlar);
+    if (!m) {
+      continue;
+    }
+    if ((a.esik_durumu & m.bit) !== 0) {
+      continue;
+    }
+    isler.push(fcmAboneyeGonder(env, a, s, m, simdi));
+  }
+  await Promise.allSettled(isler);
+}
+
+/** Sıra işlemini bloklamadan tetikle: waitUntil ile cevaptan sonra çalışır, hatası yutulur.
+ *  Web push (VAPID) ve anlık FCM birbirinden bağımsız; biri kapalıyken öteki çalışır. */
+/** Yağ hazır biti (eşik bitleriyle aynı alanda): 1 = yaklaştı, 2 = sıra sende, 4 = yağ hazır. */
+export const YAG_HAZIR_BITI = 4;
+
+/**
+ * Yağ yazılınca o sırayı takip eden cihazlara BİR KEZ "Yağın hazır" haberi. Mesajda litre yok: FCM bildirimi
+ * Google'dan açık geçer; miktar çiftçinin kendi sayfasında/uygulamasında görünür (yalnız kod gider).
+ * Yağ düzeltilince ya da geri alınıp yeniden yazılınca tekrar gönderilmez (bit işaretli).
+ */
+export async function yagBildir(env, yaghaneId, siraId, simdi) {
+  const s = await env.DB.prepare("SELECT id, token, kod, durum, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?")
+    .bind(siraId, yaghaneId)
+    .first();
+  if (!s || s.durum !== "bitti" || !s.yag_kg) {
+    return;
+  }
+  // tur "yag" + yalnız veri: uygulama uyanır, isimli tam mesajı ("Sayın …, 718 kg zeytininizden 153 litre…")
+  // telefonda kendisi kurar. Buradaki kısa metin yalnız eski sürümler ve ağ yokken yedektir.
+  const m = {
+    bit: YAG_HAZIR_BITI,
+    tur: "yag",
+    veriYalniz: true,
+    baslik: "Yağın hazır",
+    metin: "Sıkım bitti, yağın hazır. Litresini sıra sayfanda gör. (kod " + s.kod + ")",
+  };
+  const isler = [];
+  if (fcmAcikMi(env)) {
+    const r = await env.DB.prepare("SELECT token, fcm, esik_durumu FROM fcm_abone WHERE token = ?").bind(s.token).all().catch(() => null);
+    for (const a of (r && r.results) || []) {
+      if ((a.esik_durumu & m.bit) === 0) {
+        isler.push(fcmAboneyeGonder(env, a, s, m, simdi));
+      }
+    }
+  }
+  if (bildirimAcikMi(env)) {
+    const r = await env.DB.prepare("SELECT token, endpoint, p256dh, auth, esik_durumu FROM bildirim_abone WHERE token = ?")
+      .bind(s.token)
+      .all()
+      .catch(() => null);
+    for (const a of (r && r.results) || []) {
+      if ((a.esik_durumu & m.bit) === 0) {
+        isler.push(aboneyeGonder(env, a, mesajGovdesi(m.baslik, m.metin, ciftciLinki(env, s.token)), m.bit, simdi));
+      }
+    }
+  }
+  await Promise.allSettled(isler);
+}
+
+function bildirimTetikleGuvenli(env, ctx, yaghaneId, simdi) {
+  const is = Promise.allSettled([
+    bildirimTetikle(env, yaghaneId, simdi),
+    fcmTetikle(env, yaghaneId, simdi),
+  ]);
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(is);
+  }
+}
+
+// ===================================================================== YÖNLENDİRME
+
+export async function apiIstegi(request, env, ctx, simdi) {
+  const url = new URL(request.url);
+  const yol = url.pathname;
+  const yontem = request.method;
+  try {
+    if (!env.DB) {
+      throw new Hata(503, "YAPILANDIRILMADI", "Veritabanı bağlı değil.");
+    }
+    kaynakDenetle(request, env);
+    await istekSay(env, ctx, simdi);
+    if (yol === "/api/saglik" && yontem === "GET") {
+      return json({ ok: true });
+    }
+    if (yol === "/api/yaghane/giris" && yontem === "POST") {
+      return await giris(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/cikis" && yontem === "POST") {
+      return await cikis(request, env);
+    }
+    if (yol === "/api/yaghane/gun" && yontem === "GET") {
+      return await gunListesi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/sira" && yontem === "POST") {
+      return await yeniMusteri(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/yedek" && yontem === "POST") {
+      return await kodYedegi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/rapor" && yontem === "GET") {
+      return await rapor(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/ayar" && yontem === "PUT") {
+      return await ayarDegistir(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kullanicilar" && yontem === "GET") {
+      return await kullaniciListesi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kullanicilar" && yontem === "POST") {
+      return await kullaniciEkle(request, env, simdi);
+    }
+    const kSifre = /^\/api\/yaghane\/kullanicilar\/([0-9]{1,12})\/sifre$/.exec(yol);
+    if (kSifre && yontem === "PUT") {
+      return await kullaniciSifre(request, env, simdi, Number(kSifre[1]));
+    }
+    const kSil = /^\/api\/yaghane\/kullanicilar\/([0-9]{1,12})$/.exec(yol);
+    if (kSil && yontem === "DELETE") {
+      return await kullaniciSil(request, env, simdi, Number(kSil[1]));
+    }
+    if (yol === "/api/yaghane/durakla" && yontem === "POST") {
+      return await duraklat(request, env, simdi, ctx);
+    }
+    if (yol === "/api/yaghane/anahtar" && yontem === "PUT") {
+      return await anahtarIzi(request, env, simdi);
+    }
+    const maske = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/maske$/.exec(yol);
+    if (maske && yontem === "PUT") {
+      return await maskeYaz(request, env, simdi, Number(maske[1]));
+    }
+    const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri|duzelt|teslim)$/.exec(yol);
+    if (islem && yontem === "POST") {
+      return await durumIslemi(request, env, simdi, Number(islem[1]), islem[2], ctx);
+    }
+    if (yol === "/api/sira/bul" && yontem === "POST") {
+      return await ciftciBul(request, env, simdi);
+    }
+    const ciftci = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})$/.exec(yol);
+    if (ciftci && yontem === "GET") {
+      return await ciftciDurumu(env, ciftci[1], simdi);
+    }
+    const liste = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})\/liste$/.exec(yol);
+    if (liste && yontem === "GET") {
+      return await ciftciListesi(env, liste[1], simdi);
+    }
+    const bildirim = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})\/bildirim$/.exec(yol);
+    if (bildirim && yontem === "POST") {
+      return await bildirimAbone(request, env, simdi, bildirim[1]);
+    }
+    if (bildirim && yontem === "DELETE") {
+      return await bildirimVazgec(request, env, simdi, bildirim[1]);
+    }
+    const fcm = /^\/api\/sira\/([A-Za-z0-9_-]{1,64})\/fcm$/.exec(yol);
+    if (fcm && yontem === "POST") {
+      return await fcmAbone(request, env, simdi, fcm[1]);
+    }
+    if (fcm && yontem === "DELETE") {
+      return await fcmVazgec(request, env, simdi, fcm[1]);
+    }
+    throw new Hata(404, "YOK", "Bulunamadı.");
+  } catch (e) {
+    if (e instanceof Hata) {
+      return hataCevabi(e);
+    }
+    // İç hata: ayrıntı (ve olası kişisel veri) cevaba ya da loga yazılmaz.
+    return json({ hata: "SUNUCU", mesaj: "Bir sorun oldu, tekrar dene." }, 500);
+  }
+}

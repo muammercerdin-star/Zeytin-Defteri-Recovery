@@ -1,0 +1,810 @@
+// Yağhane sırası web tarafı: fabrika anahtarı (şifreleme), telefon (sunucuya gitmez), çevrimdışı kuyruk,
+// yeni müşteri gövdesi ve sayfaların statik denetimi. Tarayıcıdaki kodun aynısı Node'da çalışır.
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const web = join(root, "web/sira");
+const js = join(web, "yaghane/js");
+const A = await import(join(js, "anahtar.js"));
+const Tel = await import(join(js, "telefon.js"));
+const K = await import(join(js, "kuyruk.js"));
+const M = await import(join(js, "musteri.js"));
+globalThis.document = globalThis.document || undefined;
+const F = await import(join(js, "fis.js"));
+const R = await import(join(js, "rapor.js"));
+
+let n = 0;
+let bad = 0;
+function check(ok, m) {
+  n++;
+  if (!ok) {
+    bad++;
+    console.log("FAIL " + m);
+  }
+}
+function esit(a, b, m) {
+  check(JSON.stringify(a) === JSON.stringify(b), m + ": " + JSON.stringify(a) + " beklenen " + JSON.stringify(b));
+}
+
+class Depo {
+  constructor() {
+    this.m = new Map();
+  }
+  get length() {
+    return this.m.size;
+  }
+  key(i) {
+    return [...this.m.keys()][i] || null;
+  }
+  getItem(k) {
+    return this.m.has(k) ? this.m.get(k) : null;
+  }
+  setItem(k, v) {
+    this.m.set(k, String(v));
+  }
+  removeItem(k) {
+    this.m.delete(k);
+  }
+}
+
+// ---------------------------------------------------------------- fabrika anahtarı
+const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
+{
+  const sir = A.yeniSir();
+  const parola = A.parolaYaz(sir);
+  check(/^([0-9A-Z]{4}-){8}[0-9A-Z]$/.test(parola), "parola 8 × 4 harf + denetim harfi: " + parola);
+  esit([...A.parolaOku(parola)], [...sir], "parola geri okunur");
+  const kucuk = parola.toLowerCase().replaceAll("-", " ").replaceAll("0", "o");
+  esit([...(A.parolaOku(kucuk) || [])], [...sir], "küçük harf, boşluk ve O/0 karışıklığı düzeltilir");
+  let yakalanan = 0;
+  let deneme = 0;
+  const temiz = parola.replaceAll("-", "");
+  const alfabe = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  for (let i = 0; i < 32; i++) {
+    for (const c of alfabe) {
+      if (c === temiz[i]) {
+        continue;
+      }
+      deneme++;
+      if (A.parolaOku(temiz.slice(0, i) + c + temiz.slice(i + 1)) === null) {
+        yakalanan++;
+      }
+    }
+  }
+  esit(yakalanan, deneme, "tek harflik her yazım hatası yakalanır");
+  esit(A.parolaOku("ABCD"), null, "kısa parola");
+  esit(A.parolaOku(null), null, "boş parola");
+  const iz1 = await A.iz(sir, "ornekyaghane");
+  check(/^[A-Za-z0-9_-]{11}$/.test(iz1), "iz 11 karakter (sunucu deseni)");
+  esit(await A.iz(sir, "ornekyaghane"), iz1, "iz sabit");
+  check((await A.iz(sir, "ikinci")) !== iz1, "iz fabrikaya bağlı");
+  check((await A.iz(A.yeniSir(), "ornekyaghane")) !== iz1, "başka anahtarın izi farklı");
+  const anahtar = await A.adAnahtari(sir, "ornekyaghane");
+  const s1 = await A.adSifrele(anahtar, "ornekyaghane", "Örnek Üretici");
+  check(SUNUCU_AD_DESENI.test(s1), "şifreli ad sunucunun kabul ettiği biçimde");
+  check(!s1.includes("rnek") && !s1.includes("retici"), "şifreli metinde ad okunmaz");
+  esit(await A.adCoz(anahtar, "ornekyaghane", s1), "Örnek Üretici", "ad çözülür");
+  check((await A.adSifrele(anahtar, "ornekyaghane", "Örnek Üretici")) !== s1, "aynı ad her seferinde farklı şifrelenir");
+  const baskaAnahtar = await A.adAnahtari(A.yeniSir(), "ornekyaghane");
+  esit(await A.adCoz(baskaAnahtar, "ornekyaghane", s1), null, "yanlış anahtarla çözülmez");
+  const baskaFabrika = await A.adAnahtari(sir, "ikinci");
+  esit(await A.adCoz(baskaFabrika, "ikinci", s1), null, "başka fabrikada çözülmez");
+  const bozuk = s1.slice(0, -3) + (s1.endsWith("A") ? "BBB" : "AAA");
+  esit(await A.adCoz(anahtar, "ornekyaghane", bozuk), null, "değiştirilmiş metin reddedilir");
+  esit(await A.adCoz(anahtar, "ornekyaghane", "Örnek Üretici"), null, "şifresiz metin ad sayılmaz");
+  check(SUNUCU_AD_DESENI.test(await A.adSifrele(anahtar, "ornekyaghane", "A")), "tek harfli ad da sunucu biçiminde");
+  const uzun = await A.adSifrele(anahtar, "ornekyaghane", "Şükrü Çağlar Öztürkoğlu İğneciğüşöçŞĞÜ ".repeat(4) + "😀😀😀");
+  check(SUNUCU_AD_DESENI.test(uzun), "en uzun ad da sunucu sınırında (80 bayta kesilir)");
+  esit(await A.adSifrele(anahtar, "ornekyaghane", "   "), null, "boş ad gönderilmez");
+  esit(A.kisalt("Ayşe Demir"), "Ayşe D.", "TV kısaltması");
+  esit(A.kisalt("ayşe ilkay  işçi"), "ayşe İ.", "Türkçe büyük harf");
+  esit(A.kisalt("Mehmet"), "Mehmet", "tek kelime");
+}
+
+// ---------------------------------------------------------------- telefon
+{
+  esit(Tel.telefonDuzelt("0532 111 22 33"), "905321112233", "0'lı numara");
+  esit(Tel.telefonDuzelt("+90 (532) 111-22-33"), "905321112233", "+90'lı numara");
+  esit(Tel.telefonDuzelt("5321112233"), "905321112233", "çıplak numara");
+  esit(Tel.telefonDuzelt("0212 111 22 33"), null, "sabit hat (WhatsApp için cep gerekir)");
+  esit(Tel.telefonDuzelt("123"), null, "kısa");
+  esit(Tel.sonIki("905321112233"), "33", "son iki hane");
+  const mesaj = Tel.sirraMesaji("[FABRİKA ADI]", 7, "4827", "https://sira.zeytindefteri.tr/" + "A".repeat(22));
+  check(mesaj.includes("Sıranız 7") && mesaj.includes("4827") && mesaj.includes("https://sira.zeytindefteri.tr/"), "mesaj: sıra, kod, link");
+  check(!/Ayşe|Üretici/.test(mesaj), "mesajda isim yok");
+  check(Tel.whatsappLinki("905321112233", mesaj).startsWith("https://wa.me/905321112233?text="), "WhatsApp linki");
+  check(Tel.smsLinki("905321112233", mesaj).startsWith("sms:+905321112233?&body="), "SMS linki (Android + iPhone)");
+  check(Tel.sirraMesaji("F", null, "1234", "L").includes("Sıra kodunuz 1234"), "sıra no yokken (çevrimdışı) yalnız kod");
+  const tartimli = Tel.sirraMesaji("F", 15, "9224", "L", { kasa: 70, kg: 1500 });
+  check(tartimli.includes("Zeytininiz tartıldı: 1.500 kg (70 kasa).") && tartimli.includes("Sıranız 15"), "mesajda tartım: " + tartimli);
+  check(!Tel.sirraMesaji("F", 15, "9224", "L").includes("tartıldı"), "tartım yoksa mesajda yok");
+  esit(Tel.tartimMetni({ kasa: 0, kg: 600 }), "Zeytininiz tartıldı: 600 kg. ", "kasasız tartım");
+  esit(Tel.tartimMetni({ kasa: 5, kg: 0 }), "", "kg yoksa tartım metni yok");
+  const havSrc2 = readFileSync(join(js, "havuzcu.js"), "utf8");
+  check(/kap: son\.kap, kasa: son\.kasa, kg: son\.kg/.test(havSrc2) && /\{ kap: kayit\.kap, kasa: kayit\.kasa, kg: kayit\.kg \}/.test(havSrc2), "havuzcu WhatsApp mesajına tartımı (kapla) koyar");
+  esit(Tel.tartimMetni({ kap: "cuval", kasa: 12, kg: 600 }), "Zeytininiz tartıldı: 600 kg (12 çuval). ", "çuvallı tartım");
+  esit(Tel.tartimMetni({ kap: "dokme", kasa: 0, kg: 2400 }), "Zeytininiz tartıldı: 2.400 kg (dökme). ", "dökme tartım");
+  const depo = new Depo();
+  depo.setItem("zs_tel_2026-11-21", JSON.stringify({ 1111: { tel: "905001112233" } }));
+  depo.setItem("zs_kuyruk", "[]");
+  const defter = new Tel.TelefonDefteri(depo, "2026-11-22");
+  esit(defter.temizle(), 1, "dünün telefonları gün başında silinir");
+  esit(depo.getItem("zs_tel_2026-11-21"), null, "dünkü defter yok");
+  check(depo.getItem("zs_kuyruk") !== null, "başka kayıtlara dokunulmaz");
+  defter.kaydet("4827", { tel: "905321112233", link: "L" });
+  esit(defter.al("4827").tel, "905321112233", "tekrar gönder için numara bugün durur");
+  esit(defter.al("0000"), null, "bilinmeyen kod");
+}
+
+// ---------------------------------------------------------------- yeni müşteri gövdesi (sunucuya ne gider)
+{
+  const sir = A.yeniSir();
+  const anahtar = await A.adAnahtari(sir, "ornekyaghane");
+  const r = await M.yeniMusteriGovdesi({ ad: "Örnek Üretici", telefon: "0532 111 22 33", kasa: "6", kg: "390,5" }, anahtar, "ornekyaghane", "op-12345678", null);
+  check(!r.hata, "geçerli form");
+  check(Object.keys(r.govde).every((k) => M.IZINLI_ALANLAR.includes(k)), "gövdede yalnız izinli alanlar: " + Object.keys(r.govde));
+  const metin = JSON.stringify(r.govde);
+  check(!metin.includes("532") && !metin.includes("1112233") && !metin.includes("Örnek"), "telefon ve ad düz gitmez");
+  esit(r.govde.son2, "33", "yalnız son iki hane");
+  esit(r.govde.kg, 390.5, "virgüllü kilo");
+  esit(r.tel, "905321112233", "numara yalnız tarayıcıda kalır");
+  esit(await A.adCoz(anahtar, "ornekyaghane", r.govde.ad_sifreli), "Örnek Üretici", "ad şifreli");
+  const anahtarsiz = await M.yeniMusteriGovdesi({ ad: "Örnek", kasa: "6", kg: "390" }, null, "ornekyaghane", "op-12345678", null);
+  check(Boolean(anahtarsiz.hata), "anahtar yoksa isim gönderilmez (hata söylenir)");
+  const isimsiz = await M.yeniMusteriGovdesi({ kasa: "6", kg: "390" }, null, "ornekyaghane", "op-12345678", { kod: "4827", token: "T".repeat(22), link: "x" });
+  check(!isimsiz.hata && !("ad_sifreli" in isimsiz.govde) && !("son2" in isimsiz.govde), "isimsiz ve telefonsuz da olur");
+  esit(isimsiz.govde.yedek, { kod: "4827", token: "T".repeat(22) }, "çevrimdışı yedek kod gövdede");
+  check(Boolean((await M.yeniMusteriGovdesi({ kasa: "x", kg: "390" }, null, "a", "op", null)).hata), "kasa sayı olmalı");
+  check(Boolean((await M.yeniMusteriGovdesi({ kasa: "1", kg: "0" }, null, "a", "op", null)).hata), "kilo gerekli");
+  check(Boolean((await M.yeniMusteriGovdesi({ kasa: "1", kg: "5", telefon: "123" }, null, "a", "op", null)).hata), "hatalı telefon söylenir");
+}
+
+// ---------------------------------------------------------------- çevrimdışı kuyruk
+{
+  const depo = new Depo();
+  const q = new K.Kuyruk(depo);
+  const id1 = q.ekle({ tur: "baslat", id: 5, yol: "/api/yaghane/sira/5/baslat", govde: {}, ozet: "Başlat · kod 4825" });
+  q.ekle({ tur: "tasi", id: 6, yol: "/api/yaghane/sira/6/tasi", govde: { yon: "yukari" }, ozet: "↑ kod 4826" });
+  q.ekle({ tur: "bitti", id: 4, yol: "/api/yaghane/sira/4/bitti", govde: { yag_kg: 100 }, ozet: "Bitti · kod 4824" });
+  check(/^[A-Za-z0-9_-]{22}$/.test(id1), "işlem kimliği sunucu desenine uyar");
+  esit(q.sayi(), 3, "3 işlem bekliyor");
+  const gorulen = [];
+  const agYok = await q.gonderHepsi(async (yol, govde) => {
+    gorulen.push(govde.op_id);
+    throw new TypeError("Failed to fetch");
+  });
+  esit(agYok.durdu, "ag", "internet yok: durur");
+  esit(q.sayi(), 3, "işlemler kaybolmaz");
+  const cevaplar = [
+    { status: 200, body: {} },
+    { status: 409, body: { hata: "CAKISMA", mesaj: "Bu müşteri şu an işleniyor; işlem uygulanmadı." } },
+    { status: 200, body: {} },
+  ];
+  const sirali = [];
+  const sonuc = await q.gonderHepsi(async (yol, govde) => {
+    sirali.push(yol);
+    if (sirali.length === 1) {
+      esit(govde.op_id, gorulen[0], "yeniden denemede aynı işlem kimliği (sunucu iki kez uygulamaz)");
+    }
+    return cevaplar.shift();
+  });
+  esit(sirali, ["/api/yaghane/sira/5/baslat", "/api/yaghane/sira/6/tasi", "/api/yaghane/sira/4/bitti"], "sırayla gönderilir");
+  esit(q.sayi(), 0, "kuyruk boşaldı");
+  esit(sonuc.gonderilen, 3, "3 gönderildi");
+  esit(sonuc.mesajlar.length, 1, "çakışma söylenir");
+  check(sonuc.mesajlar[0].includes("↑ kod 4826") && sonuc.mesajlar[0].includes("işleniyor"), "hangi işlemin neden uygulanmadığı: " + sonuc.mesajlar[0]);
+  q.ekle({ tur: "baslat", id: 1, yol: "/a", govde: {}, ozet: "x" });
+  esit((await q.gonderHepsi(async () => ({ status: 401, body: {} }))).durdu, "oturum", "oturum kapanınca durur");
+  esit(q.sayi(), 1, "oturum yokken işlem silinmez");
+  esit((await q.gonderHepsi(async () => ({ status: 503, body: null }))).durdu, "sunucu", "sunucu hatasında durur");
+  esit((await q.gonderHepsi(async () => ({ status: 429, body: null }))).durdu, "sunucu", "kota/sınırda durur");
+  esit(q.sayi(), 1, "işlem bekler");
+  q.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: { kasa: 1, kg: 5 }, ozet: "Yeni müşteri 1 kasa" });
+  const degisti = await q.gonderHepsi(async (yol) => (yol === "/a" ? { status: 200, body: {} } : { status: 201, body: { kod: "9999", kod_degisti: true } }));
+  check(degisti.mesajlar.some((m) => m.includes("9999")), "çevrimdışı yedek kod değiştiyse yeni kod söylenir");
+  depo.setItem("zs_kuyruk", "bozuk");
+  esit(q.liste(), [], "bozuk depo kuyruğu çökertmez");
+}
+
+// ---------------------------------------------------------------- ekranda hemen görünme
+{
+  const sira = [
+    { id: 4, durum: "isleniyor", konum: 1, kod: "4824", kg: 620, kasa: 9 },
+    { id: 5, durum: "sirada", konum: 2, kod: "4825", kg: 480, kasa: 7 },
+    { id: 6, durum: "sirada", konum: 3, kod: "4826", kg: 1150, kasa: 16 },
+  ];
+  const l = K.yerelGorunum(
+    sira,
+    [
+      { tur: "bitti", id: 4, govde: { yag_kg: 100 } },
+      { tur: "tasi", id: 6, govde: { yon: "yukari" } },
+      { tur: "baslat", id: 6, govde: {} },
+      { tur: "yeni", id: null, govde: { op_id: "o1", kasa: 2, kg: 50, yedek: { kod: "7777", token: "t" } } },
+    ],
+    1000
+  );
+  esit(l.map((s) => s.durum + ":" + s.kod), ["isleniyor:4826", "sirada:4825", "sirada:7777", "bitti:4824"], "bekleyen işlemler ekranda");
+  check(l.find((s) => s.kod === "7777").gecici === true, "çevrimdışı eklenen geçici görünür");
+  check(l.find((s) => s.kod === "4824").bekliyor === true, "gönderilmeyen işaretli");
+  esit(sira[0].durum, "isleniyor", "sunucu listesi değişmez");
+}
+
+// ---------------------------------------------------------------- tek dokunuş Bitti, yağ sonradan
+{
+  const sira = [
+    { id: 4, durum: "isleniyor", konum: 1, kod: "4824", kg: 620, kasa: 9 },
+    { id: 7, durum: "bitti", konum: 0, kod: "4827", kg: 300, kasa: 5, yag_kg: null },
+  ];
+  const l = K.yerelGorunum(
+    sira,
+    [
+      { tur: "bitti", id: 4, govde: {} },
+      { tur: "yag", id: 7, govde: { yag_kg: 48.5 } },
+      { tur: "yag", id: 4, govde: { yag_kg: 90 } },
+    ],
+    1000
+  );
+  const s4 = l.find((s) => s.id === 4);
+  check(s4.durum === "bitti" && s4.yag_kg === 90, "yağsız Bitti sonrası çevrimdışı yazılan yağ ekranda: " + JSON.stringify(s4));
+  esit(l.find((s) => s.id === 7).yag_kg, 48.5, "biten satıra sonradan yağ");
+  const l2 = K.yerelGorunum([{ id: 5, durum: "sirada", konum: 1, kod: "4825", kg: 480, kasa: 7 }], [{ tur: "yag", id: 5, govde: { yag_kg: 10 } }], 1000);
+  check(!l2[0].yag_kg, "sıradakine yağ yazılmaz");
+  const l3 = K.yerelGorunum([{ id: 4, durum: "isleniyor", konum: 1, kod: "4824", kg: 620, kasa: 9 }], [{ tur: "bitti", id: 4, govde: {} }], 1000);
+  esit(l3[0].yag_kg, null, "yağsız Bitti: yağ boş");
+  // geri al (çevrimdışı da ekranda hemen görünür; beklenen durum tutmazsa uygulanmaz)
+  const g = K.yerelGorunum(
+    [
+      { id: 1, durum: "bitti", konum: 1, kod: "1111", kg: 500, kasa: 20, baslama: 100, bitis: 900, yag_kg: 80 },
+      { id: 2, durum: "iptal", konum: 2, kod: "2222", kg: 300, kasa: 12, baslama: null, bitis: 900 },
+      { id: 3, durum: "isleniyor", konum: 3, kod: "3333", kg: 400, kasa: 16, baslama: 800 },
+      { id: 6, durum: "iptal", konum: 6, kod: "6666", kg: 200, kasa: 8, baslama: 700, bitis: 900 },
+      { id: 8, durum: "bitti", konum: 8, kod: "8888", kg: 200, kasa: 8, baslama: 700, bitis: 900 },
+    ],
+    [
+      { tur: "geri", id: 1, govde: { beklenen: "bitti" } },
+      { tur: "geri", id: 2, govde: { beklenen: "iptal" } },
+      { tur: "geri", id: 3, govde: { beklenen: "isleniyor" } },
+      { tur: "geri", id: 6, govde: { beklenen: "iptal" } },
+      { tur: "geri", id: 8, govde: { beklenen: "isleniyor" } },
+    ],
+    1000
+  );
+  const gb = (id) => g.find((x) => x.id === id);
+  check(gb(1).durum === "isleniyor" && gb(1).yag_kg === null && gb(1).bitis === null, "geri: bitti → işleniyor, yağ silinir");
+  esit(gb(2).durum, "sirada", "geri: başlamamış iptal → sırada");
+  check(gb(3).durum === "sirada" && gb(3).baslama === null, "geri: yanlış başlat → sırada");
+  esit(gb(6).durum, "isleniyor", "geri: başlamış iptal → işleniyor");
+  esit(gb(8).durum, "bitti", "geri: beklenen tutmazsa yerelde de uygulanmaz");
+  const hv = readFileSync(join(js, "havuzcu.js"), "utf8");
+  check(!hv.includes("Bitti · yağı yaz"), "havuzcu Bitti tek dokunuş (yağ formu açmaz)");
+  check(hv.includes('"/yag"'), "havuzcu sonradan yağ yazar");
+  const of = readFileSync(join(js, "ofis.js"), "utf8");
+  check(of.includes('yol + "bitti", {}'), "ofis Bitti tek dokunuş");
+  // "Yağ yaz" düğmesi formu açabilmeli: düğmeyle çizim zorlanır, otomatik yenileme yalnız yağ kutusu odaktayken durur.
+  check(/durum\.acik = s\.id;\s+ciz\(true\);/.test(of), "ofis Yağ yaz formu zorla çizer");
+  check(/durum\.acik = null;\s+ciz\(true\);/.test(of), "ofis Vazgeç zorla çizer");
+  // Çıkan yağ litre: panel, havuzcu, kayıtlar ve çiftçi sayfası "lt"/"litre" yazar, yağ için "kg" yazmaz.
+  {
+    const O = await import(join(js, "ortak.js"));
+    esit(O.litre(150), "150 lt", "litre biçimi");
+    esit(O.litre(92.46), "92,5 lt", "litre ondalık");
+    esit(O.randiman(800, 150), "5,3", "randıman kg/lt");
+    const hv = readFileSync(join(js, "havuzcu.js"), "utf8");
+    const rp = readFileSync(join(js, "rapor.js"), "utf8");
+    const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
+    check(of.includes('placeholder = "yağ " + birimAdi') && hv.includes('placeholder = "yağ " + birimAdi'), "yağ kutusu fabrikanın birimini ister");
+    check(!of.includes("kg(s.yag_kg)") && !hv.includes("kg(s.yag_kg)"), "panelde yağ kg yazılmaz");
+    check(rp.includes('"Çıkan yağ lt"') && rp.includes("litre(t.yag_kg)"), "kayıtlarda yağ litre");
+    check(cf.includes('" litre"') && cf.includes('" yağ çıktı."'), "çiftçi sayfasında litre");
+  }
+  // Paket 1: takılı "İşleniyor", geri alma süresi, olağan dışı değer uyarıları
+  {
+    const O = await import(join(js, "ortak.js"));
+    const DK = 60 * 1000;
+    const t0 = 10 * 60 * DK;
+    const isl = (kgDeger, dk) => ({ durum: "isleniyor", kg: kgDeger, baslama: t0 - dk * DK });
+    esit(O.takiliDakika(isl(500, 60), 5000, t0), 0, "1 saatlik işlem takılı sayılmaz (malaksör)");
+    esit(O.takiliDakika(isl(500, 95), 5000, t0), 95, "95 dk'dır işleniyor: takılı");
+    esit(O.takiliDakika(isl(3000, 95), 1200, t0), 0, "büyük parti: beklenen 150 dk, 95 dk takılı değil");
+    esit(O.takiliDakika(isl(3000, 181), 1200, t0), 181, "büyük parti beklenen + 30 dk aşınca takılı");
+    esit(O.takiliDakika({ durum: "sirada", kg: 500 }, 5000, t0), 0, "sıradaki takılı olmaz");
+    esit(O.takiliDakika({ durum: "isleniyor", kg: 500, baslama: null }, 5000, t0), 0, "başlama yoksa takılı denmez");
+    check(O.geriAlinabilir({ durum: "bitti", bitis: t0 - 29 * DK }, t0), "29 dk önceki Bitti geri alınır");
+    check(!O.geriAlinabilir({ durum: "bitti", bitis: t0 - 31 * DK }, t0), "31 dk önceki Bitti geri alınmaz");
+    check(O.geriAlinabilir({ durum: "isleniyor", baslama: t0 - 5 * DK }, t0), "yanlış başlat geri alınır");
+    check(O.geriAlinabilir({ durum: "iptal", bitis: t0 - 5 * DK }, t0), "iptal geri alınır");
+    check(!O.geriAlinabilir({ durum: "sirada" }, t0), "sıradakinin geri alınacak işlemi yok");
+    check(!O.geriAlinabilir({ durum: "bitti", bitis: t0, gecici: true }, t0), "gönderilmemiş satır geri alınmaz");
+    esit(O.geriAlMetni({ durum: "isleniyor" }), "Başlatmayı geri al", "geri al metni");
+    check(O.kasaUyarisi(40, 75).includes("1,9 kg"), "40 kasa · 75 kg uyarı verir");
+    esit(O.kasaUyarisi(80, 800), "", "80 kasa · 800 kg olağan");
+    check(O.kasaUyarisi(2, 200) !== "", "kasa başı 100 kg uyarı verir");
+    esit(O.kasaUyarisi(10, 450), "", "kasa başı 45 kg (çuval/sandık) olağan");
+    esit(O.kasaUyarisi(16, 1150), "", "kasa başı 72 kg olağan");
+    check(O.kasaUyarisi(10, 45) !== "", "10 kasa · 45 kg uyarı verir");
+    esit(O.kasaUyarisi(0, 600), "", "kasa yazılmadıysa uyarı yok");
+    check(O.yagUyarisi(800, 750).includes("1,1 kg"), "800 kg'a 750 lt uyarı verir");
+    esit(O.yagUyarisi(800, 150), "", "800 kg'a 150 lt olağan");
+    check(O.yagUyarisi(800, 50) !== "", "800 kg'a 50 lt (16 kg/lt) uyarı verir");
+    const h = {};
+    check(!O.onaylandiMi(h, "a", "40|75"), "ilk basışta sorar");
+    check(O.onaylandiMi(h, "a", "40|75"), "aynı değerle ikinci basış geçer");
+    check(!O.onaylandiMi(h, "a", "40|75"), "onay bir kez kullanılır");
+    check(!O.onaylandiMi(h, "a", "40|80") && !O.onaylandiMi(h, "a", "40|85"), "değer değişince yeniden sorar");
+    const hv2 = readFileSync(join(js, "havuzcu.js"), "utf8");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const hvHtml = readFileSync(join(web, "yaghane/havuzcu.html"), "utf8");
+    check(of.includes('yol + "geri"') && hv2.includes('"/geri"'), "ofis ve havuzcu geri al gönderir");
+    check(of.includes("kasaUyarisi(") && hv2.includes("kasaUyarisi("), "yeni müşteride kasa/kilo uyarısı");
+    check(of.includes("yagUyarisi(") && hv2.includes("yagUyarisi("), "yağ yazarken randıman uyarısı");
+    check(of.includes("takiliDakika(") && hv2.includes("takiliDakika(") && ofHtml.includes('id="takili-uyari"'), "takılı işleniyor uyarısı");
+    check(!ofHtml.includes("yalnız kendi sırasını") && !hvHtml.includes("yalnız kendi sırasını"), "eski gizlilik cümlesi kalmadı");
+    check(ofHtml.includes("maskeli adla") && hvHtml.includes("maskeli adla"), "gizlilik metni maskeli listeyi söyler");
+  }
+  // Paket 3: kodla arama
+  {
+    const O = await import(join(js, "ortak.js"));
+    const s1 = { kod: "9224", sira_no: 15 };
+    check(O.aramaEslesir(s1, "Ahmet Mert", ""), "boş arama hepsini gösterir");
+    check(O.aramaEslesir(s1, "Ahmet Mert", "92"), "kodun başıyla bulunur");
+    check(!O.aramaEslesir(s1, "Ahmet Mert", "24"), "kodun ortası eşleşmez (yanlış satır çıkmasın)");
+    check(O.aramaEslesir(s1, "Ahmet Mert", "15"), "sıra no ile bulunur");
+    check(O.aramaEslesir(s1, "Ahmet Mert", "mert"), "isimle bulunur");
+    check(O.aramaEslesir({ kod: "1", sira_no: 1 }, "İsmail Işık", "ismail ışık"), "Türkçe büyük/küçük harf (İ/ı)");
+    check(!O.aramaEslesir(s1, "", "ahmet"), "isim çözülmediyse isimle eşleşmez");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    check(ofHtml.includes('id="ara"') && of.includes("aramaEslesir(s, adMap.get(s.id), durum.ara)"), "ofiste arama kutusu iki tabloyu süzer");
+  }
+  // Paket 3: kayıt düzeltme gövdesi
+  {
+    const M = await import(join(js, "musteri.js"));
+    const A = await import(join(js, "anahtar.js"));
+    const sir = A.yeniSir();
+    const anahtar = await A.adAnahtari(sir, "ornekyaghane");
+    const liste = await A.listeAnahtariHam(sir, "ornekyaghane");
+    const g1 = await M.duzeltGovdesi({ ad: "Ali Veli", kasa: "8", kg: "500,5" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
+    esit(g1.govde, { op_id: "op-12345678", kap: "kasa", kasa: 8, kg: 500.5 }, "isim aynıysa yalnız tartım gider");
+    const g2 = await M.duzeltGovdesi({ ad: "Ali Yeni", kasa: "8", kg: "500" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
+    check(g2.govde.ad_degisti === true && g2.govde.ad_sifreli && g2.govde.ad_maske, "isim değişince şifreli isim ve maske gider");
+    esit(await A.adCoz(anahtar, "ornekyaghane", g2.govde.ad_sifreli), "Ali Yeni", "yeni isim çözülür");
+    check(!JSON.stringify(g2.govde).includes("Ali Yeni"), "isim düz gitmez");
+    const g3 = await M.duzeltGovdesi({ ad: "", kasa: "8", kg: "500" }, "Ali Veli", anahtar, "ornekyaghane", "op-12345678", liste);
+    check(g3.govde.ad_degisti === true && g3.govde.ad_sifreli === null && g3.govde.ad_maske === null, "isim silinir");
+    const g4 = await M.duzeltGovdesi({ ad: "Ali Yeni", kasa: "8", kg: "500" }, "Ali Veli", null, "ornekyaghane", "op-12345678", liste);
+    check(Boolean(g4.hata), "anahtar yoksa isim değişmez");
+    check(Boolean((await M.duzeltGovdesi({ ad: "", kasa: "x", kg: "500" }, "", anahtar, "ornekyaghane", "op-1", liste)).hata), "kasa denetlenir");
+    check(of.includes('islem(yol + "duzelt"') && of.includes("duzenleDugmesi(s)"), "ofiste Düzenle menüde, düzeltme gönderilir");
+  }
+
+  // Paket 3: duraklatma
+  {
+    const O = await import(join(js, "ortak.js"));
+    check(O.duraklamaMetni("11:10").includes("11:10") && O.duraklamaMetni("11:10").includes("kısa ara"), "duraklama bandı saati ve kısa arayı söyler");
+    const hv3 = readFileSync(join(js, "havuzcu.js"), "utf8");
+    const cf3 = readFileSync(join(web, "js/ciftci.js"), "utf8");
+    const tv3 = readFileSync(join(js, "tv.js"), "utf8");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const hvHtml = readFileSync(join(web, "yaghane/havuzcu.html"), "utf8");
+    check(of.includes("duraklamaCiz(") && hv3.includes("duraklamaCiz("), "ofis ve havuzcuda Duraklat / Devam et");
+    check(ofHtml.includes('id="durakla-bant"') && hvHtml.includes('id="durakla-bant"') && hvHtml.includes('id="durakla-yer"'), "duraklama bandı iki sayfada");
+    check(cf3.includes("Fabrikada kısa ara") && cf3.includes("v.duraklama"), "çiftçi sayfası kısa arayı söyler, saat vermez");
+    check(tv3.includes("v.ayar.duraklama"), "TV kısa arayı gösterir");
+    check(of.includes("v.ayar.duraklama ? 0 : takiliDakika("), "duraklamada takılı uyarısı verilmez");
+  }
+
+  // Paket 3: kullanıcı yönetimi
+  {
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    check(ofHtml.includes('id="kullanici-kart"') && ofHtml.includes('id="k-sifre" type="password" autocomplete="new-password"'), "ofiste kullanıcılar kartı, şifre gizli alan");
+    check(of.includes('"/api/yaghane/kullanicilar/" + k.id + "/sifre", "PUT"') && of.includes('"DELETE"'), "şifre değiştir ve sil");
+    check(of.includes("govde.eski_sifre = eski.value"), "kendi şifresinde eski şifre sorulur");
+    check(!/localStorage|setItem\(.*sifre/.test(of.slice(of.indexOf("kullanıcılar (yalnız ofis)"), of.indexOf("// ---------------------------------------------------------------- formlar"))), "şifre tarayıcıya kaydedilmez");
+  }
+
+  // Kap: kasa / çuval / dökme
+  {
+    const O = await import(join(js, "ortak.js"));
+    const M = await import(join(js, "musteri.js"));
+    const F = await import(join(js, "fis.js"));
+    esit(O.tartimYazi("kasa", 80, 800), "80 kasa · 800 kg", "kasa yazısı");
+    esit(O.tartimYazi(undefined, 80, 800), "80 kasa · 800 kg", "eski satır kasa");
+    esit(O.tartimYazi("cuval", 12, 600), "12 çuval · 600 kg", "çuval yazısı");
+    esit(O.tartimYazi("dokme", 0, 2400), "dökme · 2.400 kg", "dökme yazısı");
+    esit(O.tartimYazi("kasa", 0, 600), "600 kg", "adet yoksa yalnız kilo (\"0 kasa\" yazılmaz)");
+    esit(O.kasaUyarisi(0, 2400, "dokme"), "", "dökmede kasa uyarısı yok");
+    check(O.kasaUyarisi(2, 600, "cuval").startsWith("Çuval başına"), "çuvalda uyarı çuval der");
+    esit(M.kapVeAdet({ kap: "dokme", kasa: "" }), { kap: "dokme", kasa: 0 }, "dökmede adet sorulmaz");
+    check(Boolean(M.kapVeAdet({ kap: "cuval", kasa: "x" }).hata), "çuvalda adet denetlenir");
+    esit(M.kapVeAdet({ kap: "kamyon", kasa: "3" }), { kap: "kasa", kasa: 3 }, "bilinmeyen kap kasa sayılır");
+    check(M.IZINLI_ALANLAR.includes("kap"), "kap sunucuya izinli alan");
+    const fd = F.fisSatirlari({ fabrika: "F", kisaAd: "f", siraNo: 3, kod: "1234", kap: "dokme", kasa: 0, kg: 2400, zaman: 0 });
+    check(fd.some((x) => x.metin === "dökme · 2.400 kg") && fd.some((x) => x.metin.includes("yoksa QR")), "fişte dökme ve QR notu");
+    const fc = F.fisSatirlari({ fabrika: "F", kisaAd: "f", siraNo: 3, kod: "1234", kap: "cuval", kasa: 12, kg: 600, zaman: 0 });
+    check(fc.some((x) => x.metin === "12 çuval · 600 kg") && fc.some((x) => x.metin.includes("çuval sayın")), "fişte çuval");
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const hvHtml = readFileSync(join(web, "yaghane/havuzcu.html"), "utf8");
+    check(ofHtml.includes('name="y-kap" value="dokme"') && hvHtml.includes('name="y-kap" value="dokme"'), "iki formda Kasa / Çuval / Dökme seçimi");
+  }
+
+  // Paket 2: düzen
+  {
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const css = readFileSync(join(web, "stil.css"), "utf8");
+    check(ofHtml.includes('<details id="bitenler"') && ofHtml.includes('id="biten-tablo"'), "bitenler katlanır ayrı bölümde");
+    check(ofHtml.includes("<th>Sonuç</th>") && ofHtml.includes("<th>Bitiş</th>"), "bitenlerde Bitiş ve Sonuç sütunu");
+    check(ofHtml.includes('id="isleniyor-sayi"') && ofHtml.includes('id="cikan-yag"'), "üstte İşleniyor ve Bugün çıkan yağ kutuları");
+    check(/<details class="teknik">[\s\S]*id="istek"[\s\S]*id="giris-suresi"[\s\S]*<\/details>/.test(ofHtml), "teknik bilgiler katlı");
+    check(of.includes("menuDegistir(s.id)") && of.includes('"Fiş yazdır"') && of.includes('"QR göster"'), "QR, Fiş, Ara, İptal ⋯ menüsünde");
+    check(of.includes("Number(b.sira_no || 0) - Number(a.sira_no || 0)"), "bitenler sıra no'ya göre yeniden eskiye");
+    check(of.includes('odak.closest("#tablo, #biten-tablo")'), "yağ yazarken iki tabloda da yenileme bozmaz");
+    check(css.includes(".kart-tablo td::before") === false && css.includes(".kart-tablo td.bilgi-h::before"), "telefonda kart görünümü etiketleri");
+  }
+  check(/async function ciz\(zorla = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
+  const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
+  check(cf.includes("Yağ litresi birazdan"), "çiftçi sayfası yağsız bitişi söyler");
+}
+
+// ---------------------------------------------------------------- ofiste büyük QR
+{
+  const of = readFileSync(join(js, "ofis.js"), "utf8");
+  const html = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+  check(html.includes('id="qr-panel"') && html.includes('id="qr-yer"') && html.includes('id="qr-kapat"'), "ofis sayfasında QR paneli");
+  check(/qrGoster\(bilgi\)/.test(of), "müşteri eklenince QR kendiliğinden açılır");
+  check(of.includes('dugme("QR göster"') && of.includes("menuDegistir(s.id)"), "sıradaki satırda QR düğmesi (⋯ menüsünde)");
+  check(/window\.location\.origin \+ "\/s\/" \+ bilgi\.token/.test(of), "QR çiftçi linkini taşır (/s/ önekli; ad ya da telefon taşımaz)");
+  check(/export function qrTuvali/.test(readFileSync(join(js, "fis.js"), "utf8")), "QR çizimi fiş ile ortak");
+}
+
+// ---------------------------------------------------------------- ofis kayıtları
+{
+  esit(R.aralikHesapla("2026-11-23", "bugun"), { bas: "2026-11-23", son: "2026-11-23" }, "bugün");
+  esit(R.aralikHesapla("2026-11-23", "hafta"), { bas: "2026-11-17", son: "2026-11-23" }, "son 7 gün");
+  esit(R.aralikHesapla("2026-03-01", "ay"), { bas: "2026-01-31", son: "2026-03-01" }, "son 30 gün ay sınırı");
+  esit(R.aralikHesapla("2026-11-23", "sezon").bas, "2026-09-01", "sezon eylülde başlar");
+  esit(R.aralikHesapla("2027-01-15", "sezon").bas, "2026-09-01", "ocakta önceki yılın sezonu");
+  esit(R.sureYaz(0, 0), "–", "bekleme yok");
+  esit(R.sureYaz(3 * 35 * 60000, 3), "35 dk", "ortalama dakika");
+  esit(R.sureYaz(80 * 60000, 1), "1 sa 20 dk", "saat ve dakika");
+  const veri = {
+    bas: "2026-11-22", son: "2026-11-23",
+    gunler: [
+      { gun: "2026-11-23", ozet: false, gelen: 2, iptal: 1, gelen_kg: 550, islenen: 1, islenen_kg: 300, yag_kg: 50, yagli_kg: 300, baslayan: 1, bekleme_ms: 1800000 },
+      { gun: "2026-11-22", ozet: true, gelen: null, iptal: null, gelen_kg: null, islenen: 1, islenen_kg: 620, yag_kg: 102.5, yagli_kg: 620, baslayan: 0, bekleme_ms: 0 },
+    ],
+    toplam: { gun_sayisi: 2, gelen: 2, iptal: 1, gelen_kg: 550, islenen: 2, islenen_kg: 920, yag_kg: 152.5, yagli_kg: 920, baslayan: 1, bekleme_ms: 1800000 },
+  };
+  const csv = R.csvOlustur(veri);
+  check(csv.startsWith("\ufeffGün;Gelen müşteri;"), "CSV Excel için BOM ve noktalı virgül");
+  const satirlar = csv.trim().split("\r\n");
+  esit(satirlar.length, 4, "başlık + 2 gün + toplam");
+  esit(satirlar[1], "2026-11-23;2;550;1;300;50;6;30;1", "gün satırı");
+  esit(satirlar[2], "2026-11-22;;;1;620;102,5;6;;", "eski gün: gelen ve bekleme boş, ondalık virgül");
+  check(satirlar[3].startsWith("TOPLAM;2;550;2;920;152,5;6"), "toplam satırı: " + satirlar[3]);
+  check(!/kod|token|ad/i.test(satirlar.slice(1).join("")), "CSV'de isim, kod yok");
+  const html = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+  check(html.includes('id="rapor-aralik"') && html.includes('id="rapor-tablo"') && html.includes('id="rapor-indir"'), "ofis sayfasında Kayıtlar bölümü");
+  check(readFileSync(join(js, "ofis.js"), "utf8").includes("raporKur("), "ofis kayıtları kurar");
+  check(!readFileSync(join(web, "yaghane/havuzcu.html"), "utf8").includes("rapor"), "havuzcu ekranında kayıt yok");
+}
+
+// ---------------------------------------------------------------- ortak tasarım dili (zeytindefteri.tr)
+{
+  const css = readFileSync(join(web, "stil.css"), "utf8");
+  check(css.includes("--lacivert: #0B1D28") && css.includes("--yesil-dolu: #6CC24A"), "site renkleri");
+  check(/button\.ana, \.dugme\.ana \{ background: var\(--yesil-dolu\)/.test(css), "ana düğme sitedeki yeşil");
+  for (const f of ["index.html", "bul/index.html", "yaghane/index.html", "yaghane/havuzcu.html", "yaghane/ofis.html"]) {
+    check(readFileSync(join(web, f), "utf8").includes('class="marka-cubuk"'), "lacivert üst çubuk: " + f);
+  }
+}
+
+// ---------------------------------------------------------------- yedek kodlar
+{
+  const depo = new Depo();
+  const y = new K.YedekKodlar(depo);
+  y.ekle([{ kod: "1111", token: "a", gun: "2026-11-20" }, { kod: "2222", token: "b", gun: "2026-11-21" }, { kod: "3333", token: "c", gun: "2026-11-22" }]);
+  esit(y.eksik("2026-11-22"), 9, "bugün için 9 eksik");
+  esit(y.al("2026-11-22", "2026-11-21").kod, "2222", "dünkü yedek de kullanılabilir");
+  esit(y.liste().map((x) => x.kod), ["3333"], "daha eski yedek atılır");
+  esit(y.al("2026-11-22", "2026-11-21").kod, "3333", "sonraki");
+  esit(y.al("2026-11-22", "2026-11-21"), null, "yedek bitti");
+}
+
+// ---------------------------------------------------------------- fiş (58 mm)
+{
+  const T = Date.parse("2026-11-22T08:00:00Z");
+  esit(F.fisZamani(T), "22.11.2026 11:00", "fiş tarihi Türkiye saatiyle");
+  const link = "https://sira.zeytindefteri.tr/s/" + "A".repeat(22);
+  const b = { fabrika: "[FABRİKA ADI]", kisaAd: "ornekyaghane", siraNo: 7, kod: "4827", kasa: 6, kg: 390.5, zaman: T, ad: "", link, site: "sira.zeytindefteri.tr" };
+  const satirlar = F.fisSatirlari(b);
+  const metin = satirlar.map((x) => x.metin).join("\n");
+  esit(satirlar[0], { tur: "fabrika", metin: "[FABRİKA ADI]" }, "fişin başında fabrika adı");
+  check(satirlar.some((x) => x.tur === "no" && x.metin === "7"), "sıra no");
+  check(satirlar.some((x) => x.tur === "kod" && x.metin === "Kod 4827"), "kod");
+  check(metin.includes("6 kasa · 390,5 kg"), "kasa ve kg: " + metin);
+  check(metin.includes("22.11.2026 11:00"), "tarih ve saat");
+  esit(satirlar.filter((x) => x.tur === "qr").map((x) => x.metin), [link], "QR çiftçi linkini taşır");
+  check(metin.includes("sira.zeytindefteri.tr/bul") && metin.includes("Yağhane: ornekyaghane · Kod: 4827"), "link açılmazsa elle giriş bilgisi");
+  check(!satirlar.some((x) => x.tur === "ad"), "ad çözülmediyse fişte ad yok");
+  const adli = F.fisSatirlari({ ...b, ad: "Örnek Üretici" });
+  check(adli.some((x) => x.tur === "ad" && x.metin === "Örnek Üretici"), "ad bu cihazda çözüldüyse fişe yazılır");
+  const cevrimdisi = F.fisSatirlari({ ...b, siraNo: null });
+  check(cevrimdisi.some((x) => x.tur === "no" && x.metin === "–") && cevrimdisi.some((x) => /bağlantı gelince/.test(x.metin)), "çevrimdışı fişte sıra no yerine not");
+  const fisKaynak = readFileSync(join(js, "fis.js"), "utf8");
+  check(!/fetch|api\(|XMLHttpRequest|sendBeacon/.test(fisKaynak), "fiş sunucuya bir şey göndermez");
+  check(/from "\.\/vendor\/qrcode\.js"/.test(fisKaynak), "QR yerel kodlayıcıyla (dış servis yok)");
+  const css = readFileSync(join(web, "stil.css"), "utf8");
+  check(/@page \{ size: 58mm 120mm; margin: 0; \}/.test(css), "58 mm kâğıt");
+  check(/\.fis-alan \{ display: none; width: 48mm;/.test(css), "basılabilir alan 48 mm");
+  check(fisKaynak.includes("adoptedStyleSheets") && !fisKaynak.includes('createElement("style")'), "sayfa boyu CSP'ye uygun kurulur");
+  for (const sayfa of ["yaghane/havuzcu.html", "yaghane/ofis.html"]) {
+    const t = readFileSync(join(web, sayfa), "utf8");
+    check(/<\/main>\n<div id="fis-alan" class="fis-alan"><\/div>/.test(t), "fiş alanı ana içeriğin dışında: " + sayfa);
+  }
+  check(/fisYazdir/.test(readFileSync(join(js, "havuzcu.js"), "utf8")) && /fisYazdir/.test(readFileSync(join(js, "ofis.js"), "utf8")), "fiş havuzcu ve ofis ekranında");
+  check(/\/yaghane\/js\/fis\.js/.test(readFileSync(join(web, "yaghane/sw.js"), "utf8")), "fiş internetsizken de basılır (önbellekte)");
+}
+
+// ---------------------------------------------------------------- statik denetim
+{
+  function dosyalar(dir) {
+    const out = [];
+    for (const ad of readdirSync(dir)) {
+      const p = join(dir, ad);
+      if (statSync(p).isDirectory()) {
+        out.push(...dosyalar(p));
+      } else {
+        out.push(p);
+      }
+    }
+    return out;
+  }
+  const hepsi = dosyalar(web).filter((p) => !p.includes("/vendor/"));
+  const htmller = hepsi.filter((p) => p.endsWith(".html"));
+  const jsler = hepsi.filter((p) => p.endsWith(".js"));
+  for (const h of htmller) {
+    const t = readFileSync(h, "utf8");
+    check(!/<script(?![^>]*src="\/)/.test(t.replace(/<script type="module" src="\/[^"]+"><\/script>/g, "")), "satır içi script yok: " + h);
+    check(!/style="/.test(t), "satır içi stil yok (CSP): " + h);
+    // Yalnız üç bağlantıya izin var: KVKK sayfası, üst çubuktaki marka (zeytindefteri.tr) ve uygulamanın Play sayfası
+    // (yalnız tıklanınca açılan bağlantı; sayfa açılırken hiçbir dış kaynak yüklenmez).
+    const play = /https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.zeytindefteri\.app" rel="noopener"/g;
+    check(!/https?:\/\/(?!zeytindefteri\.tr\/kvkk|zeytindefteri\.tr\/" rel="noopener")/.test(t.replace(/sira\.zeytindefteri\.tr/g, "").replace(play, "")), "dış kaynak yok: " + h);
+    check(/<html lang="tr">/.test(t), "Türkçe sayfa: " + h);
+  }
+  for (const f of jsler) {
+    const t = readFileSync(f, "utf8");
+    check(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(/.test(t), "veri HTML olarak yazılmaz: " + f);
+    check(!/console\./.test(t), "konsola kişisel veri yazılmaz: " + f);
+  }
+  const basliklar = readFileSync(join(web, "_headers"), "utf8");
+  check(/script-src 'self'/.test(basliklar) && /frame-ancestors 'none'/.test(basliklar) && /connect-src 'self'/.test(basliklar), "CSP");
+  check(/Referrer-Policy: no-referrer/.test(basliklar), "token başka siteye yönlendiren olarak gitmez");
+  const ciftci = readFileSync(join(web, "js/ciftci.js"), "utf8");
+  check(!/ad_sifreli|\.ad\b/.test(ciftci), "çiftçi sayfası isim göstermez");
+  check(/credentials: "omit"/.test(ciftci), "çiftçi sayfası çerez göndermez");
+  check(/visibilityState === "visible"/.test(ciftci) && /60000/.test(ciftci), "çiftçi sayfası 60 sn'de bir, yalnız ekrandayken yenilenir");
+  check(/bildirimKur\(/.test(ciftci), "çiftçi sayfası bildirimi kurar");
+  const cbild = readFileSync(join(web, "js/ciftci-bildirim.js"), "utf8");
+  check(/userVisibleOnly: true/.test(cbild) && /applicationServerKey/.test(cbild), "bildirim aboneliği görünür + VAPID açık anahtarıyla");
+  check(/endpoint: sub\.endpoint/.test(cbild) && /p256dh: j\.keys\.p256dh/.test(cbild) && /auth: j\.keys\.auth/.test(cbild), "bildirim gövdesi yalnız push alanları (isim/telefon yok)");
+  check(/Ana Ekrana Ekle/.test(cbild), "desteklemeyen tarayıcıya iPhone yolu anlatılır");
+  const swb = readFileSync(join(web, "sw-bildirim.js"), "utf8");
+  check(/addEventListener\("push"/.test(swb) && /showNotification/.test(swb), "bildirim SW push'u gösterir");
+  check(/addEventListener\("notificationclick"/.test(swb), "bildirim SW tıklamayı sıra sayfasına açar");
+  const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
+  check(/startsWith\("\/api\/"\)/.test(sw), "servis çalışanı API'yi önbelleğe almaz");
+  const havuzcu = readFileSync(join(js, "havuzcu.js"), "utf8");
+  check(/yeniMusteriGovdesi/.test(havuzcu) && !/telefon:\s*tel|tel:\s*g\.tel\s*}\s*\)/.test(havuzcu.replace(/defter\(\)\.kaydet[^;]*;/g, "")), "havuzcu numarayı yalnız tarayıcıdaki deftere yazar");
+  const ofis = readFileSync(join(js, "ofis.js"), "utf8");
+  check(!/whatsappLinki|smsLinki/.test(ofis), "ofis mesaj (WhatsApp/SMS) göndermez");
+  check(/araDugmesi/.test(ofis) && /"tel:\+"/.test(ofis), "ofiste yalnız Ara (tel:) düğmesi var");
+  const ofisHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+  check(/id="y-tel"/.test(ofisHtml), "ofis formunda isteğe bağlı telefon (aramak için)");
+  check(/id="isabet-deger"/.test(ofisHtml) && /isabetMetni\(v\.isabet\)/.test(ofis), "ofis paneli tahmin isabetini gösterir");
+  check(/henüz ölçülmedi/.test(ofis) && /geç başladı/.test(ofis) && /erken başladı/.test(ofis), "isabet metni: ölçülmedi / geç / erken");
+  const ortak = readFileSync(join(js, "ortak.js"), "utf8");
+  check(/history\.replaceState/.test(ortak), "QR'daki anahtar adres çubuğundan silinir");
+  check(/localStorage\.setItem\("zs_giris_ms"/.test(readFileSync(join(js, "giris.js"), "utf8")), "giriş süresi ölçülür (pilot)");
+  check(!/wa\.me/.test(readFileSync(join(js, "ofis.js"), "utf8")), "ofis WhatsApp açmaz");
+  esit(readFileSync(join(js, "vendor/qrcode.js"), "utf8"), readFileSync(join(root, "web/tezgah/js/vendor/qrcode.js"), "utf8"), "QR kodlayıcı Web Tezgâh'takiyle aynı");
+}
+
+// ----------------------------------------------------------------- sıra listesi maskesi (şifreli)
+{
+  const Mk = await import(join(js, "maske.js"));
+  esit(Mk.adMaskele("Ali Özdemir"), "Al* Özd**", "maske: Ali Özdemir");
+  esit(Mk.adMaskele("  saadet ferda ADIRNAZLI "), "Sa* Adı**", "maske: orta ad gizli, harf düzeni");
+  esit(Mk.adMaskele("Mehmet"), "Me*", "maske: tek kelime");
+  esit(Mk.adMaskele("Al Öz"), "A* Ö**", "maske: kısa kelimede en az bir harf gizli");
+  esit(Mk.adMaskele("İsmail Işık"), "İs* Işı**", "maske: Türkçe büyük İ/I");
+  esit(Mk.adMaskele(""), "", "maske: boş");
+  esit(Mk.adMaskele("123 -"), "", "maske: harfsiz");
+  for (const ad of ["Ali Özdemir", "Mehmet", "Al Öz", "Saadet Ferda Adırnazlı", "İsmail Işık"]) {
+    check(Mk.MASKE_DESENI.test(Mk.adMaskele(ad)), "maske deseni tutar: " + ad);
+  }
+  check(!Mk.MASKE_DESENI.test("Ali Özdemir") && !Mk.MASKE_DESENI.test("Ali* Özdemir**"), "desen tam adı kabul etmez");
+
+  const sir = A.yeniSir();
+  const ham = await A.listeAnahtariHam(sir, "ornekyaghane");
+  esit(ham.length, 32, "liste anahtarı 32 bayt");
+  const baska = await A.listeAnahtariHam(sir, "baskayaghane");
+  check(A.b64u(ham) !== A.b64u(baska), "liste anahtarı fabrikaya özgü");
+  const adK = await A.adAnahtari(sir, "ornekyaghane");
+  const sif = await A.maskeSifrele(ham, "Al* Özd**");
+  check(/^1\.[A-Za-z0-9_-]{30,96}$/.test(sif), "şifreli maske biçimi (sunucu deseni): " + sif);
+  check(!sif.includes("Al") && !sif.includes("Özd"), "şifreli maskede açık harf yok");
+  esit(await A.maskeCoz(ham, sif), "Al* Özd**", "maske çözülür");
+  esit(await A.maskeCoz(baska, sif), null, "başka fabrikanın anahtarı çözemez");
+  esit(await A.maskeCoz(ham, "1.bozuk"), null, "bozuk maske null");
+  esit(await A.maskeSifrele(null, "Al*"), null, "anahtarsız maske gönderilmez");
+
+  const g = await M.yeniMusteriGovdesi({ ad: "Ali Özdemir", kasa: "48", kg: "480" }, adK, "ornekyaghane", "op-1", null, ham);
+  check(typeof g.govde.ad_maske === "string" && g.govde.ad_maske.startsWith("1."), "gövdede şifreli maske var");
+  check(!JSON.stringify(g.govde).includes("Al*") && !JSON.stringify(g.govde).includes("Özdemir"), "gövdede açık ad ya da açık maske yok");
+  esit(await A.maskeCoz(ham, g.govde.ad_maske), "Al* Özd**", "gövdedeki maske doğru");
+  const g2 = await M.yeniMusteriGovdesi({ ad: "Ali Özdemir", kasa: "48", kg: "480" }, adK, "ornekyaghane", "op-2", null, null);
+  check(!("ad_maske" in g2.govde), "liste anahtarı yoksa maske gönderilmez");
+  const g3 = await M.yeniMusteriGovdesi({ kasa: "48", kg: "480" }, null, "ornekyaghane", "op-3", null, ham);
+  check(!("ad_maske" in g3.govde), "isimsiz müşteride maske yok");
+
+  // Link # parçası: anahtar linke eklenir, sunucuya giden yol değişmez; anahtar yoksa # parçası atılır.
+  const ortakSrc = readFileSync(join(js, "ortak.js"), "utf8");
+  check(/export function listeliLink/.test(ortakSrc), "listeliLink var");
+  const ofisSrc = readFileSync(join(js, "ofis.js"), "utf8");
+  const havSrc = readFileSync(join(js, "havuzcu.js"), "utf8");
+  check((ofisSrc.match(/listeliLink\(/g) || []).length >= 2, "ofis fiş ve büyük QR liste anahtarlı");
+  check((havSrc.match(/listeliLink\(/g) || []).length >= 2, "havuzcu fiş ve WhatsApp mesajı liste anahtarlı");
+
+  // Uygulamanın Java testi için sabit vektör (anahtar 0..31, iv 12 bayt sabit). Burada Node ile doğrulanır.
+  const sabitHam = Uint8Array.from({ length: 32 }, (_, i) => i);
+  const iv = Uint8Array.from({ length: 12 }, (_, i) => 100 + i);
+  const k = await crypto.subtle.importKey("raw", sabitHam, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: new TextEncoder().encode(A.LISTE_EK_VERI) }, k, new TextEncoder().encode("Al* Özd**")));
+  const bir = new Uint8Array(12 + ct.length);
+  bir.set(iv, 0);
+  bir.set(ct, 12);
+  const vektor = "1." + A.b64u(bir);
+  esit(await A.maskeCoz(sabitHam, vektor), "Al* Özd**", "sabit vektör çözülür");
+  if (process.env.VEKTOR_YAZ) {
+    console.log("VEKTOR " + A.b64u(sabitHam) + " " + vektor);
+  }
+}
+
+// ----------------------------------------------------------------- eski müşterilerin maskesini tamamlama
+{
+  const O = await import(join(js, "ortak.js"));
+  const sir = A.yeniSir();
+  const ham = await A.listeAnahtariHam(sir, "ornekyaghane");
+  const adlar = { 1: "Ali Özdemir", 2: "Mehmet Yılmaz", 3: "Ayşe Kaya", 4: "Bitti Adam", 5: "Var Olan", 6: "Ağ Hatası" };
+  const adOf = async (s) => adlar[s.id] || "";
+  const satirlar = [
+    { id: 1, durum: "sirada", maske_var: false, ad_sifreli: "1.x" },
+    { id: 2, durum: "isleniyor", maske_var: false, ad_sifreli: "1.x" },
+    { id: 3, durum: "sirada", maske_var: false, ad_sifreli: null },
+    { id: 4, durum: "bitti", maske_var: false, ad_sifreli: "1.x" },
+    { id: 5, durum: "sirada", maske_var: true, ad_sifreli: "1.x" },
+    { id: 7, durum: "sirada", ad_sifreli: "1.x" },
+  ];
+  const giden = [];
+  const sahteApi = async (yol, yontem, govde) => {
+    giden.push({ yol, yontem, govde });
+    return { status: 200, body: { yazildi: true } };
+  };
+  const denenen = new Set();
+  const n1 = await O.maskeleriTamamla(satirlar, adOf, ham, denenen, sahteApi);
+  esit(n1, 2, "yalnız aktif, maskesiz ve adlı satırlar tamamlanır");
+  esit(giden.map((g) => g.yol), ["/api/yaghane/sira/1/maske", "/api/yaghane/sira/2/maske"], "doğru satırlara PUT");
+  check(giden.every((g) => g.yontem === "PUT"), "yöntem PUT");
+  esit(await A.maskeCoz(ham, giden[0].govde.ad_maske), "Al* Özd**", "giden maske şifreli ve doğru");
+  check(!JSON.stringify(giden).includes("Özdemir") && !JSON.stringify(giden).includes("Al*"), "sunucuya açık ad/maske gitmez");
+  const n2 = await O.maskeleriTamamla(satirlar, adOf, ham, denenen, sahteApi);
+  esit(n2, 0, "aynı oturumda ikinci kez gönderilmez");
+  esit(await O.maskeleriTamamla(satirlar, adOf, null, new Set(), sahteApi), 0, "liste anahtarı yoksa hiçbir şey gönderilmez");
+  let say = 0;
+  const kopukApi = async () => {
+    say++;
+    throw new Error("ağ yok");
+  };
+  const d2 = new Set();
+  await O.maskeleriTamamla([{ id: 6, durum: "sirada", maske_var: false, ad_sifreli: "1.x" }], adOf, ham, d2, kopukApi);
+  check(!d2.has(6), "ağ hatasında satır yeniden denenmek üzere bırakılır");
+  check(say === 1, "ağ hatası bir kez denendi");
+  const ofisSrc = readFileSync(join(js, "ofis.js"), "utf8");
+  const havSrc = readFileSync(join(js, "havuzcu.js"), "utf8");
+  check(/maskeleriTamamla\(r\.body\.sira/.test(ofisSrc) && /maskeleriTamamla\(r\.body\.sira/.test(havSrc), "ofis ve havuzcu listeyi yükleyince maskeleri tamamlar");
+}
+
+// Sıkım sonucu: birim, hak yağı, kalan, asit, teslim ve sıkım fişi
+{
+  const js2 = join(dirname(fileURLToPath(import.meta.url)), "../../web/sira/yaghane/js");
+  const O = await import(join(js2, "ortak.js"));
+  const F = await import(join(js2, "fis.js"));
+  const K = await import(join(js2, "kuyruk.js"));
+  esit(O.yagMiktar(1033.5, "kg"), "1.033,5 kg", "kg birimi");
+  esit(O.yagMiktar(185, "litre"), "185 lt", "litre birimi");
+  esit(O.kalanYag({ yag_kg: 103.35, hak_yag: 10.34 }), 93.01, "kalan yağ");
+  esit(O.kalanYag({ yag_kg: 50 }), 50, "hak yoksa kalan = çıkan");
+  esit(O.kalanYag({ yag_kg: null }), null, "yağ yoksa kalan yok");
+  esit(O.asitGirdisi(""), null, "boş asit yazılmadı");
+  esit(O.asitGirdisi("0,2"), 0.2, "virgüllü asit");
+  esit(O.asitGirdisi("11"), undefined, "asit 10'dan büyük olamaz");
+  esit(O.asitGirdisi("abc"), undefined, "harfli asit geçersiz");
+  const oz = O.sonucOzeti({ kg: 800, yag_kg: 160, hak_yag: 16, asit: 0.3 }, "litre");
+  check(oz.includes("160 lt") && oz.includes("hak 16 lt") && oz.includes("kalan 144 lt") && oz.includes("asit 0,3"), "sonuç özeti: " + oz);
+  check(!O.sonucOzeti({ kg: 800, yag_kg: 160 }, "litre").includes("hak"), "hak yoksa özet yazmaz");
+  check(O.sonucOzeti({ kg: 800, yag_kg: 160 }, "kg").includes("kg/kg"), "kg biriminde randıman kg/kg");
+  check(O.teslimGeriAlinabilir({ teslim: 1000 }, 1000 + 60000), "teslim 30 dk içinde geri alınır");
+  check(!O.teslimGeriAlinabilir({ teslim: 1000 }, 1000 + 31 * 60000), "30 dk sonra geri alınmaz");
+  const b = { fabrika: "Örnek Fabrika", kisaAd: "ornek", siraNo: 2032, kod: "4821", kap: "cuval", kasa: 12, kg: 517.1, yag: 103.35, birim: "kg", asit: 0.2, hakYag: 10.34, teslim: null, zaman: 0 };
+  const sat = F.sonucFisSatirlari(b);
+  const metin = sat.map((x) => x.metin).join("\n");
+  check(metin.includes("YAĞ SIKIM FİŞİ") && metin.includes("Fiş no 2032"), "sıkım fişi başlığı ve no");
+  check(metin.includes("103,35 kg") && metin.includes("10,34 kg") && metin.includes("93,01 kg"), "fişte çıkan, hak ve kalan");
+  check(metin.includes("Asit 0,20") && metin.includes("Randıman: 5,00"), "fişte randıman ve asit");
+  check(metin.includes("TESLİM BEKLİYOR") && !metin.includes("TESLİM EDİLDİ"), "teslim edilmedi");
+  check(F.sonucFisSatirlari({ ...b, teslim: 5 }).some((x) => x.metin === "TESLİM EDİLDİ"), "teslim edildi fişte");
+  check(!/\+?90|5\d{9}/.test(metin), "fişte telefon yok");
+  check(!sat.some((x) => x.tur === "ad"), "ad çözülmediyse fişte isim yok");
+  check(!F.sonucFisSatirlari({ ...b, hakYag: null, birim: "litre" }).some((x) => x.metin.startsWith("Hak yağı")), "hak yoksa satır yok");
+  const tl = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: 100 }], [{ tur: "teslim", id: 7, govde: {} }], 5000);
+  esit(tl[0].teslim, 5000, "kuyrukta teslim iyimser işlenir");
+  const tg = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: 100, teslim: 5 }], [{ tur: "geri", id: 7, govde: { beklenen: "teslim" } }], 5000);
+  check(tg[0].teslim === null && tg[0].durum === "bitti" && tg[0].yag_kg === 100, "teslim geri alınınca yağ ve durum kalır");
+  const ty = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: null }], [{ tur: "teslim", id: 7, govde: {} }], 5000);
+  check(!ty[0].teslim, "yağ yazılmadan teslim olmaz");
+  const ta = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: null }], [{ tur: "yag", id: 7, govde: { yag_kg: 90, asit: 0.4 } }], 5000);
+  check(ta[0].yag_kg === 90 && ta[0].asit === 0.4, "kuyrukta asit işlenir");
+  esit(F.sayfaBoyu(340), 104, "fiş boyu px → mm (+14 mm pay)");
+  esit(F.sayfaBoyu(0), 60, "en az 60 mm");
+  esit(F.sayfaBoyu(99999), 400, "en çok 400 mm");
+  const css = readFileSync(join(js2, "../../stil.css"), "utf8");
+  check(!css.includes("58mm auto"), "geçersiz @page size kalmadı (A4'e düşüyordu)");
+  check(css.includes("body > *:not(.fis-alan) { display: none !important; }"), "baskıda yalnız fiş (üst çubuk yok)");
+  check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 2, "iki fiş de 58 mm sayfa kurar");
+  const yv = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: 9.25, asit: 0.3 }).map((x) => x.metin).join("\n");
+  check(yv.includes("Hak yağı: 9,25 lt") && yv.includes("175,75 lt"), "hak ve kalan toplamı çıkan yağa eşit: " + yv);
+  const yo = O.sonucOzeti({ kg: 800, yag_kg: 185, hak_yag: 9.25 }, "litre");
+  check(yo.includes("hak 9,25 lt") && yo.includes("kalan 175,75 lt"), "panelde de iki ondalık: " + yo);
+  // Sıra fişinde ilk kez gören üretici için QR tarifi ve uygulama tanıtımı
+  const sf = F.fisSatirlari({ fabrika: "F", kisaAd: "ortahan", siraNo: 25, kod: "7283", kap: "cuval", kasa: 28, kg: 1300, zaman: 0, link: "https://sira.zeytindefteri.tr/s/x", site: "sira.zeytindefteri.tr" }).map((x) => x.metin).join("\n");
+  check(sf.includes("kamerasını bu kareye tut") && sf.includes("Zeytin Defteri uygulamasıyla") && sf.includes("Play Store"), "fişte QR tarifi ve uygulama tanıtımı");
+  check(sf.includes("QR açılmazsa: sira.zeytindefteri.tr/bul") && sf.includes("Kod: 7283"), "fişte elle bulma yolu kalır");
+  const sfl = F.fisSatirlari({ fabrika: "F", kisaAd: "o", siraNo: 1, kod: "1", kap: "kasa", kasa: 1, kg: 10, zaman: 0 }).map((x) => x.metin).join("\n");
+  check(!sfl.includes("kamerasını") && sfl.includes("Sıranı görmek için: sira.zeytindefteri.tr/bul"), "QR yoksa kamera tarifi yok");
+  check(readFileSync(join(js2, "../../index.html"), "utf8").includes("details?id=com.zeytindefteri.app"), "çiftçi sayfasında uygulama bağlantısı");
+  // TV panosu: yağı hazır olanlar ve sesli anons (ilk açılışta geçmiş okunmaz)
+  {
+    globalThis.document = globalThis.document || { getElementById: () => ({ addEventListener() {}, classList: { add() {}, remove() {} } }), addEventListener() {}, body: { classList: { add() {}, remove() {} } }, documentElement: {} };
+    const T = await import(join(js2, "tv.js"));
+    const sira = [
+      { id: 1, durum: "bitti", yag_kg: 120, teslim: null, bitis: 10, sira_no: 3 },
+      { id: 2, durum: "bitti", yag_kg: null, teslim: null, bitis: 20, sira_no: 4 },
+      { id: 3, durum: "bitti", yag_kg: 90, teslim: 5, bitis: 30, sira_no: 5 },
+      { id: 4, durum: "bitti", yag_kg: 80, teslim: null, bitis: 40, sira_no: 6 },
+      { id: 5, durum: "sirada", sira_no: 7 },
+    ];
+    esit(T.hazirlar(sira).map((s) => s.id), [4, 1], "yağı hazır: yağ yazılmış, teslim edilmemiş, en yeni önce");
+    esit(T.yeniHazirlar(null, T.hazirlar(sira)), [], "ilk açılışta geçmiş anons okunmaz");
+    esit(T.yeniHazirlar(new Set([1]), T.hazirlar(sira)).map((s) => s.id), [4], "yalnız yeni hazır olan okunur");
+    esit(T.anonsMetni(23, "Ayşe D."), "Sıra 23, Ayşe D., yağınız hazır.", "anons metni");
+    const tvK = readFileSync(join(js2, "tv.js"), "utf8");
+    check(!/kg|kasa|tel(efon)?\b/i.test(tvK.replace(/yag_kg/g, "").replace(/\/\/.*$/gm, "")), "TV kodunda kilo/kasa/telefon gösterimi yok");
+  }
+  // Sıkım ücreti
+  esit(O.sikimUcreti({ kg: 800, ucret_kg: 5 }), 4000, "ücret = kg × fiyat");
+  esit(O.sikimUcreti({ kg: 800, ucret_kg: null }), null, "fiyat yoksa ücret yok");
+  esit(O.tlYazi(4012.5), "4.012,5 TL", "TL biçimi");
+  check(O.sonucOzeti({ kg: 800, yag_kg: 185, ucret_kg: 5 }, "litre").includes("ücret 4.000 TL"), "bitenlerde ücret");
+  const uf = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: null, ucretKg: 5 }).map((x) => x.metin).join("\n");
+  check(uf.includes("Sıkım ücreti: 800 kg × 5 TL") && uf.includes("Ödenecek: 4.000 TL"), "fişte ücret: " + uf);
+  check(!F.sonucFisSatirlari({ ...b, ucretKg: null }).some((x) => x.metin.startsWith("Ödenecek")), "ücret yoksa fişte yok");
+  const ofS = readFileSync(join(js2, "ofis.js"), "utf8");
+  check(ofS.includes("govde.ucret_kg = ucret") && ofS.includes("ucretKg: s.ucret_kg"), "ofis ücreti ayarlar ve fişe verir");
+  check(ofS.includes("govde.yag_birimi = birim") && ofS.includes("govde.hak_orani = oran"), "ayar formu birim ve hak oranı gönderir");
+  check(/beklenen: "teslim"/.test(ofS) && /beklenen: "teslim"/.test(readFileSync(join(js2, "havuzcu.js"), "utf8")), "teslim geri al iki panelde");
+}
+
+console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
+process.exit(bad ? 1 : 0);

@@ -1,0 +1,513 @@
+// Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
+// Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
+import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz } from "./anahtar.js";
+import { adMaskele } from "./maske.js";
+
+export function depo() {
+  try {
+    const d = window.localStorage;
+    d.setItem("zs_deneme", "1");
+    d.removeItem("zs_deneme");
+    return d;
+  } catch {
+    const bellek = new Map();
+    return {
+      get length() {
+        return bellek.size;
+      },
+      key(i) {
+        return [...bellek.keys()][i] || null;
+      },
+      getItem(k) {
+        return bellek.has(k) ? bellek.get(k) : null;
+      },
+      setItem(k, v) {
+        bellek.set(k, String(v));
+      },
+      removeItem(k) {
+        bellek.delete(k);
+      },
+    };
+  }
+}
+
+export async function api(yol, yontem = "GET", govde) {
+  const init = { method: yontem, credentials: "same-origin", headers: {} };
+  if (govde !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(govde);
+  }
+  const res = await fetch(yol, init);
+  let body = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  return { status: res.status, body };
+}
+
+/**
+ * Maske özelliğinden önce eklenmiş (maske_var === false) AKTİF müşterilerin liste maskesini tamamlar: ad bu
+ * cihazda çözülür, maskelenir, liste anahtarıyla şifrelenip sunucuya yazılır. Her satır oturumda bir kez denenir;
+ * ağ hatasında sonraki çizimde yeniden denenir. Dönen: yazılan satır sayısı.
+ * api ve adOf dışarıdan verilir (testlerde sahte).
+ */
+export async function maskeleriTamamla(satirlar, adOf, listeHam, denenen, apiCagri = api) {
+  if (!listeHam || !Array.isArray(satirlar) || !denenen) {
+    return 0;
+  }
+  let yazilan = 0;
+  for (const s of satirlar) {
+    if (s.maske_var !== false || !s.ad_sifreli || typeof s.id !== "number" || denenen.has(s.id)) {
+      continue;
+    }
+    if (s.durum !== "sirada" && s.durum !== "isleniyor") {
+      continue;
+    }
+    denenen.add(s.id);
+    const maske = adMaskele(await adOf(s));
+    if (!maske) {
+      continue;
+    }
+    const sifreli = await maskeSifrele(listeHam, maske);
+    try {
+      const r = await apiCagri("/api/yaghane/sira/" + s.id + "/maske", "PUT", { ad_maske: sifreli });
+      if (r && r.status === 200) {
+        yazilan++;
+      } else if (!r || r.status >= 500) {
+        denenen.delete(s.id);
+      }
+    } catch {
+      denenen.delete(s.id);
+    }
+  }
+  return yazilan;
+}
+
+export function el(etiket, sinif, metin) {
+  const e = document.createElement(etiket);
+  if (sinif) {
+    e.className = sinif;
+  }
+  if (metin !== undefined && metin !== null) {
+    e.textContent = String(metin);
+  }
+  return e;
+}
+
+export function dugme(metin, sinif, tik) {
+  const b = el("button", sinif, metin);
+  b.type = "button";
+  b.addEventListener("click", tik);
+  return b;
+}
+
+export function kg(n) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg";
+}
+
+/**
+ * Çıkan yağ LİTRE yazılır (yağhane yağı litreyle teslim eder). Alan adı tarihî olarak "yag_kg" kaldı;
+ * içindeki sayı litredir. Zeytin kilo, yağ litre.
+ */
+export function litre(n) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " lt";
+}
+
+// ---------------------------------------------------------------- sıkım sonucu (birim, hak yağı, kalan, asit)
+
+/** Fabrikanın yağ birimiyle: litre "185 lt" (bir ondalık), kg "1.033,5 kg" (iki ondalık; fişteki gibi). */
+export function yagMiktar(n, birim) {
+  if (birim === "kg") {
+    return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " kg";
+  }
+  return litre(n);
+}
+
+/** Çiftçiye kalan yağ: çıkan − hak yağı (iki ondalık). Yağ yoksa null. */
+export function kalanYag(s) {
+  if (!s || s.yag_kg === null || s.yag_kg === undefined) {
+    return null;
+  }
+  return Math.round((Number(s.yag_kg) - Number(s.hak_yag || 0)) * 100) / 100;
+}
+
+/** Asit "0,2" (en çok iki ondalık). */
+export function asitYazi(a) {
+  return Number(a).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+}
+
+/** Para: "4.000 TL" / "4.012,50 TL". */
+export function tlYazi(n) {
+  return Number(n || 0).toLocaleString("tr-TR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " TL";
+}
+
+/** Sıkım ücreti = kantar kilosu × bitince dondurulan TL/kg fiyatı; fiyat yoksa null. */
+export function sikimUcreti(s) {
+  if (!s || s.ucret_kg === null || s.ucret_kg === undefined) {
+    return null;
+  }
+  return Math.round(Number(s.kg) * Number(s.ucret_kg) * 100) / 100;
+}
+
+/** Bitenler tablosundaki Sonuç: "1.033,5 kg · 5 kg/kg · hak 103,35 · kalan 930,15 · asit 0,2". */
+export function sonucOzeti(s, birim) {
+  if (!s || s.yag_kg === null || s.yag_kg === undefined) {
+    return "";
+  }
+  const parca = [yagMiktar(s.yag_kg, birim) + " · " + randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")];
+  if (s.hak_yag) {
+    // İki ondalık: toplam çıkan yağa birebir eşit görünsün (9,25 + 175,75 = 185).
+    const pay = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + (birim === "kg" ? " kg" : " lt");
+    parca.push("hak " + pay(s.hak_yag) + " · kalan " + pay(kalanYag(s)));
+  }
+  if (s.asit !== null && s.asit !== undefined) {
+    parca.push("asit " + asitYazi(s.asit));
+  }
+  const ucret = sikimUcreti(s);
+  if (ucret !== null && ucret > 0) {
+    parca.push("ücret " + tlYazi(ucret));
+  }
+  return parca.join(" · ");
+}
+
+/** Teslim geri alınabilir mi (30 dk içinde). */
+export function teslimGeriAlinabilir(s, simdi) {
+  return Boolean(s && s.teslim && Number(simdi) - Number(s.teslim) < GERI_AL_MS);
+}
+
+/** Yağ formundaki asit kutusu: boş = null (yazılmadı), sayı 0–10; geçersizse undefined. */
+export function asitGirdisi(metin) {
+  const t = String(metin || "").trim().replace(",", ".");
+  if (!t) {
+    return null;
+  }
+  const a = Number(t);
+  if (!Number.isFinite(a) || a < 0 || a > 10) {
+    return undefined;
+  }
+  return a;
+}
+
+export function saat(ms) {
+  if (!ms) {
+    return "";
+  }
+  return new Date(Number(ms)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+}
+
+// ---------------------------------------------------------------- yanlış dokunuş ve yazım hatasına karşı
+
+const DAKIKA_MS = 60 * 1000;
+
+/** Yanlış "Başlat/Bitti/İptal" bu süre içinde geri alınabilir (sunucudaki GERI_AL_MS ile aynı). */
+export const GERI_AL_MS = 30 * DAKIKA_MS;
+
+/** İşleniyor satırı en az bu kadar sürmeden "takıldı" sayılmaz (malaksör + dekantör bir saati bulur). */
+export const TAKILI_EN_AZ_DK = 90;
+
+/**
+ * "İşleniyor" unutuldu mu: geçen dakika, beklenen süreyi (kg / kapasite) 30 dk aşmış ve en az 90 dk ise
+ * geçen dakikayı döndürür; değilse 0. Unutulan "Bitti" tahminleri kaydırır, çiftçiye yanlış saat gider.
+ */
+export function takiliDakika(s, kapasite, simdi) {
+  if (!s || s.durum !== "isleniyor" || !s.baslama) {
+    return 0;
+  }
+  const gecen = Math.floor((Number(simdi) - Number(s.baslama)) / DAKIKA_MS);
+  const kap = Number(kapasite) > 0 ? Number(kapasite) : 1200;
+  const beklenen = (Number(s.kg) / kap) * 60;
+  const esik = Math.max(TAKILI_EN_AZ_DK, beklenen + 30);
+  if (gecen < esik) {
+    return 0;
+  }
+  return gecen;
+}
+
+/** Satırın son işlemi (başlat, bitti, iptal) hâlâ geri alınabilir mi. */
+export function geriAlinabilir(s, simdi) {
+  if (!s || s.gecici) {
+    return false;
+  }
+  let an = 0;
+  if (s.durum === "isleniyor") {
+    an = Number(s.baslama || 0);
+  } else if (s.durum === "bitti" || s.durum === "iptal") {
+    an = Number(s.bitis || 0);
+  } else {
+    return false;
+  }
+  return an > 0 && Number(simdi) - an < GERI_AL_MS;
+}
+
+/** "Geri al" düğmesinin söyleyeceği şey. */
+export function geriAlMetni(s) {
+  if (s.durum === "isleniyor") {
+    return "Başlatmayı geri al";
+  }
+  if (s.durum === "bitti") {
+    return "Bitti'yi geri al";
+  }
+  return "İptali geri al";
+}
+
+// ---------------------------------------------------------------- kap: kasa / çuval / dökme
+
+export const KAP_ADI = { kasa: "kasa", cuval: "çuval", dokme: "dökme" };
+
+/** Tartım yazısı: "80 kasa · 800 kg", "12 çuval · 600 kg", "dökme · 2.400 kg"; adet yoksa yalnız kilo. */
+export function tartimYazi(kap, adet, kgDeger) {
+  if (kap === "dokme") {
+    return "dökme · " + kg(kgDeger);
+  }
+  const n = Number(adet);
+  if (!(n > 0)) {
+    return kg(kgDeger);
+  }
+  return n + " " + (KAP_ADI[kap] || "kasa") + " · " + kg(kgDeger);
+}
+
+/**
+ * Yeni müşteri formundaki "Nasıl geldi?" seçimi (name="y-kap"): seçilen kap, adet etiketini ve dökmede adet
+ * kutusunun gizlenmesini yönetir. Dönen: { kap(), sifirla() }.
+ */
+export function kapSecimiBagla(form) {
+  const radyolar = Array.from(form.querySelectorAll('input[name="y-kap"]'));
+  const etiket = form.querySelector("#y-kasa-etiket");
+  const kutu = form.querySelector("#y-kasa-kutu");
+  const kap = () => {
+    const secili = radyolar.find((r) => r.checked);
+    return secili ? secili.value : "kasa";
+  };
+  const guncelle = () => {
+    const k = kap();
+    etiket.textContent = k === "cuval" ? "Çuval sayısı" : "Kasa sayısı";
+    kutu.classList.toggle("gizli", k === "dokme");
+  };
+  for (const r of radyolar) {
+    r.addEventListener("change", guncelle);
+  }
+  guncelle();
+  return {
+    kap,
+    sifirla() {
+      for (const r of radyolar) {
+        r.checked = r.value === "kasa";
+      }
+      guncelle();
+    },
+  };
+}
+
+/** Kasa/çuval başına kilo olağan dışıysa uyarı metni (engellemez, "emin misin" diye sorar); olağansa "". Dökmede yok. */
+export function kasaUyarisi(kasa, kgDeger, kap = "kasa") {
+  const k = Number(kasa);
+  const z = Number(kgDeger);
+  if (kap === "dokme" || !(k > 0) || !(z > 0)) {
+    return "";
+  }
+  const birim = kap === "cuval" ? "Çuval" : "Kasa";
+  const kasaBasi = z / k;
+  const yazi = kasaBasi.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  // Aralık geniş tutuldu: bazı yağhanelerde "kasa" çuval ya da sandıktır (kasa başı 45–70 kg görülüyor).
+  if (kasaBasi < 5 || kasaBasi > 80) {
+    return birim + " başına " + yazi + " kg düşüyor; kilo ya da " + birim.toLocaleLowerCase("tr-TR") + " sayısı yanlış olabilir.";
+  }
+  return "";
+}
+
+/** Randıman olağan dışıysa (1 litreye 3 kg'dan az ya da 12 kg'dan çok zeytin) uyarı metni; olağansa "". */
+export function yagUyarisi(zeytinKg, yagLt) {
+  const z = Number(zeytinKg);
+  const y = Number(yagLt);
+  if (!(z > 0) || !(y > 0)) {
+    return "";
+  }
+  const oran = z / y;
+  const yazi = oran.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  if (oran < 3 || oran > 12) {
+    return "1 litre yağa " + yazi + " kg zeytin düşüyor; litre yanlış yazılmış olabilir.";
+  }
+  return "";
+}
+
+/**
+ * İkinci basışta onay: uyarı ilk kez çıkınca false döner (form uyarıyı gösterir); aynı değerlerle tekrar
+ * basılırsa true. Değer değişirse yeniden sorar. hafiza düz bir nesnedir (tablo yeniden çizilse de kalır).
+ */
+export function onaylandiMi(hafiza, anahtar, imza) {
+  if (hafiza[anahtar] === imza) {
+    delete hafiza[anahtar];
+    return true;
+  }
+  hafiza[anahtar] = imza;
+  return false;
+}
+
+/**
+ * Arama: rakamsa kodun başı ya da sıra no, yazıysa isim (Türkçe küçük harfle) eşleşir. Boşsa hepsi.
+ * İsimler yalnız bu bilgisayarda çözülür; arama sunucuya gitmez.
+ */
+export function aramaEslesir(s, ad, aranan) {
+  const q = String(aranan || "").trim().toLocaleLowerCase("tr-TR");
+  if (!q) {
+    return true;
+  }
+  if (/^[0-9]+$/.test(q)) {
+    return String(s.kod || "").startsWith(q) || String(s.sira_no || "") === q;
+  }
+  return String(ad || "").toLocaleLowerCase("tr-TR").includes(q);
+}
+
+/** Duraklama bandının metni ("11:10" gibi saatle; Türkçe ek sorunu olmasın diye "başlangıç" denir). */
+export function duraklamaMetni(saatYazi) {
+  return "⏸ Sıra duraklatıldı · başlangıç " + saatYazi + ". Çiftçiler “kısa ara” görüyor; tahmini saatler gizli.";
+}
+
+/**
+ * Duraklat / devam et bandı ve düğmesi (ofis ve havuzcu aynı). bant: uyarı kutusu, dugmeYeri: düğmenin konacağı
+ * kap, duraklama: ms ya da null, yenile: işlemden sonra listeyi yeniden yükleyen fonksiyon, mesaj: mesaj gösterici.
+ * Duraklatmak iki dokunuş ister; devam etmek tek dokunuş.
+ */
+export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
+  dugmeYeri.textContent = "";
+  const gonder = async (deger) => {
+    const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
+    if (!r || r.status !== 200) {
+      mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
+      return;
+    }
+    await yenile();
+  };
+  if (duraklama) {
+    bant.textContent = "";
+    const saatYazi = new Date(Number(duraklama)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+    bant.append(el("span", null, duraklamaMetni(saatYazi)));
+    bant.append(dugme("Devam et", "ana kucuk", () => gonder(false)));
+    bant.classList.remove("gizli");
+    return;
+  }
+  bant.classList.add("gizli");
+  const b = dugme("Duraklat (arıza/mola)", "", () => {
+    if (b.dataset.emin === "1") {
+      gonder(true);
+      return;
+    }
+    b.dataset.emin = "1";
+    b.textContent = "Evet, duraklat";
+  });
+  b.title = "Makine durduysa: çiftçilere kısa ara denir, tahmini saatler gizlenir.";
+  dugmeYeri.append(b);
+}
+
+/** Randıman: 1 litre yağ için kaç kg zeytin gitti (örn. "5,3"). */
+export function randiman(zeytinKg, yagLt) {
+  if (!yagLt) {
+    return "";
+  }
+  return (Number(zeytinKg) / Number(yagLt)).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+}
+
+// ---------------------------------------------------------------- fabrika anahtarı (bu cihazda)
+
+const ANAHTAR_ON_EK = "zs_anahtar_";
+const BEKLEYEN = "zs_bekleyen_anahtar";
+
+/** QR ile gelen "#anahtar=…" parçası: adres çubuğundan hemen silinir, doğrulanana kadar oturumda bekler. */
+export function qrAnahtariniAl() {
+  const m = /[#&]anahtar=([0-9A-Za-z-]+)/.exec(window.location.hash || "");
+  if (!m) {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(BEKLEYEN, m[1]);
+  } catch {
+    // oturum deposu yoksa parola elle girilir
+  }
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+}
+
+/** Cihazdaki anahtarı (ya da QR'dan bekleyeni) sunucudaki izle doğrular. Dönen: {anahtar, durum}. */
+export async function cihazAnahtari(d, kisaAd, sunucuIzi) {
+  let bekleyen = null;
+  try {
+    bekleyen = window.sessionStorage.getItem(BEKLEYEN);
+    window.sessionStorage.removeItem(BEKLEYEN);
+  } catch {
+    bekleyen = null;
+  }
+  if (bekleyen && sunucuIzi) {
+    const sir = parolaOku(bekleyen);
+    if (sir && (await iz(sir, kisaAd)) === sunucuIzi) {
+      d.setItem(ANAHTAR_ON_EK + kisaAd, parolaYaz(sir));
+    }
+  }
+  const kayitli = d.getItem(ANAHTAR_ON_EK + kisaAd);
+  if (!kayitli) {
+    return { anahtar: null, durum: sunucuIzi ? "yok" : "kurulmadi" };
+  }
+  const sir = parolaOku(kayitli);
+  if (!sir || !sunucuIzi || (await iz(sir, kisaAd)) !== sunucuIzi) {
+    return { anahtar: null, durum: sunucuIzi ? "eski" : "kurulmadi" };
+  }
+  return {
+    anahtar: await adAnahtari(sir, kisaAd),
+    liste: await listeAnahtariHam(sir, kisaAd),
+    durum: "tamam",
+    parola: kayitli,
+  };
+}
+
+/**
+ * Çiftçi linkine liste anahtarını # parçası olarak ekler ("…/<token>#l=<anahtar>"). # sonrası sunucuya gitmez;
+ * uygulama QR'dan bu anahtarı alıp sıra listesindeki maskeli adları telefonda çözer. Anahtar yoksa link aynen döner.
+ */
+export function listeliLink(link, listeHam) {
+  if (!link) {
+    return link;
+  }
+  const yalin = String(link).split("#")[0];
+  if (!listeHam) {
+    return yalin;
+  }
+  return yalin + "#l=" + b64u(listeHam);
+}
+
+/** Elle yazılan parolayı doğrulayıp kaydeder. */
+export async function parolaKaydet(d, kisaAd, sunucuIzi, yazilan) {
+  const sir = parolaOku(yazilan);
+  if (!sir) {
+    return "Parola hatalı yazılmış; harfleri kontrol et.";
+  }
+  if ((await iz(sir, kisaAd)) !== sunucuIzi) {
+    return "Bu parola bu fabrikanın anahtarı değil.";
+  }
+  d.setItem(ANAHTAR_ON_EK + kisaAd, parolaYaz(sir));
+  return null;
+}
+
+export function anahtariKaydet(d, kisaAd, parola) {
+  d.setItem(ANAHTAR_ON_EK + kisaAd, parola);
+}
+
+export function anahtariSil(d, kisaAd) {
+  d.removeItem(ANAHTAR_ON_EK + kisaAd);
+}
+
+/** Çıkış: bu cihazdaki oturum biter; anahtar ve telefonlar da silinir (ortak bilgisayarda iz kalmasın). */
+export async function cikisYap(d, kisaAd) {
+  await api("/api/yaghane/cikis", "POST", {}).catch(() => null);
+  anahtariSil(d, kisaAd);
+  const sil = [];
+  for (let i = 0; i < d.length; i++) {
+    const k = d.key(i);
+    if (k && k.startsWith("zs_")) {
+      sil.push(k);
+    }
+  }
+  for (const k of sil) {
+    d.removeItem(k);
+  }
+  window.location.href = "/yaghane/";
+}

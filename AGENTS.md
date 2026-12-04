@@ -97,6 +97,20 @@ Her akıllı özellik şu döngüye uyar: **topla → iyileştir → ölç → g
 6. Gölge deneme: indirilen paket önce gölgede (karar vermeden) çalıştırılır, karneyle karşılaştırılır.
 7. İmza anahtarı: docs/ortak-dongu-anahtar.md'ye göre üretilir, açık anahtar yuva 1'e yazılır, paket indirme eklenir.
 
+# Şifreli röle istisnası
+
+- Şifreli röle istisnası: Web Tezgâh ve Yağhane sırası Cloudflare'i kullanabilir, şartı sunucunun kişisel veriyi
+  okuyamamasıdır. Okunabilir kişisel veri yurt dışına yazılmaz. Bu istisna yalnız bu iki hizmet içindir.
+- Yağhane sırası (`cloud/zeytin-sira`, `web/sira`, adres `sira.zeytindefteri.tr`): görünen ad tarayıcıda fabrika
+  anahtarıyla şifrelenir, sunucuda yalnız anahtarın parmak izi durur; telefon numarası sunucuya gitmez (yalnız
+  havuzcunun tarayıcısında, o gün); elle giriş için son 2 hanenin yalnız tuzlu özeti. Sunucuda düz yalnız: kod,
+  token, sıra no, konum, kasa, kg, durum, saatler, yağ kg. Şifreli ad ve özet 24 saat, satırlar 90 gün sonra
+  silinir.
+- Çiftçinin gördüğü sıra listesi (İP9-C): başka müşteriler maskeli adla ("Al* Özd**") görünür. Maske tarayıcıda
+  üretilir ve fabrika sırrından türetilen liste anahtarıyla ŞİFRELİ gider (`ad_maske`); sunucu okuyamaz. Liste
+  anahtarı yalnız fiş/QR/WhatsApp linkinin `#l=` parçasında çiftçiye gider (sunucuya gitmez); uygulama telefonda
+  çözer. Liste cevabında kod, token, kasa, kg ve şifreli tam ad yoktur. Şifreli maske 24 saatte silinir. Web Tezgâh'ın `web.zeytindefteri.tr` Pages projesine route eklenmez.
+
 # Yayın günü (Play'e yeni sürüm çıkarken unutulmayacaklar)
 
 - Yasal metin sürümü değiştiyse site aynı gün güncellenir; uygulama çıkmadan önce `work/site`'a birleştirilmez.
@@ -112,3 +126,5 @@ Her akıllı özellik şu döngüye uyar: **topla → iyileştir → ölç → g
   `work/site`'a birleştirilir.
 - Sonraki sürümde İP8-B (Türkiye sunucusu) açılırsa yasal metin yeni sürüm alır, site dalı yeniden üretilir.
 - Sitede "Sürüm" yazısı uygulamadaki LegalDocuments.VERSION ile aynı olmalı.
+- Yalnız web hizmetini kapsayan bir bölüm, uygulamadan önce sitede yayınlanabilir. (Örnek: yasal metin 2.6'nın
+  "Yağhane sırası" bölümü pilottan önce sitede; uygulamadaki metin 2.6'ya İP9-B ile geçer.)
