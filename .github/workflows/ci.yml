@@ -1,0 +1,170 @@
+# Zeytin Defteri CI (İş Emri #05)
+# - host-tests: Android'siz host testleri (Java 17 + Node 20 + Python 3). Gizli anahtar, PostgreSQL ve tarayıcı istemez.
+# - android-debug-apk: assembleDebug ve debug APK'yı 14 gün saklanan artifact olarak yükler.
+#   work/** push'larında çalışmaz (dakika kotası); main, release/**, PR ve elle tetiklemede çalışır.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'release/**'
+      - 'work/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ORG_JSON_VERSION: '20240303'
+
+jobs:
+  host-tests:
+    name: host-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: org.json JAR'ını /usr/share/java/json.jar yoluna koy
+        run: |
+          set -eu
+          base="https://repo1.maven.org/maven2/org/json/json/${ORG_JSON_VERSION}/json-${ORG_JSON_VERSION}.jar"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/json.jar" "$base"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/json.jar.sha1" "$base.sha1"
+          echo "$(cut -c1-40 "$RUNNER_TEMP/json.jar.sha1")  $RUNNER_TEMP/json.jar" | sha1sum -c -
+          sudo mkdir -p /usr/share/java
+          sudo cp "$RUNNER_TEMP/json.jar" /usr/share/java/json.jar
+          ls -l /usr/share/java/json.jar
+
+      - name: Test betiklerini doğrula
+        run: |
+          set -eu
+          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page; do
+            test -f "tests/$suite/run.sh" || { echo "Eksik: tests/$suite/run.sh"; exit 1; }
+          done
+
+      - name: tests/yaghane
+        run: sh tests/yaghane/run.sh
+
+      - name: tests/yaghane_ui
+        run: sh tests/yaghane_ui/run.sh
+
+      - name: tests/yaghane_web
+        run: sh tests/yaghane_web/run.sh
+
+      - name: tests/tezgah
+        run: sh tests/tezgah/run.sh
+
+      - name: tests/role
+        run: sh tests/role/run.sh
+
+      - name: tests/web_commands
+        run: sh tests/web_commands/run.sh
+
+      - name: tests/web_page
+        run: sh tests/web_page/run.sh
+
+  android-debug-apk:
+    name: android-debug-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    if: >-
+      github.event_name != 'push' ||
+      github.ref == 'refs/heads/main' ||
+      startsWith(github.ref, 'refs/heads/release/')
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK platform 36 var mı?
+        id: sdk
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME/platforms/android-36" ]; then
+            echo "missing=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Android SDK kur (platform 36 yoksa)
+        if: steps.sdk.outputs.missing == 'true'
+        uses: android-actions/setup-android@v3
+
+      - name: Platform 36 ve lisanslar (platform 36 yoksa)
+        if: steps.sdk.outputs.missing == 'true'
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36"
+
+      - name: CI için sahte google-services.json (yalnız dosya yoksa; depoya eklenmez)
+        run: |
+          set -eu
+          if [ -f app/google-services.json ]; then
+            echo "app/google-services.json zaten var; dokunulmadı."
+            exit 0
+          fi
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "zeytin-defteri-ci",
+              "storage_bucket": "zeytin-defteri-ci.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.zeytindefteri.app"
+                  }
+                },
+                "oauth_client": [],
+                "api_key": [
+                  {
+                    "current_key": "CI-SAHTE-ANAHTAR-GERCEK-DEGIL"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+          echo "Sahte app/google-services.json üretildi (yalnız bu CI koşusu için)."
+
+      - name: Debug APK derle
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Debug APK'yı yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeytin-defteri-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
