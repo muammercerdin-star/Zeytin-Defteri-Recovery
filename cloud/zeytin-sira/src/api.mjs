@@ -430,6 +430,98 @@ async function olayDurumu(db, o) {
   return { okunmamis: Number(r && r.n) || 0, son_id: Number(r && r.son) || 0 };
 }
 
+// ===================================================================== DENETİM OLAYLARI (sunucu yazar, patron okur)
+
+const OLAY_LIMIT_VARSAYILAN = 50;
+const OLAY_LIMIT_EN_COK = 200;
+
+/**
+ * Asıl yazımı ve olay yazımını aynı D1 batch'inde çalıştırır (biri yazılıp öteki yazılmamış olamaz).
+ * goc-olay.sql yoksa olay sorguları batch'e hiç eklenmez; asıl işlem bugünkü gibi çalışır. Asıl yazımın
+ * (ilk sorgunun) sonucu döner.
+ */
+async function olayliYaz(db, asil, olaylar) {
+  const sorgular = [...asil];
+  if (await gocOlayVar(db)) {
+    sorgular.push(...olaylar);
+  }
+  const sonuclar = await db.batch(sorgular);
+  return sonuclar[0];
+}
+
+async function gocOlayGerekli(db) {
+  if (!(await gocOlayVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_OLAY);
+  }
+}
+
+/** Olay uçlarının ortak kapısı: oturum, goc-patron, patron, goc-olay. */
+async function olayOturumu(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  await gocPatronGerekli(env.DB);
+  patronGerekli(o);
+  await gocOlayGerekli(env.DB);
+  return o;
+}
+
+/** Sorgu parametresi: yoksa varsayılan; tam sayı ve aralıkta değilse 400. */
+function sorguSayisi(url, ad, varsayilan, alt, ust) {
+  const ham = url.searchParams.get(ad);
+  if (ham === null || ham === "") {
+    return varsayilan;
+  }
+  const n = /^[0-9]{1,15}$/.test(ham) ? tamSayi(ham, alt, ust) : null;
+  if (n === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", ad + " " + alt + " ile " + ust + " arasında bir tam sayı olmalı.");
+  }
+  return n;
+}
+
+/**
+ * GET /api/yaghane/olaylar?sonra=<id>&limit=<1..200>: yalnız patron. Kimliği "sonra"dan büyük olaylar, eskiden yeniye.
+ * Her olayda yalnız kod, sayılar, sıra no ve işlemi yapan kullanıcı adı vardır; isim, telefon, tutar yoktur.
+ */
+async function olaylar(request, env, simdi) {
+  const o = await olayOturumu(request, env, simdi);
+  const url = new URL(request.url);
+  const sonra = sorguSayisi(url, "sonra", 0, 0, Number.MAX_SAFE_INTEGER);
+  const limit = sorguSayisi(url, "limit", OLAY_LIMIT_VARSAYILAN, 1, OLAY_LIMIT_EN_COK);
+  const sql =
+    "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, ol.eski, ol.yeni, k.kullanici_adi " +
+    "FROM olay ol " +
+    "LEFT JOIN sira s ON s.id = ol.sira_id AND s.yaghane_id = ol.yaghane_id " +
+    "LEFT JOIN kullanici k ON k.id = ol.kullanici_id AND k.yaghane_id = ol.yaghane_id " +
+    "WHERE ol.yaghane_id = ? AND ol.id > ? ORDER BY ol.id LIMIT ?";
+  const r = await env.DB.prepare(sql).bind(o.yaghane_id, sonra, limit).all();
+  const liste = (r.results || []).map((x) => ({
+    id: x.id,
+    zaman: x.zaman,
+    kod: x.kod,
+    sira_id: bosIse(x.sira_id) ? null : x.sira_id,
+    sira_no: bosIse(x.sira_no) ? null : x.sira_no,
+    eski: bosIse(x.eski) ? null : x.eski,
+    yeni: bosIse(x.yeni) ? null : x.yeni,
+    kullanici_adi: x.kullanici_adi || null,
+  }));
+  const durum = await olayDurumu(env.DB, o);
+  return json({ olaylar: liste, okunmamis: durum.okunmamis });
+}
+
+/** POST /api/yaghane/olaylar/okundu {son_id}: yalnız patron. Okunan sınır yalnız ileri gider. */
+async function olaylarOkundu(request, env, simdi) {
+  const o = await olayOturumu(request, env, simdi);
+  const veri = await govdeOku(request);
+  const sonId = tamSayi(veri.son_id, 0, Number.MAX_SAFE_INTEGER);
+  if (sonId === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "son_id 0 ya da daha büyük bir tam sayı olmalı.");
+  }
+  await env.DB.prepare("UPDATE kullanici SET olay_son_okunan = MAX(olay_son_okunan, ?) WHERE id = ? AND yaghane_id = ?")
+    .bind(sonId, o.kullanici_id, o.yaghane_id)
+    .run();
+  const durum = await olayDurumu(env.DB, o);
+  return json({ okunmamis: durum.okunmamis });
+}
+
 /**
  * GET /api/yaghane/kokpit?gun=YYYY-MM-DD (gun yoksa bugün). Yalnız patron. Panelle aynı hesap (gunHesabi).
  * Bugün için aktif (önceki günden kalan) satırlar da gelir; başka bir gün için yalnız o günün satırları.
@@ -949,9 +1041,15 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       if (veri.beklenen === "sirada" || veri.beklenen === "isleniyor") {
         kosul = "durum = '" + veri.beklenen + "'";
       }
-      const r = await env.DB.prepare(
+      const guncelle = env.DB.prepare(
         "UPDATE sira SET durum = 'iptal', bitis = ? WHERE id = ? AND yaghane_id = ? AND " + kosul
-      ).bind(simdi, id, o.yaghane_id).run();
+      ).bind(simdi, id, o.yaghane_id);
+      // Denetim olayı (goc-olay.sql): aynı batch'te, yalnız iptal gerçekten uygulandıysa (satır şimdi bu anla iptal).
+      const olay = env.DB.prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski) " +
+          "SELECT yaghane_id, ?, 'IPTAL', id, ?, kg FROM sira WHERE id = ? AND yaghane_id = ? AND durum = 'iptal' AND bitis = ?"
+      ).bind(simdi, o.kullanici_id, id, o.yaghane_id, simdi);
+      const r = await olayliYaz(env.DB, [guncelle], [olay]);
       if (r.meta.changes !== 1) {
         await cakisma(env.DB, o, id);
       }
@@ -961,7 +1059,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       return geriAl(env, o, veri, id, simdi);
     }
     if (islem === "duzelt") {
-      return kayitDuzelt(env, o, veri, id);
+      return kayitDuzelt(env, o, veri, id, simdi);
     }
     if (islem === "teslim") {
       return teslimEt(env, o, id, simdi);
@@ -986,7 +1084,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
  * Kayıt düzeltme: kasa, kilo ve (istenirse) isim. İsim yalnız şifreli gelir; ad_degisti=true ise ad_sifreli ve
  * ad_maske birlikte yazılır (null = isim silindi). Biten satırda kilo yağdan az olamaz. İptal satırı düzeltilmez.
  */
-async function kayitDuzelt(env, o, veri, id) {
+async function kayitDuzelt(env, o, veri, id, simdi) {
   const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
   const kg = sayi(veri.kg, 1, 100000);
   if (kasaGelen === null || kg === null) {
@@ -1005,9 +1103,19 @@ async function kayitDuzelt(env, o, veri, id) {
   if (s.yag_kg !== null && s.yag_kg !== undefined && Number(s.yag_kg) > kg) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Zeytin kilosu yazılan yağdan az olamaz.");
   }
-  const sorgular = [
-    env.DB.prepare("UPDATE sira SET kasa = ?, kg = ? WHERE id = ? AND yaghane_id = ? AND durum != 'iptal'").bind(kasa, kg, id, o.yaghane_id),
-  ];
+  // Denetim olayı (goc-olay.sql): güncellemeden ÖNCE, aynı batch'te, eski kilo satırdan okunur; kilo değişmiyorsa
+  // ya da satır iptalse olay yazılmaz.
+  const kiloOlayi = env.DB.prepare(
+    "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, yeni) " +
+      "SELECT yaghane_id, ?, 'KILO_DEGISTI', id, ?, kg, ? FROM sira WHERE id = ? AND yaghane_id = ? AND durum != 'iptal' AND kg != ?"
+  ).bind(simdi, o.kullanici_id, kg, id, o.yaghane_id, kg);
+  const sorgular = [];
+  if (await gocOlayVar(env.DB)) {
+    sorgular.push(kiloOlayi);
+  }
+  sorgular.push(
+    env.DB.prepare("UPDATE sira SET kasa = ?, kg = ? WHERE id = ? AND yaghane_id = ? AND durum != 'iptal'").bind(kasa, kg, id, o.yaghane_id)
+  );
   let maskeVar = false;
   let adMaske = null;
   if (veri.ad_degisti === true) {
@@ -2055,6 +2163,12 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/kokpit" && yontem === "GET") {
       return await kokpit(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/olaylar" && yontem === "GET") {
+      return await olaylar(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/olaylar/okundu" && yontem === "POST") {
+      return await olaylarOkundu(request, env, simdi);
     }
     if (yol === "/api/yaghane/sira" && yontem === "POST") {
       return await yeniMusteri(request, env, simdi);

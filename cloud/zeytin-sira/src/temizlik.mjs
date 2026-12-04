@@ -8,6 +8,7 @@ export const SATIR_OMRU_MS = 90 * GUN_MS;
 export const ISLEM_KAYDI_OMRU_MS = 3 * GUN_MS;
 export const YEDEK_OMRU_MS = 2 * GUN_MS;
 export const SAYAC_OMRU_GUN = 30;
+export const OLAY_OMRU_MS = 90 * GUN_MS;
 
 export async function temizle(db, simdi) {
   const sinirAd = simdi - AD_OMRU_MS;
@@ -45,6 +46,13 @@ export async function temizle(db, simdi) {
   await db
     .prepare("DELETE FROM fcm_abone WHERE olusturma <= ?")
     .bind(simdi - BILDIRIM_OMRU_MS)
+    .run()
+    .catch(() => {});
+  // Denetim olayları (goc-olay.sql) personel işlem izi sayılabilir; süresiz tutulmaz, 90 gün sonra silinir.
+  // Tablo yoksa (göç uygulanmadıysa) sessizce geçer.
+  await db
+    .prepare("DELETE FROM olay WHERE zaman <= ?")
+    .bind(simdi - OLAY_OMRU_MS)
     .run()
     .catch(() => {});
 }
