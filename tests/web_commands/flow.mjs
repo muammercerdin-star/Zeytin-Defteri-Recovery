@@ -70,9 +70,13 @@ async function pump() {
   }
   return last;
 }
-async function pair(full) {
+async function pair(full, role) {
   await page.start();
-  let result = await call({ cmd: 'qr', text: qr, full });
+  const qrCommand = { cmd: 'qr', text: qr, full };
+  if (role !== undefined) {
+    qrCommand.role = role;
+  }
+  let result = await call(qrCommand);
   check(!result.error, 'QR accepted');
   socket.onopen();
   socket.frames.shift();
@@ -91,6 +95,9 @@ async function pair(full) {
 }
 try {
   await pair(true);
+  // İş Emri #05: rol verilmeyen telefon da yağhane desteğini bildirir, rol boş → yağhane kapalı.
+  check(page.capabilities?.yaghaneDestek === true && page.capabilities.rol === '', 'phone reports yaghane support, empty role by default');
+  check(!page.yaghaneAllowed(), 'no role: yaghane view stays locked');
   await page.command('uretici_ekle', { ad: '<img onerror>', telefon: '' });
   await pump();
   check(results.at(-1).durum === 'tamam', 'producer command completes');
@@ -157,6 +164,20 @@ try {
   check(page.approved && !page.canWrite(), 'resume cannot undo downgrade');
   await pair(false);
   check(!page.canWrite(), 'new readonly pairing default');
+  check(page.capabilities?.rol === '' && !page.yaghaneAllowed(), 'readonly pairing without role stays locked');
+  await pair(true, 'trader');
+  check(page.capabilities?.rol === 'trader' && !page.yaghaneAllowed(), 'trader role reaches page, yaghane locked');
+  await pair(true, 'mill');
+  check(page.capabilities?.yaghaneDestek === true && page.capabilities.rol === 'mill' && page.yaghaneAllowed(), 'mill role reaches page, yaghane allowed');
+  const ozetPromise = page.operation('yaghane_ozet', {});
+  await pump();
+  const ozet = await ozetPromise;
+  check(ozet && typeof ozet === 'object', 'mill session reads yaghane_ozet from real phone');
+  // Eski APK yağhane okumasını tanımaz: telefonun bilinmeyen görünüm hatası kodla birlikte sayfaya gelir.
+  const unknownPromise = page.operation('olmayan_gorunum', {}).then(() => null, error => error);
+  await pump();
+  const unknownError = await unknownPromise;
+  check(unknownError?.code === 'VERI_OKUNAMADI', 'unknown read error code reaches page');
   page.stop();
   child.stdin.write(JSON.stringify({ cmd: 'close' }) + '\n');
   console.log(`PASS ${checks} Java phone ↔ JS page encrypted command / resume checks`);

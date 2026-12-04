@@ -41,6 +41,10 @@ public final class CommandPhoneBridge {
                         liveDraft.add(0, 10, 258);
                         final String liveDay = commands.today();
                         commands.live(() -> new TezgahWebLive.State(livePrices.encode(), liveDay, liveDraft.encode(), "<b>Canlı</b>", 2.0));
+                        // Android servisi RoleActivity.role(context) geçirir; testte isteğe bağlı.
+                        if (request.has("role")) {
+                            commands.role(request.getString("role"));
+                        }
                         phone.commands(commands);
                         phone.opened();
                         break;

@@ -12,6 +12,7 @@ import {
 import {
   YaghanePanel, firstWeighingFields, feeFields, groupTickets, scaleText, REFRESH_MS
 } from '../../web/tezgah/js/yaghane-panel.js';
+import { TezgahPage, capabilitiesFrom } from '../../web/tezgah/app.js';
 
 let checks = 0;
 function check(value, message) {
@@ -553,6 +554,173 @@ function submitForm(form) {
   await pause();
   equal(reads.length, 0, 'bağlantı yokken istek yok');
   equal(groupTickets(pano.biletler).WEIGHING_1.map(t => t.id), ['4'], 'kantar grubu');
+}
+
+// ---- İş Emri #05: rol ve yetenek kilidi (gerçek app.js durum makinesi + gerçek panel)
+{
+  const LOCK_IDS = ['yaghane', 'mode-switch', 'mode-tezgah', 'mode-yaghane', 'ledger', 'operations', 'tezgah-heading'];
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  const savedStorage = globalThis.localStorage;
+  try {
+    // Telefonun "onaylandi" paketini gerçek TezgahPage'e verir; yayınlanan görünüm durumunu döner.
+    async function approvedState(extra) {
+      const views = [];
+      const page = new TezgahPage({ view: state => views.push(state) });
+      page.session = 'oturum-1';
+      await page.payload({ v: 1, type: 'onaylandi', session: 'oturum-1', permissions: ['tezgah.read', 'tezgah.write'], ...extra });
+      return { page, state: views.at(-1) };
+    }
+    function harness(failWith = null) {
+      const doc = makeDocument(LOCK_IDS);
+      const reads = [];
+      const app = {
+        commands: new Map(),
+        canWrite: () => true,
+        async operation(op) {
+          reads.push(op);
+          if (failWith) {
+            const error = new Error('Veri okunamadı. Telefonda bağlantıyı kontrol et.');
+            error.code = failWith;
+            throw error;
+          }
+          if (op === 'yaghane_pano') {
+            return structuredClone(pano);
+          }
+          return { tarih: '2026-12-04', paraKasasi: { nakitTl: '0', ibanTl: '0', posTl: '0', totalTl: '0' }, hakYagKasasi: { hakYagLitre: '0' } };
+        },
+        async command() {
+          return 'k1';
+        }
+      };
+      const panel = new YaghanePanel(doc, app, { now: () => 5000000, channel: null, nav: {} });
+      return { doc, reads, panel };
+    }
+    async function settle() {
+      for (let i = 0; i < 6; i++) {
+        await pause();
+      }
+    }
+    function locked(h, label) {
+      check(h.doc.map['mode-switch'].hidden, label + ': mod seçici gizli');
+      check(h.panel.mode === 'tezgah' && h.doc.map.yaghane.hidden, label + ': görünüm Tezgâh');
+      equal(h.reads.length, 0, label + ': yaghane_pano / yaghane_ozet çağrılmadı');
+    }
+
+    // capabilitiesFrom: eksik / yanlış tipte alan güvenli varsayılana düşer.
+    equal(capabilitiesFrom({}), { yaghaneDestek: false, rol: '' }, 'eski APK paketi: destek yok, rol boş');
+    equal(capabilitiesFrom({ yaghane_destek: 'true', kullanici_rol: 5 }), { yaghaneDestek: false, rol: '' }, 'yanlış tipte alanlar kabul edilmez');
+    equal(capabilitiesFrom({ yaghane_destek: true, kullanici_rol: 'mill' }), { yaghaneDestek: true, rol: 'mill' }, 'destek + mill okunur');
+
+    // a) Eski APK: alanlar yok.
+    {
+      const { page, state } = await approvedState({});
+      check(page.approved && state.approved && state.yaghane === false, 'a: eski APK bağlantısı açılır, yağhane izni yok');
+      const h = harness();
+      h.panel.state(state);
+      h.panel.setMode('yaghane');
+      h.panel.tvMessage({ v: 1, type: 'hello' });
+      h.panel.poll();
+      await settle();
+      locked(h, 'a (eski APK, TV açık)');
+    }
+
+    // b) Destek var, rol "trader".
+    {
+      const { state } = await approvedState({ yaghane_destek: true, kullanici_rol: 'trader' });
+      equal(state.yaghane, false, 'b: trader rolünde yağhane izni yok');
+      const h = harness();
+      h.panel.state(state);
+      h.panel.setMode('yaghane');
+      h.panel.tvMessage({ v: 1, type: 'hello' });
+      await settle();
+      locked(h, 'b (trader)');
+    }
+
+    // c) Destek var, rol "mill": seçici görünür, Yağhane Kantar kendiliğinden açılır, Tezgâh'a geçilebilir.
+    {
+      const { page, state } = await approvedState({ yaghane_destek: true, kullanici_rol: 'mill' });
+      check(state.yaghane === true && page.yaghaneAllowed(), 'c: mill rolünde yağhane izni var');
+      const h = harness();
+      h.panel.state(state);
+      await settle();
+      check(!h.doc.map['mode-switch'].hidden, 'c: mod seçici görünür');
+      check(h.panel.mode === 'yaghane' && !h.doc.map.yaghane.hidden, 'c: Yağhane Kantar kendiliğinden açıldı');
+      equal(h.reads, ['yaghane_pano', 'yaghane_ozet'], 'c: pano ve özet okundu');
+      h.panel.setMode('tezgah');
+      h.panel.state(state);
+      check(h.panel.mode === 'tezgah' && h.doc.map.yaghane.hidden, 'c: kullanıcı Tezgâh\'a geçebildi');
+      check(!h.doc.map['mode-switch'].hidden, 'c: Tezgâh\'tayken seçici görünür kalır');
+      h.panel.setMode('yaghane');
+      check(h.panel.mode === 'yaghane', 'c: tekrar Yağhane Kantar seçilebilir');
+      page.wipe(false);
+      h.panel.wipe();
+      check(page.capabilities === null && !page.yaghaneAllowed(), 'c: oturum kapanınca yetenek bilgisi silinir');
+    }
+
+    // d) Eski "yaghane" tercihi (localStorage ve bellekte) varken trader bağlanıyor.
+    {
+      const stored = new Map([['zd-tezgah-mode', 'yaghane'], ['mode', 'yaghane'], ['yaghane', '1']]);
+      globalThis.localStorage = {
+        getItem: key => (stored.has(key) ? stored.get(key) : null),
+        setItem: (key, value) => stored.set(key, String(value)),
+        removeItem: key => stored.delete(key)
+      };
+      const { state } = await approvedState({ yaghane_destek: true, kullanici_rol: 'trader' });
+      const h = harness();
+      h.panel.mode = 'yaghane';
+      h.panel.state(state);
+      h.panel.poll();
+      await settle();
+      locked(h, 'd (eski yaghane tercihi + trader)');
+      for (const file of ['web/tezgah/app.js', 'web/tezgah/js/yaghane-panel.js']) {
+        check(!readFileSync(file, 'utf8').includes('localStorage'), 'd: ' + file + ' kalıcı görünüm tercihi okumaz');
+      }
+    }
+
+    // e) Telefon yağhane okumasını tanımıyor (eski APK'nın "bilinmeyen okuma" yanıtı).
+    {
+      const { state } = await approvedState({ yaghane_destek: true, kullanici_rol: 'mill' });
+      const h = harness('VERI_OKUNAMADI');
+      const before = warnings.length;
+      h.panel.state(state);
+      await settle();
+      equal(h.reads, ['yaghane_pano'], 'e: tek okuma denendi');
+      check(h.panel.mode === 'tezgah' && h.doc.map.yaghane.hidden, 'e: Tezgâh görünümüne dönüldü');
+      check(h.doc.map['mode-switch'].hidden, 'e: mod seçici gizlendi');
+      check(!h.panel.message.textContent.includes('Veri okunamadı'), 'e: ekrana kırık hata basılmadı');
+      equal(warnings.length - before, 1, 'e: konsola tek kısa uyarı');
+      h.panel.state(state);
+      h.panel.setMode('yaghane');
+      h.panel.tvMessage({ v: 1, type: 'hello' });
+      await settle();
+      equal(h.reads.length, 1, 'e: aynı bağlantıda yeniden yağhane okuması yapılmaz');
+      h.panel.wipe();
+      h.panel.state(state);
+      await settle();
+      equal(h.reads.length, 2, 'e: yeni bağlantıda yeniden denenir');
+    }
+
+    // Başarılı ilk okumadan sonraki geçici hata paneli kapatmaz (yalnız mesaj).
+    {
+      const { state } = await approvedState({ yaghane_destek: true, kullanici_rol: 'mill' });
+      const h = harness();
+      h.panel.state(state);
+      await settle();
+      h.panel.app.operation = async () => {
+        const error = new Error('Veri okunamadı. Telefonda bağlantıyı kontrol et.');
+        error.code = 'VERI_OKUNAMADI';
+        throw error;
+      };
+      await h.panel.refresh();
+      check(h.panel.mode === 'yaghane' && !h.doc.map['mode-switch'].hidden, 'çalışan yağhanede geçici hata Tezgâh\'a atmaz');
+      check(h.panel.message.textContent.includes('Veri okunamadı'), 'geçici hata mesaj olarak gösterilir');
+    }
+  } finally {
+    console.warn = realWarn;
+    globalThis.localStorage = savedStorage;
+  }
 }
 
 // ---- TV ekranı

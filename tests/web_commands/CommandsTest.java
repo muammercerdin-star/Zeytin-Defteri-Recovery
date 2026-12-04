@@ -52,6 +52,19 @@ public final class CommandsTest {
         db = new SQLiteDatabase(args[0], args[1]);
         engine = new TezgahWebCommands(db, "A", "room", true, () -> true, host, System::currentTimeMillis, clock::get, () -> 0);
         engine.output(events::add);
+        // İş Emri #05 (f): yetenek/rol alanları; rol verilmezse boş, eski kurucular aynen çalışır.
+        JSONObject caps = engine.capabilities();
+        check(caps.getBoolean("yaghane_destek"), "capabilities: yaghane_destek true");
+        check("".equals(caps.getString("kullanici_rol")), "capabilities: role default empty");
+        check(caps.length() == 2, "capabilities: only two new fields");
+        engine.role("mill");
+        check("mill".equals(engine.capabilities().getString("kullanici_rol")), "capabilities: given role mill");
+        engine.role(" Trader ");
+        check("trader".equals(engine.role()), "capabilities: role normalized");
+        engine.role("<b>mill</b>");
+        check("".equals(engine.capabilities().getString("kullanici_rol")), "capabilities: invalid role empty");
+        engine.role(null);
+        check("".equals(engine.role()), "capabilities: null role empty");
         String today = engine.today();
         run("uretici_ekle", j("ad", "Ahmet", "telefon", "555"), "tamam");
         run("uretici_ekle", j("ad", "Ahmet", "telefon", "555"), "tamam");
