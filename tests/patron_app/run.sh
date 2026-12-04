@@ -31,3 +31,4 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.a
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KokpitModelTest "$DIR" "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronYanitTest
+python3 -B "$DIR/check_wiring.py"

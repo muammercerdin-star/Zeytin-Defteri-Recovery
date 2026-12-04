@@ -57,7 +57,7 @@ jobs:
       - name: Test betiklerini doğrula
         run: |
           set -eu
-          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page sira_web sira_worker; do
+          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page sira_web sira_worker patron_app; do
             test -f "tests/$suite/run.sh" || { echo "Eksik: tests/$suite/run.sh"; exit 1; }
           done
 
@@ -87,6 +87,10 @@ jobs:
 
       - name: tests/sira_worker
         run: sh tests/sira_worker/run.sh
+
+      # Faz 2 Patron Kokpiti: Node 22 web/sira/yaghane/js/anahtar.js'den ortak vektör üretir, Java aynısını bulur.
+      - name: tests/patron_app
+        run: bash tests/patron_app/run.sh
 
   android-debug-apk:
     name: android-debug-apk
