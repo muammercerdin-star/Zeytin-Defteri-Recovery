@@ -1,0 +1,53 @@
+// Göç durumu: canlı veritabanında bir sütun ya da tablo var mı. Göç yapılmamış veritabanında da sistem çalışsın diye
+// yeni özellikler buna bakar. Yalnız "var" önbelleğe alınır; yoksa her seferinde yeniden bakılır (göç gelince açılsın).
+
+const sutunlar = new Set();
+
+/** Sütun var mı (göç uygulanmış mı). Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır. */
+export async function sutunVar(db, tablo, sutun) {
+  const anahtar = tablo + "." + sutun;
+  if (sutunlar.has(anahtar)) {
+    return true;
+  }
+  try {
+    await db.prepare("SELECT " + sutun + " FROM " + tablo + " LIMIT 0").all();
+  } catch {
+    return false;
+  }
+  sutunlar.add(anahtar);
+  return true;
+}
+
+/** Yalnız testler için: göç öncesini taklit ederken hatırlanan sütunları siler. */
+export function sutunOnbellegiSifirla() {
+  sutunlar.clear();
+}
+
+/** goc-patron.sql'in eklediği sütunlar (patron_cihaz tablosu bu fazda kullanılmaz). */
+export const GOC_PATRON_SUTUNLARI = [
+  ["kullanici", "patron"],
+  ["kullanici", "olay_son_okunan"],
+  ["yaghane", "hat_esik_dk"],
+  ["yaghane", "kantar_acik"],
+  ["yaghane", "kasa_acik"],
+];
+
+/** goc-patron.sql tamamen uygulanmış mı. */
+export async function gocPatronVar(db) {
+  for (const [tablo, sutun] of GOC_PATRON_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** goc-olay.sql uygulanmış mı (olay tablosu var mı). */
+export async function gocOlayVar(db) {
+  return sutunVar(db, "olay", "id");
+}
+
+/** patron_cihaz tablosu var mı (goc-patron.sql). */
+export async function patronCihazVar(db) {
+  return sutunVar(db, "patron_cihaz", "fcm");
+}

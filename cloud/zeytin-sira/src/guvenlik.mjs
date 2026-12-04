@@ -1,5 +1,6 @@
 // Şifre özeti, oturum, deneme sınırı, token ve kod üretimi. Yalnız WebCrypto; loga hiçbir şey yazılmaz.
 import { DAKIKA, GUN_MS } from "./zaman.mjs";
+import { sutunVar } from "./sema.mjs";
 
 const encoder = new TextEncoder();
 
@@ -167,19 +168,30 @@ export async function oturumAc(db, kullaniciId, simdi) {
   return deger;
 }
 
-/** Çerezden oturum: kullanıcı, rol ve yağhane ayarları. Yoksa null. */
+/**
+ * Çerezden oturum: kullanıcı, rol, patron işareti ve yağhane ayarları. Yoksa null.
+ * patron: rol 'ofis' ve kullanici.patron = 1 (goc-patron.sql). Sütun yoksa false; oturum hiç bozulmaz.
+ */
 export async function oturumBul(db, request, simdi) {
   const deger = cerezOku(request);
   if (!/^[A-Za-z0-9_-]{43}$/.test(deger)) {
     return null;
   }
   const ozet = await sha256(deger);
+  const patronVar = await sutunVar(db, "kullanici", "patron");
+  const patronAlani = patronVar ? "k.patron" : "0";
   const sql =
-    "SELECT o.ozet, k.id AS kullanici_id, k.kullanici_adi, k.rol, y.id AS yaghane_id, y.ad, y.kisa_ad, " +
+    "SELECT o.ozet, k.id AS kullanici_id, k.kullanici_adi, k.rol, " + patronAlani + " AS patron, " +
+    "y.id AS yaghane_id, y.ad, y.kisa_ad, " +
     "y.kapasite_kg_saat, y.gun_baslangic, y.anahtar_izi " +
     "FROM oturum o JOIN kullanici k ON k.id = o.kullanici_id JOIN yaghane y ON y.id = k.yaghane_id " +
     "WHERE o.ozet = ? AND o.bitis > ?";
-  return db.prepare(sql).bind(ozet, simdi).first();
+  const o = await db.prepare(sql).bind(ozet, simdi).first();
+  if (!o) {
+    return null;
+  }
+  o.patron = o.rol === "ofis" && Number(o.patron) === 1;
+  return o;
 }
 
 export async function oturumKapat(db, request) {

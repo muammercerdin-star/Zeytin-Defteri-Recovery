@@ -30,6 +30,7 @@ import {
 import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
+import { gocOlayVar, gocPatronVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
 const GOVDE_SINIRI = 4096;
@@ -173,7 +174,9 @@ async function giris(request, env, simdi) {
   }
   let kullanici = null;
   if (KULLANICI_DESENI.test(ad) && sifre.length >= 8 && sifre.length <= 200) {
-    kullanici = await env.DB.prepare("SELECT id, sifre_ozeti, rol FROM kullanici WHERE kullanici_adi = ?").bind(ad).first();
+    // patron sütunu (goc-patron.sql) yoksa 0 okunur: giriş göçsüz veritabanında da bugünkü gibi çalışır.
+    const patronAlani = (await sutunVar(env.DB, "kullanici", "patron")) ? "patron" : "0 AS patron";
+    kullanici = await env.DB.prepare("SELECT id, sifre_ozeti, rol, " + patronAlani + " FROM kullanici WHERE kullanici_adi = ?").bind(ad).first();
   }
   // Kullanıcı yoksa da özet hesaplanır: cevap süresinden kullanıcı adının varlığı anlaşılmasın.
   const kayit = kullanici ? kullanici.sifre_ozeti : "pbkdf2-sha256$" + PBKDF2_VARSAYILAN + "$AAAAAAAAAAAAAAAAAAAAAA$x";
@@ -188,7 +191,8 @@ async function giris(request, env, simdi) {
   const ben = await env.DB.prepare(
     "SELECT y.ad, y.kisa_ad FROM kullanici k JOIN yaghane y ON y.id = k.yaghane_id WHERE k.id = ?"
   ).bind(kullanici.id).first();
-  const body = { rol: kullanici.rol, kullanici_adi: ad, yaghane: { ad: ben.ad, kisa_ad: ben.kisa_ad } };
+  const patron = kullanici.rol === "ofis" && Number(kullanici.patron) === 1;
+  const body = { rol: kullanici.rol, kullanici_adi: ad, yaghane: { ad: ben.ad, kisa_ad: ben.kisa_ad }, patron };
   return json(body, 200, { "Set-Cookie": oturumCerezi(deger, simdi) });
 }
 
@@ -208,6 +212,23 @@ async function oturumGerekli(request, env, simdi) {
 function ofisGerekli(o) {
   if (o.rol !== "ofis") {
     throw new Hata(403, "YETKI_YOK", "Bu ayarı yalnız ofis değiştirebilir.");
+  }
+}
+
+const GOC_PATRON = "Patron özellikleri için veritabanı güncellemesi (goc-patron.sql) henüz uygulanmadı.";
+const GOC_OLAY = "Denetim olayları için veritabanı güncellemesi (goc-olay.sql) henüz uygulanmadı.";
+
+/** goc-patron.sql yoksa 503 GOC_GEREKLI. */
+async function gocPatronGerekli(db) {
+  if (!(await gocPatronVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_PATRON);
+  }
+}
+
+/** Yalnız patron (rol 'ofis' + patron işareti). Ofis ve havuzcu 403. */
+function patronGerekli(o) {
+  if (!o.patron) {
+    throw new Hata(403, "YETKI_YOK", "Bu bölümü yalnız patron görebilir.");
   }
 }
 
@@ -471,27 +492,8 @@ async function yeniMusteri(request, env, simdi) {
  */
 // ===================================================================== SIKIM SONUCU (birim, hak yağı, asit, teslim)
 
-const sutunlar = new Set();
-
-/** Sütun var mı (göç uygulanmış mı). Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır. */
-async function sutunVar(db, tablo, sutun) {
-  const anahtar = tablo + "." + sutun;
-  if (sutunlar.has(anahtar)) {
-    return true;
-  }
-  try {
-    await db.prepare("SELECT " + sutun + " FROM " + tablo + " LIMIT 0").all();
-  } catch {
-    return false;
-  }
-  sutunlar.add(anahtar);
-  return true;
-}
-
-/** Yalnız testler için: göç öncesini taklit ederken hatırlanan sütunları siler. */
-export function sutunOnbellegiSifirla() {
-  sutunlar.clear();
-}
+// sutunVar() ortak modülde (sema.mjs); testlerin kullandığı sıfırlama kancası buradan da dışa açık kalır.
+export { sutunOnbellegiSifirla };
 
 const GOC_SONUC = "Bu özellik için veritabanı güncellemesi (goc-sonuc.sql) henüz uygulanmadı.";
 const GOC_UCRET = "Sıkım ücreti için veritabanı güncellemesi (goc-ucret.sql) henüz uygulanmadı.";
@@ -904,16 +906,50 @@ async function benimOzetim(db, o) {
   return r ? r.sifre_ozeti : "";
 }
 
+/** Kullanıcı sorgularına eklenecek patron alanı: sütun (goc-patron.sql) yoksa hep 0. */
+async function patronAlani(db) {
+  return (await sutunVar(db, "kullanici", "patron")) ? "patron" : "0 AS patron";
+}
+
+/** Satırdaki patron işareti: rol 'ofis' ve patron = 1. */
+function patronMu(k) {
+  return k.rol === "ofis" && Number(k.patron) === 1;
+}
+
+/** Yağhanedeki patron sayısı; göç yoksa 0. */
+async function patronSayisi(db, yaghaneId) {
+  if (!(await sutunVar(db, "kullanici", "patron"))) {
+    return 0;
+  }
+  const r = await db.prepare("SELECT COUNT(*) AS n FROM kullanici WHERE yaghane_id = ? AND rol = 'ofis' AND patron = 1")
+    .bind(yaghaneId)
+    .first();
+  return Number(r && r.n) || 0;
+}
+
+const PATRON_YETKI = "Patron hesabını yalnız patron yönetebilir.";
+
 async function kullaniciListesi(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
-  const r = await env.DB.prepare("SELECT id, kullanici_adi, rol FROM kullanici WHERE yaghane_id = ? ORDER BY rol DESC, kullanici_adi")
+  const alan = await patronAlani(env.DB);
+  const r = await env.DB.prepare("SELECT id, kullanici_adi, rol, " + alan + " FROM kullanici WHERE yaghane_id = ? ORDER BY rol DESC, kullanici_adi")
     .bind(o.yaghane_id)
     .all();
-  const liste = (r.results || []).map((k) => ({ id: k.id, kullanici_adi: k.kullanici_adi, rol: k.rol, ben: k.id === o.kullanici_id }));
+  const liste = (r.results || []).map((k) => ({
+    id: k.id,
+    kullanici_adi: k.kullanici_adi,
+    rol: k.rol,
+    patron: patronMu(k),
+    ben: k.id === o.kullanici_id,
+  }));
   return json({ kullanicilar: liste, sifre_en_az: YENI_SIFRE_EN_AZ });
 }
 
+/**
+ * Kullanıcı ekle. rol "patron" = veritabanında rol 'ofis' + patron 1 (goc-patron.sql yoksa 503).
+ * Yağhanede hiç patron yoksa ofis ilk patronu açabilir; patron varken yeni patronu yalnız patron açar.
+ */
 async function kullaniciEkle(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
@@ -922,10 +958,18 @@ async function kullaniciEkle(request, env, simdi) {
   if (!KULLANICI_DESENI.test(ad)) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Kullanıcı adı 3-40 karakter; küçük harf, rakam, nokta, tire ya da alt çizgi.");
   }
-  if (veri.rol !== "ofis" && veri.rol !== "havuzcu") {
-    throw new Hata(400, "GECERSIZ_ISTEK", "Rol ofis ya da havuzcu olmalı.");
+  const patronIstegi = veri.rol === "patron";
+  if (veri.rol !== "ofis" && veri.rol !== "havuzcu" && !patronIstegi) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Rol ofis, havuzcu ya da patron olmalı.");
   }
   yeniSifreDenetle(veri.sifre);
+  if (patronIstegi) {
+    await gocPatronGerekli(env.DB);
+    const varOlan = await patronSayisi(env.DB, o.yaghane_id);
+    if (varOlan > 0 && !o.patron) {
+      throw new Hata(403, "YETKI_YOK", "Patron varken yeni patronu yalnız patron açabilir.");
+    }
+  }
   const say = await env.DB.prepare("SELECT COUNT(*) AS n FROM kullanici WHERE yaghane_id = ?").bind(o.yaghane_id).first();
   if (Number(say.n) >= KULLANICI_EN_COK) {
     throw new Hata(409, "COK_KULLANICI", "Bir yağhanede en çok " + KULLANICI_EN_COK + " kullanıcı olabilir.");
@@ -935,26 +979,42 @@ async function kullaniciEkle(request, env, simdi) {
     throw new Hata(409, "AD_ALINMIS", "Bu kullanıcı adı alınmış; başka bir ad seç.");
   }
   const ozet = await sifreOzeti(veri.sifre, ozetTekrari(await benimOzetim(env.DB, o)));
-  const r = await env.DB.prepare("INSERT INTO kullanici (yaghane_id, kullanici_adi, sifre_ozeti, rol) VALUES (?, ?, ?, ?)")
-    .bind(o.yaghane_id, ad, ozet, veri.rol)
-    .run();
-  return json({ id: Number(r.meta.last_row_id), kullanici_adi: ad, rol: veri.rol }, 201);
+  const rol = patronIstegi ? "ofis" : veri.rol;
+  let r;
+  if (patronIstegi) {
+    r = await env.DB.prepare("INSERT INTO kullanici (yaghane_id, kullanici_adi, sifre_ozeti, rol, patron) VALUES (?, ?, ?, 'ofis', 1)")
+      .bind(o.yaghane_id, ad, ozet)
+      .run();
+  } else {
+    r = await env.DB.prepare("INSERT INTO kullanici (yaghane_id, kullanici_adi, sifre_ozeti, rol) VALUES (?, ?, ?, ?)")
+      .bind(o.yaghane_id, ad, ozet, rol)
+      .run();
+  }
+  return json({ id: Number(r.meta.last_row_id), kullanici_adi: ad, rol, patron: patronIstegi }, 201);
 }
 
 async function hedefKullanici(db, o, id) {
-  const k = await db.prepare("SELECT id, rol, sifre_ozeti FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
+  const alan = await patronAlani(db);
+  const k = await db.prepare("SELECT id, rol, sifre_ozeti, " + alan + " FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
   if (!k) {
     throw new Hata(404, "YOK", "Bu kullanıcı bulunamadı.");
   }
+  k.patron = patronMu(k);
   return k;
 }
 
-/** Şifre değiştir. Kendi şifresini değiştiren eski şifreyi yazar. O kullanıcının BAŞKA oturumları kapanır. */
+/**
+ * Şifre değiştir. Kendi şifresini değiştiren eski şifreyi yazar. O kullanıcının BAŞKA oturumları kapanır.
+ * Patronun şifresini yalnız patron değiştirir (ofis 403).
+ */
 async function kullaniciSifre(request, env, simdi, id) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
   const veri = await govdeOku(request);
   const k = await hedefKullanici(env.DB, o, id);
+  if (k.patron && !o.patron) {
+    throw new Hata(403, "YETKI_YOK", PATRON_YETKI);
+  }
   yeniSifreDenetle(veri.sifre);
   if (k.id === o.kullanici_id && !(await sifreDogru(String(veri.eski_sifre || ""), k.sifre_ozeti))) {
     throw new Hata(403, "ESKI_SIFRE", "Şu anki şifren yanlış.");
@@ -967,18 +1027,30 @@ async function kullaniciSifre(request, env, simdi, id) {
   return json({ id: k.id, degisti: true });
 }
 
-/** Kullanıcıyı sil (oturumları da). Kendini silemezsin. */
+/**
+ * Kullanıcıyı sil (oturumları ve patron cihaz kayıtları da). Kendini silemezsin; son patron kendini hiç silemez.
+ * Patronu yalnız patron siler (ofis 403).
+ */
 async function kullaniciSil(request, env, simdi, id) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
   const k = await hedefKullanici(env.DB, o, id);
+  if (k.patron && !o.patron) {
+    throw new Hata(403, "YETKI_YOK", PATRON_YETKI);
+  }
+  if (k.id === o.kullanici_id && k.patron && (await patronSayisi(env.DB, o.yaghane_id)) <= 1) {
+    throw new Hata(409, "SON_PATRON", "Son patron kendi hesabını silemez.");
+  }
   if (k.id === o.kullanici_id) {
     throw new Hata(409, "KENDIN", "Kendi hesabını silemezsin.");
   }
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM oturum WHERE kullanici_id = ?").bind(k.id),
-    env.DB.prepare("DELETE FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(k.id, o.yaghane_id),
-  ]);
+  const sorgular = [env.DB.prepare("DELETE FROM oturum WHERE kullanici_id = ?").bind(k.id)];
+  // patron_cihaz kullanıcıya bağlıdır (REFERENCES): tablo varsa önce o silinir.
+  if (await patronCihazVar(env.DB)) {
+    sorgular.push(env.DB.prepare("DELETE FROM patron_cihaz WHERE kullanici_id = ?").bind(k.id));
+  }
+  sorgular.push(env.DB.prepare("DELETE FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(k.id, o.yaghane_id));
+  await env.DB.batch(sorgular);
   return json({ id: k.id, silindi: true });
 }
 

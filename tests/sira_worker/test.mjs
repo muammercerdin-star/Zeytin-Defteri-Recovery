@@ -437,7 +437,7 @@ const m = [];
   check(!JSON.stringify(l0.body).includes("pbkdf2"), "liste şifre özeti vermez");
   esit((await istek("POST", K, { kullanici_adi: "havuz9", sifre: "kisa", rol: "havuzcu" }, O)).status, 400, "kısa şifre reddedilir");
   esit((await istek("POST", K, { kullanici_adi: "Ha vuz", sifre: "uzun-sifre-123", rol: "havuzcu" }, O)).status, 400, "geçersiz kullanıcı adı");
-  esit((await istek("POST", K, { kullanici_adi: "havuz9", sifre: "uzun-sifre-123", rol: "patron" }, O)).status, 400, "geçersiz rol");
+  esit((await istek("POST", K, { kullanici_adi: "havuz9", sifre: "uzun-sifre-123", rol: "mudur" }, O)).status, 400, "geçersiz rol");
   esit((await istek("POST", K, { kullanici_adi: "ofis2", sifre: "uzun-sifre-123", rol: "havuzcu" }, O)).status, 409, "alınmış ad (başka fabrikada da) reddedilir");
   esit((await istek("POST", K, { kullanici_adi: "havuz9", sifre: "uzun-sifre-123", rol: "havuzcu" }, H)).status, 403, "havuzcu kullanıcı ekleyemez");
   const yeni = await istek("POST", K, { kullanici_adi: "Havuz9", sifre: "uzun-sifre-123", rol: "havuzcu" }, O);
