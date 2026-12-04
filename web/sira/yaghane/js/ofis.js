@@ -734,6 +734,34 @@ function yenileDugmesi() {
 
 const ROL_ADI = { ofis: "ofis", havuzcu: "havuzcu" };
 
+/** Listede görünen rol: patron işaretli ofis hesabı "patron" etiketiyle görünür. */
+function rolAdi(k) {
+  if (k.patron) {
+    return "patron";
+  }
+  return ROL_ADI[k.rol];
+}
+
+/** Bu bilgisayardaki kullanıcı patron mu (liste "ben" ve "patron" işaretlerini taşır). */
+function benPatronum() {
+  const ben = (durum.kullanicilar || []).find((k) => k.ben);
+  return Boolean(ben && ben.patron);
+}
+
+/** Patron hesabının şifresini değiştirmek ve silmek yalnız patrona açıktır (sunucu da 403 verir). */
+function yonetebilirMi(k) {
+  if (!k.patron) {
+    return true;
+  }
+  return benPatronum();
+}
+
+/** Rol seçiminde Patron seçilince kısa not görünür. */
+function patronNotunuGuncelle() {
+  const patron = $("k-rol").value === "patron";
+  $("k-patron-not").classList.toggle("gizli", !patron);
+}
+
 async function kullanicilariYukle() {
   const r = await api("/api/yaghane/kullanicilar").catch(() => null);
   if (!r || r.status !== 200) {
@@ -792,13 +820,16 @@ function kullanicilariCiz() {
   for (const k of durum.kullanicilar || []) {
     const satir = el("div", "kullanici-satir");
     const ad = el("div", "ad");
-    ad.append(el("strong", null, k.kullanici_adi), el("div", "rol", ROL_ADI[k.rol] + (k.ben ? " · sen" : "")));
+    ad.append(el("strong", null, k.kullanici_adi), el("div", "rol", rolAdi(k) + (k.ben ? " · sen" : "")));
     satir.append(ad);
-    satir.append(dugme("Şifre değiştir", "kucuk", () => {
-      durum.sifreAcik = durum.sifreAcik === k.id ? null : k.id;
-      kullanicilariCiz();
-    }));
-    if (!k.ben) {
+    const yonetir = yonetebilirMi(k);
+    if (yonetir) {
+      satir.append(dugme("Şifre değiştir", "kucuk", () => {
+        durum.sifreAcik = durum.sifreAcik === k.id ? null : k.id;
+        kullanicilariCiz();
+      }));
+    }
+    if (!k.ben && yonetir) {
       const sil = dugme("Sil", "kucuk tehlike", async () => {
         if (sil.dataset.emin !== "1") {
           sil.dataset.emin = "1";
@@ -815,7 +846,7 @@ function kullanicilariCiz() {
       });
       satir.append(sil);
     }
-    if (durum.sifreAcik === k.id) {
+    if (durum.sifreAcik === k.id && yonetir) {
       satir.append(sifreFormu(k));
     }
     kap.append(satir);
@@ -832,7 +863,7 @@ async function kullaniciEkle(olay) {
   }
   $("k-ad").value = "";
   $("k-sifre").value = "";
-  mesajGoster(r.body.kullanici_adi + " eklendi (" + ROL_ADI[r.body.rol] + "). Şifreyi kişiye kendin söyle; hiçbir yere kaydedilmedi.");
+  mesajGoster(r.body.kullanici_adi + " eklendi (" + rolAdi(r.body) + "). Şifreyi kişiye kendin söyle; hiçbir yere kaydedilmedi.");
   await kullanicilariYukle();
 }
 
@@ -936,6 +967,7 @@ function basla() {
   $("ayar-form").addEventListener("submit", ayarKaydet);
   durum.kapSecim = kapSecimiBagla($("yeni-form"));
   $("kullanici-form").addEventListener("submit", kullaniciEkle);
+  $("k-rol").addEventListener("change", patronNotunuGuncelle);
   kullanicilariYukle();
   $("ara").addEventListener("input", () => {
     durum.ara = $("ara").value;
