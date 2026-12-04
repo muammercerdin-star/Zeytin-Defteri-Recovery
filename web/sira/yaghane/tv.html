@@ -9,12 +9,37 @@
 <script type="module" src="/yaghane/js/tv.js"></script>
 </head>
 <body class="tv">
-<main>
-  <div class="tv-baslik" id="baslik">Yağhane sırası</div>
-  <div class="tv-isleniyor" id="isleniyor">–</div>
-  <div id="liste"></div>
-  <p class="tv-not" id="not">Sıranı telefonundan da takip edebilirsin: sana gelen linki aç ya da sira.zeytindefteri.tr/bul</p>
-  <button type="button" id="tam-ekran">Tam ekran</button>
+<main class="tvp">
+  <header class="tvp-ust">
+    <div class="tvp-marka"><span class="isaret" aria-hidden="true">Z</span><h1 id="baslik">Yağhane sırası</h1></div>
+    <div class="tvp-saat"><strong id="saat">--:--</strong><span id="tarih"></span></div>
+    <div class="tvp-dugmeler">
+      <span class="tvp-uyari gizli" id="baglanti">Bağlantı yok · son liste</span>
+      <button type="button" class="ana" id="ses">Sesi aç · Test et</button>
+      <button type="button" id="tam-ekran">Tam ekran</button>
+    </div>
+  </header>
+  <section class="tvp-kahraman" aria-live="polite">
+    <p class="tvp-etiket">ŞİMDİ İŞLENİYOR</p>
+    <div class="tvp-isim" id="isleniyor">–</div>
+    <div class="tvp-alt" id="isleniyor-alt"></div>
+  </section>
+  <section class="tvp-hazir">
+    <p class="tvp-etiket">YAĞI HAZIR OLANLAR</p>
+    <div class="tvp-hazir-liste" id="hazir"></div>
+  </section>
+  <section class="tvp-sira">
+    <p class="tvp-etiket">ÜRETİM SIRASI</p>
+    <table>
+      <thead><tr><th>Sıra No</th><th>Ad</th><th>Tahmini</th></tr></thead>
+      <tbody id="liste"></tbody>
+    </table>
+  </section>
+  <footer class="tvp-alt-serit">
+    <span id="sayac"></span>
+    <span id="not">Sıranı telefonundan da takip edebilirsin: fişteki QR'ı okut ya da sira.zeytindefteri.tr/bul</span>
+  </footer>
+  <div class="tvp-anons gizli" id="anons" role="status"></div>
 </main>
 </body>
 </html>

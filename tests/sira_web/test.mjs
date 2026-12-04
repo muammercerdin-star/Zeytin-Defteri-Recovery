@@ -774,6 +774,24 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const sfl = F.fisSatirlari({ fabrika: "F", kisaAd: "o", siraNo: 1, kod: "1", kap: "kasa", kasa: 1, kg: 10, zaman: 0 }).map((x) => x.metin).join("\n");
   check(!sfl.includes("kamerasını") && sfl.includes("Sıranı görmek için: sira.zeytindefteri.tr/bul"), "QR yoksa kamera tarifi yok");
   check(readFileSync(join(js2, "../../index.html"), "utf8").includes("details?id=com.zeytindefteri.app"), "çiftçi sayfasında uygulama bağlantısı");
+  // TV panosu: yağı hazır olanlar ve sesli anons (ilk açılışta geçmiş okunmaz)
+  {
+    globalThis.document = globalThis.document || { getElementById: () => ({ addEventListener() {}, classList: { add() {}, remove() {} } }), addEventListener() {}, body: { classList: { add() {}, remove() {} } }, documentElement: {} };
+    const T = await import(join(js2, "tv.js"));
+    const sira = [
+      { id: 1, durum: "bitti", yag_kg: 120, teslim: null, bitis: 10, sira_no: 3 },
+      { id: 2, durum: "bitti", yag_kg: null, teslim: null, bitis: 20, sira_no: 4 },
+      { id: 3, durum: "bitti", yag_kg: 90, teslim: 5, bitis: 30, sira_no: 5 },
+      { id: 4, durum: "bitti", yag_kg: 80, teslim: null, bitis: 40, sira_no: 6 },
+      { id: 5, durum: "sirada", sira_no: 7 },
+    ];
+    esit(T.hazirlar(sira).map((s) => s.id), [4, 1], "yağı hazır: yağ yazılmış, teslim edilmemiş, en yeni önce");
+    esit(T.yeniHazirlar(null, T.hazirlar(sira)), [], "ilk açılışta geçmiş anons okunmaz");
+    esit(T.yeniHazirlar(new Set([1]), T.hazirlar(sira)).map((s) => s.id), [4], "yalnız yeni hazır olan okunur");
+    esit(T.anonsMetni(23, "Ayşe D."), "Sıra 23, Ayşe D., yağınız hazır.", "anons metni");
+    const tvK = readFileSync(join(js2, "tv.js"), "utf8");
+    check(!/kg|kasa|tel(efon)?\b/i.test(tvK.replace(/yag_kg/g, "").replace(/\/\/.*$/gm, "")), "TV kodunda kilo/kasa/telefon gösterimi yok");
+  }
   // Sıkım ücreti
   esit(O.sikimUcreti({ kg: 800, ucret_kg: 5 }), 4000, "ücret = kg × fiyat");
   esit(O.sikimUcreti({ kg: 800, ucret_kg: null }), null, "fiyat yoksa ücret yok");

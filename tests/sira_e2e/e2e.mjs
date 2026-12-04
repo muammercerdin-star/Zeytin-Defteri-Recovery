@@ -198,6 +198,16 @@ try {
   check(tvMetin.includes("Deneme K.") && !tvMetin.includes("Üretici"), "TV'de isimler kısaltılmış");
   check(!/(^|[^0-9.:])(390|480)(?![0-9])|\bkg\b/.test(tvMetin), "TV'de kilo yok: " + tvMetin.slice(0, 200));
   await tv.screenshot({ path: cikti + "/4-tv.png" });
+  // Anons şeridine düşen her metni kaydet (şerit birkaç saniye sonra kapanır).
+  await tv.evaluate(() => {
+    window.__anonslar = [];
+    const s = document.getElementById("anons");
+    new MutationObserver(() => {
+      if (!s.classList.contains("gizli") && s.textContent) {
+        window.__anonslar.push(s.textContent);
+      }
+    }).observe(s, { attributes: true, childList: true, characterData: true, subtree: true });
+  });
 
   // ------------------------------------------------ çevrimdışı kuyruk
   await havCtx.setOffline(true);
@@ -257,6 +267,15 @@ try {
   }
   check((await ciftci.textContent("body")).includes("64 litre yağ"), "sonradan yazılan yağ litresini çiftçi görür");
   await hav.screenshot({ path: cikti + "/7-bitti-yag.png", fullPage: true });
+  // Açık TV ekranı yağı yeni yazılanı "Yağı hazır olanlar"a alır ve anons şeridini açar (ilk açılışta okunmaz).
+  const anonsGeldi = await tv.waitForFunction(() => window.__anonslar.length > 0, null, { timeout: 25000 }).then(() => true, () => false);
+  check(anonsGeldi, "TV yağı hazır olanı duyurur");
+  const anonslar = await tv.evaluate(() => window.__anonslar);
+  const anonsMetni = anonslar[0] || "";
+  check(new Set(anonslar).size === 1, "aynı çiftçi bir kez duyurulur (yağ düzeltilince tekrar okunmaz): " + anonslar.join(" | "));
+  check(/^Sıra \d+, .+, yağınız hazır\.$/.test(anonsMetni) && !/Üretici/.test(anonsMetni), "anons kısaltılmış adla: " + anonsMetni);
+  check(await tv.locator(".tvp-hazir-kart").count() >= 1, "TV'de yağı hazır kartı");
+  await tv.screenshot({ path: cikti + "/7c-tv-hazir.png" });
   // Asit düzeltme ve teslim: çiftçi asidi ve "teslim edildi"yi görür.
   await bitenSatir.locator("button", { hasText: "Düzelt" }).click();
   await hav.locator("#biten .yag-form input").nth(1).fill("0,3");
