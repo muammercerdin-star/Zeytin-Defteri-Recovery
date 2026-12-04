@@ -99,6 +99,7 @@ Her akıllı özellik şu döngüye uyar: **topla → iyileştir → ölç → g
 
 # Şifreli röle istisnası
 
+- Yağhane / sıra / patron işine başlamadan önce docs/yaghane-mimari.md okunur.
 - Şifreli röle istisnası: Web Tezgâh ve Yağhane sırası Cloudflare'i kullanabilir, şartı sunucunun kişisel veriyi
   okuyamamasıdır. Okunabilir kişisel veri yurt dışına yazılmaz. Bu istisna yalnız bu iki hizmet içindir.
 - Yağhane sırası (`cloud/zeytin-sira`, `web/sira`, adres `sira.zeytindefteri.tr`): görünen ad tarayıcıda fabrika
