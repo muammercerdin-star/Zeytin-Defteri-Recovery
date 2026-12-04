@@ -192,6 +192,10 @@ public class ProducerFeedActivity extends Activity {
             finish();
             return;
         }
+        if (YaghaneHomeActivity.redirect(this, explicit)) {
+            finish();
+            return;
+        }
 
         db = new DatabaseHelper(this);
         gardenRepository = new GardenRepository(db);

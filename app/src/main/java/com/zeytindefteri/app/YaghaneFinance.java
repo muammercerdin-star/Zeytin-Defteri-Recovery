@@ -170,6 +170,52 @@ public final class YaghaneFinance {
         return db.insert(TABLE, null, v);
     }
 
+    /**
+     * Sıkım ücreti (ekranların tek kapısı). Ücret önce tahakkuk eder (SIKIM_ALACAK, VERESIYE), kanal veresiye
+     * değilse aynı anda tahsil edilir (SIKIM_TAHSILAT); böylece peşin ödeme açık alacağı eksiye düşürmez.
+     * HAK_YAG kanalında litre zorunludur; amountTl hak yağın TL karşılığıdır ve 0 olabilir (o zaman tahakkuk yazılmaz).
+     *
+     * @return son yazılan hareketin id'si; kanal bilinmiyorsa, tutar/litre geçersizse ya da ad boşsa -1.
+     */
+    public static long addPressingFee(SQLiteDatabase db, String owner, String date, long queueId, String partyName,
+                                      String channel, double amountTl, double oilLitre, String note, long now) {
+        String ch = parseChannel(channel);
+        if (ch.isEmpty() || amountTl < 0 || oilLitre < 0) {
+            return -1;
+        }
+        boolean hakYag = HAK_YAG.equals(ch);
+        if (hakYag && oilLitre <= 0) {
+            return -1;
+        }
+        if (!hakYag && amountTl <= 0) {
+            return -1;
+        }
+        if (partyName == null || partyName.trim().isEmpty()) {
+            return -1;
+        }
+        double litre = hakYag ? oilLitre : 0;
+        db.beginTransaction();
+        try {
+            long id = 0;
+            if (amountTl > 0) {
+                id = addEntry(db, owner, date, queueId, partyName, SIKIM_ALACAK, VERESIYE, amountTl, 0, note, now);
+            }
+            if (id < 0) {
+                return -1;
+            }
+            if (!VERESIYE.equals(ch)) {
+                id = addEntry(db, owner, date, queueId, partyName, SIKIM_TAHSILAT, ch, amountTl, litre, note, now);
+            }
+            if (id <= 0) {
+                return -1;
+            }
+            db.setTransactionSuccessful();
+            return id;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     /** Günün Para Kasası ve Hak Yağ Kasası. */
     public static Cashbox cashboxDay(SQLiteDatabase db, String owner, String date) {
         return cashbox(listEntries(db, owner, date, 0));

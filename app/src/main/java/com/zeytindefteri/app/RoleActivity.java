@@ -15,7 +15,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /**
- * "Zeytin Defteri'ni nasıl kullanacaksın?": Üreticiyim / Tezgâhçıyım / İkisi de.
+ * "Zeytin Defteri'ni nasıl kullanacaksın?": Üreticiyim / Tezgâhçıyım / İkisi de / Yağhaneciyim (Fabrika).
  * Bir kez sorulur (yeni kurulumda bahçe eklemeden önce; eski kullanıcıya ana ekranda), Ayarlar'dan değişir.
  * Tezgâhçı uygulamayı Tezgâh ana ekranıyla açar, bahçe eklemek zorunda kalmaz. Seçim kullanıcıya özeldir.
  */
@@ -35,8 +35,8 @@ public final class RoleActivity extends Activity {
 
     private String picked = UserRole.PRODUCER;
     private boolean firstRun, fromFeed;
-    private final View[] cards = new View[3];
-    private final String[] roles = {UserRole.PRODUCER, UserRole.TRADER, UserRole.BOTH};
+    private final View[] cards = new View[4];
+    private final String[] roles = {UserRole.PRODUCER, UserRole.TRADER, UserRole.BOTH, UserRole.MILL};
 
     // ------------------------------------------------------------------ saklama (kullanıcıya özel)
 
@@ -99,11 +99,12 @@ public final class RoleActivity extends Activity {
         body.addView(text("Sana göre olanları öne çıkaralım. Sonra Ayarlar'dan istediğin zaman değiştirebilirsin.",
                 15, MUTED, false), margins(-1, -2, 8));
 
-        String[] titles = {"Üreticiyim", "Tezgâhçıyım", "İkisi de"};
+        String[] titles = {"Üreticiyim", "Tezgâhçıyım", "İkisi de", "Yağhaneciyim (Fabrika)"};
         String[] subs = {"Bahçe, elek kilosu ve tutarı, satış, alacak, hava durumu",
                 "Kantarda alım, alım fişi ve QR, gün sonu, kasa, tüccar cari hesabı",
-                "Hem bahçem var hem tezgâh tutuyorum. Üstte Bahçe / Tezgâh geçişi olur."};
-        for (int i = 0; i < 3; i++) {
+                "Hem bahçem var hem tezgâh tutuyorum. Üstte Bahçe / Tezgâh geçişi olur.",
+                "Kantar brüt/dara/net, sıra ve TV panosu, hak yağ ve fabrika kasası"};
+        for (int i = 0; i < cards.length; i++) {
             final int k = i;
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -130,7 +131,7 @@ public final class RoleActivity extends Activity {
     }
 
     private void paint() {
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < cards.length; i++) {
             boolean on = roles[i].equals(picked);
             cards[i].setBackground(round(on ? GREEN_DIM : CARD, on ? GREEN : LINE, 20));
             cards[i].setContentDescription(((TextView) ((LinearLayout) cards[i]).getChildAt(0)).getText() + (on ? ", seçili" : ""));
@@ -145,13 +146,17 @@ public final class RoleActivity extends Activity {
             getSharedPreferences("ZeytinDefteriPrefs", MODE_PRIVATE).edit()
                     .putBoolean("welcome_completed", true).putBoolean("onboarding_completed", true).apply();
         }
-        if (fromFeed && !UserRole.TRADER.equals(picked)) {
+        boolean mill = UserRole.MILL.equals(picked);
+        if (fromFeed && !UserRole.TRADER.equals(picked) && !mill) {
             setLastView(this, UserRole.VIEW_GARDEN);
             finish();
             return;
         }
         Intent next;
-        if (UserRole.TRADER.equals(picked)) {
+        if (mill) {
+            setLastView(this, UserRole.VIEW_MILL);
+            next = new Intent(this, YaghaneHomeActivity.class);
+        } else if (UserRole.TRADER.equals(picked)) {
             setLastView(this, UserRole.VIEW_TEZGAH);
             next = new Intent(this, TezgahHomeActivity.class);
         } else {

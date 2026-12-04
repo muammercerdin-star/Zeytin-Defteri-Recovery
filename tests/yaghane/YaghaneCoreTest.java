@@ -44,6 +44,7 @@ public final class YaghaneCoreTest {
         partialTruck(db);
         pressingAndTv(db);
         finance(db);
+        pressingFee(db);
 
         System.out.println("PASS: " + checks + " yağhane çekirdeği kontrolü");
     }
@@ -260,5 +261,26 @@ public final class YaghaneCoreTest {
         ok(two.size() == 2 && two.get(1).partyName.equals("Ayşe Şahin"), "limit 2");
         near(30, two.get(1).oilLitre, "yağ alımı litresi saklanır");
         ok(YaghaneFinance.cashboxDay(db, OTHER, DAY).nakitTl == 99999, "başka yağhanenin kasası ayrı");
+    }
+
+    /** 6) Ekranların sıkım ücreti kapısı: peşin ödeme cariyi eksiye düşürmez, hak yağ litresi kasaya girer. */
+    static void pressingFee(SQLiteDatabase db) {
+        String fab = "ucret-yaghane";
+        String d = "2026-12-05";
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 7, "Hasan Er", "NAKIT", 1800, 0, "", 20L) > 0, "peşin nakit sıkım");
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 8, "Mehmet Ak", "VERESIYE", 2500, 0, "", 21L) > 0, "veresiye sıkım");
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 9, "Fatma Su", "HAK_YAG", 0, 18, "", 22L) > 0, "yalnız hak yağ");
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 10, "Can Oz", "HAK_YAG", 1200, 9.5, "", 23L) > 0, "TL karşılıklı hak yağ");
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 0, "X", "NAKIT", 0, 0, "", 24L) == -1, "tutarsız nakit");
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 0, "X", "HAK_YAG", 100, 0, "", 24L) == -1, "litresiz hak yağ");
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 0, " ", "IBAN", 100, 0, "", 24L) == -1, "adsız");
+        ok(YaghaneFinance.addPressingFee(db, fab, d, 0, "X", "KART", 100, 0, "", 24L) == -1, "bilinmeyen kanal");
+        YaghaneFinance.Cashbox k = YaghaneFinance.cashboxDay(db, fab, d);
+        near(1800, k.nakitTl, "peşin ücret para kasasında");
+        near(1800, k.totalTl, "para kasası toplamı");
+        near(27.5, k.hakYagLitre, "hak yağ kasası");
+        YaghaneFinance.Cari c = YaghaneFinance.cariSummary(db, fab);
+        near(2500, c.receivableTl, "yalnız veresiye açık kalır");
+        ok(YaghaneFinance.listEntries(db, fab, null, 0).size() == 6, "3 tahakkuk + 3 tahsilat");
     }
 }
