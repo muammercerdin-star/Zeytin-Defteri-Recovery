@@ -22,6 +22,8 @@ concurrency:
 
 env:
   ORG_JSON_VERSION: '20240303'
+  # Testlerdeki saat/tarih beklentileri Türkiye saatine göre (ör. TV 'canlı saat'); runner UTC çalışır.
+  TZ: Europe/Istanbul
 
 jobs:
   host-tests:
