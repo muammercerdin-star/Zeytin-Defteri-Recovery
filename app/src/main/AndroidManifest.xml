@@ -389,6 +389,8 @@
         <!-- Faz 2: Patron Kokpiti (salt okunur). Yeni izin yok. -->
         <activity android:name=".PatronGirisActivity" android:exported="false" />
         <activity android:name=".FabrikaParolaActivity" android:exported="false" />
+        <activity android:name=".PatronOlaylarActivity" android:exported="false" />
+        <activity android:name=".PatronDefterActivity" android:exported="false" />
         <activity android:name=".OilActivity" android:exported="false" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".LearnedActivity" android:exported="false" android:screenOrientation="portrait" />

@@ -13,12 +13,13 @@ STUBS="$(find tests/yaghane_ui/stubs -name '*.java') $(find tests/buyers/stubs -
 STUBS="$STUBS $(find tests/patron_app/stubs -name '*.java')"
 PATRON="$M/TezgahWebProtocol.java $M/TezgahWebCrypto.java $M/SifreliMetin.java $M/FabrikaAnahtari.java"
 PATRON="$PATRON $M/KokpitModel.java $M/OlayModel.java $M/PatronYanit.java $M/PatronDepo.java $M/SiraPatronIstemci.java"
-PATRON="$PATRON $M/PatronEkran.java $M/PatronGirisActivity.java $M/FabrikaParolaActivity.java"
+PATRON="$PATRON $M/PatronEkran.java $M/PatronGirisActivity.java $M/FabrikaParolaActivity.java $M/PatronOlaylarActivity.java"
+PATRON="$PATRON $M/PatronDefterActivity.java"
 java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -Xlint:-serial -Werror -encoding UTF-8 --release 11 -d "$D" $STUBS \
   $M/UserRole.java $M/YaghaneQueue.java $M/YaghaneFinance.java $M/TurkishText.java $M/RoleActivity.java \
   $M/YaghaneUi.java $M/YaghaneHomeActivity.java $M/YaghaneLedgerActivity.java $M/YaghaneCariActivity.java \
   $M/YaghaneKasaActivity.java $M/TezgahWebLink.java $M/YaghaneWebBridge.java $PATRON tests/yaghane_ui/YaghaneUiTest.java
-echo "DERLENDİ: YaghaneUi, YaghaneHome/Ledger/Cari/Kasa, Patron giriş/parola ekranları, istemci, depo, YaghaneWebBridge, RoleActivity (Android stub'larıyla)"
+echo "DERLENDİ: YaghaneUi, YaghaneHome (Patron Kokpiti)/Ledger/Cari/Kasa, Patron giriş/parola/olay/defter ekranları, istemci, depo, YaghaneWebBridge, RoleActivity (Android stub'larıyla)"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$D" com.zeytindefteri.app.YaghaneUiTest
 # İş Emri #03: bilgisayar bağlantısı bağlantıları + stub imzalarının gerçek sınıflarla aynı olduğu.
 python3 -B tests/yaghane_ui/check_web_wiring.py

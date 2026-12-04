@@ -26,13 +26,17 @@ def flat(text):
 
 
 home = (APP / "YaghaneHomeActivity.java").read_text(encoding="utf-8")
-resume = home[home.index("protected void onResume()"):home.index("protected void onPause()")]
-check("TezgahWebReadyService.prepare(this);" in resume, "onResume: TezgahWebReadyService.prepare(this)")
-check("TezgahWebService.review(this, owner);" in resume, "onResume: TezgahWebService.review(this, owner)")
-check("web.start();" in resume, "onResume: canlı yoklama başlar")
-check("web.pause();" in home, "onPause: canlı yoklama durur")
-check("web.permissionResult(" in home, "bildirim izni köprüye iletilir")
-check("web.connect()" in home and "web.row()" in home, "satır canlı durum + dokununca bağlan")
+# Faz 2 (docs/yaghane-mimari.md I): Aktif Yağhane → Patron Kokpiti. "Kantar Tartımı & Sıra Başlat" ve
+# "Bilgisayara bağlan · Kantar & TV yayını" kokpitten kalktı; köprü ve yerel kuyruk kokpitte kullanılmaz.
+# YaghaneWebBridge / TezgahWebMill sınıfları Faz 6'ya kadar durur (aşağıdaki köprü denetimleri sürer).
+check("YaghaneWebBridge" not in home, "Faz 2: kokpit YaghaneWebBridge kullanmaz")
+check("YaghaneQueue" not in home and "YaghaneFinance" not in home, "Faz 2: kokpit yerel kuyruk/kasa kullanmaz")
+check("Kantar Tartımı" not in home and "Sıra Başlat" not in home, "Faz 2: 'Kantar Tartımı & Sıra Başlat' kalktı")
+check("Bilgisayara bağlan" not in home and "TezgahWebService" not in home, "Faz 2: 'Bilgisayara bağlan' satırı kalktı")
+check("istemci.kokpit(" in home and "YENILEME_MS = 30_000L" in home, "Faz 2: kokpit sunucudan 30 sn'de bir yenilenir")
+pause = home[home.index("protected void onPause()"):]
+check("removeCallbacks(periyodik)" in pause, "Faz 2: ekrandan çıkınca yenileme durur")
+check("UserRole.opensMill(role, view, explicitTarget)" in home, "MILL rolünün açılış yönlendirmesi aynen kalır")
 check("bir sonraki adımda" not in home, "eski 'bir sonraki adımda' yazısı kalktı")
 
 bridge = (APP / "YaghaneWebBridge.java").read_text(encoding="utf-8")
@@ -40,6 +44,7 @@ check("TezgahQrUi.scan(" in bridge and "TezgahWebService.launch(" in bridge, "QR
 check("TezgahWebLink.row(" in bridge, "durum satırı TezgahWebLink.row ile")
 check("handler.postDelayed(this, 1000)" in bridge, "1 saniyelik yoklama")
 check("TezgahHomeActivity" not in home, "YaghaneHomeActivity Tezgâh ekranını açmaz")
+check("return YaghaneHomeActivity.class;" in bridge, "web bildirimi yağhane rolünü kokpite açar")
 
 for name in ["TezgahWebService", "TezgahWebReadyService"]:
     text = (APP / (name + ".java")).read_text(encoding="utf-8")

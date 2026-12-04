@@ -8,8 +8,10 @@ public class Intent {
     public Intent(String action) {}
     public Intent putExtra(String name, String value) { return this; }
     public Intent putExtra(String name, boolean value) { return this; }
+    public Intent putExtra(String name, long value) { return this; }
     public Intent addFlags(int flags) { return this; }
     public String getStringExtra(String name) { return null; }
     public boolean getBooleanExtra(String name, boolean defaultValue) { return defaultValue; }
     public boolean hasExtra(String name) { return false; }
+    public long getLongExtra(String name, long defaultValue) { return defaultValue; }
 }
