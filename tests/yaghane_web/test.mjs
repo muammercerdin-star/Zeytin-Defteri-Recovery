@@ -353,11 +353,23 @@ function submitForm(form) {
     openWindow: (...args) => opened.push(args)
   });
   check(panel.serialButton.hidden, 'Web Serial yoksa kantar düğmesi gizli');
-  const state = { state: 'bagli', approved: true, writable: true, stale: false, locked: false, data: null };
+  // İş Emri #05: telefon yağhane desteği + "mill" rolü bildirdi (app.js publish → yaghane: true).
+  const state = { state: 'bagli', approved: true, writable: true, stale: false, locked: false, data: null, yaghane: true };
   panel.state(state);
   check(!doc.map['mode-switch'].hidden, 'bağlantıdan sonra mod seçici görünür');
-  check(doc.map.yaghane.hidden, 'varsayılan mod Tezgâh');
-  check(!doc.map.ledger.hidden, 'Tezgâh modunda defter gizlenmez');
+  for (let i = 0; i < 5; i++) {
+    await pause();
+  }
+  check(!doc.map.yaghane.hidden && panel.mode === 'yaghane', 'mill rolünde Yağhane Kantar kendiliğinden açılır');
+  equal(reads.map(r => r[0]), ['yaghane_pano', 'yaghane_ozet'], 'kendiliğinden açılışta pano ve özet istenir');
+  panel.setMode('tezgah');
+  reads.length = 0;
+  posted.length = 0;
+  clock += REFRESH_MS;
+  check(doc.map.yaghane.hidden, 'kullanıcı Tezgâh görünümüne geçebilir');
+  check(!doc.map['tezgah-heading'].hidden, 'Tezgâh başlığı geri gelir');
+  panel.state(state);
+  check(panel.mode === 'tezgah', 'kendiliğinden açılış bağlantı başına bir kez; seçim korunur');
   panel.poll();
   await pause();
   equal(reads.length, 0, 'Tezgâh modunda ve TV yokken yağhane verisi çekilmez');

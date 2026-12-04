@@ -8,6 +8,23 @@ import { ScaleReader, serialSupported } from './scale-serial.js';
 export const REFRESH_MS = 5000;
 export const TV_ALIVE_MS = 30000;
 
+/**
+ * Eski APK'nın yağhane okumasına verdiği yanıtlar: bilinmeyen okuma ya da yetki hatası.
+ * Bağlantıdaki ilk yağhane okuması bunlardan biriyle dönerse panel sessizce Tezgâh'a döner.
+ */
+export const UNSUPPORTED_CODES = new Set([
+  'VERI_OKUNAMADI',
+  'BILINMEYEN_OKUMA',
+  'SALT_OKUNUR',
+  'ONAY_GEREKLI',
+  'YETKI_YOK',
+  'GECERSIZ_ISTEK'
+]);
+
+export function unsupportedRead(error) {
+  return !!error && UNSUPPORTED_CODES.has(error.code);
+}
+
 const TYPES = [['DOKME', 'Dökme'], ['BOX', 'Box'], ['CUVAL', 'Çuval']];
 const CHANNELS = [['NAKIT', 'Nakit'], ['IBAN', 'IBAN'], ['POS', 'POS'], ['HAK_YAG', 'Hak yağ (lt)']];
 const TYPE_LABEL = { DOKME: 'Dökme', BOX: 'Box', CUVAL: 'Çuval' };
@@ -119,6 +136,10 @@ export class YaghanePanel {
     this.channel = channel;
     this.openWindow = openWindow;
     this.mode = 'tezgah';
+    // Rol/yetenek kilidi (İş Emri #05): Yağhane yalnız telefon izin verince açılır.
+    this.autoOpened = false;
+    this.blocked = false;
+    this.proven = false;
     this.pano = null;
     this.ozet = null;
     this.fetchedAt = 0;
@@ -348,11 +369,15 @@ export class YaghanePanel {
   // ---------------------------------------------------------------- mod ve durum
 
   setMode(mode) {
-    this.mode = mode === 'yaghane' ? 'yaghane' : 'tezgah';
+    const wanted = mode === 'yaghane' ? 'yaghane' : 'tezgah';
+    this.mode = wanted === 'yaghane' && this.allowed() ? 'yaghane' : 'tezgah';
     if (this.mode === 'yaghane') {
       this.dirty = true;
     }
-    if (this.lastState) {
+    if (typeof this.app.publish === 'function') {
+      // Ana sayfa yeniden çizilir: Tezgâh'a dönünce kasa defteri ve işlemler hemen görünür.
+      this.app.publish();
+    } else if (this.lastState) {
       this.state(this.lastState);
     }
     this.poll();
@@ -367,14 +392,34 @@ export class YaghanePanel {
     return this.tvSeenAt > 0 && this.now() - this.tvSeenAt < TV_ALIVE_MS;
   }
 
+  /** Telefon yağhane desteği + "mill" rolü bildirdi ve okuma reddedilmedi mi? */
+  allowed() {
+    const s = this.lastState;
+    if (!s || this.blocked) {
+      return false;
+    }
+    return s.yaghane === true;
+  }
+
   /** Ana sayfanın her yayınında çağrılır; mod görünürlüğünü uygular. */
   state(state) {
     this.lastState = state;
+    const allowed = this.allowed();
+    let opening = false;
+    if (!allowed) {
+      // Eski tercih (bellekte ya da başka yerde) yok sayılır: görünüm zorunlu Tezgâh.
+      this.mode = 'tezgah';
+    } else if (!this.autoOpened && this.online()) {
+      this.autoOpened = true;
+      this.mode = 'yaghane';
+      this.dirty = true;
+      opening = true;
+    }
     const connected = state.approved || !!state.data || !!this.pano;
     const yaghane = this.mode === 'yaghane';
     const switcher = this.byId('mode-switch');
     if (switcher) {
-      switcher.hidden = !connected;
+      switcher.hidden = !connected || !allowed;
     }
     this.byId('mode-tezgah')?.setAttribute('aria-pressed', String(!yaghane));
     this.byId('mode-yaghane')?.setAttribute('aria-pressed', String(yaghane));
@@ -404,11 +449,17 @@ export class YaghanePanel {
       this.listKey = '';
       this.renderLists();
     }
+    if (opening) {
+      this.poll();
+    }
   }
 
   /** Saniyede bir: gerekiyorsa telefondan yeni pano ve özet ister. */
   poll() {
     if (!this.online() || this.loading) {
+      return;
+    }
+    if (!this.allowed()) {
       return;
     }
     const needed = this.mode === 'yaghane' || this.tvAlive();
@@ -424,7 +475,7 @@ export class YaghanePanel {
     if (!this.online()) {
       throw new Error('Telefon bağlantısını bekleyin.');
     }
-    if (this.loading) {
+    if (this.loading || !this.allowed()) {
       return;
     }
     const epoch = this.epoch;
@@ -439,11 +490,14 @@ export class YaghanePanel {
       }
       this.pano = pano;
       this.ozet = ozet;
+      this.proven = true;
       this.fetchedAt = this.now();
       this.render();
       this.broadcast();
     } catch (error) {
-      if (epoch === this.epoch) {
+      if (epoch === this.epoch && !this.proven && unsupportedRead(error)) {
+        this.fallback(error);
+      } else if (epoch === this.epoch) {
         this.fetchedAt = this.now();
         this.say(error.message || 'Yağhane verisi alınamadı.');
       }
@@ -451,6 +505,21 @@ export class YaghanePanel {
       if (epoch === this.epoch) {
         this.loading = false;
       }
+    }
+  }
+
+  /** Telefon yağhane okumasını tanımadı: ekrana hata basmadan Tezgâh'a dön, seçiciyi gizle. */
+  fallback(error) {
+    this.blocked = true;
+    this.mode = 'tezgah';
+    this.pano = null;
+    this.ozet = null;
+    this.fetchedAt = this.now();
+    globalThis.console?.warn?.('Yağhane okuması desteklenmiyor; Tezgâh görünümüne dönüldü.', error.code);
+    if (typeof this.app.publish === 'function') {
+      this.app.publish();
+    } else if (this.lastState) {
+      this.state(this.lastState);
     }
   }
 
@@ -470,6 +539,9 @@ export class YaghanePanel {
     this.mine.clear();
     this.editor = null;
     this.mode = 'tezgah';
+    this.autoOpened = false;
+    this.blocked = false;
+    this.proven = false;
     this.listKey = '';
     if (this.root) {
       this.build();

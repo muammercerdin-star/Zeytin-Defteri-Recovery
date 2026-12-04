@@ -74,6 +74,26 @@ export function updateLabel(asOf, timezone) {
   }
 }
 
+/**
+ * "onaylandi" paketindeki isteğe bağlı yetenek/rol alanları. Eski APK bunları göndermez;
+ * o durumda yağhane kapalı kalır ve sayfa bugünkü gibi çalışır.
+ */
+export function capabilitiesFrom(payload) {
+  const yaghaneDestek = payload?.yaghane_destek === true;
+  const rawRole = payload?.kullanici_rol;
+  const rol = typeof rawRole === 'string' ? rawRole : '';
+  return { yaghaneDestek, rol };
+}
+
+/** Telefonun "hata" yanıtı: mesajın yanında kısa hata kodu da (örn. VERI_OKUNAMADI) taşınır. */
+function callError(payload) {
+  const error = new Error(payload.message || 'Telefon isteği tamamlayamadı.');
+  if (typeof payload.code === 'string') {
+    error.code = payload.code;
+  }
+  return error;
+}
+
 // DOM ve ağ dışarıdan verilebilir: host testi de üretimdeki aynı durum makinesini kullanır.
 export class TezgahPage {
   constructor({ relay = RELAY_URL, createRoom, connect, now = () => Date.now(),
@@ -113,6 +133,8 @@ export class TezgahPage {
     this.counter = 0;
     this.retryCount = 0;
     this.permissions = [];
+    // Telefonun "onaylandi" paketindeki yetenek/rol (İş Emri #05). Eski APK göndermez → null.
+    this.capabilities = null;
     this.calls = new Map();
     this.commands = new Map();
     this.deviceStore = globalThis.indexedDB ? new Devices.DeviceStore() : null;
@@ -129,11 +151,21 @@ export class TezgahPage {
     this.message = message;
     this.view({ state, message, data: this.data, page: this.page, writable: this.canWrite() && !this.locked, approved: this.approved && !this.locked,
       locked: this.locked, persistent: !!this.identity, loading: !!this.pending, stale: !['bagli', 'yeniden'].includes(state),
+      yaghane: this.yaghaneAllowed() && !this.locked,
       seconds: this.room ? Math.max(0, Math.ceil((this.qrDeadline - this.mono()) / 1000)) : 0 });
   }
 
   canWrite() {
     return this.approved && this.permissions.includes('tezgah.write');
+  }
+
+  /** Yağhane Kantar yalnız yağhane destekli APK + "mill" rolünde açılır; alan yoksa (eski APK) kapalı. */
+  yaghaneAllowed() {
+    const caps = this.capabilities;
+    if (!this.approved || !caps) {
+      return false;
+    }
+    return caps.yaghaneDestek === true && caps.rol === 'mill';
   }
 
   cancelCalls(message) {
@@ -217,6 +249,7 @@ export class TezgahPage {
     this.cancelCalls('Oturum kapandı.');
     this.commands.clear();
     this.permissions = [];
+    this.capabilities = null;
     this.onWipe();
     this.socketGeneration = (this.socketGeneration ?? 0) + 1;
     if (this.socket) {
@@ -269,6 +302,7 @@ export class TezgahPage {
         this.pending = null;
         this.cancelCalls('Telefon bağlantısı bekleniyor.');
         this.data = null;
+        this.capabilities = null;
         this.onWipe();
         this.publish('koptu', message);
       },
@@ -614,6 +648,7 @@ export class TezgahPage {
         Array.isArray(payload.permissions) && payload.permissions.includes('tezgah.read'),
       'GECERSIZ_ONAY');
       this.permissions = payload.permissions.slice();
+      this.capabilities = capabilitiesFrom(payload);
       this.approved = true;
       for (const command of this.commands.values()) command.checkAt = 0;
       this.reconcile();
@@ -658,7 +693,7 @@ export class TezgahPage {
     if (call) {
       this.calls.delete(payload.id);
       if (payload.type === 'cevap' && payload.ok === true && payload.op === call.op) call.resolve(payload.data);
-      else call.reject(new Error(payload.message || 'Telefon isteği tamamlayamadı.'));
+      else call.reject(callError(payload));
       return;
     }
     if (payload.type === 'olay' && payload.event === 'veri_degisti') {
