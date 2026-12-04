@@ -16,6 +16,14 @@ public final class TezgahWebPhone implements AutoCloseable {
         void tick();
         void backupDone(String id, boolean ok, String message);
         void close();
+
+        /**
+         * Bağlantı açılınca "onaylandi" paketine eklenecek yetenek/rol alanları (yaghane_destek, kullanici_rol).
+         * Varsayılan boş: alan eklemeyen eski uygulamalarla aynı paket gider.
+         */
+        default JSONObject capabilities() {
+            return new JSONObject();
+        }
     }
 
     public interface Enrollment {
@@ -277,7 +285,43 @@ public final class TezgahWebPhone implements AutoCloseable {
     }
     private String pendingEpoch,pendingNb;
     private static String safeCode(String code){return code!=null&&code.matches("[A-Z_]{1,40}")?code:"VERI_OKUNAMADI";}
-    private void activate(){channel=new TezgahWebCrypto.Channel(keys,session,epoch,"p2w");ready=true;send(TezgahWebDto.json("v",1,"type","onaylandi","session",session,"permissions",permissions(),"maxAgeSeconds",persistentDevice ? 2592000 : 28800,"idleLockSeconds",persistentDevice ? 1800 : 300));state.accept(true);}
+    private void activate() {
+        channel = new TezgahWebCrypto.Channel(keys, session, epoch, "p2w");
+        ready = true;
+        JSONObject approved = TezgahWebDto.json("v", 1, "type", "onaylandi", "session", session,
+                "permissions", permissions(),
+                "maxAgeSeconds", persistentDevice ? 2592000 : 28800,
+                "idleLockSeconds", persistentDevice ? 1800 : 300);
+        addCapabilities(approved);
+        send(approved);
+        state.accept(true);
+    }
+
+    /**
+     * Yeni alanlar mevcut alanların üzerine yazılmaz; eski web sayfaları bilmedikleri alanları yok sayar.
+     * Salt görüntüleme bağlantısında (komut motoru yok) alan eklenmez: web yağhane özelliğini açmaz.
+     */
+    private void addCapabilities(JSONObject approved) {
+        if (commands == null) {
+            return;
+        }
+        JSONObject extra = commands.capabilities();
+        if (extra == null) {
+            return;
+        }
+        Iterator<String> keys = extra.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            if (approved.has(key)) {
+                continue;
+            }
+            try {
+                approved.put(key, extra.get(key));
+            } catch (JSONException ignored) {
+                // Kodlanamayan ek alan bağlantıyı bozmaz; eski paket aynen gider.
+            }
+        }
+    }
     private void send(JSONObject payload){if(!ready()||!approval.canRead())return;output.accept(channel.seal(TezgahWebProtocol.utf8(payload.toString())).json());}
     public void changed(long revision){if(ready())send(TezgahWebDto.json("v",1,"type","olay","event","veri_degisti","sourceEpoch",TezgahWebChanges.SOURCE,"revision",Long.toString(revision),"scopes",new JSONArray().put("alimlar")));}
     public String expiryMessage() {

@@ -53,6 +53,27 @@ public final class TezgahWebCommands implements TezgahWebPhone.Commands {
         live = source;
     }
 
+    /** Telefondaki kullanım şekli (UserRole: producer/trader/both/mill). Servis bağlar; host testlerinde boş. */
+    private volatile String role = "";
+
+    /** Android servisi RoleActivity.role(context) değerini geçirir; geçersiz değer boş sayılır. */
+    public void role(String value) {
+        String clean = value == null ? "" : value.trim().toLowerCase(Locale.US);
+        if (!clean.matches("[a-z]{1,16}")) {
+            clean = "";
+        }
+        role = clean;
+    }
+
+    public String role() {
+        return role;
+    }
+
+    /** Bu APK'da TezgahWebMill (yağhane okumaları/komutları) vardır; rol ayrıca bildirilir. */
+    @Override public JSONObject capabilities() {
+        return TezgahWebDto.json("yaghane_destek", true, "kullanici_rol", role);
+    }
+
     public interface Host {
         void approval(String id, String message);
         void trace(String message);
