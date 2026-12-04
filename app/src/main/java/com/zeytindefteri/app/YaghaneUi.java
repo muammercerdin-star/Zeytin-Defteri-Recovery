@@ -26,7 +26,7 @@ import java.util.Locale;
 
 /**
  * Yağhane (fabrika) ekranlarının ortak görsel yardımcıları: palet, kart/buton/rozet, TL/kg/litre biçimleri,
- * form diyaloğu, seçim çipleri ve 5 sekmeli sabit alt menü (Aktif Yağhane · Defter · Cari · Kasa · Daha Fazla).
+ * form diyaloğu, seçim çipleri ve 5 sekmeli sabit alt menü (Kokpit · Defter · Cari · Kasa · Daha Fazla).
  * İş kuralı içermez; kayıtlar YaghaneQueue ve YaghaneFinance üzerinden yazılır.
  */
 public final class YaghaneUi {
@@ -510,14 +510,16 @@ public final class YaghaneUi {
         bg.setColor(NAV_BG);
         bg.setStroke(dp(a, 1), NAV_LINE);
         nav.setBackground(bg);
-        nav.addView(navItem(a, R.drawable.ic_elek_nav, "Aktif Yağhane", selected == TAB_HOME,
+        // Faz 2: sekmeler Patron Kokpiti ekranlarına gider. Eski yerel Defter/Cari/Kasa ekranları (YaghaneLedger/
+        // Cari/KasaActivity) menüden kalktı; sınıflar Faz 6 temizliğine kadar dokunulmadan durur.
+        nav.addView(navItem(a, R.drawable.ic_elek_nav, "Kokpit", selected == TAB_HOME,
                 v -> go(a, YaghaneHomeActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
         nav.addView(navItem(a, R.drawable.ic_archive_document, "Defter", selected == TAB_LEDGER,
-                v -> go(a, YaghaneLedgerActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
+                v -> go(a, PatronDefterActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
         nav.addView(navItem(a, R.drawable.ic_settings_users, "Cari", selected == TAB_CARI,
-                v -> go(a, YaghaneCariActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
+                v -> go(a, PatronCariActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
         nav.addView(navItem(a, R.drawable.ic_op_cloud, "Kasa", selected == TAB_KASA,
-                v -> go(a, YaghaneKasaActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
+                v -> go(a, PatronKasaActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
         nav.addView(navItem(a, R.drawable.ic_settings_nav, "Daha Fazla", false,
                 v -> more(a)), new LinearLayout.LayoutParams(0, -1, 1));
         return nav;
@@ -561,22 +563,42 @@ public final class YaghaneUi {
         }
     }
 
-    /** Daha Fazla: kullanım şekli (rol değiştir), ayarlar, yedekle. */
+    /**
+     * Daha Fazla (Patron Kokpiti): fabrika parolasını yeniden gir, kullanım şekli (rol değiştir), ayarlar,
+     * yedekle, onaylı çıkış ve sürüm bilgisi.
+     */
     public static void more(Activity a) {
         String role = UserRole.label(RoleActivity.role(a));
-        final String[] items = {"Kullanım şekli · " + role, "Ayarlar", "Yedekle / Geri yükle"};
+        final String[] items = {
+            "Fabrika parolasını yeniden gir",
+            "Kullanım şekli · " + role,
+            "Ayarlar",
+            "Yedekle / Geri yükle",
+            "Çıkış",
+            "Sürüm " + BuildConfig.VERSION_NAME,
+        };
         new AlertDialog.Builder(a)
-                .setItems(items, (dlg, which) -> {
-                    if (which == 0) {
-                        RoleActivity.open(a, false);
-                    } else if (which == 1) {
-                        Intent settings = new Intent(a, MainActivity.class);
-                        settings.putExtra("open_section", "PROFILE");
-                        a.startActivity(settings);
-                    } else {
-                        a.startActivity(new Intent(a, BackupActivity.class));
-                    }
-                })
+                .setItems(items, (dlg, which) -> moreSecildi(a, which))
                 .show();
+    }
+
+    private static void moreSecildi(Activity a, int which) {
+        if (which == 0) {
+            PatronEkran.parolaEkrani(a);
+        } else if (which == 1) {
+            RoleActivity.open(a, false);
+        } else if (which == 2) {
+            Intent settings = new Intent(a, MainActivity.class);
+            settings.putExtra("open_section", "PROFILE");
+            a.startActivity(settings);
+        } else if (which == 3) {
+            a.startActivity(new Intent(a, BackupActivity.class));
+        } else if (which == 4) {
+            PatronEkran.cikis(a);
+        } else {
+            String surum = "Zeytin Defteri " + BuildConfig.VERSION_NAME + "\n\n"
+                    + "Patron Kokpiti salt okunurdur: veriler ofis bilgisayarından (sira.zeytindefteri.tr) girilir.";
+            info(a, "Sürüm", surum);
+        }
     }
 }
