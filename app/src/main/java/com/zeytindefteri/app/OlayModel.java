@@ -1,0 +1,164 @@
+package com.zeytindefteri.app;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * GET /api/yaghane/olaylar cevabı ve her olayın Türkçe tek satırlık metni (saf Java + org.json).
+ * Olaylarda isim, telefon ya da tutar yoktur: yalnız kod, sayılar, sıra no ve işlemi yapan kullanıcı adı.
+ */
+final class OlayModel {
+
+    static final String IPTAL = "IPTAL";
+    static final String KILO_DEGISTI = "KILO_DEGISTI";
+    static final String TARIFE_ALTI = "TARIFE_ALTI";
+    static final String KASA_SILINDI = "KASA_SILINDI";
+    static final String HAT_DURDU = "HAT_DURDU";
+    static final String RANDIMAN = "RANDIMAN";
+
+    /** Bir olay satırı. */
+    static final class Olay {
+        final long id;
+        final long zaman;
+        final String kod;
+        final Integer siraNo;
+        final Double eski;
+        final Double yeni;
+        final String kullaniciAdi;
+
+        Olay(long id, long zaman, String kod, Integer siraNo, Double eski, Double yeni, String kullaniciAdi) {
+            this.id = id;
+            this.zaman = zaman;
+            this.kod = kod == null ? "" : kod;
+            this.siraNo = siraNo;
+            this.eski = eski;
+            this.yeni = yeni;
+            this.kullaniciAdi = kullaniciAdi;
+        }
+    }
+
+    final List<Olay> olaylar;
+    final int okunmamis;
+
+    private OlayModel(List<Olay> olaylar, int okunmamis) {
+        this.olaylar = Collections.unmodifiableList(olaylar);
+        this.okunmamis = okunmamis;
+    }
+
+    /** Ham JSON'u okur; bozuksa null. */
+    static OlayModel oku(String json) {
+        if (json == null) {
+            return null;
+        }
+        try {
+            JSONObject o = new JSONObject(json);
+            List<Olay> l = new ArrayList<>();
+            JSONArray dizi = o.optJSONArray("olaylar");
+            if (dizi != null) {
+                for (int i = 0; i < dizi.length(); i++) {
+                    JSONObject x = dizi.optJSONObject(i);
+                    if (x != null) {
+                        l.add(satir(x));
+                    }
+                }
+            }
+            int okunmamis = (int) KokpitModel.uzun(o, "okunmamis", 0);
+            return new OlayModel(l, okunmamis);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Olay satir(JSONObject x) {
+        long id = KokpitModel.uzun(x, "id", 0);
+        long zaman = KokpitModel.uzun(x, "zaman", 0);
+        String kod = KokpitModel.metin(x, "kod");
+        Double no = KokpitModel.sayi(x, "sira_no");
+        Integer siraNo = no == null ? null : no.intValue();
+        Double eski = KokpitModel.sayi(x, "eski");
+        Double yeni = KokpitModel.sayi(x, "yeni");
+        String kim = KokpitModel.metin(x, "kullanici_adi");
+        return new Olay(id, zaman, kod, siraNo, eski, yeni, kim);
+    }
+
+    /** En büyük olay kimliği (okundu işareti için); liste boşsa 0. */
+    long sonId() {
+        long son = 0;
+        for (Olay o : olaylar) {
+            son = Math.max(son, o.id);
+        }
+        return son;
+    }
+
+    /** Yeniden eskiye sıralı kopya (ekranda en yeni üstte). */
+    List<Olay> yenidenEskiye() {
+        List<Olay> l = new ArrayList<>(olaylar);
+        Collections.reverse(l);
+        return l;
+    }
+
+    /**
+     * Tek satır metin:
+     * IPTAL → "Sıra 4 iptal edildi (200 kg) · ofis1 · 14:20"
+     * KILO_DEGISTI → "Sıra 3 kilo değişti: 390 → 410 kg · ofis1 · 14:25"
+     * diğerleri → "Sıra 4 · Hat durdu · ofis1 · 14:20" (olmayan parçalar atlanır).
+     */
+    static String metin(Olay o) {
+        StringBuilder b = new StringBuilder();
+        if (IPTAL.equals(o.kod)) {
+            b.append(siraOnEki(o)).append(" iptal edildi");
+            if (o.eski != null) {
+                b.append(" (").append(KokpitModel.kg(o.eski)).append(')');
+            }
+        } else if (KILO_DEGISTI.equals(o.kod)) {
+            b.append(siraOnEki(o)).append(" kilo değişti: ");
+            b.append(sayi(o.eski)).append(" → ").append(sayi(o.yeni)).append(" kg");
+        } else {
+            if (o.siraNo != null) {
+                b.append("Sıra ").append(o.siraNo).append(" · ");
+            }
+            b.append(etiket(o.kod));
+        }
+        if (o.kullaniciAdi != null && !o.kullaniciAdi.isEmpty()) {
+            b.append(" · ").append(o.kullaniciAdi);
+        }
+        if (o.zaman > 0) {
+            b.append(" · ").append(KokpitModel.saat(o.zaman));
+        }
+        return b.toString();
+    }
+
+    /** Kod etiketi (genel metin). */
+    static String etiket(String kod) {
+        if (IPTAL.equals(kod)) {
+            return "İptal";
+        }
+        if (KILO_DEGISTI.equals(kod)) {
+            return "Kilo değişti";
+        }
+        if (TARIFE_ALTI.equals(kod)) {
+            return "Tarife altı ücret";
+        }
+        if (KASA_SILINDI.equals(kod)) {
+            return "Kasa kaydı silindi";
+        }
+        if (HAT_DURDU.equals(kod)) {
+            return "Hat durdu";
+        }
+        if (RANDIMAN.equals(kod)) {
+            return "Randıman uyarısı";
+        }
+        return kod == null || kod.isEmpty() ? "Olay" : "Olay: " + kod;
+    }
+
+    private static String siraOnEki(Olay o) {
+        return o.siraNo == null ? "Bir sıra" : "Sıra " + o.siraNo;
+    }
+
+    private static String sayi(Double d) {
+        return d == null ? "?" : KokpitModel.sayiYaz(d, 0, 1);
+    }
+}

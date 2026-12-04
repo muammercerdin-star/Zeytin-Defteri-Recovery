@@ -1,0 +1,5 @@
+{
+  "yaghane": { "kisa_ad": "ortahan" },
+  "ozet": { "islenen_kg": 12450.5, "biter": "yarın 07:30", "teslim_bekleyen_sayi": "üç" },
+  "sira": [ { "sira_no": 9, "durum": "sirada", "kg": "abc" }, "satır değil", null ]
+}

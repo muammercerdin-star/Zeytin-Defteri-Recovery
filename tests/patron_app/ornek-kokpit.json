@@ -1,0 +1,41 @@
+{
+  "yaghane": { "ad": "[FABRİKA]", "kisa_ad": "ortahan" },
+  "gun": "2026-11-22",
+  "saat": "17:55",
+  "simdi": 1795359300000,
+  "ayar": {
+    "kapasite_kg_saat": 800,
+    "gun_baslangic": 5,
+    "yag_birimi": "litre",
+    "hak_orani": 10,
+    "ucret_kg": 5,
+    "hat_esik_dk": 60,
+    "kantar_acik": false,
+    "kasa_acik": false,
+    "anahtar_izi": "__IZ__",
+    "duraklama": null,
+    "gelecekte_eklenecek": { "bilinmeyen": true }
+  },
+  "ozet": {
+    "islenen_kg": 1100,
+    "cikan_yag": 220,
+    "randiman": 5,
+    "sirada_sayi": 2,
+    "sirada_kg": 1250,
+    "isleniyor_sayi": 1,
+    "bitti_sayi": 2,
+    "teslim_bekleyen_sayi": 1,
+    "biter": "19:40",
+    "hak_yag_toplam": 22,
+    "beklenen_ucret_toplam": 3100
+  },
+  "sira": [
+    { "id": 11, "sira_no": 1, "kod": "2114", "durum": "bitti", "kap": "kasa", "kasa": 31, "kg": 620, "gelis": 1763790000000, "baslama": 1763791000000, "bitis": 1763795000000, "tahmini": null, "yag_kg": 124, "asit": 0.4, "hak_yag": 12.4, "ucret_kg": 5, "teslim": 1, "ad_sifreli": "__AD0__" },
+    { "id": 12, "sira_no": 2, "kod": "2115", "durum": "bitti", "kap": "cuval", "kasa": null, "kg": 480, "gelis": 1763790100000, "baslama": 1763795100000, "bitis": 1763799000000, "tahmini": null, "yag_kg": 96, "asit": null, "hak_yag": 9.6, "ucret_kg": null, "teslim": 0, "ad_sifreli": "__AD1__" },
+    { "id": 13, "sira_no": 3, "kod": "2119", "durum": "isleniyor", "kap": "kasa", "kasa": 25, "kg": 410, "gelis": 1763790200000, "baslama": 1763820000000, "bitis": null, "tahmini": "18:25", "yag_kg": null, "asit": null, "hak_yag": null, "ucret_kg": null, "teslim": 0, "ad_sifreli": "__AD2__" },
+    { "id": 14, "sira_no": 4, "kod": "2120", "durum": "iptal", "kap": "kasa", "kasa": 10, "kg": 200, "gelis": 1763790300000, "baslama": null, "bitis": null, "tahmini": null, "yag_kg": null, "asit": null, "hak_yag": null, "ucret_kg": null, "teslim": 0, "ad_sifreli": null },
+    { "id": 15, "sira_no": 5, "kod": "2121", "durum": "sirada", "kap": "kasa", "kasa": 40, "kg": 1000, "gelis": 1763790400000, "baslama": null, "bitis": null, "tahmini": "18:30", "yag_kg": null, "asit": null, "hak_yag": null, "ucret_kg": null, "teslim": 0, "ad_sifreli": "__AD3__" },
+    { "id": 16, "sira_no": 6, "kod": "2122", "durum": "sirada", "kap": "kasa", "kasa": 10, "kg": 250, "gelis": 1763790500000, "baslama": null, "bitis": null, "tahmini": "19:45", "yag_kg": null, "asit": null, "hak_yag": null, "ucret_kg": null, "teslim": 0, "ad_sifreli": "1.bozukmetin" }
+  ],
+  "olay": { "okunmamis": 2, "son_id": 7 }
+}

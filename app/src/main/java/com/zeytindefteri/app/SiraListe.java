@@ -4,9 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -74,25 +71,16 @@ final class SiraListe {
 
     /** Şifreli maskeyi çözer ("1." + b64u(iv12 + şifreli + etiket16)). Anahtar yoksa / çözülemezse null. */
     static String maskeCoz(String anahtarB64, String sifreli) {
-        if (!anahtarGecerli(anahtarB64) || sifreli == null || !sifreli.startsWith("1.")) {
+        if (!anahtarGecerli(anahtarB64)) {
             return null;
         }
-        try {
-            byte[] anahtar = b64uCoz(anahtarB64);
-            byte[] birlesik = b64uCoz(sifreli.substring(2));
-            if (anahtar == null || anahtar.length != 32 || birlesik == null || birlesik.length < 12 + 16 + 1) {
-                return null;
-            }
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            GCMParameterSpec iv = new GCMParameterSpec(128, birlesik, 0, 12);
-            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(anahtar, "AES"), iv);
-            c.updateAAD(EK_VERI.getBytes(StandardCharsets.UTF_8));
-            byte[] acik = c.doFinal(birlesik, 12, birlesik.length - 12);
-            String m = new String(acik, StandardCharsets.UTF_8);
-            return maskeBicimi(m) ? m : null;
-        } catch (Exception e) {
+        byte[] ekVeri = EK_VERI.getBytes(StandardCharsets.UTF_8);
+        byte[] acik = SifreliMetin.coz(b64uCoz(anahtarB64), ekVeri, sifreli);
+        if (acik == null) {
             return null;
         }
+        String m = new String(acik, StandardCharsets.UTF_8);
+        return maskeBicimi(m) ? m : null;
     }
 
     /** Çözülen metin gerçekten maske mi (tam ad gösterilmesin diye uygulama da denetler). */
@@ -100,35 +88,8 @@ final class SiraListe {
         return m != null && m.matches("\\p{L}{1,2}\\*( \\p{L}{1,3}\\*\\*)?");
     }
 
-    /** b64url (dolgusuz) çözücü; minSdk 24'te java.util.Base64 olmadığı için elle. Bozuksa null. */
+    /** b64url (dolgusuz) çözücü; ortak yardımcıya (SifreliMetin) devreder. Bozuksa null. */
     static byte[] b64uCoz(String s) {
-        String alfabe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-        int n = s.length();
-        if (n % 4 == 1) {
-            return null;
-        }
-        byte[] out = new byte[n * 3 / 4];
-        int acc = 0;
-        int bits = 0;
-        int k = 0;
-        for (int i = 0; i < n; i++) {
-            int v = alfabe.indexOf(s.charAt(i));
-            if (v < 0) {
-                return null;
-            }
-            acc = (acc << 6) | v;
-            bits += 6;
-            if (bits >= 8) {
-                bits -= 8;
-                out[k] = (byte) ((acc >> bits) & 0xFF);
-                k++;
-            }
-        }
-        if (k == out.length) {
-            return out;
-        }
-        byte[] kesik = new byte[k];
-        System.arraycopy(out, 0, kesik, 0, k);
-        return kesik;
+        return SifreliMetin.b64uCoz(s);
     }
 }

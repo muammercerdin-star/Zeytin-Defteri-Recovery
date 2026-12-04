@@ -1,0 +1,10 @@
+{
+  "yaghane": { "ad": "[FABRİKA]", "kisa_ad": "ortahan" },
+  "gun": "2026-11-21",
+  "saat": "07:02",
+  "simdi": 1795233720000,
+  "ayar": { "kapasite_kg_saat": 800, "gun_baslangic": 5, "yag_birimi": "kg", "hak_orani": null, "ucret_kg": null, "hat_esik_dk": 60, "kantar_acik": false, "kasa_acik": false, "anahtar_izi": null, "duraklama": null },
+  "ozet": { "islenen_kg": 0, "cikan_yag": 0, "randiman": null, "sirada_sayi": 0, "sirada_kg": 0, "isleniyor_sayi": 0, "bitti_sayi": 0, "teslim_bekleyen_sayi": null, "biter": null, "hak_yag_toplam": 0, "beklenen_ucret_toplam": 0 },
+  "sira": [],
+  "olay": { "okunmamis": 0, "son_id": 0 }
+}

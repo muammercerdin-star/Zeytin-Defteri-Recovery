@@ -1,0 +1,33 @@
+#!/bin/bash
+# Patron Kokpiti (Faz 2) saf Java testleri: fabrika anahtarı (JS ile ortak vektör), kokpit/olay modelleri,
+# HTTP cevap eşlemesi. Ortak vektör: Node 22 web/sira/yaghane/js/anahtar.js'yi çalıştırır, Java aynı sonucu bulur.
+set -e
+DIR=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$DIR/../.." && pwd)
+A="$ROOT/app/src/main/java/com/zeytindefteri/app"
+JSON_JAR=${JSON_JAR:-/usr/share/java/json.jar}
+export TZ=${TZ:-Europe/Istanbul}
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+
+node --version
+node "$DIR/vektor.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$T/vektor.json"
+
+javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
+  "$A/TezgahWebProtocol.java" \
+  "$A/TezgahWebCrypto.java" \
+  "$A/SifreliMetin.java" \
+  "$A/FabrikaAnahtari.java" \
+  "$A/KokpitModel.java" \
+  "$A/OlayModel.java" \
+  "$A/PatronYanit.java" \
+  "$DIR/FabrikaAnahtariTest.java" \
+  "$DIR/KokpitModelTest.java" \
+  "$DIR/OlayModelTest.java" \
+  "$DIR/PatronYanitTest.java"
+
+CP="$T/classes:$JSON_JAR"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.FabrikaAnahtariTest "$T/vektor.json"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KokpitModelTest "$DIR" "$T/vektor.json"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronYanitTest
