@@ -436,17 +436,18 @@ const OLAY_LIMIT_VARSAYILAN = 50;
 const OLAY_LIMIT_EN_COK = 200;
 
 /**
- * Asıl yazımı ve olay yazımını aynı D1 batch'inde çalıştırır (biri yazılıp öteki yazılmamış olamaz).
- * goc-olay.sql yoksa olay sorguları batch'e hiç eklenmez; asıl işlem bugünkü gibi çalışır. Asıl yazımın
- * (ilk sorgunun) sonucu döner.
+ * Olay yazımını ve asıl yazımı aynı D1 batch'inde (tek işlem) çalıştırır: biri yazılıp öteki yazılmamış olamaz.
+ * Olay sorguları asıl yazımdan ÖNCE ve onunla aynı koşulla çalışır; böylece asıl yazım uygulanmazsa olay da yazılmaz.
+ * goc-olay.sql yoksa olay sorguları batch'e hiç eklenmez; asıl işlem bugünkü gibi çalışır. Asıl yazımın sonucu döner.
  */
-async function olayliYaz(db, asil, olaylar) {
-  const sorgular = [...asil];
+async function olayliYaz(db, olaylar, asil) {
+  const sorgular = [];
   if (await gocOlayVar(db)) {
     sorgular.push(...olaylar);
   }
+  sorgular.push(asil);
   const sonuclar = await db.batch(sorgular);
-  return sonuclar[0];
+  return sonuclar[sonuclar.length - 1];
 }
 
 async function gocOlayGerekli(db) {
@@ -1041,15 +1042,16 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       if (veri.beklenen === "sirada" || veri.beklenen === "isleniyor") {
         kosul = "durum = '" + veri.beklenen + "'";
       }
+      // Denetim olayı (goc-olay.sql): güncellemeden ÖNCE, aynı batch'te ve AYNI koşulla yazılır; işlem içinde ikisi
+      // aynı durumu görür, iptal uygulanmazsa olay da yazılmaz.
+      const olay = env.DB.prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski) " +
+          "SELECT yaghane_id, ?, 'IPTAL', id, ?, kg FROM sira WHERE id = ? AND yaghane_id = ? AND " + kosul
+      ).bind(simdi, o.kullanici_id, id, o.yaghane_id);
       const guncelle = env.DB.prepare(
         "UPDATE sira SET durum = 'iptal', bitis = ? WHERE id = ? AND yaghane_id = ? AND " + kosul
       ).bind(simdi, id, o.yaghane_id);
-      // Denetim olayı (goc-olay.sql): aynı batch'te, yalnız iptal gerçekten uygulandıysa (satır şimdi bu anla iptal).
-      const olay = env.DB.prepare(
-        "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski) " +
-          "SELECT yaghane_id, ?, 'IPTAL', id, ?, kg FROM sira WHERE id = ? AND yaghane_id = ? AND durum = 'iptal' AND bitis = ?"
-      ).bind(simdi, o.kullanici_id, id, o.yaghane_id, simdi);
-      const r = await olayliYaz(env.DB, [guncelle], [olay]);
+      const r = await olayliYaz(env.DB, [olay], guncelle);
       if (r.meta.changes !== 1) {
         await cakisma(env.DB, o, id);
       }
