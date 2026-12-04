@@ -1,5 +1,6 @@
 # Zeytin Defteri CI (İş Emri #05)
-# - host-tests: Android'siz host testleri (Java 17 + Node 20 + Python 3). Gizli anahtar, PostgreSQL ve tarayıcı istemez.
+# - host-tests: Android'siz host testleri (Java 17 + Node 22 + Python 3). Gizli anahtar, PostgreSQL ve tarayıcı istemez.
+#   Node 22: tests/sira_worker node:sqlite kullanır (Node 20'de yok). tests/sira_e2e tarayıcı istediği için burada yok.
 # - android-debug-apk: assembleDebug ve debug APK'yı 14 gün saklanan artifact olarak yükler.
 #   work/** push'larında çalışmaz (dakika kotası); main, release/**, PR ve elle tetiklemede çalışır.
 name: CI
@@ -40,7 +41,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: org.json JAR'ını /usr/share/java/json.jar yoluna koy
         run: |
@@ -56,7 +57,7 @@ jobs:
       - name: Test betiklerini doğrula
         run: |
           set -eu
-          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page; do
+          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page sira_web sira_worker; do
             test -f "tests/$suite/run.sh" || { echo "Eksik: tests/$suite/run.sh"; exit 1; }
           done
 
@@ -80,6 +81,12 @@ jobs:
 
       - name: tests/web_page
         run: sh tests/web_page/run.sh
+
+      - name: tests/sira_web
+        run: sh tests/sira_web/run.sh
+
+      - name: tests/sira_worker
+        run: sh tests/sira_worker/run.sh
 
   android-debug-apk:
     name: android-debug-apk
