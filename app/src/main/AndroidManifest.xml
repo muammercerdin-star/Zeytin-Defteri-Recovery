@@ -386,6 +386,9 @@
         <activity android:name=".YaghaneLedgerActivity" android:exported="false" />
         <activity android:name=".YaghaneCariActivity" android:exported="false" />
         <activity android:name=".YaghaneKasaActivity" android:exported="false" />
+        <!-- Faz 2: Patron Kokpiti (salt okunur). Yeni izin yok. -->
+        <activity android:name=".PatronGirisActivity" android:exported="false" />
+        <activity android:name=".FabrikaParolaActivity" android:exported="false" />
         <activity android:name=".OilActivity" android:exported="false" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".LearnedActivity" android:exported="false" android:screenOrientation="portrait" />

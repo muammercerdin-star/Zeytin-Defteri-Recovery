@@ -14,6 +14,8 @@ public class View {
     public void setVisibility(int v) {}
     public void setTag(Object tag) {}
     public void setMinimumHeight(int h) {}
+    public void setEnabled(boolean enabled) {}
+    public void setAlpha(float alpha) {}
     public void setHorizontalScrollBarEnabled(boolean b) {}
     public final <T extends View> T findViewWithTag(Object tag) { return null; }
 }

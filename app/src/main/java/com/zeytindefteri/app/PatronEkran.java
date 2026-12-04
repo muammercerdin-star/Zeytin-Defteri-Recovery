@@ -1,0 +1,125 @@
+package com.zeytindefteri.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.view.Gravity;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * Patron Kokpiti ekranlarının ortak parçaları (YaghaneUi koyu teması üstüne): sayfa iskeleti, bilgi kartı,
+ * oturum yönlendirmesi ve onaylı çıkış. Ağ çağrıları SiraPatronIstemci.calistir ile arka planda yapılır.
+ */
+final class PatronEkran {
+
+    private PatronEkran() {
+    }
+
+    /**
+     * Kaydırılabilir gövde + (tab >= 0 ise) alt menü. Gövde döner; içerik ona eklenir.
+     * tab < 0: alt menüsüz alt ekran (giriş, parola, olaylar).
+     */
+    static LinearLayout iskelet(Activity a, int tab) {
+        a.getWindow().setStatusBarColor(YaghaneUi.BG);
+        a.getWindow().setNavigationBarColor(YaghaneUi.BG);
+        LinearLayout root = new LinearLayout(a);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(YaghaneUi.BG);
+        ScrollView scroll = new ScrollView(a);
+        scroll.setFillViewport(true);
+        LinearLayout body = new LinearLayout(a);
+        body.setOrientation(LinearLayout.VERTICAL);
+        int pad = YaghaneUi.dp(a, 16);
+        body.setPadding(pad, YaghaneUi.dp(a, 14), pad, YaghaneUi.dp(a, 20));
+        scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (tab >= 0) {
+            root.addView(YaghaneUi.bottomNav(a, tab), new LinearLayout.LayoutParams(-1, YaghaneUi.dp(a, 68)));
+        }
+        a.setContentView(root);
+        return body;
+    }
+
+    /** Başlık bloğu: küçük üst satır + büyük başlık. */
+    static void baslik(Activity a, LinearLayout body, String ust, String baslik) {
+        body.addView(YaghaneUi.text(a, ust, 13, YaghaneUi.MUTED, false));
+        body.addView(YaghaneUi.text(a, baslik, 28, YaghaneUi.TEXT, true), YaghaneUi.margins(a, -1, -2, 2));
+    }
+
+    /** Başlıklı, açıklamalı salt bilgi kartı. */
+    static LinearLayout bilgiKarti(Activity a, String baslik, String metin) {
+        LinearLayout card = YaghaneUi.card(a);
+        card.addView(YaghaneUi.text(a, baslik, 17, YaghaneUi.TEXT, true));
+        TextView t = YaghaneUi.text(a, metin, 15, YaghaneUi.MUTED, false);
+        t.setLineSpacing(0, 1.15f);
+        card.addView(t, YaghaneUi.margins(a, -1, -2, 6));
+        card.setContentDescription(baslik + ". " + metin);
+        return card;
+    }
+
+    /** Uyarı şeridi (kırmızı ya da sarı zemin). */
+    static TextView serit(Activity a, String metin, int renk, int zemin) {
+        TextView t = YaghaneUi.text(a, metin, 15, renk, true);
+        int p = YaghaneUi.dp(a, 12);
+        t.setPadding(p, YaghaneUi.dp(a, 10), p, YaghaneUi.dp(a, 10));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setBackground(YaghaneUi.round(a, zemin, renk, 12));
+        return t;
+    }
+
+    /** Giriş ekranına döner; geri yığını temizlenir. */
+    static void giriseDon(Activity a) {
+        Intent i = new Intent(a, PatronGirisActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        a.startActivity(i);
+        a.finish();
+    }
+
+    /** Kokpite döner (giriş/parola sonrası); geri yığını temizlenir. */
+    static void kokpiteDon(Activity a) {
+        Intent i = new Intent(a, YaghaneHomeActivity.class);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        a.startActivity(i);
+        a.finish();
+    }
+
+    /** Fabrika parolası ekranını açar. */
+    static void parolaEkrani(Activity a) {
+        a.startActivity(new Intent(a, FabrikaParolaActivity.class));
+    }
+
+    /** Onaylı çıkış: sunucu oturumu kapatılır (ağ yoksa yine de), çerez, sır ve önbellek silinir. */
+    static void cikis(Activity a) {
+        String mesaj = "Bu telefondaki patron oturumu, fabrika parolası ve kayıtlı kokpit bilgileri silinir. "
+                + "Yeniden girmek için kullanıcı adı, şifre ve fabrika parolası gerekir.";
+        YaghaneUi.confirm(a, "Çıkış yapılsın mı?", mesaj, "Çıkış yap", () -> {
+            PatronDepo depo = new PatronDepo(a);
+            SiraPatronIstemci istemci = new SiraPatronIstemci(depo);
+            SiraPatronIstemci.calistir(() -> {
+                try {
+                    istemci.cikis();
+                } finally {
+                    depo.cikis();
+                }
+                return Boolean.TRUE;
+            }, (tamam, hata) -> giriseDon(a));
+        });
+    }
+
+    /** Sır varsa ve sunucudaki izle eşleşiyorsa ad anahtarı (çağıran işi bitince sıfırlar); yoksa null. */
+    static byte[] adAnahtari(PatronDepo depo, KokpitModel k) {
+        byte[] sir = depo.sir();
+        if (sir == null || k.kisaAd == null) {
+            return null;
+        }
+        try {
+            if (!FabrikaAnahtari.izTutar(sir, k.kisaAd, k.anahtarIzi)) {
+                return null;
+            }
+            return FabrikaAnahtari.adAnahtari(sir, k.kisaAd);
+        } finally {
+            java.util.Arrays.fill(sir, (byte) 0);
+        }
+    }
+}
