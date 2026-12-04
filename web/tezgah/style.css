@@ -312,6 +312,20 @@ footer { border-top: 1px solid var(--line); padding: 20px max(3vw, 16px); displa
   .yg-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* TV'deki tablo, Tezgâh'ın kart-satır tablosundan (td:nth-child ::after ' kg', ' kasa', 'Borç ') etkilenmesin:
+   klasik tablo düzenine döner (Tezgâh kuralları yalnız Tezgâh listesi için yazıldı). */
+.tv-body table { display: table; width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 16px; }
+.tv-body tbody { display: table-row-group; }
+.tv-body thead { display: table-header-group; }
+.tv-body tr { display: table-row; border: 0; background: none; padding: 0; order: 0; }
+.tv-body th, .tv-body td { display: table-cell; padding: 16px 18px; text-align: right; border-bottom: 1px solid #263b46; color: inherit; font-size: inherit; font-weight: inherit; white-space: nowrap; }
+.tv-body th:nth-child(-n+2), .tv-body td:nth-child(-n+2) { text-align: left; }
+.tv-body td::after, .tv-body td::before { content: none; }
+.tv-body td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+.tv-body td.tv-no { color: var(--green); font-weight: 750; }
+.tv-body tr.tv-row.scale td { color: var(--muted); }
+.tv-body tr.tv-row.scale td.tv-no { color: var(--gold); }
+
 /* ---- Bekleme salonu TV panosu (1920×1080) ---- */
 .tv-body { background: #050F16; overflow: hidden; }
 .tv { height: 100vh; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 1.6vh; padding: 2.2vh 2.4vw; font-size: clamp(16px, 1.3vw, 30px); }
