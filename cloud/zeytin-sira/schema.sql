@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS yaghane (
   hak_orani REAL CHECK (hak_orani IS NULL OR (hak_orani >= 0 AND hak_orani <= 50)),
   -- Sıkım ücreti, zeytin kilosu başına TL (goc-ucret.sql). Boş = ücret yok.
   ucret_kg REAL CHECK (ucret_kg IS NULL OR (ucret_kg >= 0 AND ucret_kg <= 1000)),
-  -- Patron ayarları (goc-patron.sql). Hat durdu eşiği dakika (NULL = 60); kantar ve kasa özellikleri varsayılan
+  -- Patron ayarları (goc-patron.sql). Hat durdu eşiği dakika (NULL = hat uyarısı kapalı); kantar ve kasa özellikleri varsayılan
   -- kapalı (0). Kişisel veri değil.
   hat_esik_dk INTEGER CHECK (hat_esik_dk IS NULL OR hat_esik_dk BETWEEN 15 AND 600),
   kantar_acik INTEGER NOT NULL DEFAULT 0,

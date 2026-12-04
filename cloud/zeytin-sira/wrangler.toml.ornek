@@ -23,7 +23,7 @@ database_id = "BURAYA_D1_KIMLIGI"
 
 # Saatlik temizlik: şifreli ad ve elle giriş özeti 24 saat, satırlar 90 gün sonra silinir.
 [triggers]
-crons = ["17 * * * *"]
+crons = ["17 * * * *", "*/10 * * * *"]
 
 [vars]
 SITE_ORIGIN = "https://sira.zeytindefteri.tr"

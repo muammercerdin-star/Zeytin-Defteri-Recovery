@@ -287,7 +287,8 @@ esit(olayTekrarHata, null, "goc-olay tekrar çalıştırmak güvenli (IF NOT EXI
   esit((await istek("GET", "/api/yaghane/kokpit", undefined, O)).status, 403, "kokpit: ofis 403");
   esit((await istek("GET", "/api/yaghane/kokpit", undefined, H)).status, 403, "kokpit: havuzcu 403");
   esit((await istek("GET", "/api/yaghane/kokpit")).status, 401, "kokpit: oturumsuz 401");
-  esit(anahtarlar(k.body), ["ayar", "gun", "olay", "ozet", "saat", "simdi", "sira", "yaghane"], "kokpit: üst alanlar beyaz liste");
+  esit(anahtarlar(k.body), ["ayar", "bildirim", "gun", "olay", "ozet", "saat", "simdi", "sira", "yaghane"], "kokpit: üst alanlar beyaz liste (Faz 3: bildirim)");
+  esit(k.body.bildirim, { cihaz_kayitli: false, gece: null }, "kokpit: kayıtlı cihaz yokken bildirim alanı");
   esit(anahtarlar(k.body.yaghane), ["ad", "kisa_ad"], "kokpit: yaghane alanları");
   esit(anahtarlar(k.body.ayar), ["anahtar_izi", "duraklama", "gun_baslangic", "hak_orani", "hat_esik_dk", "kantar_acik", "kapasite_kg_saat", "kasa_acik", "ucret_kg", "yag_birimi"], "kokpit: ayar alanları");
   esit(
@@ -306,8 +307,8 @@ esit(olayTekrarHata, null, "goc-olay tekrar çalıştırmak güvenli (IF NOT EXI
   esit([k.body.gun, k.body.saat, k.body.simdi], ["2026-11-22", "11:30", simdi], "kokpit: gün, saat, şimdi");
   esit(
     [k.body.ayar.hak_orani, k.body.ayar.ucret_kg, k.body.ayar.yag_birimi, k.body.ayar.hat_esik_dk, k.body.ayar.kantar_acik, k.body.ayar.kasa_acik],
-    [10, 5, "litre", 60, false, false],
-    "kokpit: ayar değerleri (hat eşiği boşsa 60)"
+    [10, 5, "litre", null, false, false],
+    "kokpit: ayar değerleri (hat eşiği boşsa null = hat uyarısı kapalı, Faz 3)"
   );
   // Elle hesap: bitenler A 620/124, B 480/96, C 1150/yağsız. Randıman = (620+480) / (124+96) = 5.
   const beklenen = {

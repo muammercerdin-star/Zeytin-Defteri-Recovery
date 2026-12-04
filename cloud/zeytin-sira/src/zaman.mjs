@@ -49,6 +49,16 @@ export function saatDakika(ms) {
   return new Date(ms + TR_OFFSET_MS).toISOString().slice(11, 16);
 }
 
+/** Gece aralığı (Türkiye saati): 22:00 dahil, 05:00 hariç. */
+export const GECE_BASLANGIC_SAAT = 22;
+export const GECE_BITIS_SAAT = 5;
+
+/** Türkiye saatiyle gece mi (22:00–05:00)? Patron bildiriminin gece kuralı buna bakar. */
+export function geceMi(ms) {
+  const saat = new Date(ms + TR_OFFSET_MS).getUTCHours();
+  return saat >= GECE_BASLANGIC_SAAT || saat < GECE_BITIS_SAAT;
+}
+
 /** Bulut kotası UTC gece yarısı sıfırlanır: istek sayacı UTC takvim gününe göre tutulur. */
 export function utcGunu(ms) {
   return isoTarih(ms);

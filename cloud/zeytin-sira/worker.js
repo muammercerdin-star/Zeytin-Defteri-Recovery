@@ -3,6 +3,11 @@
 // Sunucu okunabilir kişisel veri görmez: ad fabrika anahtarıyla tarayıcıda şifrelenir, telefon hiç gelmez.
 import { apiIstegi, json } from "./src/api.mjs";
 import { temizle } from "./src/temizlik.mjs";
+import { hatDenetle } from "./src/patron_bildirim.mjs";
+
+// Zamanlanmış tetikleyiciler (wrangler.toml [triggers] crons ile aynı yazılır).
+export const CRON_TEMIZLIK = "17 * * * *";
+export const CRON_HAT = "*/10 * * * *";
 
 // Android App Links: ofis QR'ı (sira.zeytindefteri.tr/<token>) uygulamayı açsın diye uygulamanın imza parmak
 // izleri. Worker'dan açıkça sunulur (doğru application/json + SPA yönlendirmesine kapılmaz). Play App Signing'e
@@ -37,11 +42,25 @@ export async function handle(request, env, ctx, simdi) {
   return json({ hata: "YOK", mesaj: "Bulunamadı." }, 404);
 }
 
+/**
+ * Saatlik temizlik ("17 * * * *") ve 10 dakikalık hat denetimi ("*\/10 * * * *") ayrı çalışır: biri ötekini tetiklemez.
+ * Bilinmeyen bir cron ifadesi (eski ayar) bugünkü gibi temizlik sayılır.
+ */
+export function zamanli(event, env, ctx, simdi) {
+  const cron = event && event.cron;
+  if (cron === CRON_HAT) {
+    ctx.waitUntil(hatDenetle(env, simdi));
+    return "hat";
+  }
+  ctx.waitUntil(temizle(env.DB, simdi));
+  return "temizlik";
+}
+
 export default {
   async fetch(request, env, ctx) {
     return handle(request, env, ctx, Date.now());
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(temizle(env.DB, Date.now()));
+    zamanli(event, env, ctx, Date.now());
   },
 };
