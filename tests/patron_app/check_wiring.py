@@ -123,6 +123,11 @@ check("Fabrika parolasını yeniden gir" in more and "PatronEkran.cikis(a)" in m
       "Daha Fazla: parola, çıkış, sürüm")
 check("YaghaneUi.confirm(a, \"Çıkış yapılsın mı?\"" in read("PatronEkran.java"), "çıkış onaylı")
 
+# İz önce sunucudan taze alınır; önbellek yalnız ağ hatasında (Anahtarı yenile sonrası eski iz doğru parolayı reddetmesin).
+iz_govde = parola[parola.index("private void izGetir()"):parola.index("private void izOnbellektenAyarla(")]
+check("istemci.kokpit(null)" in iz_govde and "kokpitOnbellek" not in iz_govde, "parola ekranı izi sunucudan taze alır")
+check("izOnbellektenAyarla(h.getMessage())" in iz_govde, "önbellekteki iz yalnız sunucuya ulaşılamazsa")
+
 # ---------------------------------------------------------------- korunan sınıflar ve manifest
 for name in ["TezgahWebMill.java", "YaghaneWebBridge.java", "YaghaneQueue.java", "YaghaneFinance.java"]:
     check((APP / name).exists(), name + " silinmedi (Faz 6)")

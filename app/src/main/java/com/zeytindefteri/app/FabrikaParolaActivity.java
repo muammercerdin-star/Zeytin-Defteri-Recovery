@@ -106,14 +106,11 @@ public final class FabrikaParolaActivity extends Activity {
         kaydet.setAlpha(hazir ? 1f : 0.45f);
     }
 
-    /** Sunucudaki anahtar izi: önbellekteki kokpitten; yoksa kokpit bir kez çekilir. */
+    /**
+     * Sunucudaki anahtar izi her açılışta sunucudan taze alınır: ofiste "Anahtarı yenile" yapıldıysa önbellekteki
+     * eski iz doğru parolayı reddettirirdi. Önbelleğe yalnız sunucuya ulaşılamazsa bakılır.
+     */
     private void izGetir() {
-        PatronDepo.Onbellek o = depo.kokpitOnbellek();
-        KokpitModel k = o == null ? null : KokpitModel.oku(o.json);
-        if (k != null) {
-            izAyarla(k);
-            return;
-        }
         durumYaz("Fabrika bilgisi alınıyor…", YaghaneUi.MUTED);
         SiraPatronIstemci istemci = new SiraPatronIstemci(depo);
         SiraPatronIstemci.calistir(() -> istemci.kokpit(null), (json, h) -> {
@@ -125,12 +122,24 @@ public final class FabrikaParolaActivity extends Activity {
                 return;
             }
             if (h != null) {
-                durumYaz(h.getMessage(), YaghaneUi.CORAL);
+                izOnbellektenAyarla(h.getMessage());
                 return;
             }
             durum.setVisibility(TextView.GONE);
             izAyarla(KokpitModel.oku(json));
         });
+    }
+
+    /** Sunucuya ulaşılamadığında son kayıtlı kokpitteki izi kullanır; o da yoksa hatayı gösterir. */
+    private void izOnbellektenAyarla(String hata) {
+        PatronDepo.Onbellek o = depo.kokpitOnbellek();
+        KokpitModel k = o == null ? null : KokpitModel.oku(o.json);
+        if (k == null) {
+            durumYaz(hata, YaghaneUi.CORAL);
+            return;
+        }
+        durum.setVisibility(TextView.GONE);
+        izAyarla(k);
     }
 
     private void izAyarla(KokpitModel k) {
