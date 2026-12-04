@@ -1,0 +1,18 @@
+# Kota kalkanı: Claude oturumlarında okunması gereksiz derleme çıktıları, loglar ve eski raporlar.
+build/
+.gradle/
+.idea/
+*.apk
+*.aab
+*.log
+IS-EMRI-*
+IS_EMRI_*
+FINAL-*
+BUILD-*
+PIYASA-*
+ZEYTIN-LIGI-*
+ANA_SAYFA_*
+ELEK_ARSIVI_*
+V7-*
+V8-*
+V9-*

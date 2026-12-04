@@ -7,12 +7,33 @@ package com.zeytindefteri.app;
 public final class UserRole {
     public static final String PRODUCER = "producer", TRADER = "trader", BOTH = "both";
     public static final String VIEW_GARDEN = "garden", VIEW_TEZGAH = "tezgah";
+    /** Yağhane / fabrika işletmesi (B2B). Bahçe zorunlu değil, kendi ana ekranı açılır. */
+    public static final String MILL = "mill";
+    public static final String VIEW_MILL = "mill";
 
     private UserRole() {}
 
     public static String parse(String raw) {
         String r = raw == null ? "" : raw.trim().toLowerCase(java.util.Locale.US);
-        return PRODUCER.equals(r) || TRADER.equals(r) || BOTH.equals(r) ? r : "";
+        boolean known = PRODUCER.equals(r) || TRADER.equals(r) || BOTH.equals(r);
+        boolean mill = MILL.equals(r);
+        return known || mill ? r : "";
+    }
+
+    /** Yağhane / fabrika kullanıcısı mı? */
+    public static boolean isMill(String role) {
+        return MILL.equals(parse(role));
+    }
+
+    /**
+     * Uygulama açılınca Yağhane ana ekranı mı açılsın? Yalnız yağhane rolünde ve özel bir ekran istenmediyse.
+     * lastView şimdilik kullanılmaz; yağhane rolünün tek görünümü vardır (ileride geçiş için imzada tutulur).
+     */
+    public static boolean opensMill(String role, String lastView, boolean explicitTarget) {
+        if (explicitTarget) {
+            return false;
+        }
+        return isMill(role);
     }
 
     public static boolean chosen(String role) { return !parse(role).isEmpty(); }
@@ -24,7 +45,13 @@ public final class UserRole {
     }
 
     /** Bahçe/üretici ekranları kullanılır mı (üretici, ikisi de ya da henüz seçilmedi)? */
-    public static boolean hasGarden(String role) { return !TRADER.equals(parse(role)); }
+    public static boolean hasGarden(String role) {
+        String r = parse(role);
+        if (MILL.equals(r)) {
+            return false;
+        }
+        return !TRADER.equals(r);
+    }
 
     /**
      * Uygulama açılınca Tezgâh ana ekranı mı açılsın? Tezgâhçı: evet. İkisi de: en son Tezgâh'ta kaldıysa.
@@ -45,6 +72,7 @@ public final class UserRole {
             case PRODUCER: return "Üretici";
             case TRADER: return "Tezgâhçı";
             case BOTH: return "Üretici ve tezgâhçı";
+            case MILL: return "Yağhane / Fabrika";
             default: return "Seçilmedi";
         }
     }
