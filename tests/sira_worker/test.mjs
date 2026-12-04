@@ -127,6 +127,12 @@ const SITE = "https://sira.zeytindefteri.tr";
 const TUZ = "test-gizli-tuz-0123456789abcdef0123456789";
 const db = new D1();
 db.exec(readFileSync(join(dir, "schema.sql"), "utf8"));
+// SIRA_GOCSUZ=1: Faz 1 göçleri (goc-patron, goc-olay) uygulanmamış canlı veritabanı taklit edilir; bütün mevcut
+// testler o hâlde de aynen geçmeli.
+if (process.env.SIRA_GOCSUZ === "1") {
+  const { gocsuzYap } = await import("./gocsuz.mjs");
+  gocsuzYap(db);
+}
 const env = { DB: db, GIZLI_TUZ: TUZ, SITE_ORIGIN: SITE };
 const args = tohum.argumanlar(["--fabrika", "[FABRİKA ADI]", "--kisa", "ornekyaghane", "--ofis", "ofis1", "--havuzcu", "havuz1", "--tekrar", "2000"]);
 db.exec(await tohum.tohumSql(args, { ofis: "ofis-sifresi-1", havuzcu: "havuz-sifresi-1" }, T));
@@ -737,6 +743,10 @@ const m = [];
 {
   const db2 = new D1();
   db2.exec(readFileSync(join(dir, "schema.sql"), "utf8"));
+  // Göçsüz kipte ikinci veritabanı da göçsüz olur (canlıda tek veritabanı vardır; süreçteki sütun önbelleği ortaktır).
+  if (process.env.SIRA_GOCSUZ === "1") {
+    (await import("./gocsuz.mjs")).gocsuzYap(db2);
+  }
   const a2 = tohum.argumanlar(["--fabrika", "[F]", "--kisa", "isabetfab", "--ofis", "ofisx", "--havuzcu", "havuzx", "--tekrar", "2000"]);
   db2.exec(await tohum.tohumSql(a2, { ofis: "ofis-sifresi-x", havuzcu: "havuz-sifresi-x" }, T));
   const env2 = { DB: db2, GIZLI_TUZ: TUZ, SITE_ORIGIN: SITE };

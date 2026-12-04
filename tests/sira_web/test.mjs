@@ -403,6 +403,22 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(!/localStorage|setItem\(.*sifre/.test(of.slice(of.indexOf("kullanıcılar (yalnız ofis)"), of.indexOf("// ---------------------------------------------------------------- formlar"))), "şifre tarayıcıya kaydedilmez");
   }
 
+  // Faz 1: Kullanıcılar kartında Patron seçeneği (ofis panelinin tek görünür eki)
+  {
+    const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+    const secim = ofHtml.slice(ofHtml.indexOf('<select id="k-rol">'), ofHtml.indexOf("</select>", ofHtml.indexOf('<select id="k-rol">')));
+    const secenekler = [...secim.matchAll(/<option value="([a-z]+)">([^<]+)<\/option>/g)].map((x) => x[1] + "=" + x[2]);
+    check(JSON.stringify(secenekler) === JSON.stringify(["havuzcu=Havuzcu", "ofis=Ofis", "patron=Patron (cep kokpiti)"]), "rol listesinde havuzcu, ofis ve patron seçeneği");
+    check(ofHtml.includes('id="k-patron-not" class="not gizli"') && ofHtml.includes("Patron telefondan kullanıcı adı ve şifreyle girer; ilk girişte fabrika parolasını bir kez yazar."), "patron notu var, başta gizli");
+    check(of.includes('$("k-rol").addEventListener("change", patronNotunuGuncelle)') && of.includes('$("k-patron-not").classList.toggle("gizli", !patron)'), "Patron seçilince not görünür");
+    check(of.includes('return "patron";') && of.includes("rolAdi(k) + (k.ben"), "listede patron etiketi");
+    const kullanicilar = of.slice(of.indexOf("function kullanicilariCiz()"), of.indexOf("async function kullaniciEkle("));
+    check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
+    check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
+    const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
+    check(sw.includes('const SURUM = "zs-16";'), "sw önbellek sürümü bir arttı (zs-16)");
+  }
+
   // Kap: kasa / çuval / dökme
   {
     const O = await import(join(js, "ortak.js"));
