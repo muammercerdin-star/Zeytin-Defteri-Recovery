@@ -834,11 +834,14 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const gor = readFileSync(join(js, "gorunum.js"), "utf8");
   const vm = await import("node:vm");
 
-  // Görünüm seçimi: gorunum.js'i sahte tarayıcıda çalıştır.
-  const gorunumCalistir = (arama, kayitli) => {
-    const depo = new Depo();
+  // Görünüm seçimi: gorunum.js'i sahte tarayıcıda çalıştır. T2'den beri anahtar zd_gorunum (çıkışta silinmez).
+  const gorunumCalistir = (arama, kayitli, eskiKayit, depoVer) => {
+    const depo = depoVer || new Depo();
     if (kayitli) {
-      depo.setItem("zs_gorunum", kayitli);
+      depo.setItem("zd_gorunum", kayitli);
+    }
+    if (eskiKayit) {
+      depo.setItem("zs_gorunum", eskiKayit);
     }
     const siniflar = new Set();
     const ctx = {
@@ -847,15 +850,15 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
       document: { documentElement: { classList: { add: (c) => siniflar.add(c) } } },
     };
     vm.runInNewContext(gor, ctx);
-    return { yeni: siniflar.has("yeni-panel"), kayit: depo.getItem("zs_gorunum") };
+    return { yeni: siniflar.has("yeni-panel"), kayit: depo.getItem("zd_gorunum") };
   };
   esit(gorunumCalistir("", null), { yeni: false, kayit: null }, "varsayılan ESKİ görünüm (hiçbir şey yazılmaz)");
-  esit(gorunumCalistir("", "yeni"), { yeni: true, kayit: "yeni" }, "localStorage zs_gorunum=yeni yeni görünümü açar");
+  esit(gorunumCalistir("", "yeni"), { yeni: true, kayit: "yeni" }, "localStorage zd_gorunum=yeni yeni görünümü açar");
   esit(gorunumCalistir("?gorunum=yeni", null), { yeni: true, kayit: "yeni" }, "?gorunum=yeni seçer ve saklar");
   esit(gorunumCalistir("?gorunum=eski", "yeni"), { yeni: false, kayit: "eski" }, "?gorunum=eski eski görünüme döndürür");
   esit(gorunumCalistir("?gorunum=baska", "eski"), { yeni: false, kayit: "eski" }, "geçersiz adres değeri yok sayılır");
   esit([P.adresGorunumu("?gorunum=yeni"), P.adresGorunumu("?gorunum=eski"), P.adresGorunumu("?x=1")], ["yeni", "eski", null], "adres kuralı modülde de aynı");
-  check(P.GORUNUM_ANAHTARI === "zs_gorunum" && gor.includes('var ANAHTAR = "zs_gorunum";'), "seçim anahtarı zs_gorunum");
+  check(P.GORUNUM_ANAHTARI === "zd_gorunum" && gor.includes('var ANAHTAR = "zd_gorunum";'), "seçim anahtarı zd_gorunum");
 
   // Eski görünüm: ofis.js'in kullandığı bütün id'ler sayfada aynen duruyor.
   const idler = [...new Set([...of.matchAll(/\$\("([a-z0-9-]+)"\)/g)].map((m) => m[1]))];
@@ -1096,6 +1099,53 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(yakin.length === 1 && !yakin[0].baglanti && yakin[0].metin.includes("≈ 3.000 kg/saat, ayar 5.000 kg/saat"), "hız %50 içinde → hız yazılır, bağlantı yok");
   check(!readFileSync(join(js, "ozet.js"), "utf8").includes("api("), "ozet.js istek atmaz (saf)");
 
+  // Görünüm anahtarı: çıkıştan sağ çıkar, eski ad bir kez aktarılır
+  const d1 = new Depo();
+  d1.setItem("zs_gorunum", "yeni");
+  esit(P.gorunumAktar(d1), "yeni", "eski zs_gorunum değeri okunur");
+  esit([d1.getItem("zd_gorunum"), d1.getItem("zs_gorunum")], ["yeni", null], "eski ad yeni ada aktarılır, eskisi silinir");
+  const d2 = new Depo();
+  d2.setItem("zd_gorunum", "eski");
+  d2.setItem("zs_gorunum", "yeni");
+  esit([P.gorunumAktar(d2), d2.getItem("zd_gorunum"), d2.getItem("zs_gorunum")], ["eski", "eski", null], "yeni adda değer varsa eski değer üstüne yazmaz");
+  esit(P.gorunumAktar(new Depo()), null, "kayıt yoksa null");
+  const vm2 = await import("node:vm");
+  const gor2 = readFileSync(join(js, "gorunum.js"), "utf8");
+  const gorunumCalistir = (arama, kayitli, eskiKayit, depoVer) => {
+    const depo = depoVer || new Depo();
+    if (eskiKayit) {
+      depo.setItem("zs_gorunum", eskiKayit);
+    }
+    const siniflar = new Set();
+    const ctx = {
+      URLSearchParams,
+      window: { location: { search: arama }, localStorage: depo, setTimeout: () => 0 },
+      document: { documentElement: { classList: { add: (c) => siniflar.add(c) } } },
+    };
+    vm2.runInNewContext(gor2, ctx);
+    return { yeni: siniflar.has("yeni-panel"), kayit: depo.getItem("zd_gorunum") };
+  };
+  esit(gorunumCalistir("", null, "yeni"), { yeni: true, kayit: "yeni" }, "gorunum.js de eski adı aktarır ve yeni görünümü açar");
+  const d3 = new Depo();
+  gorunumCalistir("", null, "eski", d3);
+  esit([d3.getItem("zd_gorunum"), d3.getItem("zs_gorunum")], ["eski", null], "gorunum.js aktarımdan sonra eski adı siler");
+  // cikisYap: zs_ önekli kişisel kayıtlar silinir, zd_gorunum kalır.
+  const cikisDepo = new Depo();
+  cikisDepo.setItem("zd_gorunum", "yeni");
+  cikisDepo.setItem("zs_anahtar_ornek", "GIZLI");
+  cikisDepo.setItem("zs_tel_x", "905551112233");
+  const eskiWindow = globalThis.window;
+  const eskiFetch = globalThis.fetch;
+  globalThis.window = { location: { href: "/yaghane/ofis.html" } };
+  globalThis.fetch = async () => ({ status: 200, json: async () => ({}) });
+  try {
+    await O.cikisYap(cikisDepo, "ornek");
+  } finally {
+    globalThis.window = eskiWindow;
+    globalThis.fetch = eskiFetch;
+  }
+  esit([cikisDepo.getItem("zd_gorunum"), cikisDepo.getItem("zs_anahtar_ornek"), cikisDepo.getItem("zs_tel_x")], ["yeni", null, null], "çıkışta görünüm seçimi kalır, anahtar ve telefon silinir");
+
   // Sayfa bağlantıları (statik)
   const gj = readFileSync(join(js, "gosterge.js"), "utf8");
   const pj2 = readFileSync(join(js, "panel.js"), "utf8");
@@ -1113,6 +1163,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (let i = 0; i <= 100; i += 5) {
     check(css2.includes(".panel-y-" + i + " { height: " + i + "%; }") && css2.includes(".panel-g-" + i + " { width: " + i + "%; }"), "yükseklik/genişlik sınıfı %" + i);
   }
+  check(/\.panel-araclar \.ara-kutu \{[^}]*min-width: 180px/.test(css2) && /\.panel-araclar \{[^}]*flex-wrap: nowrap/.test(css2), "üst şerit: arama esner (min 180 px), düğmeler aynı satırda");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

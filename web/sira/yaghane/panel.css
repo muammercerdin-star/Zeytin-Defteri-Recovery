@@ -91,9 +91,11 @@ html.yeni-panel h2.panel-baslik {
 }
 html.yeni-panel h2.panel-baslik::after { display: none; }
 .panel-baslik:focus { outline: none; }
-.panel-araclar { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: wrap; }
+/* Arama kutusu esner (en az 180 px), düğmeler hep aynı satırda kalır: araçlar başlığın yanına sığmazsa bütün olarak
+   alt satıra iner (T2 düzeltmesi: 900–1300 px'te "+ Yeni müşteri" tek başına alta düşüyordu). */
+.panel-araclar { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex-wrap: nowrap; }
 .panel-araclar #durakla-yer, .panel-araclar #yeni-ac { flex: 0 0 auto; white-space: nowrap; }
-.panel-araclar .ara-kutu { flex: 0 1 360px; min-width: 220px; }
+.panel-araclar .ara-kutu { flex: 1 1 360px; min-width: 180px; max-width: 480px; }
 .panel-araclar .ara-kutu input { min-height: 48px; border-radius: 12px; }
 .panel-araclar #durakla-yer button {
   border-radius: 12px; background: #FFF4DC; border-color: #D9A33A; color: #6E4700; box-shadow: none;
@@ -251,6 +253,12 @@ html.yeni-panel .panel-hat-bitti { flex: 0 0 auto; min-height: 52px; padding: 10
   .panel-ozet-izgara { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Orta genişlik (menü açıkken araçlar tek satıra sığmıyorsa): düğmeler bir satırda, arama kutusu alt satırda. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .panel-araclar { flex-wrap: wrap; }
+  .panel-araclar .ara-kutu { order: 3; flex: 1 1 100%; max-width: none; }
+}
+
 /* ---------------------------------------------------------------- telefon ve dar ekran */
 @media (max-width: 900px) {
   .panel-kabuk { display: block; }
@@ -274,7 +282,8 @@ html.yeni-panel .panel-hat-bitti { flex: 0 0 auto; min-height: 52px; padding: 10
   html.yeni-panel main.genis { padding: 18px 16px 32px; }
   html.yeni-panel h2.panel-baslik { font-size: 28px; }
   .panel-ust { align-items: stretch; flex-direction: column; }
-  .panel-araclar .ara-kutu { flex: 1 1 100%; min-width: 0; }
+  .panel-araclar { flex-wrap: wrap; }
+  .panel-araclar .ara-kutu { flex: 1 1 100%; min-width: 0; max-width: none; }
   .panel-araclar #durakla-yer, .panel-araclar #yeni-ac { flex: 1 1 0; }
   .panel-araclar #durakla-yer button { width: 100%; }
   /* Gösterge paneli: kartlar iki sütun, bölümler tek sütun; hat kutusu alt alta. */

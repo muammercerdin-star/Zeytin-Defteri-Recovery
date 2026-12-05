@@ -1,8 +1,14 @@
 // Yeni ofis paneli (T1, T2): menü verisi, sayfa yönlendirmesi, rozet sayıları ve klavye kısayolları.
 // DOM'a dokunmaz; tarayıcıda panel.js kullanır, Node'da tests/sira_web aynısını sınar.
 
-/** Görünüm seçimi bu tarayıcıda bu anahtarla saklanır ("yeni" | "eski"; yoksa eski). */
-export const GORUNUM_ANAHTARI = "zs_gorunum";
+/**
+ * Görünüm seçimi bu tarayıcıda bu anahtarla saklanır ("yeni" | "eski"; yoksa eski). Kişisel veri değildir:
+ * "zd_" önekli olduğu için çıkışta silinmez (cikisYap yalnız "zs_" önekli anahtarları siler).
+ */
+export const GORUNUM_ANAHTARI = "zd_gorunum";
+
+/** T1'deki eski ad: bir kez okunup GORUNUM_ANAHTARI'na aktarılır, sonra silinir. */
+export const ESKI_GORUNUM_ANAHTARI = "zs_gorunum";
 
 /**
  * Sol menü: tek dizi. Sıra = ekrandaki sıra; aynı "grup" değeri art arda gelen öğeleri tek başlık altında toplar.
@@ -159,3 +165,33 @@ export function adresGorunumu(arama) {
   return null;
 }
 
+/**
+ * Görünüm seçiminin T1 adından (zs_gorunum) yeni ada (zd_gorunum) bir kez aktarımı. Yeni adda değer varsa ona
+ * dokunulmaz; eski ad her durumda silinir. Dönen: geçerli kayıtlı seçim ("yeni" | "eski" | null).
+ * gorunum.js (modül değil, <head> içinde) aynı kuralı uygular; testler ikisini de sınar.
+ */
+export function gorunumAktar(depo) {
+  if (!depo) {
+    return null;
+  }
+  let yeniDeger = null;
+  let eskiDeger = null;
+  try {
+    yeniDeger = depo.getItem(GORUNUM_ANAHTARI);
+    eskiDeger = depo.getItem(ESKI_GORUNUM_ANAHTARI);
+  } catch {
+    return null;
+  }
+  try {
+    if (yeniDeger === null && (eskiDeger === "yeni" || eskiDeger === "eski")) {
+      depo.setItem(GORUNUM_ANAHTARI, eskiDeger);
+      yeniDeger = eskiDeger;
+    }
+    if (eskiDeger !== null) {
+      depo.removeItem(ESKI_GORUNUM_ANAHTARI);
+    }
+  } catch {
+    // depolama yazılamıyorsa okunan değer bu açılış için geçerli
+  }
+  return yeniDeger === "yeni" || yeniDeger === "eski" ? yeniDeger : null;
+}

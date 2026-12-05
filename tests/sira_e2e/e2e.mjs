@@ -523,12 +523,46 @@ try {
   const ozetTasma = await ofis.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(ozetTasma <= 1, "390 px'te gösterge panelinde yatay taşma yok: " + ozetTasma);
   await ofis.screenshot({ path: cikti + "/10b-gosterge-telefon.png", fullPage: true });
+  // Üst şerit (T1 düzeltmesi): orta genişlikte düğmeler aynı satırda, arama en az 180 px
+  for (const genislik of [1300, 1100, 950]) {
+    await ofis.setViewportSize({ width: genislik, height: 900 });
+    await ofis.waitForTimeout(150);
+    const serit = await ofis.evaluate(() => {
+      const a = document.querySelector("#durakla-yer button").getBoundingClientRect();
+      const b = document.getElementById("yeni-ac").getBoundingClientRect();
+      const ara = document.querySelector(".panel-araclar .ara-kutu").getBoundingClientRect();
+      return { ayniSatir: Math.abs(a.top - b.top) < 2, ara: Math.round(ara.width), araAltta: ara.top > b.bottom - 1 };
+    });
+    check(serit.ayniSatir && serit.ara >= 180, genislik + " px: düğmeler aynı satırda, arama ≥ 180 px: " + JSON.stringify(serit));
+    if (genislik === 950) {
+      check(serit.araAltta, "950 px: çok darsa önce arama kutusu alt satıra iner");
+    }
+  }
   await ofis.setViewportSize({ width: 1366, height: 900 });
+  // Çıkış + giriş: görünüm seçimi korunur (kişisel veri değil), kişisel kayıtlar silinir
+  await ofis.click("#cikis");
+  await ofis.waitForURL("**/yaghane/");
+  const cikisSonrasi = await ofis.evaluate(() => ({ gorunum: localStorage.getItem("zd_gorunum"), zs: Object.keys(localStorage).filter((k) => k.startsWith("zs_")) }));
+  check(cikisSonrasi.gorunum === "yeni" && cikisSonrasi.zs.length === 0, "çıkışta görünüm seçimi kalır, zs_ kayıtları silinir: " + JSON.stringify(cikisSonrasi));
+  await ofis.fill("#ad", "ofis1");
+  await ofis.fill("#sifre", "ofis-sifresi-1");
+  await ofis.click("#gir");
+  await ofis.waitForURL("**/yaghane/ofis.html");
+  await ofis.waitForSelector("html.yeni-panel.panel-hazir #panel-nav a");
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
+  check(true, "çıkış + giriş sonrası yeni görünüm ve Gösterge paneli açılır");
+  await ofis.waitForSelector('#ozet-dikkat .panel-dikkat-oge[data-uyari="anahtar"]');
+  check((await ofis.getAttribute('#ozet-dikkat .panel-dikkat-oge[data-uyari="anahtar"] a', "href")) === "#anahtar", "anahtar silinince Dikkat kartı uyarır (menüdeki nokta ile aynı kaynak)");
+  await ofis.click('#panel-nav a[href="#anahtar"]');
+  await ofis.fill("#ofis-parola", parola);
+  await ofis.click("#anahtar-icerik button[type=submit]");
+  await ofis.waitForSelector("#anahtar-icerik .bilgilendirme");
+  check(true, "anahtar yeniden yazıldı");
   // Eski görünüme dönüş
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
   await ofis.waitForSelector("#tablo tr");
   check(await ofis.locator("#panel-nav").count() === 0 && await ofis.locator(".marka-cubuk").isVisible(), "?gorunum=eski eski görünüme döndürür");
-  check(await ofis.evaluate(() => localStorage.getItem("zs_gorunum")) === "eski", "seçim tarayıcıda saklanır");
+  check(await ofis.evaluate(() => localStorage.getItem("zd_gorunum")) === "eski", "seçim tarayıcıda saklanır (zd_gorunum)");
   check((await ofis.textContent("#gorunum-dugme")).includes("kapalı"), "Kullanım kartında görünüm düğmesi kapalı görünür");
 
   // ------------------------------------------------ çıkış izi bırakmaz

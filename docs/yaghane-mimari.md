@@ -182,8 +182,8 @@ sonraki iş emirleri T numarasıyla yazılır. Yukarıdaki sabit kararlar (A–H
 
 - **T1 — Panel iskeleti:** ofis panelini solda sabit menülü, sayfalara bölünmüş düzene geçirmek; işlevler aynı,
   yeni görünüm isteğe bağlı (varsayılan eski). Göç yok.
-  Uygulama: `web/sira/yaghane/js/gorunum.js` (seçim: `?gorunum=yeni|eski` > localStorage `zs_gorunum` > eski;
-  `zs_` önekli olduğu için çıkışta sıfırlanır), `js/panel-menu.js` (tek menü dizisi; öğe `kosul` ile bir ayara
+  Uygulama: `web/sira/yaghane/js/gorunum.js` (seçim: `?gorunum=yeni|eski` > localStorage `zd_gorunum` > eski;
+  T2'den beri `zd_` önekli: kişisel veri değil, çıkışta silinmez; T1'deki `zs_gorunum` bir kez aktarılır), `js/panel-menu.js` (tek menü dizisi; öğe `kosul` ile bir ayara
   bağlanır, ayar kapalıysa görünmez), `js/panel.js` (mevcut bölümleri aynı id'lerle sayfa kaplarına taşır, hash
   yönlendirmesi, F2 ve `/` kısayolları), `panel.css` (yalnız `html.yeni-panel` altında). Rozetler `/api/yaghane/gun`
   cevabından gelir; ek istek yoktur.
