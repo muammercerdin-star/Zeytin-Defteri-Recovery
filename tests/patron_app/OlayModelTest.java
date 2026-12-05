@@ -118,6 +118,36 @@ public final class OlayModelTest {
                 + "\"kullanici_adi\":\"ofis2\",\"ad_sifreli\":" + JSONObject.quote(a.getString("metin")) + "}],\"okunmamis\":0}";
         OlayModel t = OlayModel.oku(tarife).adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd);
         esit("Sıra 2 · " + ad + " · Tarife altı ücret · ofis2 · 14:20", OlayModel.metin(t.olaylar.get(0)), "genel metinde ad");
+
+        // ------------------------------------------------------------ T3b: yeni olay metinleri
+        long t1610 = ms("2026-12-05T13:10:00Z");
+        long t1705 = ms("2026-12-05T14:05:00Z");
+        String tarifeAd = "{\"olaylar\":[{\"id\":30,\"zaman\":" + t1610 + ",\"kod\":\"TARIFE_ALTI\",\"sira_no\":6,\"eski\":5,\"yeni\":4.2,"
+                + "\"kullanici_adi\":\"ofis1\",\"ad_sifreli\":" + JSONObject.quote(a.getString("metin")) + "}],\"okunmamis\":1}";
+        OlayModel ta = OlayModel.oku(tarifeAd).adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd);
+        esit("Sıra 6 · " + ad + " tarife altı: 4,2 TL/kg (tarife 5 TL/kg) · 16:10", OlayModel.metin(ta.olaylar.get(0)), "TARIFE_ALTI adlı (iş emri metni)");
+        esit("Sıra 6 tarife altı: 4,2 TL/kg (tarife 5 TL/kg) · 16:10", OlayModel.metin(OlayModel.oku(tarifeAd).olaylar.get(0)), "TARIFE_ALTI ad çözülemezse yalnız sıra no");
+        esit("Sıra 6 tarife altı: 4,75 TL/kg (tarife 5,5 TL/kg) · 16:10", metin(31, t1610, "TARIFE_ALTI", 6, 5.5, 4.75, "ofis1"), "TARIFE_ALTI iki ondalık; eski = tarife, yeni = uygulanan");
+        esit("Bir sıra tarife altı: 4 TL/kg (tarife 5 TL/kg) · 16:10", metin(32, t1610, "TARIFE_ALTI", null, 5.0, 4.0, null), "TARIFE_ALTI sıra no yok");
+        esit("Sıra 6 · Tarife altı ücret · ofis1 · 16:10", metin(33, t1610, "TARIFE_ALTI", 6, 5.0, null, "ofis1"), "TARIFE_ALTI değer eksikse genel metin");
+        esit("Cari kaydı düzeltildi (ters kayıt) · ofis1 · 17:05", metin(34, t1705, "CARI_DUZELTME", 6, null, null, "ofis1"), "CARI_DUZELTME (sıra no, tutar, isim yok)");
+        String duzAd = "{\"olaylar\":[{\"id\":35,\"zaman\":" + t1705 + ",\"kod\":\"CARI_DUZELTME\",\"sira_no\":6,\"eski\":2350,\"yeni\":0,"
+                + "\"kullanici_adi\":\"ofis1\",\"ad_sifreli\":" + JSONObject.quote(a.getString("metin")) + "}],\"okunmamis\":1}";
+        String duz = OlayModel.metin(OlayModel.oku(duzAd).adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd).olaylar.get(0));
+        esit("Cari kaydı düzeltildi (ters kayıt) · ofis1 · 17:05", duz, "CARI_DUZELTME: ad çözülse de ve sayı gelse de isim/tutar yazılmaz");
+        esit(false, duz.contains(ad) || duz.contains("2350") || duz.contains("2.350"), "CARI_DUZELTME metninde isim ve tutar yok");
+        esit("Cari kaydı düzeltildi (ters kayıt) · 17:05", metin(36, t1705, "CARI_DUZELTME", null, null, null, null), "CARI_DUZELTME kullanıcısız");
+        esit("Kasa kaydı aynı anda değiştirildi · ofis2 · 17:05", metin(37, t1705, "KASA_EZILDI", null, null, null, "ofis2"), "KASA_EZILDI");
+        esit("Gün sonu kapanışı değiştirildi · ofis1 · 17:05", metin(38, t1705, "KAPANIS_DEGISTI", null, null, null, "ofis1"), "KAPANIS_DEGISTI");
+        esit("Stok uyarısı · 17:05", metin(39, t1705, "STOK_UYARI", null, null, null, null), "STOK_UYARI");
+        esit("Sıra 6 · Tartım değiştirildi · havuz1 · 17:05", metin(40, t1705, "TARTIM_DEGISTI", 6, null, null, "havuz1"), "TARTIM_DEGISTI");
+        esit("Cari kaydı düzeltildi (ters kayıt)", OlayModel.etiket("CARI_DUZELTME"), "etiket CARI_DUZELTME");
+        esit("Kasa kaydı aynı anda değiştirildi", OlayModel.etiket("KASA_EZILDI"), "etiket KASA_EZILDI");
+        esit("Gün sonu kapanışı değiştirildi", OlayModel.etiket("KAPANIS_DEGISTI"), "etiket KAPANIS_DEGISTI");
+        esit("Stok uyarısı", OlayModel.etiket("STOK_UYARI"), "etiket STOK_UYARI");
+        esit("Tartım değiştirildi", OlayModel.etiket("TARTIM_DEGISTI"), "etiket TARTIM_DEGISTI");
+        // Bildirim aynı metni kullanır (PatronBildirim.goster → OlayModel.metin); kilit ekranı yine içeriksiz.
+        esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı T3b'de de içeriksiz");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {

@@ -19,6 +19,13 @@ final class OlayModel {
     static final String KASA_SILINDI = "KASA_SILINDI";
     static final String HAT_DURDU = "HAT_DURDU";
     static final String RANDIMAN = "RANDIMAN";
+    /** T3a/T3b: ofiste ters kayıt (tutar ve isim olayda yok). */
+    static final String CARI_DUZELTME = "CARI_DUZELTME";
+    /** Gelecek iş emirleri için şimdiden metni hazır kodlar (goc-olay-kod.sql). */
+    static final String KASA_EZILDI = "KASA_EZILDI";
+    static final String KAPANIS_DEGISTI = "KAPANIS_DEGISTI";
+    static final String STOK_UYARI = "STOK_UYARI";
+    static final String TARTIM_DEGISTI = "TARTIM_DEGISTI";
 
     /** Patron bildiriminin kilit ekranı (herkese açık) sürümü: içerik yok (Faz 3). */
     static final String KILIT_METNI = "Yağhane: yeni uyarı";
@@ -135,11 +142,26 @@ final class OlayModel {
      * KILO_DEGISTI → "Sıra 3 kilo değişti: 390 → 410 kg · ofis1 · 14:25"
      * HAT_DURDU → "Hat 45 dakikadır durdu · 14:20" (dakika yoksa "Hat durdu · 14:20")
      * RANDIMAN → "Sıra 7 randıman düşük: 6,1 kg/lt (7 günlük ort. 5,0) · 14:25" (değer yoksa genel metin)
-     * diğerleri → "Sıra 4 · Tarife altı ücret · ofis1 · 14:20" (olmayan parçalar atlanır).
+     * TARIFE_ALTI → "Sıra 6 · Mehmet Kaya tarife altı: 4,2 TL/kg (tarife 5 TL/kg) · 16:10" (eski = tarife, yeni =
+     *   uygulanan; ad çözülemezse yalnız sıra no; iş emrindeki metin gibi kullanıcı adı yazılmaz; değer yoksa genel metin)
+     * CARI_DUZELTME → "Cari kaydı düzeltildi (ters kayıt) · ofis1 · 17:05" (olayda tutar ve isim yok; uydurulmaz)
+     * diğerleri → "Sıra 4 · Kasa kaydı silindi · ofis1 · 14:20" (olmayan parçalar atlanır; KASA_EZILDI, KAPANIS_DEGISTI,
+     *   STOK_UYARI, TARTIM_DEGISTI de bu genel biçimde, kullanıcı ve saatle).
      */
     static String metin(Olay o) {
         StringBuilder b = new StringBuilder();
-        if (IPTAL.equals(o.kod)) {
+        if (TARIFE_ALTI.equals(o.kod) && o.eski != null && o.yeni != null) {
+            b.append(siraOnEki(o)).append(" tarife altı: ");
+            b.append(KokpitModel.sayiYaz(o.yeni, 0, 2)).append(" TL/kg (tarife ");
+            b.append(KokpitModel.sayiYaz(o.eski, 0, 2)).append(" TL/kg)");
+            if (o.zaman > 0) {
+                b.append(" · ").append(KokpitModel.saat(o.zaman));
+            }
+            return b.toString();
+        }
+        if (CARI_DUZELTME.equals(o.kod)) {
+            b.append(etiket(o.kod));
+        } else if (IPTAL.equals(o.kod)) {
             b.append(siraOnEki(o)).append(" iptal edildi");
             if (o.eski != null) {
                 b.append(" (").append(KokpitModel.kg(o.eski)).append(')');
@@ -187,6 +209,21 @@ final class OlayModel {
         }
         if (RANDIMAN.equals(kod)) {
             return "Randıman uyarısı";
+        }
+        if (CARI_DUZELTME.equals(kod)) {
+            return "Cari kaydı düzeltildi (ters kayıt)";
+        }
+        if (KASA_EZILDI.equals(kod)) {
+            return "Kasa kaydı aynı anda değiştirildi";
+        }
+        if (KAPANIS_DEGISTI.equals(kod)) {
+            return "Gün sonu kapanışı değiştirildi";
+        }
+        if (STOK_UYARI.equals(kod)) {
+            return "Stok uyarısı";
+        }
+        if (TARTIM_DEGISTI.equals(kod)) {
+            return "Tartım değiştirildi";
         }
         return kod == null || kod.isEmpty() ? "Olay" : "Olay: " + kod;
     }

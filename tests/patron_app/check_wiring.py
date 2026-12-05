@@ -304,4 +304,15 @@ check("PatronYanit.Tur.FCM_KAPALI" in read("PatronYanit.java") or "Tur.FCM_KAPAL
 check(not re.search(r"\bLog\.[a-z]\(|System\.(out|err)|printStackTrace", ms[ms.index("PatronBildirim.TUR") - 200:ms.index("PatronBildirim.TUR") + 200]),
       "mesaj servisi patron dalında log yok")
 
+# ================================================================ T3b: olay metinleri
+olay_m = read("OlayModel.java")
+for kod, metin in [("CARI_DUZELTME", "Cari kaydı düzeltildi (ters kayıt)"), ("KASA_EZILDI", "Kasa kaydı aynı anda değiştirildi"),
+                   ("KAPANIS_DEGISTI", "Gün sonu kapanışı değiştirildi"), ("STOK_UYARI", "Stok uyarısı"),
+                   ("TARTIM_DEGISTI", "Tartım değiştirildi")]:
+    check(('"' + kod + '"') in olay_m and ('"' + metin + '"') in olay_m, "olay metni: " + kod)
+check(" tarife altı: " in olay_m and '" TL/kg (tarife "' in olay_m, "TARIFE_ALTI: uygulanan ve tarife TL/kg")
+check("OlayModel.metin(son)" in read("PatronBildirim.java"), "bildirim aynı olay metnini kullanır")
+# Yasaklı dosyalar bu işte değişmez (git diff denetimi rapor adımında; burada sürüm sabit).
+check("versionCode 14" in gradle, "versionCode değişmedi")
+
 print("PASS: %d patron kokpiti bağlantı/güvenlik denetimi" % checks)
