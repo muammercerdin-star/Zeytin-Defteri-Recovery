@@ -650,7 +650,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const adK = await A.adAnahtari(sir, "ornekyaghane");
   const sif = await A.maskeSifrele(ham, "Al* Özd**");
   check(/^1\.[A-Za-z0-9_-]{30,96}$/.test(sif), "şifreli maske biçimi (sunucu deseni): " + sif);
-  check(!sif.includes("Al") && !sif.includes("Özd"), "şifreli maskede açık harf yok");
+  // Şifreli metin [A-Za-z0-9_-] harflerinden oluşur; "Al" gibi iki harf rastgele denk gelebilir (~%1).
+  // Maskenin kendisi (yıldız ve boşluklu) ve Türkçe harf bu alfabede olamaz: bunları ara.
+  check(!sif.includes("Al*") && !sif.includes("Özd") && !sif.includes("Al* Özd**"), "şifreli maskede açık harf yok");
   esit(await A.maskeCoz(ham, sif), "Al* Özd**", "maske çözülür");
   esit(await A.maskeCoz(baska, sif), null, "başka fabrikanın anahtarı çözemez");
   esit(await A.maskeCoz(ham, "1.bozuk"), null, "bozuk maske null");
