@@ -1,0 +1,714 @@
+{
+ "aciklama": "T3b ortak cari örneği: tests/patron_app/cari.mjs bunu anahtar.js ile şifreler ve cari.js ile beklenenleri üretir; Java (CariModelTest) şifreli hâlinden aynısını bulmalı. Ters kayıt, silinmiş satır, karışık ödeme, teneke, yağ ile ödeme, A bakiyesi, çözülemeyen satır ve önceki sezon var. Kimlik sırası zamanla aynı olmayan satır (29) sıralamayı sınar.",
+ "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+ "kisa_ad": "ortahan",
+ "simdi": 1796485200000,
+ "gun": "2026-12-05",
+ "ureticiler": [
+  {
+   "id": 1,
+   "op_id": "op-u-0001",
+   "olusturma": 1789452000001,
+   "nesne": {
+    "ad": "Hasan Çelik",
+    "koy": "Yukarıköy",
+    "not": "Kalan borcu hasat sonunda ödeyecek."
+   }
+  },
+  {
+   "id": 2,
+   "op_id": "op-u-0002",
+   "olusturma": 1789452000002,
+   "nesne": {
+    "ad": "Mehmet Kaya",
+    "koy": "Merkez",
+    "not": ""
+   }
+  },
+  {
+   "id": 3,
+   "op_id": "op-u-0003",
+   "olusturma": 1789452000003,
+   "nesne": {
+    "ad": "Emine Arslan",
+    "koy": "Pınarlı",
+    "not": ""
+   }
+  },
+  {
+   "id": 4,
+   "op_id": "op-u-0004",
+   "olusturma": 1789452000004,
+   "nesne": {
+    "ad": "Ayşe Öztürk",
+    "koy": "Aşağıköy",
+    "not": ""
+   }
+  },
+  {
+   "id": 5,
+   "op_id": "op-u-0005",
+   "olusturma": 1789452000005,
+   "nesne": {
+    "ad": "İbrahim Kurt",
+    "koy": "Merkez",
+    "not": "Teneke kendisi getirir."
+   }
+  },
+  {
+   "id": 6,
+   "op_id": "op-u-0006",
+   "olusturma": 1789452000006,
+   "nesne": {
+    "ad": "Osman Koç",
+    "koy": "Aşağıköy",
+    "not": ""
+   },
+   "bozuk": true
+  },
+  {
+   "id": 7,
+   "op_id": "op-u-0007",
+   "olusturma": 1789452000007,
+   "nesne": {
+    "ad": "Zeynep ŞAHİN",
+    "koy": "Işıklar",
+    "not": ""
+   }
+  }
+ ],
+ "hareketler": [
+  {
+   "id": 1,
+   "uretici_id": 1,
+   "sira_id": 90,
+   "zaman": 1787212800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0001",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 100000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 3 · 200 kg × 5 TL",
+    "sira_no": 3,
+    "kg": 200,
+    "yag": 40,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 2,
+   "uretici_id": 1,
+   "sira_id": 90,
+   "zaman": 1787213100000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0002",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 100000,
+    "yon": "A",
+    "sekil": "havale",
+    "aciklama": "Havale / EFT tahsilat"
+   }
+  },
+  {
+   "id": 3,
+   "uretici_id": 1,
+   "sira_id": 101,
+   "zaman": 1795330800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0003",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 400000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 12 · 800 kg × 5 TL",
+    "sira_no": 12,
+    "kg": 800,
+    "yag": 160,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 4,
+   "uretici_id": 1,
+   "sira_id": 101,
+   "zaman": 1795330800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0004",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 400000,
+    "yon": "A",
+    "sekil": "nakit",
+    "aciklama": "Nakit tahsilat"
+   }
+  },
+  {
+   "id": 5,
+   "uretici_id": 1,
+   "sira_id": 102,
+   "zaman": 1795955400000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0005",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 0,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım · Sıra 7 · 680 kg · yağ ile ödendi (13,6 lt)",
+    "sira_no": 7,
+    "kg": 680,
+    "yag": 136,
+    "ucret_sekli": "yag",
+    "hak_lt": 13.6,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 6,
+   "uretici_id": 1,
+   "sira_id": 103,
+   "zaman": 1796389200000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0006",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 425000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 4 · 850 kg × 5 TL",
+    "sira_no": 4,
+    "kg": 850,
+    "yag": 180,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 7,
+   "uretici_id": 1,
+   "sira_id": 103,
+   "zaman": 1796389200000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0007",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TENEKE",
+    "tutar_kurus": 110000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Teneke · 11 adet",
+    "kap": "teneke16",
+    "adet": 11
+   }
+  },
+  {
+   "id": 8,
+   "uretici_id": 1,
+   "sira_id": 103,
+   "zaman": 1796389200000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0008",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 300000,
+    "yon": "A",
+    "sekil": "nakit",
+    "aciklama": "Nakit tahsilat"
+   }
+  },
+  {
+   "id": 9,
+   "uretici_id": 2,
+   "sira_id": 104,
+   "zaman": 1796469000000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0009",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 475000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 6 · 950 kg × 5 TL",
+    "sira_no": 6,
+    "kg": 950,
+    "yag": 200,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 10,
+   "uretici_id": 2,
+   "sira_id": 104,
+   "zaman": 1796469000000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0010",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 475000,
+    "yon": "A",
+    "sekil": "kart",
+    "aciklama": "Kart (POS) tahsilat"
+   }
+  },
+  {
+   "id": 11,
+   "uretici_id": 2,
+   "sira_id": null,
+   "zaman": 1796472000000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0011",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 50000,
+    "yon": "A",
+    "sekil": "nakit",
+    "aciklama": "Nakit tahsilat — avans"
+   }
+  },
+  {
+   "id": 12,
+   "uretici_id": 2,
+   "sira_id": null,
+   "zaman": 1796473200000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0012",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 20000,
+    "yon": "A",
+    "sekil": "havale",
+    "aciklama": "Havale / EFT tahsilat"
+   }
+  },
+  {
+   "id": 13,
+   "uretici_id": 2,
+   "sira_id": null,
+   "zaman": 1796479500000,
+   "ters_id": 12,
+   "silindi": 0,
+   "op_id": "op-h-0013",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "DUZELTME",
+    "tutar_kurus": 20000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Düzeltme: 05.12 tahsilatın tersi",
+    "sebep": "yanlış kişi"
+   }
+  },
+  {
+   "id": 14,
+   "uretici_id": 3,
+   "sira_id": 106,
+   "zaman": 1795942800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0014",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 190000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 3 · 380 kg × 5 TL",
+    "sira_no": 3,
+    "kg": 380,
+    "yag": 80,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 15,
+   "uretici_id": 3,
+   "sira_id": 105,
+   "zaman": 1796464800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0015",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 0,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım · Sıra 5 · 600 kg · yağ ile ödendi (10 lt)",
+    "sira_no": 5,
+    "kg": 600,
+    "yag": 125,
+    "ucret_sekli": "yag",
+    "hak_lt": 10,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 16,
+   "uretici_id": 4,
+   "sira_id": 107,
+   "zaman": 1796457600000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0016",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 550000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 3 · 1100 kg × 5 TL",
+    "sira_no": 3,
+    "kg": 1100,
+    "yag": 230,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 17,
+   "uretici_id": 4,
+   "sira_id": 107,
+   "zaman": 1796457600000,
+   "ters_id": null,
+   "silindi": 1,
+   "op_id": "op-h-0017",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TENEKE",
+    "tutar_kurus": 30000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Teneke · 3 adet",
+    "kap": "teneke16",
+    "adet": 3
+   }
+  },
+  {
+   "id": 18,
+   "uretici_id": 4,
+   "sira_id": 107,
+   "zaman": 1796457600000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0018",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 550000,
+    "yon": "A",
+    "sekil": "nakit",
+    "aciklama": "Nakit tahsilat"
+   }
+  },
+  {
+   "id": 19,
+   "uretici_id": 5,
+   "sira_id": 108,
+   "zaman": 1796367600000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0019",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 300000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 2 · 900 kg × 5 TL · 5 lt yağ ile",
+    "sira_no": 2,
+    "kg": 900,
+    "yag": 190,
+    "ucret_sekli": "karisik",
+    "hak_lt": 5,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 20,
+   "uretici_id": 5,
+   "sira_id": 108,
+   "zaman": 1796367600000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0020",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 100000,
+    "yon": "A",
+    "sekil": "nakit",
+    "aciklama": "Nakit tahsilat"
+   }
+  },
+  {
+   "id": 21,
+   "uretici_id": 5,
+   "sira_id": 109,
+   "zaman": 1796374800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0021",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 500000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 9 · 1000 kg × 5 TL",
+    "sira_no": 9,
+    "kg": 1000,
+    "yag": 205,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 22,
+   "uretici_id": 5,
+   "sira_id": 109,
+   "zaman": 1796374800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0022",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 200000,
+    "yon": "A",
+    "sekil": "nakit",
+    "aciklama": "Nakit tahsilat"
+   }
+  },
+  {
+   "id": 23,
+   "uretici_id": 5,
+   "sira_id": 109,
+   "zaman": 1796374800000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0023",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "TAHSILAT",
+    "tutar_kurus": 300000,
+    "yon": "A",
+    "sekil": "kart",
+    "aciklama": "Kart (POS) tahsilat"
+   }
+  },
+  {
+   "id": 24,
+   "uretici_id": 5,
+   "sira_id": 110,
+   "zaman": 1796450400000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0024",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 150000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 1 · 300 kg × 5 TL",
+    "sira_no": 1,
+    "kg": 300,
+    "yag": 62,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 25,
+   "uretici_id": 5,
+   "sira_id": null,
+   "zaman": 1796452200000,
+   "ters_id": 24,
+   "silindi": 0,
+   "op_id": "op-h-0025",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "DUZELTME",
+    "tutar_kurus": 150000,
+    "yon": "A",
+    "sekil": null,
+    "aciklama": "Düzeltme: 05.12 sıkım ücretinin tersi",
+    "sebep": "yanlış kilo"
+   }
+  },
+  {
+   "id": 26,
+   "uretici_id": 5,
+   "sira_id": 110,
+   "zaman": 1796452500000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0026",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 140000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 1 · 280 kg × 5 TL",
+    "sira_no": 1,
+    "kg": 280,
+    "yag": 58,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 27,
+   "uretici_id": 6,
+   "sira_id": 111,
+   "zaman": 1796281200000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0027",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 840000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 8 · 1680 kg × 5 TL",
+    "sira_no": 8,
+    "kg": 1680,
+    "yag": 350,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   }
+  },
+  {
+   "id": 28,
+   "uretici_id": 6,
+   "sira_id": 112,
+   "zaman": 1796477400000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0028",
+   "kullanici_adi": "ofis1",
+   "nesne": {
+    "tur": "SIKIM",
+    "tutar_kurus": 10000,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Sıkım ücreti · Sıra 10 · 20 kg × 5 TL",
+    "sira_no": 10,
+    "kg": 20,
+    "yag": 4,
+    "ucret_sekli": "para",
+    "hak_lt": 0,
+    "uygulanan_kg": 5
+   },
+   "bozuk": true
+  },
+  {
+   "id": 29,
+   "uretici_id": 5,
+   "sira_id": null,
+   "zaman": 1796108400000,
+   "ters_id": null,
+   "silindi": 0,
+   "op_id": "op-h-0029",
+   "kullanici_adi": "ofis2",
+   "nesne": {
+    "tur": "TENEKE",
+    "tutar_kurus": 20050,
+    "yon": "B",
+    "sekil": null,
+    "aciklama": "Teneke · 2 adet (sonradan girildi)",
+    "kap": "teneke16",
+    "adet": 2
+   }
+  }
+ ],
+ "siralar": [
+  90,
+  101,
+  102,
+  103,
+  104,
+  105,
+  106,
+  107,
+  108,
+  109,
+  110,
+  111,
+  112,
+  999
+ ],
+ "tl": [
+  0,
+  1,
+  5,
+  99,
+  100,
+  235000,
+  235050,
+  235005,
+  -50000,
+  100000000,
+  123456789,
+  -1
+ ],
+ "arama": [
+  "",
+  "hasan",
+  "ÇELİK",
+  "celik",
+  "  hasan   çelik ",
+  "ibrahim",
+  "İBRAHİM",
+  "IŞIK",
+  "isik",
+  "şahin",
+  "SAHIN",
+  "merkez",
+  "ayse ozt",
+  "yok-boyle"
+ ]
+}

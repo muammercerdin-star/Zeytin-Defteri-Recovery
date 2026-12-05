@@ -12,12 +12,15 @@ trap 'rm -rf "$T"' EXIT
 
 node --version
 node "$DIR/vektor.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$T/vektor.json"
+# T3b: ortak cari verisi — web'in gerçek anahtar.js + cari.js kodu şifreli veriyi ve beklenenleri üretir.
+node "$DIR/cari.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yaghane/js/cari.js" "$DIR/ornek-cari.json" "$T/cari.json"
 
 javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/TezgahWebProtocol.java" \
   "$A/TezgahWebCrypto.java" \
   "$A/SifreliMetin.java" \
   "$A/FabrikaAnahtari.java" \
+  "$A/CariModel.java" \
   "$A/KokpitModel.java" \
   "$A/OlayModel.java" \
   "$A/PatronYanit.java" \
@@ -26,12 +29,14 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$DIR/OlayModelTest.java" \
   "$DIR/PatronYanitTest.java" \
   "$DIR/JsonEsit.java" \
-  "$DIR/VeriVektorTest.java"
+  "$DIR/VeriVektorTest.java" \
+  "$DIR/CariModelTest.java"
 
 CP="$T/classes:$JSON_JAR"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.FabrikaAnahtariTest "$T/vektor.json"
 # T3b: kayıt şifresi, web testinin kaynağı olan vektör dosyası DOĞRUDAN okunur (kopya yok).
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.VeriVektorTest "$ROOT/tests/sira_web/veri-vektorleri.json"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.CariModelTest "$T/cari.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KokpitModelTest "$DIR" "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronYanitTest
