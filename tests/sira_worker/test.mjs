@@ -1029,7 +1029,9 @@ const m = [];
     const yagM = fcmCagrilar[2].mesaj;
     check(yagM.notification === undefined && yagM.android.notification === undefined, "FCM: yağ sinyali yalnız veri (uygulama mesajı kendisi kurar)");
     esit([yagM.data.tur, yagM.data.baslik], ["yag", "Yağın hazır"], "FCM: yağ sinyali türü ve eski sürüm başlığı");
-    check(!/80/.test(JSON.stringify(yagM.data)) && /3333/.test(yagM.data.metin), "FCM: yağ sinyalinde litre yok, yalnız kod");
+    // sira_token ve bağlantı rastgeledir; "80" tesadüfen geçebilir. Litre denetimi yalnız sabit metin alanlarında.
+    const yagMetinleri = Object.entries(yagM.data).filter(([k, v]) => k !== "sira_token" && !String(v).includes(tFc)).map(([, v]) => String(v)).join("|");
+    check(!/80/.test(yagMetinleri) && /3333/.test(yagM.data.metin), "FCM: yağ sinyalinde litre yok, yalnız kod");
     esit(yagM.android.priority, "high", "FCM: yağ sinyali yüksek öncelik");
     check(fcmCagrilar[0].mesaj.notification !== undefined, "FCM: sıra bildirimleri hibrit kalır");
     esit(fcmCagrilar[2].mesaj.data.sira_token, tFc, "FCM: yağ haberi sıra sayfasını açar");
