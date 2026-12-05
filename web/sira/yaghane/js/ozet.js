@@ -1,0 +1,440 @@
+// Gösterge paneli (T2): günün tek bakışlık özeti. SAF hesaplar; DOM yok, istek yok.
+// Bütün sayılar ofis.js'in zaten çektiği /api/yaghane/gun cevabından (ve haftalık grafik için Kayıtlar'ın
+// /api/yaghane/rapor cevabından) gelir. Biçimler ortak.js'teki yardımcılarla yazılır: Canlı sıra ve Kayıtlar
+// ekranındaki sayıyla birebir aynı çıksın diye hiçbir hesap burada yeniden yazılmaz.
+import { teslimBekliyor } from "./panel-menu.js";
+import { aralikHesapla } from "./rapor.js";
+import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randiman, saat, takiliDakika, tlYazi, yagMiktar } from "./ortak.js";
+
+/** Dikkat kartı: tahmin isabeti en az bu kadar işlemde ölçülmüş olmalı (azında ortalama gürültüdür). */
+export const ISABET_EN_AZ_N = 10;
+/** Dikkat kartı: ortalama mutlak sapma bu kadar dakikayı geçerse "Tahminler tutmuyor". */
+export const ISABET_ESIK_DK = 45;
+/** Ölçülen hız için en az bu kadar bugün bitmiş sıra gerekir. */
+export const HIZ_EN_AZ_SIRA = 3;
+/** Ölçülen hız ayardan bu orandan fazla farklıysa Ayarlar bağlantısı önerilir (0,5 = %50). */
+export const HIZ_FARK_ORANI = 0.5;
+/** Son işlemler kartında en çok bu kadar satır. */
+export const SON_ISLEM_EN_COK = 8;
+/** Hat durumunda sıradaki en çok bu kadar kişi. */
+export const SIRADAKI_EN_COK = 3;
+
+const SAAT_MS = 60 * 60 * 1000;
+const GUN_MS = 24 * SAAT_MS;
+
+function sayi(n) {
+  const x = Number(n);
+  return Number.isFinite(x) ? x : 0;
+}
+
+function bosMu(deger) {
+  return deger === null || deger === undefined || deger === "";
+}
+
+function satirlar(veri) {
+  if (!veri || !Array.isArray(veri.sira)) {
+    return [];
+  }
+  return veri.sira;
+}
+
+function birimOf(veri) {
+  return veri && veri.ayar && veri.ayar.yag_birimi === "kg" ? "kg" : "litre";
+}
+
+/** Randıman birimi: Bitenler'deki sonucOzeti ile aynı ("kg/lt" ya da "kg/kg"). */
+function randimanBirimi(birim) {
+  return birim === "kg" ? " kg/kg" : " kg/lt";
+}
+
+/** Randıman eki fabrikanın yağ birimiyle (" kg/lt" ya da " kg/kg"). */
+export function randimanEki(veri) {
+  return randimanBirimi(birimOf(veri));
+}
+
+/** Bugün (yağhane günü) bitmiş satırlar: sunucunun islenen_kg toplamıyla aynı süzgeç (durum bitti, gun = bugün). */
+export function bugunBitenler(veri) {
+  const gun = veri ? veri.gun : null;
+  return satirlar(veri).filter((s) => s.durum === "bitti" && (!gun || !s.gun || s.gun === gun));
+}
+
+/** Bugünün işlenen, yağ ve yağı yazılmış zeytin toplamı (Kayıtlar'ın gün satırıyla aynı alan adları). */
+export function bugunToplami(veri) {
+  const bitenler = bugunBitenler(veri);
+  let yagliKg = 0;
+  for (const s of bitenler) {
+    if (!bosMu(s.yag_kg)) {
+      yagliKg += sayi(s.kg);
+    }
+  }
+  const ozet = (veri && veri.ozet) || {};
+  return {
+    islenen: bitenler.length,
+    islenen_kg: sayi(ozet.islenen_kg),
+    yag_kg: sayi(ozet.yag_kg),
+    yagli_kg: yagliKg,
+  };
+}
+
+// ---------------------------------------------------------------- a) özet kartları
+
+function kart(id, baslik, deger, alt) {
+  return { id, baslik, deger, alt: alt || "" };
+}
+
+/** Beklenen sıkım ücreti: bugün işlenen her satırın kilosu × fiyatı (satırda dondurulmuş fiyat yoksa ayardaki). */
+export function beklenenUcret(veri) {
+  const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
+  if (bosMu(ayarUcret) || !(sayi(ayarUcret) > 0)) {
+    return null;
+  }
+  let toplam = 0;
+  for (const s of bugunBitenler(veri)) {
+    const fiyat = bosMu(s.ucret_kg) ? ayarUcret : s.ucret_kg;
+    toplam += sayi(s.kg) * sayi(fiyat);
+  }
+  return Math.round(toplam * 100) / 100;
+}
+
+/**
+ * Altı özet kartı (sırasıyla): bekleyen, sıra biter, bugün işlenen, çıkan yağ, beklenen sıkım ücreti, teslim bekleyen.
+ * Ücret ayarı yoksa ücret kartı hiç yoktur. Dönen: [{ id, baslik, deger, alt }].
+ */
+export function ozetKartlari(veri) {
+  if (!veri || !veri.ozet) {
+    return [];
+  }
+  const o = veri.ozet;
+  const ayar = veri.ayar || {};
+  const birim = birimOf(veri);
+  const kartlar = [];
+  kartlar.push(kart("bekleyen", "Bekleyen", sayi(o.bekleyen) + " kişi", kg(o.bekleyen_kg) + " zeytin"));
+  let biter = "–";
+  let biterAlt = "";
+  if (ayar.duraklama) {
+    biter = "Duraklatıldı";
+    biterAlt = "tahmini saatler gizli";
+  } else if (o.biter) {
+    biter = String(o.biter);
+    biterAlt = "tahmini";
+  }
+  kartlar.push(kart("biter", "Sıra biter", biter, biterAlt));
+  const bugun = bugunToplami(veri);
+  kartlar.push(kart("islenen", "Bugün işlenen", kg(bugun.islenen_kg), bugun.islenen + " müşteri"));
+  let yag = "–";
+  let yagAlt = "";
+  if (bugun.yag_kg) {
+    yag = yagMiktar(bugun.yag_kg, birim);
+    yagAlt = "randıman " + randiman(bugun.yagli_kg, bugun.yag_kg) + randimanBirimi(birim);
+  }
+  kartlar.push(kart("yag", "Çıkan yağ", yag, yagAlt));
+  const ucret = beklenenUcret(veri);
+  if (ucret !== null) {
+    const fiyat = Number(ayar.ucret_kg).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+    kartlar.push(kart("ucret", "Beklenen sıkım ücreti", tlYazi(ucret), fiyat + " TL/kg · işlenen"));
+  }
+  const teslimler = satirlar(veri).filter(teslimBekliyor);
+  let teslimAlt = "";
+  if (!bosMu(ayar.hak_orani) && sayi(ayar.hak_orani) > 0) {
+    let hak = 0;
+    for (const s of teslimler) {
+      hak += sayi(s.hak_yag);
+    }
+    teslimAlt = "hak yağı " + yagMiktar(Math.round(hak * 100) / 100, birim);
+  }
+  kartlar.push(kart("teslim", "Teslim bekleyen", teslimler.length + " kişi", teslimAlt));
+  return kartlar;
+}
+
+// ---------------------------------------------------------------- b) hat durumu
+
+/** İlerleme yüzdesi = geçen süre / tahmini süre (kg / kapasite), 0–100 arasında; tam sayı. */
+export function ilerlemeYuzdesi(s, kapasite, simdi) {
+  if (!s || !s.baslama) {
+    return 0;
+  }
+  const tahminiMs = beklenenDakika(s.kg, kapasite) * 60 * 1000;
+  if (!(tahminiMs > 0)) {
+    return 0;
+  }
+  const gecen = sayi(simdi) - sayi(s.baslama);
+  const yuzde = Math.round((gecen / tahminiMs) * 100);
+  return Math.min(100, Math.max(0, yuzde));
+}
+
+/** %5'lik basamak (CSS sınıfı için): 0, 5, …, 100. Sıfırdan büyük değer en az 5 olur (görünsün). */
+export function besBasamak(yuzde) {
+  const y = Math.min(100, Math.max(0, sayi(yuzde)));
+  const basamak = Math.round(y / 5) * 5;
+  if (y > 0 && basamak === 0) {
+    return 5;
+  }
+  return basamak;
+}
+
+/** Ad çözülmüşse ad, değilse "kod 1234". */
+function kimlik(s, adlar) {
+  const ad = adlar && adlar.get ? adlar.get(s.id) : "";
+  if (ad) {
+    return ad;
+  }
+  return "kod " + s.kod;
+}
+
+/**
+ * Hat durumu: şimdi işlenen (en erken başlayan), varsa ayrıca işlenen sayısı ve sıradaki en çok 3 kişi.
+ * adlar: Map(id → ad) — yalnız bu bilgisayarda çözülmüş adlar.
+ */
+export function hatDurumu(veri, adlar, simdi) {
+  const hepsi = satirlar(veri);
+  const kapasite = veri && veri.ayar ? veri.ayar.kapasite_kg_saat : null;
+  const islenenler = hepsi.filter((s) => s.durum === "isleniyor");
+  islenenler.sort((a, b) => sayi(a.baslama) - sayi(b.baslama));
+  const sirada = hepsi.filter((s) => s.durum === "sirada");
+  sirada.sort((a, b) => sayi(a.konum) - sayi(b.konum));
+  let islenen = null;
+  if (islenenler.length) {
+    const s = islenenler[0];
+    islenen = {
+      id: s.id,
+      siraNo: s.sira_no,
+      kod: s.kod,
+      ad: kimlik(s, adlar),
+      kg: kg(s.kg),
+      baslama: saat(s.baslama),
+      bitis: s.tahmini ? String(s.tahmini) : "",
+      yuzde: ilerlemeYuzdesi(s, kapasite, simdi),
+    };
+  }
+  const siradakiler = sirada.slice(0, SIRADAKI_EN_COK).map((s) => ({
+    id: s.id,
+    siraNo: s.sira_no,
+    ad: kimlik(s, adlar),
+    kg: kg(s.kg),
+    tahmini: s.tahmini ? "~" + s.tahmini : "",
+  }));
+  return {
+    islenen,
+    ayricaIslenen: Math.max(0, islenenler.length - 1),
+    islenenYok: islenen ? "" : "Şu an işlenen yok",
+    siradakiler,
+    siradaYok: sirada.length ? "" : "Sırada bekleyen yok",
+  };
+}
+
+// ---------------------------------------------------------------- c) son 7 gün
+
+function gunEtiketi(gun) {
+  const t = new Date(gun + "T12:00:00Z");
+  return t.toLocaleDateString("tr-TR", { weekday: "short", timeZone: "UTC" });
+}
+
+function gunEkle(gun, fark) {
+  return new Date(Date.parse(gun + "T00:00:00Z") + fark * GUN_MS).toISOString().slice(0, 10);
+}
+
+/** Grafiğin isteyeceği aralık (Kayıtlar'daki "Son 7 gün" ile aynı). */
+export function haftaAraligi(bugun) {
+  return aralikHesapla(bugun, "hafta");
+}
+
+/**
+ * Son 7 günün çubukları. rapor: /api/yaghane/rapor cevabı (gunler[]), bugun: yağhane günü, canli: bugunToplami().
+ * Bugünün çubuğu canlı gün verisinden gelir (rapor 30 sn döngüsüne bağlı değil; bugün Canlı sıra ile aynı kalsın).
+ * Eksik gün 0 kg; yağ yazılmamış günün randımanı boştur. Dönen: { gunler: [...], toplamKg, toplamYazi, ortalama }.
+ */
+export function haftalikSeri(rapor, bugun, canli) {
+  if (!bugun) {
+    return null;
+  }
+  const a = haftaAraligi(bugun);
+  const kayit = new Map();
+  for (const g of (rapor && Array.isArray(rapor.gunler)) ? rapor.gunler : []) {
+    kayit.set(g.gun, g);
+  }
+  if (canli) {
+    kayit.set(bugun, { gun: bugun, ...canli });
+  }
+  const gunler = [];
+  let toplamKg = 0;
+  let toplamYag = 0;
+  let toplamYagli = 0;
+  for (let gun = a.bas; gun <= a.son; gun = gunEkle(gun, 1)) {
+    const g = kayit.get(gun) || {};
+    const kgDeger = sayi(g.islenen_kg);
+    const yag = sayi(g.yag_kg);
+    const yagli = sayi(g.yagli_kg);
+    toplamKg += kgDeger;
+    toplamYag += yag;
+    toplamYagli += yagli;
+    gunler.push({
+      gun,
+      etiket: gunEtiketi(gun),
+      kg: kgDeger,
+      kgYazi: kg(kgDeger),
+      randiman: yag ? randiman(yagli, yag) : "",
+      bugun: gun === bugun,
+      yukseklik: 0,
+    });
+  }
+  const enCok = Math.max(0, ...gunler.map((g) => g.kg));
+  for (const g of gunler) {
+    g.yukseklik = enCok > 0 ? besBasamak((g.kg / enCok) * 100) : 0;
+  }
+  return {
+    gunler,
+    toplamKg,
+    toplamYazi: kg(toplamKg),
+    ortalama: toplamYag ? randiman(toplamYagli, toplamYag) : "",
+  };
+}
+
+// ---------------------------------------------------------------- d) son işlemler
+
+// Aynı dakikadaki olaylar: sonra olan üstte (teslim > bitti/iptal > başladı > eklendi).
+const OLAY_SIRASI = { teslim: 4, bitti: 3, iptal: 3, basladi: 2, eklendi: 1 };
+
+/**
+ * Bugünkü sıra satırlarından olay listesi (yeni uç yok): eklendi (gelis), başladı (baslama), bitti (bitis),
+ * iptal (iptalde bitis), teslim. Yeniden eskiye, en çok 8. Dönen: [{ zaman, saat, tur, metin, iptal }].
+ */
+export function sonIslemler(veri, adlar, enCok = SON_ISLEM_EN_COK) {
+  const birim = birimOf(veri);
+  const olaylar = [];
+  const ekle = (zaman, tur, s, metin) => {
+    if (!zaman) {
+      return;
+    }
+    olaylar.push({ zaman: sayi(zaman), saat: saat(zaman), tur, siraNo: sayi(s.sira_no), metin, iptal: tur === "iptal" });
+  };
+  for (const s of satirlar(veri)) {
+    const no = "Sıra " + s.sira_no;
+    const ad = adlar && adlar.get ? adlar.get(s.id) : "";
+    ekle(s.gelis, "eklendi", s, no + " eklendi" + (ad ? " · " + ad : ""));
+    if (s.durum !== "iptal") {
+      ekle(s.baslama, "basladi", s, no + " başladı");
+    }
+    if (s.durum === "bitti") {
+      const yag = bosMu(s.yag_kg) ? "" : " · " + yagMiktar(s.yag_kg, birim);
+      ekle(s.bitis, "bitti", s, no + " bitti" + yag);
+      ekle(s.teslim, "teslim", s, no + " teslim edildi");
+    }
+    if (s.durum === "iptal") {
+      ekle(s.bitis, "iptal", s, no + " iptal edildi · " + kg(s.kg));
+    }
+  }
+  olaylar.sort((a, b) => {
+    if (b.zaman !== a.zaman) {
+      return b.zaman - a.zaman;
+    }
+    if (OLAY_SIRASI[b.tur] !== OLAY_SIRASI[a.tur]) {
+      return OLAY_SIRASI[b.tur] - OLAY_SIRASI[a.tur];
+    }
+    return b.siraNo - a.siraNo;
+  });
+  return olaylar.slice(0, enCok);
+}
+
+// ---------------------------------------------------------------- e) dikkat
+
+/**
+ * Bugün ölçülen hız (kg/saat) = bugün bitmiş sıraların toplam kilosu / toplam (bitis − baslama) saati.
+ * En az 3 bitmiş sıra gerekir; yoksa null. 10 kg'a yuvarlanır.
+ */
+export function olculenHiz(veri) {
+  let toplamKg = 0;
+  let toplamMs = 0;
+  let adet = 0;
+  for (const s of bugunBitenler(veri)) {
+    const sure = sayi(s.bitis) - sayi(s.baslama);
+    if (!s.baslama || !s.bitis || sure <= 0) {
+      continue;
+    }
+    toplamKg += sayi(s.kg);
+    toplamMs += sure;
+    adet += 1;
+  }
+  if (adet < HIZ_EN_AZ_SIRA || toplamMs <= 0) {
+    return null;
+  }
+  return Math.round(toplamKg / (toplamMs / SAAT_MS) / 10) * 10;
+}
+
+function kgSaat(n) {
+  return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 0 }) + " kg/saat";
+}
+
+function anahtarUyarisi(anahtarDurumu) {
+  if (anahtarDurumu === "kurulmadi") {
+    return "Fabrika anahtarı oluşturulmadı: isimler girilemez, sıra kodlarla çalışır.";
+  }
+  if (anahtarDurumu === "eski") {
+    return "Bu bilgisayardaki fabrika anahtarı eski: isimler okunamaz. Yeni parolayı yaz.";
+  }
+  return "Bu bilgisayarda fabrika anahtarı yok: isimler okunamaz.";
+}
+
+/**
+ * Dikkat kartının uyarıları (yalnız gerekiyorsa). Dönen: [{ tur, baslik, metin, baglanti? }] — baglanti:
+ * { href, ad, son } ("ad" bağlantı yazısı, "son" ardından gelen metin). Boş dizi → "dikkat gerektiren bir şey yok".
+ * Duraklama burada tekrar edilmez (üstte şerit olarak görünür); duraklamada takılı uyarısı da verilmez (ofis gibi).
+ */
+export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
+  if (!veri) {
+    return [];
+  }
+  const ayar = veri.ayar || {};
+  const uyarilar = [];
+  if (!ayar.duraklama) {
+    const takililar = satirlar(veri)
+      .map((s) => ({ s, dk: takiliDakika(s, ayar.kapasite_kg_saat, simdi) }))
+      .filter((x) => x.dk >= TAKILI_EN_AZ_DK);
+    if (takililar.length) {
+      const enUzun = Math.max(...takililar.map((x) => x.dk));
+      uyarilar.push({
+        tur: "takili",
+        baslik: "Takılı sıra",
+        metin: takililar.length + " müşteri uzun süredir “İşleniyor” görünüyor (en uzun " + enUzun + " dk). Bittiyse “Bitti”ye bas.",
+        baglanti: { href: "#sira", ad: "Canlı sıraya git", son: "" },
+      });
+    }
+  }
+  if (anahtarDurumu !== "tamam") {
+    uyarilar.push({
+      tur: "anahtar",
+      baslik: "Fabrika anahtarı",
+      metin: anahtarUyarisi(anahtarDurumu),
+      baglanti: { href: "#anahtar", ad: "Fabrika anahtarı", son: " sayfasından düzelt." },
+    });
+  }
+  const isabet = veri.isabet || {};
+  if (sayi(isabet.n) >= ISABET_EN_AZ_N && sayi(isabet.ort_mutlak_dk) >= ISABET_ESIK_DK) {
+    let metin = "Son 7 günde " + sayi(isabet.n) + " işlemde ortalama ±" + sayi(isabet.ort_mutlak_dk) + " dk sapma.";
+    const hiz = olculenHiz(veri);
+    const kapasite = sayi(ayar.kapasite_kg_saat);
+    let baglanti = null;
+    if (hiz !== null) {
+      metin += " Bugün ölçülen hız ≈ " + kgSaat(hiz) + ", ayar " + kgSaat(kapasite) + ".";
+      if (kapasite > 0 && Math.abs(hiz - kapasite) / kapasite > HIZ_FARK_ORANI) {
+        baglanti = { href: "#ayarlar", ad: "Ayarlar ve tarife", son: " sayfasından kapasiteyi gözden geçir." };
+      }
+    }
+    const uyari = { tur: "isabet", baslik: "Tahminler tutmuyor", metin };
+    if (baglanti) {
+      uyari.baglanti = baglanti;
+    }
+    uyarilar.push(uyari);
+  }
+  return uyarilar;
+}
+
+/** "Tahminler tutmuyor: …" tek satırlık metin (ekran okuyucu ve test için). */
+export function uyariMetni(u) {
+  let metin = u.baslik + ": " + u.metin;
+  if (u.baglanti) {
+    metin += " " + u.baglanti.ad + u.baglanti.son;
+  }
+  return metin;
+}
+
+export const DIKKAT_YOK = "Şu an dikkat gerektiren bir şey yok";

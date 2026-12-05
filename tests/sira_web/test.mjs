@@ -939,5 +939,160 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(/a\.href = "#" \+ o\.id;/.test(pj), "menü öğeleri <a href=\"#…\">");
 }
 
+// ---------------------------------------------------------------- T2: gösterge paneli (saf hesaplar, ozet.js)
+{
+  const Z = await import(join(js, "ozet.js"));
+  const O = await import(join(js, "ortak.js"));
+  const P = await import(join(js, "panel-menu.js"));
+  const DK = 60000;
+  // Sabit an (rastgelelik yok): 5 Aralık 2026 14:32 İstanbul.
+  const T = Date.parse("2026-12-05T11:32:00Z");
+  const GUN = "2026-12-05";
+  const temelAyar = { kapasite_kg_saat: 5000, gun_baslangic: "05:00", yag_birimi: "litre", ucret_kg: null, hak_orani: null, duraklama: null };
+  const gunVerisi = (ek = {}) => ({
+    gun: GUN,
+    simdi: T,
+    ayar: { ...temelAyar, ...(ek.ayar || {}) },
+    ozet: { bekleyen: 0, bekleyen_kg: 0, islenen_kg: 0, yag_kg: 0, biter: null, ...(ek.ozet || {}) },
+    isabet: ek.isabet || { n: 0, ort_mutlak_dk: 0, ort_isaretli_dk: 0 },
+    sira: ek.sira || [],
+  });
+  const satir = (id, durum, ek = {}) => ({ id, gun: GUN, sira_no: id, kod: String(1000 + id), konum: id, kg: 1000, durum, gelis: T - (200 - id) * DK, ...ek });
+  const kartAdlari = (v) => Z.ozetKartlari(v).map((k) => k.id);
+  const kartOf = (v, id) => Z.ozetKartlari(v).find((k) => k.id === id);
+
+  // Boş gün
+  const bos = gunVerisi();
+  esit(kartAdlari(bos), ["bekleyen", "biter", "islenen", "yag", "teslim"], "boş gün: ücret ayarı yoksa beş kart (ücret kartı HİÇ yok)");
+  esit(Z.ozetKartlari(bos).map((k) => k.deger), ["0 kişi", "–", "0 kg", "–", "0 kişi"], "boş gün kart değerleri");
+  const bosHat = Z.hatDurumu(bos, new Map(), T);
+  check(bosHat.islenen === null && bosHat.islenenYok === "Şu an işlenen yok" && bosHat.siradaYok === "Sırada bekleyen yok", "boş gün: hat durumu metinleri");
+  esit(Z.sonIslemler(bos, new Map()), [], "boş gün: son işlem yok");
+  esit(Z.dikkatUyarilari(bos, "tamam", T), [], "boş gün, anahtar tamam: dikkat yok");
+  check(Z.DIKKAT_YOK === "Şu an dikkat gerektiren bir şey yok", "dikkat yok metni");
+  esit(Z.ozetKartlari(null), [], "veri yokken kart yok");
+
+  // Yalnız bekleyen
+  const bekleyen = gunVerisi({
+    ozet: { bekleyen: 4, bekleyen_kg: 2350, biter: "17:40" },
+    sira: [1, 2, 3, 4].map((i) => satir(i, "sirada", { kg: 500 + i * 10, tahmini: "1" + (4 + i) + ":00" })),
+  });
+  esit(kartOf(bekleyen, "bekleyen"), { id: "bekleyen", baslik: "Bekleyen", deger: "4 kişi", alt: "2.350 kg zeytin" }, "bekleyen kartı: kişi + kg (ofisteki kg() ile)");
+  esit(kartOf(bekleyen, "biter"), { id: "biter", baslik: "Sıra biter", deger: "17:40", alt: "tahmini" }, "sıra biter kartı");
+  const bh = Z.hatDurumu(bekleyen, new Map([[2, "Mehmet Kaya"]]), T);
+  check(bh.islenen === null && bh.islenenYok === "Şu an işlenen yok", "yalnız bekleyen: işlenen yok");
+  esit(bh.siradakiler.map((s) => s.siraNo + " · " + s.ad + " · " + s.kg + " · " + s.tahmini), ["1 · kod 1001 · 510 kg · ~15:00", "2 · Mehmet Kaya · 520 kg · ~16:00", "3 · kod 1003 · 530 kg · ~17:00"], "sıradaki en çok 3 kişi; ad çözülmüşse ad, değilse kod");
+
+  // Duraklama
+  const durakli = gunVerisi({ ayar: { duraklama: T - 30 * DK }, ozet: { bekleyen: 2, bekleyen_kg: 900, biter: null }, sira: [satir(1, "isleniyor", { baslama: T - 400 * DK, kg: 1000 })] });
+  esit(kartOf(durakli, "biter").deger, "Duraklatıldı", "duraklamada Sıra biter: Duraklatıldı");
+  check(!Z.dikkatUyarilari(durakli, "tamam", T).length, "duraklama Dikkat'te tekrar edilmez, duraklamada takılı uyarısı yok");
+
+  // Yağ birimi kg / litre ve randıman (Bitenler/Kayıtlar biçimiyle aynı)
+  const yagli = (birim) => gunVerisi({
+    ayar: { yag_birimi: birim },
+    ozet: { islenen_kg: 3200, yag_kg: 640 },
+    sira: [satir(1, "bitti", { kg: 1600, yag_kg: 320, baslama: T - 300 * DK, bitis: T - 200 * DK }), satir(2, "bitti", { kg: 1600, yag_kg: 320, baslama: T - 200 * DK, bitis: T - 100 * DK }), satir(3, "bitti", { kg: 500, yag_kg: null, baslama: T - 100 * DK, bitis: T - 50 * DK })],
+  });
+  esit(kartOf(yagli("litre"), "yag"), { id: "yag", baslik: "Çıkan yağ", deger: "640 lt", alt: "randıman 5 kg/lt" }, "çıkan yağ litre; randıman yalnız yağı yazılmış zeytinden (Kayıtlar gibi)");
+  esit(kartOf(yagli("kg"), "yag"), { id: "yag", baslik: "Çıkan yağ", deger: "640 kg", alt: "randıman 5 kg/kg" }, "çıkan yağ kg biriminde");
+  check(kartOf(yagli("litre"), "yag").deger === O.yagMiktar(640, "litre") && kartOf(yagli("kg"), "yag").deger === O.yagMiktar(640, "kg"), "yağ değeri ofisteki yagMiktar ile aynı");
+  esit(kartOf(yagli("litre"), "islenen"), { id: "islenen", baslik: "Bugün işlenen", deger: "3.200 kg", alt: "3 müşteri" }, "bugün işlenen: kg (ozet) + müşteri sayısı");
+  esit(Z.bugunToplami(yagli("litre")), { islenen: 3, islenen_kg: 3200, yag_kg: 640, yagli_kg: 3200 }, "bugünün toplamı Kayıtlar alan adlarıyla");
+
+  // Ücret kartı: yokken gizli, varken işlenen kg × ücret (satırda dondurulmuş fiyat önce)
+  const ucretli = (ucret) => gunVerisi({ ayar: { ucret_kg: ucret }, ozet: { islenen_kg: 3200 }, sira: [satir(1, "bitti", { kg: 2000, ucret_kg: 5 }), satir(2, "bitti", { kg: 1200 })] });
+  check(!kartAdlari(ucretli(null)).includes("ucret"), "ücret yokken kart gizli");
+  check(!kartAdlari(ucretli(undefined)).includes("ucret"), "ücret alanı hiç yokken (göçsüz) kart gizli");
+  esit(kartAdlari(ucretli(5)), ["bekleyen", "biter", "islenen", "yag", "ucret", "teslim"], "ücret varken altı kart, sırası doğru");
+  esit(kartOf(ucretli(5), "ucret"), { id: "ucret", baslik: "Beklenen sıkım ücreti", deger: "16.000 TL", alt: "5 TL/kg · işlenen" }, "beklenen sıkım ücreti = işlenen kg × ücret");
+  esit(kartOf(ucretli(6), "ucret").deger, O.tlYazi(2000 * 5 + 1200 * 6), "satırın dondurulmuş fiyatı korunur, fiyatsız satıra ayar uygulanır");
+  esit(Z.beklenenUcret(ucretli(5)), O.sikimUcreti({ kg: 2000, ucret_kg: 5 }) + O.sikimUcreti({ kg: 1200, ucret_kg: 5 }), "ücret toplamı sikimUcreti toplamıyla aynı");
+
+  // Teslim bekleyen; hak oranı yokken alt satır yok
+  const teslimVeri = (oran) => gunVerisi({ ayar: { hak_orani: oran }, sira: [satir(1, "bitti", { yag_kg: 100, hak_yag: 10 }), satir(2, "bitti", { yag_kg: 120, hak_yag: 12 }), satir(3, "bitti", { yag_kg: 90, hak_yag: 9, teslim: T - DK }), satir(4, "bitti", { yag_kg: null })] });
+  esit(kartOf(teslimVeri(null), "teslim"), { id: "teslim", baslik: "Teslim bekleyen", deger: "3 kişi", alt: "" }, "hak oranı yokken alt satır yok");
+  esit(kartOf(teslimVeri(10), "teslim"), { id: "teslim", baslik: "Teslim bekleyen", deger: "3 kişi", alt: "hak yağı 22 lt" }, "hak oranı varken teslim bekleyenlerin hak yağı toplamı");
+  esit(Number(kartOf(teslimVeri(10), "teslim").deger.split(" ")[0]), P.rozetSayilari(teslimVeri(10)).teslim, "teslim kartı menü rozetiyle aynı (teslimBekliyor)");
+
+  // İlerleme sınırları (0 ve %100 üstü)
+  const isl = (dakika) => ({ durum: "isleniyor", kg: 1000, baslama: T - dakika * DK });
+  esit(Z.ilerlemeYuzdesi(isl(0), 1000, T), 0, "ilerleme başlarken %0");
+  esit(Z.ilerlemeYuzdesi(isl(30), 1000, T), 50, "ilerleme yarıda %50 (1000 kg, 1000 kg/saat, 30 dk)");
+  esit(Z.ilerlemeYuzdesi(isl(500), 1000, T), 100, "ilerleme %100'de durur");
+  esit(Z.ilerlemeYuzdesi({ ...isl(0), baslama: T + 10 * DK }, 1000, T), 0, "saat kayması: eksiye düşmez");
+  esit(Z.ilerlemeYuzdesi({ durum: "isleniyor", kg: 600, baslama: T - 15 * DK }, 0, T), 50, "kapasite yoksa 1200 kg/saat (takiliDakika ile aynı)");
+  esit([0, 2, 3, 47, 98, 100, 140].map(Z.besBasamak), [0, 5, 5, 45, 100, 100, 100], "%5'lik basamak (sıfırdan büyük değer en az 5)");
+  const hatVeri = gunVerisi({ sira: [satir(5, "isleniyor", { kg: 1100, baslama: T - 27 * DK, tahmini: "15:05" }), satir(6, "isleniyor", { kg: 300, baslama: T - 5 * DK })] });
+  const hat = Z.hatDurumu(hatVeri, new Map([[5, "Ayşe Öztürk"]]), T);
+  esit({ ...hat.islenen, yuzde: undefined }, { id: 5, siraNo: 5, kod: "1005", ad: "Ayşe Öztürk", kg: "1.100 kg", baslama: "14:05", bitis: "15:05", yuzde: undefined }, "şimdi işlenen: sıra no, ad, kg, başlama, tahmini bitiş");
+  check(hat.ayricaIslenen === 1, "aynı anda ikinci işlenen sayılır");
+
+  // Haftalık seri: eksik günler 0, yağsız gün randımanı boş, bugün canlı veriden
+  const rapor = { gunler: [
+    { gun: "2026-11-29", islenen_kg: 3800, yag_kg: 730, yagli_kg: 3800 },
+    { gun: "2026-12-01", islenen_kg: 1900, yag_kg: 0, yagli_kg: 0 },
+    { gun: "2026-12-05", islenen_kg: 99, yag_kg: 1, yagli_kg: 99 },
+  ] };
+  esit(Z.haftaAraligi(GUN), R.aralikHesapla(GUN, "hafta"), "grafik aralığı Kayıtlar'ın Son 7 gün aralığı");
+  const seri = Z.haftalikSeri(rapor, GUN, { islenen_kg: 3200, yag_kg: 640, yagli_kg: 3200 });
+  esit(seri.gunler.map((g) => g.gun), ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"], "her zaman 7 gün, eskiden yeniye");
+  esit(seri.gunler.map((g) => g.kg), [3800, 0, 1900, 0, 0, 0, 3200], "eksik günler 0 kg; bugün canlı veriden");
+  esit(seri.gunler.map((g) => g.randiman), [O.randiman(3800, 730), "", "", "", "", "", "5"], "yağ yazılmamış gün randımanı boş");
+  esit(seri.gunler.map((g) => g.etiket), ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"], "gün adları kısa");
+  esit(seri.gunler.map((g) => g.bugun), [false, false, false, false, false, false, true], "yalnız bugün işaretli (ayrı renk)");
+  esit(seri.gunler.map((g) => g.yukseklik), [100, 0, 50, 0, 0, 0, 85], "çubuk yükseklikleri %5'lik");
+  esit([seri.toplamKg, seri.toplamYazi, seri.ortalama], [8900, "8.900 kg", O.randiman(3800 + 3200, 730 + 640)], "toplam kg ve tartılı ortalama randıman");
+  esit(Z.haftalikSeri(null, GUN, null).gunler.map((g) => g.kg), [0, 0, 0, 0, 0, 0, 0], "veri yoksa yedi gün 0");
+  check(Z.haftalikSeri(null, GUN, null).ortalama === "", "yağ yoksa ortalama randıman boş");
+
+  // Son işlemler: yeniden eskiye, en çok 8, iptal işaretli
+  const islemVeri = gunVerisi({ sira: [
+    satir(1, "bitti", { gelis: T - 300 * DK, baslama: T - 280 * DK, bitis: T - 200 * DK, yag_kg: 180, teslim: T - 20 * DK }),
+    satir(2, "iptal", { gelis: T - 250 * DK, kg: 600, bitis: T - 34 * DK }),
+    satir(3, "isleniyor", { gelis: T - 120 * DK, baslama: T - 27 * DK }),
+    satir(4, "sirada", { gelis: T - 12 * DK }),
+    satir(5, "sirada", { gelis: T - 12 * DK }),
+  ] });
+  const olaylar = Z.sonIslemler(islemVeri, new Map([[4, "Ali Yılmaz"]]));
+  esit(olaylar.map((o) => o.saat + " " + o.metin), [
+    "14:20 Sıra 5 eklendi",
+    "14:20 Sıra 4 eklendi · Ali Yılmaz",
+    "14:12 Sıra 1 teslim edildi",
+    "14:05 Sıra 3 başladı",
+    "13:58 Sıra 2 iptal edildi · 600 kg",
+    "12:32 Sıra 3 eklendi",
+    "11:12 Sıra 1 bitti · 180 lt",
+    "10:22 Sıra 2 eklendi",
+  ], "son işlemler yeniden eskiye, en çok 8 (aynı dakikada büyük sıra no üstte)");
+  esit(olaylar.filter((o) => o.iptal).map((o) => o.metin), ["Sıra 2 iptal edildi · 600 kg"], "yalnız iptal satırı işaretli (kırmızı)");
+  check(!olaylar.some((o) => o.metin === "Sıra 2 başladı"), "iptal edilen için başladı yazılmaz");
+  esit(Z.sonIslemler(islemVeri, new Map(), 3).length, 3, "üst sınır parametresi");
+
+  // Dikkat: takılı, anahtar, isabet eşiği ve ölçülen hız
+  const takiliVeri = gunVerisi({ sira: [satir(1, "isleniyor", { kg: 500, baslama: T - 100 * DK })] });
+  const takili = Z.dikkatUyarilari(takiliVeri, "tamam", T);
+  check(takili.length === 1 && takili[0].tur === "takili" && O.takiliDakika(takiliVeri.sira[0], 5000, T) >= O.TAKILI_EN_AZ_DK, "takılı sıra: mevcut takiliDakika ≥ TAKILI_EN_AZ_DK");
+  check(!Z.dikkatUyarilari(gunVerisi({ sira: [satir(1, "isleniyor", { kg: 500, baslama: T - 60 * DK })] }), "tamam", T).length, "60 dk işlenen takılı sayılmaz");
+  for (const d of ["yok", "eski", "kurulmadi"]) {
+    const u = Z.dikkatUyarilari(bos, d, T);
+    check(u.length === 1 && u[0].tur === "anahtar" && u[0].baglanti.href === "#anahtar", "anahtar durumu " + d + " → uyarı (T1'deki nokta ile aynı kaynak)");
+  }
+  const bitmis = (adet, kgDeger, dakika) => Array.from({ length: adet }, (_, i) => satir(10 + i, "bitti", { kg: kgDeger, baslama: T - (i + 1) * 100 * DK, bitis: T - (i + 1) * 100 * DK + dakika * DK }));
+  const isabetVeri = (n, sapma, sira) => gunVerisi({ isabet: { n, ort_mutlak_dk: sapma, ort_isaretli_dk: sapma }, sira });
+  check(!Z.dikkatUyarilari(isabetVeri(9, 121, []), "tamam", T).length, "isabet: n < 10 → uyarı yok");
+  check(!Z.dikkatUyarilari(isabetVeri(58, 44, []), "tamam", T).length, "isabet: sapma < 45 → uyarı yok");
+  esit(Z.dikkatUyarilari(isabetVeri(10, 45, []), "tamam", T).map(Z.uyariMetni), ["Tahminler tutmuyor: Son 7 günde 10 işlemde ortalama ±45 dk sapma."], "isabet eşiği tam sınırda uyarır; hız yoksa yalnız sapma");
+  esit(Z.olculenHiz(isabetVeri(58, 121, bitmis(2, 1150, 60))), null, "ölçülen hız: 3'ten az bitmiş sıra → hız yok");
+  esit(Z.olculenHiz(isabetVeri(58, 121, bitmis(3, 1150, 60))), 1150, "ölçülen hız = toplam kg / toplam (bitis − baslama) saati");
+  const yavas = Z.dikkatUyarilari(isabetVeri(58, 121, bitmis(3, 1150, 60)), "tamam", T);
+  esit(yavas.map(Z.uyariMetni), ["Tahminler tutmuyor: Son 7 günde 58 işlemde ortalama ±121 dk sapma. Bugün ölçülen hız ≈ 1.150 kg/saat, ayar 5.000 kg/saat. Ayarlar ve tarife sayfasından kapasiteyi gözden geçir."], "hız ayardan %50'den fazla farklı → Ayarlar bağlantısı");
+  check(yavas[0].baglanti.href === "#ayarlar", "bağlantı #ayarlar (öneri ayarı değiştirmez)");
+  const yakin = Z.dikkatUyarilari(isabetVeri(58, 121, bitmis(3, 3000, 60)), "tamam", T);
+  check(yakin.length === 1 && !yakin[0].baglanti && yakin[0].metin.includes("≈ 3.000 kg/saat, ayar 5.000 kg/saat"), "hız %50 içinde → hız yazılır, bağlantı yok");
+  check(!readFileSync(join(js, "ozet.js"), "utf8").includes("api("), "ozet.js istek atmaz (saf)");
+
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
 process.exit(bad ? 1 : 0);

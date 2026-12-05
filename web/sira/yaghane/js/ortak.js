@@ -207,6 +207,12 @@ export const GERI_AL_MS = 30 * DAKIKA_MS;
 /** İşleniyor satırı en az bu kadar sürmeden "takıldı" sayılmaz (malaksör + dekantör bir saati bulur). */
 export const TAKILI_EN_AZ_DK = 90;
 
+/** Bir satırın beklenen işlenme süresi (dakika): kg / kapasite (kapasite yoksa 1200 kg/saat; sunucu tahminiyle aynı). */
+export function beklenenDakika(kgDeger, kapasite) {
+  const kap = Number(kapasite) > 0 ? Number(kapasite) : 1200;
+  return (Number(kgDeger) / kap) * 60;
+}
+
 /**
  * "İşleniyor" unutuldu mu: geçen dakika, beklenen süreyi (kg / kapasite) 30 dk aşmış ve en az 90 dk ise
  * geçen dakikayı döndürür; değilse 0. Unutulan "Bitti" tahminleri kaydırır, çiftçiye yanlış saat gider.
@@ -216,8 +222,7 @@ export function takiliDakika(s, kapasite, simdi) {
     return 0;
   }
   const gecen = Math.floor((Number(simdi) - Number(s.baslama)) / DAKIKA_MS);
-  const kap = Number(kapasite) > 0 ? Number(kapasite) : 1200;
-  const beklenen = (Number(s.kg) / kap) * 60;
+  const beklenen = beklenenDakika(s.kg, kapasite);
   const esik = Math.max(TAKILI_EN_AZ_DK, beklenen + 30);
   if (gecen < esik) {
     return 0;
