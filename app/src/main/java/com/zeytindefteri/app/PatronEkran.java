@@ -148,6 +148,155 @@ final class PatronEkran {
         }
     }
 
+    // ------------------------------------------------------------------ cari (T3b, salt okunur)
+
+    /** Cari ekranlarının hâli: kokpit yok, kasa kapalı, parola yok / eşleşmiyor, hazır. */
+    enum CariHal {
+        KOKPIT_YOK,
+        KASA_KAPALI,
+        PAROLA_YOK,
+        HAZIR
+    }
+
+    /** Kasa/cari açık mı ve bu telefonda doğru fabrika parolası var mı. */
+    static CariHal cariHali(PatronDepo depo, KokpitModel k) {
+        if (k == null) {
+            return CariHal.KOKPIT_YOK;
+        }
+        if (!k.kasaAcik) {
+            return CariHal.KASA_KAPALI;
+        }
+        byte[] anahtar = veriAnahtari(depo, k);
+        if (anahtar == null) {
+            return CariHal.PAROLA_YOK;
+        }
+        java.util.Arrays.fill(anahtar, (byte) 0);
+        return CariHal.HAZIR;
+    }
+
+    /** Sır varsa ve sunucudaki izle eşleşiyorsa veri anahtarı (kasa/cari; çağıran sıfırlar); yoksa null. */
+    static byte[] veriAnahtari(PatronDepo depo, KokpitModel k) {
+        byte[] sir = depo.sir();
+        if (sir == null || k == null || k.kisaAd == null) {
+            if (sir != null) {
+                java.util.Arrays.fill(sir, (byte) 0);
+            }
+            return null;
+        }
+        try {
+            if (!FabrikaAnahtari.izTutar(sir, k.kisaAd, k.anahtarIzi)) {
+                return null;
+            }
+            return FabrikaAnahtari.veriAnahtari(sir, k.kisaAd);
+        } finally {
+            java.util.Arrays.fill(sir, (byte) 0);
+        }
+    }
+
+    /**
+     * Önbellekteki ham cari cevaplarından modeli bellekte kurar (çözülmüş veri diske yazılmaz). Kasa kapalıysa,
+     * parola yoksa ya da önbellek boşsa null. Anahtar iş bitince sıfırlanır.
+     */
+    static CariModel cariModeli(PatronDepo depo, KokpitModel k) {
+        if (k == null || !k.kasaAcik) {
+            return null;
+        }
+        PatronDepo.CariKayit ob = depo.cariOnbellek();
+        if (ob == null) {
+            return null;
+        }
+        byte[] anahtar = veriAnahtari(depo, k);
+        if (anahtar == null) {
+            return null;
+        }
+        try {
+            return CariModel.kur(ob.uretici, ob.cari, anahtar, k.kisaAd);
+        } finally {
+            java.util.Arrays.fill(anahtar, (byte) 0);
+        }
+    }
+
+    /** Son kayıtlı kokpit (önbellekten); yoksa null. */
+    static KokpitModel kayitliKokpit(PatronDepo depo) {
+        PatronDepo.Onbellek ob = depo.kokpitOnbellek();
+        return ob == null ? null : KokpitModel.oku(ob.json);
+    }
+
+    /** "Son güncelleme 18:40" ya da hata ağ yoksa "⚠ Çevrimdışı · son güncelleme 18:40" (gün farklıysa tarihle). */
+    static TextView guncellemeYazisi(Activity a, long zaman, PatronYanit.Hata hata) {
+        if (zaman <= 0) {
+            return YaghaneUi.text(a, "Henüz güncellenmedi", 13, YaghaneUi.MUTED, false);
+        }
+        String saat = KokpitModel.saat(zaman);
+        if (!KokpitModel.tarih(zaman).equals(KokpitModel.tarih(System.currentTimeMillis()))) {
+            saat = KokpitModel.tarih(zaman) + " " + saat;
+        }
+        if (hata != null && hata.tur == PatronYanit.Tur.CEVRIMDISI) {
+            return YaghaneUi.text(a, "⚠ Çevrimdışı · son güncelleme " + saat, 13, YaghaneUi.AMBER, true);
+        }
+        return YaghaneUi.text(a, "Son güncelleme " + saat, 13, YaghaneUi.MUTED, false);
+    }
+
+    /**
+     * ARKA PLANDA (SiraPatronIstemci.calistir içinde) çağrılır. kokpitTazele ise önce kokpit çekilir (kasa_acik ve iz
+     * oradan gelir; ağ yoksa son kayıtlı kokpit kullanılır). Kasa açık ve parola doğruysa cari önbelleği yenilenir;
+     * kasa KAPALIYSA cari uçlarına hiç istek atılmaz ve eski cari önbelleği silinir. Oturum düştüyse OTURUM_YOK
+     * fırlatılır (giriş ekranına dönülür); öteki hatalar döner (null = sorunsuz) ve ekran önbellekle sürer.
+     */
+    static PatronYanit.Hata cariArkaPlanda(PatronDepo depo, SiraPatronIstemci istemci, boolean kokpitTazele)
+            throws PatronYanit.Hata {
+        PatronYanit.Hata ilk = null;
+        if (kokpitTazele) {
+            try {
+                istemci.kokpit(null);
+            } catch (PatronYanit.Hata h) {
+                if (h.tur == PatronYanit.Tur.OTURUM_YOK) {
+                    throw h;
+                }
+                ilk = h;
+            }
+        }
+        KokpitModel k = kayitliKokpit(depo);
+        CariHal hal = cariHali(depo, k);
+        if (hal == CariHal.KASA_KAPALI) {
+            depo.cariOnbellekSil();
+            return ilk;
+        }
+        if (hal != CariHal.HAZIR) {
+            return ilk;
+        }
+        try {
+            istemci.cariYenile();
+        } catch (PatronYanit.Hata h) {
+            if (h.tur == PatronYanit.Tur.OTURUM_YOK) {
+                throw h;
+            }
+            return h;
+        }
+        return ilk;
+    }
+
+    /** İçi dolu rozet (Defter ödeme durumu): renkli yazı, koyu zemin. */
+    static TextView rozet(Activity a, String metin, int renk, int zemin) {
+        TextView b = YaghaneUi.text(a, metin, 13, renk, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(YaghaneUi.dp(a, 10), YaghaneUi.dp(a, 4), YaghaneUi.dp(a, 10), YaghaneUi.dp(a, 4));
+        b.setBackground(YaghaneUi.round(a, zemin, 0, 10));
+        b.setContentDescription("Ödeme durumu: " + metin);
+        return b;
+    }
+
+    /** Kasa kapalıyken Cari sekmesinin bilgi kartı (T3b'den önceki kartla aynı metin). */
+    static LinearLayout cariKapaliKarti(Activity a) {
+        return bilgiKarti(a, "Cari", PatronBilgiActivity.YAKINDA);
+    }
+
+    /** Parola yoksa ya da eşleşmiyorsa: bilgi + parola ekranına bağlantı. */
+    static LinearLayout cariParolaKarti(Activity a) {
+        String alt = "İsimler ve tutarlar bu telefonda fabrika parolasıyla çözülür. Parolayı girmek için dokunun.";
+        return YaghaneUi.navCard(a, "Kasa ve cari için fabrika parolası gerekli", alt, v -> parolaEkrani(a));
+    }
+
     /** Sır varsa ve sunucudaki izle eşleşiyorsa ad anahtarı (çağıran işi bitince sıfırlar); yoksa null. */
     static byte[] adAnahtari(PatronDepo depo, KokpitModel k) {
         byte[] sir = depo.sir();

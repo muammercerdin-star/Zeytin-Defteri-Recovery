@@ -392,6 +392,8 @@
         <activity android:name=".PatronOlaylarActivity" android:exported="false" />
         <activity android:name=".PatronDefterActivity" android:exported="false" />
         <activity android:name=".PatronCariActivity" android:exported="false" />
+        <!-- T3b: üretici ekstresi (salt okunur). -->
+        <activity android:name=".PatronUreticiActivity" android:exported="false" />
         <activity android:name=".PatronKasaActivity" android:exported="false" />
         <!-- Faz 3: patron bildirim ayarları (Daha Fazla → Bildirimler). POST_NOTIFICATIONS izni zaten var. -->
         <activity android:name=".PatronBildirimAyarActivity" android:exported="false" />

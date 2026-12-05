@@ -33,7 +33,7 @@ YENI = [
     "PatronBilgiActivity.java", "PatronCariActivity.java", "PatronKasaActivity.java", "YaghaneHomeActivity.java",
     "PatronBildirim.java", "PatronBildirimKayit.java", "PatronBildirimAyarActivity.java",
     # T3b
-    "CariModel.java", "CariOnbellek.java",
+    "CariModel.java", "CariOnbellek.java", "PatronUreticiActivity.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
        "CariModel.java", "CariOnbellek.java"]
@@ -102,6 +102,21 @@ for f in ["patron_kokpit.xml", "patron_onbellek.xml"]:
 onbellek_yazan = [n for n in YENI if "OnbellekYaz(" in read(n) and n != "PatronDepo.java"]
 check(onbellek_yazan == ["SiraPatronIstemci.java"], "önbelleğe yalnız istemci ham cevabı yazar")
 
+# ---------------------------------------------------------------- T3b: çözülmüş cari diske / log'a gitmez
+cari_ob = read("CariOnbellek.java")
+check("kayitCoz" not in cari_ob and "FabrikaAnahtari" not in cari_ob, "önbellek kuralları çözmez (ham JSON kalır)")
+check("cariOnbellekYaz(String ureticiJson, String cariJson" in depo and "kayitCoz" not in depo and "CariModel" not in depo,
+      "depo cari için yalnız ham JSON alır; model/çözme yok")
+for name in ["CariModel.java", "CariOnbellek.java", "PatronCariActivity.java", "PatronUreticiActivity.java",
+             "PatronDefterActivity.java", "YaghaneHomeActivity.java", "PatronEkran.java"]:
+    text = read(name)
+    check(not re.search(r"SharedPreferences|getSharedPreferences|putString|openFileOutput|FileOutputStream|FileWriter|"
+                        r"SQLiteDatabase|DatabaseHelper|Files\.write", text), name + ": çözülmüş cari diske yazılmaz")
+    check(not re.search(r"\bLog\.[a-z]\(|System\.(out|err)|printStackTrace", text), name + ": log yok")
+check("Arrays.fill(anahtar, (byte) 0)" in read("PatronEkran.java") and "FabrikaAnahtari.veriAnahtari(sir, k.kisaAd)" in read("PatronEkran.java"),
+      "veri anahtarı iz eşleşmesinden sonra türetilir ve iş bitince sıfırlanır")
+check("FabrikaAnahtari.izTutar(sir, k.kisaAd, k.anahtarIzi)" in read("PatronEkran.java"), "veri anahtarı yalnız iz tutarsa")
+
 # ---------------------------------------------------------------- ekranlar
 giris = read("PatronGirisActivity.java")
 check("sira.zeytindefteri.tr'deki patron hesabınız" in giris, "giriş açıklaması")
@@ -131,8 +146,48 @@ check("istemci.okundu(son)" in olay and "istemci.olaylar(" in olay, "olay ekran�
 
 bilgi = read("PatronBilgiActivity.java")
 check("Kasa ve cari ofis bilgisayarından girilecek; bu ekran yakında burada görünecek." in bilgi, "Cari/Kasa bilgi kartı")
+check("extends PatronBilgiActivity" in read("PatronKasaActivity.java"), "Kasa sekmesi bilgi kartında kalır (T4b)")
+
+# ---------------------------------------------------------------- T3b ekranları
+pe = read("PatronEkran.java")
+cari = read("PatronCariActivity.java")
+ure = read("PatronUreticiActivity.java")
+defter = read("PatronDefterActivity.java")
+check("bilgiKarti(a, \"Cari\", PatronBilgiActivity.YAKINDA)" in pe and "PatronEkran.cariKapaliKarti(this)" in cari,
+      "Cari: kasa kapalıyken bugünkü bilgi kartı aynen")
+check('"Kasa ve cari için fabrika parolası gerekli"' in pe and "parolaEkrani(a)" in pe[pe.index("static LinearLayout cariParolaKarti"):]
+      and "PatronEkran.cariParolaKarti(this)" in cari, "Cari: parola yoksa uyarı + parola ekranına bağlantı")
+for metin in ["TOPLAM VERESİYE ALACAK", "Üretici ara", "İsimler ve tutarlar bu telefonda fabrika parolasıyla çözülür; sunucu göremez.",
+              "CariModel.ara(satirlar", "PatronUreticiActivity.ac(this, id)", "model.liste("]:
+    check(metin in cari, "Cari ekranında: " + metin)
+check("Kayıtlar salt okunur; tahsilat ve düzeltme ofisten yapılır." in ure, "Üretici: salt okunur alt satırı")
+for metin in ["BAKİYE", "Bu sezon", "Toplam yağ", "EKSTRE · ", "Typeface.ITALIC", "CariModel.ekstre(hs)", "\"Not\""]:
+    check(metin in ure, "Üretici ekranında: " + metin)
+check("cariArkaPlanda" not in ure and "istemci" not in ure, "Üretici ekranı ağa gitmez (önbellekten)")
+check("Çevrimdışı · son güncelleme" in pe, "Cari: çevrimdışı uyarısı")
+arka = pe[pe.index("static PatronYanit.Hata cariArkaPlanda("):pe.index("static TextView rozet(")]
+check("CariHal.KASA_KAPALI" in arka and arka.index("CariHal.KASA_KAPALI") < arka.index("istemci.cariYenile()") and "depo.cariOnbellekSil()" in arka,
+      "kasa kapalıyken cari ucuna istek yok, önbellek silinir")
+check(arka.index("hal != CariHal.HAZIR") < arka.index("istemci.cariYenile()"), "parola yokken cari ucuna istek yok")
+yeniler = [n for n in YENI + ["PatronCariActivity.java"] if "istemci.cariYenile()" in read(n)]
+check(yeniler == ["PatronEkran.java"], "cari yenileme yalnız PatronEkran.cariArkaPlanda'dan: " + str(yeniler))
+home_cari = home[home.index("private void cariGerekirseYenile()"):home.index("/** Kokpit \"bildirim.cihaz_kayitli")]
+check("!k.kasaAcik" in home_cari and home_cari.index("!k.kasaAcik") < home_cari.index("SiraPatronIstemci.calistir("),
+      "kokpit: kasa kapalıyken karta istek atılmaz")
+check("CARI_YENILEME_MS" in home_cari, "kokpit: cari en çok 2 dakikada bir")
+home_ciz = home[home.index("private void ciz()"):home.index("private LinearLayout veresiyeKarti(")]
+check("PatronEkran.cariHali(depo, k) == PatronEkran.CariHal.HAZIR" in home_ciz and "veresiyeKarti(k)" in home_ciz,
+      "kokpit: Veresiye kartı yalnız kasa açık ve parola doğruyken")
+vk = home[home.index("private LinearLayout veresiyeKarti("):]
+check('"VERESİYE ALACAK"' in vk and "go(this, PatronCariActivity.class)" in vk and "KokpitModel.YOK" in vk,
+      "Veresiye kartı: dokununca Cari, veri yoksa —")
+check("bugunVeresiye(gun)" in home and "bugunTahsilat(gun)" in home and "borcluSayisi()" in home, "Veresiye kartı: borçlu sayısı, bugünkü veresiye ve tahsilat")
+check("PatronEkran.cariModeli(depo, k)" in defter and "cari.rozet(s.id)" in defter and '"Teslim edilmedi"' in defter,
+      "Defter: rozet CariModel'den (sira_id), teslim edilmediyse 'Teslim edilmedi'")
+check("if (cari != null" in defter, "Defter: kasa kapalı / parola yoksa rozet yok")
+check("cariModeli(PatronDepo depo, KokpitModel k)" in pe and "!k.kasaAcik" in pe[pe.index("static CariModel cariModeli("):], "cariModeli kasa kapalıyken null")
 for name in ["PatronBilgiActivity.java", "PatronCariActivity.java", "PatronKasaActivity.java", "PatronDefterActivity.java",
-             "YaghaneHomeActivity.java", "PatronOlaylarActivity.java", "PatronEkran.java",
+             "YaghaneHomeActivity.java", "PatronOlaylarActivity.java", "PatronEkran.java", "PatronUreticiActivity.java",
              "CariModel.java", "CariOnbellek.java"]:
     text = read(name)
     check("YaghaneFinance" not in text and "YaghaneQueue" not in text and "YaghaneWebBridge" not in text,
@@ -166,9 +221,11 @@ for name in ["TezgahWebMill.java", "YaghaneWebBridge.java", "YaghaneQueue.java",
     check((APP / name).exists(), name + " silinmedi (Faz 6)")
 manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 for act in ["PatronGirisActivity", "FabrikaParolaActivity", "PatronOlaylarActivity", "PatronDefterActivity",
-            "PatronCariActivity", "PatronKasaActivity"]:
+            "PatronCariActivity", "PatronKasaActivity", "PatronUreticiActivity"]:
     check('<activity android:name=".' + act + '" android:exported="false" />' in manifest, act + " manifestte, exported=false")
 check("PatronBilgiActivity" not in manifest, "soyut taban sınıf manifestte yok")
+check(manifest.count("PatronUreticiActivity") == 1 and "<intent-filter" not in manifest[manifest.index(".PatronUreticiActivity"):manifest.index(".PatronUreticiActivity") + 120],
+      "PatronUreticiActivity tek kayıt, intent-filter yok")
 gradle = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
 check("versionCode 14" in gradle and "versionName '1.6.1'" in gradle, "versionCode/versionName değişmedi")
 

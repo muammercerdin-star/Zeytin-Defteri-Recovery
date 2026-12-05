@@ -579,6 +579,23 @@ final class CariModel {
         return oz;
     }
 
+    /** Son (düzeltilmemiş) tahsilatın şekli ("nakit" / "kart" / "havale"); yoksa null. Üretici kartı için. */
+    static String sonOdemeSekli(List<Hareket> liste) {
+        String sekil = null;
+        long zaman = Long.MIN_VALUE;
+        for (EkstreSatiri s : ekstre(liste)) {
+            Hareket h = s.h;
+            if (h.cozulemedi || s.duzeltildi != null || !TAHSILAT.equals(h.tur)) {
+                continue;
+            }
+            if (h.zaman > zaman) {
+                zaman = h.zaman;
+                sekil = h.sekil;
+            }
+        }
+        return sekil;
+    }
+
     /** sezonBaslangici(ms): {yıl, başlangıç ms}. Sezon 1 Eylül'de (Türkiye saati) başlar. */
     static long[] sezonBaslangici(long ms) {
         Calendar t = Calendar.getInstance(UTC);

@@ -40,6 +40,11 @@ public final class YaghaneUi {
     public static final int CORAL = Color.parseColor("#E86F5C");
     public static final int GREEN_DIM = Color.parseColor("#1E3D2C");
     public static final int AMBER_DIM = Color.parseColor("#3A3018");
+    /** T3b: cari borç (B) tutarları ve "Borçta" rozeti. */
+    public static final int ORANGE = Color.parseColor("#F0A15A");
+    public static final int ORANGE_DIM = Color.parseColor("#3D2618");
+    /** T3b: nötr rozet zemini ("Teslim edilmedi", "Cari kaydı yok"). */
+    public static final int CARD_LIGHT = Color.parseColor("#1B3341");
     private static final int NAV_BG = Color.parseColor("#0A1A24");
     private static final int NAV_LINE = Color.parseColor("#1B3341");
 

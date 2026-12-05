@@ -22,6 +22,8 @@ import java.util.TimeZone;
  */
 public final class YaghaneHomeActivity extends Activity {
     static final long YENILEME_MS = 30_000L;
+    /** T3b: kokpit 30 sn'de bir yenilenir; cari (Veresiye alacak kartı) en çok 2 dakikada bir. */
+    static final long CARI_YENILEME_MS = 120_000L;
 
     private PatronDepo depo;
     private SiraPatronIstemci istemci;
@@ -30,6 +32,10 @@ public final class YaghaneHomeActivity extends Activity {
     private final Runnable periyodik = this::zamanliYenile;
     private boolean acik;
     private boolean yukleniyor;
+    private boolean cariYukleniyor;
+    /** Çözülmüş cari yalnız bellekte; önbellek zamanı değişmedikçe yeniden çözülmez (30 sn'lik çizimde). */
+    private CariModel cariModel;
+    private long cariModelZaman = -1;
     private PatronYanit.Hata sonHata;
 
     /**
@@ -89,6 +95,8 @@ public final class YaghaneHomeActivity extends Activity {
     @Override
     protected void onPause() {
         acik = false;
+        cariModel = null;
+        cariModelZaman = -1;
         zamanlayici.removeCallbacks(periyodik);
         super.onPause();
     }
@@ -118,11 +126,45 @@ public final class YaghaneHomeActivity extends Activity {
             sonHata = hata;
             if (hata == null) {
                 kayitDenetle(json);
+                cariGerekirseYenile();
             }
             ciz();
             if (acik) {
                 zamanlayici.postDelayed(periyodik, YENILEME_MS);
             }
+        });
+    }
+
+    /**
+     * T3b: kasa açık ve parola doğruysa, cari önbelleği 2 dakikadan eskiyse arka planda yenilenir. Kasa KAPALIYSA
+     * cari uçlarına istek atılmaz (cariArkaPlanda önbelleği siler). Hata kokpiti bozmaz: kart son veriyle ya da "—" durur.
+     */
+    private void cariGerekirseYenile() {
+        if (cariYukleniyor) {
+            return;
+        }
+        KokpitModel k = PatronEkran.kayitliKokpit(depo);
+        if (k == null || !k.kasaAcik) {
+            if (depo.cariOnbellek() != null) {
+                depo.cariOnbellekSil();
+            }
+            return;
+        }
+        PatronDepo.CariKayit ob = depo.cariOnbellek();
+        if (ob != null && System.currentTimeMillis() - ob.zaman < CARI_YENILEME_MS) {
+            return;
+        }
+        cariYukleniyor = true;
+        SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, false), (donen, atilan) -> {
+            cariYukleniyor = false;
+            if (isFinishing() || !acik) {
+                return;
+            }
+            if (atilan != null && atilan.tur == PatronYanit.Tur.OTURUM_YOK) {
+                PatronEkran.giriseDon(this);
+                return;
+            }
+            ciz();
         });
     }
 
@@ -181,7 +223,53 @@ public final class YaghaneHomeActivity extends Activity {
         body.addView(bugunKarti(k), YaghaneUi.margins(this, -1, -2, 12));
         body.addView(siradaKarti(k), YaghaneUi.margins(this, -1, -2, 12));
         body.addView(teslimKarti(k), YaghaneUi.margins(this, -1, -2, 12));
+        if (PatronEkran.cariHali(depo, k) == PatronEkran.CariHal.HAZIR) {
+            body.addView(veresiyeKarti(k), YaghaneUi.margins(this, -1, -2, 12));
+        }
         body.addView(uyariKarti(k), YaghaneUi.margins(this, -1, -2, 12));
+    }
+
+    /**
+     * T3b "Veresiye alacak" kartı (yalnız kasa_acik ve doğru parola varken): toplam veresiye, borçlu sayısı, bugünkü
+     * veresiye ve tahsilat; dokununca Cari. Veri yoksa ya da çözülemezse "—" ile durur, kokpit bozulmaz.
+     */
+    private LinearLayout veresiyeKarti(KokpitModel k) {
+        LinearLayout card = YaghaneUi.card(this);
+        card.setBackground(YaghaneUi.round(this, YaghaneUi.CARD, YaghaneUi.ORANGE_DIM, 18));
+        card.addView(YaghaneUi.text(this, "VERESİYE ALACAK", 12, YaghaneUi.MUTED, true));
+        CariModel m = cariModeli(k);
+        String toplam = m == null ? KokpitModel.YOK : CariModel.tlYaz(m.toplamVeresiye());
+        int renk = m == null ? YaghaneUi.MUTED : YaghaneUi.ORANGE;
+        card.addView(YaghaneUi.text(this, toplam, 30, renk, true), YaghaneUi.margins(this, -1, -2, 6));
+        String alt = m == null ? (cariYukleniyor ? "Cari hesaplar alınıyor…" : "Cari bilgisi henüz alınamadı.") : veresiyeAltYazisi(m, k.gun);
+        card.addView(YaghaneUi.text(this, alt, 14, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 4));
+        card.addView(YaghaneUi.text(this, "Cari hesaplara git ›", 16, YaghaneUi.GREEN, true), YaghaneUi.margins(this, -1, -2, 10));
+        card.setContentDescription("Veresiye alacak " + toplam + ". " + alt + ". Cari hesaplara git.");
+        card.setOnClickListener(v -> YaghaneUi.go(this, PatronCariActivity.class));
+        return card;
+    }
+
+    private CariModel cariModeli(KokpitModel k) {
+        PatronDepo.CariKayit ob = depo.cariOnbellek();
+        long zaman = ob == null ? 0 : ob.zaman;
+        if (cariModel != null && zaman == cariModelZaman) {
+            return cariModel;
+        }
+        try {
+            cariModel = PatronEkran.cariModeli(depo, k);
+        } catch (RuntimeException e) {
+            cariModel = null;
+        }
+        cariModelZaman = zaman;
+        return cariModel;
+    }
+
+    /** "18 üretici · bugün +2.350 TL veresiye, 3.000 TL tahsilat". */
+    static String veresiyeAltYazisi(CariModel m, String gun) {
+        String metin = m.borcluSayisi() + " üretici";
+        long veresiye = m.bugunVeresiye(gun);
+        long tahsilat = m.bugunTahsilat(gun);
+        return metin + " · bugün +" + CariModel.tlYaz(veresiye) + " veresiye, " + CariModel.tlYaz(tahsilat) + " tahsilat";
     }
 
     /** "Son güncelleme 17:55" ya da (önbellekten / ağ yok) "Çevrimdışı · son güncelleme …". */

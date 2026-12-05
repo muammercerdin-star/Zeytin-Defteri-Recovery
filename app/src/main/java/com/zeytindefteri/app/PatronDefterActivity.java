@@ -10,6 +10,9 @@ import java.util.Arrays;
 /**
  * Defter sekmesi (patron): bugünün sıra listesi, kokpit cevabının "sira" dizisinden (sıra no, ad, kg, durum,
  * yağ, randıman). Salt okunur; önce kayıtlı cevap gösterilir, sonra sunucudan yenilenir.
+ * T3b: kasa açık ve fabrika parolası doğruysa her satırda ödeme rozeti (CariModel.rozet, sira_id üzerinden):
+ * "Ödendi · nakit", "Borçta · 2.350 TL", "Yağ ile · 10 lt", "Karışık …", teslim edilmediyse "Teslim edilmedi".
+ * Kasa kapalı ya da parola yoksa rozet yok.
  */
 public final class PatronDefterActivity extends Activity {
     private PatronDepo depo;
@@ -36,14 +39,15 @@ public final class PatronDefterActivity extends Activity {
             return;
         }
         ciz();
-        SiraPatronIstemci.calistir(() -> istemci.kokpit(null), (json, hata) -> {
+        SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, true), (donen, atilan) -> {
             if (isFinishing()) {
                 return;
             }
-            if (hata != null && hata.tur == PatronYanit.Tur.OTURUM_YOK) {
+            if (atilan != null && atilan.tur == PatronYanit.Tur.OTURUM_YOK) {
                 PatronEkran.giriseDon(this);
                 return;
             }
+            PatronYanit.Hata hata = atilan != null ? atilan : donen;
             if (hata == null) {
                 durum = null;
             } else if (hata.tur == PatronYanit.Tur.CEVRIMDISI) {
@@ -69,10 +73,16 @@ public final class PatronDefterActivity extends Activity {
             body.addView(PatronEkran.bilgiKarti(this, "Bugünün sırası", bos), YaghaneUi.margins(this, -1, -2, 12));
             return;
         }
+        // Kasa kapalı ya da parola yoksa model null: rozet çizilmez.
+        CariModel cari = PatronEkran.cariModeli(depo, k);
         byte[] anahtar = PatronEkran.adAnahtari(depo, k);
         try {
             for (KokpitModel.Satir s : k.sira) {
-                body.addView(satirKarti(k, s, anahtar), YaghaneUi.margins(this, -1, -2, 10));
+                body.addView(satirKarti(k, s, anahtar, cari), YaghaneUi.margins(this, -1, -2, 10));
+            }
+            if (cari != null) {
+                String not = "Rozet, o sıranın teslimde yazılan cari kayıtlarından çıkar. Kasa kapalıysa rozet görünmez.";
+                body.addView(YaghaneUi.text(this, not, 13, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 8));
             }
         } finally {
             if (anahtar != null) {
@@ -81,7 +91,7 @@ public final class PatronDefterActivity extends Activity {
         }
     }
 
-    private LinearLayout satirKarti(KokpitModel k, KokpitModel.Satir s, byte[] anahtar) {
+    private LinearLayout satirKarti(KokpitModel k, KokpitModel.Satir s, byte[] anahtar, CariModel cari) {
         LinearLayout card = YaghaneUi.card(this);
         LinearLayout ust = YaghaneUi.row(this);
         String no = s.siraNo == null ? "—" : String.valueOf(s.siraNo);
@@ -99,8 +109,54 @@ public final class PatronDefterActivity extends Activity {
             alt.append(" · tahmini ").append(s.tahmini);
         }
         card.addView(YaghaneUi.text(this, alt.toString(), 14, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 4));
-        card.setContentDescription("Sıra " + no + ", " + ad + ", " + KokpitModel.durumEtiketi(s.durum) + ". " + alt);
+        String odeme = "";
+        if (cari != null && !KokpitModel.IPTAL.equals(s.durum)) {
+            TextView rozet = odemeRozeti(cari, s);
+            LinearLayout satir = YaghaneUi.row(this);
+            satir.addView(rozet, new LinearLayout.LayoutParams(-2, -2));
+            card.addView(satir, YaghaneUi.margins(this, -1, -2, 8));
+            odeme = " Ödeme: " + rozet.getText() + ".";
+        }
+        card.setContentDescription("Sıra " + no + ", " + ad + ", " + KokpitModel.durumEtiketi(s.durum) + ". " + alt + "." + odeme);
         return card;
+    }
+
+    /** Satırın ödeme rozeti: teslim edilmemiş ve cari kaydı olmayan sıra "Teslim edilmedi". */
+    private TextView odemeRozeti(CariModel cari, KokpitModel.Satir s) {
+        CariModel.Rozet r = cari.rozet(s.id);
+        if (r.durum == CariModel.Durum.KAYIT_YOK && !s.teslim) {
+            return PatronEkran.rozet(this, "Teslim edilmedi", YaghaneUi.MUTED, YaghaneUi.CARD_LIGHT);
+        }
+        return PatronEkran.rozet(this, r.metin(), rozetRengi(r.durum), rozetZemini(r.durum));
+    }
+
+    static int rozetRengi(CariModel.Durum d) {
+        if (d == CariModel.Durum.ODENDI) {
+            return YaghaneUi.GREEN;
+        }
+        if (d == CariModel.Durum.BORCTA) {
+            return YaghaneUi.ORANGE;
+        }
+        if (d == CariModel.Durum.YAG_ILE || d == CariModel.Durum.KARISIK) {
+            return YaghaneUi.AMBER;
+        }
+        if (d == CariModel.Durum.OKUNAMADI) {
+            return YaghaneUi.CORAL;
+        }
+        return YaghaneUi.MUTED;
+    }
+
+    static int rozetZemini(CariModel.Durum d) {
+        if (d == CariModel.Durum.ODENDI) {
+            return YaghaneUi.GREEN_DIM;
+        }
+        if (d == CariModel.Durum.BORCTA) {
+            return YaghaneUi.ORANGE_DIM;
+        }
+        if (d == CariModel.Durum.YAG_ILE || d == CariModel.Durum.KARISIK) {
+            return YaghaneUi.AMBER_DIM;
+        }
+        return YaghaneUi.CARD_LIGHT;
     }
 
     private static int durumRengi(String durum) {

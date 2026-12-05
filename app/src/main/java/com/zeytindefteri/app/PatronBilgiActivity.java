@@ -5,7 +5,8 @@ import android.os.Bundle;
 import android.widget.LinearLayout;
 
 /**
- * Patron Kokpiti'nde Cari ve Kasa sekmelerinin ortak bilgi ekranı (Faz 2). Kasa ve cari Faz 4'te ofis
+ * Patron Kokpiti'nde Kasa sekmesinin bilgi ekranı (Faz 2; T3b'den beri Cari sekmesi kendi ekranında, kasa kapalıyken
+ * aynı YAKINDA metnini gösterir; Kasa T4b'ye kadar burada kalır). Kasa ve cari Faz 4'te ofis
  * bilgisayarından şifreli girilecek; o zamana kadar bu ekran yalnız bilgi verir. Telefondaki eski yerel
  * kasa/cari verisi (Faz 6'ya kadar duran eski yerel tablolar) burada GÖSTERİLMEZ.
  */
