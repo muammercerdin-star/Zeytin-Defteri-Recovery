@@ -56,7 +56,11 @@ CREATE TABLE IF NOT EXISTS olay (
   id INTEGER PRIMARY KEY,
   yaghane_id INTEGER NOT NULL,
   zaman INTEGER NOT NULL,
-  kod TEXT NOT NULL CHECK (kod IN ('IPTAL', 'KILO_DEGISTI', 'TARIFE_ALTI', 'KASA_SILINDI', 'HAT_DURDU', 'RANDIMAN')),
+  -- Kod listesi T3a'da sonraki fazların kodlarıyla genişledi (goc-olay-kod.sql tabloyu bu CHECK ile yeniden kurar).
+  kod TEXT NOT NULL CHECK (kod IN (
+    'IPTAL', 'KILO_DEGISTI', 'TARIFE_ALTI', 'KASA_SILINDI', 'HAT_DURDU', 'RANDIMAN',
+    'CARI_DUZELTME', 'KASA_EZILDI', 'KAPANIS_DEGISTI', 'STOK_UYARI', 'TARTIM_DEGISTI'
+  )),
   sira_id INTEGER,
   kasa_id INTEGER,
   kullanici_id INTEGER,

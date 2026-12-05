@@ -7,3 +7,5 @@ SIRA_GOCSUZ=1 node --no-warnings tests/sira_worker/test.mjs
 node --no-warnings tests/sira_worker/patron.mjs
 # Faz 3: patron bildirimi (cihaz/ayar uçları, içeriksiz FCM, gece, RANDIMAN, HAT_DURDU, cron ayrımı).
 node --no-warnings tests/sira_worker/patron_bildirim.mjs
+# T3a: goc-olay-kod.sql (olay CHECK genişler; satırlar ve kimlikler korunur).
+node --no-warnings tests/sira_worker/goc_olay_kod.mjs
