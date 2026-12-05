@@ -3,6 +3,7 @@ package com.zeytindefteri.app;
 import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -18,13 +19,15 @@ public final class PatronBildirimAyarActivity extends Activity {
     static final int IZIN_ISTEGI = 7301;
     static final String[] HAT_DEGERLERI = {"", "30", "60", "90", "120"};
     static final String[] HAT_ETIKETLERI = {"Kapalı", "30 dk", "60 dk", "90 dk", "120 dk"};
+    /** Hat seçenekleri dar ekranda sağdan taşmasın diye iki satıra bölünür: ilk satırda bu kadar seçenek. */
+    static final int HAT_ILK_SATIR = 3;
     private static final String IZIN = "android.permission.POST_NOTIFICATIONS";
 
     private PatronDepo depo;
     private SiraPatronIstemci istemci;
     private CheckBox acik;
     private CheckBox gece;
-    private YaghaneUi.Chooser hat;
+    private HatSecici hat;
     private TextView durum;
     private TextView hatNotu;
     private boolean yukleniyor;
@@ -78,7 +81,7 @@ public final class PatronBildirimAyarActivity extends Activity {
         TextView ha = YaghaneUi.text(this, hatAciklama, 14, YaghaneUi.MUTED, false);
         hatKart.addView(ha, YaghaneUi.margins(this, -1, -2, 6));
         Integer simdiki = kayitliHatEsigi();
-        hat = YaghaneUi.chooser(this, HAT_DEGERLERI, HAT_ETIKETLERI, hatIndeksi(simdiki));
+        hat = new HatSecici(this, HAT_DEGERLERI, HAT_ETIKETLERI, hatIndeksi(simdiki));
         hat.setOnChange(this::hatDegisti);
         hatKart.addView(hat.view, YaghaneUi.margins(this, -1, -2, 10));
         hatNotu = YaghaneUi.text(this, hatNotuMetni(simdiki), 13, YaghaneUi.MUTED, false);
@@ -249,5 +252,81 @@ public final class PatronBildirimAyarActivity extends Activity {
     private void mesaj(String metin) {
         durum.setText(metin);
         durum.setVisibility(TextView.VISIBLE);
+    }
+
+    /**
+     * Hat durma seçenekleri: tek seçimli çipler iki satırda (Kapalı · 30 · 60 / 90 · 120), her çip satırını eşit
+     * paylaşır. YaghaneUi.Chooser yatay kayar ve dar ekranda "120 dk" kesik görünüyordu; görünüm ve renkler aynı.
+     */
+    static final class HatSecici {
+        final LinearLayout view;
+        private final String[] degerler;
+        private final TextView[] cipler;
+        private int secili;
+        private Runnable degisince;
+
+        HatSecici(Activity a, String[] degerler, String[] etiketler, int ilk) {
+            this.degerler = degerler;
+            this.cipler = new TextView[degerler.length];
+            this.secili = ilk;
+            view = new LinearLayout(a);
+            view.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout satir = null;
+            for (int i = 0; i < degerler.length; i++) {
+                boolean satirBasi = i == 0 || i == HAT_ILK_SATIR;
+                if (satirBasi) {
+                    satir = YaghaneUi.row(a);
+                    view.addView(satir, YaghaneUi.margins(a, -1, -2, i == 0 ? 0 : 8));
+                }
+                cipler[i] = cip(a, etiketler[i], i);
+                int sol = satirBasi ? 0 : 8;
+                satir.addView(cipler[i], YaghaneUi.weight(a, sol));
+            }
+            // İkinci satır ilk satırla aynı çip genişliğinde kalsın: eksik yerler boş tutulur.
+            int bos = HAT_ILK_SATIR - (degerler.length - HAT_ILK_SATIR);
+            for (int i = 0; i < bos && satir != null; i++) {
+                TextView yer = new TextView(a);
+                satir.addView(yer, YaghaneUi.weight(a, 8));
+            }
+            boya();
+        }
+
+        private TextView cip(Activity a, String etiket, int indeks) {
+            TextView c = YaghaneUi.text(a, etiket, 14, YaghaneUi.MUTED, true);
+            c.setGravity(Gravity.CENTER);
+            c.setMinHeight(YaghaneUi.dp(a, 44));
+            int yatay = YaghaneUi.dp(a, 6);
+            int dikey = YaghaneUi.dp(a, 9);
+            c.setPadding(yatay, dikey, yatay, dikey);
+            c.setOnClickListener(v -> select(indeks));
+            return c;
+        }
+
+        void select(int indeks) {
+            secili = indeks;
+            boya();
+            if (degisince != null) {
+                degisince.run();
+            }
+        }
+
+        void setOnChange(Runnable r) {
+            degisince = r;
+        }
+
+        String value() {
+            return degerler[secili];
+        }
+
+        private void boya() {
+            for (int i = 0; i < cipler.length; i++) {
+                boolean on = i == secili;
+                TextView c = cipler[i];
+                c.setTextColor(on ? YaghaneUi.GREEN : YaghaneUi.MUTED);
+                c.setBackground(YaghaneUi.round(c.getContext(), on ? YaghaneUi.GREEN_DIM : YaghaneUi.CARD, on ? YaghaneUi.GREEN : YaghaneUi.LINE, 14));
+                String etiket = c.getText().toString();
+                c.setContentDescription(etiket + (on ? ", seçili" : ""));
+            }
+        }
     }
 }
