@@ -222,6 +222,15 @@ check("cariArkaPlanda(depo, istemci, true, true)" in read("PatronDefterActivity.
 check("cariArkaPlanda(depo, istemci, false)" in read("YaghaneHomeActivity.java"), "kokpit kartı artımlı kalır")
 check("boolean tam = zorlaTam ||" in read("SiraPatronIstemci.java"), "zorlaTam tam yenilemeyi açar")
 
+# Android'in düzenli ifade motoru (ICU) "(?U)" / UNICODE_CHARACTER_CLASS desteklemez; sınıf yüklenirken uygulamayı
+# kapatır (T3b'de kokpit çöktü). Uygulama kodunda hiçbir yerde olmamalı.
+import glob as _glob
+_unicode_bayrak = [f for f in _glob.glob(str(ROOT / "app/src/main/java/**/*.java"), recursive=True)
+                   if "(?U)" in open(f, encoding="utf-8").read() or "UNICODE_CHARACTER_CLASS" in open(f, encoding="utf-8").read()]
+check(not _unicode_bayrak, "Android'de desteklenmeyen (?U) regex bayrağı yok: " + ", ".join(_unicode_bayrak))
+check("RuntimeException | LinkageError" in read("PatronEkran.java"), "cari modeli hatası ekranı kapatmaz")
+check("guvenliAltYazi(m, k.gun)" in read("YaghaneHomeActivity.java"), "veresiye alt yazısı korumalı")
+
 # ---------------------------------------------------------------- korunan sınıflar ve manifest
 for name in ["TezgahWebMill.java", "YaghaneWebBridge.java", "YaghaneQueue.java", "YaghaneFinance.java"]:
     check((APP / name).exists(), name + " silinmedi (Faz 6)")

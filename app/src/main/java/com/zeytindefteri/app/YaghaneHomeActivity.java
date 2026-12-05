@@ -241,7 +241,7 @@ public final class YaghaneHomeActivity extends Activity {
         String toplam = m == null ? KokpitModel.YOK : CariModel.tlYaz(m.toplamVeresiye());
         int renk = m == null ? YaghaneUi.MUTED : YaghaneUi.ORANGE;
         card.addView(YaghaneUi.text(this, toplam, 30, renk, true), YaghaneUi.margins(this, -1, -2, 6));
-        String alt = m == null ? (cariYukleniyor ? "Cari hesaplar alınıyor…" : "Cari bilgisi henüz alınamadı.") : veresiyeAltYazisi(m, k.gun);
+        String alt = m == null ? (cariYukleniyor ? "Cari hesaplar alınıyor…" : "Cari bilgisi henüz alınamadı.") : guvenliAltYazi(m, k.gun);
         card.addView(YaghaneUi.text(this, alt, 14, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 4));
         card.addView(YaghaneUi.text(this, "Cari hesaplara git ›", 16, YaghaneUi.GREEN, true), YaghaneUi.margins(this, -1, -2, 10));
         card.setContentDescription("Veresiye alacak " + toplam + ". " + alt + ". Cari hesaplara git.");
@@ -257,11 +257,20 @@ public final class YaghaneHomeActivity extends Activity {
         }
         try {
             cariModel = PatronEkran.cariModeli(depo, k);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             cariModel = null;
         }
         cariModelZaman = zaman;
         return cariModel;
+    }
+
+    /** Alt yazı hesabı hata verirse kokpit kapanmaz; kısa yazı gösterilir. */
+    private static String guvenliAltYazi(CariModel m, String gun) {
+        try {
+            return veresiyeAltYazisi(m, gun);
+        } catch (RuntimeException | LinkageError e) {
+            return "Bugünkü cari özeti hesaplanamadı.";
+        }
     }
 
     /** "18 üretici · bugün +2.350 TL veresiye, 3.000 TL tahsilat". */

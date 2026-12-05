@@ -43,7 +43,12 @@ final class CariModel {
     private static final TimeZone UTC = TimeZone.getTimeZone("UTC");
     private static final TimeZone TR_SAAT = TimeZone.getTimeZone("Europe/Istanbul");
     private static final Locale TR = new Locale("tr", "TR");
-    private static final Pattern BOSLUK = Pattern.compile("(?U)\\s+");
+    /**
+     * JS'teki /\s+/ ile aynı boşluk kümesi. Unicode karakter sınıfı bayrağı Android'in regex motorunda DESTEKLENMEZ:
+     * sınıf yüklenirken hata verip uygulamayı kapatıyordu. Bu yüzden Unicode boşlukları tek tek yazıldı.
+     */
+    private static final Pattern BOSLUK = Pattern.compile(
+            "[\\t\\n\\x0B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+");
 
     // ================================================================== satırlar
 

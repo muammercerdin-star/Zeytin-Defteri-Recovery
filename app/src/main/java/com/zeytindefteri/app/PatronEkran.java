@@ -211,6 +211,9 @@ final class PatronEkran {
         }
         try {
             return CariModel.kur(ob.uretici, ob.cari, anahtar, k.kisaAd);
+        } catch (RuntimeException | LinkageError e) {
+            // Cari hesabındaki beklenmedik bir hata ekranı (kokpit, Cari, Defter) kapatmasın: model yok sayılır.
+            return null;
         } finally {
             java.util.Arrays.fill(anahtar, (byte) 0);
         }
