@@ -172,10 +172,18 @@ final class SiraPatronIstemci {
      * kaçmasın diye günde bir tam yenileme). Yalnız HAM (şifreli) JSON yazılır. Hata olursa önbellek değişmez.
      */
     void cariYenile() throws PatronYanit.Hata {
+        cariYenile(false);
+    }
+
+    /**
+     * zorlaTam: Cari ve Defter ekranları açılırken baştan çekilir. Ofiste 30 dk içinde geri alınan teslim satırları
+     * silindi=1 olur ve yeni kimlik almaz; artımlı çekim bunu kaçırır. Kokpit kartının arka plan yenilemesi artımlı kalır.
+     */
+    void cariYenile(boolean zorlaTam) throws PatronYanit.Hata {
         arkaPlandaMi();
         long simdi = System.currentTimeMillis();
         PatronDepo.CariKayit eski = depo.cariOnbellek();
-        boolean tam = eski == null || CariOnbellek.tamGerekli(eski.tamZaman, simdi);
+        boolean tam = zorlaTam || eski == null || CariOnbellek.tamGerekli(eski.tamZaman, simdi);
         String uretici = ureticiler();
         long sonra = tam ? 0 : CariOnbellek.sonKimlik(eski.cari);
         List<String> sayfalar = new ArrayList<>();

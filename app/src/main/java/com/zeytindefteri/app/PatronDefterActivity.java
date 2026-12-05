@@ -39,7 +39,7 @@ public final class PatronDefterActivity extends Activity {
             return;
         }
         ciz();
-        SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, true), (donen, atilan) -> {
+        SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, true, true), (donen, atilan) -> {
             if (isFinishing()) {
                 return;
             }

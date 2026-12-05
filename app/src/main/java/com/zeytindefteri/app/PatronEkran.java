@@ -245,6 +245,12 @@ final class PatronEkran {
      */
     static PatronYanit.Hata cariArkaPlanda(PatronDepo depo, SiraPatronIstemci istemci, boolean kokpitTazele)
             throws PatronYanit.Hata {
+        return cariArkaPlanda(depo, istemci, kokpitTazele, false);
+    }
+
+    /** tamYenile: Cari ve Defter ekranları için baştan çekim (geri alınan teslimler hemen yansısın). */
+    static PatronYanit.Hata cariArkaPlanda(PatronDepo depo, SiraPatronIstemci istemci, boolean kokpitTazele,
+            boolean tamYenile) throws PatronYanit.Hata {
         PatronYanit.Hata ilk = null;
         if (kokpitTazele) {
             try {
@@ -266,7 +272,11 @@ final class PatronEkran {
             return ilk;
         }
         try {
-            istemci.cariYenile();
+            if (tamYenile) {
+                istemci.cariYenile(true);
+            } else {
+                istemci.cariYenile();
+            }
         } catch (PatronYanit.Hata h) {
             if (h.tur == PatronYanit.Tur.OTURUM_YOK) {
                 throw h;

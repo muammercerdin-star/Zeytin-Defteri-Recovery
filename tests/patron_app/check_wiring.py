@@ -216,6 +216,12 @@ check("PatronEkran.olayAdlariniCoz(depo, m)" in read("PatronOlaylarActivity.java
 check("PatronEkran.olayAdlariniCoz(depo, m).enYeni()" in read("PatronBildirim.java"), "bildirim metni adı telefonda çözer")
 check("olayOnbellekYaz" not in read("OlayModel.java") and "adlariCoz" in read("OlayModel.java"), "çözme saf modelde; önbelleğe ham JSON")
 
+# T3b ek: Cari ve Defter açılırken baştan çekim (30 dk içinde geri alınan teslim hemen yansısın); kokpit kartı artımlı.
+check("cariArkaPlanda(depo, istemci, true, true)" in read("PatronCariActivity.java"), "Cari ekranı cariyi baştan çeker")
+check("cariArkaPlanda(depo, istemci, true, true)" in read("PatronDefterActivity.java"), "Defter ekranı cariyi baştan çeker")
+check("cariArkaPlanda(depo, istemci, false)" in read("YaghaneHomeActivity.java"), "kokpit kartı artımlı kalır")
+check("boolean tam = zorlaTam ||" in read("SiraPatronIstemci.java"), "zorlaTam tam yenilemeyi açar")
+
 # ---------------------------------------------------------------- korunan sınıflar ve manifest
 for name in ["TezgahWebMill.java", "YaghaneWebBridge.java", "YaghaneQueue.java", "YaghaneFinance.java"]:
     check((APP / name).exists(), name + " silinmedi (Faz 6)")

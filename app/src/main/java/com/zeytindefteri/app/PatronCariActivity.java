@@ -93,7 +93,7 @@ public final class PatronCariActivity extends Activity {
             return;
         }
         yukleniyor = true;
-        SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, true), (donen, atilan) -> {
+        SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, true, true), (donen, atilan) -> {
             yukleniyor = false;
             if (isFinishing()) {
                 return;
