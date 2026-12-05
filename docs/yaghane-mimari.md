@@ -172,3 +172,28 @@ Bildirim ve zamanlama kuralları:
   kokpitte Kasa / Cari / Defter. Yayından önce sitedeki yasal metin güncellenir.
 - **Faz 5:** İsteğe bağlı kantar: `goc-kantar`, brüt / ara / dara, şifreli plaka, `scale-serial`.
 - **Faz 6:** Temizlik + yasal metin 2.9 + Play Veri Güvenliği doğrulaması + 1.7.0.
+
+## J) Yol haritası T1–T10
+
+Bu bölüm T1 iş emriyle (5 Aralık 2026) eklendi. Faz 0–3 tamamlandı; eski **Faz 4** (kasa / cari) T3 ve T4'e,
+**Faz 5** (kantar) T8'e, **Faz 6** (temizlik, yasal metin 2.9, Play Veri Güvenliği, 1.7.0) T10'a alındı. Bundan
+sonraki iş emirleri T numarasıyla yazılır. Yukarıdaki sabit kararlar (A–H) aynen geçerlidir; her göç ayrı
+`goc-*.sql` dosyasıdır ve uygulanmamışsa ilgili uç 503 `GOC_GEREKLI` döner.
+
+- **T1 — Panel iskeleti:** ofis panelini solda sabit menülü, sayfalara bölünmüş düzene geçirmek; işlevler aynı,
+  yeni görünüm isteğe bağlı (varsayılan eski). Göç yok.
+  Uygulama: `web/sira/yaghane/js/gorunum.js` (seçim: `?gorunum=yeni|eski` > localStorage `zs_gorunum` > eski;
+  `zs_` önekli olduğu için çıkışta sıfırlanır), `js/panel-menu.js` (tek menü dizisi; öğe `kosul` ile bir ayara
+  bağlanır, ayar kapalıysa görünmez), `js/panel.js` (mevcut bölümleri aynı id'lerle sayfa kaplarına taşır, hash
+  yönlendirmesi, F2 ve `/` kısayolları), `panel.css` (yalnız `html.yeni-panel` altında). Rozetler `/api/yaghane/gun`
+  cevabından gelir; ek istek yoktur.
+- **T2 — Gösterge paneli:** yeni panelde günün tek bakışlık özeti (sıra, işlenen, yağ, randıman, uyarılar). Göç yok.
+- **T3 — Teslim, tahsilat, cari** (`goc-cari`): teslimde isteğe bağlı tahsilat ve müşteri cari hesabı; şifreli.
+- **T4 — Kasa, masraf, gün sonu** (`goc-kasa`): şifreli kasa defteri, masraf, gün sonu kapanışı, `TARIFE_ALTI`.
+- **T5 — Yağ deposu, ambalaj ve pirina** (`goc-stok`): tank / depo yağı, ambalaj ve pirina stoku.
+- **T6 — Yağ alım-satım** (`goc-ticaret`): fabrikanın yağ alışı ve satışı.
+- **T7 — Personel** (`goc-personel`): personel, vardiya ve ödemeler.
+- **T8 — Kantar** (`goc-kantar`): isteğe bağlı brüt / ara / dara tartımı, şifreli plaka, `scale-serial` (eski Faz 5).
+- **T9 — Raporlar:** sezon ve dönem raporları, dışa aktarım.
+- **T10 — Kapanış:** temizlik (`TezgahWebMill`, `YaghaneWebBridge`, web/tezgah yağhane paneli ve TV), yasal metin 2.9,
+  Play Veri Güvenliği doğrulaması ve 1.7.0 (eski Faz 6).
