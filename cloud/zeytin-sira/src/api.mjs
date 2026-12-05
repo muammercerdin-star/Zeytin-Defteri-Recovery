@@ -992,8 +992,8 @@ const GOC_CARI = "Kasa ve cari için veritabanı güncellemesi (goc-cari.sql) he
 const VERI_DESENI = /^1\.[A-Za-z0-9_-]{38,1400}$/;
 /** Bir teslimde en çok bu kadar cari satırı (sıkım, teneke, bidon, üç ödeme şekli + pay). */
 export const CARI_HAREKET_EN_COK = 8;
-/** Teslim ve cari uçlarında gövde sınırı (şifreli satırlar yer tutar); öteki uçlar 4 KB'ta kalır. */
-export const CARI_GOVDE_SINIRI = 16384;
+/** Teslim ve cari uçlarında gövde sınırı (şifreli cari ve kasa satırları yer tutar); öteki uçlar 4 KB'ta kalır. */
+export const CARI_GOVDE_SINIRI = 24576;
 const CARI_LIMIT_VARSAYILAN = 200;
 const CARI_LIMIT_EN_COK = 500;
 /** Teneke / bidon fiyatı üst sınırı (kuruş): 100.000 TL. */
@@ -1292,6 +1292,22 @@ async function cariEkle(request, env, simdi, ctx) {
   if (ureticiId === null) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Üretici gerekli.");
   }
+  // T4a: goc-kasa varsa istemci her cari satırında düz "tahsilat" işaretini (nakit / kart / havale ile ödenen
+  // TAHSILAT mı) gönderir; işaret hiç yoksa sayfa eski sürümdür (409). Göç yoksa kasa alanları yok sayılır.
+  const kasaVar = await gocKasaVar(env.DB);
+  let kasa = null;
+  if (kasaVar) {
+    if (veri.tahsilat === undefined) {
+      throw new Hata(409, "ISTEMCI_ESKI", ISTEMCI_ESKI);
+    }
+    if (typeof veri.tahsilat !== "boolean") {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Tahsilat işareti geçersiz.");
+    }
+    kasa = tekKasaOku(veri.kasa);
+    if (kasa && kasa.op === op) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Aynı işlem kimliği iki kez gönderildi.");
+    }
+  }
   const once = await opIleHareket(env.DB, op);
   if (once) {
     tekrarDenetle(once, o);
@@ -1305,6 +1321,20 @@ async function cariEkle(request, env, simdi, ctx) {
   }
   const hedef = tersId === null ? null : await tersHedefi(env.DB, o, tersId, ureticiId);
   const db = env.DB;
+  if (kasaVar) {
+    // Kasa satırı gerekli mi: ödemeli tahsilat ya da kasaya yazılmış bir tahsilatın düzeltmesi (karşı satır, yön C).
+    if (hedef && veri.tahsilat) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Düzeltme satırı tahsilat olarak işaretlenmez.");
+    }
+    const gerekli = veri.tahsilat || (hedef !== null && (await kasaliCariMi(db, o, hedef.id)));
+    if (gerekli && !kasa) {
+      throw new Hata(400, "KASA_SAYISI", "Bu kayıt için bir kasa satırı gerekli; uygulanmadı.");
+    }
+    if (!gerekli && kasa) {
+      throw new Hata(400, "KASA_SAYISI", "Bu kayıt kasaya yazılmaz (veresiye ya da kasasız düzeltme); uygulanmadı.");
+    }
+    await kasaOplariBos(db, kasa ? [kasa] : []);
+  }
   const sorgular = [
     db.prepare(
       "INSERT INTO cari_hareket (yaghane_id, uretici_id, sira_id, zaman, veri_sifreli, ters_id, kullanici_id, silindi, op_id) " +
@@ -1315,6 +1345,9 @@ async function cariEkle(request, env, simdi, ctx) {
     sorgular.push(
       db.prepare("UPDATE sira SET uretici_id = ? WHERE id = ? AND yaghane_id = ? AND uretici_id IS NULL").bind(ureticiId, siraId, o.yaghane_id)
     );
+  }
+  if (kasa) {
+    sorgular.push(cariKasaSorgusu(db, o, simdi, { ...kasa, cariOp: op }, "", []));
   }
   const olayVar = await gocOlayVar(db);
   let duzeltmeYeri = -1;
@@ -1353,7 +1386,12 @@ async function cariEkle(request, env, simdi, ctx) {
     kodlar.push("TARIFE_ALTI");
   }
   olaylarIcinItele(env, ctx, o, simdi, kodlar);
-  return json({ hareket: hareketSatiri(await opIleHareket(db, op)) }, 201);
+  const cevap = { hareket: hareketSatiri(await opIleHareket(db, op)) };
+  if (kasaVar) {
+    const k = kasa ? await opIleKasa(db, kasa.op) : null;
+    cevap.kasa = k ? kasaSatiri(k) : null;
+  }
+  return json(cevap, 201);
 }
 
 /** Teslim gövdesindeki cari satırları: en çok 8, op_id'ler biçimli ve birbirinden farklı. */
@@ -1374,7 +1412,11 @@ function hareketlerOku(liste) {
       throw new Hata(400, "GECERSIZ_ISTEK", "Aynı işlem kimliği iki kez gönderildi.");
     }
     gorulen.add(op);
-    return { op, sifreli: veriOku(h.veri_sifreli) };
+    if (h.tahsilat !== undefined && typeof h.tahsilat !== "boolean") {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Tahsilat işareti geçersiz.");
+    }
+    // tahsilat: nakit / kart / havale ile ödenen TAHSILAT satırı (T4a kasa bağlantısı); veresiye işaretlenmez.
+    return { op, sifreli: veriOku(h.veri_sifreli), tahsilat: h.tahsilat === true };
   });
 }
 
@@ -1404,6 +1446,15 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   const hareketler = hareketlerOku(veri.hareketler);
   const ucret = ucretOku(veri.uygulanan_kg_ucret);
   const db = env.DB;
+  // T4a: goc-kasa varsa tahsilat satırlarının kasa satırları da aynı batch'te yazılır. Göç yoksa kasa alanı yok
+  // sayılır (T3a akışı aynen). Göç varken kasa alanı hiç gelmezse sayfa eski sürümdür: 409, hiçbir şey yazılmaz.
+  let kasa = [];
+  if (await gocKasaVar(db)) {
+    if (veri.kasa === undefined) {
+      throw new Hata(409, "ISTEMCI_ESKI", ISTEMCI_ESKI);
+    }
+    kasa = teslimKasasiOku(veri.kasa, hareketler);
+  }
   if (!(await ureticiVarMi(db, o, ureticiId))) {
     throw new Hata(404, "YOK", "Üretici bulunamadı.");
   }
@@ -1412,6 +1463,7 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
       throw new Hata(409, "CAKISMA", "Bu cari satırı daha önce yazılmış; teslim uygulanmadı.");
     }
   }
+  await kasaOplariBos(db, kasa);
   const s = await db.prepare("SELECT durum, yag_kg, teslim FROM sira WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).first();
   if (!s) {
     await cakisma(db, o, id);
@@ -1433,6 +1485,10 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
       ).bind(o.yaghane_id, ureticiId, id, simdi, h.sifreli, o.kullanici_id, h.op, id, o.yaghane_id, simdi)
     );
   }
+  // Kasa satırı yalnız kendi cari satırı bu batch'te (teslim anıyla) yazıldıysa yazılır.
+  for (const k of kasa) {
+    sorgular.push(cariKasaSorgusu(db, o, simdi, k, " AND c.zaman = ? AND c.sira_id = ?", [simdi, id]));
+  }
   const tarife = await tarifeAltiSorgusu(db, o, id, ucret, simdi, simdi);
   if (tarife) {
     sorgular.push(tarife);
@@ -1452,7 +1508,11 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   if (tarife && sonuclar[sonuclar.length - 1].meta.changes === 1) {
     yazilanOlaylar.push("TARIFE_ALTI");
   }
-  return { durum: 200, sonuc: { id, durum: "bitti", teslim: simdi, uretici_id: ureticiId, cari: hareketler.length } };
+  const sonuc = { id, durum: "bitti", teslim: simdi, uretici_id: ureticiId, cari: hareketler.length };
+  if (veri.kasa !== undefined && (await gocKasaVar(db))) {
+    sonuc.kasa = kasa.length;
+  }
+  return { durum: 200, sonuc };
 }
 
 /**
@@ -1469,13 +1529,24 @@ async function teslimGeriAlKasali(env, o, id, teslimAni) {
   if (duzeltilmis) {
     throw new Hata(409, "DUZELTILMIS", "Bu teslimin cari kaydı düzeltilmiş; teslim geri alınamaz.");
   }
-  const sonuclar = await db.batch([
+  const sorgular = [
     db.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ? AND teslim = ?").bind(id, o.yaghane_id, teslimAni),
     db.prepare(
       "UPDATE cari_hareket SET silindi = 1 WHERE yaghane_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0 " +
         "AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim IS NULL)"
     ).bind(o.yaghane_id, id, teslimAni, id, o.yaghane_id),
-  ]);
+  ];
+  // T4a: o teslimin kasa satırları da aynı batch'te iptal = 1 olur (olay yok: 30 dk içindeki geri alma sessizdir).
+  if (await gocKasaVar(db)) {
+    sorgular.push(
+      db.prepare(
+        "UPDATE kasa_hareket SET iptal = 1, surum = surum + 1 WHERE yaghane_id = ? AND kaynak = 'CARI' AND iptal = 0 " +
+          "AND cari_id IN (SELECT id FROM cari_hareket WHERE yaghane_id = ? AND sira_id = ? AND zaman = ?) " +
+          "AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim IS NULL)"
+      ).bind(o.yaghane_id, o.yaghane_id, id, teslimAni, id, o.yaghane_id)
+    );
+  }
+  const sonuclar = await db.batch(sorgular);
   if (sonuclar[0].meta.changes !== 1) {
     await cakisma(db, o, id);
   }
@@ -1677,8 +1748,9 @@ async function kasaliCariMi(db, o, cariId) {
 }
 
 /**
- * GET /api/yaghane/kasa?gun=YYYY-AA-GG | ?sonra=<id>&limit=<1..500>: şifreli kasa satırları, kimliğe göre eskiden
- * yeniye (iptaller işaretiyle). gun verilirse yalnız o kasa günü (yine sayfalı). Ofis ve patron okur.
+ * GET /api/yaghane/kasa?gun=YYYY-AA-GG | ?sonra=<id>&limit=<1..500> | ?cari_id=<id>: şifreli kasa satırları, kimliğe
+ * göre eskiden yeniye (iptaller işaretiyle). gun verilirse yalnız o kasa günü (yine sayfalı); cari_id verilirse o cari
+ * satırına bağlı satırlar (ters kaydın karşı kasa satırı gerekiyor mu). Ofis ve patron okur.
  */
 async function kasaListesi(request, env, simdi) {
   const o = await kasaOturumu(request, env, simdi);
@@ -1691,6 +1763,11 @@ async function kasaListesi(request, env, simdi) {
   if (gun !== null) {
     sql += " AND h.gun = ?";
     bag.push(gun);
+  }
+  const cariId = sorguSayisi(url, "cari_id", 0, 1, Number.MAX_SAFE_INTEGER);
+  if (cariId > 0) {
+    sql += " AND h.cari_id = ?";
+    bag.push(cariId);
   }
   sql += " ORDER BY h.id LIMIT ?";
   bag.push(limit);

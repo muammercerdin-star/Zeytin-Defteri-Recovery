@@ -11,6 +11,7 @@ import {
   ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, yagDagitimi, yuvarla2,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
+import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
 import { api, asitYazi, dugme, el, kg, randiman, saat, yagMiktar } from "./ortak.js";
 
@@ -44,6 +45,11 @@ const k = {
 
 function ayar() {
   return (k.veri && k.veri.ayar) || {};
+}
+
+/** goc-kasa uygulanmış mı (/gun ayar.kasa_gunu dolu): öyleyse tahsilatlar kasaya aynı işlemde yazılır (T4a). */
+export function kasaDefteriVar() {
+  return Boolean(ayar().kasa_gunu);
 }
 
 function kisaAd() {
@@ -241,10 +247,24 @@ async function ureticiEkle(ad, koy, bekleyen) {
   return { id: r.body.uretici.id };
 }
 
-/** Bir cari satırı yaz (tahsilat, yalnız kaydet, düzeltme). ek: { sira_id, ters_id, uygulanan_kg_ucret }. */
-async function cariYaz(ureticiId, op, nesne, ek) {
+/**
+ * Bir cari satırı yaz (tahsilat, yalnız kaydet, düzeltme). ek: { sira_id, ters_id, uygulanan_kg_ucret }.
+ * Kasa defteri varsa (T4a) düz "tahsilat" işareti ve gerekiyorsa şifreli kasa satırı aynı istekte gider: ödemeli
+ * tahsilatın kasa satırı kendiliğinden; ters kaydın karşı satırı kasaNesne ile. Kasa op_id'si cari op_id'sinden
+ * türer: yeniden denemede aynı kayıt.
+ */
+async function cariYaz(ureticiId, op, nesne, ek, kasaNesne, kaynakYazi) {
   const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "cari_hareket", op, nesne);
   const govde = { op_id: op, uretici_id: ureticiId, veri_sifreli: veriSifreli, ...(ek || {}) };
+  if (kasaDefteriVar()) {
+    const ters = Boolean(ek && ek.ters_id);
+    govde.tahsilat = !ters && kasaliTahsilatMi(nesne);
+    const kn = kasaNesne || (govde.tahsilat ? cariKasaNesnesi(nesne, kaynakYazi) : null);
+    if (kn) {
+      const kOp = kasaOpu(op);
+      govde.kasa = { op_id: kOp, veri_sifreli: await kayitSifrele(veriAnahtari(), kisaAd(), "kasa_hareket", kOp, kn) };
+    }
+  }
   const r = await api("/api/yaghane/cari", "POST", govde).catch(() => null);
   if (!r || (r.status !== 201 && r.status !== 200)) {
     return { hata: (r && r.body && r.body.mesaj) || "İnternet yok; kayıt yazılmadı. Yeniden dene (aynı kayıt iki kez yazılmaz)." };
@@ -1196,7 +1216,7 @@ async function teslimGonder(yalnizKaydet) {
         if (i === 0 && uygulanan !== null) {
           ek.uygulanan_kg_ucret = uygulanan;
         }
-        const r = await cariYaz(t.ureticiId, t.oplar[i], nesneler[i], ek);
+        const r = await cariYaz(t.ureticiId, t.oplar[i], nesneler[i], ek, null, "yalnız kaydet");
         if (r.hata) {
           mesaj(i + "/" + nesneler.length + " satır yazıldı. " + r.hata, "hata");
           return;
@@ -1205,11 +1225,25 @@ async function teslimGonder(yalnizKaydet) {
       mesaj("Sıra " + s.sira_no + " · tahsilat kaydedildi; yağ teslimi bekliyor.");
     } else {
       const hareketler = [];
+      const kasa = [];
+      const defter = kasaDefteriVar();
       for (let i = 0; i < nesneler.length; i++) {
         const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "cari_hareket", t.oplar[i], nesneler[i]);
-        hareketler.push({ op_id: t.oplar[i], veri_sifreli: veriSifreli });
+        const satir = { op_id: t.oplar[i], veri_sifreli: veriSifreli };
+        if (defter) {
+          satir.tahsilat = kasaliTahsilatMi(nesneler[i]);
+        }
+        hareketler.push(satir);
+        if (defter && satir.tahsilat) {
+          const kOp = kasaOpu(t.oplar[i]);
+          const kn = cariKasaNesnesi(nesneler[i], "teslim");
+          kasa.push({ op_id: kOp, cari_op: t.oplar[i], veri_sifreli: await kayitSifrele(veriAnahtari(), kisaAd(), "kasa_hareket", kOp, kn) });
+        }
       }
       const govde = { op_id: t.teslimOp, uretici_id: t.ureticiId, hareketler };
+      if (defter) {
+        govde.kasa = kasa;
+      }
       if (uygulanan !== null) {
         govde.uygulanan_kg_ucret = uygulanan;
       }
@@ -1244,7 +1278,11 @@ async function kayitliTeslim(s, teslimYag) {
   t.gonderiliyor = true;
   teslimGuncelle();
   try {
-    const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", { op_id: t.teslimOp, uretici_id: t.ureticiId, hareketler: [] }).catch(() => null);
+    const govde = { op_id: t.teslimOp, uretici_id: t.ureticiId, hareketler: [] };
+    if (kasaDefteriVar()) {
+      govde.kasa = [];
+    }
+    const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
     if (!r || r.status !== 200) {
       mesaj("Teslim uygulanmadı. " + ((r && r.body && r.body.mesaj) || "İnternet yok; yeniden dene."), "hata");
       return;
@@ -1561,7 +1599,13 @@ function duzeltmeFormu(c, satirlar, kap, u) {
     c.tersOp = c.tersOp && c.tersOpId === satir.h.id ? c.tersOp : islemKimligi();
     c.tersOpId = satir.h.id;
     kaydet.disabled = true;
-    const r = await cariYaz(u.id, c.tersOp, t.nesne, { ters_id: satir.h.id });
+    const kasaKarsi = await tersKasaSatiri(satir.h, c.sebep);
+    if (kasaKarsi.hata) {
+      kaydet.disabled = false;
+      mesaj(kasaKarsi.hata, "hata");
+      return;
+    }
+    const r = await cariYaz(u.id, c.tersOp, t.nesne, { ters_id: satir.h.id }, kasaKarsi.nesne);
     kaydet.disabled = false;
     if (r.hata) {
       mesaj(r.hata, "hata");
@@ -1576,6 +1620,22 @@ function duzeltmeFormu(c, satirlar, kap, u) {
     ureticiKartCiz(kap, u.id);
   });
   return form;
+}
+
+/**
+ * Ters kaydın karşı kasa satırı (T4a): düzeltilen satır kasaya yazılmış bir tahsilatsa (iptal edilmemiş kasa satırı
+ * varsa) yön C'li karşı satır gerekir. Sunucu aynı denetimi yapar; burada yalnız doğru gövdeyi kurmak için sorulur.
+ */
+async function tersKasaSatiri(h, sebep) {
+  if (!kasaDefteriVar() || !kasaliTahsilatMi(h)) {
+    return { nesne: null };
+  }
+  const r = await api("/api/yaghane/kasa?cari_id=" + h.id).catch(() => null);
+  if (!r || r.status !== 200) {
+    return { hata: "Kasa bilgisi alınamadı; düzeltme yazılmadı. Yeniden dene." };
+  }
+  const acik = r.body.hareketler.some((x) => !x.iptal);
+  return { nesne: acik ? tersKasaNesnesi(h, sebep) : null };
 }
 
 function islemlerKarti(c, u, oz, satirlar, kap) {

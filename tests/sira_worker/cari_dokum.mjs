@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { D1 } from "./d1.mjs";
+import { gocsuzKasa } from "./gocsuz.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const dir = join(root, "cloud/zeytin-sira");
@@ -26,6 +27,8 @@ const T = Date.parse("2026-12-04T09:00:00Z");
 const SITE = "https://sira.zeytindefteri.tr";
 const db = new D1();
 db.exec(readFileSync(join(dir, "schema.sql"), "utf8"));
+// T3a kanıtı goc-kasa'sız veritabanında (T3a akışı aynen); kasa dökümü kasa_dokum.mjs'te.
+gocsuzKasa(db);
 const a1 = tohum.argumanlar(["--fabrika", "[FABRİKA]", "--kisa", "ortahan", "--ofis", "ofis1", "--havuzcu", "havuz1", "--tekrar", "2000"]);
 db.exec(await tohum.tohumSql(a1, { ofis: "ofis-sifresi-1", havuzcu: "havuz-sifresi-1" }, T));
 const env = { DB: db, GIZLI_TUZ: "test-gizli-tuz-0123456789abcdef0123456789", SITE_ORIGIN: SITE };

@@ -276,8 +276,144 @@ let M1 = null;
   esit(p.status, 201, "patron (ofis kullanıcısı) da masraf yazabilir");
 }
 
-// ---------------------------------------------------------------- 9) elle düzeltme / iptal: sürüm, olaylar
+// ---------------------------------------------------------------- 6) teslim batch'i: sayı denetimi, tek işlem
 {
+  const R = await bitenSatir();
+  const once = await kasaSayisi();
+  const cariOnce = await cariSayisi();
+  const eski = await istek("POST", yolS(R, "teslim"), { op_id: op(), uretici_id: U1, hareketler: [{ op_id: op(), veri_sifreli: sahte(40) }] }, O);
+  esit([eski.status, eski.body.hata], [409, "ISTEMCI_ESKI"], "göç varken eski sayfa (kasa alanı yok): 409 ISTEMCI_ESKI");
+  const g = teslimGovdesi(U1, 2);
+  const eksik = await istek("POST", yolS(R, "teslim"), { ...g, op_id: op(), kasa: g.kasa.slice(0, 1) }, O);
+  esit([eksik.status, eksik.body.hata], [400, "KASA_SAYISI"], "tahsilat 2, kasa 1: 400");
+  const fazla = await istek("POST", yolS(R, "teslim"), { ...g, op_id: op(), kasa: [...g.kasa, { op_id: op(), cari_op: g.hareketler[0].op_id, veri_sifreli: sahte(41) }] }, O);
+  esit([fazla.status, fazla.body.hata], [400, "KASA_SAYISI"], "tahsilat olmayan (sıkım) satıra kasa: 400");
+  const cift = await istek("POST", yolS(R, "teslim"), { ...g, op_id: op(), kasa: [g.kasa[0], { ...g.kasa[1], cari_op: g.kasa[0].cari_op }] }, O);
+  esit([cift.status, cift.body.hata], [400, "KASA_SAYISI"], "bir tahsilata iki kasa satırı: 400");
+  const ayniOp = await istek("POST", yolS(R, "teslim"), { ...g, op_id: op(), kasa: [g.kasa[0], { ...g.kasa[1], op_id: g.kasa[0].op_id }] }, O);
+  esit(ayniOp.status, 400, "aynı kasa op_id'si iki kez: 400");
+  const kasaYok = await istek("POST", yolS(R, "teslim"), { ...g, op_id: op(), kasa: "yok" }, O);
+  esit(kasaYok.status, 400, "kasa dizi değil: 400");
+  const duzKasa = await istek("POST", yolS(R, "teslim"), { ...g, op_id: op(), kasa: [g.kasa[0], { ...g.kasa[1], veri_sifreli: "300000" }] }, O);
+  esit(duzKasa.status, 400, "düz tutarlı kasa satırı reddedilir");
+  const isaret = await istek("POST", yolS(R, "teslim"), { ...g, op_id: op(), hareketler: [{ ...g.hareketler[0], tahsilat: "evet" }, ...g.hareketler.slice(1)] }, O);
+  esit(isaret.status, 400, "tahsilat işareti boolean olmalı");
+  const s = await db.prepare("SELECT teslim, uretici_id FROM sira WHERE id = ?").bind(R).first();
+  esit([s.teslim, await cariSayisi(), await kasaSayisi()], [null, cariOnce, once], "reddedilen gövdeler hiçbir şey yazmadı (yarım yazım yok)");
+  simdi += DAKIKA;
+  const t = await istek("POST", yolS(R, "teslim"), g, O);
+  esit([t.status, t.body.cari, t.body.kasa], [200, 3, 2], "doğru gövde: teslim + 3 cari + 2 kasa satırı");
+  const satirlar = await db.prepare(
+    "SELECT h.kaynak, h.gun, h.zaman, h.iptal, h.surum, h.op_id, c.op_id AS cari_op, c.sira_id FROM kasa_hareket h JOIN cari_hareket c ON c.id = h.cari_id WHERE c.sira_id = ? ORDER BY h.id"
+  ).bind(R).all();
+  esit(satirlar.results.map((x) => [x.kaynak, x.gun, x.zaman, x.iptal, x.surum, x.op_id, x.cari_op]),
+    g.kasa.map((k) => ["CARI", BUGUN, simdi, 0, 1, k.op_id, k.cari_op]), "kasa satırları doğru cari satırına bağlı (cari_id)");
+  const tekrar = await istek("POST", yolS(R, "teslim"), g, O);
+  esit([tekrar.status, tekrar.body.tekrar, await kasaSayisi()], [200, true, once + 2], "teslim op_id tekrarı: kasa satırı çoğalmaz");
+  const liste = await istek("GET", KS + "?gun=" + BUGUN, undefined, O);
+  const cariSatir = liste.body.hareketler.find((x) => x.op_id === g.kasa[0].op_id);
+  esit([cariSatir.kaynak, cariSatir.uretici_id, cariSatir.sira_id], ["CARI", U1, R], "kasa listesi CARI satırında üretici ve sırayı verir (karta bağlantı)");
+}
+// Veresiye kasaya yazılmaz.
+{
+  const R = await bitenSatir();
+  const once = await kasaSayisi();
+  const t = await istek("POST", yolS(R, "teslim"), teslimGovdesi(U1, 0), O);
+  esit([t.status, t.body.cari, t.body.kasa, await kasaSayisi()], [200, 1, 0, once], "tamamı veresiye: kasa satırı yok");
+}
+// Batch içinde kasa satırı veritabanında takılırsa teslim, cari ve kasa birlikte geri döner.
+{
+  const R = await bitenSatir();
+  const g = teslimGovdesi(U1, 1);
+  g.kasa[0].veri_sifreli = sahte(999);
+  db.exec("CREATE TRIGGER bozuk_kasa BEFORE INSERT ON kasa_hareket WHEN NEW.veri_sifreli = '" + sahte(999) + "' BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: kasa_hareket.op_id'); END");
+  const once = [await cariSayisi(), await kasaSayisi()];
+  const r = await istek("POST", yolS(R, "teslim"), g, O);
+  esit(r.status, 409, "kasa satırı takılır: 409");
+  esit([(await db.prepare("SELECT teslim FROM sira WHERE id = ?").bind(R).first()).teslim, await cariSayisi(), await kasaSayisi()], [null, ...once], "yarım yazım yok: teslim, cari ve kasa yazılmadı");
+  db.exec("DROP TRIGGER bozuk_kasa");
+  // Önceden yazılmış kasa op_id'si: 409, hiçbir şey yazılmaz.
+  const g2 = teslimGovdesi(U1, 1);
+  g2.kasa[0].op_id = "op-masraf-00001";
+  esit((await istek("POST", yolS(R, "teslim"), g2, O)).status, 409, "kullanılmış kasa op_id'si 409");
+  esit((await db.prepare("SELECT teslim FROM sira WHERE id = ?").bind(R).first()).teslim, null, "409'da teslim yazılmadı");
+}
+
+// ---------------------------------------------------------------- 7) teslimi geri alma: kasa satırları iptal
+{
+  const R = await bitenSatir();
+  simdi += DAKIKA;
+  const g = teslimGovdesi(U1, 2);
+  await istek("POST", yolS(R, "teslim"), g, O);
+  const olayOnce = await sayi("SELECT COUNT(*) AS n FROM olay");
+  const geri = await istek("POST", yolS(R, "geri"), { op_id: op(), beklenen: "teslim" }, O);
+  esit(geri.status, 200, "teslim 30 dk içinde geri alınır");
+  const k = await db.prepare("SELECT h.iptal, h.surum FROM kasa_hareket h JOIN cari_hareket c ON c.id = h.cari_id WHERE c.sira_id = ? ORDER BY h.id").bind(R).all();
+  esit(k.results.map((x) => [x.iptal, x.surum]), [[1, 2], [1, 2]], "geri almada o teslimin kasa satırları iptal = 1");
+  esit(await sayi("SELECT COUNT(*) AS n FROM olay"), olayOnce, "geri alma olay yazmaz (bugünkü gibi sessiz)");
+  esit(M1 && (await db.prepare("SELECT iptal FROM kasa_hareket WHERE id = ?").bind(M1.id).first()).iptal, 0, "başka kasa satırlarına dokunulmaz");
+  // Yeniden teslim: yeni kasa satırları açılır.
+  simdi += DAKIKA;
+  const t2 = await istek("POST", yolS(R, "teslim"), teslimGovdesi(U1, 1), O);
+  esit([t2.status, t2.body.kasa], [200, 1], "geri alınan sıra yeniden teslim edilir, yeni kasa satırıyla");
+}
+
+// ---------------------------------------------------------------- 8) POST /cari: tahsilat ve ters kayıt
+let T1 = null;
+{
+  const once = await kasaSayisi();
+  esit((await istek("POST", C, { op_id: op(), uretici_id: U1, veri_sifreli: sahte(50) }, O)).body.hata, "ISTEMCI_ESKI", "göç varken işaretsiz cari kaydı: 409 ISTEMCI_ESKI");
+  esit((await istek("POST", C, { op_id: op(), uretici_id: U1, veri_sifreli: sahte(50), tahsilat: true }, O)).body.hata, "KASA_SAYISI", "tahsilat var, kasa yok: 400");
+  esit((await istek("POST", C, { op_id: op(), uretici_id: U1, veri_sifreli: sahte(50), tahsilat: false, kasa: { op_id: op(), veri_sifreli: sahte(51) } }, O)).body.hata, "KASA_SAYISI", "tahsilat yok, kasa var: 400");
+  esit((await istek("POST", C, { op_id: op(), uretici_id: U1, veri_sifreli: sahte(50), tahsilat: 1 }, O)).status, 400, "işaret boolean olmalı");
+  const ayni = op();
+  esit((await istek("POST", C, { op_id: ayni, uretici_id: U1, veri_sifreli: sahte(50), tahsilat: true, kasa: { op_id: ayni, veri_sifreli: sahte(51) } }, O)).status, 400, "cari ve kasa aynı op_id: 400");
+  esit(await kasaSayisi(), once, "reddedilenler kasa yazmadı");
+  const kOp = op();
+  const r = await istek("POST", C, { op_id: op(), uretici_id: U1, veri_sifreli: sahte(52), tahsilat: true, kasa: { op_id: kOp, veri_sifreli: sahte(53) } }, O);
+  esit([r.status, r.body.kasa.kaynak, r.body.kasa.cari_id, r.body.kasa.op_id, r.body.kasa.uretici_id], [201, "CARI", r.body.hareket.id, kOp, U1], "elle tahsilat: aynı işlemde kasa satırı");
+  T1 = r.body.hareket.id;
+  const bagli = await istek("GET", KS + "?cari_id=" + T1, undefined, O);
+  esit(bagli.body.hareketler.map((x) => x.op_id), [kOp], "?cari_id: o cari satırına bağlı kasa satırı");
+  esit((await istek("GET", KS + "?cari_id=0", undefined, O)).status, 400, "?cari_id=0 reddedilir");
+  const ver = await istek("POST", C, { op_id: op(), uretici_id: U1, veri_sifreli: sahte(54), tahsilat: false }, O);
+  esit([ver.status, ver.body.kasa], [201, null], "kasasız cari kaydı (ör. veresiye borç): kasa yok");
+  const VER = ver.body.hareket.id;
+  esit(await kasaSayisi(), once + 1, "yalnız ödemeli tahsilat kasaya yazıldı");
+  // Ters kayıt: kasaya yazılmış tahsilatın düzeltmesi karşı kasa satırı ister.
+  esit((await istek("POST", C, { op_id: op(), uretici_id: U1, ters_id: T1, veri_sifreli: sahte(55), tahsilat: false }, O)).body.hata, "KASA_SAYISI", "kasalı tahsilatın tersi karşı kasa satırısız 400");
+  esit((await istek("POST", C, { op_id: op(), uretici_id: U1, ters_id: T1, veri_sifreli: sahte(55), tahsilat: true, kasa: { op_id: op(), veri_sifreli: sahte(56) } }, O)).status, 400, "ters kayıt tahsilat işaretlenemez");
+  const fcmOnce = fcmCagrilar.length;
+  const tOp = op();
+  const ters = await istek("POST", C, { op_id: op(), uretici_id: U1, ters_id: T1, veri_sifreli: sahte(57), tahsilat: false, kasa: { op_id: tOp, veri_sifreli: sahte(58) } }, O);
+  esit([ters.status, ters.body.kasa.kaynak, ters.body.kasa.cari_id, ters.body.kasa.op_id], [201, "CARI", ters.body.hareket.id, tOp], "kasalı tahsilatın tersi: karşı kasa satırı (aynı batch)");
+  esit(await olaySayisi("CARI_DUZELTME"), 1, "ters kayıt CARI_DUZELTME olayı yazar");
+  esit(fcmCagrilar.length, fcmOnce + 1, "ters kayıtta patrona tek itme");
+  // Kasasız satırın tersi kasa satırı almaz.
+  esit((await istek("POST", C, { op_id: op(), uretici_id: U1, ters_id: VER, veri_sifreli: sahte(59), tahsilat: false, kasa: { op_id: op(), veri_sifreli: sahte(60) } }, O)).body.hata, "KASA_SAYISI", "kasasız satırın tersine kasa: 400");
+  const t2 = await istek("POST", C, { op_id: op(), uretici_id: U1, ters_id: VER, veri_sifreli: sahte(61), tahsilat: false }, O);
+  esit([t2.status, t2.body.kasa], [201, null], "kasasız satırın tersi kasasız yazılır");
+  esit(await kasaSayisi(), once + 2, "toplam: bir tahsilat + bir karşı satır");
+  // Batch'te kasa satırı takılırsa cari satırı da yazılmaz.
+  db.exec("CREATE TRIGGER bozuk_kasa BEFORE INSERT ON kasa_hareket WHEN NEW.veri_sifreli = '" + sahte(998) + "' BEGIN SELECT RAISE(ABORT, 'UNIQUE constraint failed: kasa_hareket.op_id'); END");
+  const cOnce = await cariSayisi();
+  const bozuk = await istek("POST", C, { op_id: op(), uretici_id: U1, veri_sifreli: sahte(62), tahsilat: true, kasa: { op_id: op(), veri_sifreli: sahte(998) } }, O);
+  esit([bozuk.status, await cariSayisi()], [409, cOnce], "tahsilatın kasa satırı takılırsa cari satırı da yazılmaz");
+  db.exec("DROP TRIGGER bozuk_kasa");
+  // op_id tekrarı: ilk kayıt, kasa çoğalmaz.
+  const tekrarOp = op();
+  const govde = { op_id: tekrarOp, uretici_id: U1, veri_sifreli: sahte(63), tahsilat: true, kasa: { op_id: op(), veri_sifreli: sahte(64) } };
+  await istek("POST", C, govde, O);
+  const k0 = await kasaSayisi();
+  const tekrar = await istek("POST", C, govde, O);
+  esit([tekrar.status, tekrar.body.tekrar, await kasaSayisi()], [200, true, k0], "tahsilat op_id tekrarı: tek kasa satırı");
+}
+
+// ---------------------------------------------------------------- 9) elle düzeltme / iptal: CARI 409, sürüm, olaylar
+{
+  const cariKasa = await db.prepare("SELECT id FROM kasa_hareket WHERE kaynak = 'CARI' AND iptal = 0 LIMIT 1").first();
+  esit((await istek("POST", KS + "/" + cariKasa.id + "/duzelt", { veri_sifreli: sahte(70), surum: 1 }, O)).body.hata, "CARI_SATIRI", "CARI satırı elle düzeltilemez (409)");
+  esit((await istek("POST", KS + "/" + cariKasa.id + "/iptal", { veri_sifreli: sahte(70) }, O)).body.hata, "CARI_SATIRI", "CARI satırı elle iptal edilemez (409)");
   esit((await istek("POST", KS + "/999999/duzelt", { veri_sifreli: sahte(70), surum: 1 }, O)).status, 404, "olmayan satır 404");
   esit((await istek("POST", KS + "/" + M1.id + "/duzelt", { veri_sifreli: sahte(70), surum: 1 }, O2)).status, 404, "başka fabrika düzeltemez (404)");
   esit((await istek("POST", KS + "/" + M1.id + "/duzelt", { veri_sifreli: sahte(70) }, O)).status, 400, "sürümsüz düzeltme 400");

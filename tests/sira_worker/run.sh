@@ -15,3 +15,5 @@ node --no-warnings tests/sira_worker/cari.mjs
 node --no-warnings tests/sira_worker/cari_dokum.mjs
 # T4a: kasa defteri, masraf, gün sonu kapanışı (goc-kasa.sql); teslim / tahsilat / ters kayıt / geri almayla bağ.
 node --no-warnings tests/sira_worker/kasa.mjs
+# T4a kabul kanıtı: gerçek şifrelemeyle yazılan kasa ve kapanıştan sonra D1 dökümünde tutar, kategori ya da not düz geçmez.
+node --no-warnings tests/sira_worker/kasa_dokum.mjs
