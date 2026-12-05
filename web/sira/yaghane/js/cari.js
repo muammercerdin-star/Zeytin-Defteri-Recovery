@@ -1,0 +1,577 @@
+// Teslim ve tahsilat, üretici kartı ve cari hesabın SAF hesapları (T3a). DOM yok: tarayıcıda kasa ekranları,
+// Node'da tests/sira_web aynı fonksiyonları çalıştırır.
+// Para her yerde KURUŞ cinsinden tamsayıdır; ondalıklı TL hiçbir yerde saklanmaz, yalnız ekrana yazılırken oluşur.
+// Yön: B = üretici fabrikaya borçlandı (bakiyeyi artırır), A = alacak (bakiyeyi azaltır). Bakiye > 0 → "B" (üretici
+// borçlu), < 0 → "A" (fabrika borçlu). Kayıt silinmez; düzeltme ters kayıttır (aynı tutar, ters yön).
+
+/** Hareket türleri (şifreli içerikte). TENEKE fabrikadan verilen kabın (16 lt teneke ya da 5 lt bidon) ücretidir. */
+export const TURLER = ["SIKIM", "TENEKE", "TAHSILAT", "ODEME", "DUZELTME"];
+/** Ödeme şekilleri: veresiye satır açmaz, cariye kalır. */
+export const ODEME_SEKILLERI = { nakit: "Nakit", kart: "Kart (POS)", havale: "Havale / EFT" };
+/** Ekstre süzgeçleri. */
+export const FILTRELER = { hepsi: "Hepsi", sikimlar: "Sıkımlar", odemeler: "Ödemeler", duzeltmeler: "Düzeltmeler" };
+/** 16 lt teneke ve 5 lt bidon. */
+export const TENEKE_LT = 16;
+export const BIDON_LT = 5;
+/** Yağ dağıtımı denetiminde litre payı (yuvarlama). */
+const YAG_PAYI = 0.05;
+
+// ---------------------------------------------------------------- para
+
+/**
+ * Kullanıcının yazdığı TL'yi kuruşa çevirir: "3.000" → 300000, "3.000,50" → 300050, "2350" → 235000, "" → 0.
+ * Nokta binlik ayırıcıdır, virgül ondalık. Eksi, harf ya da üç ondalık null.
+ */
+export function kurusOku(metin) {
+  const temiz = String(metin === undefined || metin === null ? "" : metin).replace(/\s|TL|₺/gi, "");
+  if (temiz === "") {
+    return 0;
+  }
+  if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(temiz)) {
+    return null;
+  }
+  const [tam, ondalik] = temiz.replaceAll(".", "").split(",");
+  const kurus = Number(tam) * 100 + Number((ondalik || "").padEnd(2, "0") || 0);
+  return Number.isSafeInteger(kurus) ? kurus : null;
+}
+
+function binlik(n) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+/** Kuruş → "2.350" (kuruş varsa "2.350,50"). İşaretsiz yazar; eksi için önüne "−" koyar. */
+export function tutarYaz(kurus) {
+  const n = Math.round(Number(kurus) || 0);
+  const mutlak = Math.abs(n);
+  let metin = binlik(Math.floor(mutlak / 100));
+  const artik = mutlak % 100;
+  if (artik) {
+    metin += "," + String(artik).padStart(2, "0");
+  }
+  return (n < 0 ? "−" : "") + metin;
+}
+
+/** Kuruş → "2.350 TL". */
+export function tlYaz(kurus) {
+  return tutarYaz(kurus) + " TL";
+}
+
+/** Bakiye yazısı: 235000 → "2.350 B", −50000 → "500 A", 0 → "0". */
+export function bakiyeYaz(kurus) {
+  const n = Math.round(Number(kurus) || 0);
+  if (n === 0) {
+    return "0";
+  }
+  return tutarYaz(Math.abs(n)) + (n > 0 ? " B" : " A");
+}
+
+/** Bakiye kartı: "2.350 TL borçlu" / "500 TL alacaklı" / "Borcu yok". */
+export function bakiyeCumlesi(kurus) {
+  const n = Math.round(Number(kurus) || 0);
+  if (n === 0) {
+    return "Borcu yok";
+  }
+  return tlYaz(Math.abs(n)) + (n > 0 ? " borçlu" : " alacaklı");
+}
+
+/** TL/kg fiyatı (REAL, örn. 5 ya da 4,75) kuruş/kg tamsayısına. */
+export function fiyatKurus(tlKg) {
+  if (tlKg === null || tlKg === undefined || !Number.isFinite(Number(tlKg))) {
+    return null;
+  }
+  return Math.round(Number(tlKg) * 100);
+}
+
+/** Sıkım ücreti kuruş = kg × fiyat (kuruş/kg), kuruşa yuvarlanır. Fiyat yoksa null. 850 kg × 5 TL = 425000. */
+export function sikimUcretiKurus(kg, tlKg) {
+  const fiyat = fiyatKurus(tlKg);
+  if (fiyat === null) {
+    return null;
+  }
+  return Math.round(Number(kg) * fiyat);
+}
+
+/** İki ondalığa yuvarlama (TL/kg ve litre). */
+export function yuvarla2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+// ---------------------------------------------------------------- hareketler ve bakiye
+
+/** Hareketin bakiyeye etkisi (kuruş, işaretli): B artı, A eksi. Geri alınmış (silindi) ya da çözülemeyen 0. */
+export function etki(h) {
+  if (!h || h.silindi || h.cozulemedi) {
+    return 0;
+  }
+  const tutar = Math.round(Number(h.tutar_kurus) || 0);
+  return h.yon === "A" ? -tutar : tutar;
+}
+
+/** Ekstreye giren hareketler: geri alınmış (silindi) satırlar hariç, zamana (sonra kimliğe) göre. */
+export function gecerliHareketler(hareketler) {
+  return (hareketler || [])
+    .filter((h) => h && !h.silindi)
+    .slice()
+    .sort((a, b) => Number(a.zaman) - Number(b.zaman) || Number(a.id) - Number(b.id));
+}
+
+/** Bakiye (kuruş, işaretli). eksik: çözülemeyen satır sayısı (o zaman bakiye kesin değildir). */
+export function bakiye(hareketler) {
+  let toplam = 0;
+  let eksik = 0;
+  for (const h of gecerliHareketler(hareketler)) {
+    if (h.cozulemedi) {
+      eksik++;
+      continue;
+    }
+    toplam += etki(h);
+  }
+  return { kurus: toplam, eksik };
+}
+
+/** Bir üreticinin hareketleri. */
+export function ureticininHareketleri(hareketler, ureticiId) {
+  return (hareketler || []).filter((h) => Number(h.uretici_id) === Number(ureticiId));
+}
+
+/**
+ * Ekstre satırları: tarih sırasıyla, her satırda borç / alacak ve yürüyen bakiye. ters: bu satır bir düzeltmedir;
+ * duzeltildi: bu satır sonradan ters kayıtla düzeltilmiştir (düzeltme kimliği).
+ */
+export function ekstre(hareketler) {
+  const satirlar = gecerliHareketler(hareketler);
+  const tersler = new Map();
+  for (const h of satirlar) {
+    if (h.ters_id) {
+      tersler.set(Number(h.ters_id), h.id);
+    }
+  }
+  let yuruyen = 0;
+  return satirlar.map((h) => {
+    yuruyen += etki(h);
+    const tutar = h.cozulemedi ? null : Math.round(Number(h.tutar_kurus) || 0);
+    return {
+      h,
+      borc: !h.cozulemedi && h.yon === "B" && tutar ? tutar : null,
+      alacak: !h.cozulemedi && h.yon === "A" && tutar ? tutar : null,
+      bakiye: yuruyen,
+      ters: Boolean(h.ters_id),
+      duzeltildi: tersler.get(Number(h.id)) || null,
+    };
+  });
+}
+
+/** Ekstre süzgeci: sıkımlar (sıkım + teneke), ödemeler (tahsilat + ödeme), düzeltmeler (ters kayıtlar ve düzeltilenler). */
+export function ekstreSuz(satirlar, filtre) {
+  if (filtre === "sikimlar") {
+    return satirlar.filter((s) => s.h.tur === "SIKIM" || s.h.tur === "TENEKE");
+  }
+  if (filtre === "odemeler") {
+    return satirlar.filter((s) => s.h.tur === "TAHSILAT" || s.h.tur === "ODEME");
+  }
+  if (filtre === "duzeltmeler") {
+    return satirlar.filter((s) => s.ters || s.duzeltildi);
+  }
+  return satirlar;
+}
+
+/** Düzeltme açıklamasında düzeltilen kaydın adı ("Düzeltme: 01.12 tahsilatın tersi"). */
+const TERS_ADI = { SIKIM: "sıkım ücretinin", TENEKE: "kap ücretinin", TAHSILAT: "tahsilatın", ODEME: "ödemenin" };
+
+/**
+ * Ters kayıt içeriği: aynı tutar, ters yön. Sebep zorunlu. Düzeltme kaydı ve geri alınmış satır düzeltilmez.
+ * Dönen: { nesne } ya da { hata }. tarihMetni: ekstrede görünecek kısa tarih ("01.12").
+ */
+export function tersKaydi(h, sebep, tarihMetni) {
+  const neden = String(sebep || "").replace(/\s+/g, " ").trim();
+  if (!h || h.cozulemedi) {
+    return { hata: "Bu satır okunamadı; düzeltilemez." };
+  }
+  if (h.silindi) {
+    return { hata: "Geri alınmış satır düzeltilmez." };
+  }
+  if (h.ters_id || h.tur === "DUZELTME") {
+    return { hata: "Düzeltme kaydı yeniden düzeltilmez; gerekirse yeni bir kayıt gir." };
+  }
+  if (neden.length < 3) {
+    return { hata: "Düzeltme sebebi zorunlu (en az 3 harf)." };
+  }
+  const ad = TERS_ADI[h.tur] || "kaydın";
+  return {
+    nesne: {
+      tur: "DUZELTME",
+      tutar_kurus: Math.round(Number(h.tutar_kurus) || 0),
+      yon: h.yon === "A" ? "B" : "A",
+      sekil: null,
+      aciklama: "Düzeltme: " + (tarihMetni ? tarihMetni + " " : "") + ad + " tersi",
+      sebep: neden.slice(0, 120),
+    },
+  };
+}
+
+/** Ekstre satırının "İşlem" metni: düzeltmede "Düzeltme: … tersi (sebep: …)". */
+export function islemMetni(h) {
+  if (!h || h.cozulemedi) {
+    return "(okunamadı: fabrika anahtarı farklı)";
+  }
+  let metin = h.aciklama || h.tur;
+  if (h.ters_id && h.sebep) {
+    metin += " (sebep: " + h.sebep + ")";
+  }
+  return metin;
+}
+
+// ---------------------------------------------------------------- borçlular ve üretici özeti
+
+/**
+ * Borçlular: bakiyesi B (> 0) olan üreticiler, büyükten küçüğe. toplam: toplam veresiye (kuruş).
+ * ureticiler: [{id, ad, ...}]; hareketler: çözülmüş bütün hareketler.
+ */
+export function borclular(ureticiler, hareketler) {
+  const bakiyeler = new Map();
+  for (const h of gecerliHareketler(hareketler)) {
+    const id = Number(h.uretici_id);
+    bakiyeler.set(id, (bakiyeler.get(id) || 0) + etki(h));
+  }
+  const liste = [];
+  for (const u of ureticiler || []) {
+    const b = bakiyeler.get(Number(u.id)) || 0;
+    if (b > 0) {
+      liste.push({ uretici: u, bakiye: b });
+    }
+  }
+  liste.sort((a, b) => b.bakiye - a.bakiye || String(a.uretici.ad || "").localeCompare(String(b.uretici.ad || ""), "tr"));
+  return { liste, toplam: liste.reduce((t, x) => t + x.bakiye, 0) };
+}
+
+/** Bir üreticinin bakiye haritası (id → kuruş). */
+export function bakiyeHaritasi(hareketler) {
+  const harita = new Map();
+  for (const h of gecerliHareketler(hareketler)) {
+    const id = Number(h.uretici_id);
+    harita.set(id, (harita.get(id) || 0) + etki(h));
+  }
+  return harita;
+}
+
+/** Zeytin sezonu 1 Eylül'de başlar: Eylül 2026 – Ağustos 2027 = "2026 sezonu". */
+export function sezonBaslangici(ms) {
+  const t = new Date(Number(ms) + 3 * 3600 * 1000);
+  const yil = t.getUTCMonth() >= 8 ? t.getUTCFullYear() : t.getUTCFullYear() - 1;
+  return { yil, ms: Date.UTC(yil, 8, 1) - 3 * 3600 * 1000 };
+}
+
+/**
+ * Üretici kartı özetleri: bakiye, son ödeme, bu sezon sıkım sayısı ve kilosu, toplam yağ ve ortalama randıman,
+ * ödeme şekli dağılımı (para / yağ / karışık) ve yağ ile ödenen hak yağı. Düzeltilmiş sıkım sayılmaz.
+ */
+export function ureticiOzeti(hareketler, simdi) {
+  const satirlar = ekstre(hareketler);
+  const sezon = sezonBaslangici(simdi);
+  const oz = { bakiye: 0, sonOdeme: null, sikim: 0, kg: 0, yag: 0, randiman: null, para: 0, yagIle: 0, karisik: 0, hakYag: 0, sezon: sezon.yil, eksik: 0 };
+  for (const s of satirlar) {
+    const h = s.h;
+    if (h.cozulemedi) {
+      oz.eksik++;
+      continue;
+    }
+    if (h.tur === "TAHSILAT" && !s.duzeltildi && (oz.sonOdeme === null || Number(h.zaman) > oz.sonOdeme)) {
+      oz.sonOdeme = Number(h.zaman);
+    }
+    if (h.tur !== "SIKIM" || s.duzeltildi || Number(h.zaman) < sezon.ms) {
+      continue;
+    }
+    oz.sikim++;
+    oz.kg += Number(h.kg) || 0;
+    oz.yag += Number(h.yag) || 0;
+    oz.hakYag += Number(h.hak_lt) || 0;
+    if (h.ucret_sekli === "yag") {
+      oz.yagIle++;
+    } else if (h.ucret_sekli === "karisik") {
+      oz.karisik++;
+    } else {
+      oz.para++;
+    }
+  }
+  oz.bakiye = bakiye(hareketler).kurus;
+  oz.kg = yuvarla2(oz.kg);
+  oz.yag = yuvarla2(oz.yag);
+  oz.hakYag = yuvarla2(oz.hakYag);
+  oz.randiman = oz.yag > 0 ? Math.round((oz.kg / oz.yag) * 10) / 10 : null;
+  return oz;
+}
+
+/** "2 para · 1 yağ" (sıfır olanlar yazılmaz); hiç sıkım yoksa "–". */
+export function odemeSekliYazi(oz) {
+  const parca = [];
+  if (oz.para) {
+    parca.push(oz.para + " para");
+  }
+  if (oz.yagIle) {
+    parca.push(oz.yagIle + " yağ");
+  }
+  if (oz.karisik) {
+    parca.push(oz.karisik + " karışık");
+  }
+  return parca.length ? parca.join(" · ") : "–";
+}
+
+// ---------------------------------------------------------------- arama ve öneri
+
+/** Türkçe duyarsız arama anahtarı: "Hasan ÇELİK" → "hasan celik". */
+export function aramaAnahtari(metin) {
+  const harf = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
+  return String(metin || "")
+    .toLocaleLowerCase("tr-TR")
+    .replace(/[çğıöşüâîû]/g, (c) => harf[c])
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Üretici listesinde istemci tarafı arama (ad ya da köy). Boş arama → hepsi. */
+export function ureticiAra(ureticiler, aranan) {
+  const a = aramaAnahtari(aranan);
+  if (!a) {
+    return (ureticiler || []).slice();
+  }
+  return (ureticiler || []).filter((u) => aramaAnahtari(u.ad + " " + (u.koy || "")).includes(a));
+}
+
+/**
+ * Sıradaki çözülmüş addan üretici önerisi: sıraya daha önce üretici yazıldıysa o; yoksa adı birebir (Türkçe duyarsız)
+ * tutan TEK üretici. Birden çok aynı adlı üretici varsa öneri yok (yanlış kişiye yazılmasın). Bulunamazsa null.
+ */
+export function ureticiOner(ureticiler, siraAdi, siraUreticiId) {
+  const liste = ureticiler || [];
+  if (siraUreticiId) {
+    const kayitli = liste.find((u) => Number(u.id) === Number(siraUreticiId));
+    if (kayitli) {
+      return kayitli;
+    }
+  }
+  const a = aramaAnahtari(siraAdi);
+  if (!a) {
+    return null;
+  }
+  const tutan = liste.filter((u) => aramaAnahtari(u.ad) === a);
+  return tutan.length === 1 ? tutan[0] : null;
+}
+
+// ---------------------------------------------------------------- teslim hesabı
+
+/**
+ * Sıkım ücretinin ödenişi. Girdi:
+ *   kg, ucretKg (sıkımda dondurulan TL/kg; null = ücret yok), yag (çıkan yağ lt), hakYag (sırada dondurulan hak yağı),
+ *   hakOrani (%; hakYag yoksa yedek), sekil "para" | "yag" | "karisik", yagLt (karışıkta yağla ödenen lt),
+ *   indirimKurus (yalnız para kısmından; yağ ile ödemede yok).
+ * Çıktı (kuruş ve litre):
+ *   tarifeKurus  — kg × tarife (indirimsiz),
+ *   paraKurus    — alınacak para (indirim düşülmüş, yağla ödenen kısım hariç),
+ *   yagOdeme     — ücrete karşılık fabrikada kalan yağ (lt),
+ *   teslimYag    — üreticiye teslim edilecek yağ (lt),
+ *   uygulananKgUcret — TL/kg (iki ondalık): yağla ödenen kısım tam değerinden sayılır, indirim düşürür,
+ *   tarifeAlti   — uygulanan < tarife,
+ *   hatalar      — boşsa geçerli.
+ */
+export function ucretHesabi(g) {
+  const kg = Number(g.kg) || 0;
+  const yag = Number(g.yag) || 0;
+  const tarifeKurus = sikimUcretiKurus(kg, g.ucretKg);
+  const indirim = Math.max(0, Math.round(Number(g.indirimKurus) || 0));
+  let hak = g.hakYag !== null && g.hakYag !== undefined ? Number(g.hakYag) : null;
+  if ((hak === null || !(hak > 0)) && Number(g.hakOrani) > 0) {
+    hak = yuvarla2((yag * Number(g.hakOrani)) / 100);
+  }
+  const sekil = g.sekil === "yag" || g.sekil === "karisik" ? g.sekil : "para";
+  const sonuc = { sekil, tarifeKurus: tarifeKurus || 0, paraKurus: 0, yagOdeme: 0, teslimYag: yuvarla2(yag), hakYag: hak, uygulananKgUcret: null, tarifeAlti: false, indirimKurus: 0, hatalar: [] };
+  if (tarifeKurus === null) {
+    // Fabrikada sıkım ücreti tanımlı değil: para alınmaz, tarife denetimi de yok.
+    if (sekil !== "para") {
+      sonuc.hatalar.push("Sıkım ücreti tanımlı değil; yağ ile ödeme hesaplanamaz.");
+    }
+    return sonuc;
+  }
+  if (sekil === "yag") {
+    if (!(hak > 0)) {
+      sonuc.hatalar.push("Hak yağı oranı yok; yağ ile ödeme için Ayarlar'dan hak yağı oranını gir.");
+      return sonuc;
+    }
+    if (indirim > 0) {
+      sonuc.hatalar.push("Yağ ile ödemede para indirimi uygulanmaz.");
+    }
+    sonuc.yagOdeme = yuvarla2(hak);
+    sonuc.teslimYag = yuvarla2(yag - hak);
+    sonuc.uygulananKgUcret = yuvarla2(Number(g.ucretKg));
+    return sonuc;
+  }
+  let oran = 0;
+  if (sekil === "karisik") {
+    const lt = Number(g.yagLt);
+    if (!(hak > 0)) {
+      sonuc.hatalar.push("Hak yağı oranı yok; karışık ödeme için Ayarlar'dan hak yağı oranını gir.");
+      return sonuc;
+    }
+    if (!(lt > 0) || lt >= hak) {
+      sonuc.hatalar.push("Karışıkta yağla ödenen litre 0'dan büyük, hak yağından (" + String(yuvarla2(hak)).replace(".", ",") + " lt) küçük olmalı.");
+      return sonuc;
+    }
+    oran = lt / hak;
+    sonuc.yagOdeme = yuvarla2(lt);
+    sonuc.teslimYag = yuvarla2(yag - lt);
+  }
+  const paraTarife = Math.round(tarifeKurus * (1 - oran));
+  if (indirim > paraTarife) {
+    sonuc.hatalar.push("İndirim alınacak sıkım ücretinden büyük olamaz.");
+  }
+  sonuc.indirimKurus = Math.min(indirim, paraTarife);
+  sonuc.paraKurus = paraTarife - sonuc.indirimKurus;
+  // Uygulanan kilo başı ücret: yağla ödenen kısım tarifeden sayılır; indirim yalnız düşürür.
+  sonuc.uygulananKgUcret = kg > 0 ? yuvarla2((tarifeKurus - sonuc.indirimKurus) / kg / 100) : null;
+  sonuc.tarifeAlti = sonuc.uygulananKgUcret !== null && sonuc.uygulananKgUcret < yuvarla2(Number(g.ucretKg));
+  return sonuc;
+}
+
+/** Fabrikadan verilen kapların ücreti (kuruş). Fiyat tanımsızsa 0 ve fiyatYok = true. */
+export function ambalajHesabi(teneke, bidon, tenekeKurus, bidonKurus) {
+  const t = Math.max(0, Math.floor(Number(teneke) || 0));
+  const b = Math.max(0, Math.floor(Number(bidon) || 0));
+  const tf = tenekeKurus === null || tenekeKurus === undefined ? null : Number(tenekeKurus);
+  const bf = bidonKurus === null || bidonKurus === undefined ? null : Number(bidonKurus);
+  return {
+    teneke: t,
+    bidon: b,
+    tenekeKurus: t * (tf || 0),
+    bidonKurus: b * (bf || 0),
+    toplamKurus: t * (tf || 0) + b * (bf || 0),
+    fiyatYok: (t > 0 && tf === null) || (b > 0 && bf === null),
+  };
+}
+
+/**
+ * Yağ dağıtımı denetimi: 16 lt teneke × adet + 5 lt bidon × adet + kendi kabına + depoda emanet = teslim edilecek yağ.
+ * Dönen: { toplam, fark (teslim − toplam), tamam }.
+ */
+export function yagDagitimi(d, teslimYag) {
+  const sayi = (x) => Math.max(0, Number(String(x === undefined || x === null ? "" : x).replace(",", ".")) || 0);
+  const toplam = yuvarla2(Math.floor(sayi(d.teneke)) * TENEKE_LT + Math.floor(sayi(d.bidon)) * BIDON_LT + sayi(d.kendi) + sayi(d.emanet));
+  const fark = yuvarla2(Number(teslimYag) - toplam);
+  return { toplam, fark, tamam: Math.abs(fark) < YAG_PAYI };
+}
+
+/**
+ * Hesap özeti: toplam = sıkım (para) + kaplar + önceki bakiye (işaretli). Ödenenler + veresiye = toplam olmalı.
+ * odeme: { nakit, kart, havale, veresiye } kuruş. Toplam eksiyse (fabrika borçlu) ödeme alınmaz, fark cariye kalır.
+ */
+export function hesapOzeti(paraKurus, ambalajKurus, oncekiBakiye, odeme) {
+  const toplam = Math.round(Number(paraKurus) || 0) + Math.round(Number(ambalajKurus) || 0) + Math.round(Number(oncekiBakiye) || 0);
+  const o = odeme || {};
+  const nakit = Math.max(0, Math.round(Number(o.nakit) || 0));
+  const kart = Math.max(0, Math.round(Number(o.kart) || 0));
+  const havale = Math.max(0, Math.round(Number(o.havale) || 0));
+  const alinan = nakit + kart + havale;
+  let veresiye = Math.max(0, Math.round(Number(o.veresiye) || 0));
+  let tamam = alinan + veresiye === toplam;
+  if (toplam < 0) {
+    veresiye = toplam;
+    tamam = alinan === 0;
+  }
+  return { toplam, alinan, veresiye, nakit, kart, havale, tamam, yeniBakiye: toplam - alinan };
+}
+
+/** "Tamamı nakit" / "Tamamı veresiye" düğmeleri: ödeme alanlarının yeni değerleri. */
+export function tamamiOdeme(toplam, sekil) {
+  const t = Math.max(0, Math.round(Number(toplam) || 0));
+  if (sekil === "veresiye") {
+    return { nakit: 0, kart: 0, havale: 0, veresiye: t };
+  }
+  return { nakit: t, kart: 0, havale: 0, veresiye: 0 };
+}
+
+/**
+ * Teslimde yazılacak cari satırlarının içeriği (şifrelenmeden önce). Sırası: SIKIM, TENEKE (teneke), TENEKE (bidon),
+ * TAHSILAT (nakit, kart, havale; tutarı olanlar). Veresiye satır açmaz: borç cariye kalır.
+ * g: { siraNo, kg, ucretKg, yag, ucret (ucretHesabi), ambalaj (ambalajHesabi), dagitim {kendi, emanet},
+ *      odeme (hesapOzeti), indirimSebep }.
+ */
+export function teslimHareketleri(g) {
+  const u = g.ucret;
+  const a = g.ambalaj;
+  const fiyat = String(yuvarla2(g.ucretKg || 0)).replace(".", ",");
+  const kgYazi = Number(g.kg).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  const lt = (n) => String(yuvarla2(n)).replace(".", ",") + " lt";
+  let aciklama = "Sıkım ücreti · Sıra " + g.siraNo + " · " + kgYazi + " kg × " + fiyat + " TL";
+  if (u.sekil === "yag") {
+    aciklama = "Sıkım · Sıra " + g.siraNo + " · " + kgYazi + " kg · yağ ile ödendi (" + lt(u.yagOdeme) + ")";
+  } else if (u.sekil === "karisik") {
+    aciklama += " · " + lt(u.yagOdeme) + " yağ ile";
+  }
+  if (u.indirimKurus > 0) {
+    aciklama += " · indirim " + tlYaz(u.indirimKurus) + " (" + String(g.indirimSebep || "").trim() + ")";
+  }
+  const sikim = {
+    tur: "SIKIM",
+    tutar_kurus: u.sekil === "yag" ? 0 : u.paraKurus,
+    yon: "B",
+    sekil: null,
+    aciklama,
+    sira_no: g.siraNo,
+    kg: Number(g.kg),
+    yag: yuvarla2(g.yag),
+    ucret_sekli: u.sekil,
+    hak_lt: u.yagOdeme,
+    uygulanan_kg: u.uygulananKgUcret,
+  };
+  const dagitim = g.dagitim || {};
+  if (Number(dagitim.kendi) > 0) {
+    sikim.kendi_lt = yuvarla2(dagitim.kendi);
+  }
+  if (Number(dagitim.emanet) > 0) {
+    sikim.emanet_lt = yuvarla2(dagitim.emanet);
+  }
+  const liste = [sikim];
+  if (a && a.teneke > 0) {
+    liste.push({ tur: "TENEKE", tutar_kurus: a.tenekeKurus, yon: "B", sekil: null, aciklama: "Teneke · " + a.teneke + " adet", kap: "teneke16", adet: a.teneke });
+  }
+  if (a && a.bidon > 0) {
+    liste.push({ tur: "TENEKE", tutar_kurus: a.bidonKurus, yon: "B", sekil: null, aciklama: "Bidon · " + a.bidon + " adet", kap: "bidon5", adet: a.bidon });
+  }
+  for (const sekil of Object.keys(ODEME_SEKILLERI)) {
+    const tutar = g.odeme ? g.odeme[sekil] : 0;
+    if (tutar > 0) {
+      liste.push({ tur: "TAHSILAT", tutar_kurus: tutar, yon: "A", sekil, aciklama: ODEME_SEKILLERI[sekil] + " tahsilat" });
+    }
+  }
+  return liste;
+}
+
+/** Elle tahsilat (üretici kartından). Tutar > 0 ve şekil geçerli olmalı. */
+export function tahsilatKaydi(tutarKurus, sekil, not) {
+  if (!(tutarKurus > 0)) {
+    return { hata: "Tutar 0'dan büyük olmalı." };
+  }
+  if (!ODEME_SEKILLERI[sekil]) {
+    return { hata: "Ödeme şekli seç." };
+  }
+  const ek = String(not || "").replace(/\s+/g, " ").trim().slice(0, 120);
+  return { nesne: { tur: "TAHSILAT", tutar_kurus: tutarKurus, yon: "A", sekil, aciklama: ODEME_SEKILLERI[sekil] + " tahsilat" + (ek ? " — " + ek : "") } };
+}
+
+/** Üretici kaydı içeriği: ad zorunlu; köy ve not isteğe bağlı. Telefon alanı YOK. */
+export function ureticiKaydi(ad, koy, not) {
+  const temiz = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const a = temiz(ad, 60);
+  if (a.length < 2) {
+    return { hata: "Üretici adı en az 2 harf olmalı." };
+  }
+  return { nesne: { ad: a, koy: temiz(koy, 40), not: String(not || "").trim().slice(0, 400) } };
+}
+
+/** Kısa tarih "22.11" (Türkiye saati). */
+export function kisaTarih(ms) {
+  return new Date(Number(ms)).toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Istanbul" });
+}
+
+/** Uzun tarih "4 Aralık" (Türkiye saati). */
+export function uzunTarih(ms) {
+  return new Date(Number(ms)).toLocaleDateString("tr-TR", { day: "numeric", month: "long", timeZone: "Europe/Istanbul" });
+}

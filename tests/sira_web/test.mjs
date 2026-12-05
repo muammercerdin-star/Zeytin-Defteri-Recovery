@@ -1233,5 +1233,129 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(await A.kayitCoz(c.veri, V.kisa_ad, ilk.tablo, ilk.op_id, ilk.beklenen), ilk.nesne, "cihazAnahtari().veri vektörü çözer");
 }
 
+// ---------------------------------------------------------------- T3a: cari.js saf hesaplar (kuruş)
+{
+  const Cr = await import(join(js, "cari.js"));
+  // Para yazımı ve okuma: kuruş tamsayı.
+  esit([Cr.tlYaz(235000), Cr.tlYaz(5), Cr.tlYaz(123456789), Cr.tlYaz(0), Cr.tutarYaz(-50000)], ["2.350 TL", "0,05 TL", "1.234.567,89 TL", "0 TL", "−500"], "TL biçimi (\"2.350 TL\")");
+  esit([Cr.bakiyeYaz(235000), Cr.bakiyeYaz(-50000), Cr.bakiyeYaz(0)], ["2.350 B", "500 A", "0"], "bakiye biçimi B/A");
+  esit([Cr.bakiyeCumlesi(235000), Cr.bakiyeCumlesi(-50000), Cr.bakiyeCumlesi(0)], ["2.350 TL borçlu", "500 TL alacaklı", "Borcu yok"], "bakiye cümlesi");
+  esit(["3.000", "3.000,50", "2350", "2350,5", "", " 1.234.567 TL ", "0,05"].map(Cr.kurusOku), [300000, 300050, 235000, 235050, 0, 123456700, 5], "kuruş okuma");
+  esit(["-5", "3.5", "3,555", "abc", "1.23"].map(Cr.kurusOku), [null, null, null, null, null], "geçersiz TL null");
+  esit([Cr.sikimUcretiKurus(850, 5), Cr.sikimUcretiKurus(800, 5), Cr.sikimUcretiKurus(1033.5, 4.35), Cr.sikimUcretiKurus(850, null)], [425000, 400000, 449573, null], "sıkım ücreti kuruş (kg × fiyat, kuruşa yuvarlı)");
+  check(Number.isInteger(Cr.sikimUcretiKurus(333.3, 4.1)), "sıkım ücreti her zaman tamsayı kuruş");
+
+  // Görseldeki üretici kartı: ekstre ve bakiye (ters kayıt, yağ ile ödeme, teneke).
+  const g = (gun) => Date.parse("2026-" + gun + "T10:00:00+03:00");
+  let id = 0;
+  const hr = (gun, nesne, ek = {}) => ({ id: ++id, uretici_id: 7, zaman: g(gun), silindi: 0, ters_id: null, ...nesne, ...ek });
+  const hareketler = [
+    hr("11-22", { tur: "SIKIM", tutar_kurus: 400000, yon: "B", aciklama: "Sıkım ücreti · Sıra 12 · 800 kg × 5 TL", kg: 800, yag: 170, ucret_sekli: "para" }),
+    hr("11-22", { tur: "TAHSILAT", tutar_kurus: 400000, yon: "A", sekil: "nakit", aciklama: "Nakit tahsilat" }),
+    hr("11-29", { tur: "SIKIM", tutar_kurus: 0, yon: "B", aciklama: "Sıkım · Sıra 8 · 800 kg · yağ ile ödendi (13,6 lt)", kg: 800, yag: 170, ucret_sekli: "yag", hak_lt: 13.6 }),
+    hr("12-01", { tur: "TAHSILAT", tutar_kurus: 50000, yon: "A", sekil: "nakit", aciklama: "Tahsilat (nakit) — yanlış girildi" }),
+  ];
+  const ters = Cr.tersKaydi(hareketler[3], "yanlış kişi", "01.12");
+  esit([ters.nesne.tur, ters.nesne.tutar_kurus, ters.nesne.yon, ters.nesne.sebep], ["DUZELTME", 50000, "B", "yanlış kişi"], "ters kayıt: aynı tutar, ters yön, sebep");
+  hareketler.push(hr("12-01", ters.nesne, { ters_id: hareketler[3].id }));
+  hareketler.push(hr("12-04", { tur: "SIKIM", tutar_kurus: 425000, yon: "B", aciklama: "Sıkım ücreti · Sıra 4 · 850 kg × 5 TL", kg: 850, yag: 180, ucret_sekli: "para" }));
+  hareketler.push(hr("12-04", { tur: "TENEKE", tutar_kurus: 110000, yon: "B", aciklama: "Teneke · 11 adet" }));
+  hareketler.push(hr("12-04", { tur: "TAHSILAT", tutar_kurus: 300000, yon: "A", sekil: "nakit", aciklama: "Nakit tahsilat" }));
+  // Geri alınmış teslimin satırı (silindi) ekstreye ve bakiyeye girmez.
+  hareketler.push(hr("12-04", { tur: "SIKIM", tutar_kurus: 999900, yon: "B", aciklama: "geri alındı" }, { silindi: 1 }));
+  const ek = Cr.ekstre(hareketler);
+  esit(ek.map((s) => Cr.bakiyeYaz(s.bakiye)), ["4.000 B", "0", "0", "500 A", "0", "4.250 B", "5.350 B", "2.350 B"], "ekstre yürüyen bakiye (görseldeki gibi)");
+  esit(ek.map((s) => [s.borc, s.alacak]), [[400000, null], [null, 400000], [null, null], [null, 50000], [50000, null], [425000, null], [110000, null], [null, 300000]], "ekstre borç / alacak sütunları");
+  esit(Cr.bakiye(hareketler), { kurus: 235000, eksik: 0 }, "bakiye kuruş hassasiyetinde: 2.350 B");
+  check(ek[4].ters && ek[3].duzeltildi === ek[4].h.id, "ters kayıt işaretli; düzeltilen satır düzeltmeyi gösterir");
+  esit(Cr.islemMetni(ek[4].h), "Düzeltme: 01.12 tahsilatın tersi (sebep: yanlış kişi)", "düzeltme satırı metni (sebep)");
+  check(!ek.some((s) => s.h.silindi), "silinmiş (geri alınan) satır ekstrede yok");
+  esit(Cr.bakiye(hareketler.filter((h) => h.id !== 5)).kurus, 185000, "ters kaydı olmayan düzeltilmiş tahsilat bakiyeyi düşürür (kontrol)");
+  esit(Cr.ekstreSuz(ek, "sikimlar").length, 4, "süzgeç: sıkımlar (sıkım + teneke)");
+  esit(Cr.ekstreSuz(ek, "odemeler").length, 3, "süzgeç: ödemeler");
+  esit(Cr.ekstreSuz(ek, "duzeltmeler").map((s) => s.h.id), [4, 5], "süzgeç: düzeltmeler (ters kayıt ve düzeltilen)");
+  esit(Cr.ekstreSuz(ek, "hepsi").length, 8, "süzgeç: hepsi");
+  esit(Cr.tersKaydi(ek[4].h, "tekrar", "").hata !== undefined, true, "düzeltme kaydı düzeltilmez");
+  esit(Cr.tersKaydi(hareketler[0], "  ", "").hata !== undefined, true, "sebep zorunlu");
+  esit(Cr.tersKaydi(hareketler[8], "sebep var", "").hata !== undefined, true, "geri alınmış satır düzeltilmez");
+  const coz = [...hareketler, { id: 99, uretici_id: 7, zaman: g("12-05"), cozulemedi: true }];
+  esit(Cr.bakiye(coz), { kurus: 235000, eksik: 1 }, "çözülemeyen satır sayılır ama tutara girmez (eksik uyarısı)");
+  // Üretici kartı özetleri.
+  const oz = Cr.ureticiOzeti(hareketler, g("12-05"));
+  esit([oz.bakiye, oz.sikim, oz.kg, oz.yag, oz.randiman, oz.para, oz.yagIle, oz.hakYag, oz.sezon], [235000, 3, 2450, 520, 4.7, 2, 1, 13.6, 2026], "üretici kartı: bakiye, 3 sıkım, 2.450 kg, 520 lt, ort. randıman 4,7, 2 para · 1 yağ, hak 13,6 lt");
+  esit([Cr.odemeSekliYazi(oz), Cr.uzunTarih(oz.sonOdeme)], ["2 para · 1 yağ", "4 Aralık"], "ödeme şekli ve son ödeme (düzeltilen tahsilat sayılmaz)");
+  esit([Cr.sezonBaslangici(g("12-04")).yil, Cr.sezonBaslangici(Date.parse("2027-03-01T10:00:00+03:00")).yil, Cr.sezonBaslangici(Date.parse("2026-08-31T10:00:00+03:00")).yil, Cr.sezonBaslangici(Date.parse("2026-09-01T00:30:00+03:00")).yil], [2026, 2026, 2025, 2026], "sezon 1 Eylül'de başlar (Türkiye saati)");
+  esit(Cr.ureticiOzeti(hareketler, Date.parse("2027-09-05T10:00:00+03:00")).sikim, 0, "yeni sezonda sıkım sayısı sıfırlanır, bakiye sürer");
+
+  // Teslim: ücret şekilleri, karışık, indirim, teneke, yağ dağıtımı, ödeme denetimi.
+  const temel = { kg: 850, ucretKg: 5, yag: 180, hakYag: 14.4, hakOrani: 8 };
+  const para = Cr.ucretHesabi({ ...temel, sekil: "para" });
+  esit([para.tarifeKurus, para.paraKurus, para.yagOdeme, para.teslimYag, para.uygulananKgUcret, para.tarifeAlti, para.hatalar.length], [425000, 425000, 0, 180, 5, false, 0], "para ile: 850 kg × 5 = 4.250 TL");
+  const yagIle = Cr.ucretHesabi({ ...temel, sekil: "yag" });
+  esit([yagIle.paraKurus, yagIle.yagOdeme, yagIle.teslimYag, yagIle.uygulananKgUcret, yagIle.tarifeAlti], [0, 14.4, 165.6, 5, false], "yağ ile: %8 hak yağı 14,4 lt, teslim 165,6 lt, tarife altı değil");
+  esit(Cr.ucretHesabi({ ...temel, hakYag: null, sekil: "yag" }).yagOdeme, 14.4, "hak yağı dondurulmamışsa orandan hesaplanır");
+  const karisik = Cr.ucretHesabi({ ...temel, sekil: "karisik", yagLt: 7.2 });
+  esit([karisik.paraKurus, karisik.yagOdeme, karisik.teslimYag, karisik.uygulananKgUcret, karisik.tarifeAlti], [212500, 7.2, 172.8, 5, false], "karışık: 7,2 lt yağ + kalan 2.125 TL para");
+  const indirim = Cr.ucretHesabi({ ...temel, sekil: "para", indirimKurus: 25000 });
+  esit([indirim.paraKurus, indirim.indirimKurus, indirim.uygulananKgUcret, indirim.tarifeAlti], [400000, 25000, 4.71, true], "indirim 250 TL: uygulanan 4,71 TL/kg → tarife altı");
+  const kIndirim = Cr.ucretHesabi({ ...temel, sekil: "karisik", yagLt: 7.2, indirimKurus: 25000 });
+  esit([kIndirim.paraKurus, kIndirim.uygulananKgUcret, kIndirim.tarifeAlti], [187500, 4.71, true], "karışık + indirim: indirim para kısmından düşer, uygulanan ücret düşer");
+  check(Cr.ucretHesabi({ ...temel, hakYag: null, hakOrani: null, sekil: "yag" }).hatalar.length === 1, "hak oranı yoksa yağ ile ödeme hatası");
+  check(Cr.ucretHesabi({ ...temel, sekil: "karisik", yagLt: 14.4 }).hatalar.length === 1, "karışıkta litre hak yağından küçük olmalı");
+  check(Cr.ucretHesabi({ ...temel, sekil: "karisik", yagLt: 0 }).hatalar.length === 1, "karışıkta litre 0 olamaz");
+  check(Cr.ucretHesabi({ ...temel, sekil: "para", indirimKurus: 500000 }).hatalar.length === 1, "indirim ücretten büyük olamaz");
+  check(Cr.ucretHesabi({ ...temel, sekil: "yag", indirimKurus: 100 }).hatalar.length === 1, "yağ ile ödemede para indirimi yok");
+  const ucretsiz = Cr.ucretHesabi({ ...temel, ucretKg: null, sekil: "para" });
+  esit([ucretsiz.paraKurus, ucretsiz.uygulananKgUcret, ucretsiz.tarifeAlti, ucretsiz.hatalar.length], [0, null, false, 0], "ücret tanımsızsa para yok, tarife denetimi yok");
+  esit(Cr.ucretHesabi({ kg: 333.3, ucretKg: 4.1, yag: 70, sekil: "para", indirimKurus: 0 }).uygulananKgUcret, 4.1, "yuvarlama tarife altı uyarısı üretmez");
+  const amb = Cr.ambalajHesabi(11, 0, 10000, null);
+  esit([amb.toplamKurus, amb.tenekeKurus, amb.fiyatYok], [110000, 110000, false], "11 teneke × 100 TL = 1.100 TL");
+  esit([Cr.ambalajHesabi(2, 3, 10000, 4000).toplamKurus, Cr.ambalajHesabi(0, 1, 10000, null).fiyatYok], [32000, true], "teneke + bidon; fiyatı olmayan kap uyarısı");
+  esit(Cr.yagDagitimi({ teneke: 11, bidon: 0, kendi: "4", emanet: "0" }, 180), { toplam: 180, fark: 0, tamam: true }, "11 × 16 lt + 4 lt = 180 lt: yağın tamamı dağıtıldı");
+  esit(Cr.yagDagitimi({ teneke: 10, bidon: 1, kendi: "0,6", emanet: "0" }, 165.6).tamam, true, "yağ ile ödemede hak yağı düşülmüş yağ dağıtılır");
+  esit(Cr.yagDagitimi({ teneke: 11, bidon: 0, kendi: "3", emanet: "0" }, 180), { toplam: 179, fark: 1, tamam: false }, "eksik dağıtım yakalanır");
+  // Görseldeki hesap özeti: 4.250 + 1.100 + 0 = 5.350; nakit 3.000 + veresiye 2.350.
+  const oz2 = Cr.hesapOzeti(para.paraKurus, amb.toplamKurus, 0, { nakit: 300000, kart: 0, havale: 0, veresiye: 235000 });
+  esit([oz2.toplam, oz2.alinan, oz2.veresiye, oz2.tamam, oz2.yeniBakiye], [535000, 300000, 235000, true, 235000], "hesap özeti: toplam 5.350, alınan 3.000, cariye 2.350");
+  check(!Cr.hesapOzeti(425000, 110000, 0, { nakit: 300000, veresiye: 200000 }).tamam, "ödenen + veresiye tutmazsa düğme pasif");
+  esit(Cr.hesapOzeti(425000, 0, 100000, Cr.tamamiOdeme(525000, "nakit")).tamam, true, "önceki borç da toplama girer; tamamı nakit");
+  esit(Cr.tamamiOdeme(535000, "veresiye"), { nakit: 0, kart: 0, havale: 0, veresiye: 535000 }, "tamamı veresiye");
+  const alacakli = Cr.hesapOzeti(0, 0, -60000, {});
+  esit([alacakli.toplam, alacakli.veresiye, alacakli.tamam], [-60000, -60000, true], "üretici alacaklıysa ödeme alınmaz, alacak cariye kalır");
+  check(!Cr.hesapOzeti(0, 0, -60000, { nakit: 100 }).tamam, "alacaklı üreticiden ödeme alınmaz");
+  const karma = Cr.hesapOzeti(425000, 110000, 0, { nakit: 100000, kart: 150000, havale: 50000, veresiye: 235000 });
+  check(karma.tamam && karma.alinan === 300000, "nakit + kart + havale + veresiye birlikte");
+  // Teslim satırları: bunlar boş cariye yazılınca bakiye 2.350 B olur.
+  const satir = Cr.teslimHareketleri({ siraNo: 4, kg: 850, ucretKg: 5, yag: 180, ucret: para, ambalaj: amb, dagitim: { kendi: 4, emanet: 0 }, odeme: oz2 });
+  esit(satir.map((x) => [x.tur, x.tutar_kurus, x.yon, x.sekil]), [["SIKIM", 425000, "B", null], ["TENEKE", 110000, "B", null], ["TAHSILAT", 300000, "A", "nakit"]], "teslim satırları: sıkım, teneke, nakit (veresiye satır açmaz)");
+  esit(satir[0].aciklama, "Sıkım ücreti · Sıra 4 · 850 kg × 5 TL", "sıkım açıklaması");
+  esit([satir[0].kendi_lt, satir[0].emanet_lt, satir[0].ucret_sekli], [4, undefined, "para"], "kendi kabı litresi sıkım satırında (emanet yoksa yazılmaz)");
+  esit(Cr.bakiye(satir.map((x, i) => ({ ...x, id: i + 1, uretici_id: 1, zaman: 1 }))).kurus, 235000, "teslimden sonra ekstrede 2.350 B");
+  const yagSatir = Cr.teslimHareketleri({ siraNo: 8, kg: 800, ucretKg: 5, yag: 170, ucret: Cr.ucretHesabi({ kg: 800, ucretKg: 5, yag: 170, hakYag: 13.6, sekil: "yag" }), ambalaj: Cr.ambalajHesabi(0, 0, null, null), dagitim: { emanet: 20 }, odeme: Cr.hesapOzeti(0, 0, 0, {}) });
+  esit([yagSatir.length, yagSatir[0].tutar_kurus, yagSatir[0].aciklama, yagSatir[0].emanet_lt], [1, 0, "Sıkım · Sıra 8 · 800 kg · yağ ile ödendi (13,6 lt)", 20], "yağ ile ödeme: tutarsız sıkım satırı; emanet not olarak");
+  const iSatir = Cr.teslimHareketleri({ siraNo: 5, kg: 850, ucretKg: 5, yag: 180, ucret: indirim, ambalaj: Cr.ambalajHesabi(0, 2, 10000, 4000), indirimSebep: "eski müşteri", odeme: { kart: 408000 } });
+  esit([iSatir[0].tutar_kurus, iSatir[0].aciklama, iSatir[1].aciklama, iSatir[2].sekil, iSatir[0].uygulanan_kg], [400000, "Sıkım ücreti · Sıra 5 · 850 kg × 5 TL · indirim 250 TL (eski müşteri)", "Bidon · 2 adet", "kart", 4.71], "indirimli teslim: sebep açıklamada, bidon, kart");
+  // Elle tahsilat ve üretici kaydı.
+  esit(Cr.tahsilatKaydi(235000, "havale", "hasat sonu").nesne, { tur: "TAHSILAT", tutar_kurus: 235000, yon: "A", sekil: "havale", aciklama: "Havale / EFT tahsilat — hasat sonu" }, "elle tahsilat");
+  check(Cr.tahsilatKaydi(0, "nakit").hata && Cr.tahsilatKaydi(100, "cek").hata, "geçersiz tahsilat");
+  esit(Cr.ureticiKaydi("  Hasan   Çelik ", "Yukarıköy", "").nesne, { ad: "Hasan Çelik", koy: "Yukarıköy", not: "" }, "üretici kaydı (telefon alanı yok)");
+  check(!("telefon" in Cr.ureticiKaydi("Hasan", "", "").nesne), "üretici kaydında telefon yok");
+  check(Cr.ureticiKaydi("H", "", "").hata, "ad zorunlu");
+  // Borçlular, arama, öneri.
+  const ur = [{ id: 7, ad: "Hasan Çelik", koy: "Yukarıköy" }, { id: 8, ad: "Ayşe Demir", koy: "Ortahan" }, { id: 9, ad: "Hasan Çelik", koy: "Aşağıköy" }, { id: 10, ad: "Ali Kaya", koy: "" }];
+  const bor = Cr.borclular(ur, [...hareketler, { id: 50, uretici_id: 8, zaman: 1, tur: "SIKIM", tutar_kurus: 500000, yon: "B" }, { id: 51, uretici_id: 10, zaman: 1, tur: "TAHSILAT", tutar_kurus: 1000, yon: "A" }]);
+  esit([bor.liste.map((x) => x.uretici.id), bor.toplam], [[8, 7], 735000], "borçlular büyükten küçüğe, toplam veresiye (alacaklı sayılmaz)");
+  esit(Cr.ureticiAra(ur, "celik").map((u) => u.id), [7, 9], "Türkçe duyarsız arama");
+  esit(Cr.ureticiAra(ur, "ortahan").map((u) => u.id), [8], "köye göre arama");
+  esit(Cr.ureticiAra(ur, "").length, 4, "boş arama hepsi");
+  esit(Cr.ureticiOner(ur, "AYŞE DEMİR", null).id, 8, "sıradaki addan öneri (tek eşleşme)");
+  esit(Cr.ureticiOner(ur, "Hasan Çelik", null), null, "aynı adlı iki üretici: öneri yok");
+  esit(Cr.ureticiOner(ur, "Hasan Çelik", 9).id, 9, "sıraya yazılmış üretici önce gelir");
+  esit(Cr.ureticiOner(ur, "", null), null, "isimsiz sıra: öneri yok");
+  const cj = readFileSync(join(js, "cari.js"), "utf8");
+  check(!/document|window|localStorage|fetch\(/.test(cj), "cari.js saf (DOM, depolama ve ağ yok)");
+  check(!/toFixed\(|parseFloat\(/.test(cj), "cari.js'te ondalıklı TL ara değeri yok");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
 process.exit(bad ? 1 : 0);
