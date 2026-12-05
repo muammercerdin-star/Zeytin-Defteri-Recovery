@@ -21,14 +21,17 @@ export const ESKI_GORUNUM_ANAHTARI = "zs_gorunum";
  *   nokta   — uyarı noktası ("anahtar": fabrika anahtarı bu bilgisayarda yoksa).
  *   dis     — sayfa yerine açılan bağlantı (yeni sekmede).
  *   kosul   — ayar adı: /api/yaghane/gun cevabındaki ayar[kosul] doğru değilse öğe görünmez.
- * İleride örnek: { id: "kasa", grup: "Günlük iş", ad: "Kasa", kosul: "kasa_acik" } (tek satır + sayfası).
+ *   kosulAd — { ayar adı: başka ad }: o ayar açıkken öğe bu adla görünür (T3a: "Teslim ve tahsilat").
+ * T3a: kasa_acik = 1 iken "Teslim bekleyenler" → "Teslim ve tahsilat" ve MÜŞTERİ grubu (Üreticiler, Cari hesaplar).
  */
 export const MENU = [
   { id: "ozet", grup: "Günlük iş", ad: "Gösterge paneli" },
   { id: "sira", grup: "Günlük iş", ad: "Canlı sıra", rozet: "bekleyen" },
   { id: "yeni", grup: "Günlük iş", ad: "Yeni müşteri", kisayol: "F2" },
-  { id: "teslim", grup: "Günlük iş", ad: "Teslim bekleyenler", rozet: "teslim", rozetRenk: "sari" },
+  { id: "teslim", grup: "Günlük iş", ad: "Teslim bekleyenler", rozet: "teslim", rozetRenk: "sari", kosulAd: { kasa_acik: "Teslim ve tahsilat" } },
   { id: "bitenler", grup: "Günlük iş", ad: "Bitenler", rozet: "bitenler" },
+  { id: "ureticiler", grup: "Müşteri", ad: "Üreticiler", kosul: "kasa_acik" },
+  { id: "cari", grup: "Müşteri", ad: "Cari hesaplar", rozet: "borclu", kosul: "kasa_acik" },
   { id: "tv", grup: "Yayın", ad: "TV ekranı", dis: "/yaghane/tv.html" },
   { id: "kayitlar", grup: "Raporlar", ad: "Kayıtlar" },
   { id: "ayarlar", grup: "Yönetim", ad: "Ayarlar ve tarife" },
@@ -37,8 +40,17 @@ export const MENU = [
   { id: "kullanim", grup: "Yönetim", ad: "Kullanım" },
 ];
 
-/** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır). */
-export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim"];
+/** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır; T3a sayfaları kasa.js'te). */
+export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari"];
+
+/**
+ * Kimlikli sayfalar (T3a): "#teslim/12" → teslim ekranı (sıra 12), "#uretici/7" → üretici kartı (üretici 7).
+ * Menüde görünmezler; başlıkları ve seçili menü öğesi "ana" sayfadan gelir.
+ */
+export const KIMLIKLI_SAYFALAR = { teslim: { sayfa: "teslim-et", ana: "teslim" }, uretici: { sayfa: "uretici", ana: "cari" } };
+
+/** Yalnız bir ayar açıkken var olan sayfalar: ayar kapalıysa adres Gösterge paneline düşer. */
+export const KOSULLU_SAYFALAR = { ureticiler: "kasa_acik", cari: "kasa_acik", "teslim-et": "kasa_acik", uretici: "kasa_acik" };
 
 /** Yeni görünüm Gösterge paneli ile açılır (T2). Eski adresler (#sira, #yeni) aynen çalışır. */
 export const VARSAYILAN_SAYFA = "ozet";
@@ -48,6 +60,17 @@ export const SIRA_SAYFASI = "sira";
 
 /** Arama kutusunun süzdüğü sayfalar: başka sayfada aranırsa Canlı sıra açılır. */
 export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
+
+/** Öğenin görünen adı: kosulAd'daki ayar açıksa o ad (T3a: kasa açıkken "Teslim ve tahsilat"). */
+export function ogeAdi(o, ayar) {
+  const a = ayar || {};
+  for (const [kosul, ad] of Object.entries(o.kosulAd || {})) {
+    if (a[kosul]) {
+      return ad;
+    }
+  }
+  return o.ad;
+}
 
 /** Ayar koşulu sağlanan öğeler (koşulsuz öğe her zaman görünür). */
 export function gorunurOgeler(menu, ayar) {
@@ -75,24 +98,49 @@ export function menuGruplari(ogeler) {
 }
 
 /**
- * Adres parçasından (#teslim) sayfa ve eylem. Bilinmeyen ya da boş → varsayılan sayfa (Gösterge paneli).
- * "#yeni" → Canlı sıra sayfası + Yeni müşteri formu.
+ * Adres parçasından (#teslim) sayfa, eylem ve kimlik. Bilinmeyen ya da boş → varsayılan sayfa (Gösterge paneli).
+ * "#yeni" → Canlı sıra sayfası + Yeni müşteri formu. "#teslim/12", "#uretici/7" → kimlikli sayfa (T3a).
+ * ayar verilirse (panel /gun cevabını almışsa) koşulu kapalı sayfa varsayılana düşer; ayar henüz yoksa (ilk
+ * açılış) sayfa açılır, veri gelince yeniden çözülür.
  */
-export function sayfaCoz(hash) {
+export function sayfaCoz(hash, ayar) {
   const ad = String(hash || "").replace(/^#/, "").trim().toLowerCase();
+  const varsayilan = { sayfa: VARSAYILAN_SAYFA, eylem: null };
   if (ad === "yeni") {
     return { sayfa: SIRA_SAYFASI, eylem: "yeni" };
   }
-  if (SAYFALAR.includes(ad)) {
-    return { sayfa: ad, eylem: null };
+  let sonuc = null;
+  const kimlikli = /^([a-z]+)\/([0-9]{1,12})$/.exec(ad);
+  if (kimlikli && KIMLIKLI_SAYFALAR[kimlikli[1]]) {
+    // kimlik alanı yalnız kimlikli sayfada bulunur (öteki adreslerin cevabı T1/T2'deki gibi kalır).
+    sonuc = { sayfa: KIMLIKLI_SAYFALAR[kimlikli[1]].sayfa, eylem: null, kimlik: Number(kimlikli[2]) };
+  } else if (SAYFALAR.includes(ad)) {
+    sonuc = { sayfa: ad, eylem: null };
   }
-  return { sayfa: VARSAYILAN_SAYFA, eylem: null };
+  if (!sonuc) {
+    return varsayilan;
+  }
+  const kosul = KOSULLU_SAYFALAR[sonuc.sayfa];
+  if (kosul && ayar && !ayar[kosul]) {
+    return varsayilan;
+  }
+  return sonuc;
 }
 
-/** Sayfa başlığı menüdeki addan gelir. */
-export function sayfaBasligi(sayfa) {
-  const o = MENU.find((m) => m.id === sayfa);
-  return o ? o.ad : MENU[0].ad;
+/** Kimlikli sayfanın menüdeki ana sayfası (seçili öğe ve başlık için); öteki sayfalar kendisi. */
+export function anaSayfa(sayfa) {
+  for (const k of Object.values(KIMLIKLI_SAYFALAR)) {
+    if (k.sayfa === sayfa) {
+      return k.ana;
+    }
+  }
+  return sayfa;
+}
+
+/** Sayfa başlığı menüdeki addan gelir (ayar verilirse koşullu adla). */
+export function sayfaBasligi(sayfa, ayar) {
+  const o = MENU.find((m) => m.id === anaSayfa(sayfa));
+  return o ? ogeAdi(o, ayar) : MENU[0].ad;
 }
 
 /** Teslim bekleyen: bitmiş, henüz teslim edilmemiş (yağı yazılmamış olan da dahil). */
@@ -101,11 +149,15 @@ export function teslimBekliyor(s) {
 }
 
 /**
- * Rozet sayıları yalnız /api/yaghane/gun cevabından (ek istek yok).
+ * Rozet sayıları /api/yaghane/gun cevabından (ek istek yok).
  * bekleyen: özetteki bekleyen; teslim: bitip teslim edilmeyen; bitenler: Bitenler tablosundaki (bitti + iptal).
+ * borclu (T3a, Cari hesaplar): bakiyesi borçlu üretici sayısı; kasa açıkken kasa.js'in çözdüğü cariden gelir (ek).
  */
-export function rozetSayilari(veri) {
+export function rozetSayilari(veri, ek) {
   const sayilar = { bekleyen: 0, teslim: 0, bitenler: 0 };
+  if (ek) {
+    sayilar.borclu = Number(ek.borclu || 0);
+  }
   if (!veri) {
     return sayilar;
   }

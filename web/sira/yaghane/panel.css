@@ -249,6 +249,126 @@ html.yeni-panel .panel-hat-bitti { flex: 0 0 auto; min-height: 52px; padding: 10
 .panel-dikkat-oge a { color: #6E4700; font-weight: 700; }
 .panel-dikkat-yok { margin: 0; padding: 12px 16px; border-radius: 12px; background: #EEF2EC; color: var(--p-soluk); }
 
+/* ---------------------------------------------------------------- T3a: kasa ve cari (yalnız kasa_acik = 1) */
+.panel-kasa { display: flex; flex-direction: column; gap: 18px; }
+html.yeni-panel .panel-kasa-kart { margin: 0; padding: 20px 22px; }
+html.yeni-panel .panel-kasa-baslik { margin: 0 0 14px; font-size: 20px; font-weight: 800; letter-spacing: 0; text-transform: none; color: var(--yazi); }
+.panel-kasa-kilit { max-width: 720px; }
+.panel-kasa-alan { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.panel-kasa-alan label { font-size: 15px; color: var(--p-soluk); }
+.panel-kasa-alan input, .panel-kasa-alan select { min-height: 48px; border-radius: 12px; font-size: 18px; }
+html.yeni-panel .panel-kasa-alan.gizli { display: none; }
+.panel-kasa-dortlu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.panel-kasa-satir-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 12px; }
+.panel-kasa-satir-form .panel-kasa-alan { flex: 1 1 200px; }
+.panel-kasa-satir-form > p { flex: 1 1 100%; margin: 0; }
+.panel-kasa-arac { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.panel-kasa-arac .panel-kasa-alan { flex: 1 1 320px; max-width: 520px; }
+.panel-kasa-tablo td.ad a { font-weight: 800; color: var(--yazi); }
+.panel-kasa-b { color: var(--kirmizi); font-weight: 800; }
+.panel-kasa-a { color: var(--yesil); font-weight: 800; }
+.panel-kasa-kayitli { margin: 0 0 8px; padding-left: 20px; }
+.panel-kasa-kayitli li { margin: 4px 0; }
+
+/* Teslim ve tahsilat: solda kartlar, sağda koyu hesap özeti */
+.panel-teslim { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 20px; align-items: start; }
+.panel-teslim-sol { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.panel-teslim-sag { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; }
+.panel-kasa-sayilar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.panel-kasa-sayi { display: flex; flex-direction: column; min-width: 0; }
+.panel-kasa-sayi-ad { font-size: 15px; color: var(--p-soluk); }
+.panel-kasa-sayi strong { font-size: 28px; font-weight: 800; line-height: 1.15; }
+.panel-kasa-sayi-alt { font-size: 15px; color: var(--p-soluk); }
+.panel-uretici-secim { display: flex; align-items: stretch; gap: 12px; }
+.panel-uretici-secili {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border: 1.5px solid var(--p-yesil); border-radius: 12px; background: #FFFFFF;
+}
+.panel-uretici-secili.bos { border-color: var(--p-cizgi); color: var(--p-soluk); }
+.panel-uretici-secili strong { font-size: 19px; }
+.panel-uretici-secili span { font-size: 15px; color: var(--p-soluk); }
+.panel-uretici-secici { margin-top: 12px; padding: 14px; border: 1px solid var(--p-cizgi); border-radius: 12px; background: #F7F9F6; }
+.panel-uretici-liste { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+html.yeni-panel .panel-uretici-sec { width: 100%; text-align: left; justify-content: flex-start; box-shadow: none; }
+.panel-ucret-secenek { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.panel-ucret-kart {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border: 1.5px solid var(--p-cizgi); border-radius: 12px;
+  background: #FFFFFF; cursor: pointer;
+}
+.panel-ucret-kart input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.panel-ucret-kart:has(input:checked) { border-color: var(--p-yesil); background: #F1F8EC; box-shadow: 0 0 0 1px var(--p-yesil); }
+.panel-ucret-kart:has(input:focus-visible) { outline: 3px solid var(--p-sari); outline-offset: 2px; }
+.panel-ucret-kart strong { font-size: 18px; }
+.panel-ucret-alt { font-size: 15px; color: var(--p-soluk); }
+.panel-kasa-tarife { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: #FFF7E6; color: #6E4700; font-size: 15px; }
+html.yeni-panel .panel-kasa-tarife.uyari { background: #FFE9B8; border: 1px solid #D9A33A; font-weight: 700; }
+.panel-kasa-dagitim { margin: 14px 0 6px; padding: 10px 14px; border-radius: 10px; background: #FBEDEB; color: var(--kirmizi); font-size: 16px; }
+.panel-kasa-dagitim.tamam { background: #EEF2EC; color: var(--yazi); }
+.panel-kasa-veresiye input { border-color: #E8A27C; background: #FFF6F1; }
+
+/* Hesap özeti (koyu kart) */
+.panel-hesap { padding: 22px; border-radius: var(--p-kose); background: var(--p-menu); color: #FFFFFF; }
+html.yeni-panel .panel-hesap-baslik { margin: 0 0 12px; font-size: 20px; font-weight: 800; letter-spacing: 0; text-transform: none; color: #FFFFFF; }
+.panel-hesap-liste { display: flex; flex-direction: column; }
+.panel-hesap-satir { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 17px; color: var(--p-menu-yazi); }
+.panel-hesap-satir strong { font-weight: 600; white-space: nowrap; }
+.panel-hesap-satir.toplam { margin-top: 8px; padding-top: 12px; border-top: 1px solid #2C4353; font-size: 22px; font-weight: 800; color: #FFFFFF; }
+.panel-hesap-satir.toplam strong { font-weight: 800; }
+.panel-hesap-satir.alinan strong { color: var(--p-yesil); }
+.panel-hesap-satir.cari strong { color: #F2A27C; }
+.panel-hesap-satir.yag { margin-top: 8px; padding-top: 12px; border-top: 1px solid #2C4353; }
+.panel-hesap-engel { margin: 12px 0 0; padding: 10px 14px 10px 30px; border-radius: 10px; background: #2C1F12; color: #F7D9A8; font-size: 15px; }
+html.yeni-panel .panel-hesap button { width: 100%; margin-top: 12px; min-height: 52px; }
+html.yeni-panel .panel-hesap .panel-hesap-ikincil { background: transparent; color: #FFFFFF; border-color: #3A5466; box-shadow: none; }
+html.yeni-panel .panel-hesap button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Üretici kartı: dört özet, ekstre ve sağda işlemler */
+.panel-kart-ozet { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.yeni-panel .panel-kart-borclu { background: #9A3412; border-color: #9A3412; }
+html.yeni-panel .panel-kart-borclu .panel-ozet-kart-ad, html.yeni-panel .panel-kart-borclu .panel-ozet-deger, html.yeni-panel .panel-kart-borclu .panel-ozet-alt { color: #FFFFFF; }
+.panel-kart-izgara { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; align-items: start; }
+.panel-kart-sag { display: flex; flex-direction: column; gap: 18px; }
+.panel-ekstre-ust { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+html.yeni-panel .panel-ekstre-ust .panel-kasa-baslik { margin: 0; }
+.panel-ekstre-suz { display: flex; gap: 8px; flex-wrap: wrap; }
+html.yeni-panel .panel-ekstre-suz button { box-shadow: none; }
+html.yeni-panel .panel-ekstre-suz button[aria-pressed="true"] { background: var(--p-menu); color: #FFFFFF; border-color: var(--p-menu); }
+.panel-ekstre-kutu { overflow-x: auto; }
+.panel-ekstre-tablo { width: 100%; border-collapse: collapse; font-size: 17px; }
+.panel-ekstre-tablo th { padding: 10px 8px; text-align: left; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--p-soluk); border-bottom: 1px solid var(--p-cizgi); }
+.panel-ekstre-tablo td { padding: 12px 8px; border-bottom: 1px solid var(--p-cizgi); vertical-align: top; }
+.panel-ekstre-tablo td.tutar, .panel-ekstre-tablo th:nth-last-child(-n+3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.panel-ekstre-tablo td.tarih { white-space: nowrap; }
+.panel-ekstre-tablo tr.ters td.islem { font-style: italic; color: var(--p-soluk); }
+.panel-ekstre-tablo tr.duzeltildi td.islem { color: var(--p-soluk); }
+html.yeni-panel .panel-islemler-kart button { width: 100%; margin-top: 10px; min-height: 52px; }
+html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form button { width: auto; }
+.panel-not-kart textarea { width: 100%; min-height: 84px; border-radius: 12px; font-size: 17px; }
+.panel-duzeltme { padding: 14px; border-radius: 12px; background: #FFF7E6; }
+
+/* Ayarlar: Kasa ve cari (deneme) */
+.panel-kasa-ayar { max-width: 720px; }
+.panel-kasa-onay { margin: 12px 0; padding: 14px 16px; border-radius: 12px; background: #FFF4DC; border: 1px solid #D9A33A; color: #6E4700; }
+.panel-kasa-onay p:first-child { margin-top: 0; font-weight: 800; }
+.panel-kasa-fiyat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.panel-kasa-fiyat .dugmeler { grid-column: 1 / -1; }
+
+/* A4 ekstre baskısı (fis.js a4EkstreYazdir): #fis-alan "a4" kipinde tablo olur. */
+html.yeni-panel .fis-alan.a4 { width: auto; max-width: 180mm; padding: 0; text-align: left; font-size: 10pt; }
+html.yeni-panel .fis-alan.a4 h1 { margin: 0 0 2mm; font-size: 14pt; }
+html.yeni-panel .fis-alan.a4 h2 { display: block; margin: 0 0 2mm; font-size: 12pt; letter-spacing: 0; text-transform: none; color: #000; }
+html.yeni-panel .fis-alan.a4 h2::after { display: none; }
+html.yeni-panel .fis-alan.a4 p { font-size: 9pt; }
+html.yeni-panel .fis-alan.a4 table { width: 100%; border-collapse: collapse; margin: 4mm 0; }
+html.yeni-panel .fis-alan.a4 th, html.yeni-panel .fis-alan.a4 td { padding: 1.5mm 2mm; border-bottom: 0.2mm solid #999; text-align: left; font-size: 9.5pt; }
+html.yeni-panel .fis-alan.a4 td:nth-child(n+3), html.yeni-panel .fis-alan.a4 th:nth-child(n+3) { text-align: right; white-space: nowrap; }
+html.yeni-panel .fis-alan.a4 tr.ters td { font-style: italic; }
+
+@media (max-width: 1280px) {
+  .panel-teslim, .panel-kart-izgara { grid-template-columns: minmax(0, 1fr); }
+  .panel-teslim-sag { position: static; }
+}
+
 @media (max-width: 1180px) {
   .panel-ozet-izgara { grid-template-columns: minmax(0, 1fr); }
 }
@@ -298,4 +418,8 @@ html.yeni-panel .panel-hat-bitti { flex: 0 0 auto; min-height: 52px; padding: 10
   .panel-cubuklar { gap: 4px; }
   .panel-cubuk::before { font-size: 11px; max-width: 48px; width: min-content; }
   .panel-cubuk-kuyu { padding-top: 40px; }
+  /* Kasa ve cari: dörtlü kutular ikişer, ücret kartları alt alta, ekstre yatay kayar. */
+  .panel-kasa-dortlu, .panel-kasa-sayilar, .panel-kart-ozet, .panel-kasa-fiyat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-ucret-secenek { grid-template-columns: minmax(0, 1fr); }
+  .panel-uretici-secim { flex-direction: column; }
 }

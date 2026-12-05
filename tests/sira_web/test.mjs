@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-18";'), "sw önbellek sürümü bir arttı (zs-18, T2 gösterge paneli)");
+    check(sw.includes('const SURUM = "zs-19";'), "sw önbellek sürümü bir arttı (zs-19, T3a kasa ve cari)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -780,7 +780,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const css = readFileSync(join(js2, "../../stil.css"), "utf8");
   check(!css.includes("58mm auto"), "geçersiz @page size kalmadı (A4'e düşüyordu)");
   check(css.includes("body > *:not(.fis-alan) { display: none !important; }"), "baskıda yalnız fiş (üst çubuk yok)");
-  check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 2, "iki fiş de 58 mm sayfa kurar");
+  // T3a: üçüncü 58 mm fiş (cari ekstre) eklendi; sıra fişi, sıkım fişi ve ekstre aynı sayfa kurulumunu kullanır.
+  check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 3, "üç 58 mm fiş de (sıra, sıkım, ekstre) sayfa boyunu kurar");
   const yv = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: 9.25, asit: 0.3 }).map((x) => x.metin).join("\n");
   check(yv.includes("Hak yağı: 9,25 lt") && yv.includes("175,75 lt"), "hak ve kalan toplamı çıkan yağa eşit: " + yv);
   const yo = O.sonucOzeti({ kg: 800, yag_kg: 185, hak_yag: 9.25 }, "litre");
@@ -887,14 +888,16 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(swP.includes('"/yaghane/panel.css",'), "panel.css önbellek listesinde");
 
   // Menü: tek dizi, gruplar, sayfalara ulaşım.
-  const gruplar = P.menuGruplari(P.MENU).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
+  // Kasa kapalıyken (varsayılan) menü T1/T2'deki gibidir; T3a öğeleri yalnız kasa_acik ile görünür.
+  const gruplar = P.menuGruplari(P.gorunurOgeler(P.MENU, { kasa_acik: false })).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
   esit(gruplar, [
     "Günlük iş:Gösterge paneli|Canlı sıra|Yeni müşteri|Teslim bekleyenler|Bitenler",
     "Yayın:TV ekranı",
     "Raporlar:Kayıtlar",
     "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|Kullanım",
-  ], "menü grupları ve sırası");
-  check(!P.MENU.some((o) => /kasa|cari|depo/i.test(o.id + o.ad)), "bugün olmayan işlev (Kasa, Cari, Depo) menüde yok");
+  ], "menü grupları ve sırası (kasa kapalı)");
+  check(!P.MENU.some((o) => /kasa|depo/i.test(o.id + o.ad)), "bugün olmayan işlev (Kasa, Depo) menüde yok");
+  check(P.MENU.filter((o) => /cari|uretici/i.test(o.id)).every((o) => o.kosul === "kasa_acik"), "Cari ve Üreticiler yalnız kasa açıkken (kosul)");
   for (const sayfa of P.SAYFALAR) {
     check(P.MENU.some((o) => o.id === sayfa), "her sayfaya menüden ulaşılır: " + sayfa);
     esit(P.sayfaCoz("#" + sayfa), { sayfa, eylem: null }, "yönlendirme #" + sayfa);
@@ -914,7 +917,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const deneme = [...P.MENU, { id: "kasa", grup: "Günlük iş", ad: "Kasa", kosul: "kasa_acik" }];
   check(!P.gorunurOgeler(deneme, { kasa_acik: 0 }).some((o) => o.id === "kasa"), "ayar kapalıyken koşullu öğe görünmez");
   check(P.gorunurOgeler(deneme, { kasa_acik: 1 }).some((o) => o.id === "kasa"), "ayar açıkken koşullu öğe görünür");
-  check(!P.gorunurOgeler(deneme, null).some((o) => o.id === "kasa") && P.gorunurOgeler(deneme, null).length === P.MENU.length, "veri yokken koşulsuz öğeler");
+  check(!P.gorunurOgeler(deneme, null).some((o) => o.id === "kasa") && P.gorunurOgeler(deneme, null).length === P.MENU.filter((o) => !o.kosul).length, "veri yokken koşulsuz öğeler");
 
   // Rozetler: yalnız /gun cevabından.
   const gunVeri = {
@@ -1355,6 +1358,54 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const cj = readFileSync(join(js, "cari.js"), "utf8");
   check(!/document|window|localStorage|fetch\(/.test(cj), "cari.js saf (DOM, depolama ve ağ yok)");
   check(!/toFixed\(|parseFloat\(/.test(cj), "cari.js'te ondalıklı TL ara değeri yok");
+}
+
+// ---------------------------------------------------------------- T3a: menü koşulu, yönlendirme, fiş, ekranların statik denetimi
+{
+  const P = await import(join(js, "panel-menu.js"));
+  const acik = { kasa_acik: true };
+  const gruplar = P.menuGruplari(P.gorunurOgeler(P.MENU, acik)).map((g) => g.grup + ":" + g.ogeler.map((o) => P.ogeAdi(o, acik)).join("|"));
+  esit(gruplar.slice(0, 2), ["Günlük iş:Gösterge paneli|Canlı sıra|Yeni müşteri|Teslim ve tahsilat|Bitenler", "Müşteri:Üreticiler|Cari hesaplar"], "kasa açık: Teslim ve tahsilat + MÜŞTERİ grubu");
+  esit(P.MENU.find((o) => o.id === "cari").rozet, "borclu", "Cari hesaplar rozeti borçlu sayısı");
+  esit([P.sayfaBasligi("teslim", acik), P.sayfaBasligi("teslim", { kasa_acik: false }), P.sayfaBasligi("teslim")], ["Teslim ve tahsilat", "Teslim bekleyenler", "Teslim bekleyenler"], "başlık ayara göre");
+  esit(P.sayfaCoz("#teslim/12", acik), { sayfa: "teslim-et", eylem: null, kimlik: 12 }, "#teslim/12 → teslim ekranı");
+  esit(P.sayfaCoz("#uretici/7", acik), { sayfa: "uretici", eylem: null, kimlik: 7 }, "#uretici/7 → üretici kartı");
+  esit(P.sayfaCoz("#uretici/7", { kasa_acik: false }), { sayfa: "ozet", eylem: null }, "kasa kapalıyken üretici kartı açılmaz");
+  esit(P.sayfaCoz("#cari", { kasa_acik: 0 }), { sayfa: "ozet", eylem: null }, "kasa kapalıyken #cari Gösterge paneline");
+  esit(P.sayfaCoz("#cari"), { sayfa: "cari", eylem: null }, "ayar henüz yokken adres korunur (veri gelince yeniden çözülür)");
+  esit(P.sayfaCoz("#teslim/abc", acik), { sayfa: "ozet", eylem: null }, "bozuk kimlik varsayılana");
+  esit([P.anaSayfa("teslim-et"), P.anaSayfa("uretici"), P.anaSayfa("ayarlar")], ["teslim", "cari", "ayarlar"], "kimlikli sayfada seçili menü öğesi");
+  esit(P.rozetSayilari(null, { borclu: 18 }).borclu, 18, "borçlu rozeti kasa.js'ten");
+  // Fiş: hesap yoksa sıkım fişi aynı; varsa tutarlar.
+  const temel = { fabrika: "F", kisaAd: "f", siraNo: 4, kod: "5512", ad: "Hasan Çelik", kap: "kasa", kasa: 25, kg: 850, yag: 180, birim: "litre", asit: 0.4, hakYag: 0, ucretKg: 5, teslim: 1, zaman: Date.parse("2026-12-04T13:40:00+03:00") };
+  const eski = F.sonucFisSatirlari(temel).map((x) => x.metin);
+  check(eski.includes("Ödenecek: 4.250 TL") && !eski.includes("HESAP"), "hesapsız sıkım fişi eskisi gibi");
+  const yeni = F.sonucFisSatirlari({ ...temel, hesap: { sikimYazi: "Sıkım ücreti (850 kg × 5 TL)", sikimKurus: 425000, yagOdeme: 0, indirimKurus: 0, ambalaj: [{ ad: "Teneke (11 adet)", kurus: 110000 }], oncekiKurus: 0, toplamKurus: 535000, odemeler: [{ ad: "Nakit", kurus: 300000 }], cariyeKurus: 235000, yeniBakiyeKurus: 235000 } }).map((x) => x.metin);
+  for (const m of ["Sıkım ücreti (850 kg × 5 TL): 4.250 TL", "Teneke (11 adet): 1.100 TL", "Toplam: 5.350 TL", "Nakit alınan: 3.000 TL", "Cariye yazılan: 2.350 TL", "Güncel bakiye: 2.350 B"]) {
+    check(yeni.includes(m), "tutarlı fiş satırı: " + m);
+  }
+  check(!yeni.includes("Ödenecek: 4.250 TL"), "tutarlı fişte eski 'Ödenecek' satırı tekrar etmez");
+  const ek = { fabrika: "F", ad: "Hasan Çelik", koy: "Yukarıköy", sezon: 2026, zaman: 1, satirlar: [{ tarih: "04.12", islem: "Nakit tahsilat", borc: null, alacak: 300000, bakiye: 235000, ters: false }, { tarih: "05.12", islem: "Düzeltme", borc: 50000, alacak: null, bakiye: 285000, ters: true }], bakiye: 285000 };
+  const e58 = F.ekstreFisSatirlari(ek).map((x) => x.metin);
+  check(e58.includes("CARİ EKSTRE") && e58.includes("Alacak 3.000 · Bakiye 2.350 B") && e58.includes("05.12 ↺ Düzeltme") && e58.includes("2.850 B"), "58 mm ekstre satırları");
+  esit(F.a4EkstreSatirlari(ek).map((x) => [x.hucreler.join("|"), x.ters]), [["04.12|Nakit tahsilat|—|3.000|2.350 B", false], ["05.12|Düzeltme|500|—|2.850 B", true]], "A4 ekstre satırları");
+  // Ekranların statik denetimi (CSP, şifreleme, telefon yok).
+  const kj = readFileSync(join(js, "kasa.js"), "utf8");
+  const pj3 = readFileSync(join(js, "panel.js"), "utf8");
+  const oj3 = readFileSync(join(js, "ofis.js"), "utf8");
+  check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(kj), "kasa ekranları satır içi stil ve HTML kullanmaz (CSP)");
+  check(/kayitSifrele\(veriAnahtari\(\)/.test(kj) && /kayitCoz\(veriAnahtari\(\)/.test(kj), "kasa ekranları veri anahtarıyla şifreler ve çözer");
+  check(!/y-tel|tel:|"tel"|telefon:|telefon =/i.test(kj), "kasa ekranlarında telefon alanı yok (yalnız 'tutulmaz' notu)");
+  check(!/localStorage|sessionStorage/.test(kj), "çözülmüş cari tarayıcı deposuna yazılmaz");
+  check(kj.includes("Kasa ve cari için fabrika parolası gerekli") && kj.includes('"#anahtar"'), "anahtar yoksa kilit ve #anahtar bağlantısı");
+  check(kj.includes("Basılı yedeğiniz var mı?"), "kasayı açmadan önce onay metni");
+  check(/function kasaliTeslimMi\(\) \{\n  return document\.documentElement\.classList\.contains\("yeni-panel"\) && Boolean\(durum\.veri && durum\.veri\.ayar\.kasa_acik\);/.test(oj3), "teslim ekranı yalnız yeni görünüm + kasa açıkken; yoksa bugünkü teslim");
+  check(oj3.includes('islem(yol + "teslim", {}, "Teslim · kod " + s.kod);'), "gövdesiz teslim aynen duruyor");
+  check(pj3.includes('sayfaKabi("ayarlar", p.ayarForm, kasaAyarKabi())'), "Ayarlar sayfasında Kasa ve cari kartı");
+  const css3 = readFileSync(join(web, "yaghane/panel.css"), "utf8");
+  check(/\.panel-ekstre-tablo tr\.ters td\.islem \{[^}]*font-style: italic/.test(css3), "ters kayıt satırı italik");
+  const korunan = ["havuzcu.html", "tv.html", "js/havuzcu.js", "js/tv.js"].map((f) => readFileSync(join(web, "yaghane", f), "utf8")).join("");
+  check(!/kasa\.js|cari\.js|kasa_acik/.test(korunan), "havuzcu ve TV ekranları kasaya bağlanmadı");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

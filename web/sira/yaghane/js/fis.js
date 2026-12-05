@@ -2,6 +2,7 @@
 // İçerik: fabrika adı, sıra no, kod, QR (çiftçi linki), kasa ve kg, tarih ve saat; elle giriş için kısa adres.
 // Çiftçinin adı yalnız bu cihazda çözülmüşse yazılır; fiş sunucuya hiçbir şey göndermez.
 import { qrcode } from "./vendor/qrcode.js";
+import { bakiyeYaz, tlYaz, tutarYaz } from "./cari.js";
 
 /** Türkiye saatiyle "22.11.2026 21:14". */
 /**
@@ -15,21 +16,28 @@ export function sayfaBoyu(yukseklikPx) {
 }
 
 function fisSayfasiKur(alan) {
+  alan.classList.remove("a4");
   alan.classList.add("olcum");
   const boy = sayfaBoyu(alan.getBoundingClientRect().height);
   alan.classList.remove("olcum");
-  // CSP (style-src 'self') <style> etiketine izin vermez; oluşturulan stil sayfası (adoptedStyleSheets) serbesttir.
-  // Desteklenmeyen tarayıcıda stil.css'teki sabit 58 × 120 mm sayfa kalır.
+  baskiSayfasi("@media print { @page { size: 58mm " + boy + "mm; margin: 0; } }");
+  return boy;
+}
+
+/**
+ * Yazdırma sayfası kuralı. CSP (style-src 'self') <style> etiketine izin vermez; oluşturulan stil sayfası
+ * (adoptedStyleSheets) serbesttir. Desteklenmeyen tarayıcıda stil.css'teki sabit 58 × 120 mm sayfa kalır.
+ */
+function baskiSayfasi(kural) {
   try {
     if (!fisSayfasiKur.sayfa) {
       fisSayfasiKur.sayfa = new CSSStyleSheet();
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, fisSayfasiKur.sayfa];
     }
-    fisSayfasiKur.sayfa.replaceSync("@media print { @page { size: 58mm " + boy + "mm; margin: 0; } }");
+    fisSayfasiKur.sayfa.replaceSync(kural);
   } catch (e) {
     // eski tarayıcı: sabit boy
   }
-  return boy;
 }
 
 export function fisZamani(ms) {
@@ -137,7 +145,10 @@ export function sonucFisSatirlari(b) {
   const kalan = Math.round((Number(b.yag) - Number(b.hakYag || 0)) * 100) / 100;
   satirlar.push({ tur: "no", metin: payFis(kalan, b.birim) });
   satirlar.push({ tur: "not", metin: b.hakYag ? "Size kalan yağ" : "Size teslim edilecek yağ" });
-  if (b.ucretKg !== null && b.ucretKg !== undefined && Number(b.ucretKg) > 0) {
+  if (b.hesap) {
+    // Teslim ve tahsilat (T3a): tutarlar yalnız bu cihazda çözülmüş kayıtlardan gelir; fiş sunucuya gitmez.
+    satirlar.push(...hesapSatirlari(b.hesap, b.birim));
+  } else if (b.ucretKg !== null && b.ucretKg !== undefined && Number(b.ucretKg) > 0) {
     const tl = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " TL";
     const ucret = Math.round(Number(b.kg) * Number(b.ucretKg) * 100) / 100;
     satirlar.push({ tur: "satir", metin: "Sıkım ücreti: " + kgMetni(b.kg) + " × " + tl(b.ucretKg) });
@@ -146,6 +157,137 @@ export function sonucFisSatirlari(b) {
   satirlar.push({ tur: "etiket", metin: b.teslim ? "TESLİM EDİLDİ" : "TESLİM BEKLİYOR" });
   satirlar.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Bereketli olsun" });
   return satirlar;
+}
+
+/**
+ * Sıkım fişindeki tutarlar (T3a, kasa açıkken). h: { sikimYazi, sikimKurus, yagOdeme, ambalaj: [{ad, kurus}],
+ * indirimKurus, oncekiKurus, toplamKurus, odemeler: [{ad, kurus}], cariyeKurus, yeniBakiyeKurus }. Kuruş tamsayı.
+ */
+export function hesapSatirlari(h, birim) {
+  const out = [{ tur: "etiket", metin: "HESAP" }];
+  if (h.yagOdeme > 0 && !(h.sikimKurus > 0)) {
+    out.push({ tur: "satir", metin: "Sıkım ücreti yağ ile: " + payFis(h.yagOdeme, birim) });
+  } else {
+    out.push({ tur: "satir", metin: h.sikimYazi + ": " + tlYaz(h.sikimKurus) });
+  }
+  if (h.yagOdeme > 0 && h.sikimKurus > 0) {
+    out.push({ tur: "satir", metin: "Yağ ile ödenen: " + payFis(h.yagOdeme, birim) });
+  }
+  if (h.indirimKurus > 0) {
+    out.push({ tur: "satir", metin: "İndirim: −" + tlYaz(h.indirimKurus) });
+  }
+  for (const a of h.ambalaj || []) {
+    out.push({ tur: "satir", metin: a.ad + ": " + tlYaz(a.kurus) });
+  }
+  if (h.oncekiKurus) {
+    out.push({ tur: "satir", metin: "Önceki bakiye: " + bakiyeYaz(h.oncekiKurus) });
+  }
+  out.push({ tur: "ad", metin: "Toplam: " + tlYaz(h.toplamKurus) });
+  for (const o of h.odemeler || []) {
+    out.push({ tur: "satir", metin: o.ad + " alınan: " + tlYaz(o.kurus) });
+  }
+  if (h.cariyeKurus) {
+    out.push({ tur: "satir", metin: "Cariye yazılan: " + tlYaz(h.cariyeKurus) });
+  }
+  out.push({ tur: "ad", metin: "Güncel bakiye: " + (h.yeniBakiyeKurus ? bakiyeYaz(h.yeniBakiyeKurus) : "borç yok") });
+  return out;
+}
+
+/**
+ * Cari ekstre fişi (58 mm). b: { fabrika, ad, koy, sezon, zaman, satirlar: [{ tarih, islem, borc, alacak, bakiye,
+ * ters }], bakiye }. Telefon yazılmaz. Satırlar ve tutarlar yalnız bu cihazda çözülmüş kayıtlardan gelir.
+ */
+export function ekstreFisSatirlari(b) {
+  const out = [{ tur: "fabrika", metin: b.fabrika }];
+  out.push({ tur: "etiket", metin: "CARİ EKSTRE" });
+  out.push({ tur: "ad", metin: b.ad || "–" });
+  if (b.koy) {
+    out.push({ tur: "satir", metin: b.koy });
+  }
+  out.push({ tur: "bilgi", metin: b.sezon + " sezonu · " + fisZamani(b.zaman) });
+  for (const s of b.satirlar || []) {
+    out.push({ tur: "satir", metin: s.tarih + " " + (s.ters ? "↺ " : "") + s.islem });
+    const parca = [];
+    if (s.borc) {
+      parca.push("Borç " + tutarYaz(s.borc));
+    }
+    if (s.alacak) {
+      parca.push("Alacak " + tutarYaz(s.alacak));
+    }
+    parca.push("Bakiye " + bakiyeYaz(s.bakiye));
+    out.push({ tur: "not", metin: parca.join(" · ") });
+  }
+  out.push({ tur: "etiket", metin: "BAKİYE" });
+  out.push({ tur: "no", metin: b.bakiye ? bakiyeYaz(b.bakiye) : "0" });
+  out.push({ tur: "not", metin: "B: üretici borçlu · A: fabrika borçlu · Düzeltmeler ters kayıtla (↺)" });
+  return out;
+}
+
+/** Ekstre fişini #fis-alan içine kurar ve yazdırma penceresini açar. */
+export function ekstreFisiYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  for (const s of ekstreFisSatirlari(b)) {
+    const p = document.createElement("p");
+    p.className = "fis-" + s.tur;
+    p.textContent = s.metin;
+    alan.append(p);
+  }
+  fisSayfasiKur(alan);
+  window.print();
+  return true;
+}
+
+/** A4 ekstre tablosunun satırları (saf): [tarih, işlem, borç, alacak, bakiye] metinleri ve ters işareti. */
+export function a4EkstreSatirlari(b) {
+  return (b.satirlar || []).map((s) => ({
+    hucreler: [s.tarih, s.islem, s.borc ? tutarYaz(s.borc) : "—", s.alacak ? tutarYaz(s.alacak) : "—", bakiyeYaz(s.bakiye)],
+    ters: Boolean(s.ters),
+  }));
+}
+
+/** A4 ekstre: #fis-alan "a4" kipine girer (panel.css), tablo kurulur, A4 sayfası açılır; baskıdan sonra kip kalkar. */
+export function a4EkstreYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.add("a4");
+  const yeni = (etiket, metin) => {
+    const e = document.createElement(etiket);
+    e.textContent = metin;
+    return e;
+  };
+  alan.append(yeni("h1", b.fabrika), yeni("h2", "Cari ekstre · " + (b.ad || "–")));
+  alan.append(yeni("p", [b.koy, b.sezon + " sezonu", fisZamani(b.zaman)].filter(Boolean).join(" · ")));
+  const tablo = document.createElement("table");
+  const bas = document.createElement("tr");
+  for (const ad of ["Tarih", "İşlem", "Borç", "Alacak", "Bakiye"]) {
+    bas.append(yeni("th", ad));
+  }
+  const thead = document.createElement("thead");
+  thead.append(bas);
+  const tbody = document.createElement("tbody");
+  for (const s of a4EkstreSatirlari(b)) {
+    const tr = document.createElement("tr");
+    if (s.ters) {
+      tr.className = "ters";
+    }
+    for (const h of s.hucreler) {
+      tr.append(yeni("td", h));
+    }
+    tbody.append(tr);
+  }
+  tablo.append(thead, tbody);
+  alan.append(tablo, yeni("p", "Bakiye: " + (b.bakiye ? bakiyeYaz(b.bakiye) : "0") + " · B: üretici borçlu · A: fabrika borçlu. Kayıt silinmez; düzeltme ters kayıtla yapılır."));
+  baskiSayfasi("@media print { @page { size: A4; margin: 15mm; } }");
+  window.addEventListener("afterprint", () => alan.classList.remove("a4"), { once: true });
+  window.print();
+  return true;
 }
 
 /** Sıkım fişini #fis-alan içine kurar ve yazdırma penceresini açar. */

@@ -4,10 +4,11 @@
 // Rozetler ofis.js'in zaten çektiği /api/yaghane/gun cevabından gelir (panelVerisi); ek istek yok.
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SAYFALAR, SIRA_SAYFASI, VARSAYILAN_SAYFA, gorunurOgeler, kisayolEylemi, menuGruplari, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
+import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 
 const SAAT_MS = 15000;
-const panel = { kuruldu: false, sayfa: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map() };
+const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false };
 
 function $(id) {
   return document.getElementById(id);
@@ -198,10 +199,15 @@ function sayfalariKur(main, p) {
     sayfaKabi("sira", ...p.sira),
     sayfaKabi("bitenler", teslimBos, p.bitenler),
     sayfaKabi("kayitlar", p.raporKart),
-    sayfaKabi("ayarlar", p.ayarForm),
+    sayfaKabi("ayarlar", p.ayarForm, kasaAyarKabi()),
     sayfaKabi("anahtar", p.anahtarKart),
     sayfaKabi("kullanicilar", p.kullaniciKart),
     sayfaKabi("kullanim", p.kullanim),
+    // T3a: kasa ve cari sayfaları (yalnız kasa_acik iken menüde; çizimi kasa.js'te).
+    sayfaKabi("teslim-et", kasaKabi("teslim-et")),
+    sayfaKabi("ureticiler", kasaKabi("ureticiler")),
+    sayfaKabi("cari", kasaKabi("cari")),
+    sayfaKabi("uretici", kasaKabi("uretici")),
   ];
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
@@ -244,10 +250,10 @@ function rozetYaz(span, sayi) {
   span.classList.toggle("gizli", !sayi);
 }
 
-function ogeCiz(o) {
+function ogeCiz(o, ayar) {
   const a = yeni("a", "panel-oge");
   a.dataset.oge = o.id;
-  const ad = yeni("span", "panel-oge-ad", o.ad);
+  const ad = yeni("span", "panel-oge-ad", ogeAdi(o, ayar));
   a.append(ad);
   if (o.dis) {
     a.href = panel.tvAdres || o.dis;
@@ -282,7 +288,7 @@ function ogeCiz(o) {
 function menuCiz() {
   const ayar = panel.veri ? panel.veri.ayar : {};
   const ogeler = gorunurOgeler(MENU, ayar);
-  const iz = ogeler.map((o) => o.id).join(",");
+  const iz = ogeler.map((o) => o.id + ":" + ogeAdi(o, ayar)).join(",");
   if (iz === panel.menuIzi) {
     return;
   }
@@ -295,7 +301,7 @@ function menuCiz() {
     const liste = yeni("ul", "panel-liste");
     for (const o of g.ogeler) {
       const li = yeni("li");
-      li.append(ogeCiz(o));
+      li.append(ogeCiz(o, ayar));
       liste.append(li);
     }
     nav.append(liste);
@@ -305,8 +311,9 @@ function menuCiz() {
 }
 
 function seciliIsaretle() {
+  const ana = anaSayfa(panel.sayfa);
   for (const a of document.querySelectorAll(".panel-oge")) {
-    if (a.dataset.oge === panel.sayfa) {
+    if (a.dataset.oge === ana) {
       a.setAttribute("aria-current", "page");
     } else {
       a.removeAttribute("aria-current");
@@ -315,7 +322,7 @@ function seciliIsaretle() {
 }
 
 function rozetleriYaz() {
-  const sayilar = rozetSayilari(panel.veri);
+  const sayilar = rozetSayilari(panel.veri, { borclu: kasaBorcluSayisi() });
   for (const r of document.querySelectorAll(".panel-rozet")) {
     rozetYaz(r, sayilar[r.dataset.rozet] || 0);
   }
@@ -341,8 +348,9 @@ function menuAcKapat(ac) {
 
 // ---------------------------------------------------------------- sayfalar
 
-function sayfaGoster(sayfa, odakla) {
-  panel.sayfa = SAYFALAR.includes(sayfa) ? sayfa : VARSAYILAN_SAYFA;
+function sayfaGoster(sayfa, odakla, kimlik) {
+  panel.sayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
+  panel.kimlik = kimlik === undefined ? null : kimlik;
   const gorunen = panel.kaplar.get(panel.sayfa);
   for (const kap of new Set(panel.kaplar.values())) {
     kap.hidden = kap !== gorunen;
@@ -352,12 +360,13 @@ function sayfaGoster(sayfa, odakla) {
     $("bitenler").open = true;
   }
   gostergeGorunur(panel.sayfa === "ozet");
-  const ad = sayfaBasligi(panel.sayfa);
-  $("panel-baslik").textContent = ad;
-  $("panel-telefon-baslik").textContent = ad;
-  document.title = ad + " · Yağhane paneli";
+  panel.ozelUst = false;
+  saatCiz();
+  ustBaslik(sayfaBasligi(panel.sayfa, panel.veri ? panel.veri.ayar : null), null);
   seciliIsaretle();
   rozetleriYaz();
+  // T3a: kasa sayfaları kasa.js'te çizilir; öteki sayfalarda yalnız hangi sayfada olunduğu bildirilir.
+  kasaSayfa(panel.sayfa, panel.kimlik);
   if (odakla) {
     window.scrollTo(0, 0);
     $("panel-baslik").focus({ preventScroll: true });
@@ -376,14 +385,35 @@ function yeniMusteri() {
 }
 
 function yonlendir(odakla) {
-  const c = sayfaCoz(window.location.hash);
+  const c = sayfaCoz(window.location.hash, panel.veri ? panel.veri.ayar : null);
   if (c.eylem === "yeni") {
     history.replaceState(null, "", "#" + SIRA_SAYFASI);
     sayfaGoster(SIRA_SAYFASI, false);
     yeniMusteri();
     return;
   }
-  sayfaGoster(c.sayfa, odakla);
+  sayfaGoster(c.sayfa, odakla, c.kimlik);
+}
+
+/**
+ * Sayfa başlığı ve üstteki satır. ust verilirse (kasa sayfalarının "‹ Teslim ve tahsilat · kod …" satırı) tarih yerine
+ * o yazılır ve saat döngüsü dokunmaz; null ise tarih/saat döner. kasa.js bunu yardım olarak alır.
+ */
+function ustBaslik(ad, ust) {
+  $("panel-baslik").textContent = ad;
+  $("panel-telefon-baslik").textContent = ad;
+  document.title = ad + " · Yağhane paneli";
+  const tarih = $("panel-tarih");
+  if (ust) {
+    panel.ozelUst = true;
+    tarih.textContent = "";
+    tarih.append(ust);
+    return;
+  }
+  if (panel.ozelUst) {
+    panel.ozelUst = false;
+    saatCiz();
+  }
 }
 
 /** Arama başka sayfadayken yazılırsa Canlı sıra açılır (arama iki tabloyu süzer). */
@@ -420,7 +450,7 @@ function kisayol(olay) {
 
 function saatCiz() {
   const tarih = $("panel-tarih");
-  if (!tarih) {
+  if (!tarih || panel.ozelUst) {
     return;
   }
   const simdi = new Date();
@@ -461,6 +491,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   if (!panel.kuruldu) {
     return;
   }
+  const ilkVeri = !panel.veri && Boolean(veri);
   panel.veri = veri || null;
   panel.anahtarDurumu = anahtarDurumu || null;
   menuCiz();
@@ -470,6 +501,17 @@ export function panelVerisi(veri, anahtarDurumu) {
     kullaniciYaz(veri.ben);
   }
   gostergeVerisi(veri, anahtarDurumu);
+  kasaVerisi(veri, anahtarDurumu);
+  if (veri) {
+    // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
+    // koşullu adı ("Teslim ve tahsilat") alır.
+    const c = sayfaCoz(window.location.hash, veri.ayar);
+    if (c.sayfa !== panel.sayfa && c.eylem !== "yeni") {
+      sayfaGoster(c.sayfa, false, c.kimlik);
+    } else if (ilkVeri && !panel.ozelUst) {
+      ustBaslik(sayfaBasligi(panel.sayfa, veri.ayar), null);
+    }
+  }
 }
 
 /**
@@ -481,6 +523,7 @@ export function panelBagla(yardim) {
     return;
   }
   gostergeYardimi(yardim);
+  kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
 }
 
 if (typeof document !== "undefined") {

@@ -558,6 +558,192 @@ try {
   await ofis.click("#anahtar-icerik button[type=submit]");
   await ofis.waitForSelector("#anahtar-icerik .bilgilendirme");
   check(true, "anahtar yeniden yazıldı");
+  // ------------------------------------------------ T3a: teslim ve tahsilat, üretici kartı, cari
+  const baskiYakala = () => ofis.evaluate(() => {
+    window.__baski = [];
+    window.print = () => {
+      const alan = document.getElementById("fis-alan");
+      window.__baski.push({ metin: alan.textContent, a4: alan.classList.contains("a4"), satir: alan.querySelectorAll("tr").length });
+    };
+  });
+  const sonBaski = () => ofis.evaluate(() => window.__baski[window.__baski.length - 1] || null);
+  const musteriBitir = async (ad, kgDeger, yag) => {
+    await ofis.keyboard.press("F2");
+    await ofis.waitForSelector("#yeni-form:not(.gizli)");
+    await ofis.fill("#y-ad", ad);
+    await ofis.fill("#y-kasa", "25");
+    await ofis.fill("#y-kg", kgDeger);
+    await ofis.click("#yeni-form button[type=submit]");
+    await ofis.waitForSelector("#qr-panel:not(.gizli) canvas");
+    const kod = ((await ofis.textContent("#qr-kod")).match(/Kod (\d+)/) || [])[1];
+    await ofis.click("#qr-kapat");
+    await ofis.click("#yeni-vazgec");
+    const satir = ofis.locator("#tablo tr").filter({ hasText: kod });
+    await satir.locator("button", { hasText: "Başlat" }).click();
+    await satir.locator("button", { hasText: /^Bitti$/ }).waitFor();
+    await satir.locator("button", { hasText: /^Bitti$/ }).click();
+    await ofis.click('#panel-nav a[href="#teslim"]');
+    const t = ofis.locator("#biten-tablo tr").filter({ hasText: kod });
+    await t.locator("button", { hasText: "Yağ yaz" }).click();
+    await t.locator("input").first().fill(yag);
+    await t.locator("button[type=submit]").click();
+    await t.locator("button", { hasText: "Teslim et" }).waitFor();
+    return { kod, satir: t };
+  };
+  // Kasa kapalıyken (varsayılan) menü ve adresler bugünkü gibi.
+  check(await ofis.locator('#panel-nav a[href="#cari"]').count() === 0 && await ofis.locator('#panel-nav a[href="#ureticiler"]').count() === 0, "kasa kapalı: Üreticiler ve Cari hesaplar menüde yok");
+  check((await ofis.textContent('#panel-nav a[href="#teslim"]')).includes("Teslim bekleyenler"), "kasa kapalı: menüde Teslim bekleyenler");
+  await ofis.evaluate(() => {
+    window.location.hash = "#cari";
+  });
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
+  check(true, "kasa kapalı: #cari adresi Gösterge paneline düşer");
+  // Ayarlar: tarife, hak yağı, kasayı aç (onay penceresi), teneke fiyatı.
+  await ofis.click('#panel-nav a[href="#ayarlar"]');
+  await ofis.waitForSelector("#kasa-ayar-kart #kasa-anahtar");
+  await ofis.fill("#ucret-kg", "5");
+  await ofis.fill("#hak-orani", "8");
+  await ofis.click("#ayar-form button[type=submit]");
+  await ofis.waitForFunction(() => document.getElementById("ucret-kg").value === "5" && document.activeElement !== document.getElementById("ucret-kg"));
+  check((await ofis.getAttribute("#kasa-anahtar", "aria-pressed")) === "false", "Kasa ve cari (deneme) başta kapalı");
+  await ofis.click("#kasa-anahtar");
+  await ofis.waitForSelector(".panel-kasa-onay #kasa-onay-evet");
+  check((await ofis.textContent(".panel-kasa-onay")).includes("Basılı yedeğiniz var mı?"), "açmadan önce onay penceresi (basılı yedek)");
+  await ofis.click("#kasa-onay-evet");
+  await ofis.waitForSelector('#panel-nav a[href="#cari"]');
+  check((await ofis.textContent('#panel-nav a[href="#teslim"]')).includes("Teslim ve tahsilat"), "kasa açık: menüde Teslim ve tahsilat");
+  check(await ofis.locator('#panel-nav a[href="#ureticiler"]').count() === 1, "kasa açık: MÜŞTERİ grubu (Üreticiler, Cari hesaplar)");
+  await ofis.fill("#kasa-teneke", "100");
+  await ofis.click(".panel-kasa-fiyat button[type=submit]");
+  await ofis.waitForFunction(() => document.getElementById("kasa-teneke") && document.getElementById("kasa-teneke").value === "100" && document.activeElement !== document.getElementById("kasa-teneke"));
+  // Teslim ekranı: nakit + veresiye
+  const tk1 = await musteriBitir("Hasan Çelik", "850", "180");
+  await tk1.satir.locator("button", { hasText: "Teslim et" }).click();
+  await ofis.waitForSelector("#teslim-et-yazdir");
+  await ofis.waitForFunction(() => /^#teslim\/\d+$/.test(location.hash) && document.documentElement.dataset.sayfa === "teslim-et");
+  check((await ofis.textContent("#panel-baslik")).includes("Hasan Çelik"), "teslim ekranı: başlıkta sıra ve çözülmüş ad");
+  check((await ofis.textContent("#panel-tarih")).includes("kod " + tk1.kod), "teslim ekranı: üst satırda kod");
+  check(await ofis.isDisabled("#teslim-et-yazdir"), "üretici seçilmeden teslim düğmesi pasif");
+  check(await ofis.locator('input[type=tel], input[id*="tel"]').filter({ visible: true }).count() === 0, "teslim ekranında telefon alanı yok");
+  await ofis.click("#teslim-uretici-degistir");
+  await ofis.click("#teslim-yeni-uretici");
+  check((await ofis.inputValue("#teslim-yeni-ad")) === "Hasan Çelik", "yeni üretici formu sıradaki adla dolar");
+  await ofis.fill("#teslim-yeni-koy", "Yukarıköy");
+  await ofis.click(".panel-uretici-secici form button[type=submit]");
+  await ofis.waitForSelector(".panel-uretici-secili:not(.bos)");
+  await ofis.fill("#teslim-teneke", "11");
+  await ofis.fill("#teslim-kendi", "4");
+  check((await ofis.textContent(".panel-kasa-dagitim")).includes("yağın tamamı dağıtıldı"), "11 × 16 lt + 4 lt = 180 lt dağıtıldı");
+  await ofis.fill("#teslim-nakit", "3.000");
+  await ofis.fill("#teslim-veresiye", "2.000");
+  check(await ofis.isDisabled("#teslim-et-yazdir"), "ödenen + veresiye tutmazsa düğme pasif");
+  await ofis.fill("#teslim-veresiye", "2.350");
+  await ofis.waitForFunction(() => !document.getElementById("teslim-et-yazdir").disabled);
+  const hesapMetni = await ofis.textContent(".panel-hesap");
+  check(hesapMetni.includes("4.250 TL") && hesapMetni.includes("1.100 TL") && hesapMetni.includes("5.350 TL") && hesapMetni.includes("2.350 TL"), "hesap özeti: 4.250 + 1.100 = 5.350; cariye 2.350");
+  await ofis.screenshot({ path: cikti + "/10-teslim-ve-tahsilat.png", fullPage: true });
+  await baskiYakala();
+  await ofis.click("#teslim-et-yazdir");
+  await ofis.waitForFunction(() => location.hash === "#teslim");
+  const fis = await sonBaski();
+  check(fis && fis.metin.includes("Cariye yazılan: 2.350 TL") && fis.metin.includes("Nakit alınan: 3.000 TL") && fis.metin.includes("Hasan Çelik"), "fişte tutarlar (bu bilgisayarda çözülmüş)");
+  const ts1 = await db.prepare("SELECT id, teslim, uretici_id FROM sira WHERE kod = ?").bind(tk1.kod).first();
+  const tc1 = await db.prepare("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ? AND zaman = ?").bind(ts1.id, ts1.teslim).first();
+  check(Boolean(ts1.teslim) && Boolean(ts1.uretici_id) && tc1.n === 3, "teslim + 3 cari satırı tek işlemde yazıldı");
+  let dokum = "";
+  for (const tb of ["uretici", "cari_hareket", "sira", "olay", "islem_kaydi"]) {
+    dokum += JSON.stringify((await db.prepare("SELECT * FROM " + tb).all()).results);
+  }
+  check(!/Hasan|Çelik|Yukarıköy|235000|425000|300000|nakit/.test(dokum.replace(/"ad_sifreli":"[^"]*"/g, "")), "veritabanında ad, köy ve tutar düz yok");
+  // Cari hesaplar → üretici kartı: ekstrede 2.350 B
+  await ofis.click('#panel-nav a[href="#cari"]');
+  await ofis.waitForSelector(".panel-kasa-tablo td.ad a");
+  check((await ofis.textContent('.panel-rozet[data-rozet="borclu"]')).trim() === "1", "Cari hesaplar rozeti borçlu sayısını gösterir");
+  check((await ofis.textContent(".panel-kasa-tablo tbody")).includes("2.350 B"), "borçlular listesinde 2.350 B");
+  await ofis.click(".panel-kasa-tablo td.ad a");
+  await ofis.waitForSelector(".panel-ekstre-tablo");
+  const sonBakiye = async () => (await ofis.locator(".panel-ekstre-tablo tbody tr").last().locator("td").last().textContent()).trim();
+  check(await sonBakiye() === "2.350 B", "ekstrede 2.350 B");
+  check((await ofis.textContent(".panel-kart-borclu")).includes("2.350 TL borçlu"), "bakiye kartı: 2.350 TL borçlu");
+  check(/\d\d\.\d\d/.test(await ofis.locator(".panel-ekstre-tablo td.tarih").first().textContent()), "ekstre tarihi gg.aa");
+  // Tahsilat al (yanlış girildi) → düzeltme (ters kayıt)
+  await ofis.click("#kart-tahsilat");
+  await ofis.fill("#tahsilat-tutar", "500");
+  await ofis.click(".panel-islemler-kart form button[type=submit]");
+  await ofis.waitForFunction(() => [...document.querySelectorAll(".panel-ekstre-tablo tbody tr")].pop().textContent.includes("1.850 B"));
+  check(true, "tahsilat alınır: 1.850 B");
+  await ofis.click("#kart-duzeltme");
+  await ofis.locator(".panel-ekstre-tablo tbody tr").last().locator("input[type=radio]").check();
+  await ofis.fill("#duzeltme-sebep", "yanlış kişi");
+  await ofis.click(".panel-duzeltme button[type=submit]");
+  await ofis.waitForFunction(() => [...document.querySelectorAll(".panel-ekstre-tablo tbody tr")].pop().classList.contains("ters"));
+  check(await sonBakiye() === "2.350 B", "ters kayıttan sonra bakiye yine 2.350 B");
+  check((await ofis.locator(".panel-ekstre-tablo tbody tr.ters td.islem").textContent()).includes("(sebep: yanlış kişi)"), "ters kayıt satırı: Düzeltme … tersi (sebep)");
+  check(await ofis.locator(".panel-ekstre-tablo tbody tr.ters td.islem").evaluate((e) => getComputedStyle(e).fontStyle) === "italic", "ters kayıt satırı italik");
+  const duzOlay = await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE kod = 'CARI_DUZELTME'").first();
+  check(duzOlay.n === 1, "düzeltme olayı yazıldı (patrona uyarı)");
+  await ofis.click('.panel-ekstre-suz button[data-filtre="duzeltmeler"]');
+  check(await ofis.locator(".panel-ekstre-tablo tbody tr").count() === 2, "Düzeltmeler süzgeci: ters kayıt ve düzeltilen");
+  await ofis.click('.panel-ekstre-suz button[data-filtre="hepsi"]');
+  await ofis.fill("#uretici-not", "Kalan borcu hasat sonunda ödeyecek.");
+  await ofis.click("#uretici-not-kaydet");
+  await ofis.waitForFunction(() => document.getElementById("uretici-not") && document.getElementById("uretici-not").value.includes("hasat"));
+  const notSatiri = await db.prepare("SELECT veri_sifreli FROM uretici").first();
+  check(!notSatiri.veri_sifreli.includes("hasat"), "not şifreli kaydedildi");
+  await ofis.screenshot({ path: cikti + "/11-uretici-karti.png", fullPage: true });
+  await baskiYakala();
+  await ofis.click("#kart-ekstre-58");
+  const e58 = await sonBaski();
+  check(e58 && !e58.a4 && e58.metin.includes("CARİ EKSTRE") && e58.metin.includes("2.350 B"), "ekstre yazdır (58 mm)");
+  await ofis.click("#kart-ekstre-a4");
+  const eA4 = await sonBaski();
+  check(eA4 && eA4.a4 && eA4.satir >= 6, "ekstre yazdır (A4): tablo");
+  // İndirimle teslim → tarife altı uyarısı (sunucu denetler)
+  const tk2 = await musteriBitir("", "800", "170");
+  await tk2.satir.locator("button", { hasText: "Teslim et" }).click();
+  await ofis.waitForSelector("#teslim-uretici-degistir");
+  await ofis.click("#teslim-uretici-degistir");
+  await ofis.fill("#teslim-uretici-ara", "celik");
+  await ofis.click(".panel-uretici-sec");
+  await ofis.waitForSelector(".panel-uretici-secili:not(.bos)");
+  await ofis.click("#teslim-indirim");
+  await ofis.fill("#teslim-indirim-tl", "200");
+  check(await ofis.isDisabled("#teslim-et-yazdir"), "indirim sebebi yazılmadan düğme pasif");
+  await ofis.fill("#teslim-indirim-sebep", "eski müşteri");
+  check(await ofis.locator(".panel-kasa-tarife.uyari").count() === 1 && (await ofis.textContent(".panel-kasa-tarife")).includes("4,75 TL/kg"), "indirim: sarı tarife altı uyarısı (4,75 TL/kg)");
+  await ofis.click("#teslim-tamami-veresiye");
+  await ofis.waitForFunction(() => !document.getElementById("teslim-et-yazdir").disabled);
+  await ofis.click("#teslim-et-yazdir");
+  await ofis.waitForFunction(() => location.hash === "#teslim");
+  const tarife = await db.prepare("SELECT eski, yeni FROM olay WHERE kod = 'TARIFE_ALTI'").first();
+  check(tarife && tarife.eski === 5 && tarife.yeni === 4.75, "TARIFE_ALTI olayı: 5 → 4,75 TL/kg");
+  // Eski görünüm, kasa açıkken: "Teslim et" bugünkü gibi tek dokunuş (tahsilat ekranı yok).
+  const tk3 = await musteriBitir("", "300", "60");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.waitForSelector("#biten-tablo tr", { state: "attached" });
+  await ofis.evaluate(() => {
+    document.getElementById("bitenler").open = true;
+  });
+  const eskiSatir = ofis.locator("#biten-tablo tr").filter({ hasText: tk3.kod });
+  await eskiSatir.locator("button", { hasText: "Teslim et" }).click();
+  await ofis.waitForFunction((kod) => [...document.querySelectorAll("#biten-tablo tr")].some((tr) => tr.textContent.includes(kod) && tr.querySelector(".durum.teslim")), tk3.kod);
+  const ts3 = await db.prepare("SELECT id, teslim FROM sira WHERE kod = ?").bind(tk3.kod).first();
+  const tc3 = await db.prepare("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ?").bind(ts3.id).first();
+  check(Boolean(ts3.teslim) && tc3.n === 0 && !(await ofis.evaluate(() => location.hash)), "eski görünümde kasa açıkken de teslim bugünkü gibi (cari yok)");
+  // Kasa kapalı: yeni görünümde de teslim bugünkü gibi.
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#ayarlar");
+  await ofis.waitForSelector("#kasa-anahtar[aria-pressed=true]");
+  await ofis.click("#kasa-anahtar");
+  await ofis.waitForFunction(() => !document.querySelector('#panel-nav a[href="#cari"]'));
+  check((await ofis.textContent('#panel-nav a[href="#teslim"]')).includes("Teslim bekleyenler"), "kasa kapatılınca menü eski hâline döner");
+  const tk4 = await musteriBitir("", "200", "40");
+  await tk4.satir.locator("button", { hasText: "Teslim et" }).click();
+  await ofis.waitForFunction((kod) => {
+    const satir = [...document.querySelectorAll("#biten-tablo tr")].find((tr) => tr.textContent.includes(kod));
+    return satir && satir.querySelector(".durum.teslim");
+  }, tk4.kod);
+  check(await ofis.evaluate(() => location.hash) === "#teslim", "kasa kapalı: Teslim et tahsilat ekranı açmadan teslim eder");
+
   // Eski görünüme dönüş
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
   await ofis.waitForSelector("#tablo tr");

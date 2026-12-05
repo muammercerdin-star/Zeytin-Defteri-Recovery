@@ -566,9 +566,11 @@ export function ureticiKaydi(ad, koy, not) {
   return { nesne: { ad: a, koy: temiz(koy, 40), not: String(not || "").trim().slice(0, 400) } };
 }
 
-/** Kısa tarih "22.11" (Türkiye saati). */
+/** Kısa tarih "22.11" (Türkiye saati). Tarayıcıdan bağımsız: bazı ICU sürümleri gün/ayı "22/11" yazıyor. */
 export function kisaTarih(ms) {
-  return new Date(Number(ms)).toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Istanbul" });
+  const parcalar = new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Istanbul" }).formatToParts(new Date(Number(ms)));
+  const bul = (tur) => (parcalar.find((p) => p.type === tur) || { value: "" }).value;
+  return bul("day") + "." + bul("month");
 }
 
 /** Uzun tarih "4 Aralık" (Türkiye saati). */

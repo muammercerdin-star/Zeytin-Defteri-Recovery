@@ -47,6 +47,8 @@ async function yukle() {
     const a = await cihazAnahtari(d, r.body.yaghane.kisa_ad, r.body.ayar.anahtar_izi);
     durum.anahtar = a.anahtar;
     durum.listeHam = a.liste || null;
+    // Kasa / cari kayıtlarının anahtarı (T3a; yalnız yeni görünümde kasa açıkken kullanılır).
+    durum.veriAnahtar = a.veri || null;
     durum.anahtarDurumu = a.durum;
     durum.parola = a.parola || null;
     durum.adlar.clear();
@@ -169,6 +171,19 @@ function sonucFisBas(s, ad) {
     teslim: s.teslim,
     zaman: s.bitis || v.simdi,
   });
+}
+
+/** Yeni görünümde kasa açıksa teslim ve tahsilat ekranı açılır (T3a); yoksa teslim bugünkü gibi tek dokunuş. */
+function kasaliTeslimMi() {
+  return document.documentElement.classList.contains("yeni-panel") && Boolean(durum.veri && durum.veri.ayar.kasa_acik);
+}
+
+function teslimEt(s, yol) {
+  if (kasaliTeslimMi()) {
+    window.location.hash = "#teslim/" + s.id;
+    return;
+  }
+  islem(yol + "teslim", {}, "Teslim · kod " + s.kod);
 }
 
 /** Teslim geri al (30 dk içinde, iki dokunuş). */
@@ -390,7 +405,7 @@ function islemHucresi(s, ilk, son, ad) {
       return td;
     }
     if (s.yag_kg && !s.teslim) {
-      kutu.append(dugme("Teslim et", "ana kucuk", () => islem(yol + "teslim", {}, "Teslim · kod " + s.kod)));
+      kutu.append(dugme("Teslim et", "ana kucuk", () => teslimEt(s, yol)));
     }
     if (!s.teslim) {
       kutu.append(dugme(s.yag_kg ? "Yağı düzelt" : "Yağ yaz", "kucuk", () => {
@@ -1014,7 +1029,14 @@ function basla() {
       }
     });
   }
-  panelBagla({ adOf, bittiYagYaz });
+  panelBagla({
+    adOf,
+    bittiYagYaz,
+    // T3a (kasa ve cari): veri anahtarı, listeyi yenileme ve mesaj.
+    anahtarlar: () => ({ veri: durum.veriAnahtar }),
+    yenile: yukle,
+    mesaj: mesajGoster,
+  });
   yukle();
 }
 

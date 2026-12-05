@@ -1,0 +1,1699 @@
+// Teslim ve tahsilat, Üreticiler, Cari hesaplar, üretici kartı ve Ayarlar'daki "Kasa ve cari" kartı (T3a).
+// Yalnız yeni görünümde; sayfalar yalnız kasa_acik = 1 iken açılır (panel.js kapları kurar, bu dosya çizer).
+// İsim, köy, not ve bütün tutarlar bu bilgisayarda fabrika anahtarından türetilen veri anahtarıyla şifrelenir ve
+// çözülür (anahtar.js: kayitSifrele / kayitCoz); sunucu okuyamaz. Hesaplar saf cari.js'te; burada DOM, istek ve
+// şifreleme var. Veri ekrana yalnız textContent ile yazılır (CSP: satır içi stil ve HTML yok).
+import { kayitCoz, kayitSifrele } from "./anahtar.js";
+import {
+  FILTRELER, ODEME_SEKILLERI, TENEKE_LT, BIDON_LT, ambalajHesabi, bakiye, bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz,
+  borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku, odemeSekliYazi, tahsilatKaydi,
+  tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra, ureticiKaydi,
+  ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, yagDagitimi, yuvarla2,
+} from "./cari.js";
+import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
+import { islemKimligi } from "./kuyruk.js";
+import { api, asitYazi, dugme, el, kg, randiman, saat, yagMiktar } from "./ortak.js";
+
+/** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR ile aynı). */
+export const KASA_SAYFALARI = ["teslim-et", "ureticiler", "cari", "uretici"];
+const CARI_SAYFA_LIMIT = 500;
+const CARI_EN_COK_SAYFA = 200;
+
+const k = {
+  veri: null,
+  anahtarDurumu: null,
+  yardim: {},
+  ureticiler: [],
+  hareketler: [],
+  yuklendi: false,
+  yukleniyor: null,
+  yukHatasi: null,
+  onbellek: new Map(),
+  sonAnahtar: null,
+  kaplar: new Map(),
+  ayarKap: null,
+  ayarOnay: false,
+  sayfa: null,
+  kimlik: null,
+  t: null,
+  kart: null,
+  liste: { ara: "", yeniAcik: false, bekleyen: {} },
+};
+
+// ---------------------------------------------------------------- ortak yardımcılar
+
+function ayar() {
+  return (k.veri && k.veri.ayar) || {};
+}
+
+function kisaAd() {
+  return k.veri ? k.veri.yaghane.kisa_ad : "";
+}
+
+function veriAnahtari() {
+  const a = k.yardim.anahtarlar ? k.yardim.anahtarlar() : null;
+  return a && a.veri ? a.veri : null;
+}
+
+/** Kasa sayfaları çalışabilir mi: kasa açık, bu bilgisayarda fabrika anahtarı var. */
+function kasaHazir() {
+  return Boolean(ayar().kasa_acik) && k.anahtarDurumu === "tamam" && Boolean(veriAnahtari());
+}
+
+function mesaj(metin, tur) {
+  if (k.yardim.mesaj) {
+    k.yardim.mesaj(metin, tur);
+  }
+}
+
+/** Panel başlığı ve üst satır (ekmek kırıntısı). ust: düğüm ya da metin dizisi. */
+function baslik(ad, ust) {
+  if (k.yardim.baslik) {
+    k.yardim.baslik(ad, ust || null);
+  }
+}
+
+function baglanti(href, metin, sinif) {
+  const a = el("a", sinif || null, metin);
+  a.href = href;
+  return a;
+}
+
+function etiketliGiris(etiketMetni, id, deger, ek) {
+  const kutu = el("div", "panel-kasa-alan");
+  const l = el("label", null, etiketMetni);
+  l.htmlFor = id;
+  const g = el("input");
+  g.id = id;
+  g.autocomplete = "off";
+  g.value = deger === undefined || deger === null ? "" : String(deger);
+  if (ek && ek.mod) {
+    g.inputMode = ek.mod;
+  }
+  if (ek && ek.yer) {
+    g.placeholder = ek.yer;
+  }
+  if (ek && ek.uzunluk) {
+    g.maxLength = ek.uzunluk;
+  }
+  kutu.append(l, g);
+  return { kutu, giris: g };
+}
+
+function kartBolum(baslikMetni, sinif) {
+  const s = el("section", "kart panel-kasa-kart" + (sinif ? " " + sinif : ""));
+  const h = el("h3", "panel-kasa-baslik", baslikMetni);
+  s.append(h);
+  return s;
+}
+
+function litreYaz(n) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " lt";
+}
+
+function sayiOku(metin) {
+  const n = Number(String(metin === undefined || metin === null ? "" : metin).replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** TL kutusuna yazılacak metin: 300000 → "3.000", 0 → "0". */
+function tlKutusu(kurus) {
+  return tutarYaz(kurus).replace("−", "-");
+}
+
+function borcluSinifi(kurus) {
+  if (kurus > 0) {
+    return "panel-kasa-b";
+  }
+  return kurus < 0 ? "panel-kasa-a" : "";
+}
+
+// ---------------------------------------------------------------- veri: yükle ve çöz
+
+async function coz(tablo, r) {
+  const iz = tablo + "|" + r.op_id + "|" + r.veri_sifreli;
+  if (k.onbellek.has(iz)) {
+    return k.onbellek.get(iz);
+  }
+  const nesne = await kayitCoz(veriAnahtari(), kisaAd(), tablo, r.op_id, r.veri_sifreli);
+  k.onbellek.set(iz, nesne);
+  return nesne;
+}
+
+async function ureticiCoz(r) {
+  const n = await coz("uretici", r);
+  const temel = { id: r.id, op_id: r.op_id, olusturma: r.olusturma };
+  if (!n) {
+    return { ...temel, ad: "(okunamadı)", koy: "", not: "", cozulemedi: true };
+  }
+  return { ...temel, ad: String(n.ad || ""), koy: String(n.koy || ""), not: String(n.not || "") };
+}
+
+async function hareketCoz(r) {
+  const n = await coz("cari_hareket", r);
+  const meta = {
+    id: r.id,
+    uretici_id: r.uretici_id,
+    sira_id: r.sira_id,
+    zaman: r.zaman,
+    ters_id: r.ters_id,
+    silindi: r.silindi,
+    op_id: r.op_id,
+    kullanici_adi: r.kullanici_adi,
+  };
+  return n ? { ...n, ...meta } : { ...meta, cozulemedi: true };
+}
+
+async function cariCek() {
+  const u = await api("/api/yaghane/uretici").catch(() => null);
+  if (!u || u.status !== 200) {
+    k.yukHatasi = (u && u.body && u.body.mesaj) || "Cari kayıtları yüklenemedi; internet bağlantısını denetle.";
+    return false;
+  }
+  const satirlar = [];
+  let sonra = 0;
+  for (let i = 0; i < CARI_EN_COK_SAYFA; i++) {
+    const r = await api("/api/yaghane/cari?sonra=" + sonra + "&limit=" + CARI_SAYFA_LIMIT).catch(() => null);
+    if (!r || r.status !== 200) {
+      k.yukHatasi = (r && r.body && r.body.mesaj) || "Cari kayıtları yüklenemedi; internet bağlantısını denetle.";
+      return false;
+    }
+    satirlar.push(...r.body.hareketler);
+    if (!r.body.devam || r.body.hareketler.length === 0) {
+      break;
+    }
+    sonra = r.body.hareketler[r.body.hareketler.length - 1].id;
+  }
+  k.ureticiler = await Promise.all(u.body.ureticiler.map(ureticiCoz));
+  k.hareketler = await Promise.all(satirlar.map(hareketCoz));
+  k.yuklendi = true;
+  k.yukHatasi = null;
+  if (k.yardim.rozet) {
+    k.yardim.rozet();
+  }
+  return true;
+}
+
+/** Üreticileri ve bütün cari hareketleri çeker ve bu bilgisayarda çözer (aynı anda tek istek dizisi). */
+export function cariYukle() {
+  if (!kasaHazir()) {
+    return Promise.resolve(false);
+  }
+  if (!k.yukleniyor) {
+    k.yukleniyor = cariCek().finally(() => {
+      k.yukleniyor = null;
+    });
+  }
+  return k.yukleniyor;
+}
+
+/** Cari hesaplar rozeti: bakiyesi borçlu üretici sayısı (yüklenmediyse 0). */
+export function kasaBorcluSayisi() {
+  if (!k.yuklendi) {
+    return 0;
+  }
+  return borclular(k.ureticiler, k.hareketler).liste.length;
+}
+
+function ureticiBul(id) {
+  return k.ureticiler.find((u) => Number(u.id) === Number(id)) || null;
+}
+
+function ureticiBakiyesi(id) {
+  return bakiye(ureticininHareketleri(k.hareketler, id)).kurus;
+}
+
+/** Yeni üretici: şifreli kayıt, op_id tekrarında aynı satır (bekleyenOp yeniden denemede aynı kalır). */
+async function ureticiEkle(ad, koy, bekleyen) {
+  const kayit = ureticiKaydi(ad, koy, "");
+  if (kayit.hata) {
+    return { hata: kayit.hata };
+  }
+  const op = bekleyen.op || islemKimligi();
+  bekleyen.op = op;
+  const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "uretici", op, kayit.nesne);
+  const r = await api("/api/yaghane/uretici", "POST", { op_id: op, veri_sifreli: veriSifreli }).catch(() => null);
+  if (!r || (r.status !== 201 && r.status !== 200)) {
+    return { hata: (r && r.body && r.body.mesaj) || "İnternet yok; üretici eklenmedi. Yeniden dene." };
+  }
+  bekleyen.op = null;
+  await cariYukle();
+  return { id: r.body.uretici.id };
+}
+
+/** Bir cari satırı yaz (tahsilat, yalnız kaydet, düzeltme). ek: { sira_id, ters_id, uygulanan_kg_ucret }. */
+async function cariYaz(ureticiId, op, nesne, ek) {
+  const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "cari_hareket", op, nesne);
+  const govde = { op_id: op, uretici_id: ureticiId, veri_sifreli: veriSifreli, ...(ek || {}) };
+  const r = await api("/api/yaghane/cari", "POST", govde).catch(() => null);
+  if (!r || (r.status !== 201 && r.status !== 200)) {
+    return { hata: (r && r.body && r.body.mesaj) || "İnternet yok; kayıt yazılmadı. Yeniden dene (aynı kayıt iki kez yazılmaz)." };
+  }
+  return { hareket: r.body.hareket };
+}
+
+// ---------------------------------------------------------------- panel bağlantısı
+
+/** panel.js'in kurduğu sayfa kabı (bir kez). */
+export function kasaKabi(sayfa) {
+  const kap = el("div", "panel-kasa");
+  kap.dataset.kasa = sayfa;
+  k.kaplar.set(sayfa, kap);
+  return kap;
+}
+
+/** Ayarlar sayfasına eklenen "Kasa ve cari (deneme)" kartı (bir kez). */
+export function kasaAyarKabi() {
+  const kap = el("section", "kart panel-kasa-ayar");
+  kap.id = "kasa-ayar-kart";
+  kap.setAttribute("aria-labelledby", "kasa-ayar-baslik");
+  k.ayarKap = kap;
+  ayarKartiCiz();
+  return kap;
+}
+
+/** ofis.js'teki mevcut işlemler (panel.js aracılığıyla) ve panelin başlık / rozet / mesaj yardımcıları. */
+export function kasaYardimi(yardim) {
+  k.yardim = yardim || {};
+}
+
+/** Her /gun yüklemesinden sonra (ek istek yok; cari yalnız ilk kez ya da anahtar değişince çekilir). */
+export function kasaVerisi(veri, anahtarDurumu) {
+  const onceHazir = kasaHazir();
+  k.veri = veri || null;
+  k.anahtarDurumu = anahtarDurumu || null;
+  const anahtar = veriAnahtari();
+  if (anahtar !== k.sonAnahtar) {
+    k.sonAnahtar = anahtar;
+    k.onbellek.clear();
+    k.yuklendi = false;
+  }
+  ayarKartiCiz();
+  if (!kasaHazir()) {
+    k.yuklendi = false;
+    k.ureticiler = [];
+    k.hareketler = [];
+  }
+  const hazir = kasaHazir();
+  if (hazir && !k.yuklendi && !k.yukleniyor) {
+    cariYukle().then(() => {
+      if (k.sayfa && KASA_SAYFALARI.includes(k.sayfa) && k.sayfa !== "teslim-et") {
+        sayfaCiz(k.sayfa, k.kimlik);
+      }
+    });
+  }
+  if (onceHazir !== hazir && k.sayfa && KASA_SAYFALARI.includes(k.sayfa)) {
+    kasaSayfa(k.sayfa, k.kimlik);
+  }
+}
+
+/** panel.js her sayfa değişiminde çağırır. Kasa sayfası değilse yalnız hatırlar. */
+export async function kasaSayfa(sayfa, kimlik) {
+  const onceki = k.sayfa + "|" + k.kimlik;
+  k.sayfa = sayfa;
+  k.kimlik = kimlik === undefined ? null : kimlik;
+  if (onceki !== sayfa + "|" + k.kimlik) {
+    k.kart = null;
+    if (!(sayfa === "teslim-et" && k.t && k.t.siraId === k.kimlik)) {
+      k.t = null;
+    }
+  }
+  const kap = k.kaplar.get(sayfa);
+  if (!kap) {
+    return;
+  }
+  if (!kasaHazir()) {
+    kilitCiz(kap);
+    return;
+  }
+  if (!k.yuklendi || sayfa !== "teslim-et") {
+    if (!k.yuklendi) {
+      bekleCiz(kap, "Cari kayıtları bu bilgisayarda çözülüyor…");
+    }
+    await cariYukle();
+    if (k.sayfa !== sayfa) {
+      return;
+    }
+  }
+  if (!k.yuklendi) {
+    hataCiz(kap, k.yukHatasi || "Cari kayıtları yüklenemedi.", () => kasaSayfa(sayfa, kimlik));
+    return;
+  }
+  sayfaCiz(sayfa, k.kimlik);
+}
+
+function sayfaCiz(sayfa, kimlik) {
+  const kap = k.kaplar.get(sayfa);
+  if (!kap || !kasaHazir()) {
+    return;
+  }
+  if (sayfa === "teslim-et") {
+    teslimCiz(kap, kimlik);
+    return;
+  }
+  if (sayfa === "ureticiler") {
+    ureticilerCiz(kap);
+    return;
+  }
+  if (sayfa === "cari") {
+    cariCiz(kap);
+    return;
+  }
+  ureticiKartCiz(kap, kimlik);
+}
+
+function kilitCiz(kap) {
+  kap.textContent = "";
+  const kart = el("section", "kart panel-kasa-kilit");
+  kart.setAttribute("role", "status");
+  if (!ayar().kasa_acik) {
+    kart.append(el("h3", "panel-kasa-baslik", "Kasa ve cari kapalı"));
+    kart.append(el("p", "not", "Ayarlar ve tarife → Kasa ve cari (deneme) ile açılır. Kapalıyken teslim bugünkü gibidir."));
+    kart.append(baglanti("#ayarlar", "Ayarlar ve tarife →", "panel-ozet-git"));
+  } else {
+    kart.append(el("h3", "panel-kasa-baslik", "Kasa ve cari için fabrika parolası gerekli"));
+    kart.append(el("p", "not", "İsimler, tutarlar ve notlar fabrika anahtarıyla şifrelidir. Bu bilgisayara fabrika parolasını yazınca kayıtlar burada açılır."));
+    kart.append(baglanti("#anahtar", "Fabrika anahtarı →", "panel-ozet-git"));
+  }
+  kap.append(kart);
+}
+
+function bekleCiz(kap, metin) {
+  kap.textContent = "";
+  const p = el("p", "panel-bos", metin);
+  p.setAttribute("role", "status");
+  kap.append(p);
+}
+
+function hataCiz(kap, metin, yeniden) {
+  kap.textContent = "";
+  const kart = el("section", "kart panel-kasa-kilit");
+  kart.append(el("p", "hata", metin), dugme("Yeniden dene", "ana", yeniden));
+  kap.append(kart);
+}
+
+function bilgiCiz(kap, metin, href, git) {
+  kap.textContent = "";
+  const kart = el("section", "kart panel-kasa-kilit");
+  kart.append(el("p", null, metin));
+  if (href) {
+    kart.append(baglanti(href, git, "panel-ozet-git"));
+  }
+  kap.append(kart);
+}
+
+// ---------------------------------------------------------------- Ayarlar: Kasa ve cari (deneme)
+
+function ayarKartiCiz() {
+  const kap = k.ayarKap;
+  if (!kap) {
+    return;
+  }
+  const odak = document.activeElement;
+  if (odak && kap.contains(odak) && odak.tagName === "INPUT") {
+    return;
+  }
+  const a = ayar();
+  const acik = Boolean(a.kasa_acik);
+  kap.textContent = "";
+  const h = el("h2", null, "Kasa ve cari (deneme)");
+  h.id = "kasa-ayar-baslik";
+  kap.append(h);
+  kap.append(el("p", "not", "Açınca teslimde sıkım ücreti, kap ve ödeme sorulur; ödenmeyen kısım üreticinin carisine yazılır. İsimler, tutarlar ve notlar bu bilgisayarda fabrika anahtarıyla şifrelenir, sunucu okuyamaz. Kapalıyken teslim bugünkü gibidir."));
+  const anahtar = dugme(acik ? "Kasa ve cari: açık (kapat)" : "Kasa ve cari: kapalı (aç)", acik ? "" : "ana", () => {
+    if (acik) {
+      kasaAyarYaz({ kasa_acik: 0 }, "Kasa ve cari kapatıldı; teslim bugünkü gibi.");
+      return;
+    }
+    k.ayarOnay = true;
+    ayarKartiCiz();
+    const evet = document.getElementById("kasa-onay-evet");
+    if (evet) {
+      evet.focus();
+    }
+  });
+  anahtar.id = "kasa-anahtar";
+  anahtar.setAttribute("aria-pressed", acik ? "true" : "false");
+  const satir = el("div", "dugmeler");
+  satir.append(anahtar);
+  kap.append(satir);
+  if (k.ayarOnay && !acik) {
+    kap.append(onayKutusu());
+  }
+  kap.append(fiyatFormu(a));
+}
+
+function onayKutusu() {
+  const kutu = el("div", "panel-kasa-onay");
+  kutu.setAttribute("role", "alertdialog");
+  kutu.setAttribute("aria-labelledby", "kasa-onay-metin");
+  const p = el("p", null, "Açınca teslimde ücret ve ödeme sorulur; fabrika parolası bu kayıtları da açar. Basılı yedeğiniz var mı?");
+  p.id = "kasa-onay-metin";
+  const evet = dugme("Evet, basılı yedeğim var — aç", "ana", () => {
+    k.ayarOnay = false;
+    kasaAyarYaz({ kasa_acik: 1 }, "Kasa ve cari açıldı. Menüde Üreticiler ve Cari hesaplar göründü.");
+  });
+  evet.id = "kasa-onay-evet";
+  const hayir = dugme("Vazgeç", "", () => {
+    k.ayarOnay = false;
+    ayarKartiCiz();
+  });
+  const d = el("div", "dugmeler");
+  d.append(evet, hayir);
+  kutu.append(p, el("p", "not", "Parola kaybolursa isimler ve tutarlar okunamaz; sunucu bunları açamaz. Basılı yedek yoksa önce Fabrika anahtarı sayfasından parolayı yazıp sakla."), d);
+  return kutu;
+}
+
+function fiyatFormu(a) {
+  const form = el("form", "panel-kasa-fiyat");
+  form.noValidate = true;
+  const teneke = etiketliGiris("16 lt teneke fiyatı (TL; boş = verilmiyor)", "kasa-teneke", a.teneke16_kurus === null || a.teneke16_kurus === undefined ? "" : tlKutusu(a.teneke16_kurus), { mod: "decimal", yer: "örn. 100" });
+  const bidon = etiketliGiris("5 lt bidon fiyatı (TL; boş = verilmiyor)", "kasa-bidon", a.bidon5_kurus === null || a.bidon5_kurus === undefined ? "" : tlKutusu(a.bidon5_kurus), { mod: "decimal", yer: "örn. 40" });
+  const kaydet = el("button", "", "Fiyatları kaydet");
+  kaydet.type = "submit";
+  const d = el("div", "dugmeler");
+  d.append(kaydet);
+  form.append(teneke.kutu, bidon.kutu, d);
+  form.addEventListener("submit", (olay) => {
+    olay.preventDefault();
+    const oku = (g) => (g.value.trim() === "" ? null : kurusOku(g.value));
+    const t = oku(teneke.giris);
+    const b = oku(bidon.giris);
+    if ((teneke.giris.value.trim() !== "" && t === null) || (bidon.giris.value.trim() !== "" && b === null)) {
+      mesaj("Fiyatı TL olarak yaz (örn. 100 ya da 37,50).", "hata");
+      return;
+    }
+    document.activeElement.blur();
+    kasaAyarYaz({ teneke16_kurus: t, bidon5_kurus: b }, "Teneke ve bidon fiyatları kaydedildi.");
+  });
+  return form;
+}
+
+async function kasaAyarYaz(govde, basari) {
+  const r = await api("/api/yaghane/ayar", "PUT", govde).catch(() => null);
+  if (!r || r.status !== 200) {
+    mesaj((r && r.body && r.body.mesaj) || "İnternet yok; ayar kaydedilmedi.", "hata");
+    ayarKartiCiz();
+    return;
+  }
+  mesaj(basari);
+  if (k.yardim.yenile) {
+    await k.yardim.yenile();
+  }
+}
+
+// ---------------------------------------------------------------- Teslim ve tahsilat (#teslim/:siraId)
+
+function siraSatiri(id) {
+  return k.veri ? k.veri.sira.find((s) => Number(s.id) === Number(id)) || null : null;
+}
+
+/** Bu sıra için daha önce "Yalnız kaydet" ile yazılmış (geri alınmamış) cari satırları. */
+function siraHareketleri(siraId) {
+  return k.hareketler.filter((h) => Number(h.sira_id) === Number(siraId) && !h.silindi);
+}
+
+function teslimBekleyenSayisi() {
+  return k.veri ? k.veri.sira.filter((s) => s.durum === "bitti" && !s.teslim).length : 0;
+}
+
+function teslimDurumu(s, ad) {
+  const kayitli = siraHareketleri(s.id);
+  const oneri = ureticiOner(k.ureticiler, ad, s.uretici_id || (kayitli[0] ? kayitli[0].uretici_id : null));
+  return {
+    siraId: s.id,
+    ad,
+    ureticiId: oneri ? oneri.id : null,
+    oneri: Boolean(oneri),
+    sekil: "para",
+    yagLt: "",
+    indirimAcik: false,
+    indirimTl: "",
+    indirimKurus: 0,
+    indirimSebep: "",
+    dagitim: { teneke: "", bidon: "", kendi: "", emanet: "" },
+    dagitimDokunuldu: false,
+    odeme: { nakit: "", kart: "", havale: "", veresiye: "" },
+    secimAcik: false,
+    ara: "",
+    yeniAcik: false,
+    yeniOp: {},
+    oplar: null,
+    oplarIzi: "",
+    teslimOp: null,
+    gonderiliyor: false,
+    el: {},
+  };
+}
+
+/** Teslim ekranının bütün hesabı (cari.js). Engeller boşsa "Teslim et", kayıt engelleri boşsa "Yalnız kaydet" açılır. */
+function teslimHesabi(s) {
+  const t = k.t;
+  const a = ayar();
+  const ucretKg = s.ucret_kg === null || s.ucret_kg === undefined ? a.ucret_kg : s.ucret_kg;
+  const ucret = ucretHesabi({
+    kg: s.kg,
+    ucretKg,
+    yag: s.yag_kg,
+    hakYag: s.hak_yag,
+    hakOrani: a.hak_orani,
+    sekil: t.sekil,
+    yagLt: sayiOku(t.yagLt),
+    indirimKurus: t.indirimKurus,
+  });
+  const dag = t.dagitimDokunuldu ? t.dagitim : { teneke: 0, bidon: 0, kendi: ucret.teslimYag, emanet: 0 };
+  const ambalaj = ambalajHesabi(dag.teneke, dag.bidon, a.teneke16_kurus, a.bidon5_kurus);
+  const dagitim = yagDagitimi(dag, ucret.teslimYag);
+  const once = t.ureticiId ? ureticiBakiyesi(t.ureticiId) : 0;
+  const odeme = {};
+  let odemeHatasi = false;
+  for (const ad of ["nakit", "kart", "havale", "veresiye"]) {
+    const v = kurusOku(t.odeme[ad]);
+    if (v === null) {
+      odemeHatasi = true;
+    }
+    odeme[ad] = v || 0;
+  }
+  const para = ucret.sekil === "yag" ? 0 : ucret.paraKurus;
+  const ozet = hesapOzeti(para, ambalaj.toplamKurus, once, odeme);
+  const engel = [];
+  if (!t.ureticiId) {
+    engel.push("Üreticiyi seç ya da yeni üretici ekle.");
+  }
+  engel.push(...ucret.hatalar);
+  if (ambalaj.fiyatYok) {
+    engel.push("Teneke / bidon fiyatı Ayarlar'da girilmemiş.");
+  }
+  if (odemeHatasi) {
+    engel.push("Tutarları TL olarak yaz (örn. 3.000 ya da 3.000,50).");
+  } else if (!ozet.tamam) {
+    engel.push("Ödenenler + veresiye toplamı (" + tlYaz(ozet.alinan + Math.max(0, ozet.veresiye)) + ") hesaba (" + tlYaz(ozet.toplam) + ") eşit değil.");
+  }
+  if (t.indirimKurus > 0 && t.indirimSebep.trim().length < 3) {
+    engel.push("İndirim sebebi zorunlu.");
+  }
+  const teslimEngel = [...engel];
+  if (!dagitim.tamam) {
+    teslimEngel.push("Yağ dağıtımı çıkan yağı tutmuyor (fark " + litreYaz(dagitim.fark) + ").");
+  }
+  return { ucretKg, ucret, dag, ambalaj, dagitim, once, odeme, ozet, engel, teslimEngel };
+}
+
+async function teslimCiz(kap, siraId) {
+  const s = siraSatiri(siraId);
+  baslik("Teslim ve tahsilat", null);
+  if (!s) {
+    bilgiCiz(kap, "Bu sıra bugünkü listede yok.", "#teslim", "← Teslim ve tahsilat");
+    return;
+  }
+  if (s.durum !== "bitti") {
+    bilgiCiz(kap, "Bu müşterinin sıkımı bitmedi.", "#sira", "← Canlı sıra");
+    return;
+  }
+  if (s.teslim) {
+    bilgiCiz(kap, "Sıra " + s.sira_no + " · yağ " + saat(s.teslim) + "'te teslim edildi.", "#teslim", "← Teslim ve tahsilat");
+    return;
+  }
+  if (s.yag_kg === null || s.yag_kg === undefined) {
+    bilgiCiz(kap, "Önce çıkan yağı yaz, sonra teslim et.", "#bitenler", "← Bitenler");
+    return;
+  }
+  const ad = k.yardim.adOf ? await k.yardim.adOf(s) : "";
+  if (!k.t || k.t.siraId !== s.id) {
+    k.t = teslimDurumu(s, ad);
+  }
+  const ust = el("span");
+  ust.append(baglanti("#teslim", "‹ Teslim ve tahsilat (" + teslimBekleyenSayisi() + " bekleyen)"), " · kod " + s.kod + " · sıkım bitti " + saat(s.bitis));
+  baslik("Sıra " + s.sira_no + (ad ? " · " + ad : ""), ust);
+  kap.textContent = "";
+  const izgara = el("div", "panel-teslim");
+  const sol = el("div", "panel-teslim-sol");
+  const sag = el("aside", "panel-teslim-sag");
+  sag.setAttribute("aria-label", "Hesap özeti");
+  const kayitli = siraHareketleri(s.id);
+  if (kayitli.length) {
+    sol.append(sonucKarti(s), kayitliKarti(s, kayitli), dagitimKarti(s));
+  } else {
+    sol.append(sonucKarti(s), ureticiKarti(s), ucretKarti(s), dagitimKarti(s), odemeKarti(s));
+  }
+  const hesap = el("section", "panel-hesap");
+  hesap.setAttribute("aria-live", "polite");
+  k.t.el.hesap = hesap;
+  sag.append(hesap, el("p", "not", "Teslim, cari kayıtları ve fiş tek işlemde yazılır. Tutarlar ve isim fabrika anahtarıyla şifrelenir; sunucu okuyamaz."));
+  izgara.append(sol, sag);
+  kap.append(izgara);
+  teslimGuncelle();
+}
+
+function sonucKarti(s) {
+  const kart = kartBolum("Sıkım sonucu");
+  const birim = ayar().yag_birimi;
+  const izgara = el("div", "panel-kasa-sayilar");
+  const sayiKutusu = (etiket, deger, alt) => {
+    const d = el("div", "panel-kasa-sayi");
+    d.append(el("span", "panel-kasa-sayi-ad", etiket), el("strong", null, deger));
+    if (alt) {
+      d.append(el("span", "panel-kasa-sayi-alt", alt));
+    }
+    return d;
+  };
+  const kap = s.kap === "dokme" ? "dökme" : s.kasa + (s.kap === "cuval" ? " çuval" : " kasa");
+  const ort = gununRandimani();
+  izgara.append(
+    sayiKutusu("Zeytin", kg(s.kg), kap),
+    sayiKutusu("Çıkan yağ", yagMiktar(s.yag_kg, birim), s.hak_yag ? "hak yağı " + litreYaz(s.hak_yag) : null),
+    sayiKutusu("Randıman", randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt"), ort ? "bugün ort. " + ort : null),
+    sayiKutusu("Asit", s.asit === null || s.asit === undefined ? "–" : asitYazi(s.asit), null)
+  );
+  kart.append(izgara);
+  return kart;
+}
+
+function gununRandimani() {
+  const v = k.veri;
+  if (!v) {
+    return "";
+  }
+  let zeytin = 0;
+  let yag = 0;
+  for (const s of v.sira) {
+    if (s.durum === "bitti" && s.gun === v.gun && s.yag_kg) {
+      zeytin += Number(s.kg);
+      yag += Number(s.yag_kg);
+    }
+  }
+  return yag > 0 ? randiman(zeytin, yag) : "";
+}
+
+function ureticiKarti(s) {
+  const kart = kartBolum("Üretici");
+  const ic = el("div");
+  k.t.el.uretici = ic;
+  kart.append(ic);
+  ureticiSecimiCiz(s);
+  return kart;
+}
+
+function ureticiSecimiCiz(s) {
+  const t = k.t;
+  const ic = t.el.uretici;
+  ic.textContent = "";
+  const u = ureticiBul(t.ureticiId);
+  const satir = el("div", "panel-uretici-secim");
+  const kutu = el("div", "panel-uretici-secili" + (u ? "" : " bos"));
+  kutu.id = "teslim-uretici";
+  if (u) {
+    const sezon = ureticiOzeti(ureticininHareketleri(k.hareketler, u.id), Date.now());
+    kutu.append(el("strong", null, u.ad));
+    kutu.append(el("span", null, [u.koy, "bakiye " + bakiyeCumlesi(ureticiBakiyesi(u.id)).replace("Borcu yok", "0 TL"), "bu sezon " + (sezon.sikim + 1) + ". sıkım"].filter(Boolean).join(" · ")));
+  } else {
+    kutu.append(el("strong", null, "Üretici seçilmedi"));
+  }
+  const degistir = dugme(u ? "Değiştir" : "Üretici seç", "", () => {
+    t.secimAcik = !t.secimAcik;
+    ureticiSecimiCiz(s);
+    const ara = document.getElementById("teslim-uretici-ara");
+    if (ara) {
+      ara.focus();
+    }
+  });
+  degistir.id = "teslim-uretici-degistir";
+  degistir.setAttribute("aria-expanded", t.secimAcik ? "true" : "false");
+  satir.append(kutu, degistir);
+  ic.append(satir);
+  let not = "Liste bu bilgisayarda çözülerek aranır; yoksa \"Yeni üretici\".";
+  if (u && t.oneri && Number(u.id) === Number(t.ureticiId)) {
+    not = "Sıradaki addan önerildi. " + not;
+  }
+  ic.append(el("p", "not", not));
+  if (t.secimAcik) {
+    ic.append(ureticiSecici(s));
+  }
+}
+
+function ureticiSecici(s) {
+  const t = k.t;
+  const kutu = el("div", "panel-uretici-secici");
+  const ara = etiketliGiris("Üretici ara (ad ya da köy)", "teslim-uretici-ara", t.ara, { yer: "örn. Hasan" });
+  const liste = el("ul", "panel-uretici-liste");
+  const listeCiz = () => {
+    liste.textContent = "";
+    const bulunan = ureticiAra(k.ureticiler, t.ara).slice(0, 8);
+    for (const u of bulunan) {
+      const li = el("li");
+      const b = dugme(u.ad + (u.koy ? " · " + u.koy : "") + " · " + bakiyeYaz(ureticiBakiyesi(u.id)), "panel-uretici-sec", () => {
+        t.ureticiId = u.id;
+        t.oneri = false;
+        t.secimAcik = false;
+        ureticiSecimiCiz(s);
+        teslimGuncelle();
+      });
+      li.append(b);
+      liste.append(li);
+    }
+    if (!bulunan.length) {
+      liste.append(el("li", "not", "Eşleşen üretici yok."));
+    }
+  };
+  ara.giris.addEventListener("input", () => {
+    t.ara = ara.giris.value;
+    listeCiz();
+  });
+  listeCiz();
+  kutu.append(ara.kutu, liste);
+  if (!t.yeniAcik) {
+    const yeni = dugme("+ Yeni üretici", "", () => {
+      t.yeniAcik = true;
+      ureticiSecimiCiz(s);
+      document.getElementById("teslim-yeni-ad").focus();
+    });
+    yeni.id = "teslim-yeni-uretici";
+    kutu.append(yeni);
+    return kutu;
+  }
+  const form = el("form", "panel-kasa-satir-form");
+  form.noValidate = true;
+  const adG = etiketliGiris("Ad soyad", "teslim-yeni-ad", t.ad || "", { uzunluk: 60 });
+  const koyG = etiketliGiris("Köy (isteğe bağlı)", "teslim-yeni-koy", "", { uzunluk: 40 });
+  const kaydet = el("button", "ana", "Üreticiyi ekle");
+  kaydet.type = "submit";
+  form.append(adG.kutu, koyG.kutu, kaydet, dugme("Vazgeç", "", () => {
+    t.yeniAcik = false;
+    ureticiSecimiCiz(s);
+  }));
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    kaydet.disabled = true;
+    const r = await ureticiEkle(adG.giris.value, koyG.giris.value, t.yeniOp);
+    kaydet.disabled = false;
+    if (r.hata) {
+      mesaj(r.hata, "hata");
+      return;
+    }
+    t.ureticiId = r.id;
+    t.oneri = false;
+    t.yeniAcik = false;
+    t.secimAcik = false;
+    ureticiSecimiCiz(s);
+    teslimGuncelle();
+    mesaj("Üretici eklendi.");
+  });
+  kutu.append(form);
+  return kutu;
+}
+
+function ucretKarti(s) {
+  const t = k.t;
+  const kart = kartBolum("1 · Sıkım ücreti nasıl ödenecek?");
+  const secenekler = el("div", "panel-ucret-secenek");
+  secenekler.setAttribute("role", "radiogroup");
+  secenekler.setAttribute("aria-label", "Sıkım ücreti ödeme şekli");
+  const altlar = {};
+  for (const [deger, ad] of [["para", "Para ile"], ["yag", "Yağ ile"], ["karisik", "Karışık"]]) {
+    const l = el("label", "panel-ucret-kart");
+    const r = el("input");
+    r.type = "radio";
+    r.name = "teslim-ucret-sekli";
+    r.value = deger;
+    r.checked = t.sekil === deger;
+    r.addEventListener("change", () => {
+      t.sekil = deger;
+      karisikGoster();
+      teslimGuncelle();
+    });
+    const alt = el("span", "panel-ucret-alt", "");
+    altlar[deger] = alt;
+    l.append(r, el("strong", null, ad), alt);
+    secenekler.append(l);
+  }
+  t.el.ucretAlt = altlar;
+  const karisik = etiketliGiris("Yağ ile ödenen (lt)", "teslim-karisik-lt", t.yagLt, { mod: "decimal", yer: "örn. 7,2" });
+  karisik.giris.addEventListener("input", () => {
+    t.yagLt = karisik.giris.value;
+    teslimGuncelle();
+  });
+  const karisikGoster = () => {
+    karisik.kutu.classList.toggle("gizli", t.sekil !== "karisik");
+  };
+  karisikGoster();
+  const uyari = el("p", "panel-kasa-tarife");
+  uyari.setAttribute("aria-live", "polite");
+  t.el.tarife = uyari;
+  kart.append(secenekler, karisik.kutu, uyari);
+  return kart;
+}
+
+function dagitimKarti(s) {
+  const t = k.t;
+  const kart = kartBolum("2 · Yağ nasıl teslim edilecek?");
+  const satir = el("div", "panel-kasa-dortlu");
+  const girisler = {};
+  for (const [ad, etiket] of [["teneke", "16 lt teneke (fabrikadan)"], ["bidon", "5 lt bidon (fabrikadan)"], ["kendi", "Kendi kabına (lt)"], ["emanet", "Depoda emanet (lt)"]]) {
+    const g = etiketliGiris(etiket, "teslim-" + ad, t.dagitim[ad], { mod: "decimal", yer: "0" });
+    g.giris.addEventListener("input", () => {
+      if (!t.dagitimDokunuldu) {
+        // İlk dokunuşta öteki kutular görünen değerleriyle sabitlenir.
+        for (const [a2, g2] of Object.entries(girisler)) {
+          t.dagitim[a2] = g2.value;
+        }
+        t.dagitimDokunuldu = true;
+      }
+      t.dagitim[ad] = g.giris.value;
+      teslimGuncelle();
+    });
+    girisler[ad] = g.giris;
+    satir.append(g.kutu);
+  }
+  t.el.dagitimGiris = girisler;
+  const ozet = el("p", "panel-kasa-dagitim");
+  ozet.setAttribute("aria-live", "polite");
+  t.el.dagitim = ozet;
+  kart.append(satir, ozet, el("p", "not", "Depoda emanet şimdilik yalnız kayıt notudur (stok T5'te)."));
+  return kart;
+}
+
+function odemeKarti(s) {
+  const t = k.t;
+  const kart = kartBolum("3 · Ödeme");
+  const satir = el("div", "panel-kasa-dortlu");
+  const girisler = {};
+  for (const [ad, etiket] of [["nakit", "Nakit"], ["kart", "Kart (POS)"], ["havale", "Havale / EFT"], ["veresiye", "Veresiye (cariye)"]]) {
+    const g = etiketliGiris(etiket, "teslim-" + ad, t.odeme[ad], { mod: "decimal", yer: "0" });
+    if (ad === "veresiye") {
+      g.kutu.classList.add("panel-kasa-veresiye");
+    }
+    g.giris.addEventListener("input", () => {
+      t.odeme[ad] = g.giris.value;
+      teslimGuncelle();
+    });
+    girisler[ad] = g.giris;
+    satir.append(g.kutu);
+  }
+  t.el.odemeGiris = girisler;
+  const doldur = (sekil) => {
+    const h = teslimHesabi(siraSatiri(t.siraId));
+    const yeni = tamamiOdeme(h.ozet.toplam, sekil);
+    for (const [ad, kurus] of Object.entries(yeni)) {
+      t.odeme[ad] = kurus ? tlKutusu(kurus) : "0";
+      girisler[ad].value = t.odeme[ad];
+    }
+    teslimGuncelle();
+  };
+  const dugmeler = el("div", "dugmeler");
+  const nakit = dugme("Tamamı nakit", "", () => doldur("nakit"));
+  nakit.id = "teslim-tamami-nakit";
+  const veresiye = dugme("Tamamı veresiye", "", () => doldur("veresiye"));
+  veresiye.id = "teslim-tamami-veresiye";
+  const indirim = dugme(t.indirimAcik ? "İndirimi kapat" : "İndirim (sebep zorunlu)", "", () => {
+    t.indirimAcik = !t.indirimAcik;
+    if (!t.indirimAcik) {
+      t.indirimKurus = 0;
+      t.indirimTl = "";
+      t.indirimSebep = "";
+    }
+    const yeniKart = odemeKarti(s);
+    kart.replaceWith(yeniKart);
+    teslimGuncelle();
+    const ilk = document.getElementById("teslim-indirim-tl");
+    if (ilk) {
+      ilk.focus();
+    }
+  });
+  indirim.id = "teslim-indirim";
+  dugmeler.append(nakit, veresiye, indirim);
+  kart.append(satir, dugmeler);
+  if (t.indirimAcik) {
+    const form = el("div", "panel-kasa-satir-form");
+    const tl = etiketliGiris("İndirim (TL)", "teslim-indirim-tl", t.indirimTl, { mod: "decimal", yer: "örn. 250" });
+    const sebep = etiketliGiris("Sebep (zorunlu)", "teslim-indirim-sebep", t.indirimSebep, { uzunluk: 80, yer: "örn. eski müşteri" });
+    tl.giris.addEventListener("input", () => {
+      t.indirimTl = tl.giris.value;
+      t.indirimKurus = kurusOku(tl.giris.value) || 0;
+      teslimGuncelle();
+    });
+    sebep.giris.addEventListener("input", () => {
+      t.indirimSebep = sebep.giris.value;
+      teslimGuncelle();
+    });
+    form.append(tl.kutu, sebep.kutu);
+    kart.append(form, el("p", "not", "İndirim uygulanan kilo başı ücreti düşürür; tarifenin altına inerse patrona \"tarife altı\" uyarısı gider."));
+  }
+  return kart;
+}
+
+/** "Yalnız kaydet" ile tahsilatı yazılmış sıra: yalnız yağ teslimi kalır. */
+function kayitliKarti(s, kayitli) {
+  const kart = kartBolum("Tahsilat kaydedildi · yağ teslimi bekliyor");
+  const u = ureticiBul(kayitli[0].uretici_id);
+  kart.append(el("p", null, (u ? u.ad : "Üretici") + " · bu sıranın cari kayıtları daha önce yazıldı:"));
+  const liste = el("ul", "panel-kasa-kayitli");
+  for (const h of kayitli) {
+    const tutar = h.cozulemedi ? "" : " · " + (h.yon === "A" ? "alacak " : "borç ") + tlYaz(h.tutar_kurus);
+    liste.append(el("li", null, islemMetni(h) + tutar));
+  }
+  kart.append(liste, el("p", "not", "Şimdi yalnız yağı teslim et. Tutar düzeltmesi üretici kartından ters kayıtla yapılır."));
+  k.t.kayitli = kayitli;
+  k.t.ureticiId = kayitli[0].uretici_id;
+  return kart;
+}
+
+/** Hesap özeti, uyarılar ve düğmeler: her girişte yeniden hesaplanır (giriş kutularına dokunulmaz). */
+function teslimGuncelle() {
+  const t = k.t;
+  const s = t ? siraSatiri(t.siraId) : null;
+  if (!s || !t.el.hesap) {
+    return;
+  }
+  if (t.kayitli) {
+    kayitliHesapCiz(s);
+    return;
+  }
+  const h = teslimHesabi(s);
+  const fiyat = String(yuvarla2(h.ucretKg || 0)).replace(".", ",");
+  if (t.el.ucretAlt) {
+    t.el.ucretAlt.para.textContent = h.ucretKg === null || h.ucretKg === undefined ? "sıkım ücreti tanımlı değil" : kg(s.kg) + " × " + fiyat + " TL = " + tlYaz(h.ucret.tarifeKurus);
+    t.el.ucretAlt.yag.textContent = h.ucret.hakYag > 0 ? "%" + String(ayar().hak_orani || "").replace(".", ",") + " hak yağı = " + litreYaz(h.ucret.hakYag) : "hak yağı oranı yok";
+    t.el.ucretAlt.karisik.textContent = "bir kısmı yağ, kalanı para";
+  }
+  if (t.el.tarife) {
+    t.el.tarife.classList.toggle("uyari", h.ucret.tarifeAlti);
+    if (h.ucret.tarifeAlti) {
+      t.el.tarife.textContent = "Uygulanan ücret " + String(h.ucret.uygulananKgUcret).replace(".", ",") + " TL/kg: tarifenin (" + fiyat + " TL/kg) altında. Teslimde patronun telefonuna \"tarife altı\" uyarısı gider.";
+    } else {
+      t.el.tarife.textContent = "Uygulanan ücret tarifenin (" + fiyat + " TL/kg) altına inerse patronun telefonuna \"tarife altı\" uyarısı gider.";
+    }
+  }
+  dagitimYaz(h.dag, h.dagitim);
+  hesapCiz(s, h);
+}
+
+function dagitimYaz(dag, dagitim) {
+  const t = k.t;
+  if (!t.el.dagitim) {
+    return;
+  }
+  if (!t.dagitimDokunuldu && t.el.dagitimGiris) {
+    for (const [ad, g] of Object.entries(t.el.dagitimGiris)) {
+      g.value = dag[ad] ? String(dag[ad]).replace(".", ",") : "0";
+    }
+  }
+  const parca = [];
+  const teneke = Math.floor(sayiOku(dag.teneke));
+  const bidon = Math.floor(sayiOku(dag.bidon));
+  if (teneke) {
+    parca.push(teneke + " × " + TENEKE_LT + " lt");
+  }
+  if (bidon) {
+    parca.push(bidon + " × " + BIDON_LT + " lt");
+  }
+  if (sayiOku(dag.kendi)) {
+    parca.push(litreYaz(sayiOku(dag.kendi)));
+  }
+  if (sayiOku(dag.emanet)) {
+    parca.push(litreYaz(sayiOku(dag.emanet)) + " emanet");
+  }
+  const durum = dagitim.tamam ? "✓ yağın tamamı dağıtıldı" : "✗ " + (dagitim.fark > 0 ? litreYaz(dagitim.fark) + " dağıtılmadı" : litreYaz(-dagitim.fark) + " fazla");
+  let fiyat = "";
+  const a = ayar();
+  if (a.teneke16_kurus !== null && a.teneke16_kurus !== undefined) {
+    fiyat = " · teneke " + tlYaz(a.teneke16_kurus) + "/adet (Ayarlar)";
+  }
+  t.el.dagitim.textContent = (parca.length ? parca.join(" + ") : "0 lt") + " = " + litreYaz(dagitim.toplam) + " · " + durum + fiyat;
+  t.el.dagitim.classList.toggle("tamam", dagitim.tamam);
+}
+
+function hesapSatiri(liste, ad, deger, sinif) {
+  const satir = el("div", "panel-hesap-satir" + (sinif ? " " + sinif : ""));
+  satir.append(el("span", null, ad), el("strong", null, deger));
+  liste.append(satir);
+}
+
+function hesapCiz(s, h) {
+  const t = k.t;
+  const kap = t.el.hesap;
+  kap.textContent = "";
+  kap.append(el("h3", "panel-hesap-baslik", "Hesap özeti"));
+  const liste = el("div", "panel-hesap-liste");
+  const fiyat = String(yuvarla2(h.ucretKg || 0)).replace(".", ",");
+  if (h.ucret.sekil === "yag") {
+    hesapSatiri(liste, "Sıkım ücreti (yağ ile)", litreYaz(h.ucret.yagOdeme));
+  } else {
+    hesapSatiri(liste, "Sıkım ücreti (" + kg(s.kg).replace(" kg", "") + " kg × " + fiyat + ")", tlYaz(h.ucret.paraKurus + h.ucret.indirimKurus));
+  }
+  if (h.ucret.sekil === "karisik") {
+    hesapSatiri(liste, "Yağ ile ödenen", litreYaz(h.ucret.yagOdeme));
+  }
+  if (h.ucret.indirimKurus > 0) {
+    hesapSatiri(liste, "İndirim", "−" + tlYaz(h.ucret.indirimKurus));
+  }
+  if (h.ambalaj.teneke) {
+    hesapSatiri(liste, "Teneke (" + h.ambalaj.teneke + " adet)", tlYaz(h.ambalaj.tenekeKurus));
+  }
+  if (h.ambalaj.bidon) {
+    hesapSatiri(liste, "Bidon (" + h.ambalaj.bidon + " adet)", tlYaz(h.ambalaj.bidonKurus));
+  }
+  hesapSatiri(liste, "Önceki bakiye", h.once ? bakiyeYaz(h.once) : "0 TL");
+  hesapSatiri(liste, "Toplam", tlYaz(h.ozet.toplam), "toplam");
+  for (const [ad, adi] of Object.entries(ODEME_SEKILLERI)) {
+    if (h.ozet[ad] > 0) {
+      hesapSatiri(liste, adi.replace(" (POS)", "") + " alınan", tlYaz(h.ozet[ad]), "alinan");
+    }
+  }
+  if (!h.ozet.alinan) {
+    hesapSatiri(liste, "Alınan", "0 TL", "alinan");
+  }
+  hesapSatiri(liste, h.ozet.veresiye < 0 ? "Cariye kalan alacak" : "Cariye yazılacak", tlYaz(Math.abs(h.ozet.veresiye)), "cari");
+  hesapSatiri(liste, "Teslim edilecek yağ", litreYaz(h.ucret.teslimYag), "yag");
+  kap.append(liste);
+  const engel = el("ul", "panel-hesap-engel");
+  for (const e of h.teslimEngel) {
+    engel.append(el("li", null, e));
+  }
+  if (h.teslimEngel.length) {
+    kap.append(engel);
+  }
+  const teslim = dugme(t.gonderiliyor ? "Yazılıyor…" : "Teslim et ve fiş yazdır", "ana", () => teslimGonder(false));
+  teslim.id = "teslim-et-yazdir";
+  teslim.disabled = t.gonderiliyor || h.teslimEngel.length > 0;
+  const kaydet = dugme("Yalnız kaydet (yağ sonra alınacak)", "panel-hesap-ikincil", () => teslimGonder(true));
+  kaydet.id = "teslim-yalniz-kaydet";
+  kaydet.disabled = t.gonderiliyor || h.engel.length > 0;
+  kap.append(teslim, kaydet);
+}
+
+function kayitliHesapCiz(s) {
+  const t = k.t;
+  const kap = t.el.hesap;
+  const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
+  const teslimYag = sikim ? yuvarla2(Number(s.yag_kg) - Number(sikim.hak_lt || 0)) : Number(s.yag_kg);
+  const dag = t.dagitimDokunuldu ? t.dagitim : { teneke: 0, bidon: 0, kendi: teslimYag, emanet: 0 };
+  const dagitim = yagDagitimi(dag, teslimYag);
+  dagitimYaz(dag, dagitim);
+  kap.textContent = "";
+  kap.append(el("h3", "panel-hesap-baslik", "Hesap özeti"));
+  const liste = el("div", "panel-hesap-liste");
+  hesapSatiri(liste, "Güncel bakiye", bakiyeYaz(ureticiBakiyesi(t.ureticiId)) || "0", "toplam");
+  hesapSatiri(liste, "Teslim edilecek yağ", litreYaz(teslimYag), "yag");
+  kap.append(liste);
+  if (!dagitim.tamam) {
+    const engel = el("ul", "panel-hesap-engel");
+    engel.append(el("li", null, "Yağ dağıtımı çıkan yağı tutmuyor."));
+    kap.append(engel);
+  }
+  const teslim = dugme(t.gonderiliyor ? "Yazılıyor…" : "Yağı teslim et ve fiş yazdır", "ana", () => kayitliTeslim(s, teslimYag));
+  teslim.id = "teslim-et-yazdir";
+  teslim.disabled = t.gonderiliyor || !dagitim.tamam;
+  kap.append(teslim);
+}
+
+/** Satırların içeriği (şifrelenmeden önce) ve fiş için hesap. */
+function teslimIcerigi(s, h) {
+  const t = k.t;
+  const nesneler = teslimHareketleri({
+    siraNo: s.sira_no,
+    kg: s.kg,
+    ucretKg: h.ucretKg,
+    yag: s.yag_kg,
+    ucret: h.ucret,
+    ambalaj: h.ambalaj,
+    dagitim: { kendi: sayiOku(h.dag.kendi), emanet: sayiOku(h.dag.emanet) },
+    odeme: h.ozet,
+    indirimSebep: t.indirimSebep,
+  });
+  const ambalaj = [];
+  if (h.ambalaj.teneke) {
+    ambalaj.push({ ad: "Teneke (" + h.ambalaj.teneke + " adet)", kurus: h.ambalaj.tenekeKurus });
+  }
+  if (h.ambalaj.bidon) {
+    ambalaj.push({ ad: "Bidon (" + h.ambalaj.bidon + " adet)", kurus: h.ambalaj.bidonKurus });
+  }
+  const odemeler = Object.entries(ODEME_SEKILLERI).filter(([ad]) => h.ozet[ad] > 0).map(([ad, adi]) => ({ ad: adi.replace(" (POS)", ""), kurus: h.ozet[ad] }));
+  const hesap = {
+    sikimYazi: "Sıkım ücreti (" + kg(s.kg) + " × " + String(yuvarla2(h.ucretKg || 0)).replace(".", ",") + " TL)",
+    sikimKurus: h.ucret.sekil === "yag" ? 0 : h.ucret.paraKurus + h.ucret.indirimKurus,
+    yagOdeme: h.ucret.yagOdeme,
+    indirimKurus: h.ucret.indirimKurus,
+    ambalaj,
+    oncekiKurus: h.once,
+    toplamKurus: h.ozet.toplam,
+    odemeler,
+    cariyeKurus: h.ozet.veresiye > 0 ? h.ozet.veresiye : 0,
+    yeniBakiyeKurus: h.ozet.yeniBakiye,
+  };
+  return { nesneler, hesap };
+}
+
+function fisBas(s, ad, teslimAni, hesap, yagOdeme) {
+  const v = k.veri;
+  sonucFisiYazdir({
+    fabrika: v.yaghane.ad,
+    kisaAd: v.yaghane.kisa_ad,
+    siraNo: s.sira_no,
+    kod: s.kod,
+    ad: ad || "",
+    kap: s.kap,
+    kasa: s.kasa,
+    kg: s.kg,
+    yag: s.yag_kg,
+    birim: v.ayar.yag_birimi,
+    asit: s.asit,
+    hakYag: yagOdeme || 0,
+    ucretKg: s.ucret_kg,
+    teslim: teslimAni,
+    zaman: s.bitis || v.simdi,
+    hesap,
+  });
+}
+
+/**
+ * Teslim et (tek istek, tek batch) ya da Yalnız kaydet (her satır POST /cari; teslim yok). İşlem kimlikleri form
+ * değişmedikçe aynı kalır: yarıda kalan "Yalnız kaydet" yeniden denenince yazılmış satır ikinci kez yazılmaz.
+ */
+async function teslimGonder(yalnizKaydet) {
+  const t = k.t;
+  const s = siraSatiri(t.siraId);
+  if (!s || t.gonderiliyor) {
+    return;
+  }
+  const h = teslimHesabi(s);
+  if ((yalnizKaydet ? h.engel : h.teslimEngel).length) {
+    return;
+  }
+  const { nesneler, hesap } = teslimIcerigi(s, h);
+  const iz = JSON.stringify([t.ureticiId, nesneler]);
+  if (t.oplarIzi !== iz) {
+    t.oplar = nesneler.map(() => islemKimligi());
+    t.teslimOp = islemKimligi();
+    t.oplarIzi = iz;
+  }
+  t.gonderiliyor = true;
+  teslimGuncelle();
+  const uygulanan = h.ucret.uygulananKgUcret;
+  try {
+    if (yalnizKaydet) {
+      for (let i = 0; i < nesneler.length; i++) {
+        const ek = { sira_id: s.id };
+        if (i === 0 && uygulanan !== null) {
+          ek.uygulanan_kg_ucret = uygulanan;
+        }
+        const r = await cariYaz(t.ureticiId, t.oplar[i], nesneler[i], ek);
+        if (r.hata) {
+          mesaj(i + "/" + nesneler.length + " satır yazıldı. " + r.hata, "hata");
+          return;
+        }
+      }
+      mesaj("Sıra " + s.sira_no + " · tahsilat kaydedildi; yağ teslimi bekliyor.");
+    } else {
+      const hareketler = [];
+      for (let i = 0; i < nesneler.length; i++) {
+        const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "cari_hareket", t.oplar[i], nesneler[i]);
+        hareketler.push({ op_id: t.oplar[i], veri_sifreli: veriSifreli });
+      }
+      const govde = { op_id: t.teslimOp, uretici_id: t.ureticiId, hareketler };
+      if (uygulanan !== null) {
+        govde.uygulanan_kg_ucret = uygulanan;
+      }
+      const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj("Teslim uygulanmadı. " + ((r && r.body && r.body.mesaj) || "İnternet yok; yeniden dene (aynı kayıt iki kez yazılmaz)."), "hata");
+        return;
+      }
+      fisBas(s, t.ad, r.body.teslim, hesap, h.ucret.yagOdeme);
+      mesaj("Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : "."));
+    }
+    k.t = null;
+    await cariYukle();
+    if (k.yardim.yenile) {
+      await k.yardim.yenile();
+    }
+    window.location.hash = "#teslim";
+  } finally {
+    if (k.t) {
+      k.t.gonderiliyor = false;
+      teslimGuncelle();
+    }
+  }
+}
+
+async function kayitliTeslim(s, teslimYag) {
+  const t = k.t;
+  if (t.gonderiliyor) {
+    return;
+  }
+  t.teslimOp = t.teslimOp || islemKimligi();
+  t.gonderiliyor = true;
+  teslimGuncelle();
+  try {
+    const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", { op_id: t.teslimOp, uretici_id: t.ureticiId, hareketler: [] }).catch(() => null);
+    if (!r || r.status !== 200) {
+      mesaj("Teslim uygulanmadı. " + ((r && r.body && r.body.mesaj) || "İnternet yok; yeniden dene."), "hata");
+      return;
+    }
+    const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
+    const bak = ureticiBakiyesi(t.ureticiId);
+    fisBas(s, t.ad, r.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: bak, odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: bak }, Number(s.yag_kg) - teslimYag);
+    mesaj("Sıra " + s.sira_no + " · yağ teslim edildi.");
+    k.t = null;
+    await cariYukle();
+    if (k.yardim.yenile) {
+      await k.yardim.yenile();
+    }
+    window.location.hash = "#teslim";
+  } finally {
+    if (k.t) {
+      k.t.gonderiliyor = false;
+      teslimGuncelle();
+    }
+  }
+}
+
+// ---------------------------------------------------------------- Üreticiler (#ureticiler)
+
+function ureticilerCiz(kap) {
+  baslik("Üreticiler", null);
+  kap.textContent = "";
+  const l = k.liste;
+  const ust = el("div", "panel-kasa-arac");
+  const ara = etiketliGiris("Üretici ara (ad ya da köy)", "ureticiler-ara", l.ara, { yer: "örn. Yukarıköy" });
+  const yeni = dugme("+ Yeni üretici", "ana", () => {
+    l.yeniAcik = !l.yeniAcik;
+    ureticilerCiz(kap);
+    const ilk = document.getElementById("ureticiler-yeni-ad");
+    if (ilk) {
+      ilk.focus();
+    }
+  });
+  yeni.id = "ureticiler-yeni";
+  ust.append(ara.kutu, yeni);
+  kap.append(ust);
+  if (l.yeniAcik) {
+    kap.append(ureticiFormu(kap));
+  }
+  const tablo = el("table", "kart-tablo panel-kasa-tablo");
+  const bas = el("tr");
+  for (const ad of ["Üretici", "Köy", "Bakiye", "Bu sezon sıkım"]) {
+    bas.append(el("th", null, ad));
+  }
+  const thead = el("thead");
+  thead.append(bas);
+  const govde = el("tbody");
+  tablo.append(thead, govde);
+  const kutu = el("div", "tablo-kutu");
+  kutu.append(tablo);
+  kap.append(kutu);
+  const bakiyeler = bakiyeHaritasi(k.hareketler);
+  const doldur = () => {
+    govde.textContent = "";
+    const liste = ureticiAra(k.ureticiler, l.ara).sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
+    for (const u of liste) {
+      const tr = el("tr");
+      const ad = el("td", "ad");
+      ad.append(baglanti("#uretici/" + u.id, u.ad));
+      const b = bakiyeler.get(Number(u.id)) || 0;
+      const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, u.id), Date.now());
+      tr.append(ad, el("td", null, u.koy || "–"), el("td", borcluSinifi(b), bakiyeYaz(b)), el("td", null, oz.sikim ? oz.sikim + " kez" : "–"));
+      govde.append(tr);
+    }
+    if (!liste.length) {
+      const tr = el("tr");
+      const td = el("td", "not", k.ureticiler.length ? "Eşleşen üretici yok." : "Henüz üretici yok. Teslim ekranında ya da \"+ Yeni üretici\" ile eklenir.");
+      td.colSpan = 4;
+      tr.append(td);
+      govde.append(tr);
+    }
+  };
+  ara.giris.addEventListener("input", () => {
+    l.ara = ara.giris.value;
+    doldur();
+  });
+  doldur();
+}
+
+function ureticiFormu(kap) {
+  const l = k.liste;
+  const form = el("form", "kart panel-kasa-satir-form");
+  form.noValidate = true;
+  const adG = etiketliGiris("Ad soyad", "ureticiler-yeni-ad", "", { uzunluk: 60 });
+  const koyG = etiketliGiris("Köy (isteğe bağlı)", "ureticiler-yeni-koy", "", { uzunluk: 40 });
+  const kaydet = el("button", "ana", "Üreticiyi ekle");
+  kaydet.type = "submit";
+  form.append(adG.kutu, koyG.kutu, kaydet);
+  form.append(el("p", "not", "Telefon numarası istenmez ve tutulmaz. Ad ve köy bu bilgisayarda şifrelenir."));
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    kaydet.disabled = true;
+    const r = await ureticiEkle(adG.giris.value, koyG.giris.value, l.bekleyen);
+    kaydet.disabled = false;
+    if (r.hata) {
+      mesaj(r.hata, "hata");
+      return;
+    }
+    l.yeniAcik = false;
+    mesaj("Üretici eklendi.");
+    ureticilerCiz(kap);
+  });
+  return form;
+}
+
+// ---------------------------------------------------------------- Cari hesaplar (#cari)
+
+function cariCiz(kap) {
+  baslik("Cari hesaplar", null);
+  kap.textContent = "";
+  const b = borclular(k.ureticiler, k.hareketler);
+  const kartlar = el("div", "panel-ozet-kartlar");
+  const kart = (ad, deger, alt) => {
+    const a = el("article", "panel-ozet-kart");
+    a.append(el("h3", "panel-ozet-kart-ad", ad), el("p", "panel-ozet-deger", deger));
+    if (alt) {
+      a.append(el("p", "panel-ozet-alt", alt));
+    }
+    return a;
+  };
+  kartlar.append(kart("Toplam veresiye", tlYaz(b.toplam), "borçlu üreticilerin toplamı"), kart("Borçlu üretici", String(b.liste.length), k.ureticiler.length + " üreticiden"));
+  kap.append(kartlar);
+  const eksik = bakiye(k.hareketler).eksik;
+  if (eksik) {
+    kap.append(el("p", "uyari", eksik + " kayıt bu bilgisayarın anahtarıyla okunamadı; bakiyeler eksik olabilir."));
+  }
+  const tablo = el("table", "kart-tablo panel-kasa-tablo");
+  const bas = el("tr");
+  for (const ad of ["Üretici", "Köy", "Bakiye", "Son ödeme"]) {
+    bas.append(el("th", null, ad));
+  }
+  const thead = el("thead");
+  thead.append(bas);
+  const govde = el("tbody");
+  for (const x of b.liste) {
+    const tr = el("tr");
+    const ad = el("td", "ad");
+    ad.append(baglanti("#uretici/" + x.uretici.id, x.uretici.ad));
+    const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, x.uretici.id), Date.now());
+    tr.append(ad, el("td", null, x.uretici.koy || "–"), el("td", "panel-kasa-b", bakiyeYaz(x.bakiye)), el("td", null, oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "–"));
+    govde.append(tr);
+  }
+  if (!b.liste.length) {
+    const tr = el("tr");
+    const td = el("td", "not", "Borçlu üretici yok.");
+    td.colSpan = 4;
+    tr.append(td);
+    govde.append(tr);
+  }
+  tablo.append(thead, govde);
+  const kutu = el("div", "tablo-kutu");
+  kutu.append(tablo);
+  kap.append(kutu, el("p", "not", "B: üretici fabrikaya borçlu · A: fabrika üreticiye borçlu. Bakiyeler bu bilgisayarda çözülen kayıtlardan hesaplanır."));
+}
+
+// ---------------------------------------------------------------- Üretici kartı (#uretici/:id)
+
+function kartDurumu(id) {
+  if (!k.kart || k.kart.id !== id) {
+    k.kart = { id, filtre: "hepsi", duzeltme: false, secili: null, sebep: "", tahsilat: false, tahsilOp: null, tersOp: null };
+  }
+  return k.kart;
+}
+
+function ureticiKartCiz(kap, id) {
+  const u = ureticiBul(id);
+  kap.textContent = "";
+  if (!u) {
+    baslik("Üretici", null);
+    bilgiCiz(kap, "Üretici bulunamadı.", "#ureticiler", "← Üreticiler");
+    return;
+  }
+  const c = kartDurumu(u.id);
+  const hs = ureticininHareketleri(k.hareketler, u.id);
+  const oz = ureticiOzeti(hs, Date.now());
+  const satirlar = ekstre(hs);
+  const ust = el("span");
+  ust.append(baglanti("#cari", "‹ Cari hesaplar (" + kasaBorcluSayisi() + " borçlu)"), " · üretici" + (u.koy ? " · " + u.koy : "") + " · ilk kayıt " + new Date(Number(u.olusturma)).getFullYear());
+  baslik(u.ad, ust);
+  // Dört özet kartı
+  const kartlar = el("div", "panel-ozet-kartlar panel-kart-ozet");
+  const kart = (ad, deger, alt, sinif) => {
+    const a = el("article", "panel-ozet-kart" + (sinif ? " " + sinif : ""));
+    a.append(el("h3", "panel-ozet-kart-ad", ad), el("p", "panel-ozet-deger", deger));
+    if (alt) {
+      a.append(el("p", "panel-ozet-alt", alt));
+    }
+    return a;
+  };
+  kartlar.append(
+    kart("Bakiye", bakiyeCumlesi(oz.bakiye), oz.sonOdeme ? "son ödeme " + uzunTarih(oz.sonOdeme) : "ödeme yok", oz.bakiye > 0 ? "panel-kart-borclu" : ""),
+    kart("Bu sezon sıkım", oz.sikim + " kez", kg(oz.kg) + " zeytin"),
+    kart("Toplam yağ", litreYaz(oz.yag), oz.randiman ? "ort. randıman " + String(oz.randiman).replace(".", ",") : "–"),
+    kart("Ödeme şekli", odemeSekliYazi(oz), oz.hakYag ? "hak yağı " + litreYaz(oz.hakYag) : "–")
+  );
+  kap.append(kartlar);
+  if (oz.eksik) {
+    kap.append(el("p", "uyari", oz.eksik + " kayıt bu bilgisayarın anahtarıyla okunamadı; bakiye eksik olabilir."));
+  }
+  const izgara = el("div", "panel-kart-izgara");
+  const sol = el("section", "kart panel-kasa-kart panel-ekstre");
+  const sag = el("div", "panel-kart-sag");
+  sol.append(ekstreBasligi(c, oz, kap, u.id), ekstreTablosu(c, satirlar));
+  sol.append(el("p", "not", "B: üretici fabrikaya borçlu · A: fabrika üreticiye borçlu. Kayıt silinmez; düzeltme ters kayıtla yapılır ve patrona bildirilir."));
+  if (c.duzeltme) {
+    sol.append(duzeltmeFormu(c, satirlar, kap, u));
+  }
+  sag.append(islemlerKarti(c, u, oz, satirlar, kap), notKarti(u, kap), el("p", "not", "İsim, not ve tutarlar fabrika anahtarıyla şifrelidir. Telefon numarası tutulmaz."));
+  izgara.append(sol, sag);
+  kap.append(izgara);
+}
+
+function ekstreBasligi(c, oz, kap, id) {
+  const ust = el("div", "panel-ekstre-ust");
+  ust.append(el("h3", "panel-kasa-baslik", "Cari ekstre · " + oz.sezon + " sezonu"));
+  const suz = el("div", "panel-ekstre-suz");
+  suz.setAttribute("role", "group");
+  suz.setAttribute("aria-label", "Ekstre süzgeci");
+  for (const [deger, ad] of Object.entries(FILTRELER)) {
+    const b = dugme(ad, "kucuk", () => {
+      c.filtre = deger;
+      ureticiKartCiz(kap, id);
+    });
+    b.setAttribute("aria-pressed", c.filtre === deger ? "true" : "false");
+    b.dataset.filtre = deger;
+    suz.append(b);
+  }
+  ust.append(suz);
+  return ust;
+}
+
+function ekstreTablosu(c, satirlar) {
+  const tablo = el("table", "panel-ekstre-tablo");
+  const bas = el("tr");
+  const sutunlar = c.duzeltme ? ["Seç", "Tarih", "İşlem", "Borç", "Alacak", "Bakiye"] : ["Tarih", "İşlem", "Borç", "Alacak", "Bakiye"];
+  for (const ad of sutunlar) {
+    bas.append(el("th", null, ad));
+  }
+  const thead = el("thead");
+  thead.append(bas);
+  const govde = el("tbody");
+  const gorunen = ekstreSuz(satirlar, c.filtre);
+  for (const s of gorunen) {
+    const tr = el("tr", (s.ters ? "ters" : "") + (s.duzeltildi ? " duzeltildi" : ""));
+    if (c.duzeltme) {
+      const td = el("td");
+      if (!s.ters && !s.duzeltildi && !s.h.cozulemedi) {
+        const r = el("input");
+        r.type = "radio";
+        r.name = "duzeltme-secim";
+        r.value = String(s.h.id);
+        r.checked = c.secili === s.h.id;
+        r.setAttribute("aria-label", "Düzeltilecek kayıt: " + kisaTarih(s.h.zaman) + " " + islemMetni(s.h));
+        r.addEventListener("change", () => {
+          c.secili = s.h.id;
+        });
+        td.append(r);
+      }
+      tr.append(td);
+    }
+    tr.append(
+      el("td", "tarih", kisaTarih(s.h.zaman)),
+      el("td", "islem", islemMetni(s.h)),
+      el("td", "tutar", s.borc ? tutarYaz(s.borc) : "—"),
+      el("td", "tutar", s.alacak ? tutarYaz(s.alacak) : "—"),
+      el("td", "tutar " + borcluSinifi(s.bakiye), bakiyeYaz(s.bakiye))
+    );
+    govde.append(tr);
+  }
+  if (!gorunen.length) {
+    const tr = el("tr");
+    const td = el("td", "not", satirlar.length ? "Bu süzgeçte kayıt yok." : "Henüz cari kaydı yok.");
+    td.colSpan = sutunlar.length;
+    tr.append(td);
+    govde.append(tr);
+  }
+  tablo.append(thead, govde);
+  const kutu = el("div", "panel-ekstre-kutu");
+  kutu.append(tablo);
+  return kutu;
+}
+
+function duzeltmeFormu(c, satirlar, kap, u) {
+  const form = el("form", "panel-kasa-satir-form panel-duzeltme");
+  form.noValidate = true;
+  const sebep = etiketliGiris("Düzeltme sebebi (zorunlu)", "duzeltme-sebep", c.sebep, { uzunluk: 120, yer: "örn. yanlış kişi" });
+  sebep.giris.addEventListener("input", () => {
+    c.sebep = sebep.giris.value;
+  });
+  const kaydet = el("button", "ana", "Ters kaydı yaz");
+  kaydet.type = "submit";
+  form.append(el("p", null, "Yukarıdan düzeltilecek satırı seç. Kayıt silinmez: aynı tutarda ters kayıt yazılır ve patrona bildirilir."), sebep.kutu, kaydet, dugme("Vazgeç", "", () => {
+    c.duzeltme = false;
+    c.secili = null;
+    ureticiKartCiz(kap, u.id);
+  }));
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const satir = satirlar.find((s) => s.h.id === c.secili);
+    if (!satir) {
+      mesaj("Önce düzeltilecek satırı seç.", "hata");
+      return;
+    }
+    const t = tersKaydi(satir.h, c.sebep, kisaTarih(satir.h.zaman));
+    if (t.hata) {
+      mesaj(t.hata, "hata");
+      return;
+    }
+    c.tersOp = c.tersOp && c.tersOpId === satir.h.id ? c.tersOp : islemKimligi();
+    c.tersOpId = satir.h.id;
+    kaydet.disabled = true;
+    const r = await cariYaz(u.id, c.tersOp, t.nesne, { ters_id: satir.h.id });
+    kaydet.disabled = false;
+    if (r.hata) {
+      mesaj(r.hata, "hata");
+      return;
+    }
+    c.duzeltme = false;
+    c.secili = null;
+    c.sebep = "";
+    c.tersOp = null;
+    await cariYukle();
+    mesaj("Ters kayıt yazıldı; patrona bildirildi.");
+    ureticiKartCiz(kap, u.id);
+  });
+  return form;
+}
+
+function islemlerKarti(c, u, oz, satirlar, kap) {
+  const kart = kartBolum("İşlemler", "panel-islemler-kart");
+  const tahsil = dugme("₺ Tahsilat al", "ana", () => {
+    c.tahsilat = !c.tahsilat;
+    ureticiKartCiz(kap, u.id);
+    const ilk = document.getElementById("tahsilat-tutar");
+    if (ilk) {
+      ilk.focus();
+    }
+  });
+  tahsil.id = "kart-tahsilat";
+  tahsil.setAttribute("aria-expanded", c.tahsilat ? "true" : "false");
+  kart.append(tahsil);
+  if (c.tahsilat) {
+    kart.append(tahsilatFormu(c, u, oz, kap));
+  }
+  const ekstreVeri = () => ({
+    fabrika: k.veri.yaghane.ad,
+    ad: u.ad,
+    koy: u.koy,
+    sezon: oz.sezon,
+    zaman: Date.now(),
+    satirlar: satirlar.map((s) => ({ tarih: kisaTarih(s.h.zaman), islem: islemMetni(s.h), borc: s.borc, alacak: s.alacak, bakiye: s.bakiye, ters: s.ters })),
+    bakiye: oz.bakiye,
+  });
+  const fis = dugme("Ekstre yazdır (58 mm)", "", () => ekstreFisiYazdir(ekstreVeri()));
+  fis.id = "kart-ekstre-58";
+  const a4 = dugme("Ekstre yazdır (A4)", "", () => a4EkstreYazdir(ekstreVeri()));
+  a4.id = "kart-ekstre-a4";
+  const duz = dugme(c.duzeltme ? "Düzeltmeyi kapat" : "Düzeltme (ters kayıt)", "", () => {
+    c.duzeltme = !c.duzeltme;
+    c.secili = null;
+    ureticiKartCiz(kap, u.id);
+  });
+  duz.id = "kart-duzeltme";
+  duz.setAttribute("aria-pressed", c.duzeltme ? "true" : "false");
+  kart.append(fis, a4, duz);
+  return kart;
+}
+
+function tahsilatFormu(c, u, oz, kap) {
+  const form = el("form", "panel-kasa-satir-form");
+  form.noValidate = true;
+  const tutar = etiketliGiris("Tutar (TL)", "tahsilat-tutar", oz.bakiye > 0 ? tlKutusu(oz.bakiye) : "", { mod: "decimal" });
+  const sekilKutu = el("div", "panel-kasa-alan");
+  const sl = el("label", null, "Ödeme şekli");
+  sl.htmlFor = "tahsilat-sekil";
+  const sec = el("select");
+  sec.id = "tahsilat-sekil";
+  for (const [deger, ad] of Object.entries(ODEME_SEKILLERI)) {
+    const o = el("option", null, ad);
+    o.value = deger;
+    sec.append(o);
+  }
+  sekilKutu.append(sl, sec);
+  const not = etiketliGiris("Not (isteğe bağlı)", "tahsilat-not", "", { uzunluk: 120 });
+  const kaydet = el("button", "ana", "Tahsilatı kaydet");
+  kaydet.type = "submit";
+  form.append(tutar.kutu, sekilKutu, not.kutu, kaydet);
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const kurus = kurusOku(tutar.giris.value);
+    const kayit = tahsilatKaydi(kurus || 0, sec.value, not.giris.value);
+    if (kurus === null || kayit.hata) {
+      mesaj(kurus === null ? "Tutarı TL olarak yaz (örn. 2.350)." : kayit.hata, "hata");
+      return;
+    }
+    const iz = JSON.stringify(kayit.nesne);
+    if (c.tahsilIz !== iz) {
+      c.tahsilOp = islemKimligi();
+      c.tahsilIz = iz;
+    }
+    kaydet.disabled = true;
+    const r = await cariYaz(u.id, c.tahsilOp, kayit.nesne, null);
+    kaydet.disabled = false;
+    if (r.hata) {
+      mesaj(r.hata, "hata");
+      return;
+    }
+    c.tahsilat = false;
+    c.tahsilOp = null;
+    c.tahsilIz = null;
+    await cariYukle();
+    mesaj(tlYaz(kurus) + " tahsilat kaydedildi.");
+    ureticiKartCiz(kap, u.id);
+  });
+  return form;
+}
+
+function notKarti(u, kap) {
+  const kart = kartBolum("Not", "panel-not-kart");
+  const alan = el("textarea");
+  alan.id = "uretici-not";
+  alan.rows = 3;
+  alan.maxLength = 400;
+  alan.value = u.not || "";
+  alan.setAttribute("aria-label", "Üretici notu (şifreli)");
+  const kaydet = dugme("Notu kaydet", "kucuk", async () => {
+    const kayit = ureticiKaydi(u.ad, u.koy, alan.value);
+    if (kayit.hata) {
+      mesaj(kayit.hata, "hata");
+      return;
+    }
+    kaydet.disabled = true;
+    const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "uretici", u.op_id, kayit.nesne);
+    const r = await api("/api/yaghane/uretici/" + u.id, "PUT", { veri_sifreli: veriSifreli }).catch(() => null);
+    kaydet.disabled = false;
+    if (!r || r.status !== 200) {
+      mesaj((r && r.body && r.body.mesaj) || "İnternet yok; not kaydedilmedi.", "hata");
+      return;
+    }
+    await cariYukle();
+    mesaj("Not kaydedildi.");
+    ureticiKartCiz(kap, u.id);
+  });
+  kaydet.id = "uretici-not-kaydet";
+  kart.append(alan, kaydet);
+  return kart;
+}
