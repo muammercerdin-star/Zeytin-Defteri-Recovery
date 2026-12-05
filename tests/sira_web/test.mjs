@@ -1420,5 +1420,75 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!/kasa\.js|cari\.js|kasa_acik/.test(korunan), "havuzcu ve TV ekranları kasaya bağlanmadı");
 }
 
+// ---------------------------------------------------------------- T4a: kasa hesabı (saf; ortak örnek kasa-ornek.json)
+{
+  const KH = await import(join(js, "kasaHesap.js"));
+  const ornek = JSON.parse(readFileSync(join(root, "tests/sira_web/kasa-ornek.json"), "utf8"));
+  // Devir zinciri: her günün devri bir önceki günün SAYILAN nakdi; iptal ve kartlı masraf nakde girmez.
+  esit(KH.devirZinciri(ornek.acilis_devri_kurus, ornek.gunler), ornek.beklenen.zincir, "örnek: devir zinciri (açılış devri → 4 gün)");
+  const son = ornek.gunler[ornek.gunler.length - 1];
+  const t = KH.gunToplami(son.satirlar);
+  const b = ornek.beklenen.son_gun_toplami;
+  esit([t.giris, t.cikis, t.kategoriler, t.net, t.iptal], [b.giris, b.cikis, b.kategoriler, b.net, b.iptal], "örnek: son günün toplamları (ödeme şekli, kategori, net, iptal)");
+  // Gün sonu: kapanış için devir önceki kapanıştan, kapanış yoksa açılış devri.
+  const kapanislar = ornek.beklenen.zincir.slice(0, 3).map((z) => ({ gun: z.gun, sayilan_kurus: z.sayilan }));
+  esit(KH.devirBul(kapanislar, son.gun), { gun: "2026-12-04", cozulemedi: false, devir: 400000 }, "devir = bir önceki kapanışın sayılan nakdi");
+  esit(KH.devirBul(kapanislar, "2026-12-03"), { gun: "2026-12-02", cozulemedi: false, devir: 290000 }, "devir: seçilen günden önceki en yeni kapanış (aynı gün sayılmaz)");
+  esit(KH.devirBul([], son.gun), null, "hiç kapanış yok: açılış devri gerekir (null)");
+  esit(KH.devirBul([{ gun: "2026-12-04", cozulemedi: true }], son.gun), { gun: "2026-12-04", cozulemedi: true, devir: null }, "önceki kapanış çözülemezse devir bilinmez (yanlış hesap yok)");
+  esit(KH.kasadakiNakit(KH.devirBul(kapanislar, son.gun), t), 420000, "kasadaki nakit (tahmini) = devir + nakit giriş − nakit çıkış");
+  esit(KH.kasadakiNakit(null, t), null, "devir yoksa tahmini nakit gösterilmez");
+  const k = KH.kapanisNesnesi({ devir: 400000, acilis: false, toplam: t, sayilan: son.sayilan_kurus, kart: son.kart_kurus, havale: son.havale_kurus, not: "" });
+  esit([k.hata, k.fark], ["Fark var; not zorunlu.", -5000], "fark ≠ 0: not zorunlu");
+  const k2 = KH.kapanisNesnesi({ devir: 400000, acilis: false, toplam: t, sayilan: 415000, kart: 425000, havale: 500000, not: " 50 TL  bozuk para eksik " });
+  esit(k2.nesne, { devir_kurus: 400000, nakit_giris_kurus: 300000, nakit_cikis_kurus: 280000, beklenen_kurus: 420000, sayilan_kurus: 415000, kart_kurus: 425000, havale_kurus: 500000, fark_kurus: -5000, not: "50 TL bozuk para eksik", acilis: false }, "kapanış içeriği (kuruş tamsayı, not temiz)");
+  const k3 = KH.kapanisNesnesi({ devir: 290000, acilis: true, toplam: KH.gunToplami(ornek.gunler[0].satirlar), sayilan: 290000, kart: 0, havale: 0, not: "" });
+  esit([k3.hata, k3.fark, k3.nesne.acilis], [undefined, 0, true], "açılış devriyle ilk kapanış; fark 0 iken not gerekmez");
+  esit(KH.kapanisNesnesi({ devir: 1.5, toplam: t, sayilan: 0, kart: 0, havale: 0 }).hata, "Devir TL olarak yazılmalı.", "kuruş olmayan devir reddedilir");
+  esit(KH.kapanisNesnesi({ devir: 0, toplam: t, sayilan: -1, kart: 0, havale: 0 }).hata, "Sayılan nakit TL olarak yazılmalı.", "eksi sayım reddedilir");
+  // İptal ve çözülemeyen satır hesaba girmez; sayıları ayrıca verilir.
+  const karisik = [...son.satirlar, { cozulemedi: true, iptal: 0 }, { yon: "G", tutar_kurus: 1.5, sekil: "nakit" }, { yon: "X", tutar_kurus: 100, sekil: "nakit" }];
+  const tk = KH.gunToplami(karisik);
+  esit([tk.giris.toplam, tk.cikis.toplam, tk.iptal, tk.cozulemeyen], [1225000, 280000, 1, 1], "çözülemeyen ve bozuk satırlar sayılmaz");
+  // Kuruş hassasiyeti: kayan nokta hatası yok.
+  const kurusluk = [{ yon: "G", tutar_kurus: 10, sekil: "nakit" }, { yon: "G", tutar_kurus: 20, sekil: "nakit" }, { yon: "C", tutar_kurus: 30, sekil: "nakit" }];
+  esit(KH.beklenenNakit(1, KH.gunToplami(kurusluk)), 1, "0,10 + 0,20 − 0,30 TL = 0 (kuruş tamsayı)");
+  // Gün sınırı (05:00 ve gece yarısı): sunucunun yaghaneGunu ile aynı.
+  const { yaghaneGunu } = await import(join(root, "cloud/zeytin-sira/src/zaman.mjs"));
+  for (const g of ornek.gun_siniri) {
+    const ms = Date.parse(g.an);
+    esit(KH.kasaGunu(ms, g.gun_baslangic), g.kasa_gunu, "kasa günü: " + g.not);
+    esit(yaghaneGunu(ms, g.gun_baslangic), g.kasa_gunu, "sunucu aynı günü verir: " + g.not);
+  }
+  esit(new Date(KH.kasaGunuBasi("2026-12-05", "05:00")).toISOString(), "2026-12-05T02:00:00.000Z", "kasa günü 05:00 Türkiye'de başlar");
+  esit([KH.gunKaydir("2026-12-01", -1), KH.gunKaydir("2026-02-28", 1)], ["2026-11-30", "2026-03-01"], "gün kaydırma (ay sonu)");
+  // İçerik kurucuları.
+  esit(KH.masrafNesnesi("mazot", 180000, "nakit", " jeneratör ").nesne, { yon: "C", kategori: "mazot", tutar_kurus: 180000, sekil: "nakit", aciklama: "jeneratör" }, "masraf içeriği");
+  esit([KH.masrafNesnesi("roket", 1, "nakit").hata, KH.masrafNesnesi("mazot", 0, "nakit").hata, KH.masrafNesnesi("mazot", 1, "veresiye").hata], ["Kategori seç.", "Tutar 0'dan büyük olmalı.", "Ödeme şekli seç."], "masraf doğrulaması (veresiye kasada yok)");
+  esit(KH.girisNesnesi(75000, "havale", "").hata, "Açıklama zorunlu (örn. pirina peşin).", "diğer girişte açıklama zorunlu");
+  esit(KH.girisNesnesi(75000, "havale", "pirina peşin").nesne, { yon: "G", kategori: "giris", tutar_kurus: 75000, sekil: "havale", aciklama: "pirina peşin" }, "diğer giriş içeriği");
+  esit(KH.iptalNesnesi({ yon: "C", tutar_kurus: 5 }, "  ").hata, "İptal sebebi zorunlu.", "iptal sebebi zorunlu");
+  esit(KH.iptalNesnesi({ yon: "C", tutar_kurus: 5, cozulemedi: false }, "yanlış").nesne, { yon: "C", tutar_kurus: 5, iptal_sebep: "yanlış" }, "iptal içeriği eski içerik + sebep");
+  esit(KH.duzeltilmisNesne({ yon: "G" }, "mazot", 100, "kart", "eski alacak").nesne.kategori, "giris", "girişin düzeltmesi giriş kalır");
+  check(KH.kasaliTahsilatMi({ tur: "TAHSILAT", tutar_kurus: 5, sekil: "kart" }) && !KH.kasaliTahsilatMi({ tur: "TAHSILAT", tutar_kurus: 5, sekil: "veresiye" }) && !KH.kasaliTahsilatMi({ tur: "SIKIM", tutar_kurus: 5, sekil: null }), "yalnız nakit/kart/havale tahsilatı kasaya");
+  esit(KH.cariKasaNesnesi({ tutar_kurus: 300000, sekil: "nakit" }, "teslim"), { yon: "G", kategori: "tahsilat", tutar_kurus: 300000, sekil: "nakit", aciklama: "Cari tahsilat (teslim)" }, "tahsilatın kasa satırı");
+  esit(KH.tersKasaNesnesi({ tutar_kurus: 300000, sekil: "nakit" }, "yanlış kişi"), { yon: "C", kategori: "duzeltme", tutar_kurus: 300000, sekil: "nakit", aciklama: "Tahsilat düzeltmesi", sebep: "yanlış kişi" }, "ters kaydın karşı kasa satırı");
+  esit([KH.kasaOpu("abc"), KH.kapanisOpu("2026-12-05")], ["abc-k", "kapanis|2026-12-05"], "op_id türetme");
+  // Süzgeçler ve dönemler.
+  const sz = son.satirlar;
+  esit([KH.kasaSuz(sz, "hepsi").length, KH.kasaSuz(sz, "girisler").length, KH.kasaSuz(sz, "masraflar").length, KH.kasaSuz(sz, "nakit").length], [6, 3, 3, 4], "süzgeçler: hepsi / girişler / masraflar / nakit");
+  esit(KH.donemAraligi("2026-12-05", "hafta"), { bas: "2026-11-30", bit: "2026-12-05" }, "bu hafta Pazartesi'den");
+  esit(KH.donemAraligi("2026-12-07", "hafta"), { bas: "2026-12-07", bit: "2026-12-07" }, "Pazartesi: hafta o gün başlar");
+  esit(KH.donemAraligi("2026-12-05", "ay"), { bas: "2026-12-01", bit: "2026-12-05" }, "bu ay");
+  esit([KH.donemAraligi("2026-12-05", "sezon").bas, KH.donemAraligi("2027-03-01", "sezon").bas, KH.donemAraligi("2026-08-31", "sezon").bas], ["2026-09-01", "2026-09-01", "2025-09-01"], "sezon 1 Eylül'de başlar");
+  const hepsi = ornek.gunler.flatMap((g) => g.satirlar.map((s) => ({ ...s, gun: g.gun })));
+  const dm = KH.donemMasraflari(hepsi, { bas: "2026-12-03", bit: "2026-12-05" });
+  esit([dm.toplam, dm.iptal, dm.kategoriler.map((x) => x.kategori)], [434345, 2, ["mazot", "yevmiye", "nakliye", "elektrik", "yedek_parca"]], "dönem masrafları: toplam, iptal sayısı, kategori sırası");
+  esit(KH.kategoriAdi("yedek_parca"), "Yedek parça", "kategori adı");
+  esit(Object.keys(KH.MASRAF_KATEGORILERI).map(KH.kategoriAdi), ["Mazot", "Elektrik", "Su", "Bakım/arıza", "Yedek parça", "Yevmiye", "Kira", "Nakliye", "Ambalaj alımı", "Diğer"], "hızlı masraf kategorileri (görseldeki sıra)");
+  const kaynak = readFileSync(join(js, "kasaHesap.js"), "utf8");
+  check(!/document|window|fetch\(|crypto\.|Math\.random|Date\.now/.test(kaynak), "kasaHesap.js saf: DOM, istek, şifreleme, rastgelelik ve saat yok");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
 process.exit(bad ? 1 : 0);

@@ -1,0 +1,69 @@
+{
+  "aciklama": "T4a kasa hesabı ortak örneği (sabit veri, beklenen sonuçlar). JS (web/sira/yaghane/js/kasaHesap.js) ve Android (T4b) aynı sonucu vermeli. Para kuruş tamsayı. Satır içeriği şifreli kasa_hareket içeriğidir (+ iptal işareti, kaynak, gun). Devir = bir önceki günün SAYILAN nakdi; beklenen = devir + nakit giriş − nakit çıkış; fark = sayılan − beklenen; iptal edilen satırlar hesaba girmez.",
+  "gun_baslangic": "05:00",
+  "acilis_devri_kurus": 290000,
+  "gunler": [
+    {
+      "gun": "2026-12-02",
+      "sayilan_kurus": 290000,
+      "satirlar": [
+        { "kaynak": "CARI", "iptal": 0, "yon": "G", "kategori": "tahsilat", "tutar_kurus": 50000, "sekil": "nakit", "aciklama": "Cari tahsilat (teslim)" },
+        { "kaynak": "MASRAF", "iptal": 0, "yon": "C", "kategori": "mazot", "tutar_kurus": 50000, "sekil": "nakit", "aciklama": "" }
+      ]
+    },
+    {
+      "gun": "2026-12-03",
+      "sayilan_kurus": 325000,
+      "satirlar": [
+        { "kaynak": "CARI", "iptal": 0, "yon": "G", "kategori": "tahsilat", "tutar_kurus": 100000, "sekil": "nakit", "aciklama": "Cari tahsilat" },
+        { "kaynak": "MASRAF", "iptal": 0, "yon": "C", "kategori": "elektrik", "tutar_kurus": 67000, "sekil": "nakit", "aciklama": "Kasım faturası" },
+        { "kaynak": "MASRAF", "iptal": 1, "yon": "C", "kategori": "su", "tutar_kurus": 9999, "sekil": "nakit", "aciklama": "", "iptal_sebep": "iki kez girildi" }
+      ]
+    },
+    {
+      "gun": "2026-12-04",
+      "sayilan_kurus": 400000,
+      "satirlar": [
+        { "kaynak": "GIRIS", "iptal": 0, "yon": "G", "kategori": "giris", "tutar_kurus": 150000, "sekil": "nakit", "aciklama": "Pirina peşin" },
+        { "kaynak": "MASRAF", "iptal": 0, "yon": "C", "kategori": "nakliye", "tutar_kurus": 75000, "sekil": "nakit", "aciklama": "" },
+        { "kaynak": "MASRAF", "iptal": 0, "yon": "C", "kategori": "yedek_parca", "tutar_kurus": 12345, "sekil": "kart", "aciklama": "Kartla ödendi, nakde girmez" }
+      ]
+    },
+    {
+      "gun": "2026-12-05",
+      "sayilan_kurus": 415000,
+      "kart_kurus": 425000,
+      "havale_kurus": 500000,
+      "satirlar": [
+        { "kaynak": "CARI", "iptal": 0, "yon": "G", "kategori": "tahsilat", "tutar_kurus": 300000, "sekil": "nakit", "aciklama": "Cari tahsilat (teslim)" },
+        { "kaynak": "CARI", "iptal": 0, "yon": "G", "kategori": "tahsilat", "tutar_kurus": 500000, "sekil": "havale", "aciklama": "Cari tahsilat" },
+        { "kaynak": "MASRAF", "iptal": 0, "yon": "C", "kategori": "mazot", "tutar_kurus": 180000, "sekil": "nakit", "aciklama": "jeneratör" },
+        { "kaynak": "CARI", "iptal": 0, "yon": "G", "kategori": "tahsilat", "tutar_kurus": 425000, "sekil": "kart", "aciklama": "Cari tahsilat (teslim)" },
+        { "kaynak": "MASRAF", "iptal": 0, "yon": "C", "kategori": "yevmiye", "tutar_kurus": 100000, "sekil": "nakit", "aciklama": "Yevmiye avansı" },
+        { "kaynak": "MASRAF", "iptal": 1, "yon": "C", "kategori": "bakim", "tutar_kurus": 50000, "sekil": "nakit", "aciklama": "", "iptal_sebep": "yanlış girildi" }
+      ]
+    }
+  ],
+  "beklenen": {
+    "zincir": [
+      { "gun": "2026-12-02", "devir": 290000, "nakitGiris": 50000, "nakitCikis": 50000, "beklenen": 290000, "sayilan": 290000, "fark": 0 },
+      { "gun": "2026-12-03", "devir": 290000, "nakitGiris": 100000, "nakitCikis": 67000, "beklenen": 323000, "sayilan": 325000, "fark": 2000 },
+      { "gun": "2026-12-04", "devir": 325000, "nakitGiris": 150000, "nakitCikis": 75000, "beklenen": 400000, "sayilan": 400000, "fark": 0 },
+      { "gun": "2026-12-05", "devir": 400000, "nakitGiris": 300000, "nakitCikis": 280000, "beklenen": 420000, "sayilan": 415000, "fark": -5000 }
+    ],
+    "son_gun_toplami": {
+      "giris": { "toplam": 1225000, "nakit": 300000, "kart": 425000, "havale": 500000 },
+      "cikis": { "toplam": 280000, "nakit": 280000, "kart": 0, "havale": 0 },
+      "kategoriler": { "mazot": 180000, "yevmiye": 100000 },
+      "net": 945000,
+      "iptal": 1
+    }
+  },
+  "gun_siniri": [
+    { "an": "2026-12-06T01:59:00Z", "gun_baslangic": "05:00", "kasa_gunu": "2026-12-05", "not": "04:59 Türkiye: önceki kasa günü" },
+    { "an": "2026-12-06T02:00:00Z", "gun_baslangic": "05:00", "kasa_gunu": "2026-12-06", "not": "05:00 Türkiye: yeni kasa günü" },
+    { "an": "2026-12-05T21:00:00Z", "gun_baslangic": "05:00", "kasa_gunu": "2026-12-05", "not": "gece yarısı (00:00 Türkiye): gün değişmez" },
+    { "an": "2026-12-05T21:00:00Z", "gun_baslangic": "00:00", "kasa_gunu": "2026-12-06", "not": "gün başı 00:00 ise gece yarısı yeni gün" },
+    { "an": "2026-12-05T02:30:00Z", "gun_baslangic": "06:00", "kasa_gunu": "2026-12-04", "not": "05:30 Türkiye, gün başı 06:00: önceki gün" }
+  ]
+}
