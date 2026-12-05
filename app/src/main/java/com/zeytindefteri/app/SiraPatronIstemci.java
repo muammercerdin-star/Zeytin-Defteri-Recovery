@@ -4,6 +4,8 @@ import android.os.Handler;
 import android.os.Looper;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -18,7 +20,8 @@ import org.json.JSONObject;
 
 /**
  * Patron Kokpiti'nin sira.zeytindefteri.tr istemcisi (Faz 2 salt okunur; yazmalar: /olaylar/okundu ve Faz 3'te
- * bildirim kaydı /patron/cihaz ile hat eşiği /patron/ayar).
+ * bildirim kaydı /patron/cihaz ile hat eşiği /patron/ayar). T3b: cari için yalnız GET /uretici ve GET /cari; patron
+ * telefonu üretici ya da cari YAZMAZ.
  * Oturum çerezi (zs_oturum) PatronDepo'da Keystore ile şifreli durur; her istekte "Cookie" başlığıyla gider.
  * Origin başlığı gönderilmez. Bütün ağ çağrıları arka plan iş parçacığında (calistir) yapılır; UI iş
  * parçacığından çağrılırsa IllegalStateException. Çerez, şifre ve cevap gövdesi hiçbir yere loglanmaz.
@@ -139,6 +142,54 @@ final class SiraPatronIstemci {
         }
         depo.olayOnbellekYaz(metin, System.currentTimeMillis());
         return metin;
+    }
+
+    // ------------------------------------------------------------------ cari (T3b, yalnız GET)
+
+    /** GET /api/yaghane/uretici: bütün üreticiler, ham JSON (veri_sifreli). Önbelleğe cariYenile yazar. */
+    String ureticiler() throws PatronYanit.Hata {
+        String metin = getir("/api/yaghane/uretici");
+        if (!CariOnbellek.ureticiGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/cari?sonra=&limit= (limit 1..500): bir sayfa şifreli hareket, ham JSON. */
+    String cari(long sonra, int limit) throws PatronYanit.Hata {
+        long s = Math.max(0, sonra);
+        int l = Math.max(1, Math.min(CariOnbellek.SAYFA_LIMIT, limit));
+        String metin = getir("/api/yaghane/cari?sonra=" + s + "&limit=" + l);
+        if (!CariOnbellek.sayfaGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /**
+     * Cari önbelleğini yeniler: üretici listesi + cari hareketleri, devam=false olana kadar sayfa sayfa (500).
+     * Önbellek varsa ve bugün tam yenilendiyse yalnız son kimlikten sonrası çekilir; değilse baştan (silindi değişimi
+     * kaçmasın diye günde bir tam yenileme). Yalnız HAM (şifreli) JSON yazılır. Hata olursa önbellek değişmez.
+     */
+    void cariYenile() throws PatronYanit.Hata {
+        arkaPlandaMi();
+        long simdi = System.currentTimeMillis();
+        PatronDepo.CariKayit eski = depo.cariOnbellek();
+        boolean tam = eski == null || CariOnbellek.tamGerekli(eski.tamZaman, simdi);
+        String uretici = ureticiler();
+        long sonra = tam ? 0 : CariOnbellek.sonKimlik(eski.cari);
+        List<String> sayfalar = new ArrayList<>();
+        for (int i = 0; i < CariOnbellek.EN_COK_SAYFA; i++) {
+            String sayfa = cari(sonra, CariOnbellek.SAYFA_LIMIT);
+            sayfalar.add(sayfa);
+            long son = CariOnbellek.sonKimlik(sayfa);
+            if (!CariOnbellek.devam(sayfa) || son <= sonra) {
+                break;
+            }
+            sonra = son;
+        }
+        String birlesik = CariOnbellek.birlestir(tam ? null : eski.cari, sayfalar);
+        depo.cariOnbellekYaz(uretici, birlesik, simdi, tam ? simdi : eski.tamZaman);
     }
 
     /** POST /api/yaghane/olaylar/okundu {son_id}: patron telefonunun bu fazdaki tek yazması. Okunmamış sayıyı döner. */

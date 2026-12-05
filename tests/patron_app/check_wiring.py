@@ -32,8 +32,11 @@ YENI = [
     "FabrikaParolaActivity.java", "PatronOlaylarActivity.java", "PatronDefterActivity.java",
     "PatronBilgiActivity.java", "PatronCariActivity.java", "PatronKasaActivity.java", "YaghaneHomeActivity.java",
     "PatronBildirim.java", "PatronBildirimKayit.java", "PatronBildirimAyarActivity.java",
+    # T3b
+    "CariModel.java", "CariOnbellek.java",
 ]
-SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java"]
+SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
+       "CariModel.java", "CariOnbellek.java"]
 
 # ---------------------------------------------------------------- log yok, saf sınıflarda android yok
 for name in YENI:
@@ -51,9 +54,9 @@ check(taban == "https://sira.zeytindefteri.tr" and ('"' + taban + '"') in stub, 
 check(not re.search(r"header\(\s*\"Origin\"", ist) and "addHeader" not in ist, "Origin başlığı gönderilmez")
 check('header("Cookie", PatronYanit.CEREZ_ADI + "=" + cerez)' in ist, "çerez Cookie başlığıyla gider")
 uclar = sorted(set(re.findall(r'"(/api/yaghane/[a-z/]+)', ist)))
-check(uclar == ["/api/yaghane/cikis", "/api/yaghane/giris", "/api/yaghane/kokpit", "/api/yaghane/olaylar",
-                "/api/yaghane/olaylar/okundu", "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz"],
-      "yalnız giris, cikis, kokpit, olaylar, okundu + Faz 3 patron/cihaz, patron/ayar: " + str(uclar))
+check(uclar == ["/api/yaghane/cari", "/api/yaghane/cikis", "/api/yaghane/giris", "/api/yaghane/kokpit", "/api/yaghane/olaylar",
+                "/api/yaghane/olaylar/okundu", "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz", "/api/yaghane/uretici"],
+      "yalnız giris, cikis, kokpit, olaylar, okundu + Faz 3 patron/cihaz, patron/ayar + T3b cari, uretici: " + str(uclar))
 check(ist.count(".post(RequestBody") == 5, "POST yalnız giris, okundu, cikis, patron/cihaz ve patron/ayar")
 check(not re.search(r"\.(put|patch)\(RequestBody", ist), "PUT/PATCH yok")
 check(ist.count(".delete(RequestBody") == 1, "DELETE yalnız bir yerde")
@@ -65,6 +68,20 @@ check(".callTimeout(8, TimeUnit.SECONDS)" in ist, "kısa istemci 8 sn")
 check("Looper.myLooper() == Looper.getMainLooper()" in ist, "UI iş parçacığında ağ engellenir")
 check("Executors.newSingleThreadExecutor()" in ist, "ağ arka plan iş parçacığında")
 check("depo.cerezSil()" in ist and "Tur.OTURUM_YOK" in ist, "401'de çerez silinir")
+
+# T3b: patron telefonu cari için YAZMAZ — /uretici ve /cari yalnız getir() (GET) ile; POST sayısı değişmedi (5).
+cari_govde = ist[ist.index("String ureticiler()"):ist.index("int okundu(")]
+check('getir("/api/yaghane/uretici")' in cari_govde and 'getir("/api/yaghane/cari?sonra="' in cari_govde, "cari: /uretici ve /cari yalnız getir (GET)")
+check(not re.search(r"\.(post|put|patch|delete)\(", cari_govde) and "RequestBody" not in cari_govde, "cari bölümünde yazma çağrısı yok")
+check(ist.count('"/api/yaghane/uretici') == 1 and ist.count('"/api/yaghane/cari') == 1, "cari uçları istemcide tek yerde")
+check("CariOnbellek.SAYFA_LIMIT" in cari_govde and "CariOnbellek.devam(sayfa)" in cari_govde, "cari sayfa sayfa (500), devam=false olana kadar")
+check("CariOnbellek.tamGerekli(" in cari_govde and "CariOnbellek.sonKimlik(eski.cari)" in cari_govde, "artımlı ?sonra=son_id + günde bir tam yenileme")
+check("depo.cariOnbellekYaz(uretici, birlesik," in cari_govde, "önbelleğe yalnız ham üretici + birleşik ham cari yazılır")
+for name in YENI + ["PatronCariActivity.java", "PatronDefterActivity.java"]:
+    text = read(name)
+    if name == "SiraPatronIstemci.java":
+        continue
+    check('"/api/yaghane/cari' not in text and '"/api/yaghane/uretici' not in text, name + ": cari ucuna doğrudan istek yok")
 
 # ---------------------------------------------------------------- depo
 depo = read("PatronDepo.java")
@@ -115,7 +132,8 @@ check("istemci.okundu(son)" in olay and "istemci.olaylar(" in olay, "olay ekran�
 bilgi = read("PatronBilgiActivity.java")
 check("Kasa ve cari ofis bilgisayarından girilecek; bu ekran yakında burada görünecek." in bilgi, "Cari/Kasa bilgi kartı")
 for name in ["PatronBilgiActivity.java", "PatronCariActivity.java", "PatronKasaActivity.java", "PatronDefterActivity.java",
-             "YaghaneHomeActivity.java", "PatronOlaylarActivity.java", "PatronEkran.java"]:
+             "YaghaneHomeActivity.java", "PatronOlaylarActivity.java", "PatronEkran.java",
+             "CariModel.java", "CariOnbellek.java"]:
     text = read(name)
     check("YaghaneFinance" not in text and "YaghaneQueue" not in text and "YaghaneWebBridge" not in text,
           name + ": yerel kasa/kuyruk ve web köprüsü yok")

@@ -41,6 +41,15 @@ public final class KokpitModelTest {
         return out;
     }
 
+    /** T3b: ayar.kasa_acik (Cari sekmesi, Veresiye kartı ve Defter rozetleri buna bakar). */
+    private static void kasa(String ornekJson, String eksikJson) {
+        esit(false, KokpitModel.oku(ornekJson).kasaAcik, "kasa_acik false");
+        esit(true, KokpitModel.oku(ornekJson.replace("\"kasa_acik\": false", "\"kasa_acik\": true")).kasaAcik, "kasa_acik true");
+        esit(true, KokpitModel.oku(ornekJson.replace("\"kasa_acik\": false", "\"kasa_acik\": 1")).kasaAcik, "kasa_acik 1");
+        esit(false, KokpitModel.oku(ornekJson.replace("\"kasa_acik\": false", "\"kasa_acik\": null")).kasaAcik, "kasa_acik null → kapalı");
+        esit(false, KokpitModel.oku(eksikJson).kasaAcik, "alan yoksa kapalı (eski sunucu)");
+    }
+
     public static void main(String[] args) throws Exception {
         Path dir = Paths.get(args[0]);
         JSONObject v = new JSONObject(oku(Paths.get(args[1])));
@@ -56,6 +65,7 @@ public final class KokpitModelTest {
         bicimler();
         bozuk();
         bildirim(ornekJson);
+        kasa(ornekJson, oku(dir.resolve("eksik.json")));
 
         System.out.println("PASS " + gecen + "/" + toplam + " KokpitModel");
         if (gecen != toplam) {

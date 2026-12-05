@@ -18,11 +18,13 @@ PATRON="$PATRON $M/PatronDefterActivity.java $M/PatronBilgiActivity.java $M/Patr
 # Faz 3: patron bildirimi (Notification/FCM stub'ları tests/patron_app/stubs'ta). ZeytinMessagingService burada
 # derlenmez (Meydan/Sıram bağımlılıkları); patron dalı tests/patron_app/check_wiring.py ile denetlenir.
 PATRON="$PATRON $M/PatronBildirim.java $M/PatronBildirimKayit.java $M/PatronBildirimAyarActivity.java"
+# T3b: cari (saf model + önbellek kuralları).
+PATRON="$PATRON $M/CariModel.java $M/CariOnbellek.java"
 java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -Xlint:-serial -Werror -encoding UTF-8 --release 11 -d "$D" $STUBS \
   $M/UserRole.java $M/YaghaneQueue.java $M/YaghaneFinance.java $M/TurkishText.java $M/RoleActivity.java \
   $M/YaghaneUi.java $M/YaghaneHomeActivity.java $M/YaghaneLedgerActivity.java $M/YaghaneCariActivity.java \
   $M/YaghaneKasaActivity.java $M/TezgahWebLink.java $M/YaghaneWebBridge.java $PATRON tests/yaghane_ui/YaghaneUiTest.java
-echo "DERLENDİ: YaghaneUi, YaghaneHome (Patron Kokpiti)/Ledger/Cari/Kasa, Patron ekranları, istemci, depo, YaghaneWebBridge, RoleActivity (Android stub'larıyla)"
+echo "DERLENDİ: YaghaneUi, YaghaneHome (Patron Kokpiti)/Ledger/Cari/Kasa, Patron ekranları, CariModel, istemci, depo, YaghaneWebBridge, RoleActivity (Android stub'larıyla)"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$D" com.zeytindefteri.app.YaghaneUiTest
 # İş Emri #03: bilgisayar bağlantısı bağlantıları + stub imzalarının gerçek sınıflarla aynı olduğu.
 python3 -B tests/yaghane_ui/check_web_wiring.py

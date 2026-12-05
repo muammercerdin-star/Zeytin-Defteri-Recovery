@@ -19,7 +19,8 @@ import javax.crypto.spec.GCMParameterSpec;
  * - "patron_kokpit": oturum çerezi ve fabrika sırrı, Android Keystore'da (AndroidKeyStore, AES/GCM) bu uygulama
  *   kullanıcısına özel takma adla üretilen anahtarla şifreli; ayrıca kısa ad, fabrika adı, kullanıcı adı.
  * - "patron_onbellek": son kokpit ve olay JSON'u, ham hâliyle (isimler şifreli) ve alındığı zamanla; Faz 3'te
- *   bildirilen son olay kimliği (aynı olay iki kez bildirilmez). Çözülmüş isim diske hiç yazılmaz.
+ *   bildirilen son olay kimliği (aynı olay iki kez bildirilmez). T3b'de cari: /uretici ve /cari cevapları yine HAM
+ *   (veri_sifreli) hâliyle, alındığı ve son tam yenilendiği zamanla. Çözülmüş isim, tutar ya da not diske hiç yazılmaz.
  * - Faz 3 bildirim ayarları ("patron_kokpit"): bildirim açık mı (varsayılan açık), gece de bildir (varsayılan açık)
  *   ve sunucuya kaydedilen FCM jetonu (kapatırken / çıkışta silmek için). Jeton bir cihaz tanımlayıcısıdır, loglanmaz.
  * İki tercih dosyası da Google yedeğine ve cihaz aktarımına girmez (res/xml/push_*_rules.xml).
@@ -43,6 +44,10 @@ final class PatronDepo {
     private static final String K_OLAY = "olay_json";
     private static final String K_OLAY_ZAMAN = "olay_zaman";
     private static final String K_SON_BILDIRILEN = "son_bildirilen_olay";
+    private static final String K_URETICI = "uretici_json";
+    private static final String K_CARI = "cari_json";
+    private static final String K_CARI_ZAMAN = "cari_zaman";
+    private static final String K_CARI_TAM = "cari_tam_zaman";
     private static final String K_BILDIRIM = "bildirim_acik";
     private static final String K_GECE = "bildirim_gece";
     private static final String K_FCM = "bildirim_fcm";
@@ -175,6 +180,52 @@ final class PatronDepo {
     Onbellek olayOnbellek() {
         String j = onbellek().getString(K_OLAY, null);
         return j == null ? null : new Onbellek(j, onbellek().getLong(K_OLAY_ZAMAN, 0));
+    }
+
+    /** Cari önbelleği (T3b): ham üretici ve hareket JSON'u (şifreli), son alım ve son tam yenileme zamanı. */
+    static final class CariKayit {
+        final String uretici;
+        final String cari;
+        final long zaman;
+        final long tamZaman;
+
+        CariKayit(String uretici, String cari, long zaman, long tamZaman) {
+            this.uretici = uretici;
+            this.cari = cari;
+            this.zaman = zaman;
+            this.tamZaman = tamZaman;
+        }
+    }
+
+    /** Ham (şifreli) üretici ve cari cevaplarını yazar; çözülmüş veri buraya gelmez. */
+    void cariOnbellekYaz(String ureticiJson, String cariJson, long zaman, long tamZaman) {
+        onbellek().edit()
+                .putString(K_URETICI, ureticiJson)
+                .putString(K_CARI, cariJson)
+                .putLong(K_CARI_ZAMAN, zaman)
+                .putLong(K_CARI_TAM, tamZaman)
+                .apply();
+    }
+
+    CariKayit cariOnbellek() {
+        String u = onbellek().getString(K_URETICI, null);
+        String h = onbellek().getString(K_CARI, null);
+        if (u == null || h == null) {
+            return null;
+        }
+        long zaman = onbellek().getLong(K_CARI_ZAMAN, 0);
+        long tam = onbellek().getLong(K_CARI_TAM, 0);
+        return new CariKayit(u, h, zaman, tam);
+    }
+
+    /** Kasa kapatılınca cari önbelleği silinir (şifreli de olsa gereksiz veri telefonda kalmaz). */
+    void cariOnbellekSil() {
+        onbellek().edit()
+                .remove(K_URETICI)
+                .remove(K_CARI)
+                .remove(K_CARI_ZAMAN)
+                .remove(K_CARI_TAM)
+                .apply();
     }
 
     // ------------------------------------------------------------------ bildirim (Faz 3)
