@@ -1,0 +1,5 @@
+# Android uyumluluk taraması: bilinen ve geçici olarak izin verilen bulgular (T4a).
+# Biçim: kural|dosya (depo köküne göre)|satırın kırpılmış metni
+# T4a'da (5 Aralık 2026) bugünkü app/src/main/java taramasında bulgu YOK; liste boş.
+# Buraya yalnız Android işi ayrı bir iş emriyle düzeltilene kadar satır eklenir; düzeltilen satır listeden silinir
+# (silinmezse tarama "artık bulunmayan satır" hatası verir).

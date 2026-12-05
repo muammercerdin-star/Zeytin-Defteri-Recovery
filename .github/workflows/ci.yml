@@ -57,9 +57,13 @@ jobs:
       - name: Test betiklerini doğrula
         run: |
           set -eu
-          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page sira_web sira_worker patron_app; do
+          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page sira_web sira_worker patron_app android_uyum; do
             test -f "tests/$suite/run.sh" || { echo "Eksik: tests/$suite/run.sh"; exit 1; }
           done
+
+      # T4a: minSdk 24 Android'de olmayan ya da farklı davranan Java kullanımı (ör. regex "(?U)") derlemeden önce yakalanır.
+      - name: tests/android_uyum
+        run: sh tests/android_uyum/run.sh
 
       - name: tests/yaghane
         run: sh tests/yaghane/run.sh
