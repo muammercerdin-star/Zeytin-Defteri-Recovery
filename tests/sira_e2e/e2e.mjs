@@ -337,6 +337,91 @@ try {
   const isabetMetni = await ofis.textContent("#isabet-deger");
   check(/\d+ işlemde ort\. ±\d+ dk/.test(isabetMetni), "başlatılan işlemlerden sonra ofis tahmin isabetini ölçer: " + isabetMetni);
 
+  // ------------------------------------------------ T1: yeni panel görünümü (sol menü)
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni");
+  await ofis.waitForSelector("html.panel-hazir #panel-nav a");
+  check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Canlı sıra")), "yeni görünüm Canlı sıra ile açılır");
+  check(await ofis.locator("#tablo").isVisible() && await ofis.locator("#panel-yan").isVisible(), "masaüstünde sol menü ve sıra tablosu");
+  const sayfaAdlari = { teslim: "Teslim bekleyenler", bitenler: "Bitenler", kayitlar: "Kayıtlar", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Kullanım", sira: "Canlı sıra" };
+  const sayfaOgesi = { teslim: "#bitenler", bitenler: "#biten-tablo", kayitlar: "#rapor-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
+  for (const [sayfa, ad] of Object.entries(sayfaAdlari)) {
+    await ofis.click('#panel-nav a[href="#' + sayfa + '"]');
+    await ofis.waitForFunction((s) => document.documentElement.dataset.sayfa === s, sayfa);
+    const baslik = (await ofis.textContent("#panel-baslik")).trim();
+    const gorunur = await ofis.locator(sayfaOgesi[sayfa]).isVisible();
+    const tek = await ofis.locator('#panel-nav a[aria-current="page"]').count();
+    check(baslik === ad && gorunur && tek === 1, "menüden sayfaya ulaşılır: " + sayfa + " (" + baslik + ", görünür " + gorunur + ")");
+  }
+  await ofis.screenshot({ path: cikti + "/9-yeni-canli-sira.png" });
+  // F2 → Yeni müşteri; ekle → başlat → bitir → yağ → teslim
+  await ofis.locator("body").click({ position: { x: 900, y: 860 } });
+  await ofis.keyboard.press("F2");
+  await ofis.waitForSelector("#yeni-form:not(.gizli)");
+  check(await ofis.evaluate(() => document.activeElement && document.activeElement.id === "y-kasa"), "F2 formu açar, kasa alanına odaklanır");
+  await ofis.fill("#y-kasa", "4");
+  await ofis.fill("#y-kg", "150");
+  await ofis.click("#yeni-form button[type=submit]");
+  await ofis.waitForSelector("#qr-panel:not(.gizli) canvas");
+  const yeniKod = ((await ofis.textContent("#qr-kod")).match(/Kod (\d+)/) || [])[1];
+  check(Boolean(yeniKod), "yeni görünümde müşteri eklendi: " + yeniKod);
+  await ofis.click("#qr-kapat");
+  await ofis.click("#yeni-vazgec");
+  const ySatir = ofis.locator("#tablo tr").filter({ hasText: yeniKod });
+  await ySatir.locator("button", { hasText: "Başlat" }).click();
+  await ySatir.locator("button", { hasText: /^Bitti$/ }).waitFor();
+  await ySatir.locator("button", { hasText: /^Bitti$/ }).click();
+  await ofis.click('#panel-nav a[href="#teslim"]');
+  const tSatir = ofis.locator("#biten-tablo tr").filter({ hasText: yeniKod });
+  await tSatir.waitFor();
+  check(await tSatir.isVisible(), "biten müşteri Teslim bekleyenlerde");
+  const teslimRozet = Number(await ofis.textContent('.panel-rozet[data-rozet="teslim"]'));
+  check(teslimRozet >= 1, "teslim rozeti sayar: " + teslimRozet);
+  await tSatir.locator("button", { hasText: "Yağ yaz" }).click();
+  await tSatir.locator("input").first().fill("30");
+  await tSatir.locator("button[type=submit]").click();
+  await tSatir.locator("button", { hasText: "Teslim et" }).waitFor();
+  await tSatir.locator("button", { hasText: "Teslim et" }).click();
+  await ofis.waitForFunction((k) => {
+    const satir = [...document.querySelectorAll("#biten-tablo tr")].find((tr) => tr.textContent.includes(k));
+    return satir && satir.querySelector(".durum.teslim") && satir.offsetParent === null;
+  }, yeniKod, { timeout: 15000 });
+  check(true, "teslim edilen müşteri Teslim bekleyenlerden düşer");
+  await ofis.click('#panel-nav a[href="#bitenler"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "bitenler");
+  check(await ofis.locator("#biten-tablo tr").filter({ hasText: yeniKod }).isVisible(), "teslim edilen Bitenlerde görünür");
+  const yeniDurum = await db.prepare("SELECT durum, teslim FROM sira WHERE kod = ?").bind(yeniKod).first();
+  check(yeniDurum.durum === "bitti" && Boolean(yeniDurum.teslim), "yeni görünümde akış sunucuya yazıldı: " + JSON.stringify(yeniDurum));
+  // "/" arama kutusuna götürür (başka sayfadayken de)
+  await ofis.click('#panel-nav a[href="#kayitlar"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "kayitlar");
+  await ofis.locator("#panel-baslik").focus();
+  await ofis.keyboard.press("/");
+  check(await ofis.evaluate(() => document.activeElement && document.activeElement.id === "ara"), "/ arama kutusuna odaklanır");
+  await ofis.keyboard.type(yeniKod);
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "sira");
+  check(true, "başka sayfada aranınca Canlı sıra açılır");
+  await ofis.fill("#ara", "");
+  // Telefon (390 px): menü katlanır, açılır, kapanır
+  await ofis.setViewportSize({ width: 390, height: 844 });
+  const menuDugme = ofis.locator("#panel-menu-dugme");
+  check(await menuDugme.isVisible() && !(await ofis.locator("#panel-yan").isVisible()), "390 px'te menü katlı, Menü düğmesi görünür");
+  check(await menuDugme.getAttribute("aria-expanded") === "false", "Menü kapalıyken aria-expanded=false");
+  await menuDugme.click();
+  check(await ofis.locator("#panel-yan").isVisible() && await menuDugme.getAttribute("aria-expanded") === "true", "Menü açılır (aria-expanded=true)");
+  await ofis.screenshot({ path: cikti + "/9b-yeni-telefon-menu.png" });
+  await ofis.click('#panel-nav a[href="#kullanim"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "kullanim");
+  check(!(await ofis.locator("#panel-yan").isVisible()) && await menuDugme.getAttribute("aria-expanded") === "false", "öğeye dokununca menü kapanır");
+  const tasma = await ofis.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(tasma <= 1, "390 px'te yatay taşma yok: " + tasma);
+  await ofis.setViewportSize({ width: 1366, height: 900 });
+  // Eski görünüme dönüş
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.waitForSelector("#tablo tr");
+  check(await ofis.locator("#panel-nav").count() === 0 && await ofis.locator(".marka-cubuk").isVisible(), "?gorunum=eski eski görünüme döndürür");
+  check(await ofis.evaluate(() => localStorage.getItem("zs_gorunum")) === "eski", "seçim tarayıcıda saklanır");
+  check((await ofis.textContent("#gorunum-dugme")).includes("kapalı"), "Kullanım kartında görünüm düğmesi kapalı görünür");
+
   // ------------------------------------------------ çıkış izi bırakmaz
   await hav.click("#cikis");
   await hav.waitForURL("**/yaghane/");

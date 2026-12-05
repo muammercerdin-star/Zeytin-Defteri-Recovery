@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-16";'), "sw önbellek sürümü bir arttı (zs-16)");
+    check(sw.includes('const SURUM = "zs-17";'), "sw önbellek sürümü bir arttı (zs-17, T1 panel)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -820,6 +820,121 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(ofS.includes("govde.ucret_kg = ucret") && ofS.includes("ucretKg: s.ucret_kg"), "ofis ücreti ayarlar ve fişe verir");
   check(ofS.includes("govde.yag_birimi = birim") && ofS.includes("govde.hak_orani = oran"), "ayar formu birim ve hak oranı gönderir");
   check(/beklenen: "teslim"/.test(ofS) && /beklenen: "teslim"/.test(readFileSync(join(js2, "havuzcu.js"), "utf8")), "teslim geri al iki panelde");
+}
+
+// ---------------------------------------------------------------- T1: yeni panel iskeleti (sol menü)
+{
+  const P = await import(join(js, "panel-menu.js"));
+  const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+  const of = readFileSync(join(js, "ofis.js"), "utf8");
+  const pj = readFileSync(join(js, "panel.js"), "utf8");
+  const css = readFileSync(join(web, "yaghane/panel.css"), "utf8");
+  const gor = readFileSync(join(js, "gorunum.js"), "utf8");
+  const vm = await import("node:vm");
+
+  // Görünüm seçimi: gorunum.js'i sahte tarayıcıda çalıştır.
+  const gorunumCalistir = (arama, kayitli) => {
+    const depo = new Depo();
+    if (kayitli) {
+      depo.setItem("zs_gorunum", kayitli);
+    }
+    const siniflar = new Set();
+    const ctx = {
+      URLSearchParams,
+      window: { location: { search: arama }, localStorage: depo, setTimeout: () => 0 },
+      document: { documentElement: { classList: { add: (c) => siniflar.add(c) } } },
+    };
+    vm.runInNewContext(gor, ctx);
+    return { yeni: siniflar.has("yeni-panel"), kayit: depo.getItem("zs_gorunum") };
+  };
+  esit(gorunumCalistir("", null), { yeni: false, kayit: null }, "varsayılan ESKİ görünüm (hiçbir şey yazılmaz)");
+  esit(gorunumCalistir("", "yeni"), { yeni: true, kayit: "yeni" }, "localStorage zs_gorunum=yeni yeni görünümü açar");
+  esit(gorunumCalistir("?gorunum=yeni", null), { yeni: true, kayit: "yeni" }, "?gorunum=yeni seçer ve saklar");
+  esit(gorunumCalistir("?gorunum=eski", "yeni"), { yeni: false, kayit: "eski" }, "?gorunum=eski eski görünüme döndürür");
+  esit(gorunumCalistir("?gorunum=baska", "eski"), { yeni: false, kayit: "eski" }, "geçersiz adres değeri yok sayılır");
+  esit([P.adresGorunumu("?gorunum=yeni"), P.adresGorunumu("?gorunum=eski"), P.adresGorunumu("?x=1")], ["yeni", "eski", null], "adres kuralı modülde de aynı");
+  check(P.GORUNUM_ANAHTARI === "zs_gorunum" && gor.includes('var ANAHTAR = "zs_gorunum";'), "seçim anahtarı zs_gorunum");
+
+  // Eski görünüm: ofis.js'in kullandığı bütün id'ler sayfada aynen duruyor.
+  const idler = [...new Set([...of.matchAll(/\$\("([a-z0-9-]+)"\)/g)].map((m) => m[1]))];
+  const jsUretir = [...of.matchAll(/\.id = "([a-z0-9-]+)"/g)].map((m) => m[1]);
+  const eksik = idler.filter((id) => !ofHtml.includes('id="' + id + '"') && !jsUretir.includes(id));
+  esit(eksik, [], "ofis.js'in kullandığı id'lerin hepsi ofis.html'de (" + idler.length + " id)");
+  for (const id of ["yeni-form", "qr-panel", "tablo", "biten-tablo", "bitenler", "rapor-tablo", "ayar-form", "anahtar-kart", "kullanici-kart", "isabet", "ara", "durakla-yer", "yeni-ac", "cikis", "mesajlar"]) {
+    check(ofHtml.includes('id="' + id + '"'), "eski id duruyor: " + id);
+  }
+  check(ofHtml.includes('<button type="button" id="gorunum-dugme" aria-pressed="false">Yeni panel görünümü (deneme)</button>'), "Kullanım kartında görünüm düğmesi");
+  check(ofHtml.indexOf('id="gorunum-dugme"') > ofHtml.indexOf('id="isabet"'), "düğme Kullanım kartında");
+  check(ofHtml.includes('<link rel="stylesheet" href="/yaghane/panel.css">') && ofHtml.includes('<script src="/yaghane/js/gorunum.js"></script>'), "panel stili ayrı dosyada, seçim head içinde");
+  // ofis.js mantığı değişmedi: yalnız panel bildirimi eklendi.
+  check(of.includes('import { panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(r.body, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
+  check(/if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelVerisi hiçbir şey yapmaz");
+  check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "panel yalnız yeni görünümde kurulur");
+  // Eski görünümde panel.css hiçbir şeyi değiştirmez: her kural yeni görünüme ya da panelin kendi sınıflarına bağlı.
+  const kurallar = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{/g, "").split("}").map((k) => k.split("{")[0].trim()).filter(Boolean);
+  const kapsamsiz = kurallar.flatMap((k) => k.split(",").map((x) => x.trim())).filter((x) => !/^(html\.yeni-panel|\.panel-|body\.panel-menu-acik)/.test(x));
+  esit(kapsamsiz, [], "panel.css kuralları yalnız yeni görünümde");
+  check(css.includes("#0F1F2A") && css.includes("#6CC04A") && css.includes("#F2B33D") && css.includes("#EEF2EC"), "iş emrindeki renkler");
+  check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(pj + gor), "panel satır içi stil ve HTML kullanmaz (CSP)");
+  check(!/fetch\(|api\(/.test(pj), "panel ek istek atmaz");
+  const swP = readFileSync(join(web, "yaghane/sw.js"), "utf8");
+  check(swP.includes('"/yaghane/panel.css",'), "panel.css önbellek listesinde");
+
+  // Menü: tek dizi, gruplar, sayfalara ulaşım.
+  const gruplar = P.menuGruplari(P.MENU).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
+  esit(gruplar, [
+    "Günlük iş:Canlı sıra|Yeni müşteri|Teslim bekleyenler|Bitenler",
+    "Yayın:TV ekranı",
+    "Raporlar:Kayıtlar",
+    "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|Kullanım",
+  ], "menü grupları ve sırası");
+  check(!P.MENU.some((o) => /kasa|cari|depo/i.test(o.id + o.ad)), "bugün olmayan işlev (Kasa, Cari, Depo) menüde yok");
+  for (const sayfa of P.SAYFALAR) {
+    check(P.MENU.some((o) => o.id === sayfa), "her sayfaya menüden ulaşılır: " + sayfa);
+    esit(P.sayfaCoz("#" + sayfa), { sayfa, eylem: null }, "yönlendirme #" + sayfa);
+    check(sayfa === "teslim" || pj.includes('sayfaKabi("' + sayfa + '"'), "sayfa kabı kurulur: " + sayfa);
+  }
+  check(pj.includes('panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));'), "teslim sayfası Bitenler bölümünü süzer");
+  check(css.includes('html.yeni-panel[data-sayfa="teslim"] #biten-tablo tr:not(:has(.durum.bitti))'), "teslim sayfasında yalnız teslim bekleyenler");
+  esit(P.sayfaCoz(""), { sayfa: "sira", eylem: null }, "varsayılan sayfa Canlı sıra");
+  esit(P.sayfaCoz("#yok-boyle"), { sayfa: "sira", eylem: null }, "bilinmeyen adres Canlı sıraya düşer");
+  esit(P.sayfaCoz("#yeni"), { sayfa: "sira", eylem: "yeni" }, "#yeni Yeni müşteri formunu açar");
+  check(P.MENU.find((o) => o.id === "tv").dis === "/yaghane/tv.html" && ofHtml.includes('href="/yaghane/tv.html"'), "TV ekranı mevcut Ekrana yansıt bağlantısını açar");
+  esit(P.sayfaBasligi("ayarlar"), "Ayarlar ve tarife", "sayfa başlığı menüden");
+  // Ayar koşulu: ileride Kasa gibi öğe tek satırla eklenir, ayar kapalıyken görünmez.
+  const deneme = [...P.MENU, { id: "kasa", grup: "Günlük iş", ad: "Kasa", kosul: "kasa_acik" }];
+  check(!P.gorunurOgeler(deneme, { kasa_acik: 0 }).some((o) => o.id === "kasa"), "ayar kapalıyken koşullu öğe görünmez");
+  check(P.gorunurOgeler(deneme, { kasa_acik: 1 }).some((o) => o.id === "kasa"), "ayar açıkken koşullu öğe görünür");
+  check(!P.gorunurOgeler(deneme, null).some((o) => o.id === "kasa") && P.gorunurOgeler(deneme, null).length === P.MENU.length, "veri yokken koşulsuz öğeler");
+
+  // Rozetler: yalnız /gun cevabından.
+  const gunVeri = {
+    ozet: { bekleyen: 3 },
+    sira: [
+      { durum: "sirada" }, { durum: "sirada" }, { durum: "sirada" }, { durum: "isleniyor" },
+      { durum: "bitti", yag_kg: 50, teslim: null }, { durum: "bitti", yag_kg: null, teslim: null },
+      { durum: "bitti", yag_kg: 40, teslim: 1700000000000 }, { durum: "iptal" },
+    ],
+  };
+  esit(P.rozetSayilari(gunVeri), { bekleyen: 3, teslim: 2, bitenler: 4 }, "rozetler: bekleyen, teslim bekleyen, bitenler");
+  esit(P.rozetSayilari(null), { bekleyen: 0, teslim: 0, bitenler: 0 }, "veri yokken rozet 0");
+
+  // Klavye: F2 ve /; alan odaktayken çalışmaz.
+  const govde = { tagName: "BODY" };
+  esit(P.kisayolEylemi({ key: "F2", target: govde }), "yeni", "F2 → Yeni müşteri");
+  esit(P.kisayolEylemi({ key: "/", target: govde }), "ara", "/ → arama");
+  esit(P.kisayolEylemi({ key: "/", target: { tagName: "INPUT" } }), null, "input odaktayken / yazıdır");
+  esit(P.kisayolEylemi({ key: "F2", target: { tagName: "TEXTAREA" } }), null, "yazı alanında F2 çalışmaz");
+  esit(P.kisayolEylemi({ key: "F2", target: { tagName: "SELECT" } }), null, "seçim kutusunda F2 çalışmaz");
+  esit(P.kisayolEylemi({ key: "/", target: govde, ctrlKey: true }), null, "Ctrl ile kısayol yok");
+  esit(P.kisayolEylemi({ key: "a", target: govde }), null, "başka tuş yok");
+  check(/document\.addEventListener\("keydown", kisayol\)/.test(pj) && pj.indexOf('addEventListener("keydown"') > pj.indexOf("function kur()"), "kısayollar yalnız yeni görünümde bağlanır");
+
+  // Erişilebilirlik
+  check(pj.includes('nav.setAttribute("aria-label", "Ana menü")') && pj.includes('a.setAttribute("aria-current", "page")'), "nav aria-label ve aria-current");
+  check(pj.includes('dugme.setAttribute("aria-expanded", "false")') && pj.includes('dugme.setAttribute("aria-expanded", ac ? "true" : "false")'), "telefonda Menü düğmesi aria-expanded");
+  check(/\.panel-oge \{[^}]*min-height: 48px/.test(css) && /\.panel-menu-dugme \{[^}]*min-height: 48px/.test(css), "dokunma hedefi en az 44 px");
+  check(/a\.href = "#" \+ o\.id;/.test(pj), "menü öğeleri <a href=\"#…\">");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
