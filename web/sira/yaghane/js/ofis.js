@@ -3,7 +3,7 @@ import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
 import { sonucFisiYazdir, fisYazdir, qrTuvali } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
-import { panelVerisi } from "./panel.js";
+import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
@@ -81,6 +81,31 @@ async function islem(yol, govde, ozet) {
     mesajGoster("Uygulanmadı: " + ozet + ". " + ((r.body && r.body.mesaj) || ""), "uyari");
   }
   await yukle();
+  return r;
+}
+
+/** Canlı sıradaki "Bitti" (tek dokunuş). Gösterge panelindeki "Bitti · yağı yaz" da bunu çağırır. */
+function bittiYap(s) {
+  const yol = "/api/yaghane/sira/" + s.id + "/";
+  return islem(yol + "bitti", {}, "Bitti · kod " + s.kod);
+}
+
+/**
+ * Gösterge paneli (yeni görünüm): "Bitti"nin aynısı; başarılıysa Bitenler'de o satırın mevcut yağ formu açılır.
+ * Yeni akış yok: aynı bitti işlemi ve aynı yagFormu.
+ */
+async function bittiYagYaz(id) {
+  const s = durum.veri ? durum.veri.sira.find((x) => x.id === id) : null;
+  if (!s || s.durum !== "isleniyor") {
+    return;
+  }
+  const r = await bittiYap(s);
+  if (!r || r.status >= 400) {
+    return;
+  }
+  durum.acik = s.id;
+  window.location.hash = "#bitenler";
+  await ciz(true);
 }
 
 /** Tahmin isabeti metni: çiftçiye söylenen başlama ile gerçek başlama farkı. İşaretli pozitif = geç başladı. */
@@ -347,7 +372,7 @@ function islemHucresi(s, ilk, son, ad) {
   }
   if (s.durum === "isleniyor") {
     // Tek dokunuş: yağ litresi bitenler satırından sonra yazılır.
-    kutu.append(dugme("Bitti", "ana kucuk", () => islem(yol + "bitti", {}, "Bitti · kod " + s.kod)));
+    kutu.append(dugme("Bitti", "ana kucuk", () => bittiYap(s)));
     const geri = geriDugmesi(s, yol);
     if (geri) {
       kutu.append(geri);
@@ -981,6 +1006,15 @@ function basla() {
       yukle();
     }
   }, YENILEME_MS);
+  // Yeni görünüm (T2): sekme yeniden görünür olunca beklemeden bir kez yenilenir (gizliyken istek yok).
+  if (document.documentElement.classList.contains("yeni-panel")) {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        yukle();
+      }
+    });
+  }
+  panelBagla({ adOf, bittiYagYaz });
   yukle();
 }
 

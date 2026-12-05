@@ -188,6 +188,10 @@ sonraki iş emirleri T numarasıyla yazılır. Yukarıdaki sabit kararlar (A–H
   yönlendirmesi, F2 ve `/` kısayolları), `panel.css` (yalnız `html.yeni-panel` altında). Rozetler `/api/yaghane/gun`
   cevabından gelir; ek istek yoktur.
 - **T2 — Gösterge paneli:** yeni panelde günün tek bakışlık özeti (sıra, işlenen, yağ, randıman, uyarılar). Göç yok.
+  Uygulama: yeni görünümün açılış sayfası `#ozet` (eski adresler `#sira`, `#yeni` aynen çalışır). Hesaplar saf
+  `js/ozet.js`'te (ortak.js yardımcılarıyla; kopya hesap yok), çizim `js/gosterge.js`'te. Kartlar `/api/yaghane/gun`
+  cevabından; "Son 7 gün" grafiği Kayıtlar'ın `/api/yaghane/rapor` ucundan sayfa açılırken ve günde bir kez (bugünün
+  çubuğu canlı gün verisinden). Dikkat kartı yalnız gösterir, ayarı değiştirmez. Sunucu değişikliği yok.
 - **T3 — Teslim, tahsilat, cari** (`goc-cari`): teslimde isteğe bağlı tahsilat ve müşteri cari hesabı; şifreli.
 - **T4 — Kasa, masraf, gün sonu** (`goc-kasa`): şifreli kasa defteri, masraf, gün sonu kapanışı, `TARIFE_ALTI`.
 - **T5 — Yağ deposu, ambalaj ve pirina** (`goc-stok`): tank / depo yağı, ambalaj ve pirina stoku.

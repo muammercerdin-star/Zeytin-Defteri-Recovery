@@ -340,10 +340,11 @@ try {
   // ------------------------------------------------ T1: yeni panel görünümü (sol menü)
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni");
   await ofis.waitForSelector("html.panel-hazir #panel-nav a");
-  check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Canlı sıra")), "yeni görünüm Canlı sıra ile açılır");
-  check(await ofis.locator("#tablo").isVisible() && await ofis.locator("#panel-yan").isVisible(), "masaüstünde sol menü ve sıra tablosu");
-  const sayfaAdlari = { teslim: "Teslim bekleyenler", bitenler: "Bitenler", kayitlar: "Kayıtlar", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Kullanım", sira: "Canlı sıra" };
-  const sayfaOgesi = { teslim: "#bitenler", bitenler: "#biten-tablo", kayitlar: "#rapor-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
+  check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Gösterge paneli")), "yeni görünüm Gösterge paneli ile açılır (T2)");
+  check(await ofis.locator("#ozet-kartlar").isVisible() && await ofis.locator("#panel-yan").isVisible(), "masaüstünde sol menü ve gösterge kartları");
+  const sayfaAdlari = { ozet: "Gösterge paneli", teslim: "Teslim bekleyenler", bitenler: "Bitenler", kayitlar: "Kayıtlar", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Kullanım", sira: "Canlı sıra" };
+  const sayfaOgesi = { ozet: "#ozet-kartlar", teslim: "#bitenler", bitenler: "#biten-tablo", kayitlar: "#rapor-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
   for (const [sayfa, ad] of Object.entries(sayfaAdlari)) {
     await ofis.click('#panel-nav a[href="#' + sayfa + '"]');
     await ofis.waitForFunction((s) => document.documentElement.dataset.sayfa === s, sayfa);
@@ -414,6 +415,114 @@ try {
   check(!(await ofis.locator("#panel-yan").isVisible()) && await menuDugme.getAttribute("aria-expanded") === "false", "öğeye dokununca menü kapanır");
   const tasma = await ofis.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(tasma <= 1, "390 px'te yatay taşma yok: " + tasma);
+  await ofis.setViewportSize({ width: 1366, height: 900 });
+  // ------------------------------------------------ T2: gösterge paneli
+  const ozeteGit = async () => {
+    await ofis.evaluate(() => {
+      window.location.hash = "#ozet";
+    });
+    await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
+  };
+  const kartDegerleri = () => ofis.evaluate(() => Object.fromEntries([...document.querySelectorAll(".panel-ozet-kart")].map((k) => [k.dataset.kart, k.querySelector(".panel-ozet-deger").textContent])));
+  const canliDegerler = () => ofis.evaluate(() => ({
+    bekleyen: document.getElementById("bekleyen").textContent,
+    islenen: document.getElementById("islenen").textContent,
+    yag: document.getElementById("cikan-yag").textContent,
+    biter: document.getElementById("biter").textContent,
+    teslim: document.querySelector('.panel-rozet[data-rozet="teslim"]').textContent,
+  }));
+  // Önceki adımlardan "İşleniyor" kalanlar Canlı sıradan bitirilir (hat kutusu en erken başlayanı gösterir).
+  await ofis.click('#panel-nav a[href="#sira"]');
+  const isleniyorBitti = ofis.locator("#tablo tr").filter({ has: ofis.locator("button", { hasText: /^Bitti$/ }) });
+  for (let i = 0; i < 5 && (await isleniyorBitti.count()) > 0; i++) {
+    const once = await isleniyorBitti.count();
+    await isleniyorBitti.first().locator("button", { hasText: /^Bitti$/ }).click();
+    await ofis.waitForFunction((n) => [...document.querySelectorAll("#tablo tr button")].filter((b) => b.textContent === "Bitti").length < n, once);
+  }
+  // Müşteri ekle (isimli) ve başlat: hat durumunda görünsün.
+  await ofis.click("#yeni-ac");
+  await ofis.waitForSelector("#yeni-form:not(.gizli)");
+  await ofis.fill("#y-ad", "Ayşe Öztürk");
+  await ofis.fill("#y-kasa", "10");
+  await ofis.fill("#y-kg", "400");
+  await ofis.click("#yeni-form button[type=submit]");
+  await ofis.waitForSelector("#qr-panel:not(.gizli) canvas");
+  const hatKod = ((await ofis.textContent("#qr-kod")).match(/Kod (\d+)/) || [])[1];
+  await ofis.click("#qr-kapat");
+  await ofis.click("#yeni-vazgec");
+  const hatSatir = ofis.locator("#tablo tr").filter({ hasText: hatKod });
+  await hatSatir.locator("button", { hasText: "Başlat" }).click();
+  await hatSatir.locator("button", { hasText: /^Bitti$/ }).waitFor();
+  await ozeteGit();
+  await ofis.waitForFunction(() => document.querySelector("#ozet-hat .panel-hat-ad") && document.querySelector("#ozet-hat .panel-hat-ad").textContent.includes("Ayşe Öztürk"));
+  check((await ofis.textContent("#ozet-hat .panel-hat-ad")).includes("Ayşe Öztürk · 400 kg"), "hat durumu: şimdi işlenen, ad bu bilgisayarda çözülür");
+  const ilerleme = await ofis.locator('#ozet-hat [role="progressbar"]').getAttribute("aria-valuenow");
+  check(Number(ilerleme) >= 0 && Number(ilerleme) <= 100, "ilerleme çubuğu role=progressbar, aria-valuenow: " + ilerleme);
+  const kartlar = await kartDegerleri();
+  const canli = await canliDegerler();
+  check(kartlar.bekleyen === canli.bekleyen, "Bekleyen kartı Canlı sıra ile aynı: " + kartlar.bekleyen + " / " + canli.bekleyen);
+  check(kartlar.islenen === canli.islenen, "Bugün işlenen kartı Canlı sıra ile aynı: " + kartlar.islenen + " / " + canli.islenen);
+  check(kartlar.yag === canli.yag, "Çıkan yağ kartı Canlı sıra ile aynı: " + kartlar.yag + " / " + canli.yag);
+  check(kartlar.biter === canli.biter.replace(/^~/, "") || (kartlar.biter === "Duraklatıldı" && canli.biter === "duraklatıldı"), "Sıra biter kartı Canlı sıra ile aynı: " + kartlar.biter + " / " + canli.biter);
+  check(kartlar.teslim === canli.teslim + " kişi", "Teslim bekleyen kartı menü rozetiyle aynı: " + kartlar.teslim + " / " + canli.teslim);
+  // Kayıtlar (Bugün) ile aynı sayı
+  await ofis.click('#panel-nav a[href="#kayitlar"]');
+  await ofis.click("#rapor-aralik button[data-tur=bugun]");
+  await ofis.waitForFunction(() => document.querySelector("#rapor-aralik button[data-tur=bugun]").getAttribute("aria-pressed") === "true" && document.querySelectorAll("#rapor-ozet .kutu").length >= 3);
+  await ofis.waitForTimeout(400);
+  const kayitIslenen = await ofis.evaluate(() => {
+    const kutu = [...document.querySelectorAll("#rapor-ozet .kutu")].find((k) => k.querySelector(".etiket").textContent === "İşlenen zeytin");
+    return kutu ? kutu.querySelector(".deger").textContent : "";
+  });
+  check(kayitIslenen === kartlar.islenen, "Bugün işlenen kartı Kayıtlar (Bugün) ile aynı: " + kartlar.islenen + " / " + kayitIslenen);
+  await ozeteGit();
+  // Son 7 gün grafiği
+  await ofis.waitForSelector("#ozet-hafta figure .panel-cubuk-gun");
+  check(await ofis.locator("#ozet-hafta .panel-cubuk-gun").count() === 7 && await ofis.locator("#ozet-hafta .panel-cubuk-bugun").count() === 1, "grafik 7 gün, bugün ayrı işaretli");
+  const bugunSatiri = await ofis.evaluate(() => {
+    const satirlar = [...document.querySelectorAll("#ozet-hafta table tbody tr")];
+    const son = satirlar[satirlar.length - 1];
+    return { adet: satirlar.length, gun: son.querySelector("th").textContent, kg: son.querySelector("td").textContent };
+  });
+  check(bugunSatiri.adet === 7 && bugunSatiri.gun.includes("(bugün)") && bugunSatiri.kg === kartlar.islenen, "grafiğin görünmez tablosu her günün kg'ını okutur; bugün kartla aynı: " + JSON.stringify(bugunSatiri));
+  check(await ofis.locator("#ozet-hafta .panel-cubuk[style]").count() === 0, "çubuklarda satır içi stil yok");
+  check((await ofis.textContent("#ozet-islemler .panel-islem")).includes("başladı"), "son işlem en üstte: başladı");
+  check(await ofis.locator("#ozet-dikkat .panel-dikkat-oge, #ozet-dikkat .panel-dikkat-yok").count() >= 1, "Dikkat kartı çizildi");
+  for (const id of ["ozet-hat", "ozet-hafta", "ozet-islemler", "ozet-dikkat"]) {
+    check(Boolean(await ofis.locator("#" + id).getAttribute("aria-labelledby")), "kart başlıklı: " + id);
+  }
+  await ofis.screenshot({ path: cikti + "/10-gosterge-masaustu.png", fullPage: true });
+  // "Bitti · yağı yaz": Canlı sıradaki Bitti'nin aynısı, sonra mevcut yağ formu
+  await ofis.click("#ozet-hat button.panel-hat-bitti");
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "bitenler");
+  const yagSatir = ofis.locator("#biten-tablo tr").filter({ hasText: hatKod });
+  await yagSatir.locator("input").first().waitFor();
+  const bittiDurum = await db.prepare("SELECT durum FROM sira WHERE kod = ?").bind(hatKod).first();
+  check(bittiDurum.durum === "bitti", "Bitti · yağı yaz sunucuda bitirir: " + JSON.stringify(bittiDurum));
+  await yagSatir.locator("input").first().fill("80");
+  await yagSatir.locator("button[type=submit]").click();
+  await yagSatir.locator("button", { hasText: "Teslim et" }).waitFor();
+  const yagDurum = await db.prepare("SELECT yag_kg FROM sira WHERE kod = ?").bind(hatKod).first();
+  check(Number(yagDurum.yag_kg) === 80, "ardından mevcut yağ formu yazar: " + JSON.stringify(yagDurum));
+  await ozeteGit();
+  await ofis.waitForFunction((k) => {
+    const kart = document.querySelector('.panel-ozet-kart[data-kart="islenen"] .panel-ozet-deger');
+    return kart && kart.textContent === document.getElementById("islenen").textContent && !document.querySelector("#ozet-hat").textContent.includes(k);
+  }, "Ayşe Öztürk");
+  const kartlar2 = await kartDegerleri();
+  const canli2 = await canliDegerler();
+  check(kartlar2.islenen === canli2.islenen && kartlar2.yag === canli2.yag && kartlar2.teslim === canli2.teslim + " kişi", "bitti + yağdan sonra kartlar yine Canlı sıra ile aynı: " + JSON.stringify([kartlar2, canli2]));
+  // Telefon (390 px): kartlar iki sütun, bölümler tek sütun, taşma yok
+  await ofis.setViewportSize({ width: 390, height: 844 });
+  await ofis.waitForTimeout(200);
+  const telefonDuzen = await ofis.evaluate(() => ["ozet-hat", "ozet-hafta", "ozet-islemler", "ozet-dikkat"].map((id) => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.width)];
+  }));
+  check(telefonDuzen.every((d) => d[0] === telefonDuzen[0][0] && d[1] === telefonDuzen[0][1]), "390 px'te bölümler tek sütun: " + JSON.stringify(telefonDuzen));
+  const ozetTasma = await ofis.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  check(ozetTasma <= 1, "390 px'te gösterge panelinde yatay taşma yok: " + ozetTasma);
+  await ofis.screenshot({ path: cikti + "/10b-gosterge-telefon.png", fullPage: true });
   await ofis.setViewportSize({ width: 1366, height: 900 });
   // Eski görünüme dönüş
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");

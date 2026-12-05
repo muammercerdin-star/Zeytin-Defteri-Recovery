@@ -1,4 +1,4 @@
-// Yeni ofis paneli (T1): menü verisi, sayfa yönlendirmesi, rozet sayıları ve klavye kısayolları.
+// Yeni ofis paneli (T1, T2): menü verisi, sayfa yönlendirmesi, rozet sayıları ve klavye kısayolları.
 // DOM'a dokunmaz; tarayıcıda panel.js kullanır, Node'da tests/sira_web aynısını sınar.
 
 /** Görünüm seçimi bu tarayıcıda bu anahtarla saklanır ("yeni" | "eski"; yoksa eski). */
@@ -18,6 +18,7 @@ export const GORUNUM_ANAHTARI = "zs_gorunum";
  * İleride örnek: { id: "kasa", grup: "Günlük iş", ad: "Kasa", kosul: "kasa_acik" } (tek satır + sayfası).
  */
 export const MENU = [
+  { id: "ozet", grup: "Günlük iş", ad: "Gösterge paneli" },
   { id: "sira", grup: "Günlük iş", ad: "Canlı sıra", rozet: "bekleyen" },
   { id: "yeni", grup: "Günlük iş", ad: "Yeni müşteri", kisayol: "F2" },
   { id: "teslim", grup: "Günlük iş", ad: "Teslim bekleyenler", rozet: "teslim", rozetRenk: "sari" },
@@ -31,9 +32,13 @@ export const MENU = [
 ];
 
 /** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır). */
-export const SAYFALAR = ["sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim"];
+export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim"];
 
-export const VARSAYILAN_SAYFA = "sira";
+/** Yeni görünüm Gösterge paneli ile açılır (T2). Eski adresler (#sira, #yeni) aynen çalışır. */
+export const VARSAYILAN_SAYFA = "ozet";
+
+/** Canlı sıra: Yeni müşteri formu ve arama sonuçları bu sayfada açılır. */
+export const SIRA_SAYFASI = "sira";
 
 /** Arama kutusunun süzdüğü sayfalar: başka sayfada aranırsa Canlı sıra açılır. */
 export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
@@ -64,13 +69,13 @@ export function menuGruplari(ogeler) {
 }
 
 /**
- * Adres parçasından (#teslim) sayfa ve eylem. Bilinmeyen ya da boş → varsayılan sayfa.
+ * Adres parçasından (#teslim) sayfa ve eylem. Bilinmeyen ya da boş → varsayılan sayfa (Gösterge paneli).
  * "#yeni" → Canlı sıra sayfası + Yeni müşteri formu.
  */
 export function sayfaCoz(hash) {
   const ad = String(hash || "").replace(/^#/, "").trim().toLowerCase();
   if (ad === "yeni") {
-    return { sayfa: VARSAYILAN_SAYFA, eylem: "yeni" };
+    return { sayfa: SIRA_SAYFASI, eylem: "yeni" };
   }
   if (SAYFALAR.includes(ad)) {
     return { sayfa: ad, eylem: null };
@@ -153,3 +158,4 @@ export function adresGorunumu(arama) {
   }
   return null;
 }
+

@@ -2,7 +2,9 @@
 // Bu dosya ofis.js'in mantığına dokunmaz: ofis.html'deki MEVCUT bölümleri (aynı id'lerle) sayfa kaplarına taşır,
 // menüyü ve hash yönlendirmesini kurar. Eski görünümde yalnız Kullanım kartındaki görünüm düğmesini bağlar.
 // Rozetler ofis.js'in zaten çektiği /api/yaghane/gun cevabından gelir (panelVerisi); ek istek yok.
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SAYFALAR, VARSAYILAN_SAYFA, gorunurOgeler, kisayolEylemi, menuGruplari, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
+// T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
+import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SAYFALAR, SIRA_SAYFASI, VARSAYILAN_SAYFA, gorunurOgeler, kisayolEylemi, menuGruplari, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 
 const SAAT_MS = 15000;
 const panel = { kuruldu: false, sayfa: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map() };
@@ -192,6 +194,7 @@ function sayfalariKur(main, p) {
   const ortak = yeni("div", "panel-ortak");
   ortak.append(...p.ortak);
   const kaplar = [
+    sayfaKabi("ozet", gostergeKabi()),
     sayfaKabi("sira", ...p.sira),
     sayfaKabi("bitenler", teslimBos, p.bitenler),
     sayfaKabi("kayitlar", p.raporKart),
@@ -348,6 +351,7 @@ function sayfaGoster(sayfa, odakla) {
   if (panel.sayfa === "teslim" || panel.sayfa === "bitenler") {
     $("bitenler").open = true;
   }
+  gostergeGorunur(panel.sayfa === "ozet");
   const ad = sayfaBasligi(panel.sayfa);
   $("panel-baslik").textContent = ad;
   $("panel-telefon-baslik").textContent = ad;
@@ -361,9 +365,9 @@ function sayfaGoster(sayfa, odakla) {
 }
 
 function yeniMusteri() {
-  if (panel.sayfa !== VARSAYILAN_SAYFA) {
-    history.pushState(null, "", "#" + VARSAYILAN_SAYFA);
-    sayfaGoster(VARSAYILAN_SAYFA, false);
+  if (panel.sayfa !== SIRA_SAYFASI) {
+    history.pushState(null, "", "#" + SIRA_SAYFASI);
+    sayfaGoster(SIRA_SAYFASI, false);
   }
   menuAcKapat(false);
   // ofis.js'in kendi düğmesi: formu açar ve kasa alanına odaklanır.
@@ -374,8 +378,8 @@ function yeniMusteri() {
 function yonlendir(odakla) {
   const c = sayfaCoz(window.location.hash);
   if (c.eylem === "yeni") {
-    history.replaceState(null, "", "#" + VARSAYILAN_SAYFA);
-    sayfaGoster(VARSAYILAN_SAYFA, false);
+    history.replaceState(null, "", "#" + SIRA_SAYFASI);
+    sayfaGoster(SIRA_SAYFASI, false);
     yeniMusteri();
     return;
   }
@@ -387,8 +391,8 @@ function aramaSayfasi() {
   if (ARAMA_SAYFALARI.includes(panel.sayfa)) {
     return;
   }
-  history.pushState(null, "", "#" + VARSAYILAN_SAYFA);
-  sayfaGoster(VARSAYILAN_SAYFA, false);
+  history.pushState(null, "", "#" + SIRA_SAYFASI);
+  sayfaGoster(SIRA_SAYFASI, false);
 }
 
 function kisayol(olay) {
@@ -465,6 +469,18 @@ export function panelVerisi(veri, anahtarDurumu) {
     siraDurumuYaz(veri.ayar);
     kullaniciYaz(veri.ben);
   }
+  gostergeVerisi(veri, anahtarDurumu);
+}
+
+/**
+ * ofis.js açılışta bir kez verir: adOf(s) (adı bu bilgisayarda çözer) ve bittiYagYaz(id) (Canlı sıradaki "Bitti"nin
+ * aynısı, ardından mevcut yağ formu). Eski görünümde hiçbir şey yapmaz.
+ */
+export function panelBagla(yardim) {
+  if (!panel.kuruldu) {
+    return;
+  }
+  gostergeYardimi(yardim);
 }
 
 if (typeof document !== "undefined") {

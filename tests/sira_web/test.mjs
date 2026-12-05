@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-17";'), "sw önbellek sürümü bir arttı (zs-17, T1 panel)");
+    check(sw.includes('const SURUM = "zs-18";'), "sw önbellek sürümü bir arttı (zs-18, T2 gösterge paneli)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -869,7 +869,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(ofHtml.indexOf('id="gorunum-dugme"') > ofHtml.indexOf('id="isabet"'), "düğme Kullanım kartında");
   check(ofHtml.includes('<link rel="stylesheet" href="/yaghane/panel.css">') && ofHtml.includes('<script src="/yaghane/js/gorunum.js"></script>'), "panel stili ayrı dosyada, seçim head içinde");
   // ofis.js mantığı değişmedi: yalnız panel bildirimi eklendi.
-  check(of.includes('import { panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(r.body, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
+  check(of.includes('import { panelBagla, panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(r.body, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
+  check(/export function panelBagla\(yardim\) \{\s+if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelBagla hiçbir şey yapmaz");
   check(/if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelVerisi hiçbir şey yapmaz");
   check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "panel yalnız yeni görünümde kurulur");
   // Eski görünümde panel.css hiçbir şeyi değiştirmez: her kural yeni görünüme ya da panelin kendi sınıflarına bağlı.
@@ -885,7 +886,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   // Menü: tek dizi, gruplar, sayfalara ulaşım.
   const gruplar = P.menuGruplari(P.MENU).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
   esit(gruplar, [
-    "Günlük iş:Canlı sıra|Yeni müşteri|Teslim bekleyenler|Bitenler",
+    "Günlük iş:Gösterge paneli|Canlı sıra|Yeni müşteri|Teslim bekleyenler|Bitenler",
     "Yayın:TV ekranı",
     "Raporlar:Kayıtlar",
     "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|Kullanım",
@@ -898,8 +899,11 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   }
   check(pj.includes('panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));'), "teslim sayfası Bitenler bölümünü süzer");
   check(css.includes('html.yeni-panel[data-sayfa="teslim"] #biten-tablo tr:not(:has(.durum.bitti))'), "teslim sayfasında yalnız teslim bekleyenler");
-  esit(P.sayfaCoz(""), { sayfa: "sira", eylem: null }, "varsayılan sayfa Canlı sıra");
-  esit(P.sayfaCoz("#yok-boyle"), { sayfa: "sira", eylem: null }, "bilinmeyen adres Canlı sıraya düşer");
+  esit(P.sayfaCoz(""), { sayfa: "ozet", eylem: null }, "varsayılan sayfa Gösterge paneli (T2)");
+  esit(P.sayfaCoz("#yok-boyle"), { sayfa: "ozet", eylem: null }, "bilinmeyen adres Gösterge paneline düşer");
+  esit(P.sayfaCoz("#sira"), { sayfa: "sira", eylem: null }, "eski adres #sira Canlı sırayı açar");
+  check(P.MENU[0].id === "ozet" && P.MENU[0].grup === "Günlük iş" && P.MENU[0].ad === "Gösterge paneli" && P.VARSAYILAN_SAYFA === "ozet", "menünün başında Gösterge paneli, varsayılan sayfa");
+  check(pj.includes('history.pushState(null, "", "#" + SIRA_SAYFASI);') && !/pushState\(null, "", "#" \+ VARSAYILAN_SAYFA\)/.test(pj), "Yeni müşteri ve arama Canlı sırada açılır");
   esit(P.sayfaCoz("#yeni"), { sayfa: "sira", eylem: "yeni" }, "#yeni Yeni müşteri formunu açar");
   check(P.MENU.find((o) => o.id === "tv").dis === "/yaghane/tv.html" && ofHtml.includes('href="/yaghane/tv.html"'), "TV ekranı mevcut Ekrana yansıt bağlantısını açar");
   esit(P.sayfaBasligi("ayarlar"), "Ayarlar ve tarife", "sayfa başlığı menüden");
@@ -1092,6 +1096,23 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(yakin.length === 1 && !yakin[0].baglanti && yakin[0].metin.includes("≈ 3.000 kg/saat, ayar 5.000 kg/saat"), "hız %50 içinde → hız yazılır, bağlantı yok");
   check(!readFileSync(join(js, "ozet.js"), "utf8").includes("api("), "ozet.js istek atmaz (saf)");
 
+  // Sayfa bağlantıları (statik)
+  const gj = readFileSync(join(js, "gosterge.js"), "utf8");
+  const pj2 = readFileSync(join(js, "panel.js"), "utf8");
+  const of2 = readFileSync(join(js, "ofis.js"), "utf8");
+  const css2 = readFileSync(join(web, "yaghane/panel.css"), "utf8");
+  check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(gj + readFileSync(join(js, "ozet.js"), "utf8")), "gösterge satır içi stil ve HTML kullanmaz (CSP)");
+  check(pj2.includes('sayfaKabi("ozet", gostergeKabi())'), "gösterge sayfa kabı kurulur");
+  check(gj.includes('cubuk.setAttribute("aria-hidden", "true")') || gj.includes('cubuklar.setAttribute("aria-hidden", "true")'), "görsel çubuklar ekran okuyucudan gizli");
+  check(gj.includes('el("figure", "panel-hafta")') && gj.includes('el("table", "gizli-etiket")'), "grafik <figure> + görünmez tablo");
+  check(gj.includes('cubuk.setAttribute("role", "progressbar")') && gj.includes('cubuk.setAttribute("aria-valuenow", String(yuzde))'), "ilerleme çubuğu role=progressbar, aria-valuenow");
+  check((gj.match(/api\("\/api\//g) || []).length === 1 && gj.includes('api("/api/yaghane/rapor?bas="') && !/setInterval/.test(gj), "gösterge tek ek istek (rapor), döngüye bağlı değil");
+  check(gj.includes("document.hidden"), "sayfa gizliyken haftalık istek atılmaz");
+  check(/function bittiYap\(s\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYap(s))') && of2.includes("const r = await bittiYap(s);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
+  check(/addEventListener\("visibilitychange", \(\) => \{\s+if \(document\.visibilityState === "visible"\) \{\s+yukle\(\);/.test(of2), "görünür olunca bir kez yenilenir");
+  for (let i = 0; i <= 100; i += 5) {
+    check(css2.includes(".panel-y-" + i + " { height: " + i + "%; }") && css2.includes(".panel-g-" + i + " { width: " + i + "%; }"), "yükseklik/genişlik sınıfı %" + i);
+  }
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
