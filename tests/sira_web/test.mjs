@@ -1203,6 +1203,18 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const a = await A.veriAnahtari(bayt(r.sir_hex), r.kisa_ad);
     esit(await A.kayitCoz(a, r.kisa_ad, r.tablo, r.op_id, r.metin), null, "vektör red: " + r.neden + " → null");
   }
+  // T4a: kasa_hareket ve gun_kapanis vakaları eklendi; T3a vakaları ve red durumları aynen kaldı (Java da okur).
+  const { createHash } = await import("node:crypto");
+  const t3a = createHash("sha256").update(JSON.stringify(V.vakalar.slice(0, 4)) + JSON.stringify(V.red.slice(0, 5))).digest("hex");
+  esit(t3a, "f608edee948ffc242d1f47bcc9a68f674e4f25e5fafbe80ee842fb185286a7f2", "vektör: T3a'nın 4 vakası ve 5 red durumu değişmedi");
+  const tablolar = new Set(V.vakalar.map((v) => v.tablo));
+  check(tablolar.has("kasa_hareket") && tablolar.has("gun_kapanis"), "vektör: kasa_hareket ve gun_kapanis vakaları var");
+  const kp = V.vakalar.find((v) => v.tablo === "gun_kapanis");
+  esit(kp.op_id, "kapanis|" + "2026-12-05", "vektör: kapanış op_id = 'kapanis|' + gün");
+  esit((await A.kayitCoz(anahtar, V.kisa_ad, kp.tablo, kp.op_id, kp.beklenen)).fark_kurus, -5000, "vektör: kapanış farkı kuruş tamsayı (eksi)");
+  const tahsilKasa = V.vakalar.find((v) => v.op_id === "op-cari-tahsilat-0001-k");
+  check(tahsilKasa && tahsilKasa.nesne.tutar_kurus === V.vakalar[2].nesne.tutar_kurus, "vektör: tahsilatın kasa satırı (op_id + '-k') cari tahsilatıyla aynı tutar");
+  check(V.red.filter((r) => r.tablo === "gun_kapanis" || r.tablo === "kasa_hareket" || /kasa|kapanış/.test(r.neden)).length >= 6, "vektör: kasa / kapanış red durumları (en az 6)");
   const ilk = V.vakalar[0];
   const adA = await A.adAnahtari(sir, V.kisa_ad);
   esit(await A.kayitCoz(adA, V.kisa_ad, ilk.tablo, ilk.op_id, ilk.beklenen), null, "ad anahtarı veri kaydını çözemez (ayrı info)");

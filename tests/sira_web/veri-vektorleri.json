@@ -1,5 +1,5 @@
 {
-  "aciklama": "T3a kasa/cari/üretici şifreleme test vektörleri (sabit sır ve sabit IV). JS (web/sira/yaghane/js/anahtar.js) ve Android (T3b) aynı sonucu vermeli. Anahtar = HKDF-SHA256(sır, tuz 'zeytin-sira', info 'zeytin-sira/veri/' + kisa_ad, 256 bit). AES-GCM-256, etiket 128 bit, AAD = aad alanı (UTF-8). Biçim '1.' + base64url(iv || şifreli+etiket), dolgu yok. duz_metin şifrelenen UTF-8 JSON metnidir (aynen).",
+  "aciklama": "T3a kasa/cari/üretici şifreleme test vektörleri (sabit sır ve sabit IV). JS (web/sira/yaghane/js/anahtar.js) ve Android (T3b) aynı sonucu vermeli. Anahtar = HKDF-SHA256(sır, tuz 'zeytin-sira', info 'zeytin-sira/veri/' + kisa_ad, 256 bit). AES-GCM-256, etiket 128 bit, AAD = aad alanı (UTF-8). Biçim '1.' + base64url(iv || şifreli+etiket), dolgu yok. duz_metin şifrelenen UTF-8 JSON metnidir (aynen). T4a: kasa_hareket ve gun_kapanis vakaları eklendi (kapanış op_id = 'kapanis|' + gün); mevcut vakalar değişmedi.",
   "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
   "kisa_ad": "ortahan",
   "anahtar_hex": "113c541f7eda116166f8ed186602eb6892df9d7656fdcf332d15c5e80349e7d9",
@@ -62,6 +62,87 @@
         "sebep": "yanlış kişi"
       },
       "beklenen": "1.JCUmJygpKissLS4vQuTAdcCbBwYvbDo2pRvnE5w8EmmZjDuu7Ak8UYAZmFFt3_FVEWblsixfiMrXMB7KtQf_3tXZ050VMYcpC9wf_c74DUCdgFo2gcIM72Q1QvWq11e1IbdfXzpUMbd-1EDosjZTziyHriQz8SdGKr5qDyiGbQsObQdI015TXsHfQgnuERXg8_toPDIJyQ"
+    },
+    {
+      "tablo": "kasa_hareket",
+      "op_id": "op-kasa-masraf-0001",
+      "iv_hex": "303132333435363738393a3b",
+      "aad": "zeytin-sira-veri|ortahan|kasa_hareket|op-kasa-masraf-0001",
+      "duz_metin": "{\"yon\":\"C\",\"kategori\":\"mazot\",\"tutar_kurus\":180000,\"sekil\":\"nakit\",\"aciklama\":\"jeneratör\"}",
+      "nesne": {
+        "yon": "C",
+        "kategori": "mazot",
+        "tutar_kurus": 180000,
+        "sekil": "nakit",
+        "aciklama": "jeneratör"
+      },
+      "beklenen": "1.MDEyMzQ1Njc4OTo7FCHchifX09FDVPevH2OGwUyEVNEuLxPnCLfFPH8tUXKf8sDViHTfRsC_rZACgcMNjjv6p3JdgNuIloGr_glQNAiX5JGxH30IWle8TU5bXliUy1UdSMstaZnIgdnqXHZhupJisjPbApI3myQ"
+    },
+    {
+      "tablo": "kasa_hareket",
+      "op_id": "op-cari-tahsilat-0001-k",
+      "iv_hex": "3c3d3e3f4041424344454647",
+      "aad": "zeytin-sira-veri|ortahan|kasa_hareket|op-cari-tahsilat-0001-k",
+      "duz_metin": "{\"yon\":\"G\",\"kategori\":\"tahsilat\",\"tutar_kurus\":300000,\"sekil\":\"nakit\",\"aciklama\":\"Cari tahsilat (teslim)\"}",
+      "nesne": {
+        "yon": "G",
+        "kategori": "tahsilat",
+        "tutar_kurus": 300000,
+        "sekil": "nakit",
+        "aciklama": "Cari tahsilat (teslim)"
+      },
+      "beklenen": "1.PD0-P0BBQkNERUZH5Yq3fu2zdxVPXZvLjc4D8qdlGmLDR4FfoUKv3fCeu4o4HoB6etR1af_EirCTWTyJtu68OiQJVPFLi8wBcit6og922qUjlF3dZllvLhZF1Bzmejgkwo0fe3XYS0UouOH6yy57-_OuevPhQ7fTGDxl7P3O4o3l2GNkbRk"
+    },
+    {
+      "tablo": "kasa_hareket",
+      "op_id": "op-kasa-giris-0001",
+      "iv_hex": "48494a4b4c4d4e4f50515253",
+      "aad": "zeytin-sira-veri|ortahan|kasa_hareket|op-kasa-giris-0001",
+      "duz_metin": "{\"yon\":\"G\",\"kategori\":\"giris\",\"tutar_kurus\":75050,\"sekil\":\"havale\",\"aciklama\":\"Pirina peşin ödemesi\"}",
+      "nesne": {
+        "yon": "G",
+        "kategori": "giris",
+        "tutar_kurus": 75050,
+        "sekil": "havale",
+        "aciklama": "Pirina peşin ödemesi"
+      },
+      "beklenen": "1.SElKS0xNTk9QUVJTYaM_6Y7Dmq3UlUHf03LD7S_a_tGAFuCvYpfQQDOyVJBD5RQnJLVWGuyGk7JizQWG7wJyfbHem0ciSnu5lv7jySku3EWHkGQU9Q2S1RzUOk6TPLvLSTdpzStFcCgExP1vz_I7O9xtHCr_mbQ1DNOCWXT-UKcpnhA"
+    },
+    {
+      "tablo": "kasa_hareket",
+      "op_id": "op-kasa-masraf-0002",
+      "iv_hex": "5455565758595a5b5c5d5e5f",
+      "aad": "zeytin-sira-veri|ortahan|kasa_hareket|op-kasa-masraf-0002",
+      "duz_metin": "{\"yon\":\"C\",\"kategori\":\"yevmiye\",\"tutar_kurus\":100000,\"sekil\":\"nakit\",\"aciklama\":\"Yevmiye avansı · Mustafa\",\"iptal_sebep\":\"yanlış girildi\"}",
+      "nesne": {
+        "yon": "C",
+        "kategori": "yevmiye",
+        "tutar_kurus": 100000,
+        "sekil": "nakit",
+        "aciklama": "Yevmiye avansı · Mustafa",
+        "iptal_sebep": "yanlış girildi"
+      },
+      "beklenen": "1.VFVWV1hZWltcXV5fP5gSoJmVlXb4txBRKKM7r-5YLArDdsWkzA4SCzhlagUQ34NTEd5kO1i0eBtEIFZjdgUu2F8YuCQLc0vNTX61c1ddTZ1zR32ryrbTp0tWFn12bEkRuiDzGeWK9Ryr4fpo3z1M2VIutU6rnsvrGz288cqWKDfEIlVabot0MOqtHGKtZs7UFnuOUgnwkmoMoScV3YkzFNMwCXK7sbjd_xQ"
+    },
+    {
+      "tablo": "gun_kapanis",
+      "op_id": "kapanis|2026-12-05",
+      "iv_hex": "606162636465666768696a6b",
+      "aad": "zeytin-sira-veri|ortahan|gun_kapanis|kapanis|2026-12-05",
+      "duz_metin": "{\"devir_kurus\":400000,\"nakit_giris_kurus\":300000,\"nakit_cikis_kurus\":280000,\"beklenen_kurus\":420000,\"sayilan_kurus\":415000,\"kart_kurus\":425000,\"havale_kurus\":500000,\"fark_kurus\":-5000,\"not\":\"50 TL bozuk para eksik, yarın kontrol\",\"acilis\":false}",
+      "nesne": {
+        "devir_kurus": 400000,
+        "nakit_giris_kurus": 300000,
+        "nakit_cikis_kurus": 280000,
+        "beklenen_kurus": 420000,
+        "sayilan_kurus": 415000,
+        "kart_kurus": 425000,
+        "havale_kurus": 500000,
+        "fark_kurus": -5000,
+        "not": "50 TL bozuk para eksik, yarın kontrol",
+        "acilis": false
+      },
+      "beklenen": "1.YGFiY2RlZmdoaWprF1xhFvXsjcYW99QZO5UmLNj1O0nkVR5O79RH6DUMgUiqJpZLo7s9HhwhxxEpFUJ_xETDuaMpDUW5PS0PGO5YTXp-eugJSXR9KH5dymHhk-UlEV2XPehIYXoLTlb6l2uHYiNQn46EIqBJa8FgeII0vw4GXAZ2TyPewg9bOBdptfItX4i-ueQ4gNDG5-Vy8AT-9gO6_TLbqkc4jN-Gkjbhv535csi8IzuCL5IebxOe8Phq9X0n0IZmcgNs1BLK5x1k0wvlLYyRp_XGCCLc_mUhDum8Ay763MWLQ6Aa-0Kcwjb121iP6lsBpsnJPa4gE2Mm1qnGbJ_TQhWzLl1cArcnp8tW-GHOfQ"
     }
   ],
   "red": [
@@ -104,6 +185,54 @@
       "tablo": "uretici",
       "op_id": "op-uretici-0001",
       "metin": "1.AAECAwQFBgcICQoLpVPoGDDr5IgOmlDi8Yk1Vs2c_w3IV0G7fgqfAcF9G-qIk1-WPWCqcd-saMdnx22VM3PaH0QY3seniF0JTAmIvDzzXihiQiZzpNhDB1hLBXTQ4ZwVestPSBz-RceTyCO2Pwdgc6CA"
+    },
+    {
+      "neden": "kasa satırı cari tablosu adıyla (yanlış tablo)",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "cari_hareket",
+      "op_id": "op-kasa-masraf-0001",
+      "metin": "1.MDEyMzQ1Njc4OTo7FCHchifX09FDVPevH2OGwUyEVNEuLxPnCLfFPH8tUXKf8sDViHTfRsC_rZACgcMNjjv6p3JdgNuIloGr_glQNAiX5JGxH30IWle8TU5bXliUy1UdSMstaZnIgdnqXHZhupJisjPbApI3myQ"
+    },
+    {
+      "neden": "kasa satırı başka satırın op_id'siyle",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "kasa_hareket",
+      "op_id": "op-kasa-masraf-0002",
+      "metin": "1.MDEyMzQ1Njc4OTo7FCHchifX09FDVPevH2OGwUyEVNEuLxPnCLfFPH8tUXKf8sDViHTfRsC_rZACgcMNjjv6p3JdgNuIloGr_glQNAiX5JGxH30IWle8TU5bXliUy1UdSMstaZnIgdnqXHZhupJisjPbApI3myQ"
+    },
+    {
+      "neden": "tahsilatın kasa satırı cari op_id'siyle (-k eki yok)",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "kasa_hareket",
+      "op_id": "op-cari-tahsilat-0001",
+      "metin": "1.PD0-P0BBQkNERUZH5Yq3fu2zdxVPXZvLjc4D8qdlGmLDR4FfoUKv3fCeu4o4HoB6etR1af_EirCTWTyJtu68OiQJVPFLi8wBcit6og922qUjlF3dZllvLhZF1Bzmejgkwo0fe3XYS0UouOH6yy57-_OuevPhQ7fTGDxl7P3O4o3l2GNkbRk"
+    },
+    {
+      "neden": "kapanış başka günün op_id'siyle",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "gun_kapanis",
+      "op_id": "kapanis|2026-12-04",
+      "metin": "1.YGFiY2RlZmdoaWprF1xhFvXsjcYW99QZO5UmLNj1O0nkVR5O79RH6DUMgUiqJpZLo7s9HhwhxxEpFUJ_xETDuaMpDUW5PS0PGO5YTXp-eugJSXR9KH5dymHhk-UlEV2XPehIYXoLTlb6l2uHYiNQn46EIqBJa8FgeII0vw4GXAZ2TyPewg9bOBdptfItX4i-ueQ4gNDG5-Vy8AT-9gO6_TLbqkc4jN-Gkjbhv535csi8IzuCL5IebxOe8Phq9X0n0IZmcgNs1BLK5x1k0wvlLYyRp_XGCCLc_mUhDum8Ay763MWLQ6Aa-0Kcwjb121iP6lsBpsnJPa4gE2Mm1qnGbJ_TQhWzLl1cArcnp8tW-GHOfQ"
+    },
+    {
+      "neden": "kapanış kasa tablosu adıyla",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "kasa_hareket",
+      "op_id": "kapanis|2026-12-05",
+      "metin": "1.YGFiY2RlZmdoaWprF1xhFvXsjcYW99QZO5UmLNj1O0nkVR5O79RH6DUMgUiqJpZLo7s9HhwhxxEpFUJ_xETDuaMpDUW5PS0PGO5YTXp-eugJSXR9KH5dymHhk-UlEV2XPehIYXoLTlb6l2uHYiNQn46EIqBJa8FgeII0vw4GXAZ2TyPewg9bOBdptfItX4i-ueQ4gNDG5-Vy8AT-9gO6_TLbqkc4jN-Gkjbhv535csi8IzuCL5IebxOe8Phq9X0n0IZmcgNs1BLK5x1k0wvlLYyRp_XGCCLc_mUhDum8Ay763MWLQ6Aa-0Kcwjb121iP6lsBpsnJPa4gE2Mm1qnGbJ_TQhWzLl1cArcnp8tW-GHOfQ"
+    },
+    {
+      "neden": "kapanış başka fabrikada (kısa ad)",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ikinci",
+      "tablo": "gun_kapanis",
+      "op_id": "kapanis|2026-12-05",
+      "metin": "1.YGFiY2RlZmdoaWprF1xhFvXsjcYW99QZO5UmLNj1O0nkVR5O79RH6DUMgUiqJpZLo7s9HhwhxxEpFUJ_xETDuaMpDUW5PS0PGO5YTXp-eugJSXR9KH5dymHhk-UlEV2XPehIYXoLTlb6l2uHYiNQn46EIqBJa8FgeII0vw4GXAZ2TyPewg9bOBdptfItX4i-ueQ4gNDG5-Vy8AT-9gO6_TLbqkc4jN-Gkjbhv535csi8IzuCL5IebxOe8Phq9X0n0IZmcgNs1BLK5x1k0wvlLYyRp_XGCCLc_mUhDum8Ay763MWLQ6Aa-0Kcwjb121iP6lsBpsnJPa4gE2Mm1qnGbJ_TQhWzLl1cArcnp8tW-GHOfQ"
     }
   ]
 }
