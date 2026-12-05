@@ -11,3 +11,5 @@ node --no-warnings tests/sira_worker/patron_bildirim.mjs
 node --no-warnings tests/sira_worker/goc_olay_kod.mjs
 # T3a: teslim ve tahsilat, üretici, cari (goc-cari.sql), ters kayıt, tarife altı, teslimi geri alma.
 node --no-warnings tests/sira_worker/cari.mjs
+# T3a kabul kanıtı: gerçek şifrelemeyle yazılan kayıtlardan sonra D1 dökümünde tutar, isim ya da not düz geçmez.
+node --no-warnings tests/sira_worker/cari_dokum.mjs

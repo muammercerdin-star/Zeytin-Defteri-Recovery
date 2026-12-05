@@ -1166,5 +1166,72 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(/\.panel-araclar \.ara-kutu \{[^}]*min-width: 180px/.test(css2) && /\.panel-araclar \{[^}]*flex-wrap: nowrap/.test(css2), "üst şerit: arama esner (min 180 px), düğmeler aynı satırda");
 }
 
+// ---------------------------------------------------------------- T3a: kasa / cari kayıt şifrelemesi (sabit vektörler)
+{
+  const V = JSON.parse(readFileSync(join(root, "tests/sira_web/veri-vektorleri.json"), "utf8"));
+  const bayt = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
+  const ee = new TextEncoder();
+  const sir = bayt(V.sir_hex);
+  const anahtar = await A.veriAnahtari(sir, V.kisa_ad);
+  // Anahtar türetmeyi kod yolundan bağımsız, doğrudan WebCrypto ile yeniden hesapla.
+  const hk = await crypto.subtle.importKey("raw", sir, "HKDF", false, ["deriveBits"]);
+  const ham = new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: ee.encode("zeytin-sira"), info: ee.encode("zeytin-sira/veri/" + V.kisa_ad) }, hk, 256));
+  esit([...ham].map((b) => b.toString(16).padStart(2, "0")).join(""), V.anahtar_hex, "vektör: veri anahtarı = HKDF(sır, 'zeytin-sira', 'zeytin-sira/veri/' + kısa ad)");
+  const hamAnahtar = await crypto.subtle.importKey("raw", ham, { name: "AES-GCM" }, false, ["encrypt"]);
+  check(V.vakalar.length >= 4 && V.red.length >= 5, "vektör dosyasında 4 vaka ve 5 red durumu var");
+  for (const v of V.vakalar) {
+    const c1 = await A.kayitSifrele(anahtar, V.kisa_ad, v.tablo, v.op_id, v.nesne, bayt(v.iv_hex));
+    const c2 = await A.kayitSifrele(anahtar, V.kisa_ad, v.tablo, v.op_id, v.nesne, bayt(v.iv_hex));
+    esit(c1, v.beklenen, "vektör: aynı girdi → beklenen çıktı (" + v.op_id + ")");
+    esit(c2, c1, "vektör: aynı girdi iki kez → aynı çıktı (" + v.op_id + ")");
+    esit(JSON.stringify(v.nesne), v.duz_metin, "vektör: düz metin JSON.stringify ile aynı (" + v.op_id + ")");
+    esit(v.aad, A.VERI_EK_VERI + "|" + V.kisa_ad + "|" + v.tablo + "|" + v.op_id, "vektör: AAD biçimi (" + v.op_id + ")");
+    // Bağımsız yol: ham anahtar + AAD + düz metin ile WebCrypto doğrudan.
+    const iv = bayt(v.iv_hex);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: ee.encode(v.aad) }, hamAnahtar, ee.encode(v.duz_metin)));
+    const birlesik = new Uint8Array(iv.length + ct.length);
+    birlesik.set(iv, 0);
+    birlesik.set(ct, iv.length);
+    esit("1." + A.b64u(birlesik), v.beklenen, "vektör: bağımsız WebCrypto aynı sonucu verir (" + v.op_id + ")");
+    esit(await A.kayitCoz(anahtar, V.kisa_ad, v.tablo, v.op_id, v.beklenen), v.nesne, "vektör: çözülür (" + v.op_id + ")");
+    check(/^1\.[A-Za-z0-9_-]+$/.test(v.beklenen) && v.beklenen.length <= 1402, "vektör: biçim '1.' + b64u, dolgu yok (" + v.op_id + ")");
+  }
+  for (const r of V.red) {
+    const a = await A.veriAnahtari(bayt(r.sir_hex), r.kisa_ad);
+    esit(await A.kayitCoz(a, r.kisa_ad, r.tablo, r.op_id, r.metin), null, "vektör red: " + r.neden + " → null");
+  }
+  const ilk = V.vakalar[0];
+  const adA = await A.adAnahtari(sir, V.kisa_ad);
+  esit(await A.kayitCoz(adA, V.kisa_ad, ilk.tablo, ilk.op_id, ilk.beklenen), null, "ad anahtarı veri kaydını çözemez (ayrı info)");
+  esit(await A.adCoz(anahtar, V.kisa_ad, ilk.beklenen), null, "veri anahtarı ad çözücüsüyle açılmaz (ayrı AAD)");
+  const adMetni = await A.adSifrele(adA, V.kisa_ad, "Hasan Çelik");
+  esit(await A.kayitCoz(anahtar, V.kisa_ad, "uretici", ilk.op_id, adMetni), null, "şifreli ad veri kaydı olarak çözülmez");
+  esit(await A.kayitCoz(null, V.kisa_ad, ilk.tablo, ilk.op_id, ilk.beklenen), null, "anahtar yoksa null");
+  esit(await A.kayitCoz(anahtar, V.kisa_ad, ilk.tablo, ilk.op_id, "Hasan Çelik"), null, "düz metin null");
+  // Rastgele IV'li gerçek kullanım: çözülür; sonuç vektörlerle karşılaştırılmaz (rastgele).
+  const gercek = await A.kayitSifrele(anahtar, V.kisa_ad, "cari_hareket", "op-gercek-0001", { tur: "TAHSILAT", tutar_kurus: 235000, yon: "A" });
+  esit(await A.kayitCoz(anahtar, V.kisa_ad, "cari_hareket", "op-gercek-0001", gercek), { tur: "TAHSILAT", tutar_kurus: 235000, yon: "A" }, "rastgele IV ile şifrelenen kayıt çözülür");
+  const SUNUCU_VERI = /^1\.[A-Za-z0-9_-]{38,1400}$/;
+  check(SUNUCU_VERI.test(gercek), "şifreli kayıt sunucunun kabul ettiği biçimde");
+  let uzun = null;
+  try {
+    await A.kayitSifrele(anahtar, V.kisa_ad, "uretici", "op-uzun-0001", { not: "x".repeat(A.VERI_EN_COK_BAYT) });
+  } catch (e) {
+    uzun = e;
+  }
+  check(uzun !== null, "1000 bayttan uzun kayıt şifrelenmez (sunucu sınırı aşılmasın)");
+  const enUzun = await A.kayitSifrele(anahtar, V.kisa_ad, "uretici", "op-uzun-0002", { n: "x".repeat(A.VERI_EN_COK_BAYT - 8) });
+  check(SUNUCU_VERI.test(enUzun), "en uzun izinli kayıt sunucu sınırına (1400) sığar: " + enUzun.length);
+  // cihazAnahtari veri anahtarını da verir (ofis bu anahtarla kasa ve cariyi açar).
+  const O = await import(join(js, "ortak.js"));
+  const d = new Depo();
+  const parola = A.parolaYaz(sir);
+  d.setItem("zs_anahtar_" + V.kisa_ad, parola);
+  globalThis.window = globalThis.window || { sessionStorage: new Depo() };
+  const c = await O.cihazAnahtari(d, V.kisa_ad, await A.iz(sir, V.kisa_ad));
+  esit(c.durum, "tamam", "cihaz anahtarı yüklenir");
+  esit(await A.kayitCoz(c.veri, V.kisa_ad, ilk.tablo, ilk.op_id, ilk.beklenen), ilk.nesne, "cihazAnahtari().veri vektörü çözer");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
 process.exit(bad ? 1 : 0);

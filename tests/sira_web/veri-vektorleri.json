@@ -1,0 +1,109 @@
+{
+  "aciklama": "T3a kasa/cari/üretici şifreleme test vektörleri (sabit sır ve sabit IV). JS (web/sira/yaghane/js/anahtar.js) ve Android (T3b) aynı sonucu vermeli. Anahtar = HKDF-SHA256(sır, tuz 'zeytin-sira', info 'zeytin-sira/veri/' + kisa_ad, 256 bit). AES-GCM-256, etiket 128 bit, AAD = aad alanı (UTF-8). Biçim '1.' + base64url(iv || şifreli+etiket), dolgu yok. duz_metin şifrelenen UTF-8 JSON metnidir (aynen).",
+  "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+  "kisa_ad": "ortahan",
+  "anahtar_hex": "113c541f7eda116166f8ed186602eb6892df9d7656fdcf332d15c5e80349e7d9",
+  "vakalar": [
+    {
+      "tablo": "uretici",
+      "op_id": "op-uretici-0001",
+      "iv_hex": "000102030405060708090a0b",
+      "aad": "zeytin-sira-veri|ortahan|uretici|op-uretici-0001",
+      "duz_metin": "{\"ad\":\"Hasan Çelik\",\"koy\":\"Yukarıköy\",\"not\":\"Kalan borcu hasat sonunda ödeyecek.\"}",
+      "nesne": {
+        "ad": "Hasan Çelik",
+        "koy": "Yukarıköy",
+        "not": "Kalan borcu hasat sonunda ödeyecek."
+      },
+      "beklenen": "1.AAECAwQFBgcICQoLpVPoGDDr5IgOmlDi8Yk1Vs2c_w3IV0G7fgqfAcF9G-qIk1-WPWCqcd-saMdnx22VM3PaH0QY3seniF0JTAmIvDzzXihiQiZzpNhDB1hLBXTQ4ZwVestPSBz-RceTyCO2Pwdgc6CR"
+    },
+    {
+      "tablo": "cari_hareket",
+      "op_id": "op-cari-sikim-0001",
+      "iv_hex": "0c0d0e0f1011121314151617",
+      "aad": "zeytin-sira-veri|ortahan|cari_hareket|op-cari-sikim-0001",
+      "duz_metin": "{\"tur\":\"SIKIM\",\"tutar_kurus\":425000,\"yon\":\"B\",\"sekil\":null,\"aciklama\":\"Sıkım ücreti · Sıra 4 · 850 kg × 5 TL\"}",
+      "nesne": {
+        "tur": "SIKIM",
+        "tutar_kurus": 425000,
+        "yon": "B",
+        "sekil": null,
+        "aciklama": "Sıkım ücreti · Sıra 4 · 850 kg × 5 TL"
+      },
+      "beklenen": "1.DA0ODxAREhMUFRYXb8xdDWiiA7lPdYoNRoDfnBwnrx-PuLushtQ7C9CU4D1gZ4EzLfzi-n1qgwH3kO4sAjJs8YC9ATYieizYUG0mz4MIzgeVcoFHD62zyEldCMH7l3KYjoyDzDptZUrOUie2YbINwWRSQIysQoaH_BI08tz-0dkrn9niMXb7SqwSIDsg0KmTow"
+    },
+    {
+      "tablo": "cari_hareket",
+      "op_id": "op-cari-tahsilat-0001",
+      "iv_hex": "18191a1b1c1d1e1f20212223",
+      "aad": "zeytin-sira-veri|ortahan|cari_hareket|op-cari-tahsilat-0001",
+      "duz_metin": "{\"tur\":\"TAHSILAT\",\"tutar_kurus\":300000,\"yon\":\"A\",\"sekil\":\"nakit\",\"aciklama\":\"Nakit tahsilat\"}",
+      "nesne": {
+        "tur": "TAHSILAT",
+        "tutar_kurus": 300000,
+        "yon": "A",
+        "sekil": "nakit",
+        "aciklama": "Nakit tahsilat"
+      },
+      "beklenen": "1.GBkaGxwdHh8gISIjhqnCF4hMKl0eJ3ODVDHtrnL0CbFsrJTysmAzfG61TgZ0XxZWgta30uTIZ94IrjN5pNmCJExwM_fojW0v7R88AECx2_QgLqt8Z2UOJ-hFU9RqgYyajS8umjETr9ElBCJpsQsDMtuffUaJdCTypQ"
+    },
+    {
+      "tablo": "cari_hareket",
+      "op_id": "op-cari-duzeltme-0001",
+      "iv_hex": "2425262728292a2b2c2d2e2f",
+      "aad": "zeytin-sira-veri|ortahan|cari_hareket|op-cari-duzeltme-0001",
+      "duz_metin": "{\"tur\":\"DUZELTME\",\"tutar_kurus\":50000,\"yon\":\"B\",\"sekil\":null,\"aciklama\":\"01.12 tahsilatın tersi\",\"sebep\":\"yanlış kişi\"}",
+      "nesne": {
+        "tur": "DUZELTME",
+        "tutar_kurus": 50000,
+        "yon": "B",
+        "sekil": null,
+        "aciklama": "01.12 tahsilatın tersi",
+        "sebep": "yanlış kişi"
+      },
+      "beklenen": "1.JCUmJygpKissLS4vQuTAdcCbBwYvbDo2pRvnE5w8EmmZjDuu7Ak8UYAZmFFt3_FVEWblsixfiMrXMB7KtQf_3tXZ050VMYcpC9wf_c74DUCdgFo2gcIM72Q1QvWq11e1IbdfXzpUMbd-1EDosjZTziyHriQz8SdGKr5qDyiGbQsObQdI015TXsHfQgnuERXg8_toPDIJyQ"
+    }
+  ],
+  "red": [
+    {
+      "neden": "yanlış tablo",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "cari_hareket",
+      "op_id": "op-uretici-0001",
+      "metin": "1.AAECAwQFBgcICQoLpVPoGDDr5IgOmlDi8Yk1Vs2c_w3IV0G7fgqfAcF9G-qIk1-WPWCqcd-saMdnx22VM3PaH0QY3seniF0JTAmIvDzzXihiQiZzpNhDB1hLBXTQ4ZwVestPSBz-RceTyCO2Pwdgc6CR"
+    },
+    {
+      "neden": "yanlış op_id",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "uretici",
+      "op_id": "op-uretici-0002",
+      "metin": "1.AAECAwQFBgcICQoLpVPoGDDr5IgOmlDi8Yk1Vs2c_w3IV0G7fgqfAcF9G-qIk1-WPWCqcd-saMdnx22VM3PaH0QY3seniF0JTAmIvDzzXihiQiZzpNhDB1hLBXTQ4ZwVestPSBz-RceTyCO2Pwdgc6CR"
+    },
+    {
+      "neden": "yanlış fabrika (kısa ad)",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ikinci",
+      "tablo": "uretici",
+      "op_id": "op-uretici-0001",
+      "metin": "1.AAECAwQFBgcICQoLpVPoGDDr5IgOmlDi8Yk1Vs2c_w3IV0G7fgqfAcF9G-qIk1-WPWCqcd-saMdnx22VM3PaH0QY3seniF0JTAmIvDzzXihiQiZzpNhDB1hLBXTQ4ZwVestPSBz-RceTyCO2Pwdgc6CR"
+    },
+    {
+      "neden": "yanlış anahtar (sırrın son baytı farklı)",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121315",
+      "kisa_ad": "ortahan",
+      "tablo": "uretici",
+      "op_id": "op-uretici-0001",
+      "metin": "1.AAECAwQFBgcICQoLpVPoGDDr5IgOmlDi8Yk1Vs2c_w3IV0G7fgqfAcF9G-qIk1-WPWCqcd-saMdnx22VM3PaH0QY3seniF0JTAmIvDzzXihiQiZzpNhDB1hLBXTQ4ZwVestPSBz-RceTyCO2Pwdgc6CR"
+    },
+    {
+      "neden": "bozuk etiket (son karakter değişti)",
+      "sir_hex": "0102030405060708090a0b0c0d0e0f1011121314",
+      "kisa_ad": "ortahan",
+      "tablo": "uretici",
+      "op_id": "op-uretici-0001",
+      "metin": "1.AAECAwQFBgcICQoLpVPoGDDr5IgOmlDi8Yk1Vs2c_w3IV0G7fgqfAcF9G-qIk1-WPWCqcd-saMdnx22VM3PaH0QY3seniF0JTAmIvDzzXihiQiZzpNhDB1hLBXTQ4ZwVestPSBz-RceTyCO2Pwdgc6CA"
+    }
+  ]
+}

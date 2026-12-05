@@ -1,6 +1,6 @@
 // Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
 // Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
-import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz } from "./anahtar.js";
+import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz, veriAnahtari } from "./anahtar.js";
 import { adMaskele } from "./maske.js";
 
 export function depo() {
@@ -459,6 +459,8 @@ export async function cihazAnahtari(d, kisaAd, sunucuIzi) {
   return {
     anahtar: await adAnahtari(sir, kisaAd),
     liste: await listeAnahtariHam(sir, kisaAd),
+    // Kasa / cari / üretici kayıtlarının anahtarı (T3a); ad anahtarından ayrıdır.
+    veri: await veriAnahtari(sir, kisaAd),
     durum: "tamam",
     parola: kayitli,
   };

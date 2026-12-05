@@ -195,6 +195,62 @@ export async function maskeCoz(ham, metin) {
   }
 }
 
+// ----------------------------------------------------------------- kasa / cari / üretici kayıtları (T3a)
+// Üreticinin adı, köyü, notu ve her cari hareketin tutarı (kuruş), yönü, ödeme şekli ve açıklaması JSON olarak
+// fabrika anahtarından türetilen AYRI bir veri anahtarıyla şifrelenir. Ad anahtarıyla karışmaz: ayrı HKDF info
+// ("zeytin-sira/veri/…") ve ayrı ek veri (AAD). AAD satırın tablosunu ve op_id'sini taşır: şifreli metin başka
+// tabloya ya da başka satıra taşınırsa çözülmez. Biçim "1." + b64u(iv(12) || şifreli + etiket(16)).
+// Android (T3b) aynı test vektörlerini kullanır: tests/sira_web/veri-vektorleri.json.
+
+export const VERI_EK_VERI = "zeytin-sira-veri";
+/** Düz JSON en çok 1000 bayt: şifreli metin 1400 karakteri (sunucu sınırı) geçmez. */
+export const VERI_EN_COK_BAYT = 1000;
+
+/** Kasa / cari / üretici anahtarı: HKDF-SHA256(sır, tuz "zeytin-sira", info "zeytin-sira/veri/" + kısa ad), 256 bit. */
+export async function veriAnahtari(sir, kisaAd) {
+  const ham = await hkdf(sir, "zeytin-sira/veri/" + kisaAd, 256);
+  return crypto.subtle.importKey("raw", ham, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+function veriEkVerisi(kisaAd, tablo, opId) {
+  return enc.encode(VERI_EK_VERI + "|" + kisaAd + "|" + tablo + "|" + opId);
+}
+
+/**
+ * Bir kaydı (düz nesne) şifreler. tablo: "uretici" | "cari_hareket"; opId: satırın op_id'si (sunucuda düz durur).
+ * iv yalnız testler içindir (sabit vektör); uygulama her zaman rastgele iv kullanır. Çok uzunsa hata fırlatır.
+ */
+export async function kayitSifrele(anahtar, kisaAd, tablo, opId, nesne, iv) {
+  const duz = enc.encode(JSON.stringify(nesne));
+  if (duz.length > VERI_EN_COK_BAYT) {
+    throw new Error("Kayıt çok uzun (en çok " + VERI_EN_COK_BAYT + " bayt).");
+  }
+  const ivBayt = iv || crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv: ivBayt, additionalData: veriEkVerisi(kisaAd, tablo, opId) };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, duz));
+  const birlesik = new Uint8Array(ivBayt.length + ct.length);
+  birlesik.set(ivBayt, 0);
+  birlesik.set(ct, ivBayt.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Çözülemezse (yanlış anahtar, tablo, op_id ya da fabrika; bozuk metin) null. */
+export async function kayitCoz(anahtar, kisaAd, tablo, opId, metin) {
+  if (!anahtar || typeof metin !== "string" || !metin.startsWith(SURUM + ".")) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: veriEkVerisi(kisaAd, tablo, opId) };
+    const acik = await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12));
+    const nesne = JSON.parse(dec.decode(acik));
+    return nesne && typeof nesne === "object" && !Array.isArray(nesne) ? nesne : null;
+  } catch {
+    return null;
+  }
+}
+
 /** TV için kısaltma: "Ayşe Demir" → "Ayşe D." */
 export function kisalt(ad) {
   const parca = String(ad || "").trim().split(/\s+/).filter(Boolean);
