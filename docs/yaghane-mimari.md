@@ -193,6 +193,36 @@ sonraki iş emirleri T numarasıyla yazılır. Yukarıdaki sabit kararlar (A–H
   cevabından; "Son 7 gün" grafiği Kayıtlar'ın `/api/yaghane/rapor` ucundan sayfa açılırken ve günde bir kez (bugünün
   çubuğu canlı gün verisinden). Dikkat kartı yalnız gösterir, ayarı değiştirmez. Sunucu değişikliği yok.
 - **T3 — Teslim, tahsilat, cari** (`goc-cari`): teslimde isteğe bağlı tahsilat ve müşteri cari hesabı; şifreli.
+  T3a uygulama kararları (5 Aralık 2026; sunucu + web, Android T3b'de):
+  - **Göçler:**
+    - `goc-olay-kod.sql`: olay tablosu yeniden kurulur. `kod` listesine `CARI_DUZELTME`, `KASA_EZILDI`,
+      `KAPANIS_DEGISTI`, `STOK_UYARI`, `TARTIM_DEGISTI` eklenir. Kimlikler korunur; IF NOT EXISTS ile korunmaz,
+      dosyanın başında uyarı var.
+    - `goc-cari.sql`: `uretici`, `cari_hareket`, `sira.uretici_id`, `yaghane.teneke16_kurus`, `yaghane.bidon5_kurus`.
+      Yabancı anahtar yok, çünkü sıra 90 günde silinir.
+    - Sıra: önce `goc-olay-kod`, sonra `goc-cari`.
+  - **Şifreleme:**
+    - Veri anahtarı = HKDF(sır, `"zeytin-sira"`, `"zeytin-sira/veri/" + kısa ad`). Ad anahtarından ayrıdır.
+    - AAD = `"zeytin-sira-veri|kısa ad|tablo|op_id"`; biçim `"1." + b64u(iv || şifreli)`; içerik JSON, para kuruş
+      tamsayı.
+    - Sunucu bakiye hesaplamaz. Ortak vektörler: `tests/sira_web/veri-vektorleri.json`.
+  - **Uçlar:**
+    - `GET/POST /api/yaghane/uretici`, `PUT /api/yaghane/uretici/:id` (not ve ad; son yazan kazanır).
+    - `GET/POST /api/yaghane/cari`.
+    - Teslim ucu gövdeli çağrılırsa tek `db.batch` içinde teslim, üretici, cari satırları ve gerekirse `TARIFE_ALTI`
+      yazılır. Gövdesiz çağrı bugünkü gibi çalışır.
+    - Yazma yalnız ofis ve `kasa_acik = 1` iken; patron okur; havuzcu 403.
+    - Teslim ve cari uçlarında gövde sınırı 16 KB.
+  - **§D/§E değişikliği:** `TARIFE_ALTI`'yi artık **sunucu** yazar. İstemci düz kilo başı uygulanan ücreti
+    gönderir; sunucu bunu sıkımda dondurulan fiyatla (yoksa bugünkü tarifeyle) iki ondalıkta karşılaştırır.
+    `eski` = tarife TL/kg, `yeni` = uygulanan TL/kg; tutar yoktur. Sıra başına bir olay yazılır. İstemcinin
+    "tarife altı" beyanı kabul edilmez; `POST /api/yaghane/olay` ucu açılmadı.
+  - **Düzeltme:** ters kayıt (`ters_id` UNIQUE) yazılır ve aynı batch'te `CARI_DUZELTME` olayı düşer (tutarsız),
+    ardından patrona içeriksiz itme gider.
+  - **Teslimi geri alma (30 dk):** o teslimin satırları (`sira_id` + `zaman = teslim`) aynı batch'te
+    `silindi = 1` olur; olay yazılmaz. Satırı düzeltilmiş bir teslim geri alınamaz.
+  - **Web:** yalnız yeni görünüm ve `kasa_acik` iken. Ekranlar `js/kasa.js`'te, hesaplar `js/cari.js`'te, menü
+    koşulu `panel-menu.js`'te. Kokpit değişmedi (T3b dolduracak). Yasal metin taslağı: `docs/yasal-taslak-t3.md`.
 - **T4 — Kasa, masraf, gün sonu** (`goc-kasa`): şifreli kasa defteri, masraf, gün sonu kapanışı, `TARIFE_ALTI`.
 - **T5 — Yağ deposu, ambalaj ve pirina** (`goc-stok`): tank / depo yağı, ambalaj ve pirina stoku.
 - **T6 — Yağ alım-satım** (`goc-ticaret`): fabrikanın yağ alışı ve satışı.
