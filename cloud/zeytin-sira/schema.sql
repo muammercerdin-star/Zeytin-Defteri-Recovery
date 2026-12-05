@@ -25,7 +25,10 @@ CREATE TABLE IF NOT EXISTS yaghane (
   -- kapalı (0). Kişisel veri değil.
   hat_esik_dk INTEGER CHECK (hat_esik_dk IS NULL OR hat_esik_dk BETWEEN 15 AND 600),
   kantar_acik INTEGER NOT NULL DEFAULT 0,
-  kasa_acik INTEGER NOT NULL DEFAULT 0
+  kasa_acik INTEGER NOT NULL DEFAULT 0,
+  -- Teslimde fabrikadan verilen 16 lt teneke ve 5 lt bidon fiyatı, kuruş (goc-cari.sql). Tarife gibi anonim; boş = yok.
+  teneke16_kurus INTEGER CHECK (teneke16_kurus IS NULL OR (teneke16_kurus >= 0 AND teneke16_kurus <= 10000000)),
+  bidon5_kurus INTEGER CHECK (bidon5_kurus IS NULL OR (bidon5_kurus >= 0 AND bidon5_kurus <= 10000000))
 );
 
 CREATE TABLE IF NOT EXISTS kullanici (
@@ -100,12 +103,42 @@ CREATE TABLE IF NOT EXISTS sira (
   yag_kg REAL CHECK (yag_kg IS NULL OR yag_kg >= 0),
   -- Müşteri eklenirken çiftçiye söylenen tahmini başlama anı (ms). Gerçek başlama ile farkı pilotta ölçülür.
   tahmin_baslama INTEGER,
+  -- Teslimde seçilen üretici (goc-cari.sql): düz kimlik, isim değil. İsim uretici.veri_sifreli içinde şifreli.
+  uretici_id INTEGER,
   UNIQUE (yaghane_id, gun, kod),
   UNIQUE (yaghane_id, gun, sira_no)
 );
 CREATE INDEX IF NOT EXISTS sira_gun ON sira (yaghane_id, gun);
 CREATE INDEX IF NOT EXISTS sira_durum ON sira (yaghane_id, durum);
 CREATE INDEX IF NOT EXISTS sira_gelis ON sira (gelis);
+
+-- Üretici (müşteri) kartı ve cari hesap (goc-cari.sql, T3a). Ad, köy, not ve her hareketin türü, tutarı (kuruş),
+-- yönü (B/A), ödeme şekli ve açıklaması tarayıcıda fabrika anahtarıyla şifrelenir; sunucu okuyamaz, bakiye
+-- hesaplamaz. Düzeltme silme değil ters kayıttır (ters_id = düzeltilen satır; bir satır bir kez düzeltilir).
+-- silindi = 1 yalnız 30 dakika içinde geri alınan teslimin satırlarıdır. Yabancı anahtar yok: sira 90 günde silinir.
+CREATE TABLE IF NOT EXISTS uretici (
+  id INTEGER PRIMARY KEY,
+  yaghane_id INTEGER NOT NULL,
+  veri_sifreli TEXT NOT NULL CHECK (length(veri_sifreli) <= 2000),
+  olusturma INTEGER NOT NULL,
+  op_id TEXT UNIQUE
+);
+CREATE TABLE IF NOT EXISTS cari_hareket (
+  id INTEGER PRIMARY KEY,
+  yaghane_id INTEGER NOT NULL,
+  uretici_id INTEGER NOT NULL,
+  sira_id INTEGER,
+  zaman INTEGER NOT NULL,
+  veri_sifreli TEXT NOT NULL CHECK (length(veri_sifreli) <= 2000),
+  ters_id INTEGER UNIQUE,
+  kullanici_id INTEGER,
+  silindi INTEGER NOT NULL DEFAULT 0 CHECK (silindi IN (0, 1)),
+  op_id TEXT UNIQUE
+);
+CREATE INDEX IF NOT EXISTS uretici_yaghane ON uretici (yaghane_id, id);
+CREATE INDEX IF NOT EXISTS cari_uretici ON cari_hareket (yaghane_id, uretici_id);
+CREATE INDEX IF NOT EXISTS cari_yaghane ON cari_hareket (yaghane_id, id);
+CREATE INDEX IF NOT EXISTS cari_sira ON cari_hareket (sira_id);
 
 -- Çevrimdışı yeni müşteri için önceden ayrılan kod + token (havuzcu cihazı başına, o gün için).
 CREATE TABLE IF NOT EXISTS kod_yedegi (

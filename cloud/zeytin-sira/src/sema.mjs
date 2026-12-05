@@ -51,3 +51,22 @@ export async function gocOlayVar(db) {
 export async function patronCihazVar(db) {
   return sutunVar(db, "patron_cihaz", "fcm");
 }
+
+/** goc-cari.sql'in eklediği tablo ve sütunlar (T3a: üretici kartı, cari hesap, teneke/bidon fiyatı). */
+export const GOC_CARI_SUTUNLARI = [
+  ["uretici", "id"],
+  ["cari_hareket", "id"],
+  ["sira", "uretici_id"],
+  ["yaghane", "teneke16_kurus"],
+  ["yaghane", "bidon5_kurus"],
+];
+
+/** goc-cari.sql tamamen uygulanmış mı. */
+export async function gocCariVar(db) {
+  for (const [tablo, sutun] of GOC_CARI_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

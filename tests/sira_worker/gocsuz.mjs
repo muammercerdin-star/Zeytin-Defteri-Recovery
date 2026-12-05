@@ -9,10 +9,24 @@ export const GOC_PATRON_SUTUNLARI = [
 ];
 
 export function gocsuzYap(db) {
+  // Faz 1 göçleri yoksa T3a göçü (goc-cari.sql) de yoktur.
+  gocsuzCari(db);
   db.exec("DROP INDEX IF EXISTS olay_yaghane");
   db.exec("DROP TABLE IF EXISTS olay");
   db.exec("DROP TABLE IF EXISTS patron_cihaz");
   for (const [tablo, sutun] of GOC_PATRON_SUTUNLARI) {
+    db.exec("ALTER TABLE " + tablo + " DROP COLUMN " + sutun);
+  }
+}
+
+/** goc-cari.sql (T3a) uygulanmamış veritabanı: üretici / cari tabloları ve eklenen sütunlar düşürülür. */
+export function gocsuzCari(db) {
+  for (const indeks of ["uretici_yaghane", "cari_uretici", "cari_yaghane", "cari_sira"]) {
+    db.exec("DROP INDEX IF EXISTS " + indeks);
+  }
+  db.exec("DROP TABLE IF EXISTS cari_hareket");
+  db.exec("DROP TABLE IF EXISTS uretici");
+  for (const [tablo, sutun] of [["sira", "uretici_id"], ["yaghane", "teneke16_kurus"], ["yaghane", "bidon5_kurus"]]) {
     db.exec("ALTER TABLE " + tablo + " DROP COLUMN " + sutun);
   }
 }

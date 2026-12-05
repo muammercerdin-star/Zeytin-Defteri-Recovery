@@ -9,3 +9,5 @@ node --no-warnings tests/sira_worker/patron.mjs
 node --no-warnings tests/sira_worker/patron_bildirim.mjs
 # T3a: goc-olay-kod.sql (olay CHECK genişler; satırlar ve kimlikler korunur).
 node --no-warnings tests/sira_worker/goc_olay_kod.mjs
+# T3a: teslim ve tahsilat, üretici, cari (goc-cari.sql), ters kayıt, tarife altı, teslimi geri alma.
+node --no-warnings tests/sira_worker/cari.mjs
