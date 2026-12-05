@@ -224,6 +224,35 @@ sonraki iş emirleri T numarasıyla yazılır. Yukarıdaki sabit kararlar (A–H
   - **Web:** yalnız yeni görünüm ve `kasa_acik` iken. Ekranlar `js/kasa.js`'te, hesaplar `js/cari.js`'te, menü
     koşulu `panel-menu.js`'te. Kokpit değişmedi (T3b dolduracak). Yasal metin taslağı: `docs/yasal-taslak-t3.md`.
 - **T4 — Kasa, masraf, gün sonu** (`goc-kasa`): şifreli kasa defteri, masraf, gün sonu kapanışı, `TARIFE_ALTI`.
+  T4a uygulama kararları (5 Aralık 2026; sunucu + web, Android T4b'de). **§D'deki `goc-kasa.sql` / `kasa` tablosu ve
+  §E'deki `PUT`/`DELETE /kasa/:id` tanımlarının yerine bunlar geçer** (kullanıcı onayı):
+  - **Göç:** `goc-kasa.sql` (`goc-cari`'den sonra; yalnız ekleme, IF NOT EXISTS):
+    - `kasa_hareket(id, yaghane_id, zaman, gun, veri_sifreli, kaynak CARI|MASRAF|GIRIS, cari_id, kullanici_id,
+      iptal, surum, op_id UNIQUE)`; `gun` = kasa günü (YYYY-AA-GG, yağhane günüyle aynı: `gun_baslangic`, Türkiye saati).
+    - `gun_kapanis(yaghane_id, gun, veri_sifreli, kullanici_id, zaman, surum, PK (yaghane_id, gun))`.
+    - Olay tablosu değişmez (`KASA_SILINDI`, `KASA_EZILDI`, `KAPANIS_DEGISTI` `goc-olay-kod`'da izinli).
+  - **Şifreli içerik** (anahtar ve AAD T3a ile aynı; tablo adı `kasa_hareket` / `gun_kapanis`, kapanışta
+    op_id = `"kapanis|" + gün`): kasa satırı `{yon G|C, kategori, tutar_kurus, sekil nakit|kart|havale, aciklama,
+    iptal_sebep?}`; kapanış `{devir_kurus, nakit_giris_kurus, nakit_cikis_kurus, beklenen_kurus, sayilan_kurus,
+    kart_kurus, havale_kurus, fark_kurus, not, acilis}`. Sunucu toplam, devir ya da fark hesaplamaz.
+  - **Bilinçli sızıntı:** `kaynak` ve `cari_id` düzdür; sunucu hangi cari satırının nakit/kart/havale ile ödenmiş
+    tahsilat olduğunu görür (tutarı ve ödeme şeklini görmez). İstemci her cari satırında düz `tahsilat` işaretini
+    gönderir; sunucu "her tahsilata tam bir kasa satırı" sayısını buna göre denetler (eksik/fazla → 400, hiçbir şey
+    yazılmaz).
+  - **Cari bağı:** teslim batch'inde ve `POST /cari`'de kasa satırı cari satırıyla aynı `db.batch`'te yazılır
+    (`kaynak = 'CARI'`, `cari_id` = cari satırı). Veresiye kasaya yazılmaz. Kasaya yazılmış bir tahsilatın ters kaydı
+    karşı kasa satırı (yön C) ister. 30 dk içindeki teslim geri alma o teslimin kasa satırlarını `iptal = 1` yapar
+    (olay yok). Göç yoksa kasa alanları yok sayılır (T3a aynen). **Göç varken kasa alanı hiç gelmezse** (eski sayfa)
+    409 `ISTEMCI_ESKI`; hiçbir şey yazılmaz.
+  - **Uçlar:** `GET /kasa?gun=|?sonra=&limit=`, `POST /kasa` (yalnız MASRAF/GIRIS), `POST /kasa/:id/duzelt`
+    (son yazan kazanır; sürüm eskiyse `KASA_EZILDI`, eski = istemcinin sürümü, yeni = yeni sürüm),
+    `POST /kasa/:id/iptal` (yumuşak; `KASA_SILINDI`), CARI satırında ikisi de 409 `CARI_SATIRI`;
+    `GET /gun-kapanis?gun=|?son=N[&once=]`, `POST /gun-kapanis` (gün başına bir satır; gelecek gün 400; kapanmış güne
+    sürümsüz yazım 409 `KAPANIS_VAR`, sürümlü yazım `KAPANIS_DEGISTI`, eski = gün sayısı 20261205, yeni = sürüm).
+    Olaydan sonra patrona içeriksiz itme. Ofis yazar (patron da ofis kullanıcısıdır), havuzcu 403, göç yoksa 503.
+  - `/gun` → `ayar.kasa_gunu` (sunucu saatine göre bugünkü kasa günü; göç yoksa `null`, menü kasa sayfalarını
+    göstermez). `/olaylar` cevabının alanları değişmedi (`kasa_id` T4b'de eklenebilir).
+  - **Kalıcı silme** (§D: yalnız patron) T4a'da yok; sonraki bir iş emrine bırakıldı.
 - **T5 — Yağ deposu, ambalaj ve pirina** (`goc-stok`): tank / depo yağı, ambalaj ve pirina stoku.
 - **T6 — Yağ alım-satım** (`goc-ticaret`): fabrikanın yağ alışı ve satışı.
 - **T7 — Personel** (`goc-personel`): personel, vardiya ve ödemeler.

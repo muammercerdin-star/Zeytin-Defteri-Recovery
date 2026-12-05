@@ -70,3 +70,19 @@ export async function gocCariVar(db) {
   }
   return true;
 }
+
+/** goc-kasa.sql'in eklediği tablolar (T4a: kasa defteri ve gün sonu kapanışı). */
+export const GOC_KASA_SUTUNLARI = [
+  ["kasa_hareket", "id"],
+  ["gun_kapanis", "gun"],
+];
+
+/** goc-kasa.sql tamamen uygulanmış mı. */
+export async function gocKasaVar(db) {
+  for (const [tablo, sutun] of GOC_KASA_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

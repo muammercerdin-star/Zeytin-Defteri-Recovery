@@ -31,7 +31,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { gocCariVar, gocOlayVar, gocPatronVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
 const GOVDE_SINIRI = 4096;
@@ -318,7 +318,7 @@ async function gunListesi(request, env, simdi) {
     saat: saatDakika(simdi),
     ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
     yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
-    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)) },
+    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi) },
     ozet: {
       bekleyen: h.t.bekleyen,
       bekleyen_kg: h.t.bekleyenKg,
@@ -1479,6 +1479,418 @@ async function teslimGeriAlKasali(env, o, id, teslimAni) {
   if (sonuclar[0].meta.changes !== 1) {
     await cakisma(db, o, id);
   }
+}
+
+// ===================================================================== KASA DEFTERİ VE GÜN SONU (T4a)
+// Her kasa satırının yönü (G/C), kategorisi, tutarı (kuruş), ödeme şekli, açıklaması ve iptal sebebi; her kapanışın
+// rakamları ve notu tarayıcıda fabrika anahtarıyla şifrelenir (veri_sifreli). Sunucu toplam, devir ya da fark
+// HESAPLAMAZ. Düz duranlar: kimlik, zaman, kasa günü, kaynak (CARI / MASRAF / GIRIS), cari_id, iptal, sürüm.
+// Yazma yalnız ofis (patron da ofis kullanıcısıdır) ve kasa_acik = 1 iken; havuzcu 403. goc-kasa yoksa 503.
+// CARI satırlarını yalnız sunucu yazar: teslim ve tahsilat batch'inde, cari satırıyla aynı işlemde.
+
+const GOC_KASA = "Kasa defteri için veritabanı güncellemesi (goc-kasa.sql) henüz uygulanmadı.";
+const ISTEMCI_ESKI = "Bu sayfa eski sürüm: kasa kaydı için sayfayı yenileyin. İşlem uygulanmadı.";
+const KASA_GUN_DESENI = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+const KASA_ELLE_KAYNAKLAR = ["MASRAF", "GIRIS"];
+const KASA_LIMIT_VARSAYILAN = 200;
+const KASA_LIMIT_EN_COK = 500;
+/** Son kapanışlar listesi (?son=N): varsayılan 7, en çok 60. */
+export const KAPANIS_SON_VARSAYILAN = 7;
+export const KAPANIS_SON_EN_COK = 60;
+
+async function gocKasaGerekli(db) {
+  if (!(await gocKasaVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_KASA);
+  }
+}
+
+/** Kasa uçlarının kapısı: oturum, yalnız ofis (patron dahil; havuzcu 403), goc-cari, goc-kasa. */
+async function kasaOturumu(request, env, simdi) {
+  const o = await cariOturumu(request, env, simdi);
+  await gocKasaGerekli(env.DB);
+  return o;
+}
+
+/** Bugünkü kasa günü (YYYY-AA-GG): yağhane günüyle aynı tanım (gun_baslangic, Türkiye saati). */
+function kasaGunu(o, simdi) {
+  return yaghaneGunu(simdi, o.gun_baslangic);
+}
+
+/** /gun cevabı için kasa günü: goc-kasa yoksa null (menü kasa sayfalarını göstermez). */
+async function kasaGunuAyari(db, o, simdi) {
+  if (!(await gocKasaVar(db))) {
+    return null;
+  }
+  return kasaGunu(o, simdi);
+}
+
+/** "2026-12-05" biçiminde, takvimde var olan bir gün; değilse 400. */
+function gunOku(deger) {
+  if (typeof deger !== "string" || !KASA_GUN_DESENI.test(deger)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Gün YYYY-AA-GG biçiminde olmalı.");
+  }
+  const ms = Date.parse(deger + "T00:00:00Z");
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== deger) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Gün geçersiz.");
+  }
+  return deger;
+}
+
+/** Sorgudaki isteğe bağlı gün: yoksa null. */
+function sorguGunu(url, ad) {
+  const ham = url.searchParams.get(ad);
+  if (ham === null || ham === "") {
+    return null;
+  }
+  return gunOku(ham);
+}
+
+/** Sürüm (pozitif tam sayı); zorunluysa ve yoksa 400, değilse null. */
+function surumOku(deger, zorunlu) {
+  if ((deger === undefined || deger === null) && !zorunlu) {
+    return null;
+  }
+  const n = typeof deger === "number" ? tamSayi(deger, 1, Number.MAX_SAFE_INTEGER) : null;
+  if (n === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Sürüm geçersiz.");
+  }
+  return n;
+}
+
+const KASA_ALANLARI =
+  "h.id, h.yaghane_id, h.zaman, h.gun, h.veri_sifreli, h.kaynak, h.cari_id, h.iptal, h.surum, h.op_id, " +
+  "c.uretici_id, c.sira_id, k.kullanici_adi " +
+  "FROM kasa_hareket h " +
+  "LEFT JOIN cari_hareket c ON c.id = h.cari_id AND c.yaghane_id = h.yaghane_id " +
+  "LEFT JOIN kullanici k ON k.id = h.kullanici_id AND k.yaghane_id = h.yaghane_id";
+
+/** Cevaptaki kasa satırı. uretici_id / sira_id yalnız CARI satırlarında dolu (üretici kartına bağlantı için). */
+function kasaSatiri(r) {
+  return {
+    id: r.id,
+    zaman: r.zaman,
+    gun: r.gun,
+    veri_sifreli: r.veri_sifreli,
+    kaynak: r.kaynak,
+    cari_id: bosIse(r.cari_id) ? null : r.cari_id,
+    uretici_id: bosIse(r.uretici_id) ? null : r.uretici_id,
+    sira_id: bosIse(r.sira_id) ? null : r.sira_id,
+    iptal: Number(r.iptal) === 1 ? 1 : 0,
+    surum: Number(r.surum),
+    op_id: r.op_id,
+    kullanici_adi: r.kullanici_adi || null,
+  };
+}
+
+async function opIleKasa(db, op) {
+  return db.prepare("SELECT " + KASA_ALANLARI + " WHERE h.op_id = ?").bind(op).first();
+}
+
+async function kasaBul(db, o, id) {
+  const r = await db.prepare("SELECT " + KASA_ALANLARI + " WHERE h.id = ? AND h.yaghane_id = ?").bind(id, o.yaghane_id).first();
+  if (!r) {
+    throw new Hata(404, "YOK", "Kasa satırı bulunamadı.");
+  }
+  return r;
+}
+
+/** Elle düzeltme / iptal yalnız MASRAF ve GIRIS satırlarında; CARI 409, iptal edilmiş satır 409. */
+function elleDegisirMi(h) {
+  if (h.kaynak === "CARI") {
+    throw new Hata(409, "CARI_SATIRI", "Bu satır cari tahsilatından geldi; cari kartından ters kayıtla düzeltin.");
+  }
+  if (Number(h.iptal) === 1) {
+    throw new Hata(409, "IPTAL_EDILMIS", "Bu kasa satırı iptal edilmiş; değiştirilemez.");
+  }
+}
+
+/** Kasa satırı INSERT'ü (CARI): cari satırı aynı batch'te yazıldıysa onun kimliğiyle; yazılmadıysa hiçbir şey. */
+function cariKasaSorgusu(db, o, simdi, k, ek, ekBag) {
+  return db.prepare(
+    "INSERT INTO kasa_hareket (yaghane_id, zaman, gun, veri_sifreli, kaynak, cari_id, kullanici_id, iptal, surum, op_id) " +
+      "SELECT ?, ?, ?, ?, 'CARI', c.id, ?, 0, 1, ? FROM cari_hareket c WHERE c.op_id = ? AND c.yaghane_id = ?" + ek
+  ).bind(o.yaghane_id, simdi, kasaGunu(o, simdi), k.sifreli, o.kullanici_id, k.op, k.cariOp, o.yaghane_id, ...ekBag);
+}
+
+/** Aynı kasa op_id'si daha önce yazılmışsa 409 (kasa satırları çoğalmaz). */
+async function kasaOplariBos(db, satirlar) {
+  for (const k of satirlar) {
+    if (await opIleKasa(db, k.op)) {
+      throw new Hata(409, "CAKISMA", "Bu kasa satırı daha önce yazılmış; işlem uygulanmadı.");
+    }
+  }
+}
+
+/** Tek kasa satırı nesnesi {op_id, veri_sifreli}: yoksa null. */
+function tekKasaOku(deger) {
+  if (deger === undefined || deger === null) {
+    return null;
+  }
+  if (typeof deger !== "object" || Array.isArray(deger)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kasa satırı geçersiz.");
+  }
+  return { op: opOku(deger.op_id), sifreli: veriOku(deger.veri_sifreli) };
+}
+
+/**
+ * Teslim gövdesindeki kasa satırları [{op_id, cari_op, veri_sifreli}]. Sayı denetimi: tahsilat işaretli (nakit / kart
+ * / havale) her cari satırı için TAM BİR kasa satırı; her kasa satırı tahsilat işaretli bir cari satırına bağlı.
+ * Sunucu içeriği göremez; denetim istemcinin düz "tahsilat" işaretine ve op_id bağlarına dayanır. Eksik ya da fazla
+ * satırda 400 (hiçbir şey yazılmaz).
+ */
+function teslimKasasiOku(liste, hareketler) {
+  if (!Array.isArray(liste) || liste.length > CARI_HAREKET_EN_COK) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kasa satırları geçersiz.");
+  }
+  const cariOplari = new Set(hareketler.map((h) => h.op));
+  const tahsilatlar = new Set(hareketler.filter((h) => h.tahsilat).map((h) => h.op));
+  const gorulen = new Set();
+  const bagli = new Set();
+  const satirlar = liste.map((k) => {
+    if (!k || typeof k !== "object") {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Kasa satırı geçersiz.");
+    }
+    const op = opOku(k.op_id);
+    const cariOp = opOku(k.cari_op);
+    if (gorulen.has(op) || cariOplari.has(op)) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Aynı işlem kimliği iki kez gönderildi.");
+    }
+    gorulen.add(op);
+    if (!tahsilatlar.has(cariOp) || bagli.has(cariOp)) {
+      throw new Hata(400, "KASA_SAYISI", "Kasa satırı bir tahsilat satırına bağlı değil; teslim uygulanmadı.");
+    }
+    bagli.add(cariOp);
+    return { op, cariOp, sifreli: veriOku(k.veri_sifreli) };
+  });
+  if (bagli.size !== tahsilatlar.size) {
+    throw new Hata(400, "KASA_SAYISI", "Her tahsilat için bir kasa satırı gerekli; teslim uygulanmadı.");
+  }
+  return satirlar;
+}
+
+/** Bu cari satırının iptal edilmemiş bir kasa satırı var mı (yani ödemeli tahsilat mı). */
+async function kasaliCariMi(db, o, cariId) {
+  const r = await db.prepare("SELECT 1 AS x FROM kasa_hareket WHERE yaghane_id = ? AND kaynak = 'CARI' AND cari_id = ? AND iptal = 0")
+    .bind(o.yaghane_id, cariId)
+    .first();
+  return Boolean(r);
+}
+
+/**
+ * GET /api/yaghane/kasa?gun=YYYY-AA-GG | ?sonra=<id>&limit=<1..500>: şifreli kasa satırları, kimliğe göre eskiden
+ * yeniye (iptaller işaretiyle). gun verilirse yalnız o kasa günü (yine sayfalı). Ofis ve patron okur.
+ */
+async function kasaListesi(request, env, simdi) {
+  const o = await kasaOturumu(request, env, simdi);
+  const url = new URL(request.url);
+  const gun = sorguGunu(url, "gun");
+  const sonra = sorguSayisi(url, "sonra", 0, 0, Number.MAX_SAFE_INTEGER);
+  const limit = sorguSayisi(url, "limit", KASA_LIMIT_VARSAYILAN, 1, KASA_LIMIT_EN_COK);
+  let sql = "SELECT " + KASA_ALANLARI + " WHERE h.yaghane_id = ? AND h.id > ?";
+  const bag = [o.yaghane_id, sonra];
+  if (gun !== null) {
+    sql += " AND h.gun = ?";
+    bag.push(gun);
+  }
+  sql += " ORDER BY h.id LIMIT ?";
+  bag.push(limit);
+  const r = await env.DB.prepare(sql).bind(...bag).all();
+  const liste = (r.results || []).map(kasaSatiri);
+  return json({ hareketler: liste, devam: liste.length === limit, kasa_gunu: kasaGunu(o, simdi) });
+}
+
+/** POST /api/yaghane/kasa {op_id, kaynak: MASRAF | GIRIS, veri_sifreli}: elle masraf ya da giriş (bugünkü kasa günü). */
+async function kasaEkle(request, env, simdi) {
+  const o = await kasaOturumu(request, env, simdi);
+  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  const veri = await govdeOku(request);
+  const op = opOku(veri.op_id);
+  const sifreli = veriOku(veri.veri_sifreli);
+  if (veri.kaynak === "CARI") {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Cari tahsilatı kasaya elle yazılmaz; teslimde ya da cari kartında alın.");
+  }
+  if (!KASA_ELLE_KAYNAKLAR.includes(veri.kaynak)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kaynak MASRAF ya da GIRIS olmalı.");
+  }
+  const once = await opIleKasa(env.DB, op);
+  if (once) {
+    tekrarDenetle(once, o);
+    return json({ hareket: kasaSatiri(once), tekrar: true });
+  }
+  try {
+    await env.DB.prepare(
+      "INSERT INTO kasa_hareket (yaghane_id, zaman, gun, veri_sifreli, kaynak, cari_id, kullanici_id, iptal, surum, op_id) " +
+        "VALUES (?, ?, ?, ?, ?, NULL, ?, 0, 1, ?)"
+    ).bind(o.yaghane_id, simdi, kasaGunu(o, simdi), sifreli, veri.kaynak, o.kullanici_id, op).run();
+  } catch (e) {
+    if (!kisitHatasi(e)) {
+      throw e;
+    }
+  }
+  const yeni = await opIleKasa(env.DB, op);
+  tekrarDenetle(yeni, o);
+  return json({ hareket: kasaSatiri(yeni) }, 201);
+}
+
+/**
+ * POST /api/yaghane/kasa/:id/duzelt {veri_sifreli, surum}: yalnız MASRAF / GIRIS. İstemci aynı op_id'yi AAD'ye koyarak
+ * yeniden şifreler. Son yazan kazanır: istemcinin sürümü güncel değilse de yazılır, sürüm artar ve aynı batch'te
+ * KASA_EZILDI olayı (kasa_id, eski = istemcinin sürümü, yeni = yeni sürüm) düşer; ardından patrona içeriksiz itme.
+ */
+async function kasaDuzelt(request, env, simdi, ctx, id) {
+  const o = await kasaOturumu(request, env, simdi);
+  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  const veri = await govdeOku(request);
+  const sifreli = veriOku(veri.veri_sifreli);
+  const surum = surumOku(veri.surum, true);
+  const db = env.DB;
+  elleDegisirMi(await kasaBul(db, o, id));
+  const kosul = " WHERE id = ? AND yaghane_id = ? AND iptal = 0 AND kaynak IN ('MASRAF', 'GIRIS')";
+  const sorgular = [];
+  const olayVar = await gocOlayVar(db);
+  if (olayVar) {
+    // Olayda tutar yok: yalnız kod, kasa satırının kimliği, iki sürüm numarası ve işlemi yapan kullanıcı.
+    sorgular.push(
+      db.prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id, eski, yeni) " +
+          "SELECT yaghane_id, ?, 'KASA_EZILDI', id, ?, ?, surum + 1 FROM kasa_hareket" + kosul + " AND surum <> ?"
+      ).bind(simdi, o.kullanici_id, surum, id, o.yaghane_id, surum)
+    );
+  }
+  sorgular.push(db.prepare("UPDATE kasa_hareket SET veri_sifreli = ?, surum = surum + 1" + kosul).bind(sifreli, id, o.yaghane_id));
+  const sonuclar = await db.batch(sorgular);
+  if (sonuclar[sonuclar.length - 1].meta.changes !== 1) {
+    throw new Hata(409, "CAKISMA", "Kasa satırı bu arada değişti; düzeltme uygulanmadı.");
+  }
+  const ezildi = olayVar && sonuclar[0].meta.changes === 1;
+  if (ezildi) {
+    patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "KASA_EZILDI");
+  }
+  return json({ hareket: kasaSatiri(await kasaBul(db, o, id)), ezildi });
+}
+
+/**
+ * POST /api/yaghane/kasa/:id/iptal {veri_sifreli}: yumuşak iptal (satır silinmez). Sebep şifreli içerikte ve
+ * zorunludur (istemci denetler; sunucu göremez). Aynı batch'te KASA_SILINDI olayı (kasa_id) ve patrona itme.
+ */
+async function kasaIptal(request, env, simdi, ctx, id) {
+  const o = await kasaOturumu(request, env, simdi);
+  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  const veri = await govdeOku(request);
+  const sifreli = veriOku(veri.veri_sifreli);
+  const db = env.DB;
+  elleDegisirMi(await kasaBul(db, o, id));
+  const kosul = " WHERE id = ? AND yaghane_id = ? AND iptal = 0 AND kaynak IN ('MASRAF', 'GIRIS')";
+  const olay = db.prepare(
+    "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id) SELECT yaghane_id, ?, 'KASA_SILINDI', id, ? FROM kasa_hareket" + kosul
+  ).bind(simdi, o.kullanici_id, id, o.yaghane_id);
+  const guncelle = db.prepare("UPDATE kasa_hareket SET iptal = 1, veri_sifreli = ?, surum = surum + 1" + kosul).bind(sifreli, id, o.yaghane_id);
+  const olayVar = await gocOlayVar(db);
+  const r = await olayliYaz(db, [olay], guncelle);
+  if (r.meta.changes !== 1) {
+    throw new Hata(409, "CAKISMA", "Kasa satırı bu arada değişti; iptal uygulanmadı.");
+  }
+  if (olayVar) {
+    patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "KASA_SILINDI");
+  }
+  return json({ hareket: kasaSatiri(await kasaBul(db, o, id)) });
+}
+
+function kapanisSatiri(r) {
+  return {
+    gun: r.gun,
+    veri_sifreli: r.veri_sifreli,
+    zaman: r.zaman,
+    surum: Number(r.surum),
+    kullanici_adi: r.kullanici_adi || null,
+  };
+}
+
+const KAPANIS_ALANLARI =
+  "g.gun, g.veri_sifreli, g.zaman, g.surum, k.kullanici_adi FROM gun_kapanis g " +
+  "LEFT JOIN kullanici k ON k.id = g.kullanici_id AND k.yaghane_id = g.yaghane_id";
+
+async function kapanisBul(db, o, gun) {
+  return db.prepare("SELECT " + KAPANIS_ALANLARI + " WHERE g.yaghane_id = ? AND g.gun = ?").bind(o.yaghane_id, gun).first();
+}
+
+/**
+ * GET /api/yaghane/gun-kapanis?gun=YYYY-AA-GG → {kapanis | null}; ?son=N[&once=YYYY-AA-GG] → en yeni N kapanış (gün
+ * azalan; once verilirse yalnız o günden önceki günler: devir zinciri için). Ofis ve patron okur.
+ */
+async function kapanisListesi(request, env, simdi) {
+  const o = await kasaOturumu(request, env, simdi);
+  const url = new URL(request.url);
+  const gun = sorguGunu(url, "gun");
+  if (gun !== null) {
+    const r = await kapanisBul(env.DB, o, gun);
+    return json({ kapanis: r ? kapanisSatiri(r) : null, kasa_gunu: kasaGunu(o, simdi) });
+  }
+  const son = sorguSayisi(url, "son", KAPANIS_SON_VARSAYILAN, 1, KAPANIS_SON_EN_COK);
+  const once = sorguGunu(url, "once");
+  let sql = "SELECT " + KAPANIS_ALANLARI + " WHERE g.yaghane_id = ?";
+  const bag = [o.yaghane_id];
+  if (once !== null) {
+    sql += " AND g.gun < ?";
+    bag.push(once);
+  }
+  sql += " ORDER BY g.gun DESC LIMIT ?";
+  bag.push(son);
+  const r = await env.DB.prepare(sql).bind(...bag).all();
+  return json({ kapanislar: (r.results || []).map(kapanisSatiri), kasa_gunu: kasaGunu(o, simdi) });
+}
+
+/** KAPANIS_DEGISTI olayının "eski" alanı: kapanış günü sayı olarak (2026-12-05 → 20261205). Tutar değildir. */
+function kapanisGunSayisi(gun) {
+  return Number(gun.replace(/-/g, ""));
+}
+
+/**
+ * POST /api/yaghane/gun-kapanis {gun, veri_sifreli, surum?}: gün başına bir kapanış (AAD op_id = "kapanis|" + gün).
+ * Gelecekteki güne yazılamaz (400). Gün kapanmışsa yeniden yazım istemcinin onayıyla (surum gönderir) yapılır: son
+ * yazan kazanır, sürüm artar ve aynı batch'te KAPANIS_DEGISTI olayı (eski = gün sayısı, yeni = yeni sürüm) düşer,
+ * ardından patrona içeriksiz itme. surum gönderilmeden kapanmış güne yazılırsa 409 KAPANIS_VAR (mevcut sürümle).
+ */
+async function kapanisYaz(request, env, simdi, ctx) {
+  const o = await kasaOturumu(request, env, simdi);
+  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  const veri = await govdeOku(request);
+  const gun = gunOku(veri.gun);
+  const sifreli = veriOku(veri.veri_sifreli);
+  const surum = surumOku(veri.surum, false);
+  if (gun > kasaGunu(o, simdi)) {
+    throw new Hata(400, "GELECEK_GUN", "Gelecekteki bir gün kapatılamaz.");
+  }
+  const db = env.DB;
+  const mevcut = await kapanisBul(db, o, gun);
+  if (!mevcut) {
+    const r = await db.prepare(
+      "INSERT INTO gun_kapanis (yaghane_id, gun, veri_sifreli, kullanici_id, zaman, surum) VALUES (?, ?, ?, ?, ?, 1) " +
+        "ON CONFLICT (yaghane_id, gun) DO NOTHING"
+    ).bind(o.yaghane_id, gun, sifreli, o.kullanici_id, simdi).run();
+    if (r.meta.changes === 1) {
+      return json({ kapanis: kapanisSatiri(await kapanisBul(db, o, gun)), degisti: false }, 201);
+    }
+    const yarisan = await kapanisBul(db, o, gun);
+    throw new Hata(409, "KAPANIS_VAR", "Bu gün az önce başka bir bilgisayardan kapatıldı.", { surum: Number(yarisan.surum) });
+  }
+  if (surum === null) {
+    throw new Hata(409, "KAPANIS_VAR", "Bu gün zaten kapatılmış; yeniden kapatmak onay ister.", { surum: Number(mevcut.surum) });
+  }
+  const kosul = " WHERE yaghane_id = ? AND gun = ?";
+  const olay = db.prepare(
+    "INSERT INTO olay (yaghane_id, zaman, kod, kullanici_id, eski, yeni) " +
+      "SELECT yaghane_id, ?, 'KAPANIS_DEGISTI', ?, ?, surum + 1 FROM gun_kapanis" + kosul
+  ).bind(simdi, o.kullanici_id, kapanisGunSayisi(gun), o.yaghane_id, gun);
+  const guncelle = db.prepare(
+    "UPDATE gun_kapanis SET veri_sifreli = ?, kullanici_id = ?, zaman = ?, surum = surum + 1" + kosul
+  ).bind(sifreli, o.kullanici_id, simdi, o.yaghane_id, gun);
+  const olayVar = await gocOlayVar(db);
+  await olayliYaz(db, [olay], guncelle);
+  if (olayVar) {
+    patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "KAPANIS_DEGISTI");
+  }
+  return json({ kapanis: kapanisSatiri(await kapanisBul(db, o, gun)), degisti: true });
 }
 
 /** /gun satırlarına eklenecek üretici sütunu (goc-cari varsa). Kokpit beyaz listesi değişmez. */
@@ -2940,6 +3352,25 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/cari" && yontem === "POST") {
       return await cariEkle(request, env, simdi, ctx);
+    }
+    if (yol === "/api/yaghane/kasa" && yontem === "GET") {
+      return await kasaListesi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kasa" && yontem === "POST") {
+      return await kasaEkle(request, env, simdi);
+    }
+    const kasaIslem = /^\/api\/yaghane\/kasa\/([0-9]{1,12})\/(duzelt|iptal)$/.exec(yol);
+    if (kasaIslem && yontem === "POST" && kasaIslem[2] === "duzelt") {
+      return await kasaDuzelt(request, env, simdi, ctx, Number(kasaIslem[1]));
+    }
+    if (kasaIslem && yontem === "POST") {
+      return await kasaIptal(request, env, simdi, ctx, Number(kasaIslem[1]));
+    }
+    if (yol === "/api/yaghane/gun-kapanis" && yontem === "GET") {
+      return await kapanisListesi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/gun-kapanis" && yontem === "POST") {
+      return await kapanisYaz(request, env, simdi, ctx);
     }
     if (yol === "/api/yaghane/durakla" && yontem === "POST") {
       return await duraklat(request, env, simdi, ctx);

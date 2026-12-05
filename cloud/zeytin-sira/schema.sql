@@ -140,6 +140,36 @@ CREATE INDEX IF NOT EXISTS cari_uretici ON cari_hareket (yaghane_id, uretici_id)
 CREATE INDEX IF NOT EXISTS cari_yaghane ON cari_hareket (yaghane_id, id);
 CREATE INDEX IF NOT EXISTS cari_sira ON cari_hareket (sira_id);
 
+-- Kasa defteri ve gün sonu kapanışı (goc-kasa.sql, T4a). Yön, kategori, tutar (kuruş), ödeme şekli, açıklama, iptal
+-- sebebi ve kapanış rakamları tarayıcıda fabrika anahtarıyla şifrelenir; sunucu toplam ya da fark hesaplamaz.
+-- Düz: kimlikler, zaman, kasa günü, kaynak (CARI / MASRAF / GIRIS), cari_id (satırı doğuran cari hareketi), iptal,
+-- sürüm. Satır silinmez (iptal = 1). Kapanış gün başına bir satırdır; yeniden yazımda sürüm artar.
+CREATE TABLE IF NOT EXISTS kasa_hareket (
+  id INTEGER PRIMARY KEY,
+  yaghane_id INTEGER NOT NULL,
+  zaman INTEGER NOT NULL,
+  gun TEXT NOT NULL CHECK (length(gun) = 10),
+  veri_sifreli TEXT NOT NULL CHECK (length(veri_sifreli) <= 2000),
+  kaynak TEXT NOT NULL CHECK (kaynak IN ('CARI', 'MASRAF', 'GIRIS')),
+  cari_id INTEGER,
+  kullanici_id INTEGER,
+  iptal INTEGER NOT NULL DEFAULT 0 CHECK (iptal IN (0, 1)),
+  surum INTEGER NOT NULL DEFAULT 1,
+  op_id TEXT UNIQUE
+);
+CREATE TABLE IF NOT EXISTS gun_kapanis (
+  yaghane_id INTEGER NOT NULL,
+  gun TEXT NOT NULL CHECK (length(gun) = 10),
+  veri_sifreli TEXT NOT NULL CHECK (length(veri_sifreli) <= 2000),
+  kullanici_id INTEGER,
+  zaman INTEGER NOT NULL,
+  surum INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (yaghane_id, gun)
+);
+CREATE INDEX IF NOT EXISTS kasa_gun ON kasa_hareket (yaghane_id, gun);
+CREATE INDEX IF NOT EXISTS kasa_yaghane ON kasa_hareket (yaghane_id, id);
+CREATE INDEX IF NOT EXISTS kasa_cari ON kasa_hareket (cari_id);
+
 -- Çevrimdışı yeni müşteri için önceden ayrılan kod + token (havuzcu cihazı başına, o gün için).
 CREATE TABLE IF NOT EXISTS kod_yedegi (
   yaghane_id INTEGER NOT NULL,

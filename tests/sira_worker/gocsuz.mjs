@@ -9,7 +9,7 @@ export const GOC_PATRON_SUTUNLARI = [
 ];
 
 export function gocsuzYap(db) {
-  // Faz 1 göçleri yoksa T3a göçü (goc-cari.sql) de yoktur.
+  // Faz 1 göçleri yoksa T3a göçü (goc-cari.sql) ve T4a göçü (goc-kasa.sql) de yoktur.
   gocsuzCari(db);
   db.exec("DROP INDEX IF EXISTS olay_yaghane");
   db.exec("DROP TABLE IF EXISTS olay");
@@ -21,6 +21,8 @@ export function gocsuzYap(db) {
 
 /** goc-cari.sql (T3a) uygulanmamış veritabanı: üretici / cari tabloları ve eklenen sütunlar düşürülür. */
 export function gocsuzCari(db) {
+  // goc-cari yoksa ondan sonra gelen goc-kasa da yoktur.
+  gocsuzKasa(db);
   for (const indeks of ["uretici_yaghane", "cari_uretici", "cari_yaghane", "cari_sira"]) {
     db.exec("DROP INDEX IF EXISTS " + indeks);
   }
@@ -29,4 +31,13 @@ export function gocsuzCari(db) {
   for (const [tablo, sutun] of [["sira", "uretici_id"], ["yaghane", "teneke16_kurus"], ["yaghane", "bidon5_kurus"]]) {
     db.exec("ALTER TABLE " + tablo + " DROP COLUMN " + sutun);
   }
+}
+
+/** goc-kasa.sql (T4a) uygulanmamış veritabanı: kasa defteri ve gün sonu tabloları düşürülür. */
+export function gocsuzKasa(db) {
+  for (const indeks of ["kasa_gun", "kasa_yaghane", "kasa_cari"]) {
+    db.exec("DROP INDEX IF EXISTS " + indeks);
+  }
+  db.exec("DROP TABLE IF EXISTS kasa_hareket");
+  db.exec("DROP TABLE IF EXISTS gun_kapanis");
 }
