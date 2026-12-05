@@ -430,8 +430,12 @@ html.yeni-panel .panel-kapanis-liste li { display: flex; justify-content: space-
 html.yeni-panel .panel-kapanis-liste .fark-var { color: #9A5B00; }
 html.yeni-panel .panel-kasa-kisayol { display: flex; gap: 8px; }
 html.yeni-panel .panel-kasa-kisayol button { box-shadow: none; white-space: nowrap; }
+html.yeni-panel .panel-kasa-gosterge { margin-top: 18px; }
+html.yeni-panel .panel-kasa-gosterge-izgara { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
+html.yeni-panel .panel-kasa-gosterge-izgara > .kart { margin: 0; }
+html.yeni-panel .panel-kasa-net .panel-ozet-git { display: inline-block; margin-top: 8px; }
 @media (max-width: 1100px) {
-  html.yeni-panel .panel-kasa-izgara { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel .panel-kasa-izgara, html.yeni-panel .panel-kasa-gosterge-izgara { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel .panel-kasa-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {

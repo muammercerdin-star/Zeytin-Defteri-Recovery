@@ -5,7 +5,7 @@
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
 import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
-import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaUstDugmeleri } from "./kasaDefteri.js";
+import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 
 const SAAT_MS = 15000;
@@ -197,7 +197,7 @@ function sayfalariKur(main, p) {
   const ortak = yeni("div", "panel-ortak");
   ortak.append(...p.ortak);
   const kaplar = [
-    sayfaKabi("ozet", gostergeKabi()),
+    sayfaKabi("ozet", gostergeKabi(), kasaGostergeKabi()),
     sayfaKabi("sira", ...p.sira),
     sayfaKabi("bitenler", teslimBos, p.bitenler),
     sayfaKabi("kayitlar", p.raporKart),

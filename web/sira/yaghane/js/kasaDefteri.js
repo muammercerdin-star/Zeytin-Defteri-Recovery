@@ -1,5 +1,5 @@
-// Kasa defteri ekranları (T4a): Kasa (#kasa), Masraflar (#masraflar), Gün sonu (#gunsonu) ve üst şeritteki
-// "− Masraf gir" / "₺ Tahsilat al" kısayolları. Yalnız yeni görünümde ve kasa defteri açıkken
+// Kasa defteri ekranları (T4a): Kasa (#kasa), Masraflar (#masraflar), Gün sonu (#gunsonu), Gösterge panelindeki kasa
+// kartı ve üst şeritteki "− Masraf gir" / "₺ Tahsilat al" kısayolları. Yalnız yeni görünümde ve kasa defteri açıkken
 // (kasa_acik = 1 ve goc-kasa: ayar.kasa_gunu dolu). Tutar, kategori, not ve kapanış rakamları bu bilgisayarda fabrika
 // anahtarından türetilen veri anahtarıyla şifrelenir ve çözülür; sunucu okuyamaz. Hesaplar saf kasaHesap.js'te;
 // burada DOM, istek ve şifreleme var. Veri ekrana yalnız textContent ile yazılır (CSP: satır içi stil ve HTML yok).
@@ -20,12 +20,16 @@ export const KASA_DEFTERI_SAYFALARI = ["kasa", "masraflar", "gunsonu"];
 const SAYFA_LIMIT = 500;
 const EN_COK_SAYFA = 200;
 const SON_KAPANIS = 7;
+const GOSTERGE_SATIR = 6;
+/** Gösterge kartı en çok bu sıklıkla yeniden çekilir (yazım olunca hemen). */
+const GOSTERGE_YENILEME_MS = 60 * 1000;
 
 const d = {
   veri: null,
   anahtarDurumu: null,
   yardim: {},
   kaplar: new Map(),
+  gostergeKap: null,
   ust: null,
   sayfa: null,
   sonAnahtar: null,
@@ -42,6 +46,8 @@ const d = {
   gunsonu: { gun: null, sayilan: "", kart: "", havale: "", not: "", acilis: "", onay: false, gonderiliyor: false, iz: null },
   donem: "hafta",
   tumSatirlar: null,
+  gostergeZamani: 0,
+  gostergeYukleniyor: false,
 };
 
 // ---------------------------------------------------------------- ortak yardımcılar
@@ -257,6 +263,7 @@ function gunUnut(gun) {
   d.gunler.delete(gun);
   d.sonKapanislar = null;
   d.tumSatirlar = null;
+  d.gostergeZamani = 0;
 }
 
 async function sonKapanislar() {
@@ -292,6 +299,15 @@ export function kasaDefteriKabi(sayfa) {
   const kap = el("div", "panel-kasa panel-kasa-defter");
   kap.dataset.kasa = sayfa;
   d.kaplar.set(sayfa, kap);
+  return kap;
+}
+
+/** Gösterge panelinin altındaki kasa kartı ve son 6 hareket (yalnız defter açıkken görünür). */
+export function kasaGostergeKabi() {
+  const kap = el("section", "panel-kasa-gosterge gizli");
+  kap.id = "ozet-kasa";
+  kap.setAttribute("aria-label", "Kasa");
+  d.gostergeKap = kap;
   return kap;
 }
 
@@ -346,8 +362,10 @@ export function kasaDefteriVerisi(veri, anahtarDurumu) {
     d.gunler.clear();
     d.sonKapanislar = null;
     d.tumSatirlar = null;
+    d.gostergeZamani = 0;
   }
   ustDugmeleriYaz();
+  gostergeYenile(false);
   if (onceHazir !== defterHazir() && d.sayfa && KASA_DEFTERI_SAYFALARI.includes(d.sayfa)) {
     kasaDefteriSayfa(d.sayfa);
   }
@@ -357,6 +375,9 @@ export function kasaDefteriVerisi(veri, anahtarDurumu) {
 export async function kasaDefteriSayfa(sayfa) {
   const degisti = d.sayfa !== sayfa;
   d.sayfa = sayfa;
+  if (sayfa === "ozet") {
+    gostergeYenile(false);
+  }
   const kap = d.kaplar.get(sayfa);
   if (!kap) {
     return;
@@ -1365,4 +1386,74 @@ function sonKapanislarKarti(sonlar) {
   }
   k.append(liste);
   return k;
+}
+
+// ---------------------------------------------------------------- Gösterge paneli (#ozet): kasa kartı
+
+/** Gösterge kartı: bugün net ve son 6 hareket. Veri çözülemezse "—"; panel bozulmaz. */
+async function gostergeYenile(zorla) {
+  const kap = d.gostergeKap;
+  if (!kap) {
+    return;
+  }
+  kap.classList.toggle("gizli", !defterAcik());
+  if (!defterAcik()) {
+    kap.textContent = "";
+    return;
+  }
+  if (!defterHazir()) {
+    gostergeCiz(null);
+    return;
+  }
+  const bugunBilgi = d.gunler.get(bugun());
+  if (bugunBilgi && !zorla && Date.now() - d.gostergeZamani < GOSTERGE_YENILEME_MS) {
+    gostergeCiz(bugunBilgi);
+    return;
+  }
+  if (d.gostergeYukleniyor || d.sayfa !== "ozet") {
+    gostergeCiz(bugunBilgi || null);
+    return;
+  }
+  d.gostergeYukleniyor = true;
+  try {
+    d.gunler.delete(bugun());
+    const bilgi = await gunBilgisi(bugun());
+    d.gostergeZamani = Date.now();
+    gostergeCiz(bilgi);
+    rozetleriYenile();
+  } catch {
+    gostergeCiz(null);
+  } finally {
+    d.gostergeYukleniyor = false;
+  }
+}
+
+function gostergeCiz(bilgi) {
+  const kap = d.gostergeKap;
+  kap.textContent = "";
+  const izgara = el("div", "panel-kasa-gosterge-izgara");
+  const t = bilgi ? gunToplami(bilgi.satirlar) : null;
+  const netKart = ozetKart("Kasa · bugün net", t ? tlYaz(t.net) : "—", t ? "giren " + tutarYaz(t.giris.toplam) + " · çıkan " + tutarYaz(t.cikis.toplam) : "kasa okunamadı", "panel-kasa-net");
+  netKart.id = "ozet-kasa-net";
+  netKart.append(baglanti("#kasa", "Kasa →", "panel-ozet-git"));
+  const tabloKart = kart("Bugünkü kasa hareketleri", "panel-kasa-son");
+  const tablo = el("table", "kart-tablo panel-defter-tablo");
+  const govde = el("tbody");
+  const son = bilgi ? bilgi.satirlar.filter((s) => Number(s.iptal) !== 1).sort((a, b) => b.id - a.id).slice(0, GOSTERGE_SATIR) : [];
+  for (const s of son) {
+    const tr = el("tr");
+    tr.append(el("td", "saat", saat(s.zaman)), el("td", "aciklama", satirMetni(s).ana), tutarHucresi(s));
+    govde.append(tr);
+  }
+  if (!son.length) {
+    const tr = el("tr");
+    const td = el("td", "not", bilgi ? "Bugün kasa hareketi yok." : "—");
+    td.colSpan = 3;
+    tr.append(td);
+    govde.append(tr);
+  }
+  tablo.append(govde);
+  tabloKart.append(tablo);
+  izgara.append(netKart, tabloKart);
+  kap.append(izgara);
 }

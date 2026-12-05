@@ -750,6 +750,15 @@ try {
   await ofis.click('#panel-nav a[href="#masraflar"]');
   await ofis.waitForSelector("#masraf-toplam");
   check((await ofis.textContent("#masraf-toplam")).includes("1.800 TL") && (await ofis.textContent(".panel-masraf-kategori")).includes("Mazot"), "Masraflar: bu hafta toplam ve kategori");
+  // Gösterge paneli kartı
+  await ofis.click('#panel-nav a[href="#ozet"]');
+  // Gösterge kasa verisini yazımdan sonra yeniden çeker (eski çizim bir an görünebilir).
+  await ofis.waitForFunction(() => {
+    const k = document.querySelector("#ozet-kasa-net .panel-ozet-deger");
+    return k && k.textContent === "1.200 TL";
+  });
+  const netMetni = await ofis.textContent("#ozet-kasa-net");
+  check(netMetni.includes("giren 3.500 · çıkan 2.300") && (await ofis.locator(".panel-kasa-son tbody tr").count()) >= 3, "Gösterge: Kasa · bugün net (giren 3.500 − çıkan 2.300) ve son hareketler");
   // Gün sonu: ilk kapanış (açılış devri), fark ve fiş
   check((await ofis.textContent('#panel-nav a[href="#gunsonu"] .panel-rozet')).trim() === "açık", "Gün sonu rozeti: açık");
   await ofis.click('#panel-nav a[href="#gunsonu"]');
@@ -821,7 +830,7 @@ try {
   const ts3 = await db.prepare("SELECT id, teslim FROM sira WHERE kod = ?").bind(tk3.kod).first();
   const tc3 = await db.prepare("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ?").bind(ts3.id).first();
   check(Boolean(ts3.teslim) && tc3.n === 0 && !(await ofis.evaluate(() => location.hash)), "eski görünümde kasa açıkken de teslim bugünkü gibi (cari yok)");
-  check(await ofis.locator("#ust-masraf-gir, #ust-tahsilat-al").count() === 0, "eski görünümde kasa kısayolları yok");
+  check(await ofis.locator("#ust-masraf-gir, #ust-tahsilat-al, #ozet-kasa").count() === 0, "eski görünümde kasa kısayolları ve kartı yok");
   const kasaSonra = await db.prepare("SELECT COUNT(*) AS n FROM kasa_hareket h JOIN cari_hareket c ON c.id = h.cari_id WHERE c.sira_id = ?").bind(ts3.id).first();
   check(kasaSonra.n === 0, "eski görünümde gövdesiz teslim kasaya yazmaz");
   // Kasa kapalı: yeni görünümde de teslim bugünkü gibi.
@@ -831,6 +840,7 @@ try {
   await ofis.waitForFunction(() => !document.querySelector('#panel-nav a[href="#cari"]'));
   check((await ofis.textContent('#panel-nav a[href="#teslim"]')).includes("Teslim bekleyenler"), "kasa kapatılınca menü eski hâline döner");
   check(await ofis.locator('#panel-nav a[href="#kasa"]').count() === 0 && !(await ofis.locator("#ust-masraf-gir").isVisible()) && !(await ofis.locator("#ust-tahsilat-al").isVisible()), "kasa kapalı: PARA grubu ve kısayollar yok");
+  check(await ofis.locator("#ozet-kasa.gizli").count() === 1, "kasa kapalı: göstergede kasa kartı yok");
   const tk4 = await musteriBitir("", "200", "40");
   await tk4.satir.locator("button", { hasText: "Teslim et" }).click();
   await ofis.waitForFunction((kod) => {
