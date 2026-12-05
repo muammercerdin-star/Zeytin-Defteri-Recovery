@@ -1,0 +1,475 @@
+// Yeni ofis paneli (T1): solda sabit menü, sayfalara bölünmüş içerik. İsteğe bağlıdır; varsayılan eski görünümdür.
+// Bu dosya ofis.js'in mantığına dokunmaz: ofis.html'deki MEVCUT bölümleri (aynı id'lerle) sayfa kaplarına taşır,
+// menüyü ve hash yönlendirmesini kurar. Eski görünümde yalnız Kullanım kartındaki görünüm düğmesini bağlar.
+// Rozetler ofis.js'in zaten çektiği /api/yaghane/gun cevabından gelir (panelVerisi); ek istek yok.
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SAYFALAR, VARSAYILAN_SAYFA, gorunurOgeler, kisayolEylemi, menuGruplari, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
+
+const SAAT_MS = 15000;
+const panel = { kuruldu: false, sayfa: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map() };
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function yeni(etiket, sinif, metin) {
+  const e = document.createElement(etiket);
+  if (sinif) {
+    e.className = sinif;
+  }
+  if (metin !== undefined && metin !== null) {
+    e.textContent = String(metin);
+  }
+  return e;
+}
+
+function yeniGorunumMu() {
+  return document.documentElement.classList.contains("yeni-panel");
+}
+
+// ---------------------------------------------------------------- görünüm düğmesi (her iki görünümde)
+
+function gorunumDugmesiBagla() {
+  const b = $("gorunum-dugme");
+  if (!b) {
+    return;
+  }
+  const acik = yeniGorunumMu();
+  b.setAttribute("aria-pressed", acik ? "true" : "false");
+  b.textContent = acik ? "Yeni panel görünümü (deneme): açık" : "Yeni panel görünümü (deneme): kapalı";
+  b.addEventListener("click", () => {
+    const deger = acik ? "eski" : "yeni";
+    try {
+      window.localStorage.setItem(GORUNUM_ANAHTARI, deger);
+    } catch {
+      // depolama kapalı: adresle seçilir
+    }
+    const adres = new URL(window.location.href);
+    adres.searchParams.set("gorunum", deger);
+    adres.hash = deger === "yeni" ? "#kullanim" : "";
+    window.location.replace(adres.toString());
+  });
+}
+
+// ---------------------------------------------------------------- iskelet
+
+function markaKur(p) {
+  const marka = yeni("div", "panel-marka");
+  const isaret = yeni("span", "isaret", "Z");
+  isaret.setAttribute("aria-hidden", "true");
+  const yazi = yeni("div", "panel-marka-yazi");
+  yazi.append(yeni("strong", null, "Zeytin Defteri"));
+  // Fabrika adı ofis.js'in yazdığı #fabrika başlığıdır (taşınır, id aynı kalır).
+  yazi.append(p.fabrika);
+  marka.append(isaret, yazi);
+  return marka;
+}
+
+function kullaniciKur(p) {
+  const kutu = yeni("div", "panel-kullanici");
+  const harf = yeni("span", "panel-avatar", "–");
+  harf.id = "panel-avatar";
+  harf.setAttribute("aria-hidden", "true");
+  const ad = yeni("div", "panel-kullanici-ad");
+  const isim = yeni("strong", null, "");
+  isim.id = "panel-kullanici-adi";
+  ad.append(isim, yeni("span", null, "Ofis"));
+  kutu.append(harf, ad, p.cikis);
+  return kutu;
+}
+
+function yanMenuKur(p) {
+  const yan = yeni("aside", "panel-yan");
+  yan.id = "panel-yan";
+  const durum = yeni("p", "panel-sira-durum", "Sıra açık");
+  durum.id = "panel-sira-durum";
+  const nav = yeni("nav", "panel-nav");
+  nav.setAttribute("aria-label", "Ana menü");
+  nav.id = "panel-nav";
+  yan.append(markaKur(p), durum, nav, kullaniciKur(p));
+  return yan;
+}
+
+function telefonCubukKur() {
+  const cubuk = yeni("div", "panel-telefon-cubuk");
+  const isaret = yeni("span", "isaret", "Z");
+  isaret.setAttribute("aria-hidden", "true");
+  const baslik = yeni("span", "panel-telefon-baslik", sayfaBasligi(VARSAYILAN_SAYFA));
+  baslik.id = "panel-telefon-baslik";
+  const dugme = yeni("button", "panel-menu-dugme", "☰ Menü");
+  dugme.type = "button";
+  dugme.id = "panel-menu-dugme";
+  dugme.setAttribute("aria-controls", "panel-yan");
+  dugme.setAttribute("aria-expanded", "false");
+  dugme.addEventListener("click", () => menuAcKapat(!document.body.classList.contains("panel-menu-acik")));
+  cubuk.append(isaret, baslik, dugme);
+  return cubuk;
+}
+
+function ustKur(p) {
+  const ust = yeni("header", "panel-ust");
+  const sol = yeni("div", "panel-ust-sol");
+  const tarih = yeni("p", "panel-tarih");
+  tarih.id = "panel-tarih";
+  const baslik = yeni("h2", "panel-baslik", sayfaBasligi(VARSAYILAN_SAYFA));
+  baslik.id = "panel-baslik";
+  baslik.tabIndex = -1;
+  sol.append(tarih, baslik);
+  const araclar = yeni("div", "panel-araclar");
+  // Arama, Duraklat ve + Yeni müşteri: mevcut öğeler (aynı id'ler) üst şeride taşınır.
+  araclar.append(p.araKutu, p.duraklaYer, p.yeniAc);
+  ust.append(sol, araclar);
+  return ust;
+}
+
+function sayfaKabi(id, ...parcalar) {
+  const kap = yeni("section", "panel-sayfa");
+  kap.dataset.sayfa = id;
+  kap.setAttribute("aria-labelledby", "panel-baslik");
+  kap.hidden = true;
+  for (const p of parcalar) {
+    if (p) {
+      kap.append(p);
+    }
+  }
+  panel.kaplar.set(id, kap);
+  return kap;
+}
+
+/** Eski başlıklar (Kayıtlar, Ayarlar), eski üst bölüm ve boşalan kaplar görünmez bir kaba alınır (DOM'dan silinmez). */
+function artikKabi(parcalar) {
+  const artik = yeni("div", "panel-artik");
+  artik.hidden = true;
+  artik.setAttribute("aria-hidden", "true");
+  for (const p of parcalar) {
+    if (p) {
+      artik.append(p);
+    }
+  }
+  return artik;
+}
+
+/** Bölümün hemen önündeki eski h2 başlığı (yoksa null). */
+function oncekiBaslik(bolum) {
+  const once = bolum ? bolum.previousElementSibling : null;
+  return once && once.tagName === "H2" ? once : null;
+}
+
+/**
+ * Taşınacak mevcut parçalar, DOM'a dokunmadan ÖNCE toplanır (taşınan öğe belgeden ayrıyken getElementById bulamaz).
+ * Hepsi ofis.html'de var olan öğelerdir; id'leri ve sınıfları değişmez.
+ */
+function parcalariTopla(main) {
+  const raporKart = $("rapor-tablo").closest("section");
+  // Ayarlar kabı: ayar formunun bulunduğu .ayarlar (Yeni müşteri formunun içinde de .ayarlar sınıfı var).
+  const ayarlarKabi = $("ayar-form").parentElement;
+  const tv = main.querySelector('a[href="/yaghane/tv.html"]');
+  return {
+    fabrika: $("fabrika"),
+    cikis: $("cikis"),
+    araKutu: main.querySelector(".ara-kutu"),
+    duraklaYer: $("durakla-yer"),
+    yeniAc: $("yeni-ac"),
+    tvAdres: tv ? tv.getAttribute("href") : "/yaghane/tv.html",
+    uyarilar: [$("mesajlar"), $("anahtar-uyari"), $("durakla-bant"), $("takili-uyari")],
+    ortak: [$("yeni-form"), $("qr-panel")],
+    sira: [main.querySelector(".ofis-ust.alti"), main.querySelector(".sira-baslik"), $("ara-sonuc"), $("tablo").closest(".tablo-kutu")],
+    bitenler: $("bitenler"),
+    raporKart,
+    ayarForm: $("ayar-form"),
+    anahtarKart: $("anahtar-kart"),
+    kullaniciKart: $("kullanici-kart"),
+    kullanim: $("isabet").closest("section"),
+    eski: [main.querySelector(".ust"), oncekiBaslik(raporKart), oncekiBaslik(ayarlarKabi), ayarlarKabi],
+  };
+}
+
+function sayfalariKur(main, p) {
+  const teslimBos = yeni("p", "panel-bos gizli", "Teslim bekleyen müşteri yok.");
+  teslimBos.id = "panel-teslim-bos";
+  const uyarilar = yeni("div", "panel-uyarilar");
+  uyarilar.append(...p.uyarilar);
+  // Yeni müşteri formu ve QR paneli her sayfanın üstünde açılabilir (üst bölüm).
+  const ortak = yeni("div", "panel-ortak");
+  ortak.append(...p.ortak);
+  const kaplar = [
+    sayfaKabi("sira", ...p.sira),
+    sayfaKabi("bitenler", teslimBos, p.bitenler),
+    sayfaKabi("kayitlar", p.raporKart),
+    sayfaKabi("ayarlar", p.ayarForm),
+    sayfaKabi("anahtar", p.anahtarKart),
+    sayfaKabi("kullanicilar", p.kullaniciKart),
+    sayfaKabi("kullanim", p.kullanim),
+  ];
+  // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
+  panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
+  const ust = ustKur(p);
+  const artik = artikKabi(p.eski);
+  main.prepend(ust, uyarilar, ortak);
+  main.append(...kaplar, artik);
+}
+
+function kur() {
+  const main = document.querySelector("main.genis");
+  if (!main || !$("tablo")) {
+    return;
+  }
+  const p = parcalariTopla(main);
+  const kabuk = yeni("div", "panel-kabuk");
+  kabuk.id = "panel-kabuk";
+  const icerik = yeni("div", "panel-icerik");
+  panel.tvAdres = p.tvAdres;
+  const yan = yanMenuKur(p);
+  sayfalariKur(main, p);
+  document.body.insertBefore(kabuk, main);
+  icerik.append(main);
+  kabuk.append(telefonCubukKur(), yan, icerik);
+  panel.kuruldu = true;
+  menuCiz();
+  saatCiz();
+  window.setInterval(saatCiz, SAAT_MS);
+  window.addEventListener("hashchange", () => yonlendir(true));
+  document.addEventListener("keydown", kisayol);
+  $("ara").addEventListener("input", aramaSayfasi);
+  yonlendir(false);
+  document.documentElement.classList.add("panel-hazir");
+}
+
+// ---------------------------------------------------------------- menü
+
+function rozetYaz(span, sayi) {
+  span.textContent = String(sayi);
+  span.classList.toggle("gizli", !sayi);
+}
+
+function ogeCiz(o) {
+  const a = yeni("a", "panel-oge");
+  a.dataset.oge = o.id;
+  const ad = yeni("span", "panel-oge-ad", o.ad);
+  a.append(ad);
+  if (o.dis) {
+    a.href = panel.tvAdres || o.dis;
+    a.target = "_blank";
+    a.rel = "noopener";
+  } else {
+    a.href = "#" + o.id;
+  }
+  if (o.kisayol) {
+    const k = yeni("span", "panel-kisayol", o.kisayol);
+    k.setAttribute("aria-hidden", "true");
+    a.setAttribute("aria-keyshortcuts", o.kisayol);
+    a.append(k);
+  }
+  if (o.rozet) {
+    const r = yeni("span", "panel-rozet" + (o.rozetRenk === "sari" ? " sari" : ""));
+    r.dataset.rozet = o.rozet;
+    rozetYaz(r, 0);
+    a.append(r);
+  }
+  if (o.nokta) {
+    const n = yeni("span", "panel-nokta gizli");
+    n.dataset.nokta = o.nokta;
+    n.title = "Fabrika anahtarı bu bilgisayarda yok";
+    n.append(yeni("span", "gizli-etiket", "(uyarı: anahtar yok)"));
+    a.append(n);
+  }
+  a.addEventListener("click", () => menuAcKapat(false));
+  return a;
+}
+
+function menuCiz() {
+  const ayar = panel.veri ? panel.veri.ayar : {};
+  const ogeler = gorunurOgeler(MENU, ayar);
+  const iz = ogeler.map((o) => o.id).join(",");
+  if (iz === panel.menuIzi) {
+    return;
+  }
+  panel.menuIzi = iz;
+  const nav = $("panel-nav");
+  nav.textContent = "";
+  for (const g of menuGruplari(ogeler)) {
+    const baslik = yeni("p", "panel-grup", g.grup);
+    nav.append(baslik);
+    const liste = yeni("ul", "panel-liste");
+    for (const o of g.ogeler) {
+      const li = yeni("li");
+      li.append(ogeCiz(o));
+      liste.append(li);
+    }
+    nav.append(liste);
+  }
+  seciliIsaretle();
+  rozetleriYaz();
+}
+
+function seciliIsaretle() {
+  for (const a of document.querySelectorAll(".panel-oge")) {
+    if (a.dataset.oge === panel.sayfa) {
+      a.setAttribute("aria-current", "page");
+    } else {
+      a.removeAttribute("aria-current");
+    }
+  }
+}
+
+function rozetleriYaz() {
+  const sayilar = rozetSayilari(panel.veri);
+  for (const r of document.querySelectorAll(".panel-rozet")) {
+    rozetYaz(r, sayilar[r.dataset.rozet] || 0);
+  }
+  const anahtarYok = Boolean(panel.veri) && panel.anahtarDurumu !== "tamam";
+  for (const n of document.querySelectorAll('.panel-nokta[data-nokta="anahtar"]')) {
+    n.classList.toggle("gizli", !anahtarYok);
+  }
+  const bos = $("panel-teslim-bos");
+  if (bos) {
+    bos.classList.toggle("gizli", !(panel.sayfa === "teslim" && sayilar.teslim === 0));
+  }
+}
+
+function menuAcKapat(ac) {
+  const dugme = $("panel-menu-dugme");
+  if (!dugme) {
+    return;
+  }
+  document.body.classList.toggle("panel-menu-acik", ac);
+  dugme.setAttribute("aria-expanded", ac ? "true" : "false");
+  dugme.textContent = ac ? "✕ Kapat" : "☰ Menü";
+}
+
+// ---------------------------------------------------------------- sayfalar
+
+function sayfaGoster(sayfa, odakla) {
+  panel.sayfa = SAYFALAR.includes(sayfa) ? sayfa : VARSAYILAN_SAYFA;
+  const gorunen = panel.kaplar.get(panel.sayfa);
+  for (const kap of new Set(panel.kaplar.values())) {
+    kap.hidden = kap !== gorunen;
+  }
+  document.documentElement.dataset.sayfa = panel.sayfa;
+  if (panel.sayfa === "teslim" || panel.sayfa === "bitenler") {
+    $("bitenler").open = true;
+  }
+  const ad = sayfaBasligi(panel.sayfa);
+  $("panel-baslik").textContent = ad;
+  $("panel-telefon-baslik").textContent = ad;
+  document.title = ad + " · Yağhane paneli";
+  seciliIsaretle();
+  rozetleriYaz();
+  if (odakla) {
+    window.scrollTo(0, 0);
+    $("panel-baslik").focus({ preventScroll: true });
+  }
+}
+
+function yeniMusteri() {
+  if (panel.sayfa !== VARSAYILAN_SAYFA) {
+    history.pushState(null, "", "#" + VARSAYILAN_SAYFA);
+    sayfaGoster(VARSAYILAN_SAYFA, false);
+  }
+  menuAcKapat(false);
+  // ofis.js'in kendi düğmesi: formu açar ve kasa alanına odaklanır.
+  $("yeni-ac").click();
+  window.scrollTo(0, 0);
+}
+
+function yonlendir(odakla) {
+  const c = sayfaCoz(window.location.hash);
+  if (c.eylem === "yeni") {
+    history.replaceState(null, "", "#" + VARSAYILAN_SAYFA);
+    sayfaGoster(VARSAYILAN_SAYFA, false);
+    yeniMusteri();
+    return;
+  }
+  sayfaGoster(c.sayfa, odakla);
+}
+
+/** Arama başka sayfadayken yazılırsa Canlı sıra açılır (arama iki tabloyu süzer). */
+function aramaSayfasi() {
+  if (ARAMA_SAYFALARI.includes(panel.sayfa)) {
+    return;
+  }
+  history.pushState(null, "", "#" + VARSAYILAN_SAYFA);
+  sayfaGoster(VARSAYILAN_SAYFA, false);
+}
+
+function kisayol(olay) {
+  if (olay.key === "Escape" && document.body.classList.contains("panel-menu-acik")) {
+    menuAcKapat(false);
+    $("panel-menu-dugme").focus();
+    return;
+  }
+  const eylem = kisayolEylemi(olay);
+  if (eylem === "yeni") {
+    olay.preventDefault();
+    yeniMusteri();
+    return;
+  }
+  if (eylem === "ara") {
+    olay.preventDefault();
+    menuAcKapat(false);
+    const ara = $("ara");
+    ara.focus();
+    ara.select();
+  }
+}
+
+// ---------------------------------------------------------------- üst şerit ve yan bilgiler
+
+function saatCiz() {
+  const tarih = $("panel-tarih");
+  if (!tarih) {
+    return;
+  }
+  const simdi = new Date();
+  const gun = simdi.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "Europe/Istanbul" });
+  const saat = simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  tarih.textContent = gun + " · ";
+  tarih.append(yeni("strong", null, saat));
+}
+
+function siraDurumuYaz(ayar) {
+  const p = $("panel-sira-durum");
+  if (!p || !ayar) {
+    return;
+  }
+  if (ayar.duraklama) {
+    const saat = new Date(Number(ayar.duraklama)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+    p.textContent = "Sıra duraklatıldı · " + saat;
+    p.classList.add("durdu");
+    return;
+  }
+  p.textContent = "Sıra açık · gün başı " + (ayar.gun_baslangic || "–");
+  p.classList.remove("durdu");
+}
+
+function kullaniciYaz(ben) {
+  if (!ben) {
+    return;
+  }
+  const ad = String(ben.kullanici_adi || "");
+  $("panel-kullanici-adi").textContent = ad;
+  $("panel-avatar").textContent = ad ? ad.charAt(0).toLocaleUpperCase("tr-TR") : "–";
+}
+
+/**
+ * ofis.js her yüklemeden sonra çağırır (aynı /api/yaghane/gun cevabı; ek istek yok). Eski görünümde hiçbir şey yapmaz.
+ */
+export function panelVerisi(veri, anahtarDurumu) {
+  if (!panel.kuruldu) {
+    return;
+  }
+  panel.veri = veri || null;
+  panel.anahtarDurumu = anahtarDurumu || null;
+  menuCiz();
+  rozetleriYaz();
+  if (veri) {
+    siraDurumuYaz(veri.ayar);
+    kullaniciYaz(veri.ben);
+  }
+}
+
+if (typeof document !== "undefined") {
+  gorunumDugmesiBagla();
+  if (yeniGorunumMu()) {
+    kur();
+  }
+}

@@ -3,6 +3,7 @@ import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
 import { sonucFisiYazdir, fisYazdir, qrTuvali } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
+import { panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
@@ -52,6 +53,7 @@ async function yukle() {
     anahtarCiz();
   }
   await ciz();
+  panelVerisi(r.body, durum.anahtarDurumu);
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
   maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
