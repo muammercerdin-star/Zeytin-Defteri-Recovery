@@ -5,6 +5,7 @@
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
 import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
+import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 
 const SAAT_MS = 15000;
@@ -118,8 +119,9 @@ function ustKur(p) {
   baslik.tabIndex = -1;
   sol.append(tarih, baslik);
   const araclar = yeni("div", "panel-araclar");
-  // Arama, Duraklat ve + Yeni müşteri: mevcut öğeler (aynı id'ler) üst şeride taşınır.
-  araclar.append(p.araKutu, p.duraklaYer, p.yeniAc);
+  // Arama, Duraklat ve + Yeni müşteri: mevcut öğeler (aynı id'ler) üst şeride taşınır. T4a: kasa açıkken
+  // "− Masraf gir" ve "₺ Tahsilat al" kısayolları (kapalıyken gizli; kasaDefteri.js).
+  araclar.append(p.araKutu, p.duraklaYer, kasaUstDugmeleri(), p.yeniAc);
   ust.append(sol, araclar);
   return ust;
 }
@@ -208,6 +210,10 @@ function sayfalariKur(main, p) {
     sayfaKabi("ureticiler", kasaKabi("ureticiler")),
     sayfaKabi("cari", kasaKabi("cari")),
     sayfaKabi("uretici", kasaKabi("uretici")),
+    // T4a: kasa defteri sayfaları (yalnız kasa_acik ve goc-kasa varken menüde; çizimi kasaDefteri.js'te).
+    sayfaKabi("kasa", kasaDefteriKabi("kasa")),
+    sayfaKabi("masraflar", kasaDefteriKabi("masraflar")),
+    sayfaKabi("gunsonu", kasaDefteriKabi("gunsonu")),
   ];
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
@@ -322,7 +328,7 @@ function seciliIsaretle() {
 }
 
 function rozetleriYaz() {
-  const sayilar = rozetSayilari(panel.veri, { borclu: kasaBorcluSayisi() });
+  const sayilar = rozetSayilari(panel.veri, { borclu: kasaBorcluSayisi(), gunsonu: gunSonuAcikMi() });
   for (const r of document.querySelectorAll(".panel-rozet")) {
     rozetYaz(r, sayilar[r.dataset.rozet] || 0);
   }
@@ -367,6 +373,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   rozetleriYaz();
   // T3a: kasa sayfaları kasa.js'te çizilir; öteki sayfalarda yalnız hangi sayfada olunduğu bildirilir.
   kasaSayfa(panel.sayfa, panel.kimlik);
+  kasaDefteriSayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
     $("panel-baslik").focus({ preventScroll: true });
@@ -502,6 +509,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   }
   gostergeVerisi(veri, anahtarDurumu);
   kasaVerisi(veri, anahtarDurumu);
+  kasaDefteriVerisi(veri, anahtarDurumu);
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.
@@ -524,6 +532,7 @@ export function panelBagla(yardim) {
   }
   gostergeYardimi(yardim);
   kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
+  kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
 }
 
 if (typeof document !== "undefined") {

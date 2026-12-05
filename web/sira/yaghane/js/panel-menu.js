@@ -23,6 +23,8 @@ export const ESKI_GORUNUM_ANAHTARI = "zs_gorunum";
  *   kosul   — ayar adı: /api/yaghane/gun cevabındaki ayar[kosul] doğru değilse öğe görünmez.
  *   kosulAd — { ayar adı: başka ad }: o ayar açıkken öğe bu adla görünür (T3a: "Teslim ve tahsilat").
  * T3a: kasa_acik = 1 iken "Teslim bekleyenler" → "Teslim ve tahsilat" ve MÜŞTERİ grubu (Üreticiler, Cari hesaplar).
+ * T4a: kasa defteri açıkken (kasa_acik = 1 ve goc-kasa uygulanmış: ayar.kasa_gunu dolu) PARA grubu (Kasa, Masraflar,
+ * Gün sonu). Koşulun adı "kasa_defteri" (türetilmiş; ayarKosulu).
  */
 export const MENU = [
   { id: "ozet", grup: "Günlük iş", ad: "Gösterge paneli" },
@@ -32,6 +34,9 @@ export const MENU = [
   { id: "bitenler", grup: "Günlük iş", ad: "Bitenler", rozet: "bitenler" },
   { id: "ureticiler", grup: "Müşteri", ad: "Üreticiler", kosul: "kasa_acik" },
   { id: "cari", grup: "Müşteri", ad: "Cari hesaplar", rozet: "borclu", kosul: "kasa_acik" },
+  { id: "kasa", grup: "Para", ad: "Kasa", kosul: "kasa_defteri" },
+  { id: "masraflar", grup: "Para", ad: "Masraflar", kosul: "kasa_defteri" },
+  { id: "gunsonu", grup: "Para", ad: "Gün sonu", rozet: "gunsonu", rozetRenk: "sari", kosul: "kasa_defteri" },
   { id: "tv", grup: "Yayın", ad: "TV ekranı", dis: "/yaghane/tv.html" },
   { id: "kayitlar", grup: "Raporlar", ad: "Kayıtlar" },
   { id: "ayarlar", grup: "Yönetim", ad: "Ayarlar ve tarife" },
@@ -41,7 +46,7 @@ export const MENU = [
 ];
 
 /** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır; T3a sayfaları kasa.js'te). */
-export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari"];
+export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari", "kasa", "masraflar", "gunsonu"];
 
 /**
  * Kimlikli sayfalar (T3a): "#teslim/12" → teslim ekranı (sıra 12), "#uretici/7" → üretici kartı (üretici 7).
@@ -50,7 +55,27 @@ export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayar
 export const KIMLIKLI_SAYFALAR = { teslim: { sayfa: "teslim-et", ana: "teslim" }, uretici: { sayfa: "uretici", ana: "cari" } };
 
 /** Yalnız bir ayar açıkken var olan sayfalar: ayar kapalıysa adres Gösterge paneline düşer. */
-export const KOSULLU_SAYFALAR = { ureticiler: "kasa_acik", cari: "kasa_acik", "teslim-et": "kasa_acik", uretici: "kasa_acik" };
+export const KOSULLU_SAYFALAR = {
+  ureticiler: "kasa_acik",
+  cari: "kasa_acik",
+  "teslim-et": "kasa_acik",
+  uretici: "kasa_acik",
+  kasa: "kasa_defteri",
+  masraflar: "kasa_defteri",
+  gunsonu: "kasa_defteri",
+};
+
+/**
+ * Koşul sağlanıyor mu. "kasa_defteri" türetilmiştir: kasa açık VE goc-kasa uygulanmış (sunucu /gun cevabında
+ * kasa_gunu'nu yalnız göç varsa doldurur). Öteki koşullar ayarın kendisidir.
+ */
+export function ayarKosulu(ayar, kosul) {
+  const a = ayar || {};
+  if (kosul === "kasa_defteri") {
+    return Boolean(a.kasa_acik && a.kasa_gunu);
+  }
+  return Boolean(a[kosul]);
+}
 
 /** Yeni görünüm Gösterge paneli ile açılır (T2). Eski adresler (#sira, #yeni) aynen çalışır. */
 export const VARSAYILAN_SAYFA = "ozet";
@@ -79,7 +104,7 @@ export function gorunurOgeler(menu, ayar) {
     if (!o.kosul) {
       return true;
     }
-    return Boolean(a[o.kosul]);
+    return ayarKosulu(a, o.kosul);
   });
 }
 
@@ -121,7 +146,7 @@ export function sayfaCoz(hash, ayar) {
     return varsayilan;
   }
   const kosul = KOSULLU_SAYFALAR[sonuc.sayfa];
-  if (kosul && ayar && !ayar[kosul]) {
+  if (kosul && ayar && !ayarKosulu(ayar, kosul)) {
     return varsayilan;
   }
   return sonuc;
@@ -152,11 +177,15 @@ export function teslimBekliyor(s) {
  * Rozet sayıları /api/yaghane/gun cevabından (ek istek yok).
  * bekleyen: özetteki bekleyen; teslim: bitip teslim edilmeyen; bitenler: Bitenler tablosundaki (bitti + iptal).
  * borclu (T3a, Cari hesaplar): bakiyesi borçlu üretici sayısı; kasa açıkken kasa.js'in çözdüğü cariden gelir (ek).
+ * gunsonu (T4a, Gün sonu): bugün kapanmadıysa "açık" yazılı sarı rozet; ek.gunsonu verilmezse alan yok.
  */
 export function rozetSayilari(veri, ek) {
   const sayilar = { bekleyen: 0, teslim: 0, bitenler: 0 };
   if (ek) {
     sayilar.borclu = Number(ek.borclu || 0);
+  }
+  if (ek && ek.gunsonu !== undefined) {
+    sayilar.gunsonu = ek.gunsonu ? "açık" : 0;
   }
   if (!veri) {
     return sayilar;

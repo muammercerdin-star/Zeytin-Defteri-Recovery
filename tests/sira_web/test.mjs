@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-19";'), "sw önbellek sürümü bir arttı (zs-19, T3a kasa ve cari)");
+    check(sw.includes('const SURUM = "zs-20";'), "sw önbellek sürümü bir arttı (zs-20, T4a kasa defteri; T3a'da zs-19)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -780,8 +780,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const css = readFileSync(join(js2, "../../stil.css"), "utf8");
   check(!css.includes("58mm auto"), "geçersiz @page size kalmadı (A4'e düşüyordu)");
   check(css.includes("body > *:not(.fis-alan) { display: none !important; }"), "baskıda yalnız fiş (üst çubuk yok)");
-  // T3a: üçüncü 58 mm fiş (cari ekstre) eklendi; sıra fişi, sıkım fişi ve ekstre aynı sayfa kurulumunu kullanır.
-  check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 3, "üç 58 mm fiş de (sıra, sıkım, ekstre) sayfa boyunu kurar");
+  // T3a: üçüncü 58 mm fiş (cari ekstre), T4a: dördüncüsü (gün sonu); hepsi aynı sayfa kurulumunu kullanır.
+  check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 4, "dört 58 mm fiş de (sıra, sıkım, ekstre, gün sonu) sayfa boyunu kurar");
   const yv = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: 9.25, asit: 0.3 }).map((x) => x.metin).join("\n");
   check(yv.includes("Hak yağı: 9,25 lt") && yv.includes("175,75 lt"), "hak ve kalan toplamı çıkan yağa eşit: " + yv);
   const yo = O.sonucOzeti({ kg: 800, yag_kg: 185, hak_yag: 9.25 }, "litre");
@@ -896,7 +896,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     "Raporlar:Kayıtlar",
     "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|Kullanım",
   ], "menü grupları ve sırası (kasa kapalı)");
-  check(!P.MENU.some((o) => /kasa|depo/i.test(o.id + o.ad)), "bugün olmayan işlev (Kasa, Depo) menüde yok");
+  // T4a: Kasa artık var, ama yalnız kasa defteri koşuluyla (kasa_acik + goc-kasa); Depo hâlâ yok.
+  check(!P.MENU.some((o) => /depo/i.test(o.id + o.ad)), "bugün olmayan işlev (Depo) menüde yok");
+  check(P.MENU.filter((o) => /kasa|masraf|gunsonu/i.test(o.id)).every((o) => o.kosul === "kasa_defteri"), "Kasa, Masraflar, Gün sonu yalnız kasa defteri koşuluyla");
   check(P.MENU.filter((o) => /cari|uretici/i.test(o.id)).every((o) => o.kosul === "kasa_acik"), "Cari ve Üreticiler yalnız kasa açıkken (kosul)");
   for (const sayfa of P.SAYFALAR) {
     check(P.MENU.some((o) => o.id === sayfa), "her sayfaya menüden ulaşılır: " + sayfa);
@@ -1488,6 +1490,63 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(Object.keys(KH.MASRAF_KATEGORILERI).map(KH.kategoriAdi), ["Mazot", "Elektrik", "Su", "Bakım/arıza", "Yedek parça", "Yevmiye", "Kira", "Nakliye", "Ambalaj alımı", "Diğer"], "hızlı masraf kategorileri (görseldeki sıra)");
   const kaynak = readFileSync(join(js, "kasaHesap.js"), "utf8");
   check(!/document|window|fetch\(|crypto\.|Math\.random|Date\.now/.test(kaynak), "kasaHesap.js saf: DOM, istek, şifreleme, rastgelelik ve saat yok");
+}
+
+// ---------------------------------------------------------------- T4a: menü koşulu, rozet, gün sonu fişi, ekran kuralları
+{
+  const PM = await import(join(js, "panel-menu.js"));
+  const F = await import(join(js, "fis.js"));
+  const grup = (ayar) => PM.menuGruplari(PM.gorunurOgeler(PM.MENU, ayar)).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
+  const para = "Para:Kasa|Masraflar|Gün sonu";
+  check(!grup({ kasa_acik: false, kasa_gunu: null }).includes(para), "kasa kapalı: PARA grubu yok");
+  check(!grup({ kasa_acik: true, kasa_gunu: null }).includes(para), "kasa açık ama goc-kasa yok (kasa_gunu null): PARA grubu yok");
+  check(!grup({ kasa_acik: false, kasa_gunu: "2026-12-05" }).includes(para), "göç var ama kasa kapalı: PARA grubu yok");
+  const acik = grup({ kasa_acik: true, kasa_gunu: "2026-12-05" });
+  esit(acik.slice(1, 3), ["Müşteri:Üreticiler|Cari hesaplar", para], "kasa defteri açık: MÜŞTERİ'den sonra PARA (Kasa, Masraflar, Gün sonu)");
+  esit([PM.ayarKosulu({ kasa_acik: true, kasa_gunu: "2026-12-05" }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: true }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: 1 }, "kasa_acik")], [true, false, true], "ayarKosulu: kasa_defteri türetilmiş");
+  for (const sayfa of ["kasa", "masraflar", "gunsonu"]) {
+    esit(PM.sayfaCoz("#" + sayfa, { kasa_acik: true, kasa_gunu: "2026-12-05" }), { sayfa, eylem: null }, "#" + sayfa + " defter açıkken açılır");
+    esit(PM.sayfaCoz("#" + sayfa, { kasa_acik: true, kasa_gunu: null }).sayfa, "ozet", "#" + sayfa + " göç yokken Gösterge paneline düşer");
+    esit(PM.sayfaCoz("#" + sayfa, { kasa_acik: false }).sayfa, "ozet", "#" + sayfa + " kasa kapalıyken Gösterge paneline düşer");
+    esit(PM.sayfaCoz("#" + sayfa, null), { sayfa, eylem: null }, "#" + sayfa + " ayar gelmeden açılır (veri gelince yeniden çözülür)");
+  }
+  esit(PM.sayfaBasligi("gunsonu"), "Gün sonu", "Gün sonu sayfa başlığı");
+  const gs = PM.MENU.find((o) => o.id === "gunsonu");
+  esit([gs.rozet, gs.rozetRenk], ["gunsonu", "sari"], "Gün sonu: sarı rozet");
+  esit(PM.rozetSayilari(null, { borclu: 0, gunsonu: true }).gunsonu, "açık", "bugün kapanmadıysa rozet 'açık'");
+  esit(PM.rozetSayilari(null, { borclu: 0, gunsonu: false }).gunsonu, 0, "kapandıysa rozet gizli (0)");
+  check(!("gunsonu" in PM.rozetSayilari(null, { borclu: 2 })), "ek.gunsonu verilmezse rozet alanı yok (T3a cevabı aynı)");
+  // Gün sonu fişi (58 mm, saf satırlar).
+  const satirlar = F.gunSonuFisSatirlari({
+    fabrika: "[FABRİKA]", gunYazi: "5 Aralık 2026 Cumartesi", zaman: Date.parse("2026-12-05T18:30:00Z"), kullanici: "ortahan.ofis",
+    devirYazi: "Devir (4 Aralık)", devir: 400000, nakitGiris: 300000, nakitCikis: 280000, beklenen: 420000, sayilan: 415000,
+    kart: 425000, havale: 500000, fark: -5000, not: "50 TL bozuk para eksik", girisler: { nakit: 300000, kart: 425000, havale: 500000 },
+    kategoriler: [{ ad: "Mazot", kurus: 180000 }, { ad: "Yevmiye", kurus: 100000 }], surum: 1,
+  });
+  const fm = satirlar.map((x) => x.metin).join("\n");
+  check(fm.includes("GÜN SONU") && fm.includes("Devir (4 Aralık): 4.000 TL") && fm.includes("Beklenen nakit: 4.200 TL") && fm.includes("Sayılan nakit: 4.150 TL"), "gün sonu fişi: devir, beklenen, sayılan");
+  check(satirlar.some((x) => x.tur === "no" && x.metin === "−50 TL") && fm.includes("Not: 50 TL bozuk para eksik"), "gün sonu fişi: fark −50 TL ve not");
+  check(fm.includes("Kart (POS): 4.250 TL · Havale: 5.000 TL") && fm.includes("Çıkan · Mazot: 1.800"), "gün sonu fişi: kart, havale, kategori");
+  check(!/905|telefon|5\d{9}/.test(fm), "gün sonu fişinde telefon yok");
+  esit([F.farkYaz(-5000), F.farkYaz(2000), F.farkYaz(0)], ["−50 TL", "+20 TL", "0 TL"], "fark yazısı işaretli");
+  check(F.gunSonuFisSatirlari({ fabrika: "F", gunYazi: "g", zaman: 0, devirYazi: "Açılış devri", devir: 0, nakitGiris: 0, nakitCikis: 0, beklenen: 0, sayilan: 0, kart: 0, havale: 0, fark: 0, surum: 2 })[2].metin.includes("düzeltme 2"), "yeniden kapanış fişte sürümüyle");
+  // Ekran kuralları (CSP, şifreleme, depolama, korunan sayfalar).
+  const kd = readFileSync(join(js, "kasaDefteri.js"), "utf8");
+  check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(kd), "kasa defteri ekranları satır içi stil ve HTML kullanmaz (CSP)");
+  check(/kayitSifrele\(veriAnahtari\(\)/.test(kd) && /kayitCoz\(veriAnahtari\(\)/.test(kd), "kasa defteri veri anahtarıyla şifreler ve çözer");
+  check(kd.includes('"kasa_hareket"') && kd.includes('"gun_kapanis"') && kd.includes("kapanisOpu("), "doğru tablo adları ve kapanış op_id'si (AAD)");
+  check(!/localStorage|sessionStorage/.test(kd), "çözülmüş kasa tarayıcı deposuna yazılmaz");
+  check(!/window\.confirm|confirm\(|alert\(/.test(kd), "onaylar sayfa içinde (tarayıcı penceresi yok)");
+  check(!/tel:|"tel"|telefon:/.test(kd), "kasa defterinde telefon alanı yok");
+  check(kd.includes("Kasa için fabrika parolası gerekli") && kd.includes('"#anahtar"'), "anahtar yoksa kilit ve #anahtar bağlantısı");
+  const pj4 = readFileSync(join(js, "panel.js"), "utf8");
+  for (const parca of ['sayfaKabi("kasa", kasaDefteriKabi("kasa"))', 'sayfaKabi("masraflar", kasaDefteriKabi("masraflar"))', 'sayfaKabi("gunsonu", kasaDefteriKabi("gunsonu"))', "kasaDefteriVerisi(veri, anahtarDurumu);", "kasaDefteriSayfa(panel.sayfa);", "kasaUstDugmeleri()", "gunsonu: gunSonuAcikMi()"]) {
+    check(pj4.includes(parca), "panel.js bağlantısı: " + parca);
+  }
+  const korunan = ["havuzcu.html", "tv.html", "js/havuzcu.js", "js/tv.js", "js/gosterge.js", "js/ozet.js", "js/ofis.js"].map((f) => readFileSync(join(web, "yaghane", f), "utf8")).join("");
+  check(!/kasaDefteri|kasaHesap|kasa_hareket|gun_kapanis/.test(korunan), "havuzcu, TV, gösterge hesapları ve ofis.js kasa defterine bağlanmadı");
+  const ofHtml4 = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
+  check(!/kasaDefteri|<style|style=/.test(ofHtml4), "ofis.html'e satır içi stil ya da yeni betik eklenmedi");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

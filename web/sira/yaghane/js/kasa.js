@@ -39,6 +39,7 @@ const k = {
   t: null,
   kart: null,
   liste: { ara: "", yeniAcik: false, bekleyen: {} },
+  tahsilatSecimi: false,
 };
 
 // ---------------------------------------------------------------- ortak yardımcılar
@@ -221,6 +222,25 @@ export function kasaBorcluSayisi() {
   return borclular(k.ureticiler, k.hareketler).liste.length;
 }
 
+/** Kasa defteri (T4a) için: üreticinin bu bilgisayarda çözülmüş adı (yoksa null). */
+export function ureticiAdi(id) {
+  const u = ureticiBul(id);
+  return u && !u.cozulemedi ? u.ad : null;
+}
+
+/**
+ * Üst şeritteki "₺ Tahsilat al" (T4a): Üreticiler sayfası "tahsilat için seç" kipinde açılır; seçilen üreticinin
+ * kartında tahsilat formu açık gelir.
+ */
+export function tahsilatIcinSec() {
+  k.tahsilatSecimi = true;
+  if (window.location.hash === "#ureticiler") {
+    kasaSayfa("ureticiler", null);
+    return;
+  }
+  window.location.hash = "#ureticiler";
+}
+
 function ureticiBul(id) {
   return k.ureticiler.find((u) => Number(u.id) === Number(id)) || null;
 }
@@ -332,6 +352,9 @@ export async function kasaSayfa(sayfa, kimlik) {
   const onceki = k.sayfa + "|" + k.kimlik;
   k.sayfa = sayfa;
   k.kimlik = kimlik === undefined ? null : kimlik;
+  if (sayfa !== "ureticiler" && sayfa !== "uretici") {
+    k.tahsilatSecimi = false;
+  }
   if (onceki !== sayfa + "|" + k.kimlik) {
     k.kart = null;
     if (!(sayfa === "teslim-et" && k.t && k.t.siraId === k.kimlik)) {
@@ -1310,6 +1333,15 @@ async function kayitliTeslim(s, teslimYag) {
 function ureticilerCiz(kap) {
   baslik("Üreticiler", null);
   kap.textContent = "";
+  if (k.tahsilatSecimi) {
+    const bant = el("p", "panel-kasa-secim", "Tahsilat için üretici seç: kartı açılınca tahsilat formu hazır gelir. ");
+    bant.id = "tahsilat-secim-bant";
+    bant.append(dugme("Vazgeç", "", () => {
+      k.tahsilatSecimi = false;
+      ureticilerCiz(kap);
+    }));
+    kap.append(bant);
+  }
   const l = k.liste;
   const ust = el("div", "panel-kasa-arac");
   const ara = etiketliGiris("Üretici ara (ad ya da köy)", "ureticiler-ara", l.ara, { yer: "örn. Yukarıköy" });
@@ -1461,6 +1493,10 @@ function ureticiKartCiz(kap, id) {
     return;
   }
   const c = kartDurumu(u.id);
+  if (k.tahsilatSecimi) {
+    k.tahsilatSecimi = false;
+    c.tahsilat = true;
+  }
   const hs = ureticininHareketleri(k.hareketler, u.id);
   const oz = ureticiOzeti(hs, Date.now());
   const satirlar = ekstre(hs);

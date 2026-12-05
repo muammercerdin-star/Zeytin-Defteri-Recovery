@@ -717,6 +717,97 @@ try {
   await ofis.waitForFunction(() => location.hash === "#teslim");
   const tarife = await db.prepare("SELECT eski, yeni FROM olay WHERE kod = 'TARIFE_ALTI'").first();
   check(tarife && tarife.eski === 5 && tarife.yeni === 4.75, "TARIFE_ALTI olayı: 5 → 4,75 TL/kg");
+  // ------------------------------------------------ T4a: kasa defteri, masraf, gün sonu
+  check(await ofis.locator('#panel-nav a[href="#kasa"]').count() === 1 && await ofis.locator('#panel-nav a[href="#gunsonu"]').count() === 1, "kasa açık (goc-kasa var): menüde PARA grubu");
+  check(await ofis.locator("#ust-masraf-gir").isVisible() && await ofis.locator("#ust-tahsilat-al").isVisible(), "üst şeritte Masraf gir ve Tahsilat al");
+  await ofis.click('#panel-nav a[href="#kasa"]');
+  await ofis.waitForSelector(".panel-kasa-hareketler tbody tr[data-kasa]");
+  const kasaMetni = async () => ofis.textContent(".panel-kasa-hareketler tbody");
+  const teslimSatiri = ofis.locator('.panel-kasa-hareketler tbody tr[data-kaynak="CARI"]').filter({ hasText: "otomatik (teslim)" });
+  check(await teslimSatiri.count() === 1 && (await teslimSatiri.textContent()).includes("+3.000") && (await teslimSatiri.textContent()).includes("Hasan Çelik"), "teslimde nakit tahsilat kasaya kendiliğinden düştü (+3.000, otomatik)");
+  check((await kasaMetni()).includes("Tahsilat düzeltmesi"), "ters kayıt kasada karşı satır (düzeltme)");
+  check(await teslimSatiri.locator("button").count() === 0, "CARI satırında Düzelt / İptal yok");
+  const kasaKayit = await db.prepare("SELECT COUNT(*) AS n FROM kasa_hareket WHERE kaynak = 'CARI'").first();
+  check(kasaKayit.n === 3, "kasa_hareket: teslim tahsilatı + elle tahsilat + karşı satır (3 CARI)");
+  // Hızlı masraf
+  await ofis.click('.panel-hizli-masraf button[data-deger="mazot"]');
+  await ofis.fill("#kasa-masraf-tutar", "1.800");
+  await ofis.click('.panel-hizli-masraf .sekiller button[data-deger="nakit"]');
+  await ofis.fill("#kasa-masraf-not", "jeneratör");
+  await ofis.click("#kasa-masraf-kaydet");
+  await ofis.waitForFunction(() => [...document.querySelectorAll('.panel-kasa-hareketler tbody tr[data-kaynak="MASRAF"]')].some((tr) => tr.textContent.includes("jeneratör")));
+  const masrafSatiri = ofis.locator('.panel-kasa-hareketler tbody tr[data-kaynak="MASRAF"]').filter({ hasText: "jeneratör" });
+  check((await masrafSatiri.textContent()).includes("Mazot") && (await masrafSatiri.textContent()).includes("−1.800"), "masraf gir → kasada görünür (Mazot · jeneratör −1.800)");
+  check((await ofis.textContent("#kasa-kart-cikan")).includes("mazot 1.800"), "Bugün çıkan kartında kategori dağılımı");
+  check((await ofis.textContent("#kasa-kart-giren")).includes("nakit 3.500"), "Bugün giren kartında ödeme şekli dağılımı (nakit 3.000 + 500)");
+  await ofis.click('.panel-kasa-suz button[data-filtre="masraflar"]');
+  check(await ofis.locator(".panel-kasa-hareketler tbody tr[data-kasa]").count() === 1, "Masraflar süzgeci yalnız masrafı gösterir");
+  await ofis.click('.panel-kasa-suz button[data-filtre="hepsi"]');
+  const masrafDb = await db.prepare("SELECT veri_sifreli, kaynak, gun FROM kasa_hareket WHERE kaynak = 'MASRAF'").first();
+  check(masrafDb && !/jeneratör|mazot|180000/i.test(masrafDb.veri_sifreli) && /^\d{4}-\d{2}-\d{2}$/.test(masrafDb.gun), "masraf şifreli (tutar, kategori, not düz değil)");
+  await ofis.screenshot({ path: cikti + "/12-kasa.png", fullPage: true });
+  // Masraflar sayfası
+  await ofis.click('#panel-nav a[href="#masraflar"]');
+  await ofis.waitForSelector("#masraf-toplam");
+  check((await ofis.textContent("#masraf-toplam")).includes("1.800 TL") && (await ofis.textContent(".panel-masraf-kategori")).includes("Mazot"), "Masraflar: bu hafta toplam ve kategori");
+  // Gün sonu: ilk kapanış (açılış devri), fark ve fiş
+  check((await ofis.textContent('#panel-nav a[href="#gunsonu"] .panel-rozet')).trim() === "açık", "Gün sonu rozeti: açık");
+  await ofis.click('#panel-nav a[href="#gunsonu"]');
+  await ofis.waitForSelector("#gunsonu-acilis");
+  check(await ofis.isDisabled("#gunsonu-kapat"), "açılış devri ve sayım yazılmadan kapatılamaz");
+  await ofis.fill("#gunsonu-acilis", "4.000");
+  await ofis.waitForFunction(() => document.getElementById("gunsonu-beklenen").textContent === "5.200 TL");
+  check(true, "beklenen = açılış 4.000 + nakit giriş 3.500 − nakit çıkış 2.300 (masraf + düzeltme) = 5.200");
+  await ofis.fill("#gunsonu-sayilan", "5.150");
+  await ofis.fill("#gunsonu-kart", "0");
+  await ofis.fill("#gunsonu-havale", "0");
+  await ofis.waitForFunction(() => document.querySelector("#gunsonu-fark strong").textContent === "−50 TL");
+  check(await ofis.isDisabled("#gunsonu-kapat"), "fark var, not yok: kapatılamaz");
+  await ofis.fill("#gunsonu-not", "50 TL bozuk para eksik, yarın kontrol");
+  await ofis.waitForFunction(() => !document.getElementById("gunsonu-kapat").disabled);
+  await ofis.screenshot({ path: cikti + "/13-gun-sonu.png", fullPage: true });
+  await baskiYakala();
+  await ofis.click("#gunsonu-kapat");
+  await ofis.waitForSelector("#gunsonu-kapali");
+  const gsFis = await sonBaski();
+  check(gsFis && !gsFis.a4 && gsFis.metin.includes("GÜN SONU") && gsFis.metin.includes("−50 TL") && gsFis.metin.includes("Açılış devri: 4.000 TL"), "gün sonu kapat → 58 mm fiş (fark −50 TL)");
+  const kapanis = await db.prepare("SELECT gun, surum, veri_sifreli FROM gun_kapanis").all();
+  check(kapanis.results.length === 1 && kapanis.results[0].surum === 1 && !/515000|520000|bozuk|-5000/.test(kapanis.results[0].veri_sifreli), "kapanış tek satır, şifreli");
+  check((await ofis.textContent(".panel-son-kapanislar")).includes("fark −50"), "Son kapanışlar listesinde fark");
+  await ofis.click("#gunsonu-a4");
+  const gsA4 = await sonBaski();
+  check(gsA4 && gsA4.a4 && gsA4.satir >= 8, "gün sonu A4 yazdır");
+  check(await ofis.locator('#panel-nav a[href="#gunsonu"] .panel-rozet.gizli').count() === 1, "kapandıktan sonra rozet gizli");
+  // Yeniden kapat: onay ister, KAPANIS_DEGISTI
+  await ofis.fill("#gunsonu-sayilan", "5.200");
+  await ofis.click("#gunsonu-kapat");
+  await ofis.waitForSelector("#gunsonu-onay");
+  check((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE kod = 'KAPANIS_DEGISTI'").first()).n === 0, "onaysız yeniden kapanış yazılmaz");
+  await ofis.click("#gunsonu-kapat");
+  await ofis.waitForFunction(() => /2\. kez/.test((document.getElementById("gunsonu-kapali") || {}).textContent || ""));
+  check((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE kod = 'KAPANIS_DEGISTI'").first()).n === 1, "yeniden kapanış → KAPANIS_DEGISTI (patrona uyarı)");
+  // Kapanmış günde masraf iptali: önce uyarı, sonra iptal → KASA_SILINDI
+  await ofis.click('#panel-nav a[href="#kasa"]');
+  await ofis.waitForSelector("#kasa-kapali-bant");
+  await masrafSatiri.locator("button[data-iptal]").click();
+  await ofis.fill("#kasa-iptal-sebep", "yanlış girildi");
+  await ofis.click("#kasa-iptal-kaydet");
+  await ofis.waitForSelector("#kasa-kapali-uyari");
+  check((await db.prepare("SELECT COUNT(*) AS n FROM kasa_hareket WHERE iptal = 1").first()).n === 0, "kapanmış günde ilk dokunuş yalnız uyarır");
+  await ofis.click("#kasa-iptal-kaydet");
+  await ofis.waitForFunction(() => [...document.querySelectorAll('.panel-kasa-hareketler tbody tr.iptal[data-kaynak="MASRAF"]')].some((tr) => tr.textContent.includes("yanlış girildi")));
+  check((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE kod = 'KASA_SILINDI'").first()).n === 1, "masraf iptali → KASA_SILINDI (patrona uyarı); satır silinmedi");
+  check((await ofis.textContent("#kasa-kart-cikan")).includes("0 TL") || !(await ofis.textContent("#kasa-kart-cikan")).includes("mazot"), "iptal edilen masraf toplama girmez");
+  // Üst şerit: Masraf gir ve Tahsilat al
+  await ofis.click('#panel-nav a[href="#ozet"]');
+  await ofis.click("#ust-masraf-gir");
+  await ofis.waitForFunction(() => location.hash === "#kasa" && document.activeElement && document.activeElement.id === "kasa-masraf-tutar");
+  check(true, "− Masraf gir: Kasa açılır, tutar alanı odakta");
+  await ofis.click("#ust-tahsilat-al");
+  await ofis.waitForSelector("#tahsilat-secim-bant");
+  await ofis.locator('.panel-kasa-tablo a[href^="#uretici/"]').first().click();
+  await ofis.waitForSelector("#tahsilat-tutar");
+  check(await ofis.locator("#tahsilat-tutar").isVisible(), "₺ Tahsilat al: üretici seçilince tahsilat formu açık gelir");
   // Eski görünüm, kasa açıkken: "Teslim et" bugünkü gibi tek dokunuş (tahsilat ekranı yok).
   const tk3 = await musteriBitir("", "300", "60");
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
@@ -730,12 +821,16 @@ try {
   const ts3 = await db.prepare("SELECT id, teslim FROM sira WHERE kod = ?").bind(tk3.kod).first();
   const tc3 = await db.prepare("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ?").bind(ts3.id).first();
   check(Boolean(ts3.teslim) && tc3.n === 0 && !(await ofis.evaluate(() => location.hash)), "eski görünümde kasa açıkken de teslim bugünkü gibi (cari yok)");
+  check(await ofis.locator("#ust-masraf-gir, #ust-tahsilat-al").count() === 0, "eski görünümde kasa kısayolları yok");
+  const kasaSonra = await db.prepare("SELECT COUNT(*) AS n FROM kasa_hareket h JOIN cari_hareket c ON c.id = h.cari_id WHERE c.sira_id = ?").bind(ts3.id).first();
+  check(kasaSonra.n === 0, "eski görünümde gövdesiz teslim kasaya yazmaz");
   // Kasa kapalı: yeni görünümde de teslim bugünkü gibi.
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#ayarlar");
   await ofis.waitForSelector("#kasa-anahtar[aria-pressed=true]");
   await ofis.click("#kasa-anahtar");
   await ofis.waitForFunction(() => !document.querySelector('#panel-nav a[href="#cari"]'));
   check((await ofis.textContent('#panel-nav a[href="#teslim"]')).includes("Teslim bekleyenler"), "kasa kapatılınca menü eski hâline döner");
+  check(await ofis.locator('#panel-nav a[href="#kasa"]').count() === 0 && !(await ofis.locator("#ust-masraf-gir").isVisible()) && !(await ofis.locator("#ust-tahsilat-al").isVisible()), "kasa kapalı: PARA grubu ve kısayollar yok");
   const tk4 = await musteriBitir("", "200", "40");
   await tk4.satir.locator("button", { hasText: "Teslim et" }).click();
   await ofis.waitForFunction((kod) => {
@@ -759,7 +854,7 @@ try {
   check(cspHatalari.length === 0, "CSP ihlali ya da JS hatası yok: " + cspHatalari.join(" | "));
 } catch (e) {
   bad++;
-  console.log("FAIL beklenmeyen hata: " + e.message.split("\n").slice(0, 3).join(" / "));
+  console.log("FAIL beklenmeyen hata: " + e.message.split("\n").slice(0, 3).join(" / ") + " @ " + String(e.stack || "").split("\n").filter((x) => x.includes("e2e.mjs")).slice(0, 2).join(" ; "));
   for (const ctx of tarayici.contexts()) {
     for (const p of ctx.pages()) {
       console.log("  sayfa: " + p.url());

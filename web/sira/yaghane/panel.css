@@ -353,6 +353,93 @@ html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form button { width: auto
 .panel-kasa-fiyat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
 .panel-kasa-fiyat .dugmeler { grid-column: 1 / -1; }
 
+/* ---------------------------------------------------------------- T4a: kasa, masraflar, gün sonu (kasaDefteri.js) */
+html.yeni-panel .panel-kasa-defter { display: flex; flex-direction: column; gap: 18px; }
+html.yeni-panel .panel-kasa-ust { justify-content: space-between; align-items: center; }
+html.yeni-panel .panel-kasa-arac-sag { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+html.yeni-panel .panel-gun-secici { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+html.yeni-panel .panel-gun-secici input[type="date"] { width: auto; min-height: 44px; border-radius: 10px; font-size: 16px; }
+html.yeni-panel .panel-gun-secici .not { white-space: nowrap; }
+html.yeni-panel .panel-gun-secici button { min-width: 44px; box-shadow: none; }
+html.yeni-panel a.dugme-bag {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--p-cizgi);
+  background: #FFFFFF; color: var(--yazi); font-weight: 700; text-decoration: none;
+}
+html.yeni-panel a.dugme-bag.ana { background: var(--p-yesil); border-color: var(--p-yesil); color: #0F1F2A; }
+html.yeni-panel .panel-kasa-bant { margin: 0; padding: 10px 14px; border-radius: 10px; background: #FFF4DC; border: 1px solid #D9A33A; color: #6E4700; }
+html.yeni-panel .panel-kasa-secim { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: #F1F8EC; border: 1px solid var(--p-yesil); }
+html.yeni-panel .panel-kasa-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.yeni-panel .panel-ozet-kart.koyu { background: var(--p-menu); border-color: var(--p-menu); }
+html.yeni-panel .panel-ozet-kart.koyu .panel-ozet-kart-ad, html.yeni-panel .panel-ozet-kart.koyu .panel-ozet-deger { color: #FFFFFF; }
+html.yeni-panel .panel-ozet-kart.koyu .panel-ozet-alt { color: var(--p-menu-soluk); }
+html.yeni-panel .panel-ozet-kart.giris .panel-ozet-deger { color: #2F6B1F; }
+html.yeni-panel .panel-ozet-kart.cikis .panel-ozet-deger { color: var(--kirmizi); }
+html.yeni-panel .panel-cipler { display: flex; flex-wrap: wrap; gap: 6px; }
+html.yeni-panel .panel-cip { padding: 2px 8px; border-radius: 8px; background: #EEF2EC; color: var(--yazi); font-size: 14px; white-space: nowrap; }
+html.yeni-panel .panel-kasa-izgara { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+html.yeni-panel .panel-kasa-sag { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+html.yeni-panel .panel-kasa-sag > .kart { margin: 0; }
+html.yeni-panel .panel-kasa-kart-bas { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+html.yeni-panel .panel-kasa-kart-bas .panel-kasa-baslik { margin: 0; }
+html.yeni-panel .panel-kasa-hareketler td { vertical-align: top; }
+html.yeni-panel .panel-kasa-hareketler td.saat { white-space: nowrap; font-variant-numeric: tabular-nums; }
+html.yeni-panel .panel-kasa-hareketler td.aciklama .alt { display: block; font-size: 14px; color: var(--p-soluk); }
+html.yeni-panel .panel-kasa-hareketler td.aciklama a { color: var(--yazi); font-weight: 700; }
+html.yeni-panel .panel-defter-tablo td.tutar { text-align: right; white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
+html.yeni-panel .panel-defter-tablo td.tutar.giris { color: #2F6B1F; }
+html.yeni-panel .panel-defter-tablo td.tutar.cikis { color: var(--kirmizi); }
+html.yeni-panel .panel-kasa-hareketler td.aciklama { min-width: 200px; }
+html.yeni-panel .panel-kasa-hareketler td.aciklama .islem { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+html.yeni-panel .panel-kasa-hareketler td.aciklama .islem button { min-height: 34px; padding: 0 10px; font-size: 14px; box-shadow: none; }
+html.yeni-panel .panel-kasa-hareketler tr.tiklanir { cursor: pointer; }
+html.yeni-panel .panel-kasa-hareketler tr.tiklanir:hover td { background: #F7F9F6; }
+html.yeni-panel .panel-defter-tablo tr.iptal td { color: var(--p-soluk); }
+html.yeni-panel .panel-defter-tablo tr.iptal td.tutar { text-decoration: line-through; color: var(--p-soluk); }
+html.yeni-panel .panel-tur { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 14px; font-weight: 700; }
+html.yeni-panel .panel-tur.giris { background: #E3F2DA; color: #2F6B1F; }
+html.yeni-panel .panel-tur.cikis { background: #FBE3E3; color: #9A1C1C; }
+html.yeni-panel .panel-kasa-secim-grup { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 100%; }
+html.yeni-panel .panel-cip-dugme { min-height: 40px; padding: 0 12px; border-radius: 10px; box-shadow: none; font-weight: 500; }
+html.yeni-panel .panel-cip-dugme[aria-pressed="true"] { border: 2px solid var(--p-yesil); background: #F1F8EC; font-weight: 800; }
+html.yeni-panel .panel-kasa-sag .panel-kasa-satir-form .panel-kasa-alan { flex: 1 1 100%; }
+html.yeni-panel .panel-kasa-sag button.genis { width: 100%; min-height: 52px; }
+html.yeni-panel .panel-kasa-onay-metni { flex: 1 1 100%; margin: 0; }
+html.yeni-panel .panel-kasa-sifre-not { margin: 0; font-size: 14px; }
+html.yeni-panel .panel-gunsonu-sol { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+html.yeni-panel .panel-gunsonu-sol > .kart { margin: 0; }
+html.yeni-panel .panel-defter-satir { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 10px 0; border-top: 1px solid var(--p-cizgi); font-size: 18px; color: var(--yazi); }
+html.yeni-panel .panel-defter-satir strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+html.yeni-panel .panel-defter-satir.giris strong { color: #2F6B1F; }
+html.yeni-panel .panel-defter-satir.cikis strong { color: var(--kirmizi); }
+html.yeni-panel .panel-defter-satir.toplam { font-size: 21px; font-weight: 800; }
+html.yeni-panel .panel-kasa-alanlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+html.yeni-panel .panel-gunsonu-fark {
+  display: flex; justify-content: space-between; align-items: center; margin: 0 0 14px; padding: 16px 20px; border-radius: 12px;
+  background: #F7F9F6; font-size: 19px;
+}
+html.yeni-panel .panel-gunsonu-fark strong { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+html.yeni-panel .panel-gunsonu-fark.eksik, html.yeni-panel .panel-gunsonu-fark.fazla { background: #FFF4DC; color: #6E4700; }
+html.yeni-panel .panel-gunsonu-fark.tamam { background: #F1F8EC; color: #2F6B1F; }
+html.yeni-panel .panel-gunsonu-dugmeler { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+html.yeni-panel .panel-gunsonu-dugmeler button { min-height: 52px; }
+html.yeni-panel .panel-gunsonu-dugmeler button.genis { flex: 1 1 320px; }
+html.yeni-panel .panel-gunsonu-dugmeler button:disabled { opacity: 0.5; cursor: not-allowed; }
+html.yeni-panel .panel-gunsonu-dugmeler > p { flex: 1 1 100%; margin: 0; }
+html.yeni-panel .panel-kapanis-liste { list-style: none; margin: 0; padding: 0; }
+html.yeni-panel .panel-kapanis-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--p-cizgi); }
+html.yeni-panel .panel-kapanis-liste .fark-var { color: #9A5B00; }
+html.yeni-panel .panel-kasa-kisayol { display: flex; gap: 8px; }
+html.yeni-panel .panel-kasa-kisayol button { box-shadow: none; white-space: nowrap; }
+@media (max-width: 1100px) {
+  html.yeni-panel .panel-kasa-izgara { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel .panel-kasa-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  html.yeni-panel .panel-kasa-alanlar { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel .panel-kasa-kisayol { flex: 1 1 100%; }
+  html.yeni-panel .panel-kasa-kisayol button { flex: 1 1 0; }
+}
+
 /* A4 ekstre baskısı (fis.js a4EkstreYazdir): #fis-alan "a4" kipinde tablo olur. */
 html.yeni-panel .fis-alan.a4 { width: auto; max-width: 180mm; padding: 0; text-align: left; font-size: 10pt; }
 html.yeni-panel .fis-alan.a4 h1 { margin: 0 0 2mm; font-size: 14pt; }

@@ -357,3 +357,107 @@ export function fisYazdir(b) {
   window.print();
   return true;
 }
+
+// ---------------------------------------------------------------- gün sonu fişi (T4a)
+
+/** İşaretli tutar: −5000 → "−50 TL", 2000 → "+20 TL", 0 → "0 TL". */
+export function farkYaz(kurus) {
+  const n = Math.round(Number(kurus) || 0);
+  if (n === 0) {
+    return "0 TL";
+  }
+  return (n > 0 ? "+" : "−") + tlYaz(Math.abs(n));
+}
+
+/**
+ * Gün sonu fişinin satırları (saf; 58 mm). b: { fabrika, gunYazi, zaman, kullanici, devirYazi, devir, nakitGiris,
+ * nakitCikis, beklenen, sayilan, kart, havale, fark, not, girisler: {nakit, kart, havale}, kategoriler: [{ad, kurus}],
+ * surum }. Tutarlar yalnız bu bilgisayarda çözülmüş kayıtlardan gelir; fiş sunucuya bir şey göndermez.
+ */
+export function gunSonuFisSatirlari(b) {
+  const out = [{ tur: "fabrika", metin: b.fabrika }];
+  out.push({ tur: "etiket", metin: "GÜN SONU" });
+  out.push({ tur: "bilgi", metin: b.gunYazi + (b.surum > 1 ? " · düzeltme " + b.surum : "") });
+  out.push({ tur: "satir", metin: b.devirYazi + ": " + tlYaz(b.devir) });
+  out.push({ tur: "satir", metin: "+ Nakit giriş: " + tlYaz(b.nakitGiris) });
+  out.push({ tur: "satir", metin: "− Nakit çıkış: " + tlYaz(b.nakitCikis) });
+  out.push({ tur: "satir", metin: "Beklenen nakit: " + tlYaz(b.beklenen) });
+  out.push({ tur: "satir", metin: "Sayılan nakit: " + tlYaz(b.sayilan) });
+  out.push({ tur: "etiket", metin: "NAKİT FARKI" });
+  out.push({ tur: "no", metin: farkYaz(b.fark) });
+  if (b.not) {
+    out.push({ tur: "not", metin: "Not: " + b.not });
+  }
+  out.push({ tur: "satir", metin: "Kart (POS): " + tlYaz(b.kart) + " · Havale: " + tlYaz(b.havale) });
+  const g = b.girisler || {};
+  out.push({ tur: "not", metin: "Giren: nakit " + tutarYaz(g.nakit || 0) + " · kart " + tutarYaz(g.kart || 0) + " · havale " + tutarYaz(g.havale || 0) });
+  for (const k of b.kategoriler || []) {
+    out.push({ tur: "not", metin: "Çıkan · " + k.ad + ": " + tutarYaz(k.kurus) });
+  }
+  out.push({ tur: "bilgi", metin: fisZamani(b.zaman) + (b.kullanici ? " · " + b.kullanici : "") });
+  return out;
+}
+
+/** Gün sonu fişini (58 mm) #fis-alan içine kurar ve yazdırma penceresini açar. */
+export function gunSonuFisiYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  for (const s of gunSonuFisSatirlari(b)) {
+    const p = document.createElement("p");
+    p.className = "fis-" + s.tur;
+    p.textContent = s.metin;
+    alan.append(p);
+  }
+  fisSayfasiKur(alan);
+  window.print();
+  return true;
+}
+
+/** A4 gün sonu: hesap tablosu (ad, tutar) ve not; #fis-alan "a4" kipinde (panel.css). */
+export function a4GunSonuYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.add("a4");
+  const yeni = (etiket, metin) => {
+    const e = document.createElement(etiket);
+    e.textContent = metin;
+    return e;
+  };
+  alan.append(yeni("h1", b.fabrika), yeni("h2", "Gün sonu kapanışı · " + b.gunYazi));
+  const tablo = document.createElement("table");
+  const tbody = document.createElement("tbody");
+  const satirlar = [
+    [b.devirYazi, tlYaz(b.devir)],
+    ["+ Nakit giriş", tlYaz(b.nakitGiris)],
+    ["− Nakit çıkış", tlYaz(b.nakitCikis)],
+    ["Beklenen nakit", tlYaz(b.beklenen)],
+    ["Sayılan nakit", tlYaz(b.sayilan)],
+    ["Nakit farkı", farkYaz(b.fark)],
+    ["Kart (POS gün sonu fişi)", tlYaz(b.kart)],
+    ["Havale (banka)", tlYaz(b.havale)],
+  ];
+  for (const k of b.kategoriler || []) {
+    satirlar.push(["Çıkan · " + k.ad, tlYaz(k.kurus)]);
+  }
+  for (const [ad, deger] of satirlar) {
+    const tr = document.createElement("tr");
+    tr.append(yeni("td", ad), yeni("td", deger));
+    tbody.append(tr);
+  }
+  tablo.append(tbody);
+  alan.append(tablo);
+  if (b.not) {
+    alan.append(yeni("p", "Not: " + b.not));
+  }
+  alan.append(yeni("p", fisZamani(b.zaman) + (b.kullanici ? " · " + b.kullanici : "") + " · Tutarlar fabrika anahtarıyla şifreli tutulur."));
+  baskiSayfasi("@media print { @page { size: A4; margin: 15mm; } }");
+  window.addEventListener("afterprint", () => alan.classList.remove("a4"), { once: true });
+  window.print();
+  return true;
+}

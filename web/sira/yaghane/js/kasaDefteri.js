@@ -1,0 +1,1368 @@
+// Kasa defteri ekranları (T4a): Kasa (#kasa), Masraflar (#masraflar), Gün sonu (#gunsonu) ve üst şeritteki
+// "− Masraf gir" / "₺ Tahsilat al" kısayolları. Yalnız yeni görünümde ve kasa defteri açıkken
+// (kasa_acik = 1 ve goc-kasa: ayar.kasa_gunu dolu). Tutar, kategori, not ve kapanış rakamları bu bilgisayarda fabrika
+// anahtarından türetilen veri anahtarıyla şifrelenir ve çözülür; sunucu okuyamaz. Hesaplar saf kasaHesap.js'te;
+// burada DOM, istek ve şifreleme var. Veri ekrana yalnız textContent ile yazılır (CSP: satır içi stil ve HTML yok).
+import { kayitCoz, kayitSifrele } from "./anahtar.js";
+import { kurusOku, tutarYaz, tlYaz, uzunTarih } from "./cari.js";
+import { a4GunSonuYazdir, farkYaz, gunSonuFisiYazdir } from "./fis.js";
+import {
+  KASA_FILTRELERI, KASA_SEKILLERI, MASRAF_KATEGORILERI, beklenenNakit, devirBul, donemAraligi, donemMasraflari,
+  duzeltilmisNesne, girisNesnesi, gunKaydir, gunToplami, iptalNesnesi, kapanisNesnesi, kapanisOpu, kasaSuz,
+  kasadakiNakit, kategoriAdi, kategoriListesi, masrafNesnesi, nakitFarki,
+} from "./kasaHesap.js";
+import { tahsilatIcinSec, ureticiAdi } from "./kasa.js";
+import { islemKimligi } from "./kuyruk.js";
+import { api, dugme, el, saat } from "./ortak.js";
+
+/** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR'da "kasa_defteri" koşullu). */
+export const KASA_DEFTERI_SAYFALARI = ["kasa", "masraflar", "gunsonu"];
+const SAYFA_LIMIT = 500;
+const EN_COK_SAYFA = 200;
+const SON_KAPANIS = 7;
+
+const d = {
+  veri: null,
+  anahtarDurumu: null,
+  yardim: {},
+  kaplar: new Map(),
+  ust: null,
+  sayfa: null,
+  sonAnahtar: null,
+  onbellek: new Map(),
+  gunler: new Map(),
+  sonKapanislar: null,
+  gun: null,
+  filtre: "hepsi",
+  odak: null,
+  masraf: { kategori: "mazot", tutar: "", sekil: "nakit", not: "", op: null, iz: null },
+  giris: { acik: false, tutar: "", sekil: "nakit", aciklama: "", op: null, iz: null },
+  duzelt: null,
+  iptal: null,
+  gunsonu: { gun: null, sayilan: "", kart: "", havale: "", not: "", acilis: "", onay: false, gonderiliyor: false, iz: null },
+  donem: "hafta",
+  tumSatirlar: null,
+};
+
+// ---------------------------------------------------------------- ortak yardımcılar
+
+function ayar() {
+  return (d.veri && d.veri.ayar) || {};
+}
+
+function bugun() {
+  return ayar().kasa_gunu || null;
+}
+
+function kisaAd() {
+  return d.veri ? d.veri.yaghane.kisa_ad : "";
+}
+
+function veriAnahtari() {
+  const a = d.yardim.anahtarlar ? d.yardim.anahtarlar() : null;
+  return a && a.veri ? a.veri : null;
+}
+
+/** Kasa defteri menüde var mı: kasa açık ve goc-kasa uygulanmış. */
+function defterAcik() {
+  return Boolean(ayar().kasa_acik && ayar().kasa_gunu);
+}
+
+/** Ekranlar çalışabilir mi: defter açık ve bu bilgisayarda fabrika anahtarı var. */
+function defterHazir() {
+  return defterAcik() && d.anahtarDurumu === "tamam" && Boolean(veriAnahtari());
+}
+
+function mesaj(metin, tur) {
+  if (d.yardim.mesaj) {
+    d.yardim.mesaj(metin, tur);
+  }
+}
+
+function baslik(ad, ust) {
+  if (d.yardim.baslik) {
+    d.yardim.baslik(ad, ust || null);
+  }
+}
+
+function rozetleriYenile() {
+  if (d.yardim.rozet) {
+    d.yardim.rozet();
+  }
+}
+
+function baglanti(href, metin, sinif) {
+  const a = el("a", sinif || null, metin);
+  a.href = href;
+  return a;
+}
+
+function giris(etiketMetni, id, deger, ek) {
+  const kutu = el("div", "panel-kasa-alan");
+  const l = el("label", null, etiketMetni);
+  l.htmlFor = id;
+  const g = el("input");
+  g.id = id;
+  g.autocomplete = "off";
+  g.value = deger === undefined || deger === null ? "" : String(deger);
+  if (ek && ek.mod) {
+    g.inputMode = ek.mod;
+  }
+  if (ek && ek.yer) {
+    g.placeholder = ek.yer;
+  }
+  if (ek && ek.uzunluk) {
+    g.maxLength = ek.uzunluk;
+  }
+  kutu.append(l, g);
+  return { kutu, giris: g };
+}
+
+/** Seçmeli düğme grubu (kategori, ödeme şekli): aria-pressed ile; seçim değişince sec(deger). */
+function secimGrubu(etiketMetni, sinif, secenekler, secili, sec) {
+  const kutu = el("div", "panel-kasa-secim-grup " + sinif);
+  kutu.setAttribute("role", "group");
+  kutu.setAttribute("aria-label", etiketMetni);
+  for (const [deger, ad] of Object.entries(secenekler)) {
+    const b = dugme(ad, "panel-cip-dugme", () => {
+      for (const x of kutu.querySelectorAll("button")) {
+        x.setAttribute("aria-pressed", x === b ? "true" : "false");
+      }
+      sec(deger);
+    });
+    b.dataset.deger = deger;
+    b.setAttribute("aria-pressed", deger === secili ? "true" : "false");
+    kutu.append(b);
+  }
+  return kutu;
+}
+
+function kart(baslikMetni, sinif) {
+  const s = el("section", "kart panel-kasa-kart" + (sinif ? " " + sinif : ""));
+  if (baslikMetni) {
+    s.append(el("h3", "panel-kasa-baslik", baslikMetni));
+  }
+  return s;
+}
+
+function tlKutusu(kurus) {
+  return tutarYaz(kurus);
+}
+
+/** "5 Aralık 2026 Cumartesi" (kasa gününün takvim günü). */
+function gunYazisi(gun) {
+  const t = new Date(gun + "T12:00:00Z");
+  return t.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long", timeZone: "UTC" });
+}
+
+/** "4 Aralık" (kasa günü). */
+function kisaGun(gun) {
+  return new Date(gun + "T12:00:00Z").toLocaleDateString("tr-TR", { day: "numeric", month: "long", timeZone: "UTC" });
+}
+
+function hataMetni(r, varsayilan) {
+  return (r && r.body && r.body.mesaj) || varsayilan || "İnternet yok; kayıt yazılmadı. Yeniden dene (aynı kayıt iki kez yazılmaz).";
+}
+
+// ---------------------------------------------------------------- veri: çek ve çöz
+
+async function coz(tablo, op, metin) {
+  const iz = tablo + "|" + op + "|" + metin;
+  if (d.onbellek.has(iz)) {
+    return d.onbellek.get(iz);
+  }
+  const nesne = await kayitCoz(veriAnahtari(), kisaAd(), tablo, op, metin);
+  d.onbellek.set(iz, nesne);
+  return nesne;
+}
+
+/** Sunucunun kasa satırı → çözülmüş satır (içerik + düz alanlar); çözülemezse cozulemedi. */
+async function satirCoz(r) {
+  const n = await coz("kasa_hareket", r.op_id, r.veri_sifreli);
+  const meta = {
+    id: r.id,
+    zaman: r.zaman,
+    gun: r.gun,
+    kaynak: r.kaynak,
+    cari_id: r.cari_id,
+    uretici_id: r.uretici_id,
+    sira_id: r.sira_id,
+    iptal: r.iptal,
+    surum: r.surum,
+    op_id: r.op_id,
+    kullanici_adi: r.kullanici_adi,
+  };
+  if (!n) {
+    return { ...meta, cozulemedi: true };
+  }
+  return { ...n, ...meta };
+}
+
+async function kapanisCoz(r) {
+  if (!r) {
+    return null;
+  }
+  const n = await coz("gun_kapanis", kapanisOpu(r.gun), r.veri_sifreli);
+  const meta = { gun: r.gun, zaman: r.zaman, surum: r.surum, kullanici_adi: r.kullanici_adi };
+  if (!n) {
+    return { ...meta, cozulemedi: true };
+  }
+  return { ...n, ...meta };
+}
+
+/** Sayfalı kasa listesi (sorgu: "gun=…" ya da boş = hepsi). Hata olursa null. */
+async function satirlariCek(sorgu) {
+  const satirlar = [];
+  let sonra = 0;
+  for (let i = 0; i < EN_COK_SAYFA; i++) {
+    const r = await api("/api/yaghane/kasa?" + (sorgu ? sorgu + "&" : "") + "sonra=" + sonra + "&limit=" + SAYFA_LIMIT).catch(() => null);
+    if (!r || r.status !== 200) {
+      return null;
+    }
+    satirlar.push(...r.body.hareketler);
+    if (!r.body.devam || r.body.hareketler.length === 0) {
+      break;
+    }
+    sonra = r.body.hareketler[r.body.hareketler.length - 1].id;
+  }
+  return Promise.all(satirlar.map(satirCoz));
+}
+
+/**
+ * Bir kasa gününün bilgisi: satırlar, o günün kapanışı ve devir için bir önceki kapanış. Bellekte tutulur; yazım
+ * olunca gunUnut ile düşer. Hata olursa null.
+ */
+async function gunBilgisi(gun) {
+  if (d.gunler.has(gun)) {
+    return d.gunler.get(gun);
+  }
+  const [satirlar, kendi, onceki] = await Promise.all([
+    satirlariCek("gun=" + gun),
+    api("/api/yaghane/gun-kapanis?gun=" + gun).catch(() => null),
+    api("/api/yaghane/gun-kapanis?son=1&once=" + gun).catch(() => null),
+  ]);
+  if (!satirlar || !kendi || kendi.status !== 200 || !onceki || onceki.status !== 200) {
+    return null;
+  }
+  const bilgi = {
+    satirlar,
+    kapanis: await kapanisCoz(kendi.body.kapanis),
+    onceki: await kapanisCoz(onceki.body.kapanislar[0] || null),
+  };
+  d.gunler.set(gun, bilgi);
+  return bilgi;
+}
+
+function gunUnut(gun) {
+  d.gunler.delete(gun);
+  d.sonKapanislar = null;
+  d.tumSatirlar = null;
+}
+
+async function sonKapanislar() {
+  if (d.sonKapanislar) {
+    return d.sonKapanislar;
+  }
+  const r = await api("/api/yaghane/gun-kapanis?son=" + SON_KAPANIS).catch(() => null);
+  if (!r || r.status !== 200) {
+    return null;
+  }
+  d.sonKapanislar = await Promise.all(r.body.kapanislar.map(kapanisCoz));
+  return d.sonKapanislar;
+}
+
+/** Devir: bir önceki kapanışın sayılan nakdi (kasaHesap.devirBul). */
+function devirOf(bilgi, gun) {
+  return devirBul(bilgi.onceki ? [bilgi.onceki] : [], gun);
+}
+
+/** Bugün kapanmadı mı (Gün sonu rozeti). Bilinmiyorsa (yüklenmedi, defter kapalı) false. */
+export function gunSonuAcikMi() {
+  if (!defterHazir() || !bugun()) {
+    return false;
+  }
+  const b = d.gunler.get(bugun());
+  return Boolean(b) && !b.kapanis;
+}
+
+// ---------------------------------------------------------------- panel bağlantısı
+
+/** panel.js'in kurduğu sayfa kabı (bir kez). */
+export function kasaDefteriKabi(sayfa) {
+  const kap = el("div", "panel-kasa panel-kasa-defter");
+  kap.dataset.kasa = sayfa;
+  d.kaplar.set(sayfa, kap);
+  return kap;
+}
+
+/** Üst şeritteki kısayollar: "− Masraf gir" (defter açıkken) ve "₺ Tahsilat al" (kasa açıkken). */
+export function kasaUstDugmeleri() {
+  const kutu = el("div", "panel-kasa-kisayol");
+  const masraf = dugme("− Masraf gir", "", () => {
+    d.odak = "masraf";
+    d.gun = null;
+    d.duzelt = null;
+    d.iptal = null;
+    d.giris.acik = false;
+    if (window.location.hash === "#kasa") {
+      kasaDefteriSayfa("kasa");
+      return;
+    }
+    window.location.hash = "#kasa";
+  });
+  masraf.id = "ust-masraf-gir";
+  const tahsilat = dugme("₺ Tahsilat al", "", () => tahsilatIcinSec());
+  tahsilat.id = "ust-tahsilat-al";
+  kutu.append(masraf, tahsilat);
+  d.ust = { kutu, masraf, tahsilat };
+  ustDugmeleriYaz();
+  return kutu;
+}
+
+function ustDugmeleriYaz() {
+  if (!d.ust) {
+    return;
+  }
+  d.ust.masraf.classList.toggle("gizli", !defterAcik());
+  d.ust.tahsilat.classList.toggle("gizli", !ayar().kasa_acik);
+  d.ust.kutu.classList.toggle("gizli", !ayar().kasa_acik);
+}
+
+/** ofis.js'teki yardımcılar (anahtarlar, mesaj) ve panelin başlık / rozet yardımcıları. */
+export function kasaDefteriYardimi(yardim) {
+  d.yardim = yardim || {};
+}
+
+/** Her /gun yüklemesinden sonra (ek istek yok; kasa verisi yalnız kasa sayfasında ya da göstergede çekilir). */
+export function kasaDefteriVerisi(veri, anahtarDurumu) {
+  const onceHazir = defterHazir();
+  const onceBugun = bugun();
+  d.veri = veri || null;
+  d.anahtarDurumu = anahtarDurumu || null;
+  const anahtar = veriAnahtari();
+  if (anahtar !== d.sonAnahtar || onceBugun !== bugun()) {
+    d.sonAnahtar = anahtar;
+    d.onbellek.clear();
+    d.gunler.clear();
+    d.sonKapanislar = null;
+    d.tumSatirlar = null;
+  }
+  ustDugmeleriYaz();
+  if (onceHazir !== defterHazir() && d.sayfa && KASA_DEFTERI_SAYFALARI.includes(d.sayfa)) {
+    kasaDefteriSayfa(d.sayfa);
+  }
+}
+
+/** panel.js her sayfa değişiminde çağırır. Kasa defteri sayfası değilse yalnız hatırlar. */
+export async function kasaDefteriSayfa(sayfa) {
+  const degisti = d.sayfa !== sayfa;
+  d.sayfa = sayfa;
+  const kap = d.kaplar.get(sayfa);
+  if (!kap) {
+    return;
+  }
+  if (degisti) {
+    d.duzelt = null;
+    d.iptal = null;
+    d.gunsonu.onay = false;
+  }
+  if (!defterHazir()) {
+    kilitCiz(kap);
+    return;
+  }
+  if (sayfa === "kasa") {
+    await kasaCiz(kap);
+    return;
+  }
+  if (sayfa === "masraflar") {
+    await masraflarCiz(kap);
+    return;
+  }
+  await gunSonuCiz(kap);
+}
+
+/** Sayfa hâlâ açık mı (yükleme sürerken başka sayfaya geçildiyse çizilmez). */
+function halaAcik(sayfa) {
+  return d.sayfa === sayfa;
+}
+
+function kilitCiz(kap) {
+  kap.textContent = "";
+  const k = el("section", "kart panel-kasa-kilit");
+  k.setAttribute("role", "status");
+  if (!defterAcik()) {
+    k.append(el("h3", "panel-kasa-baslik", "Kasa defteri kapalı"));
+    k.append(el("p", "not", "Kasa ve cari açıkken ve veritabanı güncellemesi (goc-kasa) uygulanınca açılır."));
+  } else {
+    k.append(el("h3", "panel-kasa-baslik", "Kasa için fabrika parolası gerekli"));
+    k.append(el("p", "not", "Tutarlar ve notlar fabrika anahtarıyla şifrelidir. Bu bilgisayara fabrika parolasını yazınca kasa burada açılır."));
+    k.append(baglanti("#anahtar", "Fabrika anahtarı →", "panel-ozet-git"));
+  }
+  kap.append(k);
+}
+
+function bekleCiz(kap, metin) {
+  kap.textContent = "";
+  const p = el("p", "panel-bos", metin);
+  p.setAttribute("role", "status");
+  kap.append(p);
+}
+
+function hataCiz(kap, metin, yeniden) {
+  kap.textContent = "";
+  const k = el("section", "kart panel-kasa-kilit");
+  k.append(el("p", "hata", metin), dugme("Yeniden dene", "ana", yeniden));
+  kap.append(k);
+}
+
+// ---------------------------------------------------------------- satır metinleri
+
+/** Kasa satırının açıklaması ve alt yazısı (tabloda ve göstergede). */
+function satirMetni(s) {
+  if (s.cozulemedi) {
+    return { ana: "(bu bilgisayarın anahtarıyla okunamadı)", alt: s.kullanici_adi || "" };
+  }
+  const ad = s.kaynak === "CARI" ? ureticiAdi(s.uretici_id) || "üretici" : "";
+  let ana = kategoriAdi(s.kategori);
+  let alt = s.kullanici_adi || "";
+  if (s.kaynak === "CARI" && s.kategori === "duzeltme") {
+    ana = "Tahsilat düzeltmesi · " + ad + (s.sebep ? " (" + s.sebep + ")" : "");
+    alt = "otomatik (ters kayıt)";
+  } else if (s.kaynak === "CARI") {
+    ana = "Cari tahsilat · " + ad;
+    alt = /teslim/.test(String(s.aciklama || "")) ? "otomatik (teslim)" : "otomatik";
+  } else if (s.kaynak === "GIRIS") {
+    ana = "Diğer giriş" + (s.aciklama ? " · " + s.aciklama : "");
+  } else if (s.aciklama) {
+    ana += " · " + s.aciklama;
+  }
+  if (Number(s.iptal) === 1) {
+    alt = "iptal" + (s.iptal_sebep ? ": " + s.iptal_sebep : "") + (alt ? " · " + alt : "");
+  }
+  return { ana, alt };
+}
+
+function turAdi(s) {
+  if (s.kaynak === "CARI") {
+    return s.kategori === "duzeltme" ? "Düzeltme" : "Tahsilat";
+  }
+  return s.kaynak === "GIRIS" ? "Giriş" : "Masraf";
+}
+
+/** Çözülmüş satırın yalnız şifreli içerik alanları (düz alanlar şifreli içeriğe kopyalanmaz). */
+function icerikOf(s) {
+  const icerik = {};
+  for (const ad of ["yon", "kategori", "tutar_kurus", "sekil", "aciklama", "sebep"]) {
+    if (s[ad] !== undefined) {
+      icerik[ad] = s[ad];
+    }
+  }
+  return icerik;
+}
+
+function tutarHucresi(s) {
+  if (s.cozulemedi) {
+    return el("td", "tutar", "—");
+  }
+  const isaret = s.yon === "G" ? "+" : "−";
+  return el("td", "tutar " + (s.yon === "G" ? "giris" : "cikis"), isaret + tutarYaz(s.tutar_kurus));
+}
+
+// ---------------------------------------------------------------- Kasa (#kasa)
+
+async function kasaCiz(kap) {
+  const gun = d.gun || bugun();
+  if (!d.gunler.has(gun)) {
+    bekleCiz(kap, "Kasa bu bilgisayarda çözülüyor…");
+  }
+  const bilgi = await gunBilgisi(gun);
+  if (!halaAcik("kasa")) {
+    return;
+  }
+  if (!bilgi) {
+    hataCiz(kap, "Kasa yüklenemedi (internet?).", () => kasaDefteriSayfa("kasa"));
+    return;
+  }
+  rozetleriYenile();
+  const bugunMu = gun === bugun();
+  const ust = el("span", null, gunYazisi(gun) + " · " + (bugunMu ? "kasa günü " + (ayar().gun_baslangic || "05:00") + "'te başladı" : "geçmiş kasa günü"));
+  baslik("Kasa", ust);
+  kap.textContent = "";
+  kap.append(kasaAraclari(gun, bugunMu));
+  if (bilgi.kapanis) {
+    const bant = el("p", "panel-kasa-bant", "Bu gün " + saat(bilgi.kapanis.zaman) + "'te kapatıldı" + (bilgi.kapanis.kullanici_adi ? " (" + bilgi.kapanis.kullanici_adi + ")" : "") + ". Değişiklikten sonra gün sonunu yeniden kapatın.");
+    bant.id = "kasa-kapali-bant";
+    kap.append(bant);
+  }
+  const toplam = gunToplami(bilgi.satirlar);
+  kap.append(ozetKartlari(bilgi, toplam, gun));
+  if (toplam.cozulemeyen) {
+    kap.append(el("p", "uyari", toplam.cozulemeyen + " satır bu bilgisayarın anahtarıyla okunamadı; toplamlar eksik olabilir."));
+  }
+  const izgara = el("div", "panel-kasa-izgara");
+  izgara.append(hareketKarti(bilgi, gun, bugunMu), sagSutun(bilgi, gun, bugunMu));
+  kap.append(izgara);
+  if (d.odak === "masraf") {
+    d.odak = null;
+    const g = document.getElementById("kasa-masraf-tutar");
+    if (g) {
+      g.focus();
+    }
+  }
+}
+
+function kasaAraclari(gun, bugunMu) {
+  const arac = el("div", "panel-kasa-arac panel-kasa-ust");
+  const secici = el("div", "panel-gun-secici");
+  const geri = dugme("‹", "", () => gunSec(gunKaydir(gun, -1)));
+  geri.setAttribute("aria-label", "Önceki gün");
+  const tarih = el("input");
+  tarih.type = "date";
+  tarih.id = "kasa-gun";
+  tarih.value = gun;
+  tarih.max = bugun();
+  tarih.setAttribute("aria-label", "Kasa günü");
+  tarih.addEventListener("change", () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(tarih.value) && tarih.value <= bugun()) {
+      gunSec(tarih.value);
+    }
+  });
+  const ileri = dugme("›", "", () => gunSec(gunKaydir(gun, 1)));
+  ileri.setAttribute("aria-label", "Sonraki gün");
+  ileri.disabled = bugunMu;
+  secici.append(geri, tarih, ileri);
+  if (!bugunMu) {
+    secici.append(dugme("Bugün", "", () => gunSec(bugun())));
+  }
+  arac.append(secici);
+  const sag = el("div", "panel-kasa-arac-sag");
+  if (bugunMu) {
+    const gir = dugme("+ Diğer giriş", "", () => {
+      d.giris.acik = true;
+      d.duzelt = null;
+      d.iptal = null;
+      kasaDefteriSayfa("kasa").then(() => odakla("kasa-giris-tutar"));
+    });
+    gir.id = "kasa-diger-giris";
+    const masraf = dugme("− Masraf gir", "", () => {
+      d.giris.acik = false;
+      d.duzelt = null;
+      d.iptal = null;
+      kasaDefteriSayfa("kasa").then(() => odakla("kasa-masraf-tutar"));
+    });
+    masraf.id = "kasa-masraf-gir";
+    sag.append(gir, masraf);
+  }
+  sag.append(baglanti("#gunsonu", "Gün sonu kapat", "dugme-bag ana"));
+  arac.append(sag);
+  return arac;
+}
+
+function odakla(id) {
+  const g = document.getElementById(id);
+  if (g) {
+    g.focus();
+  }
+}
+
+function gunSec(gun) {
+  if (!gun || gun > bugun()) {
+    return;
+  }
+  d.gun = gun === bugun() ? null : gun;
+  d.duzelt = null;
+  d.iptal = null;
+  kasaDefteriSayfa("kasa");
+}
+
+function ozetKart(ad, deger, alt, sinif) {
+  const a = el("article", "panel-ozet-kart" + (sinif ? " " + sinif : ""));
+  a.append(el("h3", "panel-ozet-kart-ad", ad), el("p", "panel-ozet-deger", deger));
+  if (alt) {
+    a.append(alt instanceof Node ? alt : el("p", "panel-ozet-alt", alt));
+  }
+  return a;
+}
+
+function cipler(liste) {
+  const kutu = el("p", "panel-ozet-alt panel-cipler");
+  for (const [ad, kurus] of liste) {
+    kutu.append(el("span", "panel-cip", ad + " " + tutarYaz(kurus)));
+  }
+  return kutu;
+}
+
+function ozetKartlari(bilgi, t, gun) {
+  const kartlar = el("div", "panel-ozet-kartlar panel-kasa-kartlar");
+  const devir = devirOf(bilgi, gun);
+  const nakit = kasadakiNakit(devir, t);
+  let alt = "devir bilinmiyor: gün sonunda açılış devri girilir";
+  if (devir && devir.cozulemedi) {
+    alt = "önceki kapanış okunamadı";
+  } else if (devir) {
+    alt = "devir " + tutarYaz(devir.devir) + " + giriş " + tutarYaz(t.nakitGiris) + " − çıkış " + tutarYaz(t.nakitCikis);
+  }
+  const k1 = ozetKart("Kasadaki nakit (tahmini)", nakit === null ? "—" : tlYaz(nakit), alt, "koyu");
+  k1.id = "kasa-kart-nakit";
+  const k2 = ozetKart("Bugün giren", tlYaz(t.giris.toplam), cipler(Object.keys(KASA_SEKILLERI).map((s) => [s, t.giris[s]]).filter((x) => x[1] > 0)), "giris");
+  k2.id = "kasa-kart-giren";
+  const k3 = ozetKart("Bugün çıkan", tlYaz(t.cikis.toplam), cipler(kategoriListesi(t.kategoriler).map((x) => [x.ad.toLocaleLowerCase("tr-TR"), x.kurus])), "cikis");
+  k3.id = "kasa-kart-cikan";
+  const k4 = ozetKart("Bugün net", tlYaz(t.net), "giren − çıkan");
+  k4.id = "kasa-kart-net";
+  kartlar.append(k1, k2, k3, k4);
+  return kartlar;
+}
+
+function hareketKarti(bilgi, gun, bugunMu) {
+  const k = kart(null, "panel-kasa-hareket");
+  const bas = el("div", "panel-kasa-kart-bas");
+  bas.append(el("h3", "panel-kasa-baslik", bugunMu ? "Bugünkü kasa hareketleri" : kisaGun(gun) + " kasa hareketleri"));
+  const suz = el("div", "panel-ekstre-suz panel-kasa-suz");
+  for (const [deger, ad] of Object.entries(KASA_FILTRELERI)) {
+    const b = dugme(ad, "", () => {
+      d.filtre = deger;
+      kasaDefteriSayfa("kasa");
+    });
+    b.dataset.filtre = deger;
+    b.setAttribute("aria-pressed", d.filtre === deger ? "true" : "false");
+    suz.append(b);
+  }
+  bas.append(suz);
+  k.append(bas);
+  const tablo = el("table", "kart-tablo panel-defter-tablo panel-kasa-hareketler");
+  const tr0 = el("tr");
+  for (const ad of ["Saat", "Açıklama", "Tür", "Ödeme", "Tutar"]) {
+    tr0.append(el("th", null, ad));
+  }
+  const thead = el("thead");
+  thead.append(tr0);
+  const govde = el("tbody");
+  const liste = kasaSuz(bilgi.satirlar, d.filtre).slice().sort((a, b) => b.id - a.id);
+  for (const s of liste) {
+    govde.append(hareketSatiri(s));
+  }
+  if (!liste.length) {
+    const tr = el("tr");
+    const td = el("td", "not", "Kayıt yok.");
+    td.colSpan = 5;
+    tr.append(td);
+    govde.append(tr);
+  }
+  tablo.append(thead, govde);
+  const kutu = el("div", "tablo-kutu");
+  kutu.append(tablo);
+  k.append(kutu);
+  k.append(el("p", "not", "Cari tahsilatlar teslimde ya da cari kartında alınınca kasaya kendiliğinden yazılır; onları düzeltmek için cari kartında ters kayıt kullanılır. Masraf silinmez: sebep yazılarak iptal edilir ve patrona bildirilir."));
+  return k;
+}
+
+function hareketSatiri(s) {
+  const tr = el("tr", Number(s.iptal) === 1 ? "iptal" : "");
+  tr.dataset.kasa = String(s.id);
+  tr.dataset.kaynak = s.kaynak;
+  const m = satirMetni(s);
+  const aciklama = el("td", "aciklama");
+  if (s.kaynak === "CARI" && s.uretici_id) {
+    aciklama.append(baglanti("#uretici/" + s.uretici_id, m.ana));
+    tr.classList.add("tiklanir");
+    tr.addEventListener("click", (olay) => {
+      if (olay.target.closest("a, button")) {
+        return;
+      }
+      window.location.hash = "#uretici/" + s.uretici_id;
+    });
+  } else {
+    aciklama.append(el("span", null, m.ana));
+  }
+  if (m.alt) {
+    aciklama.append(el("span", "alt", m.alt));
+  }
+  const tur = el("td");
+  tur.append(el("span", "panel-tur " + (s.yon === "G" ? "giris" : "cikis"), turAdi(s)));
+  const islem = el("div", "islem");
+  if (s.kaynak !== "CARI" && Number(s.iptal) !== 1 && !s.cozulemedi) {
+    const duz = dugme("Düzelt", "", () => {
+      d.duzelt = { id: s.id, kategori: s.kategori, tutar: tlKutusu(s.tutar_kurus), sekil: s.sekil, aciklama: s.aciklama || "", onay: false };
+      d.iptal = null;
+      d.giris.acik = false;
+      kasaDefteriSayfa("kasa").then(() => odakla("kasa-duzelt-tutar"));
+    });
+    duz.dataset.duzelt = String(s.id);
+    const ipt = dugme("İptal et", "", () => {
+      d.iptal = { id: s.id, sebep: "", onay: false };
+      d.duzelt = null;
+      d.giris.acik = false;
+      kasaDefteriSayfa("kasa").then(() => odakla("kasa-iptal-sebep"));
+    });
+    ipt.dataset.iptal = String(s.id);
+    islem.append(duz, ipt);
+    aciklama.append(islem);
+  }
+  tr.append(el("td", "saat", saat(s.zaman)), aciklama, tur, el("td", null, s.cozulemedi ? "—" : KASA_SEKILLERI[s.sekil] || "—"), tutarHucresi(s));
+  return tr;
+}
+
+function sagSutun(bilgi, gun, bugunMu) {
+  const sag = el("div", "panel-kasa-sag");
+  if (d.duzelt) {
+    const s = bilgi.satirlar.find((x) => x.id === d.duzelt.id);
+    if (s) {
+      sag.append(duzeltFormu(s, bilgi, gun));
+      return sag;
+    }
+    d.duzelt = null;
+  }
+  if (d.iptal) {
+    const s = bilgi.satirlar.find((x) => x.id === d.iptal.id);
+    if (s) {
+      sag.append(iptalFormu(s, bilgi, gun));
+      return sag;
+    }
+    d.iptal = null;
+  }
+  if (!bugunMu) {
+    const k = kart("Geçmiş gün");
+    k.append(el("p", "not", "Yeni masraf ve giriş bugünün kasasına yazılır. Bu günün satırları düzeltilebilir ya da iptal edilebilir."));
+    sag.append(k);
+    return sag;
+  }
+  sag.append(d.giris.acik ? girisFormu(gun) : hizliMasraf(gun));
+  sag.append(el("p", "not panel-kasa-sifre-not", "Tutarlar ve notlar fabrika anahtarıyla şifrelenir; sunucu okuyamaz."));
+  return sag;
+}
+
+/** Şifreleyip yazar. Başarıda gün unutulur ve sayfa yeniden çizilir. */
+async function kasaYaz(yol, govde, gun) {
+  const r = await api(yol, "POST", govde).catch(() => null);
+  if (!r || (r.status !== 200 && r.status !== 201)) {
+    mesaj(hataMetni(r), "hata");
+    return null;
+  }
+  gunUnut(gun);
+  return r.body;
+}
+
+async function sifrele(op, nesne) {
+  return kayitSifrele(veriAnahtari(), kisaAd(), "kasa_hareket", op, nesne);
+}
+
+function hizliMasraf(gun) {
+  const f = d.masraf;
+  const k = kart("Hızlı masraf", "panel-hizli-masraf");
+  const form = el("form", "panel-kasa-satir-form");
+  form.noValidate = true;
+  const kategoriler = secimGrubu("Kategori", "kategoriler", MASRAF_KATEGORILERI, f.kategori, (x) => {
+    f.kategori = x;
+  });
+  const tutar = giris("Tutar (TL)", "kasa-masraf-tutar", f.tutar, { mod: "decimal", yer: "0" });
+  tutar.giris.addEventListener("input", () => {
+    f.tutar = tutar.giris.value;
+  });
+  const sekiller = secimGrubu("Ödeme şekli", "sekiller", KASA_SEKILLERI, f.sekil, (x) => {
+    f.sekil = x;
+  });
+  const not = giris("Not", "kasa-masraf-not", f.not, { uzunluk: 120, yer: "örn. jeneratör" });
+  not.giris.addEventListener("input", () => {
+    f.not = not.giris.value;
+  });
+  const kaydet = el("button", "ana genis", "Masrafı kaydet");
+  kaydet.type = "submit";
+  kaydet.id = "kasa-masraf-kaydet";
+  form.append(kategoriler, tutar.kutu, sekiller, not.kutu, kaydet);
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const kurus = kurusOku(f.tutar);
+    const sonuc = masrafNesnesi(f.kategori, kurus || 0, f.sekil, f.not);
+    if (kurus === null || sonuc.hata) {
+      mesaj(kurus === null ? "Tutarı TL olarak yaz (örn. 1.800)." : sonuc.hata, "hata");
+      return;
+    }
+    const iz = JSON.stringify(sonuc.nesne);
+    if (f.iz !== iz) {
+      f.op = islemKimligi();
+      f.iz = iz;
+    }
+    kaydet.disabled = true;
+    const cevap = await kasaYaz("/api/yaghane/kasa", { op_id: f.op, kaynak: "MASRAF", veri_sifreli: await sifrele(f.op, sonuc.nesne) }, gun);
+    kaydet.disabled = false;
+    if (!cevap) {
+      return;
+    }
+    d.masraf = { kategori: f.kategori, tutar: "", sekil: f.sekil, not: "", op: null, iz: null };
+    mesaj(kategoriAdi(sonuc.nesne.kategori) + " · " + tlYaz(kurus) + " masraf kaydedildi.");
+    await kasaDefteriSayfa("kasa");
+  });
+  k.append(form);
+  return k;
+}
+
+function girisFormu(gun) {
+  const f = d.giris;
+  const k = kart("Diğer giriş", "panel-diger-giris");
+  const form = el("form", "panel-kasa-satir-form");
+  form.noValidate = true;
+  const tutar = giris("Tutar (TL)", "kasa-giris-tutar", f.tutar, { mod: "decimal", yer: "0" });
+  tutar.giris.addEventListener("input", () => {
+    f.tutar = tutar.giris.value;
+  });
+  const sekiller = secimGrubu("Ödeme şekli", "sekiller", KASA_SEKILLERI, f.sekil, (x) => {
+    f.sekil = x;
+  });
+  const aciklama = giris("Açıklama (zorunlu)", "kasa-giris-aciklama", f.aciklama, { uzunluk: 120, yer: "örn. pirina peşin, eski alacak" });
+  aciklama.giris.addEventListener("input", () => {
+    f.aciklama = aciklama.giris.value;
+  });
+  const kaydet = el("button", "ana", "Girişi kaydet");
+  kaydet.type = "submit";
+  kaydet.id = "kasa-giris-kaydet";
+  form.append(tutar.kutu, sekiller, aciklama.kutu, kaydet, dugme("Vazgeç", "", () => {
+    f.acik = false;
+    kasaDefteriSayfa("kasa");
+  }));
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const kurus = kurusOku(f.tutar);
+    const sonuc = girisNesnesi(kurus || 0, f.sekil, f.aciklama);
+    if (kurus === null || sonuc.hata) {
+      mesaj(kurus === null ? "Tutarı TL olarak yaz." : sonuc.hata, "hata");
+      return;
+    }
+    const iz = JSON.stringify(sonuc.nesne);
+    if (f.iz !== iz) {
+      f.op = islemKimligi();
+      f.iz = iz;
+    }
+    kaydet.disabled = true;
+    const cevap = await kasaYaz("/api/yaghane/kasa", { op_id: f.op, kaynak: "GIRIS", veri_sifreli: await sifrele(f.op, sonuc.nesne) }, gun);
+    kaydet.disabled = false;
+    if (!cevap) {
+      return;
+    }
+    d.giris = { acik: false, tutar: "", sekil: f.sekil, aciklama: "", op: null, iz: null };
+    mesaj(tlYaz(kurus) + " giriş kaydedildi.");
+    await kasaDefteriSayfa("kasa");
+  });
+  k.append(form);
+  return k;
+}
+
+/** Kapanmış güne yazım iki adımlıdır: önce uyarı, sonra "Evet". Dönen: devam edilsin mi. */
+function kapaliGunOnayi(bilgi, durum, kutu) {
+  if (!bilgi.kapanis || durum.onay) {
+    return true;
+  }
+  durum.onay = true;
+  const uyari = el("p", "uyari panel-kasa-onay-metni", "Bu gün kapatılmış. Değişiklik gün sonu hesabını bozar; kaydettikten sonra gün sonunu yeniden kapatın. Yine de kaydetmek için düğmeye bir kez daha bas.");
+  uyari.id = "kasa-kapali-uyari";
+  kutu.prepend(uyari);
+  return false;
+}
+
+function duzeltFormu(s, bilgi, gun) {
+  const f = d.duzelt;
+  const k = kart(s.yon === "G" ? "Girişi düzelt" : "Masrafı düzelt", "panel-kasa-duzelt");
+  const form = el("form", "panel-kasa-satir-form");
+  form.noValidate = true;
+  if (s.yon === "C") {
+    form.append(secimGrubu("Kategori", "kategoriler", MASRAF_KATEGORILERI, f.kategori, (x) => {
+      f.kategori = x;
+    }));
+  }
+  const tutar = giris("Tutar (TL)", "kasa-duzelt-tutar", f.tutar, { mod: "decimal" });
+  tutar.giris.addEventListener("input", () => {
+    f.tutar = tutar.giris.value;
+  });
+  const sekiller = secimGrubu("Ödeme şekli", "sekiller", KASA_SEKILLERI, f.sekil, (x) => {
+    f.sekil = x;
+  });
+  const aciklama = giris(s.yon === "G" ? "Açıklama (zorunlu)" : "Not", "kasa-duzelt-aciklama", f.aciklama, { uzunluk: 120 });
+  aciklama.giris.addEventListener("input", () => {
+    f.aciklama = aciklama.giris.value;
+  });
+  const kaydet = el("button", "ana", "Düzeltmeyi kaydet");
+  kaydet.type = "submit";
+  kaydet.id = "kasa-duzelt-kaydet";
+  form.append(tutar.kutu, sekiller, aciklama.kutu, kaydet, dugme("Vazgeç", "", () => {
+    d.duzelt = null;
+    kasaDefteriSayfa("kasa");
+  }));
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const kurus = kurusOku(f.tutar);
+    const sonuc = duzeltilmisNesne(s, f.kategori, kurus || 0, f.sekil, f.aciklama);
+    if (kurus === null || sonuc.hata) {
+      mesaj(kurus === null ? "Tutarı TL olarak yaz." : sonuc.hata, "hata");
+      return;
+    }
+    if (!kapaliGunOnayi(bilgi, f, form)) {
+      return;
+    }
+    kaydet.disabled = true;
+    const cevap = await kasaYaz("/api/yaghane/kasa/" + s.id + "/duzelt", { veri_sifreli: await sifrele(s.op_id, sonuc.nesne), surum: s.surum }, gun);
+    kaydet.disabled = false;
+    if (!cevap) {
+      return;
+    }
+    d.duzelt = null;
+    mesaj(cevap.ezildi ? "Düzeltildi. Bu satır bu arada başka bir bilgisayarda değişmişti; son yazan kazandı ve patrona bildirildi." : "Düzeltildi.");
+    await kasaDefteriSayfa("kasa");
+  });
+  k.append(form);
+  return k;
+}
+
+function iptalFormu(s, bilgi, gun) {
+  const f = d.iptal;
+  const m = satirMetni(s);
+  const k = kart("İptal et", "panel-kasa-iptal");
+  k.append(el("p", null, m.ana + " · " + (s.yon === "G" ? "+" : "−") + tlYaz(s.tutar_kurus)));
+  const form = el("form", "panel-kasa-satir-form");
+  form.noValidate = true;
+  const sebep = giris("İptal sebebi (zorunlu)", "kasa-iptal-sebep", f.sebep, { uzunluk: 120, yer: "örn. iki kez girildi" });
+  sebep.giris.addEventListener("input", () => {
+    f.sebep = sebep.giris.value;
+  });
+  const kaydet = el("button", "tehlike", "İptal et");
+  kaydet.type = "submit";
+  kaydet.id = "kasa-iptal-kaydet";
+  form.append(el("p", "not", "Satır silinmez; sebebiyle iptal edilir ve patrona bildirilir."), sebep.kutu, kaydet, dugme("Vazgeç", "", () => {
+    d.iptal = null;
+    kasaDefteriSayfa("kasa");
+  }));
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const sonuc = iptalNesnesi(icerikOf(s), f.sebep);
+    if (sonuc.hata) {
+      mesaj(sonuc.hata, "hata");
+      return;
+    }
+    if (!kapaliGunOnayi(bilgi, f, form)) {
+      return;
+    }
+    kaydet.disabled = true;
+    const cevap = await kasaYaz("/api/yaghane/kasa/" + s.id + "/iptal", { veri_sifreli: await sifrele(s.op_id, sonuc.nesne) }, gun);
+    kaydet.disabled = false;
+    if (!cevap) {
+      return;
+    }
+    d.iptal = null;
+    mesaj("İptal edildi; patrona bildirildi.");
+    await kasaDefteriSayfa("kasa");
+  });
+  k.append(form);
+  return k;
+}
+
+// ---------------------------------------------------------------- Masraflar (#masraflar)
+
+const DONEMLER = { hafta: "Bu hafta", ay: "Bu ay", sezon: "Sezon" };
+
+async function masraflarCiz(kap) {
+  if (!d.tumSatirlar) {
+    bekleCiz(kap, "Masraflar bu bilgisayarda çözülüyor…");
+    d.tumSatirlar = await satirlariCek("");
+  }
+  if (!halaAcik("masraflar")) {
+    return;
+  }
+  if (!d.tumSatirlar) {
+    hataCiz(kap, "Masraflar yüklenemedi (internet?).", () => kasaDefteriSayfa("masraflar"));
+    return;
+  }
+  const aralik = donemAraligi(bugun(), d.donem);
+  baslik("Masraflar", el("span", null, kisaGun(aralik.bas) + " – " + kisaGun(aralik.bit) + " · " + DONEMLER[d.donem].toLocaleLowerCase("tr-TR")));
+  kap.textContent = "";
+  const arac = el("div", "panel-kasa-arac");
+  const secim = el("div", "panel-ekstre-suz panel-donem-suz");
+  for (const [deger, ad] of Object.entries(DONEMLER)) {
+    const b = dugme(ad, "", () => {
+      d.donem = deger;
+      kasaDefteriSayfa("masraflar");
+    });
+    b.dataset.donem = deger;
+    b.setAttribute("aria-pressed", d.donem === deger ? "true" : "false");
+    secim.append(b);
+  }
+  arac.append(secim, baglanti("#kasa", "− Masraf gir", "dugme-bag"));
+  kap.append(arac);
+  const dm = donemMasraflari(d.tumSatirlar, aralik);
+  const kartlar = el("div", "panel-ozet-kartlar");
+  const toplamKart = ozetKart("Toplam masraf", tlYaz(dm.toplam), DONEMLER[d.donem] + " · " + (dm.liste.length - dm.iptal) + " kayıt");
+  toplamKart.id = "masraf-toplam";
+  kartlar.append(toplamKart, ozetKart("En büyük kalem", dm.kategoriler.length ? dm.kategoriler[0].ad : "—", dm.kategoriler.length ? tlYaz(dm.kategoriler[0].kurus) : "masraf yok"));
+  kap.append(kartlar);
+  if (dm.cozulemeyen) {
+    kap.append(el("p", "uyari", dm.cozulemeyen + " kayıt bu bilgisayarın anahtarıyla okunamadı; toplam eksik olabilir."));
+  }
+  const izgara = el("div", "panel-kasa-izgara");
+  const katKart = kart("Kategoriye göre", "panel-masraf-kategori");
+  const katTablo = el("table", "kart-tablo panel-defter-tablo");
+  const katGovde = el("tbody");
+  for (const x of dm.kategoriler) {
+    const tr = el("tr");
+    const oran = dm.toplam ? Math.round((x.kurus * 100) / dm.toplam) : 0;
+    tr.dataset.kategori = x.kategori;
+    tr.append(el("td", null, x.ad), el("td", "tutar", tlYaz(x.kurus)), el("td", "not", "%" + oran));
+    katGovde.append(tr);
+  }
+  if (!dm.kategoriler.length) {
+    const tr = el("tr");
+    const td = el("td", "not", "Bu dönemde masraf yok.");
+    td.colSpan = 3;
+    tr.append(td);
+    katGovde.append(tr);
+  }
+  katTablo.append(katGovde);
+  katKart.append(katTablo);
+  const listeKart = kart("Masraf listesi", "panel-masraf-liste");
+  const tablo = el("table", "kart-tablo panel-defter-tablo panel-kasa-hareketler");
+  const tr0 = el("tr");
+  for (const ad of ["Gün", "Saat", "Kategori", "Not", "Ödeme", "Tutar"]) {
+    tr0.append(el("th", null, ad));
+  }
+  const thead = el("thead");
+  thead.append(tr0);
+  const govde = el("tbody");
+  for (const s of dm.liste.slice().sort((a, b) => b.id - a.id)) {
+    const tr = el("tr", Number(s.iptal) === 1 ? "iptal" : "");
+    tr.dataset.kasa = String(s.id);
+    const not = s.cozulemedi ? "(okunamadı)" : (s.aciklama || "") + (Number(s.iptal) === 1 ? " · iptal" + (s.iptal_sebep ? ": " + s.iptal_sebep : "") : "");
+    tr.append(el("td", null, kisaGun(s.gun)), el("td", "saat", saat(s.zaman)), el("td", null, s.cozulemedi ? "—" : kategoriAdi(s.kategori)), el("td", "aciklama", not), el("td", null, s.cozulemedi ? "—" : KASA_SEKILLERI[s.sekil] || "—"), tutarHucresi(s));
+    govde.append(tr);
+  }
+  tablo.append(thead, govde);
+  const kutu = el("div", "tablo-kutu");
+  kutu.append(tablo);
+  listeKart.append(kutu);
+  izgara.append(listeKart, katKart);
+  kap.append(izgara);
+}
+
+// ---------------------------------------------------------------- Gün sonu (#gunsonu)
+
+async function gunSonuCiz(kap) {
+  const g = d.gunsonu;
+  const gun = g.gun || bugun();
+  if (!d.gunler.has(gun)) {
+    bekleCiz(kap, "Gün sonu bu bilgisayarda hesaplanıyor…");
+  }
+  const [bilgi, sonlar] = await Promise.all([gunBilgisi(gun), sonKapanislar()]);
+  if (!halaAcik("gunsonu")) {
+    return;
+  }
+  if (!bilgi || !sonlar) {
+    hataCiz(kap, "Gün sonu yüklenemedi (internet?).", () => kasaDefteriSayfa("gunsonu"));
+    return;
+  }
+  rozetleriYenile();
+  const ust = el("span", null, gunYazisi(gun) + " · kasa günü " + (ayar().gun_baslangic || "05:00") + " – yarın " + (ayar().gun_baslangic || "05:00"));
+  baslik("Gün sonu kapanışı", ust);
+  // Form, seçilen günün kapanışıyla (varsa) bir kez doldurulur.
+  const iz = gun + "|" + (bilgi.kapanis ? bilgi.kapanis.surum : 0);
+  if (g.iz !== iz) {
+    g.iz = iz;
+    g.onay = false;
+    const kp = bilgi.kapanis && !bilgi.kapanis.cozulemedi ? bilgi.kapanis : null;
+    g.sayilan = kp ? tlKutusu(kp.sayilan_kurus) : "";
+    g.kart = kp ? tlKutusu(kp.kart_kurus) : "";
+    g.havale = kp ? tlKutusu(kp.havale_kurus) : "";
+    g.not = kp ? kp.not || "" : "";
+    g.acilis = kp && kp.acilis ? tlKutusu(kp.devir_kurus) : "";
+  }
+  kap.textContent = "";
+  const arac = el("div", "panel-kasa-arac panel-kasa-ust");
+  const secici = el("div", "panel-gun-secici");
+  const tarih = el("input");
+  tarih.type = "date";
+  tarih.id = "gunsonu-gun";
+  tarih.value = gun;
+  tarih.max = bugun();
+  tarih.setAttribute("aria-label", "Önceki günler");
+  tarih.addEventListener("change", () => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(tarih.value) && tarih.value <= bugun()) {
+      g.gun = tarih.value === bugun() ? null : tarih.value;
+      kasaDefteriSayfa("gunsonu");
+    }
+  });
+  secici.append(el("span", "not", "Önceki günler"), tarih);
+  if (gun !== bugun()) {
+    secici.append(dugme("Bugün", "", () => {
+      g.gun = null;
+      kasaDefteriSayfa("gunsonu");
+    }));
+  }
+  arac.append(secici);
+  kap.append(arac);
+  const izgara = el("div", "panel-kasa-izgara");
+  const sol = el("div", "panel-gunsonu-sol");
+  const sag = el("div", "panel-kasa-sag");
+  const t = gunToplami(bilgi.satirlar);
+  const devir = devirOf(bilgi, gun);
+  const durum = { bilgi, gun, t, devir };
+  sol.append(beklenenKarti(durum), sayimKarti(durum), gunSonuDugmeleri(durum));
+  sag.append(sonKapanislarKarti(sonlar));
+  sag.append(el("p", "not", "Kapanış gün başına bir kez yapılır. Sonradan değiştirilirse patronun telefonuna \"Gün sonu kapanışı değiştirildi\" uyarısı gider. Yarının devri, bugünün sayılan nakdidir."));
+  izgara.append(sol, sag);
+  kap.append(izgara);
+  gunSonuGuncelle(durum);
+}
+
+/** Devir (kuruş) ve açılış mı: önceki kapanış yoksa elle girilen açılış devri. Bilinmiyorsa devir null. */
+function gunSonuDevri(durum) {
+  if (durum.devir && durum.devir.cozulemedi) {
+    return { devir: null, acilis: false, hata: "Önceki kapanış bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor." };
+  }
+  if (durum.devir) {
+    return { devir: durum.devir.devir, acilis: false };
+  }
+  const k = kurusOku(d.gunsonu.acilis);
+  if (k === null || String(d.gunsonu.acilis).trim() === "") {
+    return { devir: null, acilis: true };
+  }
+  return { devir: k, acilis: true };
+}
+
+function hesapSatiri(ad, deger, sinif, id) {
+  const p = el("p", "panel-defter-satir" + (sinif ? " " + sinif : ""));
+  const s = el("span", null, ad);
+  const v = el("strong", null, deger);
+  if (id) {
+    v.id = id;
+  }
+  p.append(s, v);
+  return p;
+}
+
+function beklenenKarti(durum) {
+  const k = kart("Beklenen nakit", "panel-gunsonu-beklenen");
+  if (durum.devir && !durum.devir.cozulemedi) {
+    k.append(hesapSatiri("Devir (" + kisaGun(durum.devir.gun) + " sayılan nakit)", tlYaz(durum.devir.devir)));
+  } else if (durum.devir && durum.devir.cozulemedi) {
+    k.append(el("p", "hata", "Önceki kapanış bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor."));
+  } else {
+    const a = giris("Açılış devri (TL) · ilk kapanış: kasadaki nakdi elle yaz", "gunsonu-acilis", d.gunsonu.acilis, { mod: "decimal", yer: "0" });
+    a.giris.addEventListener("input", () => {
+      d.gunsonu.acilis = a.giris.value;
+      gunSonuGuncelle(durum);
+    });
+    k.append(a.kutu);
+  }
+  k.append(hesapSatiri("+ " + (durum.gun === bugun() ? "Bugünkü" : kisaGun(durum.gun)) + " nakit girişler", tlYaz(durum.t.nakitGiris), "giris"));
+  k.append(hesapSatiri("− " + (durum.gun === bugun() ? "Bugünkü" : kisaGun(durum.gun)) + " nakit çıkışlar", tlYaz(durum.t.nakitCikis), "cikis"));
+  k.append(hesapSatiri("Kasada olması gereken", "—", "toplam", "gunsonu-beklenen"));
+  if (durum.t.cozulemeyen) {
+    k.append(el("p", "uyari", durum.t.cozulemeyen + " satır okunamadı; beklenen nakit eksik olabilir."));
+  }
+  return k;
+}
+
+function sayimKarti(durum) {
+  const g = d.gunsonu;
+  const k = kart("Sayım", "panel-gunsonu-sayim");
+  const satir = el("div", "panel-kasa-alanlar");
+  const alanlar = [["Sayılan nakit (TL)", "gunsonu-sayilan", "sayilan"], ["Kart (POS gün sonu fişi)", "gunsonu-kart", "kart"], ["Havale (banka)", "gunsonu-havale", "havale"]];
+  for (const [ad, id, alan] of alanlar) {
+    const a = giris(ad, id, g[alan], { mod: "decimal", yer: "0" });
+    a.giris.addEventListener("input", () => {
+      g[alan] = a.giris.value;
+      gunSonuGuncelle(durum);
+    });
+    satir.append(a.kutu);
+  }
+  k.append(satir);
+  const fark = el("p", "panel-gunsonu-fark");
+  fark.id = "gunsonu-fark";
+  fark.setAttribute("aria-live", "polite");
+  fark.append(el("span", null, "Nakit farkı"), el("strong", null, "—"));
+  k.append(fark);
+  const not = giris("Not (fark varsa zorunlu)", "gunsonu-not", g.not, { uzunluk: 160 });
+  not.giris.addEventListener("input", () => {
+    g.not = not.giris.value;
+    gunSonuGuncelle(durum);
+  });
+  k.append(not.kutu);
+  return k;
+}
+
+function gunSonuDugmeleri(durum) {
+  const kutu = el("div", "panel-gunsonu-dugmeler");
+  kutu.id = "gunsonu-dugmeler";
+  const kapat = dugme(durum.bilgi.kapanis ? "Yeniden kapat ve yazdır" : "Günü kapat ve yazdır", "ana genis", () => gunuKapat(durum, kapat));
+  kapat.id = "gunsonu-kapat";
+  const yaz = dugme("Yalnız yazdır (58 mm)", "", () => yazdir(durum, false));
+  yaz.id = "gunsonu-yazdir";
+  const a4 = dugme("A4 yazdır", "", () => yazdir(durum, true));
+  a4.id = "gunsonu-a4";
+  kutu.append(kapat, yaz, a4);
+  if (durum.bilgi.kapanis) {
+    const kp = durum.bilgi.kapanis;
+    const bilgi = el("p", "not", "Bu gün " + saat(kp.zaman) + "'te kapatıldı" + (kp.kullanici_adi ? " (" + kp.kullanici_adi + ")" : "") + (kp.surum > 1 ? " · " + kp.surum + ". kez" : "") + ". Yeniden kapatmak onay ister ve patrona bildirilir.");
+    bilgi.id = "gunsonu-kapali";
+    kutu.append(bilgi);
+  }
+  return kutu;
+}
+
+/** Formdaki sayılar → kapanış hesabı (kasaHesap.kapanisNesnesi). Okunamayan alan varsa hata. */
+function gunSonuHesabi(durum) {
+  const g = d.gunsonu;
+  const dv = gunSonuDevri(durum);
+  if (dv.hata) {
+    return { hata: dv.hata };
+  }
+  if (dv.devir === null) {
+    return { hata: "Açılış devrini yaz (ilk kapanış).", beklenen: null };
+  }
+  const sayi = (metin) => (String(metin).trim() === "" ? null : kurusOku(metin));
+  const sayilan = sayi(g.sayilan);
+  const kartK = sayi(g.kart) === null && String(g.kart).trim() === "" ? 0 : sayi(g.kart);
+  const havale = sayi(g.havale) === null && String(g.havale).trim() === "" ? 0 : sayi(g.havale);
+  const beklenen = beklenenNakit(dv.devir, durum.t);
+  if (sayilan === null) {
+    return { hata: String(g.sayilan).trim() === "" ? "Sayılan nakdi yaz." : "Sayılan nakdi TL olarak yaz.", beklenen };
+  }
+  if (kartK === null || havale === null) {
+    return { hata: "Kart ve havale TL olarak yazılmalı.", beklenen };
+  }
+  const sonuc = kapanisNesnesi({ devir: dv.devir, acilis: dv.acilis, toplam: durum.t, sayilan, kart: kartK, havale, not: g.not });
+  return { ...sonuc, beklenen, fark: sonuc.fark === undefined ? nakitFarki(sayilan, beklenen) : sonuc.fark, devir: dv.devir, acilis: dv.acilis };
+}
+
+/** Yalnız sayı kutularını günceller (yazarken odak kaybolmasın diye sayfa yeniden çizilmez). */
+function gunSonuGuncelle(durum) {
+  const h = gunSonuHesabi(durum);
+  const bek = document.getElementById("gunsonu-beklenen");
+  if (bek) {
+    bek.textContent = h.beklenen === null || h.beklenen === undefined ? "—" : tlYaz(h.beklenen);
+  }
+  const fark = document.getElementById("gunsonu-fark");
+  if (fark) {
+    const deger = fark.querySelector("strong");
+    const var_ = h.fark !== undefined && h.fark !== null && h.beklenen !== null && h.beklenen !== undefined && !/Sayılan/.test(h.hata || "");
+    deger.textContent = var_ ? farkYaz(h.fark) : "—";
+    fark.classList.toggle("eksik", var_ && h.fark < 0);
+    fark.classList.toggle("fazla", var_ && h.fark > 0);
+    fark.classList.toggle("tamam", var_ && h.fark === 0);
+  }
+  const kapat = document.getElementById("gunsonu-kapat");
+  if (kapat) {
+    kapat.disabled = Boolean(h.hata) || d.gunsonu.gonderiliyor;
+    kapat.title = h.hata || "";
+  }
+  for (const id of ["gunsonu-yazdir", "gunsonu-a4"]) {
+    const b = document.getElementById(id);
+    if (b) {
+      b.disabled = Boolean(h.hata) && !/not zorunlu/.test(h.hata || "");
+    }
+  }
+}
+
+function fisVerisi(durum, h, zaman, surum) {
+  const t = durum.t;
+  return {
+    fabrika: d.veri ? d.veri.yaghane.ad : "",
+    gunYazi: gunYazisi(durum.gun),
+    zaman,
+    kullanici: d.veri && d.veri.ben ? d.veri.ben.kullanici_adi : "",
+    devirYazi: h.acilis ? "Açılış devri" : "Devir (" + kisaGun(durum.devir.gun) + ")",
+    devir: h.devir,
+    nakitGiris: t.nakitGiris,
+    nakitCikis: t.nakitCikis,
+    beklenen: h.beklenen,
+    sayilan: h.nesne ? h.nesne.sayilan_kurus : 0,
+    kart: h.nesne ? h.nesne.kart_kurus : 0,
+    havale: h.nesne ? h.nesne.havale_kurus : 0,
+    fark: h.fark,
+    not: h.nesne ? h.nesne.not : String(d.gunsonu.not || "").trim(),
+    girisler: { nakit: t.giris.nakit, kart: t.giris.kart, havale: t.giris.havale },
+    kategoriler: kategoriListesi(t.kategoriler),
+    surum: surum || 1,
+  };
+}
+
+function yazdir(durum, a4) {
+  const h = gunSonuHesabi(durum);
+  if (h.beklenen === null || h.beklenen === undefined || h.fark === undefined) {
+    mesaj(h.hata || "Önce sayımı yaz.", "hata");
+    return;
+  }
+  const kp = durum.bilgi.kapanis;
+  const b = fisVerisi(durum, { ...h, nesne: h.nesne || { sayilan_kurus: kurusOku(d.gunsonu.sayilan) || 0, kart_kurus: kurusOku(d.gunsonu.kart) || 0, havale_kurus: kurusOku(d.gunsonu.havale) || 0, not: String(d.gunsonu.not || "").trim() } }, Date.now(), kp ? kp.surum : 1);
+  if (a4) {
+    a4GunSonuYazdir(b);
+    return;
+  }
+  gunSonuFisiYazdir(b);
+}
+
+async function gunuKapat(durum, dugmesi) {
+  const g = d.gunsonu;
+  const h = gunSonuHesabi(durum);
+  if (h.hata) {
+    mesaj(h.hata, "hata");
+    return;
+  }
+  const kp = durum.bilgi.kapanis;
+  if (kp && !g.onay) {
+    g.onay = true;
+    const kutu = document.getElementById("gunsonu-dugmeler");
+    const uyari = el("p", "uyari panel-kasa-onay-metni", "Bu gün zaten kapatılmış. Yeniden kapatırsan patronun telefonuna \"Gün sonu kapanışı değiştirildi\" uyarısı gider. Onaylamak için düğmeye bir kez daha bas.");
+    uyari.id = "gunsonu-onay";
+    kutu.prepend(uyari);
+    dugmesi.textContent = "Evet, yeniden kapat ve yazdır";
+    return;
+  }
+  g.gonderiliyor = true;
+  gunSonuGuncelle(durum);
+  try {
+    const op = kapanisOpu(durum.gun);
+    const govde = { gun: durum.gun, veri_sifreli: await kayitSifrele(veriAnahtari(), kisaAd(), "gun_kapanis", op, h.nesne) };
+    if (kp) {
+      govde.surum = kp.surum;
+    }
+    const r = await api("/api/yaghane/gun-kapanis", "POST", govde).catch(() => null);
+    if (r && r.status === 409 && r.body && r.body.hata === "KAPANIS_VAR") {
+      gunUnut(durum.gun);
+      mesaj("Bu gün az önce başka bir bilgisayardan kapatıldı; güncel hâli açıldı. Yeniden kapatmak onay ister.", "hata");
+      g.gonderiliyor = false;
+      await kasaDefteriSayfa("gunsonu");
+      return;
+    }
+    if (!r || (r.status !== 200 && r.status !== 201)) {
+      mesaj(hataMetni(r, "İnternet yok; gün kapatılmadı. Yeniden dene."), "hata");
+      return;
+    }
+    gunUnut(durum.gun);
+    gunSonuFisiYazdir(fisVerisi(durum, h, r.body.kapanis.zaman, r.body.kapanis.surum));
+    mesaj(r.body.degisti ? "Gün sonu yeniden kapatıldı; patrona bildirildi." : "Gün kapatıldı. Nakit farkı: " + farkYaz(h.fark) + ".");
+    g.onay = false;
+  } finally {
+    g.gonderiliyor = false;
+  }
+  await kasaDefteriSayfa("gunsonu");
+  rozetleriYenile();
+}
+
+function sonKapanislarKarti(sonlar) {
+  const k = kart("Son kapanışlar", "panel-son-kapanislar");
+  const liste = el("ul", "panel-kapanis-liste");
+  for (const kp of sonlar) {
+    const li = el("li");
+    li.dataset.gun = kp.gun;
+    li.append(el("span", null, kisaGun(kp.gun)));
+    if (kp.cozulemedi) {
+      li.append(el("span", "not", "okunamadı"));
+    } else {
+      const sag = el("span", null, tlYaz(kp.sayilan_kurus) + " · ");
+      sag.append(el("strong", kp.fark_kurus === 0 ? "" : "fark-var", "fark " + (kp.fark_kurus === 0 ? "0" : farkYaz(kp.fark_kurus).replace(" TL", ""))));
+      li.append(sag);
+    }
+    liste.append(li);
+  }
+  if (!sonlar.length) {
+    liste.append(el("li", "not", "Henüz kapanış yok."));
+  }
+  k.append(liste);
+  return k;
+}
