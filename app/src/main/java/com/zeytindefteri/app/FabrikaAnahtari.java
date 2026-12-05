@@ -3,6 +3,7 @@ package com.zeytindefteri.app;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Locale;
+import org.json.JSONObject;
 
 /**
  * Fabrika anahtarı (web/sira/yaghane/js/anahtar.js'nin Java karşılığı; ortak test vektörleriyle sınanır).
@@ -111,6 +112,45 @@ final class FabrikaAnahtari {
         String ad = new String(acik, StandardCharsets.UTF_8);
         Arrays.fill(acik, (byte) 0);
         return ad;
+    }
+
+    // ------------------------------------------------------------------ kasa / cari / üretici kayıtları (T3a/T3b)
+    // web/sira/yaghane/js/anahtar.js (veriAnahtari, kayitCoz) ile birebir; ortak vektör tests/sira_web/veri-vektorleri.json.
+    // Ad anahtarıyla karışmaz: ayrı HKDF info ("zeytin-sira/veri/…") ve ayrı ek veri (AAD satırın tablosunu ve op_id'sini
+    // taşır; şifreli metin başka tabloya ya da başka satıra taşınırsa çözülmez).
+
+    /** Kayıt şifresinin ek veri öneki (JS VERI_EK_VERI). */
+    static final String VERI_EK_VERI = "zeytin-sira-veri";
+
+    /** Kasa / cari / üretici anahtarı: HKDF-SHA256(sır, tuz "zeytin-sira", info "zeytin-sira/veri/" + kısa ad), 256 bit. */
+    static byte[] veriAnahtari(byte[] sir, String kisaAd) {
+        return hkdf(sir, "zeytin-sira/veri/" + kisaAd, 32);
+    }
+
+    /**
+     * Şifreli kaydı çözer; içerik bir JSON nesnesi olmalı. AAD = "zeytin-sira-veri|" + kısa ad + "|" + tablo + "|" + op_id.
+     * Yanlış anahtar, tablo, op_id ya da fabrika; bozuk metin; nesne olmayan JSON → null. İstisna fırlatmaz.
+     */
+    static JSONObject kayitCoz(byte[] anahtar, String kisaAd, String tablo, String opId, String metin) {
+        if (anahtar == null || kisaAd == null || tablo == null || opId == null) {
+            return null;
+        }
+        String aad = VERI_EK_VERI + "|" + kisaAd + "|" + tablo + "|" + opId;
+        byte[] acik = SifreliMetin.coz(anahtar, aad.getBytes(StandardCharsets.UTF_8), metin);
+        if (acik == null) {
+            return null;
+        }
+        String json = new String(acik, StandardCharsets.UTF_8);
+        Arrays.fill(acik, (byte) 0);
+        String kirpik = json.trim();
+        if (!kirpik.startsWith("{")) {
+            return null;
+        }
+        try {
+            return new JSONObject(kirpik);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** Parola kutusu için: girilen parola bu fabrikanın mı? (iz eşleşmesi, sabit zamanlı karşılaştırma). */

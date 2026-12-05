@@ -24,10 +24,14 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$DIR/FabrikaAnahtariTest.java" \
   "$DIR/KokpitModelTest.java" \
   "$DIR/OlayModelTest.java" \
-  "$DIR/PatronYanitTest.java"
+  "$DIR/PatronYanitTest.java" \
+  "$DIR/JsonEsit.java" \
+  "$DIR/VeriVektorTest.java"
 
 CP="$T/classes:$JSON_JAR"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.FabrikaAnahtariTest "$T/vektor.json"
+# T3b: kayıt şifresi, web testinin kaynağı olan vektör dosyası DOĞRUDAN okunur (kopya yok).
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.VeriVektorTest "$ROOT/tests/sira_web/veri-vektorleri.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KokpitModelTest "$DIR" "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronYanitTest
