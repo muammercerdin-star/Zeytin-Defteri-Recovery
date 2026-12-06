@@ -216,12 +216,15 @@ export function kuyruktaOpVarMi(liste, opId) {
 }
 
 /**
- * Mevcut Kuyruk sınıfına op_id korumalı ekleme:
+ * Mevcut Kuyruk sınıfına op_id korumalı ekleme (yalnız para tutmayan işlemler: başlat, bitti, yağ, yeni):
  * - islem.govde.op_id zaten varsa ASLA yeni kimlik üretilmez (aynı op_id korunur).
  * - Kuyrukta aynı op_id zaten varsa ikinci kez eklenmez.
  */
 export function kuyrugaGuvenliEkle(kuyruk, islem) {
   if (!kuyruk || !islem || !islem.govde) {
+    return { eklendi: false, opId: null };
+  }
+  if (islem.tur === "teslim" || islem.tur === "masraf" || islem.tur === "kasa" || islem.tur === "cari") {
     return { eklendi: false, opId: null };
   }
   const mevcutOp = islem.govde.op_id || null;
@@ -230,4 +233,48 @@ export function kuyrugaGuvenliEkle(kuyruk, islem) {
   }
   const opId = kuyruk.ekle(islem);
   return { eklendi: true, opId };
+}
+
+/** Sunucu op_id tekrarı nedeniyle hata döndürdüğünde kullanıcıya gösterilen sabit mesaj. */
+export const OP_TEKRAR_MESAJI = "Bu kayıt sunucuya daha önce ulaşmış olabilir; listeyi yenileyip kontrol edin";
+
+/** Sunucu cevabı op_id tekrarı / çakışma hatası mı (ilk istek daha önce ulaşmış olabilir). */
+export function opTekrarHatasiMi(cevap) {
+  if (!cevap || cevap.status !== 409) {
+    return false;
+  }
+  const body = cevap.body || {};
+  const kod = String(body.hata || "").toUpperCase();
+  if (kod === "OP_TEKRAR" || kod === "TEKRAR" || kod === "CAKISMA") {
+    return true;
+  }
+  const metin = String(body.mesaj || "").toLocaleLowerCase("tr-TR");
+  return /işlem kimliği|op_id|daha önce yazılmış|daha önce teslim|zaten teslim/.test(metin);
+}
+
+/**
+ * Para kaydı (teslim/tahsilat, masraf) elle "Tekrar gönder" akışı.
+ * Aynı govde ve aynı op_id değiştirilmeden gönderilir; arka planda otomatik çalışmaz.
+ */
+export async function paraTekrarGonder(bekleyen, gonder) {
+  if (!bekleyen || !bekleyen.yol || !bekleyen.govde) {
+    return { durum: "yok", silindi: false, yenile: false, mesaj: "" };
+  }
+  let cevap = null;
+  try {
+    cevap = await gonder(bekleyen.yol, bekleyen.govde);
+  } catch {
+    cevap = null;
+  }
+  if (!cevap) {
+    return { durum: "ag", silindi: false, yenile: false, mesaj: "Bağlantı yok — kayıt gönderilmedi." };
+  }
+  if (cevap.status === 200 || cevap.status === 201) {
+    return { durum: "tamam", silindi: true, yenile: true, mesaj: "", cevap };
+  }
+  if (opTekrarHatasiMi(cevap)) {
+    return { durum: "tekrar", silindi: true, yenile: true, mesaj: OP_TEKRAR_MESAJI, cevap };
+  }
+  const sunucuMesaj = cevap.body && cevap.body.mesaj ? String(cevap.body.mesaj) : "Kayıt sunucu tarafından reddedildi (" + cevap.status + ").";
+  return { durum: "hata", silindi: false, yenile: false, mesaj: sunucuMesaj, cevap };
 }

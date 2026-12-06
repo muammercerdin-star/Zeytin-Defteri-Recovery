@@ -5,6 +5,7 @@ import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
+import { sahaAgHatasi, sahaBaslat } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
@@ -77,6 +78,9 @@ async function islem(yol, govde, ozet) {
   durum.acik = null;
   durum.menu = null;
   durum.duzenle = null;
+  if (!r && document.documentElement.classList.contains("saha-modu")) {
+    return sahaAgHatasi(yol, govde, ozet);
+  }
   if (!r) {
     mesajGoster("İnternet yok: " + ozet + " uygulanmadı.", "hata");
   } else if (r.status >= 400) {
@@ -930,6 +934,9 @@ async function yeniEkle(olay) {
     return;
   }
   const r = await api("/api/yaghane/sira", "POST", g.govde).catch(() => null);
+  if (!r && document.documentElement.classList.contains("saha-modu")) {
+    return sahaAgHatasi("/api/yaghane/sira", g.govde, "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg), { tur: "yeni", form, tel: g.tel });
+  }
   if (!r || r.status !== 201) {
     $("y-hata").textContent = (r && r.body && r.body.mesaj) || "İnternet yok; müşteri eklenmedi.";
     $("y-hata").classList.remove("gizli");
@@ -1037,6 +1044,9 @@ function basla() {
     yenile: yukle,
     mesaj: mesajGoster,
   });
+  if (document.documentElement.classList.contains("saha-modu")) {
+    sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
+  }
   yukle();
 }
 

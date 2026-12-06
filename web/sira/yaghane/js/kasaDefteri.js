@@ -756,6 +756,9 @@ function sagSutun(bilgi, gun, bugunMu) {
 /** Şifreleyip yazar. Başarıda gün unutulur ve sayfa yeniden çizilir. */
 async function kasaYaz(yol, govde, gun) {
   const r = await api(yol, "POST", govde).catch(() => null);
+  if (!r && d.yardim.paraBeklet && govde && govde.kaynak === "MASRAF") {
+    return { agHatasi: true, govde };
+  }
   if (!r || (r.status !== 200 && r.status !== 201)) {
     mesaj(hataMetni(r), "hata");
     return null;
@@ -807,6 +810,20 @@ function hizliMasraf(gun) {
     kaydet.disabled = true;
     const cevap = await kasaYaz("/api/yaghane/kasa", { op_id: f.op, kaynak: "MASRAF", veri_sifreli: await sifrele(f.op, sonuc.nesne) }, gun);
     kaydet.disabled = false;
+    if (cevap && cevap.agHatasi && d.yardim.paraBeklet) {
+      d.yardim.paraBeklet({
+        yol: "/api/yaghane/kasa",
+        govde: cevap.govde,
+        ozet: "Masraf · " + kategoriAdi(sonuc.nesne.kategori),
+        basari: async () => {
+          gunUnut(gun);
+          d.masraf = { kategori: f.kategori, tutar: "", sekil: f.sekil, not: "", op: null, iz: null };
+          mesaj(kategoriAdi(sonuc.nesne.kategori) + " · " + tlYaz(kurus) + " masraf kaydedildi.");
+          await kasaDefteriSayfa("kasa");
+        },
+      });
+      return;
+    }
     if (!cevap) {
       return;
     }

@@ -1271,6 +1271,12 @@ async function teslimGonder(yalnizKaydet) {
         govde.uygulanan_kg_ucret = uygulanan;
       }
       const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
+      if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
+        fisBas(s, t.ad, c.body.teslim, hesap, h.ucret.yagOdeme);
+        await teslimSonra("Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : "."));
+      } })) {
+        return;
+      }
       if (!r || r.status !== 200) {
         mesaj("Teslim uygulanmadı. " + ((r && r.body && r.body.mesaj) || "İnternet yok; yeniden dene (aynı kayıt iki kez yazılmaz)."), "hata");
         return;
@@ -1306,6 +1312,13 @@ async function kayitliTeslim(s, teslimYag) {
       govde.kasa = [];
     }
     const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
+    if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
+      const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
+      fisBas(s, t.ad, c.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: ureticiBakiyesi(t.ureticiId), odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: ureticiBakiyesi(t.ureticiId) }, Number(s.yag_kg) - teslimYag);
+      await teslimSonra("Sıra " + s.sira_no + " · yağ teslim edildi.");
+    } })) {
+      return;
+    }
     if (!r || r.status !== 200) {
       mesaj("Teslim uygulanmadı. " + ((r && r.body && r.body.mesaj) || "İnternet yok; yeniden dene."), "hata");
       return;
@@ -1328,6 +1341,12 @@ async function kayitliTeslim(s, teslimYag) {
   }
 }
 
+async function teslimSonra(metin) {
+  mesaj(metin);
+  k.t = null;
+  await cariYukle();
+  window.location.hash = "#teslim";
+}
 // ---------------------------------------------------------------- Üreticiler (#ureticiler)
 
 function ureticilerCiz(kap) {
