@@ -1840,7 +1840,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
     check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
   }
-  check(swTv.includes('const SURUM = "zs-23";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-23 ve /yaghane/tv.css içerir");
+  check(swTv.includes('const SURUM = "zs-24";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-24 ve /yaghane/tv.css içerir");
   check(!swTv.includes('"/yaghane/tv.html"') && !swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesine yalnız yeni tv.css eklendi");
 }
 
