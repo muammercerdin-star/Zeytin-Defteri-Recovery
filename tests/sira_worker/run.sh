@@ -17,3 +17,6 @@ node --no-warnings tests/sira_worker/cari_dokum.mjs
 node --no-warnings tests/sira_worker/kasa.mjs
 # T4a kabul kanıtı: gerçek şifrelemeyle yazılan kasa ve kapanıştan sonra D1 dökümünde tutar, kategori ya da not düz geçmez.
 node --no-warnings tests/sira_worker/kasa_dokum.mjs
+# T13: makine ve bakım takibi (göç, sayaç hesabı, duraklama, kasa bağlama/iptal, günde 1 BAKIM_UYARI + ARIZA_KAYDI).
+node --no-warnings tests/sira_worker/bakim.mjs
+node --no-warnings tests/sira_worker/bakim_dokum.mjs

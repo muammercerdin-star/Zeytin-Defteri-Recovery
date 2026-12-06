@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-21";'), "sw önbellek sürümü bir arttı (zs-21, T15 tablet saha modu; T4a'da zs-20)");
+    check(sw.includes('const SURUM = "zs-22";'), "sw önbellek sürümü bir arttı (zs-22, T13 bakım; T15'te zs-21)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -1746,6 +1746,74 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const kdT15 = readFileSync(join(js, "kasaDefteri.js"), "utf8");
   check(/function teslimSonra\(siraId, metin\) \{[\s\S]*?if \(k\.t && k\.t\.siraId === siraId\)[\s\S]*?if \(k\.yardim\.yenile\)/.test(kjT15), "kasa.js teslimSonra: k.t yalnız aynı siraId ise sıfırlanır ve k.yardim.yenile çağrılır");
   check(/const bekleyenOp = cevap\.govde\.op_id;[\s\S]*?if \(d\.masraf && d\.masraf\.op === bekleyenOp\)/.test(kdT15), "kasaDefteri.js masraf basari: d.masraf yalnız aynı op ise sıfırlanır");
+}
+
+// ---------------------------------------------------------------- T13: makine ve bakım takibi
+{
+  const BH = await import(join(js, "bakimHesap.js"));
+  const P = await import(join(js, "panel-menu.js"));
+  const Oz = await import(join(js, "ozet.js"));
+
+  // Çubuk renk ve eşik kuralları (80% sarı, 90% / kalan <= %10 kırmızı)
+  const normal = BH.makineDurumu({ periyot_saat: 500, guncel_saat: 300, son_bakim_saat: 0, kalan_saat: 200, doluluk_yuzde: 60, uyari: false, aktif: 1 });
+  const sari = BH.makineDurumu({ periyot_saat: 500, guncel_saat: 420, son_bakim_saat: 0, kalan_saat: 80, doluluk_yuzde: 84, uyari: false, aktif: 1 });
+  const kirmizi = BH.makineDurumu({ periyot_saat: 500, guncel_saat: 480, son_bakim_saat: 0, kalan_saat: 20, doluluk_yuzde: 96, uyari: true, aktif: 1 });
+  const asik = BH.makineDurumu({ periyot_saat: 500, guncel_saat: 515, son_bakim_saat: 0, kalan_saat: 0, doluluk_yuzde: 103, uyari: true, aktif: 1 });
+  esit([normal.renk, sari.renk, kirmizi.renk, asik.renk], ["yesil", "sari", "kirmizi", "kirmizi"], "doluluk renk eşikleri (80 sarı, 90+ kırmızı)");
+  esit(kirmizi.basamak, 95, "doluluk 96 → panel-g-95");
+  esit(asik.cubukYuzde, 100, "aşan saatte çubuk 100'de kalır");
+  check(kirmizi.durumMetni.includes("Bakıma 20 saat kaldı"), "kırmızı durum metni kalan saati yazar");
+  check(asik.durumMetni === "Bakım süresi doldu", "aşım metni");
+
+  // Özet hesaplama: aktif sezon duruş + masraf toplamı (iptal hariç, önceki sezon hariç)
+  const gunT = Date.parse("2026-12-05T10:00:00Z");
+  const eskiT = Date.parse("2026-08-15T10:00:00Z");
+  const oz = BH.bakimOzeti(
+    [{ id: 1, periyot_saat: 500, guncel_saat: 480, son_bakim_saat: 0, uyari: true, aktif: 1 }],
+    [
+      { zaman: gunT, durus_dk: 45, tutar_kurus: 150000, iptal: 0 },
+      { zaman: gunT, durus_dk: 90, tutar_kurus: 500000, iptal: 1 },
+      { zaman: eskiT, durus_dk: 60, tutar_kurus: 300000, iptal: 0 },
+      { zaman: gunT, durus_dk: 15, cozulemedi: true, iptal: 0 },
+    ],
+    245.44,
+    "2026-12-05"
+  );
+  esit([oz.yaklasanSayi, oz.sezonDurusDk, oz.sezonMasrafKurus, oz.cozulemeyen, oz.hatSaat], [1, 60, 150000, 1, 245.4], "bakimOzeti aktif sezon toplamları");
+  esit(BH.sureYazisi(135), "2 sa 15 dk", "duruş biçimi");
+
+  // Şifreli nesne + kasa + iptal yardımcıları
+  check(BH.bakimNesnesi({ yapilanIs: "" }).hata, "yapılan iş boşsa reddedilir");
+  const n1 = BH.bakimNesnesi({ yapilanIs: "Rulman yağlandı", degisenParca: "Keçe", ustaAdi: "Ali Usta", tutarKurus: 120000, not: "Sorunsuz" });
+  esit(n1.nesne, { yapilan_is: "Rulman yağlandı", degisen_parca: "Keçe", usta_adi: "Ali Usta", tutar_kurus: 120000, not: "Sorunsuz" }, "bakimNesnesi şifreli alanları kurar");
+  const ipt1 = BH.bakimIptalNesnesi({ ...n1.nesne, cozulemedi: false }, "Yanlış giriş");
+  esit([ipt1.nesne.iptal_sebep, "cozulemedi" in ipt1.nesne], ["Yanlış giriş", false], "bakimIptalNesnesi temiz nesne döner");
+  const kn = BH.bakimKasaNesnesi("Dekantör 1", "Rulman yağlandı", 120000, "nakit");
+  esit([kn.nesne.yon, kn.nesne.kategori, kn.nesne.tutar_kurus], ["C", "bakim", 120000], "bakimKasaNesnesi 'bakim' çıkışı kurar");
+
+  // panel-menu.js: bakim_acik yokken gizli + ozet'e düşer; açıkken görünür + rozet
+  esit(P.sayfaCoz("#bakim", { bakim_acik: false }), { sayfa: "ozet", eylem: null }, "bakim_acik=false iken #bakim ozet'e düşer");
+  esit(P.sayfaCoz("#bakim", { bakim_acik: true }), { sayfa: "bakim", eylem: null }, "bakim_acik=true iken #bakim açılır");
+  check(!P.gorunurOgeler(P.MENU, { bakim_acik: false }).some((o) => o.id === "bakim"), "bakim_acik=false iken menüde yok");
+  check(P.gorunurOgeler(P.MENU, { bakim_acik: true }).some((o) => o.id === "bakim"), "bakim_acik=true iken İşletme menüsünde görünür");
+  const rozet = P.rozetSayilari({ ozet: { bekleyen: 1 }, sira: [], ayar: { bakim_acik: true, bakim_uyari: [{ id: 1 }] } });
+  esit(rozet.bakim, 1, "rozetSayilari bakim uyarısını sayar");
+
+  // ozet.js: Dikkat kartında bakım uyarısı
+  const uKapali = Oz.dikkatUyarilari({ ayar: { bakim_acik: false, bakim_uyari: [{ ad: "Dekantör", kalan_saat: 10 }] } }, "tamam", Date.now());
+  check(!uKapali.some((x) => x.tur === "bakim"), "bakim_acik=false iken Dikkat kartında bakım uyarısı yok");
+  const uAcik = Oz.dikkatUyarilari({ ayar: { bakim_acik: true, bakim_uyari: [{ ad: "Dekantör", kalan_saat: 20 }] } }, "tamam", Date.now());
+  const ub = uAcik.find((x) => x.tur === "bakim");
+  check(ub && ub.baslik.includes("Dekantör") && ub.metin.includes("20") && ub.baglanti.href === "#bakim", "bakim_acik=true iken Dikkat kartı bakım uyarısı verir");
+
+  // CSP, depolama, kuyruk, sw.js kontrolleri
+  const bhKaynak = readFileSync(join(js, "bakimHesap.js"), "utf8");
+  const bkKaynak = readFileSync(join(js, "bakim.js"), "utf8");
+  const swBakim = readFileSync(join(web, "yaghane/sw.js"), "utf8");
+  check(!/document|window|localStorage|fetch\(/.test(bhKaynak), "bakimHesap.js saf");
+  check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|localStorage|sessionStorage/.test(bkKaynak), "bakim.js CSP güvenli (inline stil/HTML/depolama yok)");
+  check(!/(ekle|yaz)\(/.test(bkKaynak) && !/bekleyen|Kuyruk/.test(bkKaynak), "bakim.js çevrimdışı kuyruk yazmaz");
+  check(swBakim.includes('"/yaghane/js/bakimHesap.js"') && swBakim.includes('"/yaghane/js/bakim.js"'), "sw.js bakim dosyalarını önbelleğe alır");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

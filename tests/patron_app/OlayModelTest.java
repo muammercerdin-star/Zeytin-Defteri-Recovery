@@ -148,6 +148,17 @@ public final class OlayModelTest {
         esit("Tartım değiştirildi", OlayModel.etiket("TARTIM_DEGISTI"), "etiket TARTIM_DEGISTI");
         // Bildirim aynı metni kullanır (PatronBildirim.goster → OlayModel.metin); kilit ekranı yine içeriksiz.
         esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı T3b'de de içeriksiz");
+
+        // ------------------------------------------------------------ T13: bakım ve arıza olayları
+        String bakimJson = "{\"olaylar\":["
+                + "{\"id\":50,\"zaman\":" + t1610 + ",\"kod\":\"BAKIM_UYARI\",\"eski\":20,\"yeni\":500,\"makine_ad\":\"Dekantör 1\"},"
+                + "{\"id\":51,\"zaman\":" + t1705 + ",\"kod\":\"ARIZA_KAYDI\",\"kullanici_adi\":\"ofis1\",\"makine_ad\":\"Kırıcı\"}"
+                + "],\"okunmamis\":2}";
+        OlayModel bm = OlayModel.oku(bakimJson).adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd);
+        esit("Dekantör 1 bakımına 20 saat kaldı · 16:10", OlayModel.metin(bm.olaylar.get(0)), "BAKIM_UYARI makine adlı");
+        esit("Kırıcı arıza kaydı girildi · ofis1 · 17:05", OlayModel.metin(bm.olaylar.get(1)), "ARIZA_KAYDI makine adlı");
+        esit("Bakım zamanı yaklaşıyor", OlayModel.etiket("BAKIM_UYARI"), "etiket BAKIM_UYARI");
+        esit("Arıza kaydı", OlayModel.etiket("ARIZA_KAYDI"), "etiket ARIZA_KAYDI");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {

@@ -108,7 +108,7 @@ db.exec("DROP TABLE olay_yeni");
 
 // ---------------------------------------------------------------- schema.sql ile göç aynı listeyi taşır
 esit(kodlar(GOC_KOD), [...ESKI_KODLAR, ...YENI_KODLAR], "göç dosyasındaki kod listesi");
-esit(kodlar(SEMA), [...ESKI_KODLAR, ...YENI_KODLAR], "schema.sql aynı listeye güncellendi");
+esit(kodlar(SEMA), [...ESKI_KODLAR, ...YENI_KODLAR, "BAKIM_UYARI", "ARIZA_KAYDI"], "schema.sql T13 kodlarıyla güncel");
 check(/^-- UYARI:/.test(GOC_KOD), "göç dosyasının başında uyarı yorumu var (IF NOT EXISTS ile korunmaz)");
 const temiz = new D1();
 temiz.exec(SEMA);
