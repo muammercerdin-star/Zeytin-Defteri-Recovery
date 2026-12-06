@@ -4,6 +4,7 @@
 import { apiIstegi, json } from "./src/api.mjs";
 import { temizle } from "./src/temizlik.mjs";
 import { hatDenetle } from "./src/patron_bildirim.mjs";
+import { smsZamanli } from "./src/sms.mjs";
 
 // Zamanlanmış tetikleyiciler (wrangler.toml [triggers] crons ile aynı yazılır).
 export const CRON_TEMIZLIK = "17 * * * *";
@@ -50,6 +51,7 @@ export function zamanli(event, env, ctx, simdi) {
   const cron = event && event.cron;
   if (cron === CRON_HAT) {
     ctx.waitUntil(hatDenetle(env, simdi));
+    ctx.waitUntil(smsZamanli(env, simdi));
     return "hat";
   }
   ctx.waitUntil(temizle(env.DB, simdi));

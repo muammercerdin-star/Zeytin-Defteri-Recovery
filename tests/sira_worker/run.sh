@@ -21,3 +21,6 @@ node --no-warnings tests/sira_worker/kasa_dokum.mjs
 node --no-warnings tests/sira_worker/kantar.mjs
 # T8 kabul kanıtı: gerçek plaka şifrelemeyle yazılan kayıtlardan sonra D1 dökümünde plaka ve telefon düz geçmez.
 node --no-warnings tests/sira_worker/kantar_dokum.mjs
+# T11: goc-sms.sql (yaghane SMS ayarları, sms_kuyruk, olay SMS_DURDU) ve otomatik SMS sunucu testleri.
+node --no-warnings tests/sira_worker/goc_sms.mjs
+node --no-warnings tests/sira_worker/sms.mjs

@@ -642,3 +642,21 @@ html.yeni-panel .panel-kantar-parca summary { cursor: pointer; font-size: 14px; 
 html.yeni-panel .panel-kantar-yeni { grid-column: 1 / -1; padding: 14px; border: 1px solid var(--p-cizgi); border-radius: 12px; background: #F7F9F6; }
 html.yeni-panel .panel-kantar-canli { grid-column: 1 / -1; margin: 4px 0 0; }
 html.yeni-panel .panel-kantar-alt { margin-top: 2px; font-size: 13px; }
+/* ---------------------------------------------------------------- T11: otomatik SMS */
+html.yeni-panel .panel-sms-ayar { max-width: 720px; }
+html.yeni-panel .panel-sms-izin { margin-top: 8px; }
+html.yeni-panel .panel-sms-izin-etiket { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; cursor: pointer; }
+html.yeni-panel .panel-sms-durdu { margin: 12px 0; padding: 14px 16px; border-radius: 12px; background: #FFF4DC; border: 1px solid #D9A33A; color: #6E4700; }
+html.yeni-panel .panel-sms-durdu strong { display: block; margin-bottom: 4px; }
+html.yeni-panel .panel-sms-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+html.yeni-panel .panel-sms-form .dugmeler { grid-column: 1 / -1; }
+html.yeni-panel .panel-sms-bolum { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--p-cizgi); }
+html.yeni-panel .panel-sms-alt-baslik { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+html.yeni-panel .panel-sms-sablonlar,
+html.yeni-panel .panel-sms-son20 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+html.yeni-panel .panel-sms-sablon { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: #F5F7F4; font-size: 14px; }
+html.yeni-panel .panel-sms-son-satir { padding: 6px 0; border-top: 1px solid var(--p-cizgi); font-size: 14px; }
+html.yeni-panel .panel-sms-son-satir:first-child { border-top: 0; }
+@media (max-width: 700px) {
+  html.yeni-panel .panel-sms-form { grid-template-columns: minmax(0, 1fr); }
+}

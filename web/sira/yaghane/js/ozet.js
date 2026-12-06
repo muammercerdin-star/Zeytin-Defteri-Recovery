@@ -5,6 +5,7 @@
 import { teslimBekliyor } from "./panel-menu.js";
 import { aralikHesapla } from "./rapor.js";
 import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randiman, saat, takiliDakika, tlYazi, yagMiktar } from "./ortak.js";
+import { smsDikkatUyarilari } from "./smsHesap.js";
 
 /** Dikkat kartı: tahmin isabeti en az bu kadar işlemde ölçülmüş olmalı (azında ortalama gürültüdür). */
 export const ISABET_EN_AZ_N = 10;
@@ -425,6 +426,7 @@ export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
     }
     uyarilar.push(uyari);
   }
+  uyarilar.push(...smsDikkatUyarilari(veri));
   return uyarilar;
 }
 

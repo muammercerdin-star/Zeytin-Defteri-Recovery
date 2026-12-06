@@ -146,6 +146,8 @@ public final class OlayModelTest {
         esit("Gün sonu kapanışı değiştirildi", OlayModel.etiket("KAPANIS_DEGISTI"), "etiket KAPANIS_DEGISTI");
         esit("Stok uyarısı", OlayModel.etiket("STOK_UYARI"), "etiket STOK_UYARI");
         esit("Tartım değiştirildi", OlayModel.etiket("TARTIM_DEGISTI"), "etiket TARTIM_DEGISTI");
+        esit("Otomatik SMS gönderimi durdu — bakiye veya limit kontrol edin · 17:05", metin(41, t1705, "SMS_DURDU", null, null, null, null), "SMS_DURDU");
+        esit("Otomatik SMS gönderimi durdu — bakiye veya limit kontrol edin", OlayModel.etiket("SMS_DURDU"), "etiket SMS_DURDU");
         // Bildirim aynı metni kullanır (PatronBildirim.goster → OlayModel.metin); kilit ekranı yine içeriksiz.
         esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı T3b'de de içeriksiz");
 

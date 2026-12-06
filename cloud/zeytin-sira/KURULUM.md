@@ -104,6 +104,21 @@ Yeni müşteri formundaki **Nasıl geldi? Kasa · Çuval · Dökme** seçiminin 
 eklenir. `cloud/zeytin-sira/goc-kap.sql` içeriğini **D1 → zeytin-sira → Console**'a yapıştır, **Execute**. Kişisel
 veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bilgisi saklanmaz (kasa sayılır).
 
+## 4e. Otomatik SMS (isteğe bağlı, T11)
+
+Üreticinin sırası yaklaşınca ve sıkımı bitince otomatik SMS göndermek istersen:
+
+1. **Göç:** Önce `goc-olay.sql` ve `goc-olay-kod.sql` uygulanmış olmalı; ardından GitHub → Actions → **sira-goc** ile
+   `goc-sms.sql` dosyasını uygula (varsayılan kapalıdır).
+2. **Sağlayıcı sırları** (**Workers → zeytin-sira → Settings → Variables and Secrets**):
+   - Netgsm: `NETGSM_USER`, `NETGSM_PASSWORD`, `NETGSM_HEADER`
+   - Mutlucell: `MUTLUCELL_USER`, `MUTLUCELL_PASSWORD`, `MUTLUCELL_ORG`
+   - Genel webhook: `SMS_WEBHOOK_URL` (`https://...`), isteğe bağlı `SMS_WEBHOOK_ANAHTAR`
+   - İsteğe bağlı harici köprü: `SMS_KOPRU_URL` (`https://...`), `SMS_KOPRU_ANAHTAR` (tanımlıysa Worker düz numara görmez)
+3. Ofis yeni panelinde **Ayarlar → Otomatik SMS bildirimleri (deneme)** içinden açılır. Telefon numaraları yalnızca
+   üretici onay verirse ve özellik açıkken fabrika anahtarıyla şifreli geçer; SMS gidince, sıra iptal/teslim edilince ya da
+   24 saatte otomatik silinir.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

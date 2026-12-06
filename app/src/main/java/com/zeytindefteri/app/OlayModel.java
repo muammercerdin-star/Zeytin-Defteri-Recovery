@@ -26,6 +26,8 @@ final class OlayModel {
     static final String KAPANIS_DEGISTI = "KAPANIS_DEGISTI";
     static final String STOK_UYARI = "STOK_UYARI";
     static final String TARTIM_DEGISTI = "TARTIM_DEGISTI";
+    /** T11: otomatik SMS gönderimi sağlayıcı hatası / bakiye / limit nedeniyle durdu. */
+    static final String SMS_DURDU = "SMS_DURDU";
 
     /** Patron bildiriminin kilit ekranı (herkese açık) sürümü: içerik yok (Faz 3). */
     static final String KILIT_METNI = "Yağhane: yeni uyarı";
@@ -147,6 +149,7 @@ final class OlayModel {
      * CARI_DUZELTME → "Cari kaydı düzeltildi (ters kayıt) · ofis1 · 17:05" (olayda tutar ve isim yok; uydurulmaz)
      * diğerleri → "Sıra 4 · Kasa kaydı silindi · ofis1 · 14:20" (olmayan parçalar atlanır; KASA_EZILDI, KAPANIS_DEGISTI,
      *   STOK_UYARI, TARTIM_DEGISTI de bu genel biçimde, kullanıcı ve saatle).
+     * SMS_DURDU → "Otomatik SMS gönderimi durdu — bakiye veya limit kontrol edin · 14:20"
      */
     static String metin(Olay o) {
         StringBuilder b = new StringBuilder();
@@ -224,6 +227,9 @@ final class OlayModel {
         }
         if (TARTIM_DEGISTI.equals(kod)) {
             return "Tartım değiştirildi";
+        }
+        if (SMS_DURDU.equals(kod)) {
+            return "Otomatik SMS gönderimi durdu — bakiye veya limit kontrol edin";
         }
         return kod == null || kod.isEmpty() ? "Olay" : "Olay: " + kod;
     }

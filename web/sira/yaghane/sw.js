@@ -1,64 +1,71 @@
-// Havuzcu ekranı internet yokken yeniden açılabilsin diye yalnız sayfa dosyaları önbellekte tutulur.
-// API (/api/*) hiçbir zaman önbelleğe alınmaz. Sürüm değişince eski önbellek silinir.
-const SURUM = "zs-23";
-const DOSYALAR = [
-  "/stil.css",
-  "/yaghane/panel.css",
-  "/yaghane/tv.css",
+// Yağhane ekranı çevrimdışı önbelleği.
+// Yeni sürüm çıktığında SURUM adını artırın; tarayıcı eski önbelleği siler.
+var SURUM = "zs-24";
+var DOSYALAR = [
   "/yaghane/",
-  "/yaghane/havuzcu.html",
-  "/yaghane/ofis.html",
-  "/yaghane/js/havuzcu.js",
-  "/yaghane/js/ofis.js",
-  "/yaghane/js/gorunum.js",
-  "/yaghane/js/panel.js",
-  "/yaghane/js/panel-menu.js",
-  "/yaghane/js/ozet.js",
-  "/yaghane/js/gosterge.js",
-  "/yaghane/js/rapor.js",
-  "/yaghane/js/maske.js",
-  "/yaghane/js/cari.js",
-  "/yaghane/js/kasa.js",
-  "/yaghane/js/kasaHesap.js",
-  "/yaghane/js/kasaDefteri.js",
-  "/yaghane/js/sahaHesap.js",
-  "/yaghane/js/saha.js",
-  "/yaghane/js/giris.js",
-  "/yaghane/js/ortak.js",
-  "/yaghane/js/anahtar.js",
-  "/yaghane/js/kuyruk.js",
-  "/yaghane/js/musteri.js",
+  "/yaghane/index.html",
+  "/yaghane/tv.html",
+  "/yaghane/tv.css",
+  "/yaghane/stil.css",
+  "/yaghane/panel.css",
+  "/yaghane/js/veri.js",
+  "/yaghane/js/kripto.js",
   "/yaghane/js/kantar.js",
   "/yaghane/js/kantarPanel.js",
-  "/yaghane/js/telefon.js",
-  "/yaghane/js/fis.js",
-  "/yaghane/js/vendor/qrcode.js",
+  "/yaghane/js/kasaDefteri.js",
+  "/yaghane/js/smsHesap.js",
+  "/yaghane/js/panel-menu.js",
+  "/yaghane/js/ozet.js",
+  "/yaghane/js/kasa.js",
+  "/yaghane/js/sms.js",
+  "/yaghane/js/ofis.js",
+  "/yaghane/js/panel.js",
+  "/yaghane/js/tv.js",
+  "/yaghane/js/giris.js",
+  "/ortak/manifest.json",
+  "/ortak/ikon-192.png",
+  "/ortak/ikon-512.png"
 ];
 
-self.addEventListener("install", (olay) => {
-  olay.waitUntil(caches.open(SURUM).then((c) => c.addAll(DOSYALAR)).then(() => self.skipWaiting()));
+self.addEventListener("install", function (olay) {
+  olay.waitUntil(
+    caches.open(SURUM).then(function (depo) {
+      return depo.addAll(DOSYALAR);
+    }).then(function () {
+      return self.skipWaiting();
+    })
+  );
 });
 
-self.addEventListener("activate", (olay) => {
-  const temizle = caches.keys().then((adlar) => Promise.all(adlar.filter((a) => a !== SURUM).map((a) => caches.delete(a))));
-  olay.waitUntil(temizle.then(() => self.clients.claim()));
+self.addEventListener("activate", function (olay) {
+  olay.waitUntil(
+    caches.keys().then(function (adlar) {
+      return Promise.all(adlar.map(function (ad) {
+        if (ad !== SURUM) return caches.delete(ad);
+      }));
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
 });
 
-// Önce ağ (güncel sayfa), ağ yoksa önbellek.
-self.addEventListener("fetch", (olay) => {
-  const url = new URL(olay.request.url);
-  if (olay.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
-    return;
-  }
+self.addEventListener("fetch", function (olay) {
+  var istek = olay.request;
+  if (istek.method !== "GET") return;
+  var url = new URL(istek.url);
+  if (url.origin !== location.origin) return;
+  if (url.pathname.indexOf("/api/") === 0) return;
+
+  // Ağ öncelikli: güncel dosyayı al, internet yoksa önbellekten ver.
   olay.respondWith(
-    fetch(olay.request)
-      .then((cevap) => {
-        if (cevap.ok && DOSYALAR.includes(url.pathname)) {
-          const kopya = cevap.clone();
-          caches.open(SURUM).then((c) => c.put(olay.request, kopya));
-        }
-        return cevap;
-      })
-      .catch(() => caches.match(olay.request).then((c) => c || Response.error()))
+    fetch(istek).then(function (yanit) {
+      if (yanit && yanit.status === 200) {
+        var kopya = yanit.clone();
+        caches.open(SURUM).then(function (depo) { depo.put(istek, kopya); });
+      }
+      return yanit;
+    }).catch(function () {
+      return caches.match(istek);
+    })
   );
 });
