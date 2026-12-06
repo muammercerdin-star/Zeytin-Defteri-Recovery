@@ -9,6 +9,7 @@ import { sahaAgHatasi, sahaBaslat } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { kantarBagla, kantarFisEkBilgi, kantarFormOku, kantarFormSifirla, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarVerisi } from "./kantarPanel.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -50,6 +51,7 @@ async function yukle() {
     durum.listeHam = a.liste || null;
     // Kasa / cari kayıtlarının anahtarı (T3a; yalnız yeni görünümde kasa açıkken kullanılır).
     durum.veriAnahtar = a.veri || null;
+    durum.plakaAnahtar = a.plaka || null;
     durum.anahtarDurumu = a.durum;
     durum.parola = a.parola || null;
     durum.adlar.clear();
@@ -57,6 +59,7 @@ async function yukle() {
   }
   await ciz();
   panelVerisi(r.body, durum.anahtarDurumu);
+  await kantarVerisi(r.body, durum.anahtarDurumu);
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
   maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
@@ -152,6 +155,7 @@ function fisBas(bilgi) {
     ad: bilgi.ad,
     link: listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam),
     site: window.location.host,
+    ...kantarFisEkBilgi(bilgi),
   });
 }
 
@@ -174,6 +178,7 @@ function sonucFisBas(s, ad) {
     ucretKg: s.ucret_kg,
     teslim: s.teslim,
     zaman: s.bitis || v.simdi,
+    ...kantarFisEkBilgi(s),
   });
 }
 
@@ -360,6 +365,10 @@ function islemHucresi(s, ilk, son, ad) {
     kutu.append(duzenleFormu(s, ad, yol));
     return td;
   }
+  if (kantarSatirFormuAcikMi(s.id)) {
+    kutu.append(kantarSatirFormuGetir(s, ad));
+    return td;
+  }
   const menu = el("div", "menu");
   if (s.durum === "sirada") {
     const yukari = dugme("↑", "kucuk", () => islem(yol + "tasi", { yon: "yukari" }, "↑ kod " + s.kod));
@@ -432,6 +441,10 @@ function islemHucresi(s, ilk, son, ad) {
     if (geri) {
       kutu.append(geri);
     }
+  }
+  const kantarDugme = kantarSatirDugmesi(s, ad);
+  if (kantarDugme) {
+    kutu.append(kantarDugme);
   }
   if (durum.menu === s.id && menu.childNodes.length) {
     kutu.append(menu);
@@ -596,6 +609,7 @@ function aktifTablo(aktifler, adMap, v) {
       durumHucresi(s),
       islemHucresi(s, at === 0, at === sirada.length - 1, ad)
     );
+    kantarSatirBilgisi(s, tr.querySelector("td.tartim-h"));
     tablo.append(tr);
   }
   const takiliKutu = $("takili-uyari");
@@ -643,6 +657,7 @@ function bitenTablo(bitenler, adMap) {
       durumHucresi(s),
       islemHucresi(s, false, false, ad)
     );
+    kantarSatirBilgisi(s, tr.querySelector("td.tartim-h"));
     tablo.append(tr);
   }
   let ozet = bitenler.length ? bitenler.length + " müşteri" : "bugün biten yok";
@@ -919,6 +934,7 @@ async function yeniEkle(olay) {
   olay.preventDefault();
   const v = durum.veri;
   const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kap: durum.kapSecim.kap(), kasa: $("y-kasa").value, kg: $("y-kg").value };
+  Object.assign(form, kantarFormOku());
   const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, islemKimligi(), null, durum.listeHam);
   $("y-hata").classList.add("gizli");
   $("y-sonuc").classList.add("gizli");
@@ -945,6 +961,7 @@ async function yeniEkle(olay) {
   const ad = String(form.ad || "").trim();
   $("y-sonuc").textContent = "✓ " + r.body.sira_no + ". sıra" + (ad ? " · " + kisalt(ad) : "") + " · kod " + r.body.kod + " ";
   const bilgi = { siraNo: r.body.sira_no, kod: r.body.kod, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg, zaman: Date.now(), ad, token: r.body.token };
+  Object.assign(bilgi, { brutKg: r.body.brut_kg ?? g.govde.brut_kg ?? null, araKg: r.body.ara_kg ?? g.govde.ara_kg ?? null, daraKg: r.body.dara_kg ?? g.govde.dara_kg ?? null, plaka: form.plaka || "" });
   // Numara yalnız bu tarayıcıda: "Ara" düğmesi için koda bağlı deftere yazılır, sunucuya gitmez.
   if (g.tel) {
     defter().kaydet(r.body.kod, { tel: g.tel });
@@ -957,6 +974,7 @@ async function yeniEkle(olay) {
   durum.kapSecim.sifirla();
   $("y-kg").value = "";
   $("y-tel").value = "";
+  kantarFormSifirla();
   await yukle();
 }
 
@@ -1047,6 +1065,7 @@ function basla() {
   if (document.documentElement.classList.contains("saha-modu")) {
     sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
   }
+  kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz });
   yukle();
 }
 

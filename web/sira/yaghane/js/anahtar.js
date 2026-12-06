@@ -263,3 +263,56 @@ export function kisalt(ad) {
   const son = parca[parca.length - 1];
   return parca[0] + " " + son.charAt(0).toLocaleUpperCase("tr-TR") + ".";
 }
+
+// ---------------------------------------------------------------- kantar plakası (T8, şifreli)
+// Plaka araç/kişi tanımlayıcıdır: sunucu hiçbir zaman düz plaka görmez. Ad anahtarından ayrı HKDF info
+// ("zeytin-sira/plaka/...") ve ayrı AAD ("zeytin-sira-plaka|...") ile AES-GCM-256 şifrelenir.
+
+export const PLAKA_EN_COK_BAYT = 24;
+export const PLAKA_EK_VERI = "zeytin-sira-plaka";
+
+/** AES-GCM 256 plaka anahtarı (dışarı aktarılamaz). */
+export async function plakaAnahtari(sir, kisaAd) {
+  const ham = await hkdf(sir, "zeytin-sira/plaka/" + kisaAd, 256);
+  return crypto.subtle.importKey("raw", ham, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+/** Plakayı büyük harfe çevirip boşlukları temizler; en çok 24 bayta keser. */
+export function plakaTemizle(plaka) {
+  let temiz = String(plaka || "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
+  while (enc.encode(temiz).length > PLAKA_EN_COK_BAYT) {
+    temiz = temiz.slice(0, -1);
+  }
+  return temiz;
+}
+
+/** Plakayı şifreler: "1." + b64u(iv(12) + şifreli + etiket(16)). Boşsa null. */
+export async function plakaSifrele(anahtar, kisaAd, plaka) {
+  const temiz = plakaTemizle(plaka);
+  if (!temiz || !anahtar) {
+    return null;
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv, additionalData: enc.encode(PLAKA_EK_VERI + "|" + kisaAd) };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, enc.encode(temiz)));
+  const birlesik = new Uint8Array(iv.length + ct.length);
+  birlesik.set(iv, 0);
+  birlesik.set(ct, iv.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Çözülemezse (yanlış anahtar, başka fabrika, bozuk) null. */
+export async function plakaCoz(anahtar, kisaAd, metin) {
+  if (!anahtar || typeof metin !== "string" || !metin.startsWith(SURUM + ".")) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: enc.encode(PLAKA_EK_VERI + "|" + kisaAd) };
+    const acik = await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12));
+    return dec.decode(acik);
+  } catch {
+    return null;
+  }
+}

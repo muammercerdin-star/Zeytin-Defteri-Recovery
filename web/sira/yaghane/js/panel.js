@@ -8,6 +8,7 @@ import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYa
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
+import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi } from "./kantarPanel.js";
 
 const SAAT_MS = 15000;
 const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false };
@@ -228,7 +229,10 @@ function sayfalariKur(main, p) {
     sayfaKabi("kasa", kasaDefteriKabi("kasa")),
     sayfaKabi("masraflar", kasaDefteriKabi("masraflar")),
     sayfaKabi("gunsonu", kasaDefteriKabi("gunsonu")),
+    // T8: Kantar sayfası (yalnız kantar_acik=1 iken menüde).
+    sayfaKabi("kantar", kantarSayfaKabi()),
   ];
+  panel.kaplar.get("ayarlar").append(kantarAyarKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
   const sahaKap = sahaKabi();
@@ -394,6 +398,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   // T3a: kasa sayfaları kasa.js'te çizilir; öteki sayfalarda yalnız hangi sayfada olunduğu bildirilir.
   kasaSayfa(panel.sayfa, panel.kimlik);
   kasaDefteriSayfa(panel.sayfa);
+  kantarSayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
     $("panel-baslik").focus({ preventScroll: true });

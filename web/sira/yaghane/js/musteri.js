@@ -1,10 +1,12 @@
 // Yeni müşteri isteğinin gövdesi: sunucuya giden alanlar burada tek yerde kurulur.
 // Ad yalnız şifreli; telefonun yalnız son 2 hanesi (sunucu tuzlu özetini saklar); numaranın kendisi hiç gitmez.
-import { adSifrele, maskeSifrele } from "./anahtar.js";
+import { adSifrele, maskeSifrele, plakaSifrele } from "./anahtar.js";
+import { netKiloHesapla } from "./kantar.js";
 import { adMaskele } from "./maske.js";
 import { sonIki, telefonDuzelt } from "./telefon.js";
 
 export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kap", "kasa", "kg", "yedek"];
+IZINLI_ALANLAR.push("brut_kg", "ara_kg", "dara_kg", "tahmini_dara", "plaka_sifreli", "tartim_kaynak");
 export const KAPLAR = ["kasa", "cuval", "dokme"];
 
 /** Kap ve adet: dökmede adet 0 (sorulmaz); kasa/çuvalda 0-500 tam sayı. Dönen {kap, kasa} ya da {hata}. */
@@ -20,14 +22,20 @@ export function kapVeAdet(form) {
   return { kap, kasa };
 }
 
-/** form: {ad, telefon, kap, kasa, kg}. anahtar yoksa ad gönderilmez (hata döner). */
-export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, listeHam) {
+/** form: {ad, telefon, kap, kasa, kg, ...kantar}. anahtar yoksa ad/plaka gönderilmez (hata döner). */
+export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, listeHam, plakaAnahtari) {
   const ka = kapVeAdet(form);
   if (ka.hata) {
     return { hata: ka.hata };
   }
   const kasa = ka.kasa;
-  const kg = Number(String(form.kg || "").replace(",", ".").trim());
+  const plakaAnahtarEtkin = plakaAnahtari || form.plakaAnahtar || null;
+  const kantarEk = await kantarAlanlariHazirla(form, plakaAnahtarEtkin, kisaAd);
+  if (kantarEk.hata) {
+    return { hata: kantarEk.hata };
+  }
+  const kgHam = String(form.kg || "").replace(",", ".").trim();
+  const kg = kgHam ? Number(kgHam) : (kantarEk.net !== null ? kantarEk.net : NaN);
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
     return { hata: "Kantar kilosunu yaz." };
   }
@@ -38,7 +46,7 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
       return { hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
     }
   }
-  const govde = { op_id: opId, kap: ka.kap, kasa, kg };
+  const govde = { op_id: opId, kap: ka.kap, kasa, kg, ...kantarEk.alanlar };
   const ad = String(form.ad || "").trim();
   if (ad) {
     if (!adAnahtari) {
@@ -58,6 +66,45 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
     govde.yedek = { kod: yedek.kod, token: yedek.token };
   }
   return { govde, tel };
+}
+
+async function kantarAlanlariHazirla(form, plakaAnahtari, kisaAd) {
+  const alanlar = {};
+  let net = null;
+  const brutDolu = String(form.brutKg ?? "").trim() !== "";
+  if (brutDolu) {
+    const hesap = netKiloHesapla({
+      brut: form.brutKg,
+      dara: form.daraKg,
+      ara: form.araKg,
+      tahminiDara: form.tahminiDara,
+    });
+    if (hesap.hata) {
+      return { hata: hesap.hata };
+    }
+    alanlar.brut_kg = hesap.brut;
+    if (hesap.ara !== null) {
+      alanlar.ara_kg = hesap.ara;
+    }
+    if (hesap.dara !== null) {
+      alanlar.dara_kg = hesap.dara;
+    }
+    if (String(form.tahminiDara ?? "").trim() !== "") {
+      alanlar.tahmini_dara = Number(String(form.tahminiDara).replace(",", ".").trim());
+    }
+    net = hesap.kg;
+  }
+  const plaka = String(form.plaka || "").trim();
+  if (plaka) {
+    if (!plakaAnahtari) {
+      return { hata: "Bu cihazda fabrika anahtarı yok; plakayı boş bırak ya da anahtarı gir." };
+    }
+    alanlar.plaka_sifreli = await plakaSifrele(plakaAnahtari, kisaAd, plaka);
+  }
+  if (form.tartimKaynak === "ELLE" || form.tartimKaynak === "KANTAR") {
+    alanlar.tartim_kaynak = form.tartimKaynak;
+  }
+  return { alanlar, net };
 }
 
 /**

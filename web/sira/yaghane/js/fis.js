@@ -51,6 +51,25 @@ function kgMetni(kg) {
   return Number(kg || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg";
 }
 
+function kantarFisSatirlari(b) {
+  const out = [];
+  if (b.plaka) {
+    out.push({ tur: "satir", metin: "Plaka: " + b.plaka });
+  }
+  if (b.brutKg !== null && b.brutKg !== undefined) {
+    out.push({ tur: "satir", metin: "Brüt: " + kgMetni(b.brutKg) });
+    if (b.araKg !== null && b.araKg !== undefined) {
+      out.push({ tur: "satir", metin: "Ara tartım: " + kgMetni(b.araKg) });
+    }
+    if (b.daraKg !== null && b.daraKg !== undefined) {
+      out.push({ tur: "satir", metin: "Dara: " + kgMetni(b.daraKg) + " · Net: " + kgMetni(b.kg) });
+    } else {
+      out.push({ tur: "not", metin: "Dara tartımı bekleniyor (geçici " + kgMetni(b.kg) + ")" });
+    }
+  }
+  return out;
+}
+
 /** Fişteki tartım satırı: "80 kasa · 800 kg", "12 çuval · 600 kg", "dökme · 2.400 kg". */
 function tartimMetniFis(b) {
   if (b.kap === "dokme") {
@@ -79,6 +98,7 @@ export function fisSatirlari(b) {
     satirlar.push({ tur: "ad", metin: b.ad });
   }
   satirlar.push({ tur: "bilgi", metin: tartimMetniFis(b) });
+  satirlar.push(...kantarFisSatirlari(b));
   satirlar.push({ tur: "bilgi", metin: fisZamani(b.zaman) });
   // İlk kez fiş gören üretici için: QR'ı nasıl okutacağı ve uygulamanın ne işe yaradığı (tanıtım).
   if (b.link) {
@@ -132,6 +152,7 @@ export function sonucFisSatirlari(b) {
     kap = " (" + b.kasa + (b.kap === "cuval" ? " çuval)" : " kasa)");
   }
   satirlar.push({ tur: "satir", metin: "Zeytin: " + kgMetni(b.kg) + kap });
+  satirlar.push(...kantarFisSatirlari(b));
   satirlar.push({ tur: "satir", metin: "Çıkan yağ: " + miktarFis(b.yag, b.birim) });
   const oran = (Number(b.kg) / Number(b.yag)).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let randiman = "Randıman: " + oran;
