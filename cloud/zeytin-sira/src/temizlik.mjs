@@ -55,4 +55,10 @@ export async function temizle(db, simdi) {
     .bind(simdi - OLAY_OMRU_MS)
     .run()
     .catch(() => {});
+  // Şifreli plaka (goc-kantar.sql) şifreli adla aynı ömürde (24 saat) silinir; göç uygulanmadıysa sessizce geçer.
+  await db
+    .prepare("UPDATE sira SET plaka_sifreli = NULL WHERE gelis <= ? AND plaka_sifreli IS NOT NULL")
+    .bind(sinirAd)
+    .run()
+    .catch(() => {});
 }

@@ -105,6 +105,12 @@ CREATE TABLE IF NOT EXISTS sira (
   tahmin_baslama INTEGER,
   -- Teslimde seçilen üretici (goc-cari.sql): düz kimlik, isim değil. İsim uretici.veri_sifreli içinde şifreli.
   uretici_id INTEGER,
+  -- Kantar tartımı (goc-kantar.sql): brüt / ara / dara kg düz, plaka fabrika anahtarıyla şifreli (24 saatte silinir).
+  brut_kg REAL CHECK (brut_kg IS NULL OR (brut_kg > 0 AND brut_kg <= 200000)),
+  ara_kg REAL CHECK (ara_kg IS NULL OR (ara_kg >= 0 AND ara_kg <= 200000)),
+  dara_kg REAL CHECK (dara_kg IS NULL OR (dara_kg >= 0 AND dara_kg <= 200000)),
+  plaka_sifreli TEXT CHECK (plaka_sifreli IS NULL OR length(plaka_sifreli) <= 120),
+  tartim_kaynak TEXT CHECK (tartim_kaynak IS NULL OR tartim_kaynak IN ('ELLE', 'KANTAR')),
   UNIQUE (yaghane_id, gun, kod),
   UNIQUE (yaghane_id, gun, sira_no)
 );
