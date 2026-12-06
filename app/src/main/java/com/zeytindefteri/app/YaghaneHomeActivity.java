@@ -33,6 +33,7 @@ public final class YaghaneHomeActivity extends Activity {
     private boolean acik;
     private boolean yukleniyor;
     private boolean cariYukleniyor;
+    private boolean kasaYukleniyor;
     /** Çözülmüş cari yalnız bellekte; önbellek zamanı değişmedikçe yeniden çözülmez (30 sn'lik çizimde). */
     private CariModel cariModel;
     private long cariModelZaman = -1;
@@ -127,6 +128,7 @@ public final class YaghaneHomeActivity extends Activity {
             if (hata == null) {
                 kayitDenetle(json);
                 cariGerekirseYenile();
+                kasaGerekirseYenile();
             }
             ciz();
             if (acik) {
@@ -157,6 +159,38 @@ public final class YaghaneHomeActivity extends Activity {
         cariYukleniyor = true;
         SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, false), (donen, atilan) -> {
             cariYukleniyor = false;
+            if (isFinishing() || !acik) {
+                return;
+            }
+            if (atilan != null && atilan.tur == PatronYanit.Tur.OTURUM_YOK) {
+                PatronEkran.giriseDon(this);
+                return;
+            }
+            ciz();
+        });
+    }
+
+    /**
+     * T4b: kasa açık ve parola doğruysa, bugünkü kasa önbelleği 2 dakikadan eskiyse arka planda yenilenir.
+     * Kasa KAPALIYSA kasa uçlarına istek atılmaz ve önbellek silinir. Hata kokpiti bozmaz.
+     */
+    private void kasaGerekirseYenile() {
+        if (kasaYukleniyor) {
+            return;
+        }
+        KokpitModel k = PatronEkran.kayitliKokpit(depo);
+        if (k == null || !k.kasaAcik) {
+            depo.kasaOnbellekSil();
+            return;
+        }
+        String bugun = PatronKasaDestek.bugunKasaGunu(depo, k);
+        PatronDepo.KasaKayit ob = depo.kasaOnbellek(bugun);
+        if (ob != null && System.currentTimeMillis() - ob.zaman < CARI_YENILEME_MS) {
+            return;
+        }
+        kasaYukleniyor = true;
+        SiraPatronIstemci.calistir(() -> PatronKasaDestek.kasaArkaPlanda(depo, istemci, false, bugun), (donen, atilan) -> {
+            kasaYukleniyor = false;
             if (isFinishing() || !acik) {
                 return;
             }
@@ -225,6 +259,10 @@ public final class YaghaneHomeActivity extends Activity {
         body.addView(teslimKarti(k), YaghaneUi.margins(this, -1, -2, 12));
         if (PatronEkran.cariHali(depo, k) == PatronEkran.CariHal.HAZIR) {
             body.addView(veresiyeKarti(k), YaghaneUi.margins(this, -1, -2, 12));
+            LinearLayout kasaKart = PatronKasaDestek.kokpitKasaKarti(this, depo, k);
+            if (kasaKart != null) {
+                body.addView(kasaKart, YaghaneUi.margins(this, -1, -2, 12));
+            }
         }
         body.addView(uyariKarti(k), YaghaneUi.margins(this, -1, -2, 12));
     }
