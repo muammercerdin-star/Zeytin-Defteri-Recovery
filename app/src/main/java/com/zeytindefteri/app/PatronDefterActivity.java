@@ -109,6 +109,10 @@ public final class PatronDefterActivity extends Activity {
             alt.append(" · tahmini ").append(s.tahmini);
         }
         card.addView(YaghaneUi.text(this, alt.toString(), 14, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 4));
+        String kantarYazi = KantarModel.defterSatiri(s.kantar);
+        if (kantarYazi != null) {
+            card.addView(YaghaneUi.text(this, kantarYazi, 13, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 2));
+        }
         String odeme = "";
         if (cari != null && !KokpitModel.IPTAL.equals(s.durum)) {
             TextView rozet = odemeRozeti(cari, s);
