@@ -32,6 +32,7 @@ import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
 import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { smsGunAlani, smsIstegi, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
 const GOVDE_SINIRI = 4096;
@@ -329,6 +330,7 @@ async function gunListesi(request, env, simdi) {
     istek_bugun: Number(sayac?.n || 0),
     isabet,
     sira: h.sira,
+    ...(await smsGunAlani(env, o, satirlar, simdi)),
   });
 }
 
@@ -2275,6 +2277,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       ctx.waitUntil(is);
     }
   }
+  await smsSiraDegistiGuvenli(env, ctx, o.yaghane_id, id, islem, simdi, cevap.status);
   return cevap;
 }
 
@@ -3451,6 +3454,9 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/durakla" && yontem === "POST") {
       return await duraklat(request, env, simdi, ctx);
+    }
+    if (yol.startsWith("/api/yaghane/sms")) {
+      return await smsIstegi(request, env, simdi, ctx, yol, yontem, { Hata, govdeOku, json, ofisGerekli, oturumGerekli });
     }
     if (yol === "/api/yaghane/anahtar" && yontem === "PUT") {
       return await anahtarIzi(request, env, simdi);

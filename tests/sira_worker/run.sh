@@ -17,3 +17,6 @@ node --no-warnings tests/sira_worker/cari_dokum.mjs
 node --no-warnings tests/sira_worker/kasa.mjs
 # T4a kabul kanıtı: gerçek şifrelemeyle yazılan kasa ve kapanıştan sonra D1 dökümünde tutar, kategori ya da not düz geçmez.
 node --no-warnings tests/sira_worker/kasa_dokum.mjs
+# T11: goc-sms.sql (yaghane SMS ayarları, sms_kuyruk, olay SMS_DURDU) ve otomatik SMS sunucu testleri.
+node --no-warnings tests/sira_worker/goc_sms.mjs
+node --no-warnings tests/sira_worker/sms.mjs

@@ -31,3 +31,10 @@ SITE_ORIGIN = "https://sira.zeytindefteri.tr"
 # Kişisel veri loglanmaz: gözlem kayıtları kapalı.
 [observability]
 enabled = false
+
+# T11 Otomatik SMS (isteğe bağlı, varsayılan kapalı): şifre ve API anahtarları buraya YAZILMAZ,
+# `wrangler secret put` ile girilir:
+#   Netgsm:    NETGSM_USER, NETGSM_PASSWORD, NETGSM_HEADER
+#   Mutlucell: MUTLUCELL_USER, MUTLUCELL_PASSWORD, MUTLUCELL_ORG
+#   Webhook:   SMS_WEBHOOK_URL, SMS_WEBHOOK_ANAHTAR
+#   Köprü:     SMS_KOPRU_URL, SMS_KOPRU_ANAHTAR (tanımlıysa şifreli paketi doğrudan köprüye iletir)
