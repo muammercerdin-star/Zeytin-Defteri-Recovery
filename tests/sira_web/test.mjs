@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-20";'), "sw önbellek sürümü bir arttı (zs-20, T4a kasa defteri; T3a'da zs-19)");
+    check(sw.includes('const SURUM = "zs-21";'), "sw önbellek sürümü bir arttı (zs-21, T15 tablet saha modu; T4a'da zs-20)");
   }
 
   // Kap: kasa / çuval / dökme

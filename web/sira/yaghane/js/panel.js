@@ -7,6 +7,7 @@ import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "
 import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
+import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 
 const SAAT_MS = 15000;
 const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false };
@@ -121,6 +122,11 @@ function ustKur(p) {
   const araclar = yeni("div", "panel-araclar");
   // Arama, Duraklat ve + Yeni müşteri: mevcut öğeler (aynı id'ler) üst şeride taşınır. T4a: kasa açıkken
   // "− Masraf gir" ve "₺ Tahsilat al" kısayolları (kapalıyken gizli; kasaDefteri.js).
+  const sahaRozet = sahaRozetKabi();
+  if (sahaRozet) {
+    araclar.append(sahaRozet);
+  }
+  araclar.append(sahaAnahtariDugmesi("saha-ust-dugme"));
   araclar.append(p.araKutu, p.duraklaYer, kasaUstDugmeleri(), p.yeniAc);
   ust.append(sol, araclar);
   return ust;
@@ -192,6 +198,14 @@ function sayfalariKur(main, p) {
   const teslimBos = yeni("p", "panel-bos gizli", "Teslim bekleyen müşteri yok.");
   teslimBos.id = "panel-teslim-bos";
   const uyarilar = yeni("div", "panel-uyarilar");
+  const sahaOneri = sahaOneriSeridi();
+  if (sahaOneri) {
+    uyarilar.append(sahaOneri);
+  }
+  const sahaPara = sahaParaKabi();
+  if (sahaPara) {
+    uyarilar.append(sahaPara);
+  }
   uyarilar.append(...p.uyarilar);
   // Yeni müşteri formu ve QR paneli her sayfanın üstünde açılabilir (üst bölüm).
   const ortak = yeni("div", "panel-ortak");
@@ -217,6 +231,11 @@ function sayfalariKur(main, p) {
   ];
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
+  const sahaKap = sahaKabi();
+  if (sahaKap) {
+    panel.kaplar.get("ozet").prepend(sahaKap);
+  }
+  sahaKullanimKartiBagla(p.kullanim);
   const ust = ustKur(p);
   const artik = artikKabi(p.eski);
   main.prepend(ust, uyarilar, ortak);
@@ -366,6 +385,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
     $("bitenler").open = true;
   }
   gostergeGorunur(panel.sayfa === "ozet");
+  sahaGorunur(panel.sayfa === "ozet");
   panel.ozelUst = false;
   saatCiz();
   ustBaslik(sayfaBasligi(panel.sayfa, panel.veri ? panel.veri.ayar : null), null);
@@ -508,6 +528,7 @@ export function panelVerisi(veri, anahtarDurumu) {
     kullaniciYaz(veri.ben);
   }
   gostergeVerisi(veri, anahtarDurumu);
+  sahaVerisi(veri, anahtarDurumu);
   kasaVerisi(veri, anahtarDurumu);
   kasaDefteriVerisi(veri, anahtarDurumu);
   if (veri) {
@@ -530,9 +551,10 @@ export function panelBagla(yardim) {
   if (!panel.kuruldu) {
     return;
   }
+  const paraBeklet = sahaModuAcikMi() ? sahaParaBeklet : null;
   gostergeYardimi(yardim);
-  kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
-  kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
+  kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
+  kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
 }
 
 if (typeof document !== "undefined") {
