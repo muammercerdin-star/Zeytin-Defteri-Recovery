@@ -86,3 +86,22 @@ export async function gocKasaVar(db) {
   }
   return true;
 }
+
+/** goc-kantar.sql'in eklediği sira sütunları (T8: brüt / ara / dara tartım, şifreli plaka, kaynak). */
+export const GOC_KANTAR_SUTUNLARI = [
+  ["sira", "brut_kg"],
+  ["sira", "ara_kg"],
+  ["sira", "dara_kg"],
+  ["sira", "plaka_sifreli"],
+  ["sira", "tartim_kaynak"],
+];
+
+/** goc-kantar.sql tamamen uygulanmış mı. */
+export async function gocKantarVar(db) {
+  for (const [tablo, sutun] of GOC_KANTAR_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

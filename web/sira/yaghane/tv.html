@@ -6,40 +6,68 @@
 <meta name="robots" content="noindex">
 <title>Yağhane sırası · ekran</title>
 <link rel="stylesheet" href="/stil.css">
+<link rel="stylesheet" href="/yaghane/tv.css">
 <script type="module" src="/yaghane/js/tv.js"></script>
 </head>
 <body class="tv">
-<main class="tvp">
-  <header class="tvp-ust">
-    <div class="tvp-marka"><span class="isaret" aria-hidden="true">Z</span><h1 id="baslik">Yağhane sırası</h1></div>
-    <div class="tvp-saat"><strong id="saat">--:--</strong><span id="tarih"></span></div>
-    <div class="tvp-dugmeler">
-      <span class="tvp-uyari gizli" id="baglanti">Bağlantı yok · son liste</span>
+<main class="tv2">
+  <header class="tv2-ust">
+    <h1 class="tv2-fabrika" id="baslik">Yağhane sırası</h1>
+    <p class="tv2-dilek" id="dilek">Mahsulünüz Bereketli Olsun</p>
+    <span class="tv2-saat" id="saat">--:--</span>
+  </header>
+  <div class="tv2-alt-ust">
+    <span class="tv2-urun">Zeytin Defteri</span>
+    <div class="tv2-dugmeler" id="dugmeler">
+      <span class="tv2-uyari gizli" id="baglanti">Bağlantı yok · son liste</span>
       <button type="button" class="ana" id="ses">Sesi aç · Test et</button>
       <button type="button" id="tam-ekran">Tam ekran</button>
+      <button type="button" id="ayar">Ayarlar</button>
     </div>
-  </header>
-  <section class="tvp-kahraman" aria-live="polite">
-    <p class="tvp-etiket">ŞİMDİ İŞLENİYOR</p>
-    <div class="tvp-isim" id="isleniyor">–</div>
-    <div class="tvp-alt" id="isleniyor-alt"></div>
+  </div>
+  <section class="tv2-kahraman" id="kahraman" aria-live="polite">
+    <p class="tv2-kahraman-etiket" id="kahraman-etiket">ÜRETİME SON GİREN (ŞU AN İŞLENEN)</p>
+    <div class="tv2-kahraman-satir">
+      <div class="tv2-kahraman-ad" id="isleniyor">–</div>
+      <div class="tv2-net" id="isleniyor-net"></div>
+    </div>
+    <div class="tv2-kahraman-alt" id="isleniyor-alt"></div>
   </section>
-  <section class="tvp-hazir">
-    <p class="tvp-etiket">YAĞI HAZIR OLANLAR</p>
-    <div class="tvp-hazir-liste" id="hazir"></div>
+  <section class="tv2-hazir gizli" id="hazir-kutu">
+    <p class="tv2-hazir-etiket">YAĞI HAZIR OLANLAR</p>
+    <div class="tv2-hazir-liste" id="hazir"></div>
   </section>
-  <section class="tvp-sira">
-    <p class="tvp-etiket">ÜRETİM SIRASI</p>
-    <table>
-      <thead><tr><th>Sıra No</th><th>Ad</th><th>Tahmini</th></tr></thead>
-      <tbody id="liste"></tbody>
-    </table>
+  <section class="tv2-sira">
+    <div class="tv2-sira-ust">
+      <p class="tv2-etiket">BEKLEYEN ÜRETİM SIRASI</p>
+      <span class="tv2-sayac" id="sayac"></span>
+    </div>
+    <div class="tv2-pencere" id="pencere">
+      <ol class="tv2-liste" id="liste"></ol>
+      <ol class="tv2-liste gizli" id="liste-kopya" aria-hidden="true"></ol>
+    </div>
   </section>
-  <footer class="tvp-alt-serit">
-    <span id="sayac"></span>
-    <span id="not">Sıranı telefonundan da takip edebilirsin: fişteki QR'ı okut ya da sira.zeytindefteri.tr/bul</span>
+  <footer class="tv2-serit">
+    <div class="tv2-serit-ic" id="duyuru"></div>
   </footer>
-  <div class="tvp-anons gizli" id="anons" role="status"></div>
+  <div class="tv2-anons gizli" id="anons" role="status"></div>
+  <div class="tv2-ayar gizli" id="ayar-pencere" role="dialog" aria-modal="true" aria-labelledby="ayar-baslik">
+    <form class="tv2-ayar-kutu" id="ayar-form">
+      <h2 id="ayar-baslik">Ekran ayarları</h2>
+      <p class="tv2-ayar-not">Ayarlar yalnız bu ekranın tarayıcısında saklanır; sunucuya gitmez.</p>
+      <label for="ayar-karsilama">Karşılama yazısı</label>
+      <input id="ayar-karsilama" maxlength="80" autocomplete="off">
+      <label for="ayar-duyuru">Alt kayan duyuru (her satır ayrı madde)</label>
+      <textarea id="ayar-duyuru" rows="4" maxlength="400"></textarea>
+      <label class="tv2-ayar-kutucuk"><input type="checkbox" id="ayar-tam-ad"> Tam ad göster</label>
+      <p class="tv2-ayar-not" id="ayar-tam-ad-not">Kapalıyken ad kısaltılır (Ayşe D.). Tam ad yalnız fabrika anahtarı bu tarayıcıda yüklüyse gösterilebilir.</p>
+      <div class="tv2-ayar-dugmeler">
+        <button type="submit" class="ana">Kaydet</button>
+        <button type="button" id="ayar-varsayilan">Varsayılana dön</button>
+        <button type="button" id="ayar-kapat">Kapat</button>
+      </div>
+    </form>
+  </div>
 </main>
 </body>
 </html>

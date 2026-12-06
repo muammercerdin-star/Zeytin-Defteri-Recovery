@@ -1,16 +1,53 @@
-// Ekrana yansıt (TV) · bekleme salonu panosu: şimdi işlenen, yağı hazır olanlar, üretim sırası.
-// İsimler bu bilgisayarda çözülür ve kısaltılır ("Ayşe D."); sunucuya isim gitmez. Kilo, kasa ve telefon gösterilmez.
-// Yağı yeni yazılan çiftçi sesli okunur ("Sıra 23, Ayşe D., yağınız hazır."); ses için bir kez "Sesi aç"a basılır.
+// Ekrana yansıt (TV) · bekleme salonu panosu (T8-TV): üretime son giren, yağı hazır olanlar, bekleyen üretim sırası.
+// İsimler bu bilgisayarda çözülür ve kısaltılır ("Ayşe D."); sunucuya isim gitmez. "Tam ad göster" yalnız bu
+// tarayıcıda açılır, varsayılan kapalıdır. Sıra satırında zeytin kilosu görünür (kantarla tartıldıysa "NET:");
+// kasa sayısı, telefon ve plaka gösterilmez.
+// Yağı yeni yazılan çiftçi sesli okunur ("Sıra 23, Ayşe D., yağınız hazır."); anons her zaman kısa adı okur.
+// Ses için bir kez "Sesi aç"a basılır. Karşılama ve duyuru yazısı "zd_tv_ayar" anahtarında, yalnız bu tarayıcıda durur.
 import { adCoz, kisalt } from "./anahtar.js";
-import { api, cihazAnahtari, depo, el } from "./ortak.js";
+import { api, cihazAnahtari, depo, el, kg } from "./ortak.js";
 
 const YENILEME_MS = 10000;
-const GOSTERILEN = 7;
+const SAAT_MS = 5000;
 const ANONS_MS = 9000;
 const BOSTA_MS = 8000;
-const d = depo();
-const durum = { anahtar: null, iz: undefined, sesAcik: false, duyurulan: null, kuyruk: [], konusuyor: false };
+const KAYMA_BEKLE_MS = 4000;
+const KAYMA_HIZ_VH = 2.5;
+const SAYFA_MS = 8000;
+const SERIT_HIZ_VH = 9;
+const AD_BELLEK_EN_COK = 500;
+
+export const AYAR_ANAHTARI = "zd_tv_ayar";
+export const VARSAYILAN_KARSILAMA = "Mahsulünüz Bereketli Olsun";
+export const VARSAYILAN_DUYURU = "ÜRETİMLER SIRA GELDİKTEN 1-2 SAAT İÇERİSİNDE TAMAMLANMAKTADIR.\nLÜTFEN SIRANIZ GELMEDEN İÇERİ GİRMEYİNİZ.";
+export const QR_NOTU = "Sıranı telefonundan da takip edebilirsin: fişteki QR'ı okut ya da sira.zeytindefteri.tr/bul";
+export const KARSILAMA_EN_COK = 80;
+export const DUYURU_EN_COK = 400;
+
+const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const RENKLER = ["mavi", "mor", "yesil", "turkuaz", "amber", "turuncu"];
+
 const $ = (id) => document.getElementById(id);
+const durum = {
+  anahtar: null,
+  iz: undefined,
+  sesAcik: false,
+  duyurulan: null,
+  kuyruk: [],
+  konusuyor: false,
+  yukleniyor: false,
+  ayar: null,
+  sonVeri: null,
+  kahramanImza: null,
+  hazirImza: null,
+};
+const adBellek = new Map();
+const kayma = { imza: null, y: 0, tur: 0, bekleyen: 0, sayfa: 0, son: 0, aktif: false };
+const serit = { animasyon: null };
+let d = null;
+
+// ---------------------------------------------------------------- saf yardımcılar (Node testinde sınanır)
 
 /** Yağı hazır (yağ yazılmış, teslim edilmemiş) satırlar; en yeni bitiş önce. */
 export function hazirlar(sira) {
@@ -34,21 +71,158 @@ export function anonsMetni(siraNo, ad) {
   return "Sıra " + siraNo + ", " + ad + ", yağınız hazır.";
 }
 
-async function kisaAd(v, s) {
-  if (s.ad_sifreli && durum.anahtar) {
-    const ad = await adCoz(durum.anahtar, v.yaghane.kisa_ad, s.ad_sifreli).catch(() => "");
-    if (ad) {
-      return kisalt(ad);
-    }
-  }
-  return "Kod " + s.kod;
+function ikiHane(n) {
+  return String(n).padStart(2, "0");
 }
 
-function saatCiz() {
-  const t = new Date();
-  $("saat").textContent = t.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
-  $("tarih").textContent = t.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long" });
+/** Üst şeritteki tarih ve saat: "6 Aralık 2026 Pazar · 19:52" (ekranın yerel saati). */
+export function tarihSaatMetni(t) {
+  const tarih = t.getDate() + " " + AYLAR[t.getMonth()] + " " + t.getFullYear();
+  const saat = ikiHane(t.getHours()) + ":" + ikiHane(t.getMinutes());
+  return tarih + " " + GUNLER[t.getDay()] + " · " + saat;
 }
+
+/** Sıra no kutusunun rengi sıra numarasına bağlıdır; liste kaysa da bir kişinin rengi değişmez (11 turuncu, 12 mavi…). */
+export function noRengi(siraNo) {
+  const n = Math.abs(Math.trunc(Number(siraNo) || 0));
+  return RENKLER[n % RENKLER.length];
+}
+
+/** Kantarla (cihazdan okunarak) tartıldı mı. */
+export function kantarMi(s) {
+  return Boolean(s) && s.tartim_kaynak === "KANTAR";
+}
+
+/** Satırın kilo yazısı: kantarda "NET: 1.015 kg", elle girilende "450 kg"; kilo yoksa boş. */
+export function kiloMetni(s) {
+  const deger = Number(s && s.kg);
+  if (!Number.isFinite(deger) || deger <= 0) {
+    return "";
+  }
+  const metin = kg(deger);
+  if (kantarMi(s)) {
+    return "NET: " + metin;
+  }
+  return metin;
+}
+
+/** İşlenenlerden üretime en son gireni (en yeni başlama) seçer; yoksa null. */
+export function sonGiren(isleniyorlar) {
+  let son = null;
+  for (const s of isleniyorlar) {
+    if (!son || Number(s.baslama || 0) >= Number(son.baslama || 0)) {
+      son = s;
+    }
+  }
+  return son;
+}
+
+/**
+ * Ekranda gösterilecek ad. Tam ad yalnız "Tam ad göster" açıkken ve ad çözülebildiyse görünür; kapalıyken
+ * kısaltılır ("Ayşe D."). Ad çözülemediyse (anahtar yok) "Kod 1234".
+ */
+export function adSecimi(tamAd, tamAdAcik, kod) {
+  if (tamAd && tamAdAcik) {
+    return tamAd;
+  }
+  if (tamAd) {
+    return kisalt(tamAd);
+  }
+  return "Kod " + kod;
+}
+
+/** Duyuru metnini maddelere böler: her satır bir madde, baştaki "•" / "-" atılır, boş satır düşer. */
+export function duyuruMaddeleri(metin) {
+  return String(metin || "")
+    .split(/\r?\n/)
+    .map((m) => m.trim().replace(/^[•●*-]\s*/, "").trim())
+    .filter(Boolean);
+}
+
+function metinAl(deger, enCok, varsayilan) {
+  if (typeof deger !== "string") {
+    return varsayilan;
+  }
+  const temiz = deger.trim().slice(0, enCok).trim();
+  return temiz || varsayilan;
+}
+
+/** zd_tv_ayar okuması: bozuk ya da eksik kayıtta varsayılan; tam ad yalnız açıkça true ise açık. */
+export function tvAyarOku(ham) {
+  let veri = null;
+  try {
+    veri = JSON.parse(ham || "null");
+  } catch {
+    veri = null;
+  }
+  if (!veri || typeof veri !== "object" || Array.isArray(veri)) {
+    veri = {};
+  }
+  return {
+    karsilama: metinAl(veri.karsilama, KARSILAMA_EN_COK, VARSAYILAN_KARSILAMA),
+    duyuru: metinAl(veri.duyuru, DUYURU_EN_COK, VARSAYILAN_DUYURU),
+    tamAd: veri.tamAd === true,
+  };
+}
+
+/** Kaydedilecek biçim (yalnız üç alan). */
+export function tvAyarYaz(ayar) {
+  const temiz = tvAyarOku(JSON.stringify(ayar || {}));
+  return JSON.stringify(temiz);
+}
+
+/** Alt şeridin maddeleri: fabrikanın duyuruları, en sonda sabit QR notu. */
+export function seritMaddeleri(ayar) {
+  return duyuruMaddeleri(ayar.duyuru).concat([QR_NOTU]);
+}
+
+/**
+ * Otomatik kaymanın bir adımı. y: konum (px), dt: geçen süre (ms), hiz: px/sn, tur: bir liste kopyasının
+ * yüksekliği + aradaki boşluk. Tur bitince başa sarılır (ikinci kopya aynı görüntüde olduğu için atlama görünmez).
+ */
+export function kaymaAdimi(y, dt, hiz, tur) {
+  if (!(tur > 0)) {
+    return { y: 0, sardi: false };
+  }
+  const yeni = y + (hiz * Math.max(0, dt)) / 1000;
+  if (yeni >= tur) {
+    return { y: yeni % tur, sardi: true };
+  }
+  return { y: yeni, sardi: false };
+}
+
+/** Görünen satırların imzası: değişmediyse DOM'a dokunulmaz (titreme olmaz). */
+export function listeImzasi(satirlar) {
+  return JSON.stringify(satirlar);
+}
+
+// ---------------------------------------------------------------- ad çözme
+
+async function tamAdCoz(v, s) {
+  if (!s.ad_sifreli || !durum.anahtar) {
+    return "";
+  }
+  if (adBellek.has(s.ad_sifreli)) {
+    return adBellek.get(s.ad_sifreli);
+  }
+  const ad = (await adCoz(durum.anahtar, v.yaghane.kisa_ad, s.ad_sifreli).catch(() => "")) || "";
+  if (adBellek.size >= AD_BELLEK_EN_COK) {
+    adBellek.clear();
+  }
+  adBellek.set(s.ad_sifreli, ad);
+  return ad;
+}
+
+/** Anons ve kısaltılmış gösterim: her zaman kısa ad. */
+async function kisaAd(v, s) {
+  return adSecimi(await tamAdCoz(v, s), false, s.kod);
+}
+
+async function gosterilenAd(v, s) {
+  return adSecimi(await tamAdCoz(v, s), durum.ayar.tamAd, s.kod);
+}
+
+// ---------------------------------------------------------------- ses
 
 function zil() {
   try {
@@ -98,12 +272,12 @@ function siradakiAnons() {
   }
   durum.konusuyor = true;
   const metin = durum.kuyruk.shift();
-  const serit = $("anons");
-  serit.textContent = metin;
-  serit.classList.remove("gizli");
+  const bant = $("anons");
+  bant.textContent = metin;
+  bant.classList.remove("gizli");
   const bitti = () => {
     setTimeout(() => {
-      serit.classList.add("gizli");
+      bant.classList.add("gizli");
       durum.konusuyor = false;
       siradakiAnons();
     }, ANONS_MS);
@@ -116,7 +290,303 @@ function siradakiAnons() {
   }
 }
 
+// ---------------------------------------------------------------- çizim
+
+function azHareket() {
+  return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
+function saatCiz() {
+  $("saat").textContent = tarihSaatMetni(new Date());
+}
+
+async function kahramanModeli(v) {
+  if (v.ayar.duraklama) {
+    return { tur: "durakli" };
+  }
+  const isleniyor = v.sira.filter((s) => s.durum === "isleniyor");
+  const son = sonGiren(isleniyor);
+  if (!son) {
+    return { tur: "bos" };
+  }
+  const digerleri = [];
+  for (const s of isleniyor) {
+    if (s !== son) {
+      digerleri.push({ no: s.sira_no, ad: await gosterilenAd(v, s) });
+    }
+  }
+  return {
+    tur: "aktif",
+    no: son.sira_no,
+    ad: await gosterilenAd(v, son),
+    kantar: kantarMi(son),
+    kilo: kiloMetni(son),
+    tahmini: son.tahmini || "",
+    digerleri,
+  };
+}
+
+function kahramanCiz(m) {
+  const imza = JSON.stringify(m);
+  if (imza === durum.kahramanImza) {
+    return false;
+  }
+  durum.kahramanImza = imza;
+  const kart = $("kahraman");
+  const ad = $("isleniyor");
+  const alt = $("isleniyor-alt");
+  kart.classList.toggle("durakli", m.tur === "durakli");
+  kart.classList.toggle("bos", m.tur === "bos");
+  ad.textContent = "";
+  alt.textContent = "";
+  $("isleniyor-net").textContent = "";
+  if (m.tur === "durakli") {
+    $("kahraman-etiket").textContent = "HAT DURAKLATILDI";
+    ad.textContent = "Kısa ara";
+    alt.textContent = "Makineler durdu; saatler ara bitince güncellenir.";
+    return true;
+  }
+  $("kahraman-etiket").textContent = "ÜRETİME SON GİREN (ŞU AN İŞLENEN)";
+  if (m.tur === "bos") {
+    ad.textContent = "Şu an işlenen yok";
+    return true;
+  }
+  ad.append(el("span", null, "Sıra " + m.no + " · "), el("span", "tv2-buyuk", m.ad));
+  if (m.kantar) {
+    ad.append(el("span", "tv2-buyuk tv2-kantar", " (KANTAR)"));
+  }
+  $("isleniyor-net").textContent = m.kilo;
+  if (m.digerleri.length) {
+    alt.append(el("span", null, "Ayrıca işleniyor: "));
+    m.digerleri.forEach((x, i) => {
+      const ayrac = i > 0 ? ", " : "";
+      alt.append(el("span", null, ayrac + "Sıra " + x.no + " · "), el("span", "tv2-buyuk", x.ad));
+    });
+  } else if (m.tahmini) {
+    alt.textContent = "Tahmini bitiş ~" + m.tahmini;
+  }
+  return true;
+}
+
+function hazirCiz(liste) {
+  const imza = JSON.stringify(liste);
+  if (imza === durum.hazirImza) {
+    return false;
+  }
+  durum.hazirImza = imza;
+  const kutu = $("hazir");
+  kutu.textContent = "";
+  $("hazir-kutu").classList.toggle("gizli", liste.length === 0);
+  for (const h of liste) {
+    const kart = el("div", "tv2-hazir-kart");
+    kart.append(el("span", "tv2-hazir-no", String(h.no)), el("span", "tv2-buyuk", h.ad));
+    kutu.append(kart);
+  }
+  return true;
+}
+
+async function siraModeli(v) {
+  const satirlar = [];
+  for (const s of v.sira.filter((x) => x.durum === "sirada")) {
+    satirlar.push({
+      no: s.sira_no,
+      ad: await gosterilenAd(v, s),
+      kantar: kantarMi(s),
+      tahmini: s.tahmini ? "~" + s.tahmini : "",
+      kilo: kiloMetni(s),
+      renk: noRengi(s.sira_no),
+    });
+  }
+  return satirlar;
+}
+
+function satirCiz(m) {
+  const li = el("li", "tv2-satir");
+  const ad = el("span", "tv2-ad");
+  const adMetin = el("span", "tv2-ad-metin");
+  adMetin.append(el("span", "tv2-buyuk", m.ad));
+  if (m.kantar) {
+    adMetin.append(el("span", "tv2-buyuk tv2-kantar", " (KANTAR)"));
+  }
+  ad.append(adMetin);
+  if (m.tahmini) {
+    ad.append(el("span", "tv2-tahmini", m.tahmini));
+  }
+  const kilo = el("span", m.kantar ? "tv2-kg" : "tv2-kg elle", m.kilo);
+  li.append(el("span", "tv2-no renk-" + m.renk, String(m.no)), ad, kilo);
+  return li;
+}
+
+function listeCiz(satirlar, yenidenOlc) {
+  const imza = listeImzasi(satirlar);
+  if (imza === kayma.imza) {
+    if (yenidenOlc) {
+      kaymaYenile();
+    }
+    return;
+  }
+  kayma.imza = imza;
+  const liste = $("liste");
+  const kopya = $("liste-kopya");
+  liste.textContent = "";
+  kopya.textContent = "";
+  if (satirlar.length === 0) {
+    liste.append(el("li", "tv2-bos", "Sırada bekleyen yok."));
+  }
+  for (const m of satirlar) {
+    const li = satirCiz(m);
+    liste.append(li);
+    kopya.append(li.cloneNode(true));
+  }
+  kaymaYenile();
+}
+
+/** Liste pencereye sığıyorsa sabit durur; taşıyorsa ikinci kopya açılır ve kayma konumu korunarak sürer. */
+function kaymaYenile() {
+  const pencere = $("pencere");
+  const liste = $("liste");
+  const kopya = $("liste-kopya");
+  kopya.classList.add("gizli");
+  if (pencere.clientHeight <= 0 || liste.offsetHeight <= pencere.clientHeight + 1) {
+    kayma.aktif = false;
+    kayma.y = 0;
+    kayma.tur = 0;
+    pencere.scrollTop = 0;
+    return;
+  }
+  kopya.classList.remove("gizli");
+  kayma.tur = kopya.offsetTop - liste.offsetTop;
+  if (kayma.y >= kayma.tur) {
+    kayma.y = kayma.y % kayma.tur;
+  }
+  if (!kayma.aktif) {
+    kayma.aktif = true;
+    kayma.bekleyen = KAYMA_BEKLE_MS;
+    kayma.sayfa = 0;
+  }
+  pencere.scrollTop = kayma.y;
+}
+
+function sayfaCevir(dt) {
+  kayma.sayfa += dt;
+  if (kayma.sayfa < SAYFA_MS) {
+    return;
+  }
+  kayma.sayfa = 0;
+  kayma.y += $("pencere").clientHeight;
+  if (kayma.y >= kayma.tur) {
+    kayma.y = 0;
+  }
+}
+
+function kaymaKare(zaman) {
+  const dt = kayma.son ? Math.min(zaman - kayma.son, 100) : 0;
+  kayma.son = zaman;
+  if (kayma.aktif && kayma.tur > 0) {
+    if (kayma.bekleyen > 0) {
+      kayma.bekleyen -= dt;
+    } else if (azHareket()) {
+      sayfaCevir(dt);
+    } else {
+      const hiz = Math.max(12, (window.innerHeight * KAYMA_HIZ_VH) / 100);
+      const adim = kaymaAdimi(kayma.y, dt, hiz, kayma.tur);
+      kayma.y = adim.y;
+      if (adim.sardi) {
+        kayma.bekleyen = KAYMA_BEKLE_MS;
+      }
+    }
+    $("pencere").scrollTop = kayma.y;
+  }
+  window.requestAnimationFrame(kaymaKare);
+}
+
+function maddeCiz(kap, metin, gizli) {
+  const m = el("span", "tv2-duyuru-madde", metin);
+  if (gizli) {
+    m.setAttribute("aria-hidden", "true");
+  }
+  kap.append(m);
+}
+
+/** Alt kayan şerit (Web Animations API; satır içi stil yok). Sığıyorsa, eski tarayıcıda ya da hareket azaltılmışsa sabit. */
+function seritCiz() {
+  const ic = $("duyuru");
+  if (serit.animasyon) {
+    serit.animasyon.cancel();
+    serit.animasyon = null;
+  }
+  ic.textContent = "";
+  ic.classList.remove("sabit");
+  const maddeler = seritMaddeleri(durum.ayar);
+  for (const m of maddeler) {
+    maddeCiz(ic, m, false);
+  }
+  const tekGenislik = ic.scrollWidth;
+  const alanGenislik = ic.parentElement ? ic.parentElement.clientWidth : 0;
+  if (alanGenislik <= 0 || tekGenislik <= alanGenislik || typeof ic.animate !== "function" || azHareket()) {
+    ic.classList.add("sabit");
+    return;
+  }
+  for (const m of maddeler) {
+    maddeCiz(ic, m, true);
+  }
+  const yol = ic.scrollWidth - tekGenislik;
+  if (yol <= 0) {
+    ic.classList.add("sabit");
+    return;
+  }
+  const hiz = Math.max(40, (window.innerHeight * SERIT_HIZ_VH) / 100);
+  const kareler = [{ transform: "translateX(0)" }, { transform: "translateX(-" + yol + "px)" }];
+  serit.animasyon = ic.animate(kareler, { duration: Math.max(8000, (yol / hiz) * 1000), iterations: Infinity });
+}
+
+function ayarUygula() {
+  $("dilek").textContent = durum.ayar.karsilama;
+  seritCiz();
+}
+
+// ---------------------------------------------------------------- veri
+
 async function yukle() {
+  if (durum.yukleniyor) {
+    return;
+  }
+  durum.yukleniyor = true;
+  try {
+    await yukleIc();
+  } finally {
+    durum.yukleniyor = false;
+  }
+}
+
+async function ekranCiz(v) {
+  $("baslik").textContent = v.yaghane.ad;
+  document.title = v.yaghane.ad + " · sıra ekranı";
+
+  // Önce bütün adlar çözülür, sonra ekran tek seferde çizilir (yarım çizim görünmez).
+  const kahraman = await kahramanModeli(v);
+  const hazir = hazirlar(v.sira);
+  const hazirListe = [];
+  const adlar = new Map();
+  for (const s of hazir) {
+    adlar.set(s.id, await kisaAd(v, s));
+    hazirListe.push({ no: s.sira_no, ad: await gosterilenAd(v, s) });
+  }
+  const satirlar = await siraModeli(v);
+
+  const kahramanDegisti = kahramanCiz(kahraman);
+  const hazirDegisti = hazirCiz(hazirListe);
+  const ustDegisti = kahramanDegisti || hazirDegisti;
+  for (const s of yeniHazirlar(durum.duyurulan, hazir)) {
+    durum.kuyruk.push(anonsMetni(s.sira_no, adlar.get(s.id)));
+  }
+  durum.duyurulan = new Set(hazir.map((s) => s.id));
+  siradakiAnons();
+  listeCiz(satirlar, ustDegisti);
+  $("sayac").textContent = "Sırada bekleyen: " + satirlar.length + (v.ozet && v.ozet.biter ? " · Sıra biter ~" + v.ozet.biter : "");
+}
+
+async function yukleIc() {
   const r = await api("/api/yaghane/gun").catch(() => null);
   if (r && r.status === 401) {
     window.location.replace("/yaghane/");
@@ -128,89 +598,142 @@ async function yukle() {
   }
   $("baglanti").classList.add("gizli");
   const v = r.body;
-  if (durum.iz !== v.ayar.anahtar_izi) {
+  durum.sonVeri = v;
+  if (durum.iz !== v.ayar.anahtar_izi || (!durum.anahtar && v.ayar.anahtar_izi)) {
     durum.iz = v.ayar.anahtar_izi;
     durum.anahtar = (await cihazAnahtari(d, v.yaghane.kisa_ad, v.ayar.anahtar_izi)).anahtar;
+    adBellek.clear();
   }
-  $("baslik").textContent = v.yaghane.ad;
-  document.title = v.yaghane.ad + " · sıra ekranı";
-
-  const isleniyor = v.sira.filter((s) => s.durum === "isleniyor");
-  if (v.ayar.duraklama) {
-    $("isleniyor").textContent = "Kısa ara";
-    $("isleniyor-alt").textContent = "Makineler durdu; saatler ara bitince güncellenir.";
-  } else if (isleniyor.length) {
-    const adlar = [];
-    for (const s of isleniyor) {
-      adlar.push(await kisaAd(v, s));
-    }
-    $("isleniyor").textContent = adlar.join(" · ");
-    $("isleniyor-alt").textContent = "Sıra No " + isleniyor.map((s) => s.sira_no).join(", ");
-  } else {
-    $("isleniyor").textContent = "Şu an işlenen yok";
-    $("isleniyor-alt").textContent = "";
-  }
-
-  const hazir = hazirlar(v.sira);
-  const hazirKutu = $("hazir");
-  hazirKutu.textContent = "";
-  if (hazir.length === 0) {
-    hazirKutu.append(el("p", "tvp-bos", "Şu an teslim bekleyen yağ yok."));
-  }
-  const adlar = new Map();
-  for (const s of hazir) {
-    const ad = await kisaAd(v, s);
-    adlar.set(s.id, ad);
-    const kart = el("div", "tvp-hazir-kart");
-    kart.append(el("span", "tvp-no", String(s.sira_no)), el("span", null, ad));
-    hazirKutu.append(kart);
-  }
-  for (const s of yeniHazirlar(durum.duyurulan, hazir)) {
-    durum.kuyruk.push(anonsMetni(s.sira_no, adlar.get(s.id)));
-  }
-  durum.duyurulan = new Set(hazir.map((s) => s.id));
-  siradakiAnons();
-
-  const govde = $("liste");
-  govde.textContent = "";
-  const siradakiler = v.sira.filter((s) => s.durum === "sirada");
-  for (const s of siradakiler.slice(0, GOSTERILEN)) {
-    const tr = el("tr");
-    tr.append(el("td", "tvp-no", String(s.sira_no)), el("td", null, await kisaAd(v, s)), el("td", "tvp-tahmini", s.tahmini ? "~" + s.tahmini : ""));
-    govde.append(tr);
-  }
-  if (siradakiler.length === 0) {
-    const tr = el("tr");
-    const td = el("td", "tvp-bos", "Sırada bekleyen yok.");
-    td.colSpan = 3;
-    tr.append(td);
-    govde.append(tr);
-  } else if (siradakiler.length > GOSTERILEN) {
-    const tr = el("tr");
-    const td = el("td", "tvp-bos", "+ " + (siradakiler.length - GOSTERILEN) + " kişi daha");
-    td.colSpan = 3;
-    tr.append(td);
-    govde.append(tr);
-  }
-  $("sayac").textContent = "Sırada bekleyen: " + siradakiler.length + (v.ozet && v.ozet.biter ? " · Sıra biter ~" + v.ozet.biter : "");
+  await ekranCiz(v);
 }
 
-$("ses").addEventListener("click", () => {
-  durum.sesAcik = true;
-  zil();
-  konus("Ses açık. Yağı hazır olanlar okunacak.", () => {});
-  $("ses").textContent = "Ses açık · Test et";
-});
-$("tam-ekran").addEventListener("click", () => {
-  document.documentElement.requestFullscreen?.().catch(() => null);
-});
-let bosta = null;
-document.addEventListener("mousemove", () => {
+// ---------------------------------------------------------------- ayar penceresi
+
+function ayarAc() {
+  const a = durum.ayar;
+  $("ayar-karsilama").value = a.karsilama;
+  $("ayar-duyuru").value = a.duyuru;
+  const kutucuk = $("ayar-tam-ad");
+  kutucuk.checked = a.tamAd;
+  kutucuk.disabled = !durum.anahtar && !a.tamAd;
+  $("ayar-tam-ad-not").textContent = durum.anahtar
+    ? "Kapalıyken ad kısaltılır (Ayşe D.). Tam ad yalnız bu ekranda gösterilir."
+    : "Bu tarayıcıda fabrika anahtarı yüklü değil; tam ad açılamaz.";
+  clearTimeout(uyandir.zaman);
   document.body.classList.remove("bosta");
-  clearTimeout(bosta);
-  bosta = setTimeout(() => document.body.classList.add("bosta"), BOSTA_MS);
-});
-saatCiz();
-setInterval(saatCiz, 15000);
-setInterval(yukle, YENILEME_MS);
-yukle();
+  $("ayar-pencere").classList.remove("gizli");
+  $("ayar-karsilama").focus();
+}
+
+function ayarKapat() {
+  $("ayar-pencere").classList.add("gizli");
+  $("ayar").focus();
+  uyandir();
+}
+
+function ayarDegisti(yeni) {
+  durum.ayar = yeni;
+  ayarUygula();
+  ayarKapat();
+  if (durum.sonVeri) {
+    ekranCiz(durum.sonVeri);
+  } else {
+    yukle();
+  }
+}
+
+function ayarKaydet(olay) {
+  olay.preventDefault();
+  const ham = {
+    karsilama: $("ayar-karsilama").value,
+    duyuru: $("ayar-duyuru").value,
+    tamAd: $("ayar-tam-ad").checked,
+  };
+  const metin = tvAyarYaz(ham);
+  d.setItem(AYAR_ANAHTARI, metin);
+  ayarDegisti(tvAyarOku(metin));
+}
+
+function ayarSifirla() {
+  d.removeItem(AYAR_ANAHTARI);
+  ayarDegisti(tvAyarOku(null));
+}
+
+// ---------------------------------------------------------------- başlangıç
+
+function uyandir() {
+  document.body.classList.remove("bosta");
+  clearTimeout(uyandir.zaman);
+  if (!$("ayar-pencere").classList.contains("gizli")) {
+    return;
+  }
+  uyandir.zaman = setTimeout(() => {
+    if ($("ayar-pencere").classList.contains("gizli")) {
+      document.body.classList.add("bosta");
+    }
+  }, BOSTA_MS);
+}
+
+function tamEkranGuncelle() {
+  $("tam-ekran").textContent = document.fullscreenElement ? "Tam ekrandan çık" : "Tam ekran";
+  uyandir();
+}
+
+function baslat() {
+  d = depo();
+  durum.ayar = tvAyarOku(d.getItem(AYAR_ANAHTARI));
+  $("ses").addEventListener("click", () => {
+    durum.sesAcik = true;
+    zil();
+    konus("Ses açık. Yağı hazır olanlar okunacak.", () => {});
+    $("ses").textContent = "Ses açık · Test et";
+  });
+  $("tam-ekran").addEventListener("click", () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => null);
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => null);
+    }
+  });
+  $("ayar").addEventListener("click", ayarAc);
+  $("ayar-kapat").addEventListener("click", ayarKapat);
+  $("ayar-varsayilan").addEventListener("click", ayarSifirla);
+  $("ayar-form").addEventListener("submit", ayarKaydet);
+  $("ayar-pencere").addEventListener("click", (olay) => {
+    if (olay.target === $("ayar-pencere")) {
+      ayarKapat();
+    }
+  });
+  document.addEventListener("keydown", (olay) => {
+    if (olay.key === "Escape" && !$("ayar-pencere").classList.contains("gizli")) {
+      ayarKapat();
+    }
+  });
+  for (const olay of ["mousemove", "pointerdown", "keydown", "focusin"]) {
+    document.addEventListener(olay, uyandir);
+  }
+  document.addEventListener("fullscreenchange", tamEkranGuncelle);
+  let boyutZamani = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(boyutZamani);
+    boyutZamani = setTimeout(() => {
+      seritCiz();
+      kaymaYenile();
+    }, 300);
+  });
+  window.addEventListener("load", () => {
+    seritCiz();
+    kaymaYenile();
+  });
+  uyandir();
+  ayarUygula();
+  saatCiz();
+  setInterval(saatCiz, SAAT_MS);
+  setInterval(yukle, YENILEME_MS);
+  window.requestAnimationFrame(kaymaKare);
+  yukle();
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined" && typeof document.createElement === "function") {
+  baslat();
+}

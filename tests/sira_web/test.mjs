@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-21";'), "sw önbellek sürümü bir arttı (zs-21, T15 tablet saha modu; T4a'da zs-20)");
+    check(sw.includes('const SURUM = "zs-23";'), "sw önbellek sürümü bir arttı (zs-23, T8-TV; T8 kantar'da zs-22)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -809,7 +809,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     esit(T.yeniHazirlar(new Set([1]), T.hazirlar(sira)).map((s) => s.id), [4], "yalnız yeni hazır olan okunur");
     esit(T.anonsMetni(23, "Ayşe D."), "Sıra 23, Ayşe D., yağınız hazır.", "anons metni");
     const tvK = readFileSync(join(js2, "tv.js"), "utf8");
-    check(!/kg|kasa|tel(efon)?\b/i.test(tvK.replace(/yag_kg/g, "").replace(/\/\/.*$/gm, "")), "TV kodunda kilo/kasa/telefon gösterimi yok");
+    const tvKod = tvK.replace(/\/\/.*$/gm, "");
+    check(!/\b(kasa|tel(efon)?|plaka)\b/i.test(tvKod), "TV kodunda kasa, telefon ve plaka gösterimi yok");
   }
   // Sıkım ücreti
   esit(O.sikimUcreti({ kg: 800, ucret_kg: 5 }), 4000, "ücret = kg × fiyat");
@@ -1746,6 +1747,101 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const kdT15 = readFileSync(join(js, "kasaDefteri.js"), "utf8");
   check(/function teslimSonra\(siraId, metin\) \{[\s\S]*?if \(k\.t && k\.t\.siraId === siraId\)[\s\S]*?if \(k\.yardim\.yenile\)/.test(kjT15), "kasa.js teslimSonra: k.t yalnız aynı siraId ise sıfırlanır ve k.yardim.yenile çağrılır");
   check(/const bekleyenOp = cevap\.govde\.op_id;[\s\S]*?if \(d\.masraf && d\.masraf\.op === bekleyenOp\)/.test(kdT15), "kasaDefteri.js masraf basari: d.masraf yalnız aynı op ise sıfırlanır");
+}
+
+// ---------------------------------------------------------------- T8-TV: bekleme salonu TV panosu yeniden tasarımı
+{
+  const T = await import(join(js, "tv.js"));
+
+  // 1) Tarih-saat, sıra rengi, kantar ve NET kilo biçimi
+  esit(T.tarihSaatMetni(new Date(2026, 11, 6, 19, 52)), "6 Aralık 2026 Pazar · 19:52", "TV tarih-saat: 6 Aralık 2026 Pazar · 19:52");
+  esit(T.tarihSaatMetni(new Date(2026, 0, 5, 8, 5)), "5 Ocak 2026 Pazartesi · 08:05", "TV tarih-saat: tek haneli saat ve dakika sıfır dolgulu");
+
+  const renkler = [11, 12, 13, 14, 15, 16, 17].map((no) => T.noRengi(no));
+  esit(renkler, ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber", "turuncu"], "sıra numarası renk paleti döngüsel ve sabit");
+
+  esit(T.kantarMi({ tartim_kaynak: "KANTAR" }), true, "kantarMi: KANTAR true");
+  esit(T.kantarMi({ tartim_kaynak: "ELLE" }), false, "kantarMi: ELLE false");
+  esit(T.kantarMi({}), false, "kantarMi: kaynak yoksa false");
+  esit(T.kiloMetni({ kg: 1015, tartim_kaynak: "KANTAR" }), "NET: 1.015 kg", "kantar kaydında NET kilo");
+  esit(T.kiloMetni({ kg: 450, tartim_kaynak: "ELLE" }), "450 kg", "elle kayıtta yalın kilo");
+  esit(T.kiloMetni({ kg: 0, tartim_kaynak: "KANTAR" }), "", "kilo sıfırsa boş");
+  esit(T.kiloMetni({ kg: null }), "", "kilo yoksa boş");
+
+  // 2) Üretime son giren ve KVKK ad seçimi
+  const isleniyorlar = [
+    { id: 1, sira_no: 4, baslama: 1000 },
+    { id: 2, sira_no: 6, baslama: 2500 },
+    { id: 3, sira_no: 5, baslama: 1800 },
+  ];
+  esit(T.sonGiren(isleniyorlar).sira_no, 6, "sonGiren en son başlayan işlenen kaydı seçer");
+  esit(T.sonGiren([]), null, "sonGiren boş listede null döner");
+
+  esit(T.adSecimi("Selami Karak", false, "4821"), "Selami K.", "varsayılan gizlilikte ad kısaltılır");
+  esit(T.adSecimi("Selami Karak", true, "4821"), "Selami Karak", "Tam ad açık + çözülmüş ad varsa tam ad");
+  esit(T.adSecimi("", true, "4821"), "Kod 4821", "anahtar yoksa Tam ad açık olsa da Kod gösterilir");
+  esit(T.adSecimi("", false, "4821"), "Kod 4821", "anahtar yoksa Kod gösterilir");
+
+  // 3) zd_tv_ayar okuma/yazma, duyuru maddeleri ve sabit QR notu
+  esit(T.AYAR_ANAHTARI, "zd_tv_ayar", "ayar anahtarı zd_tv_ayar");
+  const varsayilan = T.tvAyarOku(null);
+  esit(varsayilan.karsilama, "Mahsulünüz Bereketli Olsun", "varsayılan karşılama metni");
+  check(varsayilan.duyuru.includes("1-2 SAAT") && varsayilan.duyuru.includes("İÇERİ GİRMEYİNİZ"), "varsayılan duyuru metni");
+  esit(varsayilan.tamAd, false, "Tam ad göster varsayılan olarak kapalı");
+  esit(T.tvAyarOku("{bozuk"), varsayilan, "bozuk JSON varsayılana düşer");
+  esit(T.tvAyarOku("[]"), varsayilan, "dizi JSON varsayılana düşer");
+  esit(T.tvAyarOku('{"tamAd":"true"}').tamAd, false, "tamAd yalnız boolean true ile açılır");
+
+  const uzunKarsilama = "A".repeat(120);
+  const uzunDuyuru = "B".repeat(500);
+  const kaydedilen = T.tvAyarYaz({ karsilama: "  " + uzunKarsilama + "  ", duyuru: uzunDuyuru, tamAd: true });
+  const okunan = T.tvAyarOku(kaydedilen);
+  esit(okunan.karsilama.length, T.KARSILAMA_EN_COK, "karşılama uzunluk sınırı uygulanır");
+  esit(okunan.duyuru.length, T.DUYURU_EN_COK, "duyuru uzunluk sınırı uygulanır");
+  esit(okunan.tamAd, true, "tamAd true gidiş-dönüş korunur");
+
+  esit(T.duyuruMaddeleri("• Birinci\n  \n- İkinci\n* Üçüncü"), ["Birinci", "İkinci", "Üçüncü"], "duyuru satırları temizlenir");
+  const serit = T.seritMaddeleri(varsayilan);
+  esit(serit[serit.length - 1], T.QR_NOTU, "QR notu alt kayan şeridin son maddesi");
+  check(serit.length === 3, "varsayılan şeritte 2 duyuru + 1 sabit QR notu");
+
+  // 4) Otomatik kayma adımı ve liste imzası
+  esit(T.kaymaAdimi(10, 500, 40, 200), { y: 30, sardi: false }, "kaymaAdimi normal ilerleme");
+  esit(T.kaymaAdimi(190, 500, 40, 200), { y: 10, sardi: true }, "kaymaAdimi tur bitince başa sarar");
+  esit(T.kaymaAdimi(50, 500, 40, 0), { y: 0, sardi: false }, "kaymaAdimi tur=0 iken güvenli");
+  const imzaA = T.listeImzasi([{ no: 11, ad: "Eyüp Ş.", kilo: "NET: 1.118 kg" }]);
+  const imzaB = T.listeImzasi([{ no: 11, ad: "Eyüp Ş.", kilo: "NET: 1.118 kg" }]);
+  const imzaC = T.listeImzasi([{ no: 11, ad: "Eyüp Ş.", kilo: "NET: 1.200 kg" }]);
+  check(imzaA === imzaB && imzaA !== imzaC, "listeImzasi aynı veride sabit, değişiklikte farklı");
+
+  // 5) Statik, CSP, KVKK, sw.js ve tasarım denetimleri
+  const tvHtml = readFileSync(join(web, "yaghane/tv.html"), "utf8");
+  const tvCss = readFileSync(join(web, "yaghane/tv.css"), "utf8");
+  const tvJs = readFileSync(join(web, "yaghane/js/tv.js"), "utf8");
+  const swTv = readFileSync(join(web, "yaghane/sw.js"), "utf8");
+
+  check(tvHtml.includes('href="/yaghane/tv.css"'), "tv.html tv.css dosyasını yükler");
+  check(!/<style|style=|onclick=/i.test(tvHtml), "tv.html satır içi stil ve olay kullanmaz (CSP)");
+  const tvIdler = [
+    "baslik", "dilek", "saat", "baglanti", "ses", "tam-ekran", "ayar",
+    "kahraman", "kahraman-etiket", "isleniyor", "isleniyor-net", "isleniyor-alt",
+    "hazir-kutu", "hazir", "sayac", "pencere", "liste", "liste-kopya",
+    "duyuru", "anons", "ayar-pencere", "ayar-form", "ayar-karsilama",
+    "ayar-duyuru", "ayar-tam-ad", "ayar-varsayilan", "ayar-kapat",
+  ];
+  for (const id of tvIdler) {
+    check(tvHtml.includes('id="' + id + '"'), "tv.html öğesi var: " + id);
+  }
+  check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(tvJs), "tv.js satır içi stil ve HTML kullanmaz (CSP)");
+  check(tvJs.includes('api("/api/yaghane/gun")') && !/\/api\/yaghane\/tv/.test(tvJs), "tv.js mevcut /api/yaghane/gun ucunu kullanır");
+  check(tvJs.includes("adlar.set(s.id, await kisaAd(v, s))"), "sesli anons her zaman kısa adı okur");
+  check(tvCss.includes(".tv2-kahraman.durakli") && tvCss.includes(".tv2-buyuk { text-transform: uppercase; }"), "tv.css duraklama ve Türkçe büyük harf kuralı");
+  check(tvCss.includes("prefers-reduced-motion: reduce"), "tv.css hareket azaltma kuralı");
+  for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
+    check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
+  }
+  check(swTv.includes('const SURUM = "zs-23";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-23 ve /yaghane/tv.css içerir");
+  check(!swTv.includes('"/yaghane/tv.html"') && !swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesine yalnız yeni tv.css eklendi");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

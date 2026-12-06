@@ -34,9 +34,11 @@ YENI = [
     "PatronBildirim.java", "PatronBildirimKayit.java", "PatronBildirimAyarActivity.java",
     # T3b
     "CariModel.java", "CariOnbellek.java", "PatronUreticiActivity.java",
+    # T8
+    "KantarModel.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
-       "CariModel.java", "CariOnbellek.java"]
+       "CariModel.java", "CariOnbellek.java", "KantarModel.java"]
 
 # ---------------------------------------------------------------- log yok, saf sınıflarda android yok
 for name in YENI:
@@ -219,6 +221,10 @@ check("olayOnbellekYaz" not in read("OlayModel.java") and "adlariCoz" in read("O
 # T3b ek: Cari ve Defter açılırken baştan çekim (30 dk içinde geri alınan teslim hemen yansısın); kokpit kartı artımlı.
 check("cariArkaPlanda(depo, istemci, true, true)" in read("PatronCariActivity.java"), "Cari ekranı cariyi baştan çeker")
 check("cariArkaPlanda(depo, istemci, true, true)" in read("PatronDefterActivity.java"), "Defter ekranı cariyi baştan çeker")
+kantar_m = read("KantarModel.java")
+check("plaka" not in kantar_m.lower() and "SharedPreferences" not in kantar_m and "FileOutputStream" not in kantar_m,
+      "KantarModel salt okunur; plaka veya disk erişimi yok")
+check("KantarModel.defterSatiri(s.kantar)" in read("PatronDefterActivity.java"), "Defter ekranı brüt/dara satırını KantarModel ile çizer")
 check("cariArkaPlanda(depo, istemci, false)" in read("YaghaneHomeActivity.java"), "kokpit kartı artımlı kalır")
 check("boolean tam = zorlaTam ||" in read("SiraPatronIstemci.java"), "zorlaTam tam yenilemeyi açar")
 

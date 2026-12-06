@@ -11,6 +11,7 @@ export const GOC_PATRON_SUTUNLARI = [
 export function gocsuzYap(db) {
   // Faz 1 göçleri yoksa T3a göçü (goc-cari.sql) ve T4a göçü (goc-kasa.sql) de yoktur.
   gocsuzCari(db);
+  gocsuzKantar(db);
   db.exec("DROP INDEX IF EXISTS olay_yaghane");
   db.exec("DROP TABLE IF EXISTS olay");
   db.exec("DROP TABLE IF EXISTS patron_cihaz");
@@ -40,4 +41,11 @@ export function gocsuzKasa(db) {
   }
   db.exec("DROP TABLE IF EXISTS kasa_hareket");
   db.exec("DROP TABLE IF EXISTS gun_kapanis");
+}
+
+/** goc-kantar.sql (T8) uygulanmamış veritabanı: sira kantar sütunları düşürülür. */
+export function gocsuzKantar(db) {
+  for (const sutun of ["brut_kg", "ara_kg", "dara_kg", "plaka_sifreli", "tartim_kaynak"]) {
+    db.exec("ALTER TABLE sira DROP COLUMN " + sutun);
+  }
 }

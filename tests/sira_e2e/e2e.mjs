@@ -196,7 +196,7 @@ try {
   await tv.waitForSelector("text=Örnek Ü.");
   const tvMetin = await tv.textContent("body");
   check(tvMetin.includes("Deneme K.") && !tvMetin.includes("Üretici"), "TV'de isimler kısaltılmış");
-  check(!/(^|[^0-9.:])(390|480)(?![0-9])|\bkg\b/.test(tvMetin), "TV'de kilo yok: " + tvMetin.slice(0, 200));
+  check(tvMetin.includes("390 kg") && tvMetin.includes("480 kg") && !/\bkasa\b|0532|111 22 33/i.test(tvMetin), "TV'de kilo görünür, kasa ve telefon görünmez: " + tvMetin.slice(0, 200));
   await tv.screenshot({ path: cikti + "/4-tv.png" });
   // Anons şeridine düşen her metni kaydet (şerit birkaç saniye sonra kapanır).
   await tv.evaluate(() => {
@@ -274,7 +274,7 @@ try {
   const anonsMetni = anonslar[0] || "";
   check(new Set(anonslar).size === 1, "aynı çiftçi bir kez duyurulur (yağ düzeltilince tekrar okunmaz): " + anonslar.join(" | "));
   check(/^Sıra \d+, .+, yağınız hazır\.$/.test(anonsMetni) && !/Üretici/.test(anonsMetni), "anons kısaltılmış adla: " + anonsMetni);
-  check(await tv.locator(".tvp-hazir-kart").count() >= 1, "TV'de yağı hazır kartı");
+  check(await tv.locator(".tv2-hazir-kart").count() >= 1, "TV'de yağı hazır kartı");
   await tv.screenshot({ path: cikti + "/7c-tv-hazir.png" });
   // Asit düzeltme ve teslim: çiftçi asidi ve "teslim edildi"yi görür.
   await bitenSatir.locator("button", { hasText: "Düzelt" }).click();

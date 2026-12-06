@@ -43,6 +43,7 @@ final class KokpitModel {
         final Double ucretKg;
         final boolean teslim;
         final String adSifreli;
+        final KantarModel.Satir kantar;
 
         Satir(JSONObject s) {
             Double kimlik = sayi(s, "id");
@@ -64,6 +65,7 @@ final class KokpitModel {
             ucretKg = sayi(s, "ucret_kg");
             teslim = dogru(s, "teslim");
             adSifreli = metin(s, "ad_sifreli");
+            kantar = KantarModel.oku(s);
         }
 
         /** Satırın randımanı (kg ÷ yağ); yağ yoksa null. */
@@ -98,6 +100,8 @@ final class KokpitModel {
     final long sonOlayId;
     /** Ofiste tahsilat / cari açık mı (ayar.kasa_acik; T3b). Alan yoksa kapalı: Cari sekmesi bilgi kartında kalır. */
     final boolean kasaAcik;
+    /** Kantar entegrasyonu açık mı (ayar.kantar_acik; T8). Alan yoksa kapalı. */
+    final boolean kantarAcik;
     /** Hat durma eşiği (dakika); null = hat uyarısı kapalı (Faz 3). */
     final Integer hatEsikDk;
     /** Bu patron hesabının kayıtlı bildirim cihazı var mı; sunucu eskiyse (alan yoksa) null. */
@@ -136,6 +140,7 @@ final class KokpitModel {
         okunmamis = (int) uzun(ol, "okunmamis", 0);
         sonOlayId = uzun(ol, "son_id", 0);
         kasaAcik = dogru(a, "kasa_acik");
+        kantarAcik = dogru(a, "kantar_acik");
         Double esik = sayi(a, "hat_esik_dk");
         hatEsikDk = esik == null ? null : esik.intValue();
         JSONObject bil = nesne(o, "bildirim");

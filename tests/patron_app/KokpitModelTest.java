@@ -66,6 +66,7 @@ public final class KokpitModelTest {
         bozuk();
         bildirim(ornekJson);
         kasa(ornekJson, oku(dir.resolve("eksik.json")));
+        kantar(ornekJson, oku(dir.resolve("eksik.json")));
 
         System.out.println("PASS " + gecen + "/" + toplam + " KokpitModel");
         if (gecen != toplam) {
@@ -244,5 +245,33 @@ public final class KokpitModelTest {
         esit(null, KokpitModel.oku("<html>"), "HTML → null");
         KokpitModel k = KokpitModel.oku("{}");
         bak(k != null && k.sira.isEmpty() && k.islenenKg == 0, "boş nesne → sıfırlar");
+    }
+
+    /** T8: ayar.kantar_acik ve satırlardaki opsiyonel brüt / ara / dara alanları. */
+    private static void kantar(String ornekJson, String eksikJson) throws Exception {
+        KokpitModel eski = KokpitModel.oku(ornekJson);
+        bak(!eski.kantarAcik, "kantar: ayar yoksa kapalı");
+        esit(null, eski.sira.get(0).kantar, "kantar: alanları olmayan eski satırda kantar null");
+        bak(!KokpitModel.oku(eksikJson).kantarAcik, "kantar: eksik JSON'da kapalı");
+
+        JSONObject o = new JSONObject(ornekJson);
+        o.getJSONObject("ayar").put("kantar_acik", 1);
+        JSONObject ilk = o.getJSONArray("sira").getJSONObject(0);
+        ilk.put("brut_kg", 3420);
+        ilk.put("dara_kg", 2570);
+        ilk.put("tartim_kaynak", "KANTAR");
+        JSONObject ikinci = o.getJSONArray("sira").getJSONObject(1);
+        ikinci.put("brut_kg", 5000);
+        ikinci.put("ara_kg", 3200);
+        ikinci.put("tartim_kaynak", "ELLE");
+
+        KokpitModel acik = KokpitModel.oku(o.toString());
+        bak(acik.kantarAcik, "kantar: kantar_acik 1 -> true");
+        KantarModel.Satir k0 = acik.sira.get(0).kantar;
+        bak(k0 != null && !k0.daraBekliyor() && k0.kantarKaydiMi(), "kantar: 1. satır tam tartım");
+        esit("Brüt 3.420 · dara 2.570 kg", KantarModel.defterSatiri(k0), "kantar: 1. satır defter özeti");
+        KantarModel.Satir k1 = acik.sira.get(1).kantar;
+        bak(k1 != null && k1.daraBekliyor() && !k1.kantarKaydiMi(), "kantar: 2. satır ara tartım / dara bekliyor");
+        esit("Brüt 5.000 · ara 3.200 kg · dara bekleniyor", KantarModel.defterSatiri(k1), "kantar: 2. satır defter özeti");
     }
 }

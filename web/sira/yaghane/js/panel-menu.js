@@ -30,6 +30,7 @@ export const MENU = [
   { id: "ozet", grup: "Günlük iş", ad: "Gösterge paneli" },
   { id: "sira", grup: "Günlük iş", ad: "Canlı sıra", rozet: "bekleyen" },
   { id: "yeni", grup: "Günlük iş", ad: "Yeni müşteri", kisayol: "F2" },
+  { id: "kantar", grup: "Günlük iş", ad: "Kantar", rozet: "kantar", kosul: "kantar_acik" },
   { id: "teslim", grup: "Günlük iş", ad: "Teslim bekleyenler", rozet: "teslim", rozetRenk: "sari", kosulAd: { kasa_acik: "Teslim ve tahsilat" } },
   { id: "bitenler", grup: "Günlük iş", ad: "Bitenler", rozet: "bitenler" },
   { id: "ureticiler", grup: "Müşteri", ad: "Üreticiler", kosul: "kasa_acik" },
@@ -47,6 +48,7 @@ export const MENU = [
 
 /** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır; T3a sayfaları kasa.js'te). */
 export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari", "kasa", "masraflar", "gunsonu"];
+SAYFALAR.push("kantar");
 
 /**
  * Kimlikli sayfalar (T3a): "#teslim/12" → teslim ekranı (sıra 12), "#uretici/7" → üretici kartı (üretici 7).
@@ -63,6 +65,7 @@ export const KOSULLU_SAYFALAR = {
   kasa: "kasa_defteri",
   masraflar: "kasa_defteri",
   gunsonu: "kasa_defteri",
+  kantar: "kantar_acik",
 };
 
 /**
@@ -194,6 +197,9 @@ export function rozetSayilari(veri, ek) {
   sayilar.bekleyen = Number((veri.ozet && veri.ozet.bekleyen) || 0);
   sayilar.teslim = sira.filter(teslimBekliyor).length;
   sayilar.bitenler = sira.filter((s) => s.durum === "bitti" || s.durum === "iptal").length;
+  if (veri.ayar && veri.ayar.kantar_acik) {
+    sayilar.kantar = sira.filter((s) => s.durum !== "iptal" && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)).length;
+  }
   return sayilar;
 }
 

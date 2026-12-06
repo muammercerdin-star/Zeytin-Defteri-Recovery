@@ -32,6 +32,7 @@ import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
 import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
 const GOVDE_SINIRI = 4096;
@@ -309,6 +310,7 @@ async function gunListesi(request, env, simdi) {
   const gun = yaghaneGunu(simdi, o.gun_baslangic);
   const satirlar = await gorunenSatirlar(env.DB, o, gun);
   const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
+  await kantarBilgisiEkle(env.DB, h.sira);
   const duraklama = h.duraklama;
   const sayac = await env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first();
   const isabet = await isabetOzeti(env.DB, o.yaghane_id, gun);
@@ -318,7 +320,7 @@ async function gunListesi(request, env, simdi) {
     saat: saatDakika(simdi),
     ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
     yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
-    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi) },
+    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), ...(await kantarAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi) },
     ozet: {
       bekleyen: h.t.bekleyen,
       bekleyen_kg: h.t.bekleyenKg,
@@ -351,6 +353,7 @@ function kokpitSatiri(s) {
     satir[alan] = bosIse(s[alan]) ? null : s[alan];
   }
   satir.kap = s.kap || "kasa";
+  kantarSatiriEkle(satir, s);
   return satir;
 }
 
@@ -543,9 +546,11 @@ async function kokpit(request, env, simdi) {
     satirlar = satirlar.filter((s) => s.gun === gun);
   }
   const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
+  await kantarBilgisiEkle(env.DB, h.sira);
   const teslimVar = await sutunVar(env.DB, "sira", "teslim");
   const sonuc = await sonucAyari(env.DB, o.yaghane_id);
   const patron = await patronAyari(env.DB, o.yaghane_id);
+  await kokpitKantarEkle(env.DB, patron.kantar_acik, h.sira);
   return json({
     yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
     gun,
@@ -749,6 +754,10 @@ async function yeniMusteri(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   const veri = await govdeOku(request);
   return tekSefer(env, o, veri, simdi, async () => {
+    const kantar = await kantarCagir(Hata, () => kantarYeniMusteriHazirla(env.DB, o, veri));
+    if (kantar && veri.kg === undefined) {
+      veri.kg = kantar.kg;
+    }
     const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
     const kg = sayi(veri.kg, 1, 100000);
     if (kasaGelen === null || kg === null) {
@@ -830,6 +839,9 @@ async function yeniMusteri(request, env, simdi) {
         if (kap !== "kasa") {
           await kapYaz(env.DB, o.yaghane_id, r.meta.last_row_id, kap);
         }
+        if (kantar) {
+          await kantarSatirKaydet(env.DB, o.yaghane_id, r.meta.last_row_id, kantar);
+        }
         const sonuc = {
           id: r.meta.last_row_id,
           sira_no: ust.no,
@@ -840,6 +852,9 @@ async function yeniMusteri(request, env, simdi) {
         };
         if (kodDegisti) {
           sonuc.kod_degisti = true;
+        }
+        if (kantar) {
+          kantarSonucEkle(sonuc, kantar);
         }
         return { durum: 201, sonuc };
       } catch (e) {
@@ -2755,6 +2770,7 @@ async function ayarDegistir(request, env, simdi) {
   }
   // Kasa ve cari (T3a): kasa_acik 0/1, teneke16_kurus, bidon5_kurus. Yalnız ofis; kokpitteki kasa_acik aynı sütundur.
   await kasaAyariYaz(env.DB, o, veri, sonuc);
+  await kantarCagir(Hata, () => kantarAyariYaz(env.DB, o, veri, sonuc));
   return json(sonuc);
 }
 
@@ -3462,6 +3478,12 @@ export async function apiIstegi(request, env, ctx, simdi) {
     const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri|duzelt|teslim)$/.exec(yol);
     if (islem && yontem === "POST") {
       return await durumIslemi(request, env, simdi, Number(islem[1]), islem[2], ctx);
+    }
+    const kantarIslem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(tartim|parca)$/.exec(yol);
+    if (kantarIslem && yontem === "POST") {
+      return await kantarIstegi(request, env, simdi, Number(kantarIslem[1]), kantarIslem[2], {
+        Hata, oturumGerekli, govdeOku, tekSefer, duraklamaOku, gizliTuz: () => gizliTuz(env), satirEkle, kapYaz, origin: siteOrigin(env, request),
+      });
     }
     if (yol === "/api/sira/bul" && yontem === "POST") {
       return await ciftciBul(request, env, simdi);

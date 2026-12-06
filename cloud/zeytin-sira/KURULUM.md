@@ -133,7 +133,7 @@ cat ~/tohum.sql
    gelen linki **başka bir telefonda** aç: "Sıranız …", isim **görünmemeli**.
 5. Havuzcu telefonunu **uçak moduna** al → bir müşteriye **Başlat** → üstte "Çevrimdışı, 1 işlem bekliyor" →
    uçak modunu kapat → birkaç saniyede "● Bağlı".
-6. **Ekrana yansıt (TV)** sekmesi: isimler "Deneme" gibi kısaltılmış, kilo yok.
+6. **Ekrana yansıt (TV)** sekmesi: isimler varsayılan olarak "Deneme K." gibi kısaltılmış (istenirse bu TV tarayıcısındaki Ayarlar'dan tam ad açılabilir), kantarlı kayıtlarda NET kilo gösterilir; kasa ve telefon görünmez.
 7. `https://sira.zeytindefteri.tr/bul/?f=ornekyaghane` → kod + telefonunun son 2 hanesi → kendi sıra sayfan.
 8. Deneme kayıtlarını bırakabilirsin (24 saatte isimler, 90 günde satırlar kendiliğinden silinir).
 

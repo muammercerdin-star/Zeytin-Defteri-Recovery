@@ -13,6 +13,7 @@ import {
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
+import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { api, asitYazi, dugme, el, kg, randiman, saat, yagMiktar } from "./ortak.js";
 
 /** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR ile aynı). */
@@ -708,6 +709,7 @@ function sonucKarti(s) {
     sayiKutusu("Randıman", randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt"), ort ? "bugün ort. " + ort : null),
     sayiKutusu("Asit", s.asit === null || s.asit === undefined ? "–" : asitYazi(s.asit), null)
   );
+  kantarTeslimOzeti(izgara, s);
   kart.append(izgara);
   return kart;
 }
@@ -1204,6 +1206,7 @@ function fisBas(s, ad, teslimAni, hesap, yagOdeme) {
     ucretKg: s.ucret_kg,
     teslim: teslimAni,
     zaman: s.bitis || v.simdi,
+    ...kantarFisEkBilgi(s),
     hesap,
   });
 }
