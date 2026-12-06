@@ -98,6 +98,8 @@ final class KokpitModel {
     final long sonOlayId;
     /** Ofiste tahsilat / cari açık mı (ayar.kasa_acik; T3b). Alan yoksa kapalı: Cari sekmesi bilgi kartında kalır. */
     final boolean kasaAcik;
+    /** Kasa ve yağhane gün başlangıcı ("05:00"); eksikse "05:00". */
+    final String gunBaslangic;
     /** Hat durma eşiği (dakika); null = hat uyarısı kapalı (Faz 3). */
     final Integer hatEsikDk;
     /** Bu patron hesabının kayıtlı bildirim cihazı var mı; sunucu eskiyse (alan yoksa) null. */
@@ -136,6 +138,7 @@ final class KokpitModel {
         okunmamis = (int) uzun(ol, "okunmamis", 0);
         sonOlayId = uzun(ol, "son_id", 0);
         kasaAcik = dogru(a, "kasa_acik");
+        gunBaslangic = gunBaslangicOku(a);
         Double esik = sayi(a, "hat_esik_dk");
         hatEsikDk = esik == null ? null : esik.intValue();
         JSONObject bil = nesne(o, "bildirim");
@@ -400,5 +403,18 @@ final class KokpitModel {
 
     private static String bosIseYok(String s, String varsayilan) {
         return s == null ? varsayilan : s;
+    }
+
+    private static String gunBaslangicOku(JSONObject a) {
+        String s = metin(a, "gun_baslangic");
+        if (s != null && s.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) {
+            return s;
+        }
+        Double d = sayi(a, "gun_baslangic");
+        if (d != null && d >= 0 && d <= 23 && d == Math.rint(d)) {
+            int saat = d.intValue();
+            return (saat < 10 ? "0" : "") + saat + ":00";
+        }
+        return "05:00";
     }
 }
