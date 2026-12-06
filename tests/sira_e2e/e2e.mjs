@@ -909,8 +909,26 @@ try {
   await sahaSayfa.setViewportSize({ width: 390, height: 844 });
   const olcu390 = await sahaSayfa.evaluate(() => document.getElementById("saha-teslim-et").getBoundingClientRect().height);
   check(olcu390 >= 52, "390×844: teslim düğmesi ≥ 52 px (" + Math.round(olcu390) + ")");
+  const teslimOnce = await sahaSayfa.evaluate(() => {
+    const kart = document.querySelector('[data-saha-kart="teslim"]');
+    const etiket = (kart.querySelector(".panel-saha-etiket").textContent || "").trim();
+    const baslik = (kart.querySelector(".panel-saha-baslik").textContent || "").trim();
+    const m = /(\d+)/.exec(etiket);
+    return { baslik, sayi: m ? Number(m[1]) : 0 };
+  });
   await sahaSayfa.click("#saha-teslim-et");
-  await sahaSayfa.waitForFunction(() => (document.getElementById("saha-ekran").textContent || "").includes("Teslim bekleyen yok"));
+  await sahaSayfa.waitForFunction((once) => {
+    const kart = document.querySelector('[data-saha-kart="teslim"]');
+    if (!kart) {
+      return false;
+    }
+    const etiket = (kart.querySelector(".panel-saha-etiket").textContent || "").trim();
+    const baslik = (kart.querySelector(".panel-saha-baslik").textContent || "").trim();
+    const m = /(\d+)/.exec(etiket);
+    const yeniSayi = m ? Number(m[1]) : 0;
+    return baslik !== once.baslik && yeniSayi === once.sayi - 1;
+  }, teslimOnce);
+  check(true, "390×844: teslim edilen kayıt (" + teslimOnce.baslik + ") Teslim bekleyen kartından çıktı");
   // Çevrimdışı kayıt → bağlantı gelince tek gönderim (op_id).
   await sahaSayfa.click("#saha-yeni-musteri");
   await sahaSayfa.fill("#y-kasa", "4");
