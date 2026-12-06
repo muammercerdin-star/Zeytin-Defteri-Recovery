@@ -260,3 +260,14 @@ sonraki iş emirleri T numarasıyla yazılır. Yukarıdaki sabit kararlar (A–H
 - **T9 — Raporlar:** sezon ve dönem raporları, dışa aktarım.
 - **T10 — Kapanış:** temizlik (`TezgahWebMill`, `YaghaneWebBridge`, web/tezgah yağhane paneli ve TV), yasal metin 2.9,
   Play Veri Güvenliği doğrulaması ve 1.7.0 (eski Faz 6).
+
+## K) Ek fazlar T11–T15
+
+T1–T10 yol haritasına ek olarak planlanan sahaya ve işletme sürekliliğine dönük ek fazlar (T15 iş emriyle eklendi;
+yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
+
+- **T11 — Otomatik SMS** (`goc-sms`): SMS açık fabrikada sırası yaklaşan / hazır olan çiftçiye otomatik bildirim; telefon numarası yalnız fabrika anahtarıyla şifreli ve geçici olarak geçer, SMS gidince silinir.
+- **T12 — Numune ve teklif** (`goc-numune`): zeytin numunesi kaydı, analiz sonucu ve üreticiye fiyat teklifi akışı (şifreli fiyat ve notlar).
+- **T13 — Makine bakım** (`goc-bakim`): hat / dekantör / malaksör bakım ve arıza günlüğü, periyodik bakım uyarıları.
+- **T14 — Sezon devri ve kıyas** (göç yok): sezon açılış / kapanış devri ve mevcut sezon kayıtlarından dönemler arası verim / randıman kıyası.
+- **T15 — Tablet saha modu** (göç yok): ofis panelinde dokunmatik saha modu (yalnız yeni görünümde, varsayılan kapalı; `zd_saha_modu` ve `?saha=1|0`; büyük düğmeler ≥ 52 px, kaydırmasız hızlı kartlar, mevcut `kuyruk.js` deseniyle çevrimdışı ofis kuyruğu ve bağlantı durumu rozeti).
