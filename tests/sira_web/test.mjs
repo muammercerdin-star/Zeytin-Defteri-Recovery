@@ -1742,6 +1742,10 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(cssT15.includes("min-height: 52px; min-width: 52px;") && cssT15.includes("min-height: 62px;"), "panel.css: dokunma hedefleri ≥ 52 px, bekleyen satırlar ≥ 62 px");
   check(cssT15.includes("html.yeni-panel.saha-modu"), "panel.css saha stilleri yalnız html.yeni-panel.saha-modu altında");
   check(swT15.includes('"/yaghane/ofis.html"') && swT15.includes('"/yaghane/js/saha.js"') && swT15.includes('"/yaghane/js/sahaHesap.js"'), "sw.js DOSYALAR listesinde ofis.html, saha.js, sahaHesap.js var");
+  const kjT15 = readFileSync(join(js, "kasa.js"), "utf8");
+  const kdT15 = readFileSync(join(js, "kasaDefteri.js"), "utf8");
+  check(/function teslimSonra\(siraId, metin\) \{[\s\S]*?if \(k\.t && k\.t\.siraId === siraId\)[\s\S]*?if \(k\.yardim\.yenile\)/.test(kjT15), "kasa.js teslimSonra: k.t yalnız aynı siraId ise sıfırlanır ve k.yardim.yenile çağrılır");
+  check(/const bekleyenOp = cevap\.govde\.op_id;[\s\S]*?if \(d\.masraf && d\.masraf\.op === bekleyenOp\)/.test(kdT15), "kasaDefteri.js masraf basari: d.masraf yalnız aynı op ise sıfırlanır");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

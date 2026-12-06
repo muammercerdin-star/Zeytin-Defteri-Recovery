@@ -811,13 +811,16 @@ function hizliMasraf(gun) {
     const cevap = await kasaYaz("/api/yaghane/kasa", { op_id: f.op, kaynak: "MASRAF", veri_sifreli: await sifrele(f.op, sonuc.nesne) }, gun);
     kaydet.disabled = false;
     if (cevap && cevap.agHatasi && d.yardim.paraBeklet) {
+      const bekleyenOp = cevap.govde.op_id;
       d.yardim.paraBeklet({
         yol: "/api/yaghane/kasa",
         govde: cevap.govde,
         ozet: "Masraf · " + kategoriAdi(sonuc.nesne.kategori),
         basari: async () => {
           gunUnut(gun);
-          d.masraf = { kategori: f.kategori, tutar: "", sekil: f.sekil, not: "", op: null, iz: null };
+          if (d.masraf && d.masraf.op === bekleyenOp) {
+            d.masraf = { kategori: f.kategori, tutar: "", sekil: f.sekil, not: "", op: null, iz: null };
+          }
           mesaj(kategoriAdi(sonuc.nesne.kategori) + " · " + tlYaz(kurus) + " masraf kaydedildi.");
           await kasaDefteriSayfa("kasa");
         },
