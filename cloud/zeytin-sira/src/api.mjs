@@ -27,6 +27,7 @@ import {
   yeniKod,
   yeniToken,
 } from "./guvenlik.mjs";
+import { bakimAyariYaz, bakimGunYaniti, bakimIstegi, bakimOlayAdlariEkle } from "./bakim.mjs";
 import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
@@ -506,6 +507,7 @@ async function olaylar(request, env, simdi) {
     kullanici_adi: x.kullanici_adi || null,
   }));
   const durum = await olayDurumu(env.DB, o);
+  await bakimOlayAdlariEkle(env.DB, o, liste);
   return json({ olaylar: liste, okunmamis: durum.okunmamis });
 }
 
@@ -2755,6 +2757,7 @@ async function ayarDegistir(request, env, simdi) {
   }
   // Kasa ve cari (T3a): kasa_acik 0/1, teneke16_kurus, bidon5_kurus. Yalnız ofis; kokpitteki kasa_acik aynı sütundur.
   await kasaAyariYaz(env.DB, o, veri, sonuc);
+  await bakimAyariYaz(env.DB, o, veri, sonuc, bakimYardim());
   return json(sonuc);
 }
 
@@ -3368,6 +3371,9 @@ export async function apiIstegi(request, env, ctx, simdi) {
       return await cikis(request, env);
     }
     if (yol === "/api/yaghane/gun" && yontem === "GET") {
+      return await bakimGunYaniti(request, env, simdi, gunListesi, oturumGerekli, json);
+    }
+    if (yol === "/api/yaghane/gun" && yontem === "GET") {
       return await gunListesi(request, env, simdi);
     }
     if (yol === "/api/yaghane/kokpit" && yontem === "GET") {
@@ -3488,6 +3494,10 @@ export async function apiIstegi(request, env, ctx, simdi) {
     if (fcm && yontem === "DELETE") {
       return await fcmVazgec(request, env, simdi, fcm[1]);
     }
+    const bakimCevap = await bakimIstegi(yol, yontem, request, env, simdi, ctx, bakimYardim());
+    if (bakimCevap) {
+      return bakimCevap;
+    }
     throw new Hata(404, "YOK", "Bulunamadı.");
   } catch (e) {
     if (e instanceof Hata) {
@@ -3496,4 +3506,21 @@ export async function apiIstegi(request, env, ctx, simdi) {
     // İç hata: ayrıntı (ve olası kişisel veri) cevaba ya da loga yazılmaz.
     return json({ hata: "SUNUCU", mesaj: "Bir sorun oldu, tekrar dene." }, 500);
   }
+}
+
+function bakimYardim() {
+  return {
+    Hata,
+    json,
+    govdeOku,
+    oturumGerekli,
+    ofisGerekli,
+    kasaAcikGerekli,
+    gocKasaGerekli,
+    kasaGunu,
+    kasaOplariBos,
+    kapanisBul,
+    gocOlayVar,
+    patronIteleGuvenli,
+  };
 }
