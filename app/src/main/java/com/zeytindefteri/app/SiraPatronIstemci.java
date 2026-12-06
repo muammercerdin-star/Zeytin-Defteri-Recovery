@@ -144,6 +144,16 @@ final class SiraPatronIstemci {
         return metin;
     }
 
+    /** GET /api/yaghane/bakim: makineler ve son şifreli bakım kayıtları. */
+    String bakim() throws PatronYanit.Hata {
+        String metin = getir("/api/yaghane/bakim?limit=50");
+        if (BakimModel.oku(metin) == null) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        depo.bakimOnbellekYaz(metin, System.currentTimeMillis());
+        return metin;
+    }
+
     // ------------------------------------------------------------------ cari (T3b, yalnız GET)
 
     /** GET /api/yaghane/uretici: bütün üreticiler, ham JSON (veri_sifreli). Önbelleğe cariYenile yazar. */

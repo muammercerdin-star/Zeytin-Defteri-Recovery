@@ -577,6 +577,7 @@ public final class YaghaneUi {
         final String[] items = {
             "Fabrika parolasını yeniden gir",
             "Bildirimler",
+            "Makine durumu",
             "Kullanım şekli · " + role,
             "Ayarlar",
             "Yedekle / Geri yükle",
@@ -594,14 +595,16 @@ public final class YaghaneUi {
         } else if (which == 1) {
             a.startActivity(new Intent(a, PatronBildirimAyarActivity.class));
         } else if (which == 2) {
-            RoleActivity.open(a, false);
+            a.startActivity(new Intent(a, PatronMakineActivity.class));
         } else if (which == 3) {
+            RoleActivity.open(a, false);
+        } else if (which == 4) {
             Intent settings = new Intent(a, MainActivity.class);
             settings.putExtra("open_section", "PROFILE");
             a.startActivity(settings);
-        } else if (which == 4) {
-            a.startActivity(new Intent(a, BackupActivity.class));
         } else if (which == 5) {
+            a.startActivity(new Intent(a, BackupActivity.class));
+        } else if (which == 6) {
             PatronEkran.cikis(a);
         } else {
             String surum = "Zeytin Defteri " + BuildConfig.VERSION_NAME + "\n\n"
