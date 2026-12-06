@@ -125,6 +125,14 @@ public final class VeriVektorTest {
         JSONObject n = FabrikaAnahtari.kayitCoz(anahtar, kisaAd, "cari_hareket", "op-x", sifrele(anahtar, kisaAd, "cari_hareket", "op-x", "{\"tur\":\"TENEKE\",\"tutar_kurus\":110000}"));
         bak(n != null && n.optLong("tutar_kurus", 0) == 110000L, "Java'da şifrelenen nesne çözülür");
 
+        // T4b: kasa_hareket ve gun_kapanis vektör alanları.
+        JSONObject kasaMasraf = FabrikaAnahtari.kayitCoz(anahtar, kisaAd, "kasa_hareket", "op-kasa-masraf-0001", vakalar.getJSONObject(4).getString("beklenen"));
+        bak(kasaMasraf != null && "C".equals(kasaMasraf.optString("yon")) && kasaMasraf.optLong("tutar_kurus", -1) == 180000L && "jeneratör".equals(kasaMasraf.optString("aciklama")), "kasa masraf vektörü");
+        JSONObject kasaIptal = FabrikaAnahtari.kayitCoz(anahtar, kisaAd, "kasa_hareket", "op-kasa-masraf-0002", vakalar.getJSONObject(7).getString("beklenen"));
+        bak(kasaIptal != null && "yanlış girildi".equals(kasaIptal.optString("iptal_sebep")), "kasa iptal sebebi Türkçe");
+        JSONObject gunKapanis = FabrikaAnahtari.kayitCoz(anahtar, kisaAd, "gun_kapanis", "kapanis|2026-12-05", vakalar.getJSONObject(8).getString("beklenen"));
+        bak(gunKapanis != null && gunKapanis.optLong("fark_kurus", 0) == -5000L && !gunKapanis.optBoolean("acilis", true) && gunKapanis.optString("not").contains("bozuk para"), "gün sonu kapanış vektörü");
+
         System.out.println((gecen == toplam ? "PASS " : "FAIL ") + gecen + "/" + toplam + " VeriVektor (tests/sira_web/veri-vektorleri.json)");
         if (gecen != toplam) {
             System.exit(1);

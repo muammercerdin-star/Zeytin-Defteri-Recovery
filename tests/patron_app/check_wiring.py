@@ -34,9 +34,11 @@ YENI = [
     "PatronBildirim.java", "PatronBildirimKayit.java", "PatronBildirimAyarActivity.java",
     # T3b
     "CariModel.java", "CariOnbellek.java", "PatronUreticiActivity.java",
+    # T4b
+    "KasaModel.java", "KasaOnbellek.java", "OlayKasaMetin.java", "PatronKasaDestek.java", "PatronKasaEkran.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
-       "CariModel.java", "CariOnbellek.java"]
+       "CariModel.java", "CariOnbellek.java", "KasaModel.java", "KasaOnbellek.java", "OlayKasaMetin.java"]
 
 # ---------------------------------------------------------------- log yok, saf sınıflarda android yok
 for name in YENI:
@@ -53,10 +55,11 @@ stub = (ROOT / "tests/patron_app/stubs/app/SiraBulut.java").read_text(encoding="
 check(taban == "https://sira.zeytindefteri.tr" and ('"' + taban + '"') in stub, "TABAN stub'ı gerçek değerle aynı")
 check(not re.search(r"header\(\s*\"Origin\"", ist) and "addHeader" not in ist, "Origin başlığı gönderilmez")
 check('header("Cookie", PatronYanit.CEREZ_ADI + "=" + cerez)' in ist, "çerez Cookie başlığıyla gider")
-uclar = sorted(set(re.findall(r'"(/api/yaghane/[a-z/]+)', ist)))
-check(uclar == ["/api/yaghane/cari", "/api/yaghane/cikis", "/api/yaghane/giris", "/api/yaghane/kokpit", "/api/yaghane/olaylar",
-                "/api/yaghane/olaylar/okundu", "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz", "/api/yaghane/uretici"],
-      "yalnız giris, cikis, kokpit, olaylar, okundu + Faz 3 patron/cihaz, patron/ayar + T3b cari, uretici: " + str(uclar))
+uclar = sorted(set(re.findall(r'"(/api/yaghane/[a-z/-]+)', ist)))
+check(uclar == ["/api/yaghane/cari", "/api/yaghane/cikis", "/api/yaghane/giris", "/api/yaghane/gun-kapanis",
+                "/api/yaghane/kasa", "/api/yaghane/kokpit", "/api/yaghane/olaylar", "/api/yaghane/olaylar/okundu",
+                "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz", "/api/yaghane/uretici"],
+      "yalnız beklenen GET + mevcut yazma uçları: " + str(uclar))
 check(ist.count(".post(RequestBody") == 5, "POST yalnız giris, okundu, cikis, patron/cihaz ve patron/ayar")
 check(not re.search(r"\.(put|patch)\(RequestBody", ist), "PUT/PATCH yok")
 check(ist.count(".delete(RequestBody") == 1, "DELETE yalnız bir yerde")
@@ -82,6 +85,14 @@ for name in YENI + ["PatronCariActivity.java", "PatronDefterActivity.java"]:
     if name == "SiraPatronIstemci.java":
         continue
     check('"/api/yaghane/cari' not in text and '"/api/yaghane/uretici' not in text, name + ": cari ucuna doğrudan istek yok")
+    check('"/api/yaghane/kasa' not in text and '"/api/yaghane/gun-kapanis' not in text, name + ": kasa ucuna doğrudan istek yok")
+
+# T4b: patron telefonu kasa için YAZMAZ — /kasa ve /gun-kapanis yalnız getir() (GET) ile; POST sayısı hala 5.
+kasa_govde = ist[ist.index("String kasaSayfasi("):]
+check('getir("/api/yaghane/kasa?gun="' in kasa_govde and 'getir("/api/yaghane/gun-kapanis?gun="' in kasa_govde
+      and 'getir("/api/yaghane/gun-kapanis?son=1&once="' in kasa_govde, "kasa: yalnız GET uçları")
+check(not re.search(r"\.(post|put|patch|delete)\(", kasa_govde) and "RequestBody" not in kasa_govde, "kasa bölümünde yazma çağrısı yok")
+check(ist.count('"/api/yaghane/kasa') == 1 and ist.count('"/api/yaghane/gun-kapanis') == 2, "kasa uçları istemcide tek yerde")
 
 # ---------------------------------------------------------------- depo
 depo = read("PatronDepo.java")
@@ -108,11 +119,17 @@ check("kayitCoz" not in cari_ob and "FabrikaAnahtari" not in cari_ob, "önbellek
 check("cariOnbellekYaz(String ureticiJson, String cariJson" in depo and "kayitCoz" not in depo and "CariModel" not in depo,
       "depo cari için yalnız ham JSON alır; model/çözme yok")
 for name in ["CariModel.java", "CariOnbellek.java", "PatronCariActivity.java", "PatronUreticiActivity.java",
-             "PatronDefterActivity.java", "YaghaneHomeActivity.java", "PatronEkran.java"]:
+             "PatronDefterActivity.java", "YaghaneHomeActivity.java", "PatronEkran.java",
+             "KasaModel.java", "KasaOnbellek.java", "OlayKasaMetin.java", "PatronKasaDestek.java", "PatronKasaEkran.java",
+             "PatronKasaActivity.java"]:
     text = read(name)
     check(not re.search(r"SharedPreferences|getSharedPreferences|putString|openFileOutput|FileOutputStream|FileWriter|"
-                        r"SQLiteDatabase|DatabaseHelper|Files\.write", text), name + ": çözülmüş cari diske yazılmaz")
+                        r"SQLiteDatabase|DatabaseHelper|Files\.write", text), name + ": çözülmüş cari/kasa diske yazılmaz")
     check(not re.search(r"\bLog\.[a-z]\(|System\.(out|err)|printStackTrace", text), name + ": log yok")
+check("kasaOnbellekYaz(String gun, String kasaJson" in depo and "KasaModel" not in depo, "depo kasa için yalnız ham JSON alır; model/çözme yok")
+check("kayitCoz" not in read("KasaOnbellek.java") and "FabrikaAnahtari" not in read("KasaOnbellek.java"), "kasa önbellek kuralları çözmez")
+check("Arrays.fill(anahtar, (byte) 0)" in read("PatronKasaDestek.java") and "PatronEkran.veriAnahtari(depo, k)" in read("PatronKasaDestek.java"),
+      "kasa veri anahtarı veriAnahtari() ile türetilir ve iş bitince sıfırlanır")
 check("Arrays.fill(anahtar, (byte) 0)" in read("PatronEkran.java") and "FabrikaAnahtari.veriAnahtari(sir, k.kisaAd)" in read("PatronEkran.java"),
       "veri anahtarı iz eşleşmesinden sonra türetilir ve iş bitince sıfırlanır")
 check("FabrikaAnahtari.izTutar(sir, k.kisaAd, k.anahtarIzi)" in read("PatronEkran.java"), "veri anahtarı yalnız iz tutarsa")
@@ -146,7 +163,32 @@ check("istemci.okundu(son)" in olay and "istemci.olaylar(" in olay, "olay ekran�
 
 bilgi = read("PatronBilgiActivity.java")
 check("Kasa ve cari ofis bilgisayarından girilecek; bu ekran yakında burada görünecek." in bilgi, "Cari/Kasa bilgi kartı")
-check("extends PatronBilgiActivity" in read("PatronKasaActivity.java"), "Kasa sekmesi bilgi kartında kalır (T4b)")
+check("extends PatronBilgiActivity" in read("PatronKasaActivity.java") and "new PatronKasaEkran(this)" in read("PatronKasaActivity.java"),
+      "PatronKasaActivity 0 satır silmeyle PatronBilgiActivity'den türeyip PatronKasaEkran'a bağlanır")
+
+# ---------------------------------------------------------------- T4b ekran ve güvenlik denetimleri
+pkd = read("PatronKasaDestek.java")
+pke = read("PatronKasaEkran.java")
+check("PatronBilgiActivity.YAKINDA" in pkd and "PatronKasaDestek.kasaKapaliKarti(a)" in pke,
+      "Kasa: kasa_acik=0 iken bilgi kartı gösterilir")
+check('"Kasa için fabrika parolasını girin"' in pkd and "PatronEkran.parolaEkrani(a)" in pkd and "PatronKasaDestek.kasaParolaKarti(a)" in pke,
+      "Kasa: parola yokken fabrika parolası kartı ve parola ekranı bağlantısı")
+kasa_arka = pkd[pkd.index("static PatronYanit.Hata kasaArkaPlanda("):pkd.index("static LinearLayout kokpitKasaKarti(")]
+check("CariHal.KASA_KAPALI" in kasa_arka and kasa_arka.index("CariHal.KASA_KAPALI") < kasa_arka.index("istemci.kasaYenile(")
+      and "depo.kasaOnbellekSil()" in kasa_arka, "kasa kapalıyken kasa ucuna istek yok, önbellek silinir")
+check(kasa_arka.index("hal != PatronEkran.CariHal.HAZIR") < kasa_arka.index("istemci.kasaYenile("),
+      "parola yokken kasa ucuna istek yok")
+kasa_yeniler = [n for n in YENI if "istemci.kasaYenile(" in read(n)]
+check(kasa_yeniler == ["PatronKasaDestek.java"], "kasa yenileme yalnız PatronKasaDestek.kasaArkaPlanda'dan: " + str(kasa_yeniler))
+for metin in ["\"Bugün\"", "\"Dün\"", "BUGÜN NET", "GÜN SONU KAPANIŞI", "ÖDEME ŞEKLİNE GÖRE", "MASRAF KATEGORİLERİ", "KASA HAREKETLERİ"]:
+    check(metin in pke, "Kasa ekranında: " + metin)
+check("YaghaneUi.ORANGE" in pkd and "YaghaneUi.ORANGE_DIM" in pkd and "kp.farkKurus == 0L" in pkd,
+      "fark != 0 iken turuncu rozet")
+check('"KASA BUGÜN NET"' in pkd and "PatronKasaDestek.kokpitKasaKarti" in home and "kasaGerekirseYenile()" in home,
+      "Kokpit: Kasa bugün net kartı ve 2 dk yenileme")
+home_kasa = home[home.index("private void kasaGerekirseYenile()"):home.index("/** Kokpit \"bildirim.cihaz_kayitli")]
+check("!k.kasaAcik" in home_kasa and "depo.kasaOnbellekSil()" in home_kasa and home_kasa.index("!k.kasaAcik") < home_kasa.index("SiraPatronIstemci.calistir("),
+      "Kokpit: kasa kapalıyken kasa ucuna istek atılmaz")
 
 # ---------------------------------------------------------------- T3b ekranları
 pe = read("PatronEkran.java")
@@ -188,7 +230,8 @@ check("if (cari != null" in defter, "Defter: kasa kapalı / parola yoksa rozet y
 check("cariModeli(PatronDepo depo, KokpitModel k)" in pe and "!k.kasaAcik" in pe[pe.index("static CariModel cariModeli("):], "cariModeli kasa kapalıyken null")
 for name in ["PatronBilgiActivity.java", "PatronCariActivity.java", "PatronKasaActivity.java", "PatronDefterActivity.java",
              "YaghaneHomeActivity.java", "PatronOlaylarActivity.java", "PatronEkran.java", "PatronUreticiActivity.java",
-             "CariModel.java", "CariOnbellek.java"]:
+             "CariModel.java", "CariOnbellek.java", "KasaModel.java", "KasaOnbellek.java", "OlayKasaMetin.java",
+             "PatronKasaDestek.java", "PatronKasaEkran.java"]:
     text = read(name)
     check("YaghaneFinance" not in text and "YaghaneQueue" not in text and "YaghaneWebBridge" not in text,
           name + ": yerel kasa/kuyruk ve web köprüsü yok")

@@ -20,6 +20,8 @@ PATRON="$PATRON $M/PatronDefterActivity.java $M/PatronBilgiActivity.java $M/Patr
 PATRON="$PATRON $M/PatronBildirim.java $M/PatronBildirimKayit.java $M/PatronBildirimAyarActivity.java"
 # T3b: cari (saf model + önbellek kuralları) ve üretici ekstresi ekranı.
 PATRON="$PATRON $M/CariModel.java $M/CariOnbellek.java $M/PatronUreticiActivity.java"
+# T4b: kasa (saf model, önbellek kuralları, olay metin yardımcısı, destek ve kasa ekranı).
+PATRON="$PATRON $M/KasaModel.java $M/KasaOnbellek.java $M/OlayKasaMetin.java $M/PatronKasaDestek.java $M/PatronKasaEkran.java"
 java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -Xlint:-serial -Werror -encoding UTF-8 --release 11 -d "$D" $STUBS \
   $M/UserRole.java $M/YaghaneQueue.java $M/YaghaneFinance.java $M/TurkishText.java $M/RoleActivity.java \
   $M/YaghaneUi.java $M/YaghaneHomeActivity.java $M/YaghaneLedgerActivity.java $M/YaghaneCariActivity.java \

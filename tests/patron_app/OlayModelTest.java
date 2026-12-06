@@ -148,6 +148,15 @@ public final class OlayModelTest {
         esit("Tartım değiştirildi", OlayModel.etiket("TARTIM_DEGISTI"), "etiket TARTIM_DEGISTI");
         // Bildirim aynı metni kullanır (PatronBildirim.goster → OlayModel.metin); kilit ekranı yine içeriksiz.
         esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı T3b'de de içeriksiz");
+
+        // ------------------------------------------------------------ T4b: kasa olay metinleri
+        esit("Kasa kaydı silindi · 17:05", metin(41, t1705, "KASA_SILINDI", null, null, null, null), "KASA_SILINDI kullanıcısız");
+        esit("Kasa kaydı aynı anda değiştirildi (sürüm 1 → 2) · ofis2 · 17:05", metin(42, t1705, "KASA_EZILDI", null, 1.0, 2.0, "ofis2"), "KASA_EZILDI sürüm değişimi");
+        esit("Gün sonu kapanışı değiştirildi (05.12 · 2. sürüm) · ofis1 · 17:05", metin(43, t1705, "KAPANIS_DEGISTI", null, 20261205.0, 2.0, "ofis1"), "KAPANIS_DEGISTI gün ve sürüm");
+        esit("Gün sonu kapanışı değiştirildi (3. sürüm) · ofis1 · 17:05", metin(44, t1705, "KAPANIS_DEGISTI", null, 20260230.0, 3.0, "ofis1"), "KAPANIS_DEGISTI geçersiz gün atlanır");
+        esit("05.12", OlayKasaMetin.gunMetni(20261205.0), "gün sayısı 05.12 biçimi");
+        esit(null, OlayKasaMetin.gunMetni(null), "null gün sayısı");
+        esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı T4b'de de içeriksiz");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {
