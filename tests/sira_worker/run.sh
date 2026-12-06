@@ -17,3 +17,7 @@ node --no-warnings tests/sira_worker/cari_dokum.mjs
 node --no-warnings tests/sira_worker/kasa.mjs
 # T4a kabul kanıtı: gerçek şifrelemeyle yazılan kasa ve kapanıştan sonra D1 dökümünde tutar, kategori ya da not düz geçmez.
 node --no-warnings tests/sira_worker/kasa_dokum.mjs
+# T8: kantar tartımı (goc-kantar.sql, kantar_acik, brüt/ara/dara, parçalı araç, KILO_DEGISTI ayrımı, 24 saat temizliği).
+node --no-warnings tests/sira_worker/kantar.mjs
+# T8 kabul kanıtı: gerçek plaka şifrelemeyle yazılan kayıtlardan sonra D1 dökümünde plaka ve telefon düz geçmez.
+node --no-warnings tests/sira_worker/kantar_dokum.mjs

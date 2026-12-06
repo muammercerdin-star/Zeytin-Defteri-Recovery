@@ -148,6 +148,16 @@ public final class OlayModelTest {
         esit("Tartım değiştirildi", OlayModel.etiket("TARTIM_DEGISTI"), "etiket TARTIM_DEGISTI");
         // Bildirim aynı metni kullanır (PatronBildirim.goster → OlayModel.metin); kilit ekranı yine içeriksiz.
         esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı T3b'de de içeriksiz");
+
+        // T8: Kantar elle kilo düzeltmesinde KILO_DEGISTI olayı müşteri adıyla ve Türkçe binlik ayraçla üretilir.
+        String kantarKiloJson = "{\"olaylar\":[{\"id\":41,\"zaman\":" + t1610 + ",\"kod\":\"KILO_DEGISTI\",\"sira_no\":6,"
+                + "\"eski\":3420,\"yeni\":850,\"kullanici_adi\":\"ofis1\",\"ad_sifreli\":"
+                + JSONObject.quote(a.getString("metin")) + "}],\"okunmamis\":1}";
+        OlayModel kantarKilo = OlayModel.oku(kantarKiloJson).adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd);
+        esit("Sıra 6 · " + ad + " kilo değişti: 3.420 → 850 kg · ofis1 · 16:10",
+                OlayModel.metin(kantarKilo.olaylar.get(0)), "T8 elle kilo değişimi adlı metin");
+        esit("Sıra 6 kilo değişti: 3.420 → 850 kg · ofis1 · 16:10",
+                OlayModel.metin(OlayModel.oku(kantarKiloJson).olaylar.get(0)), "T8 kilo değişimi ad çözülemezse sıra no");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {
