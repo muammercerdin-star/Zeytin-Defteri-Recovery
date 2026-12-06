@@ -425,6 +425,17 @@ export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
     }
     uyarilar.push(uyari);
   }
+  if (ayar.bakim_acik && Array.isArray(ayar.bakim_uyari) && ayar.bakim_uyari.length) {
+    for (const m of ayar.bakim_uyari) {
+      const kalan = Number(m.kalan_saat || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+      uyarilar.push({
+        tur: "bakim",
+        baslik: (m.ad || "Makine") + " bakımı",
+        metin: kalan + " saat kaldı.",
+        baglanti: { href: "#bakim", ad: "Makine ve bakım", son: " sayfasına git." },
+      });
+    }
+  }
   return uyarilar;
 }
 

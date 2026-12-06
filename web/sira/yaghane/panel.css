@@ -625,3 +625,33 @@ html.yeni-panel .panel-saha-alt-dugmeler {
   html.yeni-panel .panel-saha-kart { min-height: 0; }
   html.yeni-panel .panel-saha-alt-dugmeler { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------------- T13 makine ve bakım */
+html.yeni-panel .panel-bakim-sayaclar { display: flex; flex-direction: column; gap: 14px; }
+html.yeni-panel .panel-bakim-satir {
+  display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--p-cizgi);
+}
+html.yeni-panel .panel-bakim-satir:first-child { padding-top: 0; border-top: 0; }
+html.yeni-panel .panel-bakim-satir.pasif { opacity: 0.6; }
+html.yeni-panel .panel-bakim-ust {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+html.yeni-panel .panel-bakim-ad { font-size: 16px; color: var(--yazi); }
+html.yeni-panel .panel-bakim-sag-bilgi { display: flex; align-items: center; gap: 10px; }
+html.yeni-panel .panel-bakim-saat { font-size: 14px; font-weight: 700; color: var(--p-soluk); }
+html.yeni-panel .panel-bakim-mini { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+html.yeni-panel .panel-bakim-cubuk { background: #E3EAE0; height: 10px; }
+html.yeni-panel .panel-ilerleme-dolu.yesil { background: var(--p-yesil); }
+html.yeni-panel .panel-ilerleme-dolu.sari { background: #D9822B; }
+html.yeni-panel .panel-ilerleme-dolu.kirmizi { background: #C83E37; }
+html.yeni-panel .panel-bakim-alt { margin: 0; font-size: 13px; color: var(--p-soluk); }
+html.yeni-panel .panel-bakim-alt.sari { color: #9A5812; font-weight: 700; }
+html.yeni-panel .panel-bakim-alt.kirmizi { color: #A62620; font-weight: 700; }
+html.yeni-panel .panel-bakim-tur {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: #EAF2E4; color: #2D5A1B;
+}
+html.yeni-panel .panel-bakim-tur.ariza { background: #FCEAEA; color: #A62620; }
+html.yeni-panel .panel-bakim-tur.parca { background: #FFF4DC; color: #8F540D; }
+html.yeni-panel .panel-bakim-sec { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; margin: 4px 0; }
+html.yeni-panel .panel-bakim-sec input { width: auto; min-height: 0; margin: 0; }

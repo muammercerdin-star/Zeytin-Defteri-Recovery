@@ -6,6 +6,7 @@
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
 import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
+import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 
@@ -228,7 +229,9 @@ function sayfalariKur(main, p) {
     sayfaKabi("kasa", kasaDefteriKabi("kasa")),
     sayfaKabi("masraflar", kasaDefteriKabi("masraflar")),
     sayfaKabi("gunsonu", kasaDefteriKabi("gunsonu")),
+    sayfaKabi("bakim", bakimKabi()),
   ];
+  panel.kaplar.get("ayarlar").append(bakimAyarKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
   const sahaKap = sahaKabi();
@@ -348,6 +351,10 @@ function seciliIsaretle() {
 
 function rozetleriYaz() {
   const sayilar = rozetSayilari(panel.veri, { borclu: kasaBorcluSayisi(), gunsonu: gunSonuAcikMi() });
+  const bakim = bakimUyariSayisi();
+  if (bakim !== undefined) {
+    sayilar.bakim = bakim;
+  }
   for (const r of document.querySelectorAll(".panel-rozet")) {
     rozetYaz(r, sayilar[r.dataset.rozet] || 0);
   }
@@ -394,6 +401,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   // T3a: kasa sayfaları kasa.js'te çizilir; öteki sayfalarda yalnız hangi sayfada olunduğu bildirilir.
   kasaSayfa(panel.sayfa, panel.kimlik);
   kasaDefteriSayfa(panel.sayfa);
+  bakimSayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
     $("panel-baslik").focus({ preventScroll: true });
@@ -531,6 +539,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   sahaVerisi(veri, anahtarDurumu);
   kasaVerisi(veri, anahtarDurumu);
   kasaDefteriVerisi(veri, anahtarDurumu);
+  bakimVerisi(veri, anahtarDurumu);
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.
@@ -555,6 +564,7 @@ export function panelBagla(yardim) {
   gostergeYardimi(yardim);
   kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
   kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
+  bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
 }
 
 if (typeof document !== "undefined") {
