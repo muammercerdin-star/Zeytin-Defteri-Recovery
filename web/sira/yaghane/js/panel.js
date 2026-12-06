@@ -8,6 +8,7 @@ import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYa
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
+import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 
 const SAAT_MS = 15000;
 const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false };
@@ -236,6 +237,7 @@ function sayfalariKur(main, p) {
     panel.kaplar.get("ozet").prepend(sahaKap);
   }
   sahaKullanimKartiBagla(p.kullanim);
+  panel.kaplar.get("ayarlar").append(smsAyarKabi());
   const ust = ustKur(p);
   const artik = artikKabi(p.eski);
   main.prepend(ust, uyarilar, ortak);
@@ -531,6 +533,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   sahaVerisi(veri, anahtarDurumu);
   kasaVerisi(veri, anahtarDurumu);
   kasaDefteriVerisi(veri, anahtarDurumu);
+  smsVerisi(veri, anahtarDurumu);
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.
@@ -555,6 +558,7 @@ export function panelBagla(yardim) {
   gostergeYardimi(yardim);
   kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
   kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
+  smsYardimi(yardim);
 }
 
 if (typeof document !== "undefined") {

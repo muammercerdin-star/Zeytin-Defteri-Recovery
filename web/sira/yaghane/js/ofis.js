@@ -7,6 +7,7 @@ import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
+import { smsKayitGonder } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
@@ -949,6 +950,7 @@ async function yeniEkle(olay) {
   if (g.tel) {
     defter().kaydet(r.body.kod, { tel: g.tel });
   }
+  await smsKayitGonder(r.body, g.tel);
   $("y-sonuc").append(dugme("Fiş yazdır", "kucuk", () => fisBas(bilgi)));
   $("y-sonuc").classList.remove("gizli");
   qrGoster(bilgi);
