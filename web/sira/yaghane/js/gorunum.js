@@ -8,6 +8,7 @@
   "use strict";
   var ANAHTAR = "zd_gorunum";
   var ESKI_ANAHTAR = "zs_gorunum";
+  var SAHA_ANAHTAR = "zd_saha_modu";
   var YEDEK_MS = 3000;
 
   function depo() {
@@ -50,23 +51,36 @@
     }
   }
 
-  function kayitliSecim(d) {
+  function adrestenSaha() {
+    var deger = null;
+    try {
+      deger = new URLSearchParams(window.location.search).get("saha");
+    } catch (e) {
+      deger = null;
+    }
+    if (deger === "1" || deger === "0") {
+      return deger;
+    }
+    return null;
+  }
+
+  function kayitliAnahtar(d, anahtar) {
     if (!d) {
       return null;
     }
     try {
-      return d.getItem(ANAHTAR);
+      return d.getItem(anahtar);
     } catch (e) {
       return null;
     }
   }
 
-  function kaydet(d, deger) {
+  function anahtarKaydet(d, anahtar, deger) {
     if (!d) {
       return;
     }
     try {
-      d.setItem(ANAHTAR, deger);
+      d.setItem(anahtar, deger);
     } catch (e) {
       // depolama kapalıysa seçim yalnız bu açılış için geçerli
     }
@@ -76,15 +90,25 @@
   eskiAdiAktar(d);
   var secim = adrestenSecim();
   if (secim) {
-    kaydet(d, secim);
+    anahtarKaydet(d, ANAHTAR, secim);
   } else {
-    secim = kayitliSecim(d) === "yeni" ? "yeni" : "eski";
+    secim = kayitliAnahtar(d, ANAHTAR) === "yeni" ? "yeni" : "eski";
   }
   if (secim !== "yeni") {
     return;
   }
   var kok = document.documentElement;
   kok.classList.add("yeni-panel");
+  // Saha modu (T15): yalnız yeni görünümde geçerlidir; ?saha=1|0 > localStorage "zd_saha_modu" > kapalı.
+  var sahaSecim = adrestenSaha();
+  if (sahaSecim !== null) {
+    anahtarKaydet(d, SAHA_ANAHTAR, sahaSecim);
+  } else {
+    sahaSecim = kayitliAnahtar(d, SAHA_ANAHTAR);
+  }
+  if (sahaSecim === "1") {
+    kok.classList.add("saha-modu");
+  }
   // panel.js yüklenemezse içerik sonsuza dek gizli kalmasın.
   window.setTimeout(function () {
     kok.classList.add("panel-hazir");
