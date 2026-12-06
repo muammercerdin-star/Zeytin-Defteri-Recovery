@@ -855,6 +855,80 @@ try {
   check(await ofis.locator("#panel-nav").count() === 0 && await ofis.locator(".marka-cubuk").isVisible(), "?gorunum=eski eski görünüme döndürür");
   check(await ofis.evaluate(() => localStorage.getItem("zd_gorunum")) === "eski", "seçim tarayıcıda saklanır (zd_gorunum)");
   check((await ofis.textContent("#gorunum-dugme")).includes("kapalı"), "Kullanım kartında görünüm düğmesi kapalı görünür");
+  check(await ofis.locator("#saha-ekran, #saha-oneri, #saha-ust-dugme").count() === 0, "eski görünümde saha modu öğeleri yok");
+
+  // ------------------------------------------------ T15: tablet saha modu (1024×768, 768×1024, 390×844 ve çevrimdışı kuyruk)
+  const sahaCtx = await tarayici.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
+  const sahaSayfa = await sahaCtx.newPage();
+  izle(sahaSayfa, "saha");
+  await sahaSayfa.goto(SITE + "/yaghane/");
+  await sahaSayfa.fill("#ad", "ofis1");
+  await sahaSayfa.fill("#sifre", "ofis-sifresi-1");
+  await sahaSayfa.click("#gir");
+  await sahaSayfa.waitForURL("**/yaghane/ofis.html");
+  // Yeni görünüm, 1024×768: öneri şeridi bir kez çıkar, kapatılınca bir daha sorulmaz.
+  await sahaSayfa.goto(SITE + "/yaghane/ofis.html?gorunum=yeni");
+  await sahaSayfa.waitForSelector("#saha-oneri");
+  await sahaSayfa.click("#saha-oneri-kapat");
+  check(await sahaSayfa.locator("#saha-oneri").count() === 0, "1024×768 öneri şeridi kapatılır");
+  await sahaSayfa.reload();
+  await sahaSayfa.waitForSelector("#saha-ust-dugme");
+  check(await sahaSayfa.locator("#saha-oneri").count() === 0, "öneri şeridi kapatılınca bir daha sorulmaz");
+  // Saha modunu üst şeritten aç ve 1024×768'de kaydırmasız 3 ana kartı ölç.
+  await sahaSayfa.click("#saha-ust-dugme");
+  await sahaSayfa.waitForSelector("#saha-ekran .panel-saha-kartlar");
+  check(await sahaSayfa.evaluate(() => localStorage.getItem("zd_saha_modu")) === "1", "saha modu zd_saha_modu=1 olarak saklanır");
+  const kartOlcum = await sahaSayfa.evaluate(() => {
+    const kartlar = [...document.querySelectorAll("#saha-ekran .panel-saha-kart")];
+    return { sayi: kartlar.length, enAlt: Math.max(...kartlar.map((k) => k.getBoundingClientRect().bottom)) };
+  });
+  check(kartOlcum.sayi === 3 && kartOlcum.enAlt <= 768, "1024×768'de 3 ana kart kaydırmadan görünür: alt=" + Math.round(kartOlcum.enAlt));
+  // 768×1024'te başlat → bitir → yağ yaz → teslim ve ≥ 52 px / ≥ 62 px ölçüm.
+  await sahaSayfa.setViewportSize({ width: 768, height: 1024 });
+  await sahaSayfa.click("#saha-yeni-musteri");
+  await sahaSayfa.fill("#y-kasa", "5");
+  await sahaSayfa.fill("#y-kg", "350");
+  await sahaSayfa.click("#yeni-form button[type=submit]");
+  await sahaSayfa.waitForSelector("#qr-kapat");
+  await sahaSayfa.click("#qr-kapat");
+  await sahaSayfa.waitForSelector("#saha-siradaki-baslat");
+  const olcu768 = await sahaSayfa.evaluate(() => ({
+    dugme: document.getElementById("saha-siradaki-baslat").getBoundingClientRect().height,
+    satir: document.querySelector(".panel-saha-satir").getBoundingClientRect().height,
+  }));
+  check(olcu768.dugme >= 52 && olcu768.satir >= 62, "768×1024: düğme ≥ 52 px (" + Math.round(olcu768.dugme) + "), satır ≥ 62 px (" + Math.round(olcu768.satir) + ")");
+  await sahaSayfa.click("#saha-siradaki-baslat");
+  await sahaSayfa.waitForSelector("#saha-hatta-bitti");
+  await sahaSayfa.click("#saha-hatta-bitti");
+  await sahaSayfa.waitForSelector("#biten-tablo form input");
+  await sahaSayfa.fill("#biten-tablo form input:first-of-type", "75");
+  await sahaSayfa.click("#biten-tablo form button[type=submit]");
+  await sahaSayfa.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=1#ozet");
+  await sahaSayfa.waitForSelector("#saha-teslim-et");
+  // 390×844'te teslim et ve ≥ 52 px ölçüm.
+  await sahaSayfa.setViewportSize({ width: 390, height: 844 });
+  const olcu390 = await sahaSayfa.evaluate(() => document.getElementById("saha-teslim-et").getBoundingClientRect().height);
+  check(olcu390 >= 52, "390×844: teslim düğmesi ≥ 52 px (" + Math.round(olcu390) + ")");
+  await sahaSayfa.click("#saha-teslim-et");
+  await sahaSayfa.waitForFunction(() => (document.getElementById("saha-ekran").textContent || "").includes("Teslim bekleyen yok"));
+  // Çevrimdışı kayıt → bağlantı gelince tek gönderim (op_id).
+  await sahaSayfa.click("#saha-yeni-musteri");
+  await sahaSayfa.fill("#y-kasa", "4");
+  await sahaSayfa.fill("#y-kg", "280");
+  await sahaSayfa.click("#yeni-form button[type=submit]");
+  await sahaSayfa.waitForSelector("#qr-kapat");
+  await sahaSayfa.click("#qr-kapat");
+  await sahaSayfa.waitForSelector("#saha-siradaki-baslat");
+  await sahaCtx.setOffline(true);
+  await sahaSayfa.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await sahaSayfa.click("#saha-siradaki-baslat");
+  await sahaSayfa.waitForFunction(() => (document.getElementById("saha-rozet").textContent || "").includes("1 kayıt gönderilmeyi bekliyor"));
+  check(true, "saha modu çevrimdışı: rozette 1 kayıt gönderilmeyi bekliyor");
+  await sahaCtx.setOffline(false);
+  await sahaSayfa.evaluate(() => window.dispatchEvent(new Event("online")));
+  await sahaSayfa.waitForFunction(() => (document.getElementById("saha-rozet").textContent || "").trim() === "● Çevrimiçi", null, { timeout: 8000 });
+  check(true, "saha modu bağlantı gelince otomatik tek gönderim");
+  await sahaCtx.close();
 
   // ------------------------------------------------ çıkış izi bırakmaz
   await hav.click("#cikis");

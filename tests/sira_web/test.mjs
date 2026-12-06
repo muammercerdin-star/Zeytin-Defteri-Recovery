@@ -1552,5 +1552,192 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!/kasaDefteri|<style|style=/.test(ofHtml4), "ofis.html'e satır içi stil ya da yeni betik eklenmedi");
 }
 
+// ---------------------------------------------------------------- T15: tablet saha modu (anahtar, öneri, hızlı kartlar, kuyruk ve para tekrar gönder)
+{
+  const SH = await import(join(js, "sahaHesap.js"));
+  const O = await import(join(js, "ortak.js"));
+  const vm = await import("node:vm");
+  const gor = readFileSync(join(js, "gorunum.js"), "utf8");
+
+  // 1) Anahtarlar ve seçim kuralları (?saha=1|0, zd_saha_modu, eski görünümde kapalı).
+  esit([SH.SAHA_ANAHTARI, SH.SAHA_ONERI_ANAHTARI, SH.SAHA_ONERI_GENISLIK], ["zd_saha_modu", "zd_saha_oneri_kapali", 1024], "saha modu sabit anahtarları (zd_ önekli)");
+  esit([SH.adresSahaModu("?saha=1"), SH.adresSahaModu("?saha=0"), SH.adresSahaModu("?saha=evet"), SH.adresSahaModu("")], [true, false, null, null], "?saha=1|0 ayrıştırma");
+  const dEski = new Depo();
+  esit(SH.sahaModuSec(false, "?saha=1", dEski), false, "eski görünümde ?saha=1 bile saha modunu açmaz");
+  esit(dEski.getItem("zd_saha_modu"), null, "eski görünümde zd_saha_modu yazılmaz");
+  const dYeni = new Depo();
+  esit(SH.sahaModuSec(true, "", dYeni), false, "yeni görünümde saha modu varsayılan KAPALI");
+  esit(SH.sahaModuSec(true, "?saha=1", dYeni), true, "?saha=1 açar");
+  esit(dYeni.getItem("zd_saha_modu"), "1", "zd_saha_modu=1 kaydedilir");
+  esit(SH.sahaModuSec(true, "", dYeni), true, "kayıtlı zd_saha_modu=1 açar");
+  esit(SH.sahaModuSec(true, "?saha=0", dYeni), false, "?saha=0 kapatır");
+  esit(dYeni.getItem("zd_saha_modu"), "0", "zd_saha_modu=0 kaydedilir");
+
+  // gorunum.js erken sınıf denetimi
+  const gorSaha = (arama, kayitGorunum, kayitSaha) => {
+    const dp = new Depo();
+    if (kayitGorunum) {
+      dp.setItem("zd_gorunum", kayitGorunum);
+    }
+    if (kayitSaha) {
+      dp.setItem("zd_saha_modu", kayitSaha);
+    }
+    const siniflar = new Set();
+    const ctx = {
+      URLSearchParams,
+      window: { location: { search: arama }, localStorage: dp, setTimeout: () => 0 },
+      document: { documentElement: { classList: { add: (c) => siniflar.add(c) } } },
+    };
+    vm.runInNewContext(gor, ctx);
+    return { yeni: siniflar.has("yeni-panel"), saha: siniflar.has("saha-modu"), kayit: dp.getItem("zd_saha_modu") };
+  };
+  esit(gorSaha("?saha=1", "eski", "1"), { yeni: false, saha: false, kayit: "1" }, "gorunum.js: eski görünümde saha-modu sınıfı eklenmez");
+  esit(gorSaha("", "yeni", null), { yeni: true, saha: false, kayit: null }, "gorunum.js: yeni görünümde saha modu varsayılan kapalı");
+  esit(gorSaha("?saha=1", "yeni", null), { yeni: true, saha: true, kayit: "1" }, "gorunum.js: yeni görünümde ?saha=1 html.saha-modu ekler");
+  esit(gorSaha("?saha=0", "yeni", "1"), { yeni: true, saha: false, kayit: "0" }, "gorunum.js: ?saha=0 html.saha-modu eklemez");
+
+  // Çıkışta zs_ ofis kuyruğu/önbelleği silinir, zd_saha_modu ve zd_saha_oneri_kapali korunur.
+  const cikisDepo = new Depo();
+  cikisDepo.setItem("zd_saha_modu", "1");
+  cikisDepo.setItem("zd_saha_oneri_kapali", "1");
+  cikisDepo.setItem("zs_ofis_kuyruk", "[]");
+  cikisDepo.setItem("zs_ofis_yedek", "[]");
+  cikisDepo.setItem("zs_ofis_son_liste", "{}");
+  const eskiWindow = globalThis.window;
+  const eskiFetch = globalThis.fetch;
+  globalThis.window = { location: { href: "/yaghane/ofis.html" } };
+  globalThis.fetch = async () => ({ status: 200, json: async () => ({}) });
+  try {
+    await O.cikisYap(cikisDepo, "ornek");
+  } finally {
+    globalThis.window = eskiWindow;
+    globalThis.fetch = eskiFetch;
+  }
+  esit(
+    [
+      cikisDepo.getItem("zd_saha_modu"),
+      cikisDepo.getItem("zd_saha_oneri_kapali"),
+      cikisDepo.getItem("zs_ofis_kuyruk"),
+      cikisDepo.getItem("zs_ofis_yedek"),
+      cikisDepo.getItem("zs_ofis_son_liste"),
+    ],
+    ["1", "1", null, null, null],
+    "çıkışta zd_saha_* kalır, zs_ofis_* silinir"
+  );
+
+  // 2) Öneri şeridi: ekran ≤ 1024 px'te bir kez, kapatılırsa bir daha sorulmaz.
+  const dOneri = new Depo();
+  esit(SH.oneriGosterilsinMi(false, false, 768, dOneri), false, "öneri: eski görünümde yok");
+  esit(SH.oneriGosterilsinMi(true, false, 1366, dOneri), false, "öneri: masaüstünde (>1024 px) yok");
+  esit(SH.oneriGosterilsinMi(true, false, 1025, dOneri), false, "öneri: 1025 px'te yok");
+  esit(SH.oneriGosterilsinMi(true, true, 1024, dOneri), false, "öneri: saha modu zaten açıkken yok");
+  esit(SH.oneriGosterilsinMi(true, false, 1024, dOneri), true, "öneri: 1024 px'te görünür");
+  esit(SH.oneriGosterilsinMi(true, false, 390, dOneri), true, "öneri: 390 px'te görünür");
+  SH.oneriyiKapat(dOneri);
+  esit(dOneri.getItem("zd_saha_oneri_kapali"), "1", "öneri kapatma kaydedilir");
+  esit(SH.oneriGosterilsinMi(true, false, 768, dOneri), false, "öneri kapatılınca bir daha sorulmaz");
+
+  // 3) Hızlı kartlar ve bekleyenler listesi (sabit örnek veri)
+  const T15 = Date.parse("2026-12-06T08:30:00Z");
+  const ornekVeri = {
+    ayar: { kasa_acik: 1, kasa_gunu: "2026-12-06", stok_acik: 0, duraklama: null },
+    sira: [
+      { id: 10, sira_no: 2, kod: "2002", konum: 2, kap: "kasa", kasa: 8, kg: 500, durum: "isleniyor", baslama: T15 - 600000, tahmini: "12:15" },
+      { id: 9, sira_no: 1, kod: "2001", konum: 1, kap: "kasa", kasa: 6, kg: 400, durum: "isleniyor", baslama: T15 - 1200000, tahmini: "11:55" },
+      { id: 12, sira_no: 4, kod: "2004", konum: 4, kap: "cuval", kasa: 10, kg: 620, durum: "sirada", tahmini: "13:10" },
+      { id: 11, sira_no: 3, kod: "2003", konum: 3, kap: "kasa", kasa: 5, kg: 350, durum: "sirada", tahmini: "12:30" },
+      { id: 8, sira_no: 5, kod: "2005", konum: 5, kap: "kasa", kasa: 7, kg: 450, durum: "bitti", yag_kg: null, teslim: null },
+      { id: 7, sira_no: 6, kod: "2006", konum: 6, kap: "kasa", kasa: 9, kg: 600, durum: "bitti", yag_kg: 120, teslim: null },
+      { id: 6, sira_no: 7, kod: "2007", konum: 7, kap: "kasa", kasa: 4, kg: 250, durum: "bitti", yag_kg: 50, teslim: T15 - 10000 },
+    ],
+  };
+  const adMap = new Map([[9, "Ayşe Demir"], [11, "Ali Yılmaz"], [7, "Hasan Çelik"]]);
+  const kv = SH.sahaKartVerisi(ornekVeri, adMap);
+  esit([kv.hatta.id, kv.hatta.ad, kv.hatta.ayricaIslenen], [9, "Ayşe Demir", 1], "Hatta kartı en erken başlayanı seçer");
+  esit([kv.siradaki.id, kv.siradaki.ad, kv.bekleyenler.map((x) => x.id)], [11, "Ali Yılmaz", [11, 12]], "Sıradaki ve bekleyenler konum sırasıyla");
+  esit([kv.teslim.toplam, kv.teslim.hazirSayi, kv.teslim.yagBekleyenSayi, kv.teslim.ilk.id, kv.teslim.ilk.hazir], [2, 1, 1, 7, true], "Teslim kartı yağı yazılmış hazır satırı öne alır, teslim edilmişi saymaz");
+  esit([kv.depoAcik, kv.kasaAcik], [false, true], "T5 kapalıyken depo kartı yok, kasa açıkken Masraf gir var");
+  esit(SH.sahaKartVerisi({ ...ornekVeri, ayar: { stok_acik: 1, kasa_acik: 0, kasa_gunu: null } }, adMap).depoAcik, true, "T5 açıksa depo kartı açılır");
+
+  // 4) Bağlantı durumu rozeti
+  esit(SH.baglantiRozeti(true, 0, false), { durum: "acik", metin: "● Çevrimiçi", bekleyen: 0, tekrarGonder: false }, "rozet: çevrimiçi, 0 kayıt");
+  esit(SH.baglantiRozeti(true, 2, false), { durum: "acik", metin: "● Çevrimiçi · 2 kayıt gönderilmeyi bekliyor", bekleyen: 2, tekrarGonder: false }, "rozet: çevrimiçi, 2 kayıt gönderiliyor");
+  esit(SH.baglantiRozeti(true, 2, true), { durum: "acik", metin: "● Çevrimiçi · 2 kayıt gönderilmeyi bekliyor", bekleyen: 2, tekrarGonder: true }, "rozet: başarısızsa Tekrar gönder çıkar");
+  esit(SH.baglantiRozeti(false, 3, false), { durum: "kapali", metin: "● Çevrimdışı · 3 kayıt gönderilmeyi bekliyor", bekleyen: 3, tekrarGonder: true }, "rozet: çevrimdışı + 3 kayıt");
+
+  // 5) Otomatik kuyruk: mevcut op_id korunur, aynı op_id iki kez girmez; para kayıtları kuyruğa HİÇ girmez.
+  const kDepo = new Depo();
+  const ofKuyruk = new K.Kuyruk(kDepo, "zs_ofis_kuyruk");
+  const opBaslat = "op-saha-baslat-001";
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "baslat", id: 11, yol: "/api/yaghane/sira/11/baslat", govde: { op_id: opBaslat }, ozet: "Başlat · kod 2003" }), { eklendi: true, opId: opBaslat }, "mevcut op_id ile kuyruğa eklenir (yeni kimlik üretilmez)");
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "baslat", id: 11, yol: "/api/yaghane/sira/11/baslat", govde: { op_id: opBaslat }, ozet: "Başlat · kod 2003" }), { eklendi: false, opId: opBaslat }, "aynı op_id kuyruğa ikinci kez eklenmez");
+  esit(ofKuyruk.sayi(), 1, "kuyrukta tek kayıt var");
+  // Para kayıtları (teslim, masraf, kasa, cari) otomatik kuyruğa kesinlikle girmez.
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "teslim", id: 7, yol: "/api/yaghane/sira/7/teslim", govde: { op_id: "op-teslim-01" }, ozet: "Teslim" }), { eklendi: false, opId: null }, "teslim kaydı otomatik kuyruğa girmez");
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "masraf", id: null, yol: "/api/yaghane/kasa", govde: { op_id: "op-masraf-01" }, ozet: "Masraf" }), { eklendi: false, opId: null }, "masraf kaydı otomatik kuyruğa girmez");
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "kasa", id: null, yol: "/api/yaghane/kasa", govde: { op_id: "op-kasa-01" }, ozet: "Kasa" }), { eklendi: false, opId: null }, "kasa kaydı otomatik kuyruğa girmez");
+  esit(ofKuyruk.sayi(), 1, "para kayıtları reddedildikten sonra kuyruk hâlâ 1");
+  // Gönderimde sunucuya yalnız 1 kez ve aynı op_id ile gider.
+  const gidenler = [];
+  const sunucuKayit = new Map();
+  const sahteGonder = async (yol, govde) => {
+    gidenler.push({ yol, op_id: govde.op_id });
+    if (!sunucuKayit.has(govde.op_id)) {
+      sunucuKayit.set(govde.op_id, { yol, govde });
+    }
+    return { status: 200, body: { tamam: true } };
+  };
+  const gSonuc = await ofKuyruk.gonderHepsi(sahteGonder);
+  esit([gSonuc.gonderilen, ofKuyruk.sayi(), gidenler.length, gidenler[0].op_id, sunucuKayit.size], [1, 0, 1, opBaslat, 1], "bağlantı gelince tek gönderim, aynı op_id, tek kayıt");
+
+  // 6) Para kayıtları elle "Tekrar gönder": aynı op_id değişmez, iki kez gönderimde tek kayıt, 409 op_id tekrarında özel mesaj + yenile, başka 4xx'te silinmez.
+  const paraGovde = { op_id: "op-teslim-para-001", uretici_id: 7, hareketler: [{ op_id: "op-cari-001", veri_sifreli: "1.abc" }] };
+  const bekleyenTeslim = { yol: "/api/yaghane/sira/7/teslim", govde: paraGovde, ozet: "Teslim · kod 2006" };
+  // Ağ hatası: kayıt silinmez, op_id değişmez.
+  const agSonuc = await SH.paraTekrarGonder(bekleyenTeslim, async () => {
+    throw new Error("offline");
+  });
+  esit([agSonuc.durum, agSonuc.silindi, bekleyenTeslim.govde.op_id], ["ag", false, "op-teslim-para-001"], "para tekrar gönder ağ hatası: silinmez, op_id aynı");
+  // Başka 409 / 4xx (ör. YAG_YOK): hata mesajı açıkça döner, kayıt sessizce silinmez.
+  const yagYokSonuc = await SH.paraTekrarGonder(bekleyenTeslim, async () => ({ status: 409, body: { hata: "YAG_YOK", mesaj: "Önce çıkan yağı yaz, sonra teslim et." } }));
+  esit([yagYokSonuc.durum, yagYokSonuc.silindi, yagYokSonuc.yenile, yagYokSonuc.mesaj], ["hata", false, false, "Önce çıkan yağı yaz, sonra teslim et."], "409 YAG_YOK: hata mesajı açıkça gösterilir, kayıt silinmez");
+  // Sunucu op_id tekrarı nedeniyle 409 CAKISMA dönerse: özel mesaj, yenile=true, silindi=true (yeniden gönderilmeye çalışılmaz).
+  const gonderilenOplar = [];
+  const tekrarSonuc = await SH.paraTekrarGonder(bekleyenTeslim, async (yol, govde) => {
+    gonderilenOplar.push(govde.op_id);
+    return { status: 409, body: { hata: "CAKISMA", mesaj: "Bu cari satırı daha önce yazılmış; teslim uygulanmadı." } };
+  });
+  esit(
+    [tekrarSonuc.durum, tekrarSonuc.silindi, tekrarSonuc.yenile, tekrarSonuc.mesaj, gonderilenOplar[0]],
+    ["tekrar", true, true, "Bu kayıt sunucuya daha önce ulaşmış olabilir; listeyi yenileyip kontrol edin", "op-teslim-para-001"],
+    "op_id tekrar hatasında özel mesaj, panel yenileme, yeniden gönderim durur ve op_id değişmedi"
+  );
+  // Masraf kaydı: aynı op_id ile iki kez gönderimde sunucuda tek kayıt, op_id değişmez.
+  const masrafGovde = { op_id: "op-masraf-001", kaynak: "MASRAF", veri_sifreli: "1.xyz" };
+  const bekleyenMasraf = { yol: "/api/yaghane/kasa", govde: masrafGovde, ozet: "Masraf · Mazot" };
+  const masrafDb = new Map();
+  const masrafApi = async (yol, govde) => {
+    if (!masrafDb.has(govde.op_id)) {
+      masrafDb.set(govde.op_id, { yol, govde });
+    }
+    return { status: 201, body: { hareket: { id: 1, op_id: govde.op_id } } };
+  };
+  const m1 = await SH.paraTekrarGonder(bekleyenMasraf, masrafApi);
+  const m2 = await SH.paraTekrarGonder(bekleyenMasraf, masrafApi);
+  esit([m1.durum, m2.durum, masrafDb.size, bekleyenMasraf.govde.op_id], ["tamam", "tamam", 1, "op-masraf-001"], "masraf aynı op_id ile iki kez gönderimde tek kayıt, op_id değişmez");
+
+  // 7) Statik / CSP / CSS / sw.js / eski görünüm korunum denetimleri
+  const shKaynak = readFileSync(join(js, "sahaHesap.js"), "utf8");
+  const sKaynak = readFileSync(join(js, "saha.js"), "utf8");
+  const cssT15 = readFileSync(join(web, "yaghane/panel.css"), "utf8");
+  const swT15 = readFileSync(join(web, "yaghane/sw.js"), "utf8");
+  check(!/document|window|localStorage|fetch\(/.test(shKaynak), "sahaHesap.js saf (DOM, depolama ve ağ yok)");
+  check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(sKaynak), "saha.js satır içi stil ve HTML kullanmaz (CSP)");
+  check(sKaynak.includes('from "./kuyruk.js"') && !/class\s+Kuyruk/.test(sKaynak), "saha.js mevcut kuyruk.js'i kullanır (yeni kuyruk yazılmaz)");
+  check(cssT15.includes("min-height: 52px; min-width: 52px;") && cssT15.includes("min-height: 62px;"), "panel.css: dokunma hedefleri ≥ 52 px, bekleyen satırlar ≥ 62 px");
+  check(cssT15.includes("html.yeni-panel.saha-modu"), "panel.css saha stilleri yalnız html.yeni-panel.saha-modu altında");
+  check(swT15.includes('"/yaghane/ofis.html"') && swT15.includes('"/yaghane/js/saha.js"') && swT15.includes('"/yaghane/js/sahaHesap.js"'), "sw.js DOSYALAR listesinde ofis.html, saha.js, sahaHesap.js var");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");
 process.exit(bad ? 1 : 0);

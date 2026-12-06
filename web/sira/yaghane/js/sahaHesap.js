@@ -1,4 +1,4 @@
-// Tablet saha modu (T15) saf hesap ve kural modülü: DOM, window ve ağ çağrısı yoktur.
+// Tablet saha modu (T15) saf hesap ve kural modülü: tarayıcı arayüzü ve ağ çağrısı yoktur.
 // Tarayıcıda saha.js ve ofis.js kullanır; Node'da tests/sira_web doğrudan sınar.
 import { teslimBekliyor } from "./panel-menu.js";
 import { kg, saat, tartimYazi } from "./ortak.js";
