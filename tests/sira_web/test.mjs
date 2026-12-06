@@ -1672,11 +1672,15 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "baslat", id: 11, yol: "/api/yaghane/sira/11/baslat", govde: { op_id: opBaslat }, ozet: "Başlat · kod 2003" }), { eklendi: true, opId: opBaslat }, "mevcut op_id ile kuyruğa eklenir (yeni kimlik üretilmez)");
   esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "baslat", id: 11, yol: "/api/yaghane/sira/11/baslat", govde: { op_id: opBaslat }, ozet: "Başlat · kod 2003" }), { eklendi: false, opId: opBaslat }, "aynı op_id kuyruğa ikinci kez eklenmez");
   esit(ofKuyruk.sayi(), 1, "kuyrukta tek kayıt var");
-  // Para kayıtları (teslim, masraf, kasa, cari) otomatik kuyruğa kesinlikle girmez.
+  // Para kayıtları (teslim, masraf, kasa, cari) ve geri alma (teslim/bitti geri al cari+kasayı da geri alır) otomatik kuyruğa kesinlikle girmez.
   esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "teslim", id: 7, yol: "/api/yaghane/sira/7/teslim", govde: { op_id: "op-teslim-01" }, ozet: "Teslim" }), { eklendi: false, opId: null }, "teslim kaydı otomatik kuyruğa girmez");
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "geri", id: 7, yol: "/api/yaghane/sira/7/geri", govde: { op_id: "op-geri-01", beklenen: "teslim" }, ozet: "Teslim geri al" }), { eklendi: false, opId: null }, "teslim geri al otomatik kuyruğa girmez");
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "geri", id: 7, yol: "/api/yaghane/sira/7/geri", govde: { op_id: "op-geri-02", beklenen: "bitti" }, ozet: "Bitti geri al" }), { eklendi: false, opId: null }, "bitti geri al otomatik kuyruğa girmez");
+  esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "diger", id: 7, yol: "/api/yaghane/sira/7/geri", govde: { op_id: "op-geri-03" }, ozet: "Geri yol" }), { eklendi: false, opId: null }, "/geri yolu da otomatik kuyruğa girmez");
+  esit(SH.GERI_CEVRIMDISI_MESAJI, "Geri alma için internet gerekli; bağlantı gelince tekrar deneyin", "çevrimdışı geri alma uyarı metni");
   esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "masraf", id: null, yol: "/api/yaghane/kasa", govde: { op_id: "op-masraf-01" }, ozet: "Masraf" }), { eklendi: false, opId: null }, "masraf kaydı otomatik kuyruğa girmez");
   esit(SH.kuyrugaGuvenliEkle(ofKuyruk, { tur: "kasa", id: null, yol: "/api/yaghane/kasa", govde: { op_id: "op-kasa-01" }, ozet: "Kasa" }), { eklendi: false, opId: null }, "kasa kaydı otomatik kuyruğa girmez");
-  esit(ofKuyruk.sayi(), 1, "para kayıtları reddedildikten sonra kuyruk hâlâ 1");
+  esit(ofKuyruk.sayi(), 1, "para kayıtları ve geri al reddedildikten sonra kuyruk hâlâ 1");
   // Gönderimde sunucuya yalnız 1 kez ve aynı op_id ile gider.
   const gidenler = [];
   const sunucuKayit = new Map();
@@ -1734,6 +1738,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!/document|window|localStorage|fetch\(/.test(shKaynak), "sahaHesap.js saf (DOM, depolama ve ağ yok)");
   check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(sKaynak), "saha.js satır içi stil ve HTML kullanmaz (CSP)");
   check(sKaynak.includes('from "./kuyruk.js"') && !/class\s+Kuyruk/.test(sKaynak), "saha.js mevcut kuyruk.js'i kullanır (yeni kuyruk yazılmaz)");
+  check(/if \(tur === "geri"[\s\S]*?mesaj\(GERI_CEVRIMDISI_MESAJI, "hata"\);\s+return null;/.test(sKaynak), "saha.js: geri işlemi çevrimdışıyken kuyruğa/paraBeklet'e girmez, sabit hata mesajı gösterir");
   check(cssT15.includes("min-height: 52px; min-width: 52px;") && cssT15.includes("min-height: 62px;"), "panel.css: dokunma hedefleri ≥ 52 px, bekleyen satırlar ≥ 62 px");
   check(cssT15.includes("html.yeni-panel.saha-modu"), "panel.css saha stilleri yalnız html.yeni-panel.saha-modu altında");
   check(swT15.includes('"/yaghane/ofis.html"') && swT15.includes('"/yaghane/js/saha.js"') && swT15.includes('"/yaghane/js/sahaHesap.js"'), "sw.js DOSYALAR listesinde ofis.html, saha.js, sahaHesap.js var");

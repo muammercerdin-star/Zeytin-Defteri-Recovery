@@ -5,6 +5,7 @@ import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { api, dugme, el, tartimYazi } from "./ortak.js";
 import {
+  GERI_CEVRIMDISI_MESAJI,
   SAHA_ANAHTARI,
   baglantiRozeti,
   kuyrugaGuvenliEkle,
@@ -354,6 +355,12 @@ export function sahaAgHatasi(yol, govde, ozet, ek) {
     return null;
   }
   const tur = ek && ek.tur ? ek.tur : yolBilgisi(yol).tur;
+  if (tur === "geri" || /\/geri$/.test(String(yol || ""))) {
+    s.cevrimici = false;
+    rozetCiz();
+    mesaj(GERI_CEVRIMDISI_MESAJI, "hata");
+    return null;
+  }
   if (tur === "teslim") {
     sahaParaBeklet({
       yol,

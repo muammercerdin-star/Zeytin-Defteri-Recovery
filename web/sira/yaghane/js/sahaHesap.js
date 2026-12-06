@@ -215,16 +215,28 @@ export function kuyruktaOpVarMi(liste, opId) {
   return liste.some((x) => x && x.govde && x.govde.op_id === opId);
 }
 
+/** Çevrimdışıyken geri alma işlemi (cari/kasa geri alımını tetikleyebilir) için gösterilen sabit mesaj. */
+export const GERI_CEVRIMDISI_MESAJI = "Geri alma için internet gerekli; bağlantı gelince tekrar deneyin";
+
 /**
  * Mevcut Kuyruk sınıfına op_id korumalı ekleme (yalnız para tutmayan işlemler: başlat, bitti, yağ, yeni):
  * - islem.govde.op_id zaten varsa ASLA yeni kimlik üretilmez (aynı op_id korunur).
  * - Kuyrukta aynı op_id zaten varsa ikinci kez eklenmez.
+ * - "geri" (teslim geri al / bitti geri al) cari ve kasa kayıtlarını da geri aldığı için kuyruğa GİRMEZ.
  */
 export function kuyrugaGuvenliEkle(kuyruk, islem) {
   if (!kuyruk || !islem || !islem.govde) {
     return { eklendi: false, opId: null };
   }
-  if (islem.tur === "teslim" || islem.tur === "masraf" || islem.tur === "kasa" || islem.tur === "cari") {
+  const yol = String(islem.yol || "");
+  if (
+    islem.tur === "geri" ||
+    /\/geri$/.test(yol) ||
+    islem.tur === "teslim" ||
+    islem.tur === "masraf" ||
+    islem.tur === "kasa" ||
+    islem.tur === "cari"
+  ) {
     return { eklendi: false, opId: null };
   }
   const mevcutOp = islem.govde.op_id || null;
