@@ -34,6 +34,7 @@ public final class YaghaneHomeActivity extends Activity {
     private boolean yukleniyor;
     private boolean cariYukleniyor;
     private boolean kasaYukleniyor;
+    private boolean stokYukleniyor;
     /** Çözülmüş cari yalnız bellekte; önbellek zamanı değişmedikçe yeniden çözülmez (30 sn'lik çizimde). */
     private CariModel cariModel;
     private long cariModelZaman = -1;
@@ -129,6 +130,7 @@ public final class YaghaneHomeActivity extends Activity {
                 kayitDenetle(json);
                 cariGerekirseYenile();
                 kasaGerekirseYenile();
+                stokGerekirseYenile();
             }
             ciz();
             if (acik) {
@@ -210,6 +212,32 @@ public final class YaghaneHomeActivity extends Activity {
         }
         PatronBildirimKayit.kaydet(this, false, null);
     }
+    private void stokGerekirseYenile() {
+        if (stokYukleniyor) {
+            return;
+        }
+        KokpitModel k = PatronEkran.kayitliKokpit(depo);
+        if (k == null || !k.kasaAcik) {
+            depo.stokOnbellekSil();
+            return;
+        }
+        PatronDepo.StokKayit ob = depo.stokOnbellek();
+        if (ob != null && System.currentTimeMillis() - ob.zaman < CARI_YENILEME_MS) {
+            return;
+        }
+        stokYukleniyor = true;
+        SiraPatronIstemci.calistir(() -> PatronStokDestek.stokArkaPlanda(depo, istemci, false), (donen, atilan) -> {
+            stokYukleniyor = false;
+            if (isFinishing() || !acik) {
+                return;
+            }
+            if (atilan != null && atilan.tur == PatronYanit.Tur.OTURUM_YOK) {
+                PatronEkran.giriseDon(this);
+                return;
+            }
+            ciz();
+        });
+    }
 
     // ------------------------------------------------------------------ çizim
 
@@ -263,6 +291,10 @@ public final class YaghaneHomeActivity extends Activity {
             if (kasaKart != null) {
                 body.addView(kasaKart, YaghaneUi.margins(this, -1, -2, 12));
             }
+        }
+        LinearLayout depoKart = PatronStokDestek.kokpitDepoKarti(this, depo, k);
+        if (depoKart != null) {
+            body.addView(depoKart, YaghaneUi.margins(this, -1, -2, 12));
         }
         body.addView(uyariKarti(k), YaghaneUi.margins(this, -1, -2, 12));
     }

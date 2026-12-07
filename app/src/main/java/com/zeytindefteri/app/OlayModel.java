@@ -50,6 +50,8 @@ final class OlayModel {
         final String ad;
         /** Makine adı (BAKIM_UYARI, ARIZA_KAYDI olaylarında); diğerlerinde null. */
         final String makineAd;
+        String stokTur;
+        String tankAd;
 
         Olay(long id, long zaman, String kod, Integer siraNo, Double eski, Double yeni, String kullaniciAdi) {
             this(id, zaman, kod, siraNo, eski, yeni, kullaniciAdi, null, null);
@@ -81,6 +83,13 @@ final class OlayModel {
             this.adSifreli = adSifreli;
             this.ad = ad;
             this.makineAd = makineAd;
+        }
+
+        Olay(long id, long zaman, String kod, Integer siraNo, Double eski, Double yeni,
+                String kullaniciAdi, String tankAd, String stokTur, boolean stok) {
+            this(id, zaman, kod, siraNo, eski, yeni, kullaniciAdi, null, null);
+            this.tankAd = tankAd;
+            this.stokTur = stokTur;
         }
 
         /** Aynı olay, şifreli adı çözülmüş hâliyle (anahtar null ya da çözülemezse ad null kalır). */
@@ -139,6 +148,10 @@ final class OlayModel {
         String kim = KokpitModel.metin(x, "kullanici_adi");
         String adSifreli = KokpitModel.metin(x, "ad_sifreli");
         String makineAd = KokpitModel.metin(x, "makine_ad");
+        String stokTur = KokpitModel.metin(x, "stok_tur");
+        if (stokTur != null) {
+            return new Olay(id, zaman, kod, siraNo, eski, yeni, kim, KokpitModel.metin(x, "tank_ad"), stokTur, true);
+        }
         if (makineAd != null) {
             return new Olay(id, zaman, kod, siraNo, eski, yeni, kim, adSifreli, null, makineAd);
         }
@@ -178,6 +191,10 @@ final class OlayModel {
         String kasaMetni = OlayKasaMetin.metin(o);
         if (kasaMetni != null) {
             return kasaMetni;
+        }
+        String stokMetni = OlayStokMetin.metin(o);
+        if (stokMetni != null) {
+            return stokMetni;
         }
         StringBuilder b = new StringBuilder();
         if (TARIFE_ALTI.equals(o.kod) && o.eski != null && o.yeni != null) {

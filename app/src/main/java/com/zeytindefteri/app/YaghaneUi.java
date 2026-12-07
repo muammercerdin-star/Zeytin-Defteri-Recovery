@@ -578,6 +578,7 @@ public final class YaghaneUi {
             "Fabrika parolasını yeniden gir",
             "Bildirimler",
             "Makine durumu",
+            "Yağ deposu",
             "Kullanım şekli · " + role,
             "Ayarlar",
             "Yedekle / Geri yükle",
@@ -590,6 +591,13 @@ public final class YaghaneUi {
     }
 
     private static void moreSecildi(Activity a, int which) {
+        if (which == 3) {
+            a.startActivity(new Intent(a, PatronDepoActivity.class));
+            return;
+        }
+        if (which > 3) {
+            which = which - 1;
+        }
         if (which == 0) {
             PatronEkran.parolaEkrani(a);
         } else if (which == 1) {

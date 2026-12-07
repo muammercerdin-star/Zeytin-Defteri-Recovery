@@ -53,6 +53,10 @@ final class PatronDepo {
     private static final String K_FCM = "bildirim_fcm";
     private static final String K_BAKIM = "bakim_json";
     private static final String K_BAKIM_ZAMAN = "bakim_zaman";
+    private static final String K_STOK_DEPO = "stok_depo_json";
+    private static final String K_STOK_AMBALAJ = "stok_ambalaj_json";
+    private static final String K_STOK_PIRINA = "stok_pirina_json";
+    private static final String K_STOK_ZAMAN = "stok_zaman";
     private static final String K_KASA_BUGUN_GUN = "kasa_bugun_gun";
     private static final String K_KASA_BUGUN = "kasa_bugun_json";
     private static final String K_KASA_BUGUN_KAPANIS = "kasa_bugun_kapanis_json";
@@ -201,6 +205,47 @@ final class PatronDepo {
     Onbellek bakimOnbellek() {
         String j = onbellek().getString(K_BAKIM, null);
         return j == null ? null : new Onbellek(j, onbellek().getLong(K_BAKIM_ZAMAN, 0));
+    }
+
+    static final class StokKayit {
+        final String depo;
+        final String ambalaj;
+        final String pirina;
+        final long zaman;
+
+        StokKayit(String depo, String ambalaj, String pirina, long zaman) {
+            this.depo = depo;
+            this.ambalaj = ambalaj;
+            this.pirina = pirina;
+            this.zaman = zaman;
+        }
+    }
+
+    void stokOnbellekYaz(String depoJson, String ambalajJson, String pirinaJson, long zaman) {
+        if (depoJson == null) {
+            return;
+        }
+        onbellek().edit()
+                .putString(K_STOK_DEPO, depoJson)
+                .putString(K_STOK_AMBALAJ, ambalajJson)
+                .putString(K_STOK_PIRINA, pirinaJson)
+                .putLong(K_STOK_ZAMAN, zaman)
+                .apply();
+    }
+
+    StokKayit stokOnbellek() {
+        String d = onbellek().getString(K_STOK_DEPO, null);
+        if (d == null) {
+            return null;
+        }
+        return new StokKayit(d, onbellek().getString(K_STOK_AMBALAJ, null),
+                onbellek().getString(K_STOK_PIRINA, null), onbellek().getLong(K_STOK_ZAMAN, 0L));
+    }
+
+    void stokOnbellekSil() {
+        onbellek().edit()
+                .remove(K_STOK_DEPO).remove(K_STOK_AMBALAJ)
+                .remove(K_STOK_PIRINA).remove(K_STOK_ZAMAN).apply();
     }
 
     /** Cari önbelleği (T3b): ham üretici ve hareket JSON'u (şifreli), son alım ve son tam yenileme zamanı. */

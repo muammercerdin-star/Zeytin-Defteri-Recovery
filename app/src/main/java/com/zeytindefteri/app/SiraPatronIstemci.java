@@ -154,6 +154,42 @@ final class SiraPatronIstemci {
         return metin;
     }
 
+    /** GET /api/yaghane/depo: yağ tankları, doluluklar ve emanet özeti (ham JSON). */
+    String depo() throws PatronYanit.Hata {
+        String metin = getir("/api/yaghane/depo?limit=50");
+        if (!DepoModel.depoGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/ambalaj: 16 lt teneke ve 5 lt bidon stok durumu (ham JSON). */
+    String ambalaj() throws PatronYanit.Hata {
+        String metin = getir("/api/yaghane/ambalaj?limit=50");
+        if (!DepoModel.ambalajGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/pirina: günlük pirina tonları (ham JSON). */
+    String pirina() throws PatronYanit.Hata {
+        String metin = getir("/api/yaghane/pirina?limit=30");
+        if (!DepoModel.pirinaGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** Depo, ambalaj ve pirina yanıtlarını çekip yalnız HAM JSON olarak önbelleğe yazar. */
+    void stokYenile() throws PatronYanit.Hata {
+        arkaPlandaMi();
+        String d = depo();
+        String a = ambalaj();
+        String p = pirina();
+        depo.stokOnbellekYaz(d, a, p, System.currentTimeMillis());
+    }
+
     // ------------------------------------------------------------------ cari (T3b, yalnız GET)
 
     /** GET /api/yaghane/uretici: bütün üreticiler, ham JSON (veri_sifreli). Önbelleğe cariYenile yazar. */
