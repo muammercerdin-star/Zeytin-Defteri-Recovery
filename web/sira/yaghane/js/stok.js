@@ -3,7 +3,7 @@
 // birim fiyat, tutar ve not bu bilgisayarda fabrika anahtarından türetilen veri anahtarıyla şifrelenir; sunucu okuyamaz.
 // Çözülmüş hiçbir veri tarayıcı deposuna yazılmaz; DOM'a yalnız textContent ile yazılır (CSP uyumlu).
 import { kayitCoz, kayitSifrele } from "./anahtar.js";
-import { kurusOku, sayiOku, tlYaz } from "./cari.js";
+import { kurusOku, tlYaz } from "./cari.js";
 import { islemKimligi } from "./kuyruk.js";
 import { api, dugme, el } from "./ortak.js";
 import {
@@ -43,6 +43,12 @@ const s = {
   ambalajForm: { tur: "TENEKE16", yon: "GIRIS", adet: "", tedarikci: "", birimTl: "", tutarTl: "", sebep: "", not: "", op: null, iz: "", gonderiliyor: false },
   pirinaForm: { gun: "", ton: "", gonderiliyor: false },
 };
+
+function sayiOku(metin) {
+  const temiz = String(metin === undefined || metin === null ? "" : metin).trim().replace(/\./g, "").replace(",", ".");
+  const n = Number(temiz);
+  return Number.isFinite(n) ? n : 0;
+}
 
 function ayar() {
   return (s.veri && s.veri.ayar) || {};

@@ -1,8 +1,8 @@
 // T5 web testleri: tank doluluk hesabı (%90 üstü uyarı ve 5'lik CSS çubuğu), üretici bazında emanet bakiyesi,
-// ambalaj eşiği, günlük pirina özeti, deterministik teslim stok planı, menü koşulları, sw.js zs-26 ve CSP kuralları.
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// ambalaj eşiği, günlük pirina özeti, deterministik teslim stok planı, menü koşulları, sw.js zs-27 ve CSP kuralları.
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const web = join(root, "web/sira");
@@ -120,7 +120,7 @@ function esit(a, b, m) {
   );
 }
 
-// 6) Menü koşulları, rozetler, sw.js zs-26 ve CSP / depolama statik denetimleri
+// 6) Menü koşulları, rozetler, sw.js zs-27 ve CSP / depolama statik denetimleri
 {
   const grup = (ayar) => PM.menuGruplari(PM.gorunurOgeler(PM.MENU, ayar)).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
   const stokGrup = "Stok:Yağ deposu|Teneke ve bidon|Pirina";
@@ -146,9 +146,95 @@ function esit(a, b, m) {
   check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|localStorage|sessionStorage|confirm\(|alert\(/.test(stKaynak), "stok.js CSP ve depolama güvenli");
   check(/kayitSifrele\(veriAnahtari\(\)/.test(stKaynak) && /kayitCoz\(vk, kisaAd\(\)/.test(stKaynak), "stok.js açıklamaları veri anahtarıyla şifreler ve çözer");
   check(!/telefon|y-tel|"tel"/i.test(stKaynak), "stok.js telefon alanı içermez");
-  check(swKaynak.includes('const SURUM = "zs-26";'), "sw.js sürümü zs-26");
+  check(swKaynak.includes('const SURUM = "zs-27";'), "sw.js sürümü zs-27");
   check(swKaynak.includes('"/yaghane/js/stokHesap.js"') && swKaynak.includes('"/yaghane/js/stok.js"'), "sw.js stok dosyalarını içerir");
   check(!/stok\.js|stokHesap\.js/.test(korunan), "korunan dosyalar (ofis.html, ofis.js, havuzcu, tv, gosterge, ozet) stok modülüne bağlanmadı");
+}
+
+// 7) Tüm web/sira/yaghane/js/*.js dosyaları için ES modülü import/export bağlama testi
+{
+  const jsDosyalari = (dizin) => {
+    const sonuc = [];
+    for (const girdi of readdirSync(dizin, { withFileTypes: true })) {
+      const tam = join(dizin, girdi.name);
+      if (girdi.isDirectory()) {
+        sonuc.push(...jsDosyalari(tam));
+      } else if (girdi.isFile() && girdi.name.endsWith(".js")) {
+        sonuc.push(tam);
+      }
+    }
+    return sonuc.sort();
+  };
+
+  const exportAdlari = (kaynak) => {
+    const adlar = new Set();
+    for (const m of kaynak.matchAll(/\bexport\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z0-9_$]+)/g)) {
+      adlar.add(m[1]);
+    }
+    for (const m of kaynak.matchAll(/\bexport\s*\{([^}]+)\}/g)) {
+      for (const parca of m[1].split(",")) {
+        const temiz = parca.trim();
+        if (!temiz) {
+          continue;
+        }
+        const bol = temiz.split(/\s+as\s+/);
+        adlar.add(bol[bol.length - 1].trim());
+      }
+    }
+    return adlar;
+  };
+
+  const dosyalar = jsDosyalari(js);
+  const exportHaritasi = new Map();
+  for (const yol of dosyalar) {
+    exportHaritasi.set(yol, exportAdlari(readFileSync(yol, "utf8")));
+  }
+
+  const eksikBaglantilar = [];
+  for (const yol of dosyalar) {
+    const kaynak = readFileSync(yol, "utf8");
+    const taban = dirname(yol);
+    for (const m of kaynak.matchAll(/import\s*\{([^}]+)\}\s*from\s*["'](\.[^"']+)["']/gs)) {
+      const hedefYol = resolve(taban, m[2]);
+      const hedefExport = exportHaritasi.get(hedefYol);
+      if (!hedefExport) {
+        eksikBaglantilar.push(yol + " -> dosya yok: " + m[2]);
+        continue;
+      }
+      for (const parca of m[1].split(",")) {
+        const temiz = parca.trim();
+        if (!temiz) {
+          continue;
+        }
+        const gercekAd = temiz.split(/\s+as\s+/)[0].trim();
+        if (!hedefExport.has(gercekAd)) {
+          eksikBaglantilar.push(yol + " -> " + m[2] + " içinde export yok: " + gercekAd);
+        }
+      }
+    }
+  }
+  esit(eksikBaglantilar, [], "tüm web/sira/yaghane/js/*.js dosyalarında import edilen her isim hedefte export edilir");
+
+  // Gerçek Node ES modülü bağlama denetimi: ofis.js (ve tüm alt modülleri) SyntaxError / eksik export olmadan bağlanır.
+  const altModuller = ["panel.js", "kasa.js", "kasaDefteri.js", "bakim.js", "stok.js", "sms.js", "saha.js", "kantarPanel.js"];
+  for (const ad of altModuller) {
+    let hata = null;
+    try {
+      await import(pathToFileURL(join(js, ad)).href);
+    } catch (e) {
+      hata = e.name + ": " + e.message;
+    }
+    esit(hata, null, ad + " gerçek ES modülü olarak hatasız yüklenir");
+  }
+  let ofisBaglamaHatasi = null;
+  try {
+    await import(pathToFileURL(join(js, "ofis.js")).href);
+  } catch (e) {
+    if (e.name !== "ReferenceError") {
+      ofisBaglamaHatasi = e.name + ": " + e.message;
+    }
+  }
+  esit(ofisBaglamaHatasi, null, "ofis.js tam modül grafı SyntaxError veya eksik export olmadan bağlanır");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " T5 stok web");
