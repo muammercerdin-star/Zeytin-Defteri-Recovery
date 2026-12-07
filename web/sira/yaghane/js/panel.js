@@ -7,6 +7,7 @@ import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "
 import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
+import { stokGorunur, stokGostergeKabi, stokKabi, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi } from "./kantarPanel.js";
@@ -234,9 +235,13 @@ function sayfalariKur(main, p) {
     // T8: Kantar sayfası (yalnız kantar_acik=1 iken menüde).
     sayfaKabi("kantar", kantarSayfaKabi()),
     sayfaKabi("bakim", bakimKabi()),
+    sayfaKabi("depo", stokKabi("depo")),
+    sayfaKabi("ambalaj", stokKabi("ambalaj")),
+    sayfaKabi("pirina", stokKabi("pirina")),
   ];
   panel.kaplar.get("ayarlar").append(kantarAyarKabi());
   panel.kaplar.get("ayarlar").append(bakimAyarKabi());
+  panel.kaplar.get("ozet").append(stokGostergeKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
   const sahaKap = sahaKabi();
@@ -361,6 +366,13 @@ function rozetleriYaz() {
   if (bakim !== undefined) {
     sayilar.bakim = bakim;
   }
+  const stokRozet = stokUyariSayilari();
+  if (stokRozet.depo !== undefined) {
+    sayilar.depo = stokRozet.depo;
+  }
+  if (stokRozet.ambalaj !== undefined) {
+    sayilar.ambalaj = stokRozet.ambalaj;
+  }
   for (const r of document.querySelectorAll(".panel-rozet")) {
     rozetYaz(r, sayilar[r.dataset.rozet] || 0);
   }
@@ -398,6 +410,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
     $("bitenler").open = true;
   }
   gostergeGorunur(panel.sayfa === "ozet");
+  stokGorunur(panel.sayfa === "ozet");
   sahaGorunur(panel.sayfa === "ozet");
   panel.ozelUst = false;
   saatCiz();
@@ -409,6 +422,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   kasaDefteriSayfa(panel.sayfa);
   kantarSayfa(panel.sayfa);
   bakimSayfa(panel.sayfa);
+  stokSayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
     $("panel-baslik").focus({ preventScroll: true });
@@ -548,6 +562,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   kasaDefteriVerisi(veri, anahtarDurumu);
   smsVerisi(veri, anahtarDurumu);
   bakimVerisi(veri, anahtarDurumu);
+  stokVerisi(veri, anahtarDurumu);
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.
@@ -574,6 +589,7 @@ export function panelBagla(yardim) {
   kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
   smsYardimi(yardim);
   bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
+  stokYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
 }
 
 if (typeof document !== "undefined") {

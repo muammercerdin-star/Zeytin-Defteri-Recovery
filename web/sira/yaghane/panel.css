@@ -689,3 +689,48 @@ html.yeni-panel .panel-bakim-tur.ariza { background: #FCEAEA; color: #A62620; }
 html.yeni-panel .panel-bakim-tur.parca { background: #FFF4DC; color: #8F540D; }
 html.yeni-panel .panel-bakim-sec { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; margin: 4px 0; }
 html.yeni-panel .panel-bakim-sec input { width: auto; min-height: 0; margin: 0; }
+
+/* ---------------------------------------------------------------- T5 yağ deposu, ambalaj ve pirina */
+html.yeni-panel .panel-ozet-stok { margin-top: 16px; }
+html.yeni-panel .panel-stok-ozet-tanklar {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;
+}
+html.yeni-panel .panel-stok-ozet-tank {
+  padding: 10px 12px; border: 1px solid var(--p-cizgi); border-radius: 10px; display: flex; flex-direction: column; gap: 6px;
+}
+html.yeni-panel .panel-stok-ozet-tank.uyari,
+html.yeni-panel .panel-stok-kart.uyari,
+html.yeni-panel .panel-stok-mini.uyari { border-color: #C83E37; }
+html.yeni-panel .panel-ilerleme-dolu.uyari { background: #C83E37; }
+html.yeni-panel .panel-stok-ozet-alt {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px;
+}
+html.yeni-panel .panel-stok-mini {
+  display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
+  border: 1px solid var(--p-cizgi); border-radius: 10px; text-decoration: none; color: inherit;
+}
+html.yeni-panel .panel-stok-mini-ad { font-size: 13px; color: var(--p-soluk); }
+html.yeni-panel .panel-stok-bolum { margin-bottom: 16px; }
+html.yeni-panel .panel-stok-baslik-satir,
+html.yeni-panel .panel-stok-tank-ust,
+html.yeni-panel .panel-stok-tank-alt {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+html.yeni-panel .panel-stok-tur {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: #EAF2E4; color: #2D5A1B;
+}
+html.yeni-panel .panel-stok-kartlar {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px;
+}
+html.yeni-panel .panel-stok-kart {
+  padding: 12px 14px; border: 1px solid var(--p-cizgi); border-radius: 12px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+html.yeni-panel .panel-stok-kart.pasif { opacity: 0.65; }
+html.yeni-panel .panel-stok-deger { margin: 0; font-size: 18px; font-weight: 700; }
+html.yeni-panel .panel-stok-etiket.uyari { color: #A62620; font-weight: 700; }
+html.yeni-panel .panel-stok-form {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 12px;
+}
+html.yeni-panel .panel-stok-tablo { width: 100%; }

@@ -38,6 +38,9 @@ export const MENU = [
   { id: "kasa", grup: "Para", ad: "Kasa", kosul: "kasa_defteri" },
   { id: "masraflar", grup: "Para", ad: "Masraflar", kosul: "kasa_defteri" },
   { id: "gunsonu", grup: "Para", ad: "Gün sonu", rozet: "gunsonu", rozetRenk: "sari", kosul: "kasa_defteri" },
+  { id: "depo", grup: "Stok", ad: "Yağ deposu", rozet: "depo", rozetRenk: "sari", kosul: "stok_acik" },
+  { id: "ambalaj", grup: "Stok", ad: "Teneke ve bidon", rozet: "ambalaj", rozetRenk: "sari", kosul: "stok_acik" },
+  { id: "pirina", grup: "Stok", ad: "Pirina", kosul: "stok_acik" },
   { id: "tv", grup: "Yayın", ad: "TV ekranı", dis: "/yaghane/tv.html" },
   { id: "bakim", grup: "İşletme", ad: "Makine ve bakım", rozet: "bakim", rozetRenk: "sari", kosul: "bakim_acik" },
   { id: "kayitlar", grup: "Raporlar", ad: "Kayıtlar" },
@@ -49,6 +52,7 @@ export const MENU = [
 
 /** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır; T3a sayfaları kasa.js'te). */
 export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari", "kasa", "masraflar", "gunsonu", "kantar", "bakim"];
+SAYFALAR.push("depo", "ambalaj", "pirina");
 
 /**
  * Kimlikli sayfalar (T3a): "#teslim/12" → teslim ekranı (sıra 12), "#uretici/7" → üretici kartı (üretici 7).
@@ -67,6 +71,9 @@ export const KOSULLU_SAYFALAR = {
   gunsonu: "kasa_defteri",
   kantar: "kantar_acik",
   bakim: "bakim_acik",
+  depo: "stok_acik",
+  ambalaj: "stok_acik",
+  pirina: "stok_acik",
 };
 
 /**
@@ -194,6 +201,14 @@ export function rozetSayilari(veri, ek) {
   const bakimRozeti = ek && ek.bakim !== undefined ? ek.bakim : (veri && veri.ayar && veri.ayar.bakim_acik ? (Array.isArray(veri.ayar.bakim_uyari) ? veri.ayar.bakim_uyari.length : 0) : undefined);
   if (bakimRozeti !== undefined) {
     sayilar.bakim = bakimRozeti;
+  }
+  const depoRozeti = ek && ek.depo !== undefined ? ek.depo : (veri && veri.ayar && veri.ayar.stok_acik ? Number(veri.ayar.depo_uyari_sayisi || 0) : undefined);
+  if (depoRozeti !== undefined) {
+    sayilar.depo = depoRozeti;
+  }
+  const ambRozeti = ek && ek.ambalaj !== undefined ? ek.ambalaj : (veri && veri.ayar && veri.ayar.stok_acik ? Number(veri.ayar.ambalaj_uyari_sayisi || 0) : undefined);
+  if (ambRozeti !== undefined) {
+    sayilar.ambalaj = ambRozeti;
   }
   if (!veri) {
     return sayilar;

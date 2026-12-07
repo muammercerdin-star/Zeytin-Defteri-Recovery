@@ -14,6 +14,7 @@ import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
+import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
 import { api, asitYazi, dugme, el, kg, randiman, saat, yagMiktar } from "./ortak.js";
 
 /** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR ile aynı). */
@@ -1273,6 +1274,13 @@ async function teslimGonder(yalnizKaydet) {
       if (uygulanan !== null) {
         govde.uygulanan_kg_ucret = uygulanan;
       }
+      teslimStokEkle(govde, {
+        teslimOp: t.teslimOp,
+        hakLt: h.ucret.yagOdeme,
+        emanetLt: sayiOku(h.dag.emanet),
+        teneke16: h.ambalaj.teneke,
+        bidon5: h.ambalaj.bidon,
+      });
       const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
       if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
         fisBas(s, t.ad, c.body.teslim, hesap, h.ucret.yagOdeme);
@@ -1285,9 +1293,11 @@ async function teslimGonder(yalnizKaydet) {
         return;
       }
       fisBas(s, t.ad, r.body.teslim, hesap, h.ucret.yagOdeme);
+      stokOnbellekTemizle();
       mesaj("Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : "."));
     }
     k.t = null;
+    stokOnbellekTemizle();
     await cariYukle();
     if (k.yardim.yenile) {
       await k.yardim.yenile();
@@ -1314,6 +1324,9 @@ async function kayitliTeslim(s, teslimYag) {
     if (kasaDefteriVar()) {
       govde.kasa = [];
     }
+    const kayitDag = t.dagitimDokunuldu ? t.dagitim : { teneke: 0, bidon: 0, emanet: 0 };
+    const kayitHak = yuvarla2(Math.max(0, Number(s.yag_kg) - teslimYag));
+    teslimStokEkle(govde, { teslimOp: t.teslimOp, hakLt: kayitHak, emanetLt: sayiOku(kayitDag.emanet), teneke16: Math.floor(sayiOku(kayitDag.teneke)), bidon5: Math.floor(sayiOku(kayitDag.bidon)) });
     const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
     if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
       const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
@@ -1331,6 +1344,7 @@ async function kayitliTeslim(s, teslimYag) {
     fisBas(s, t.ad, r.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: bak, odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: bak }, Number(s.yag_kg) - teslimYag);
     mesaj("Sıra " + s.sira_no + " · yağ teslim edildi.");
     k.t = null;
+    stokOnbellekTemizle();
     await cariYukle();
     if (k.yardim.yenile) {
       await k.yardim.yenile();
@@ -1350,6 +1364,7 @@ async function teslimSonra(siraId, metin) {
     k.t = null;
   }
   await cariYukle();
+  stokOnbellekTemizle();
   if (k.yardim.yenile) {
     await k.yardim.yenile();
   }
