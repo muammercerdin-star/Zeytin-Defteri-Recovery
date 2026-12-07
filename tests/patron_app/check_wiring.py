@@ -36,9 +36,11 @@ YENI = [
     "CariModel.java", "CariOnbellek.java", "PatronUreticiActivity.java",
     # T8
     "KantarModel.java",
+    # T13
+    "BakimModel.java", "PatronMakineActivity.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
-       "CariModel.java", "CariOnbellek.java", "KantarModel.java"]
+       "CariModel.java", "CariOnbellek.java", "KantarModel.java", "BakimModel.java"]
 
 # ---------------------------------------------------------------- log yok, saf sınıflarda android yok
 for name in YENI:
@@ -56,9 +58,9 @@ check(taban == "https://sira.zeytindefteri.tr" and ('"' + taban + '"') in stub, 
 check(not re.search(r"header\(\s*\"Origin\"", ist) and "addHeader" not in ist, "Origin başlığı gönderilmez")
 check('header("Cookie", PatronYanit.CEREZ_ADI + "=" + cerez)' in ist, "çerez Cookie başlığıyla gider")
 uclar = sorted(set(re.findall(r'"(/api/yaghane/[a-z/]+)', ist)))
-check(uclar == ["/api/yaghane/cari", "/api/yaghane/cikis", "/api/yaghane/giris", "/api/yaghane/kokpit", "/api/yaghane/olaylar",
+check(uclar == ["/api/yaghane/bakim", "/api/yaghane/cari", "/api/yaghane/cikis", "/api/yaghane/giris", "/api/yaghane/kokpit", "/api/yaghane/olaylar",
                 "/api/yaghane/olaylar/okundu", "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz", "/api/yaghane/uretici"],
-      "yalnız giris, cikis, kokpit, olaylar, okundu + Faz 3 patron/cihaz, patron/ayar + T3b cari, uretici: " + str(uclar))
+      "yalnız giris, cikis, kokpit, olaylar, okundu + Faz 3 patron/cihaz, patron/ayar + T3b cari, uretici + T13 bakim: " + str(uclar))
 check(ist.count(".post(RequestBody") == 5, "POST yalnız giris, okundu, cikis, patron/cihaz ve patron/ayar")
 check(not re.search(r"\.(put|patch)\(RequestBody", ist), "PUT/PATCH yok")
 check(ist.count(".delete(RequestBody") == 1, "DELETE yalnız bir yerde")
@@ -83,7 +85,7 @@ for name in YENI + ["PatronCariActivity.java", "PatronDefterActivity.java"]:
     text = read(name)
     if name == "SiraPatronIstemci.java":
         continue
-    check('"/api/yaghane/cari' not in text and '"/api/yaghane/uretici' not in text, name + ": cari ucuna doğrudan istek yok")
+    check('"/api/yaghane/cari' not in text and '"/api/yaghane/uretici' not in text and '"/api/yaghane/bakim' not in text, name + ": cari/bakim ucuna doğrudan istek yok")
 
 # ---------------------------------------------------------------- depo
 depo = read("PatronDepo.java")
@@ -242,7 +244,7 @@ for name in ["TezgahWebMill.java", "YaghaneWebBridge.java", "YaghaneQueue.java",
     check((APP / name).exists(), name + " silinmedi (Faz 6)")
 manifest = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
 for act in ["PatronGirisActivity", "FabrikaParolaActivity", "PatronOlaylarActivity", "PatronDefterActivity",
-            "PatronCariActivity", "PatronKasaActivity", "PatronUreticiActivity"]:
+            "PatronCariActivity", "PatronKasaActivity", "PatronUreticiActivity", "PatronMakineActivity"]:
     check('<activity android:name=".' + act + '" android:exported="false" />' in manifest, act + " manifestte, exported=false")
 check("PatronBilgiActivity" not in manifest, "soyut taban sınıf manifestte yok")
 check(manifest.count("PatronUreticiActivity") == 1 and "<intent-filter" not in manifest[manifest.index(".PatronUreticiActivity"):manifest.index(".PatronUreticiActivity") + 120],
@@ -313,6 +315,7 @@ check("PatronBildirimKayit.silArkaPlanda(depo, istemci)" in kapa, "ayar: kapatı
 check("hata.getMessage()" in ayar, "ayar: ağ hatası mevcut eşlemeyle gösterilir")
 more = ui[ui.index("public static void more"):]
 check('"Bildirimler",' in more and "new Intent(a, PatronBildirimAyarActivity.class)" in more, "Daha Fazla → Bildirimler")
+check('"Makine durumu",' in more and "new Intent(a, PatronMakineActivity.class)" in more, "Daha Fazla → Makine durumu")
 check('<activity android:name=".PatronBildirimAyarActivity" android:exported="false" />' in manifest,
       "PatronBildirimAyarActivity manifestte, exported=false")
 home = read("YaghaneHomeActivity.java")
@@ -329,7 +332,8 @@ check(not re.search(r"\bLog\.[a-z]\(|System\.(out|err)|printStackTrace", ms[ms.i
 olay_m = read("OlayModel.java")
 for kod, metin in [("CARI_DUZELTME", "Cari kaydı düzeltildi (ters kayıt)"), ("KASA_EZILDI", "Kasa kaydı aynı anda değiştirildi"),
                    ("KAPANIS_DEGISTI", "Gün sonu kapanışı değiştirildi"), ("STOK_UYARI", "Stok uyarısı"),
-                   ("TARTIM_DEGISTI", "Tartım değiştirildi")]:
+                   ("TARTIM_DEGISTI", "Tartım değiştirildi"),
+                   ("BAKIM_UYARI", "Bakım zamanı yaklaşıyor"), ("ARIZA_KAYDI", "Arıza kaydı")]:
     check(('"' + kod + '"') in olay_m and ('"' + metin + '"') in olay_m, "olay metni: " + kod)
 check(" tarife altı: " in olay_m and '" TL/kg (tarife "' in olay_m, "TARIFE_ALTI: uygulanan ve tarife TL/kg")
 check("OlayModel.metin(son)" in read("PatronBildirim.java"), "bildirim aynı olay metnini kullanır")

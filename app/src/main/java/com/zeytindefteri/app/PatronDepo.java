@@ -51,6 +51,8 @@ final class PatronDepo {
     private static final String K_BILDIRIM = "bildirim_acik";
     private static final String K_GECE = "bildirim_gece";
     private static final String K_FCM = "bildirim_fcm";
+    private static final String K_BAKIM = "bakim_json";
+    private static final String K_BAKIM_ZAMAN = "bakim_zaman";
 
     /** Keystore yoksa yedek: yalnız bu süreçte bellekte. */
     private static volatile String bellekCerez;
@@ -180,6 +182,15 @@ final class PatronDepo {
     Onbellek olayOnbellek() {
         String j = onbellek().getString(K_OLAY, null);
         return j == null ? null : new Onbellek(j, onbellek().getLong(K_OLAY_ZAMAN, 0));
+    }
+
+    void bakimOnbellekYaz(String json, long zaman) {
+        onbellek().edit().putString(K_BAKIM, json).putLong(K_BAKIM_ZAMAN, zaman).apply();
+    }
+
+    Onbellek bakimOnbellek() {
+        String j = onbellek().getString(K_BAKIM, null);
+        return j == null ? null : new Onbellek(j, onbellek().getLong(K_BAKIM_ZAMAN, 0));
     }
 
     /** Cari önbelleği (T3b): ham üretici ve hareket JSON'u (şifreli), son alım ve son tam yenileme zamanı. */

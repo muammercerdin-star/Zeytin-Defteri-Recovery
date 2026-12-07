@@ -28,7 +28,9 @@ CREATE TABLE IF NOT EXISTS yaghane (
   kasa_acik INTEGER NOT NULL DEFAULT 0,
   -- Teslimde fabrikadan verilen 16 lt teneke ve 5 lt bidon fiyatı, kuruş (goc-cari.sql). Tarife gibi anonim; boş = yok.
   teneke16_kurus INTEGER CHECK (teneke16_kurus IS NULL OR (teneke16_kurus >= 0 AND teneke16_kurus <= 10000000)),
-  bidon5_kurus INTEGER CHECK (bidon5_kurus IS NULL OR (bidon5_kurus >= 0 AND bidon5_kurus <= 10000000))
+  bidon5_kurus INTEGER CHECK (bidon5_kurus IS NULL OR (bidon5_kurus >= 0 AND bidon5_kurus <= 10000000)),
+  -- Makine ve bakım takibi (goc-bakim.sql, T13): varsayılan kapalı (0).
+  bakim_acik INTEGER NOT NULL DEFAULT 0 CHECK (bakim_acik IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS kullanici (
@@ -62,7 +64,8 @@ CREATE TABLE IF NOT EXISTS olay (
   -- Kod listesi T3a'da sonraki fazların kodlarıyla genişledi (goc-olay-kod.sql tabloyu bu CHECK ile yeniden kurar).
   kod TEXT NOT NULL CHECK (kod IN (
     'IPTAL', 'KILO_DEGISTI', 'TARIFE_ALTI', 'KASA_SILINDI', 'HAT_DURDU', 'RANDIMAN',
-    'CARI_DUZELTME', 'KASA_EZILDI', 'KAPANIS_DEGISTI', 'STOK_UYARI', 'TARTIM_DEGISTI'
+    'CARI_DUZELTME', 'KASA_EZILDI', 'KAPANIS_DEGISTI', 'STOK_UYARI', 'TARTIM_DEGISTI',
+    'BAKIM_UYARI', 'ARIZA_KAYDI'
   )),
   sira_id INTEGER,
   kasa_id INTEGER,
@@ -175,6 +178,37 @@ CREATE TABLE IF NOT EXISTS gun_kapanis (
 CREATE INDEX IF NOT EXISTS kasa_gun ON kasa_hareket (yaghane_id, gun);
 CREATE INDEX IF NOT EXISTS kasa_yaghane ON kasa_hareket (yaghane_id, id);
 CREATE INDEX IF NOT EXISTS kasa_cari ON kasa_hareket (cari_id);
+
+-- Makine ve bakım takibi (goc-bakim.sql, T13): çalışma saati sıkımlardan hesaplanır; yapılan iş, değişen parça,
+-- usta adı, tutar ve not tarayıcıda fabrika anahtarıyla şifrelenir (veri_sifreli). Makine adı ve türü düz kalır.
+CREATE TABLE IF NOT EXISTS makine (
+  id INTEGER PRIMARY KEY,
+  yaghane_id INTEGER NOT NULL,
+  ad TEXT NOT NULL CHECK (length(ad) BETWEEN 1 AND 60),
+  tur TEXT NOT NULL CHECK (tur IN ('KIRICI', 'MALAKSOR', 'DEKANTOR', 'SEPARATOR', 'KANTAR', 'DIGER')),
+  periyot_saat REAL NOT NULL DEFAULT 500 CHECK (periyot_saat > 0 AND periyot_saat <= 100000),
+  sayac_baz_saat REAL NOT NULL DEFAULT 0 CHECK (sayac_baz_saat >= 0),
+  sayac_baz_zaman INTEGER,
+  son_bakim_saat REAL NOT NULL DEFAULT 0 CHECK (son_bakim_saat >= 0),
+  aktif INTEGER NOT NULL DEFAULT 1 CHECK (aktif IN (0, 1)),
+  surum INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS bakim_kayit (
+  id INTEGER PRIMARY KEY,
+  yaghane_id INTEGER NOT NULL,
+  makine_id INTEGER NOT NULL,
+  tur TEXT NOT NULL CHECK (tur IN ('PERIYODIK', 'ARIZA', 'PARCA')),
+  calisma_saati REAL NOT NULL CHECK (calisma_saati >= 0),
+  durus_dk INTEGER NOT NULL DEFAULT 0 CHECK (durus_dk >= 0 AND durus_dk <= 100000),
+  kasa_op_id TEXT,
+  veri_sifreli TEXT NOT NULL CHECK (length(veri_sifreli) <= 2000),
+  zaman INTEGER NOT NULL,
+  op_id TEXT UNIQUE,
+  iptal INTEGER NOT NULL DEFAULT 0 CHECK (iptal IN (0, 1))
+);
+CREATE INDEX IF NOT EXISTS makine_yaghane ON makine (yaghane_id, aktif, id);
+CREATE INDEX IF NOT EXISTS bakim_yaghane ON bakim_kayit (yaghane_id, id);
+CREATE INDEX IF NOT EXISTS bakim_makine ON bakim_kayit (yaghane_id, makine_id, id);
 
 -- Çevrimdışı yeni müşteri için önceden ayrılan kod + token (havuzcu cihazı başına, o gün için).
 CREATE TABLE IF NOT EXISTS kod_yedegi (

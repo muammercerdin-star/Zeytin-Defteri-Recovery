@@ -39,6 +39,7 @@ export const MENU = [
   { id: "masraflar", grup: "Para", ad: "Masraflar", kosul: "kasa_defteri" },
   { id: "gunsonu", grup: "Para", ad: "Gün sonu", rozet: "gunsonu", rozetRenk: "sari", kosul: "kasa_defteri" },
   { id: "tv", grup: "Yayın", ad: "TV ekranı", dis: "/yaghane/tv.html" },
+  { id: "bakim", grup: "İşletme", ad: "Makine ve bakım", rozet: "bakim", rozetRenk: "sari", kosul: "bakim_acik" },
   { id: "kayitlar", grup: "Raporlar", ad: "Kayıtlar" },
   { id: "ayarlar", grup: "Yönetim", ad: "Ayarlar ve tarife" },
   { id: "anahtar", grup: "Yönetim", ad: "Fabrika anahtarı", nokta: "anahtar" },
@@ -47,8 +48,7 @@ export const MENU = [
 ];
 
 /** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır; T3a sayfaları kasa.js'te). */
-export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari", "kasa", "masraflar", "gunsonu"];
-SAYFALAR.push("kantar");
+export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari", "kasa", "masraflar", "gunsonu", "kantar", "bakim"];
 
 /**
  * Kimlikli sayfalar (T3a): "#teslim/12" → teslim ekranı (sıra 12), "#uretici/7" → üretici kartı (üretici 7).
@@ -66,6 +66,7 @@ export const KOSULLU_SAYFALAR = {
   masraflar: "kasa_defteri",
   gunsonu: "kasa_defteri",
   kantar: "kantar_acik",
+  bakim: "bakim_acik",
 };
 
 /**
@@ -189,6 +190,10 @@ export function rozetSayilari(veri, ek) {
   }
   if (ek && ek.gunsonu !== undefined) {
     sayilar.gunsonu = ek.gunsonu ? "açık" : 0;
+  }
+  const bakimRozeti = ek && ek.bakim !== undefined ? ek.bakim : (veri && veri.ayar && veri.ayar.bakim_acik ? (Array.isArray(veri.ayar.bakim_uyari) ? veri.ayar.bakim_uyari.length : 0) : undefined);
+  if (bakimRozeti !== undefined) {
+    sayilar.bakim = bakimRozeti;
   }
   if (!veri) {
     return sayilar;

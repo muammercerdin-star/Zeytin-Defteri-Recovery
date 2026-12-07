@@ -160,6 +160,16 @@ public final class OlayModelTest {
                 OlayModel.metin(kantarKilo.olaylar.get(0)), "T8 elle kilo değişimi adlı metin");
         esit("Sıra 6 kilo değişti: 3.420 → 850 kg · ofis1 · 16:10",
                 OlayModel.metin(OlayModel.oku(kantarKiloJson).olaylar.get(0)), "T8 kilo değişimi ad çözülemezse sıra no");
+        // ------------------------------------------------------------ T13: bakım ve arıza olayları
+        String bakimJson = "{\"olaylar\":["
+                + "{\"id\":50,\"zaman\":" + t1610 + ",\"kod\":\"BAKIM_UYARI\",\"eski\":20,\"yeni\":500,\"makine_ad\":\"Dekantör 1\"},"
+                + "{\"id\":51,\"zaman\":" + t1705 + ",\"kod\":\"ARIZA_KAYDI\",\"kullanici_adi\":\"ofis1\",\"makine_ad\":\"Kırıcı\"}"
+                + "],\"okunmamis\":2}";
+        OlayModel bm = OlayModel.oku(bakimJson).adlariCoz(FabrikaAnahtari.adAnahtari(sir, kisaAd), kisaAd);
+        esit("Dekantör 1 bakımına 20 saat kaldı · 16:10", OlayModel.metin(bm.olaylar.get(0)), "BAKIM_UYARI makine adlı");
+        esit("Kırıcı arıza kaydı girildi · ofis1 · 17:05", OlayModel.metin(bm.olaylar.get(1)), "ARIZA_KAYDI makine adlı");
+        esit("Bakım zamanı yaklaşıyor", OlayModel.etiket("BAKIM_UYARI"), "etiket BAKIM_UYARI");
+        esit("Arıza kaydı", OlayModel.etiket("ARIZA_KAYDI"), "etiket ARIZA_KAYDI");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {

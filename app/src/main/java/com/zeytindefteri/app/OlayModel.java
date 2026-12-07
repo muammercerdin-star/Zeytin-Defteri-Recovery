@@ -28,6 +28,8 @@ final class OlayModel {
     static final String TARTIM_DEGISTI = "TARTIM_DEGISTI";
     /** T11: otomatik SMS gönderimi sağlayıcı hatası / bakiye / limit nedeniyle durdu. */
     static final String SMS_DURDU = "SMS_DURDU";
+    static final String BAKIM_UYARI = "BAKIM_UYARI";
+    static final String ARIZA_KAYDI = "ARIZA_KAYDI";
 
     /** Patron bildiriminin kilit ekranı (herkese açık) sürümü: içerik yok (Faz 3). */
     static final String KILIT_METNI = "Yağhane: yeni uyarı";
@@ -46,6 +48,8 @@ final class OlayModel {
         final String adSifreli;
         /** Çözülmüş müşteri adı; anahtar yoksa ya da çözülemezse null. */
         final String ad;
+        /** Makine adı (BAKIM_UYARI, ARIZA_KAYDI olaylarında); diğerlerinde null. */
+        final String makineAd;
 
         Olay(long id, long zaman, String kod, Integer siraNo, Double eski, Double yeni, String kullaniciAdi) {
             this(id, zaman, kod, siraNo, eski, yeni, kullaniciAdi, null, null);
@@ -62,6 +66,21 @@ final class OlayModel {
             this.kullaniciAdi = kullaniciAdi;
             this.adSifreli = adSifreli;
             this.ad = ad;
+            this.makineAd = null;
+        }
+
+        Olay(long id, long zaman, String kod, Integer siraNo, Double eski, Double yeni, String kullaniciAdi,
+                String adSifreli, String ad, String makineAd) {
+            this.id = id;
+            this.zaman = zaman;
+            this.kod = kod == null ? "" : kod;
+            this.siraNo = siraNo;
+            this.eski = eski;
+            this.yeni = yeni;
+            this.kullaniciAdi = kullaniciAdi;
+            this.adSifreli = adSifreli;
+            this.ad = ad;
+            this.makineAd = makineAd;
         }
 
         /** Aynı olay, şifreli adı çözülmüş hâliyle (anahtar null ya da çözülemezse ad null kalır). */
@@ -119,6 +138,10 @@ final class OlayModel {
         Double yeni = KokpitModel.sayi(x, "yeni");
         String kim = KokpitModel.metin(x, "kullanici_adi");
         String adSifreli = KokpitModel.metin(x, "ad_sifreli");
+        String makineAd = KokpitModel.metin(x, "makine_ad");
+        if (makineAd != null) {
+            return new Olay(id, zaman, kod, siraNo, eski, yeni, kim, adSifreli, null, makineAd);
+        }
         return new Olay(id, zaman, kod, siraNo, eski, yeni, kim, adSifreli, null);
     }
 
@@ -178,6 +201,13 @@ final class OlayModel {
             b.append(siraOnEki(o)).append(" randıman düşük: ");
             b.append(KokpitModel.sayiYaz(o.yeni, 1, 1)).append(" kg/lt (7 günlük ort. ");
             b.append(KokpitModel.sayiYaz(o.eski, 1, 1)).append(')');
+        } else if (BAKIM_UYARI.equals(o.kod)) {
+            String ad = o.makineAd != null && !o.makineAd.isEmpty() ? o.makineAd : "Makine";
+            String kalan = o.eski != null ? KokpitModel.sayiYaz(o.eski, 0, 1) : "?";
+            b.append(ad).append(" bakımına ").append(kalan).append(" saat kaldı");
+        } else if (ARIZA_KAYDI.equals(o.kod)) {
+            String ad = o.makineAd != null && !o.makineAd.isEmpty() ? o.makineAd : "Makine";
+            b.append(ad).append(" arıza kaydı girildi");
         } else {
             if (o.siraNo != null) {
                 b.append(siraOnEki(o)).append(" · ");
@@ -230,6 +260,12 @@ final class OlayModel {
         }
         if (SMS_DURDU.equals(kod)) {
             return "Otomatik SMS gönderimi durdu — bakiye veya limit kontrol edin";
+        }
+        if (BAKIM_UYARI.equals(kod)) {
+            return "Bakım zamanı yaklaşıyor";
+        }
+        if (ARIZA_KAYDI.equals(kod)) {
+            return "Arıza kaydı";
         }
         return kod == null || kod.isEmpty() ? "Olay" : "Olay: " + kod;
     }

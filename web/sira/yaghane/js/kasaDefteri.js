@@ -266,6 +266,10 @@ function gunUnut(gun) {
   d.gostergeZamani = 0;
 }
 
+export function kasaOnbellekTemizle() {
+  gunUnut(bugun());
+}
+
 async function sonKapanislar() {
   if (d.sonKapanislar) {
     return d.sonKapanislar;

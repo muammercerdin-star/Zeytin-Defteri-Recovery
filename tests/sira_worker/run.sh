@@ -24,3 +24,6 @@ node --no-warnings tests/sira_worker/kantar_dokum.mjs
 # T11: goc-sms.sql (yaghane SMS ayarları, sms_kuyruk, olay SMS_DURDU) ve otomatik SMS sunucu testleri.
 node --no-warnings tests/sira_worker/goc_sms.mjs
 node --no-warnings tests/sira_worker/sms.mjs
+# T13: makine ve bakım takibi (göç, sayaç hesabı, duraklama, kasa bağlama/iptal, günde 1 BAKIM_UYARI + ARIZA_KAYDI).
+node --no-warnings tests/sira_worker/bakim.mjs
+node --no-warnings tests/sira_worker/bakim_dokum.mjs

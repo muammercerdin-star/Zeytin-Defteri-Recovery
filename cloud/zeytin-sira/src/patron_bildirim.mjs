@@ -3,6 +3,7 @@
 // İsim, kg, litre, sıra no, fabrika adı ve olay kodu Google'dan geçmez; uygulama olayları kendi oturumuyla
 // /api/yaghane/olaylar'dan çeker ve bildirimi telefonda kurar. Log'a jeton, çerez ya da olay içeriği yazılmaz.
 // Sunucunun yazdığı iki olay da buradadır: RANDIMAN (yağ yazılınca) ve HAT_DURDU (10 dakikalık cron).
+import { bakimDenetle } from "./bakim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { gocOlayVar, gocPatronVar, patronCihazVar } from "./sema.mjs";
 import { DAKIKA, GUN_MS, geceMi } from "./zaman.mjs";
@@ -181,5 +182,6 @@ export async function hatDenetle(env, simdi) {
     yazilan++;
     await patronItele(env, y.id, simdi, "HAT_DURDU").catch(() => 0);
   }
+  yazilan += await bakimDenetle(env, simdi, patronItele).catch(() => 0);
   return yazilan;
 }

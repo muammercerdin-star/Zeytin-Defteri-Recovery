@@ -105,3 +105,20 @@ export async function gocKantarVar(db) {
   }
   return true;
 }
+
+/** goc-bakim.sql'in eklediği sütun ve tablolar (T13: makine ve bakım takibi). */
+export const GOC_BAKIM_SUTUNLARI = [
+  ["yaghane", "bakim_acik"],
+  ["makine", "id"],
+  ["bakim_kayit", "id"],
+];
+
+/** goc-bakim.sql tamamen uygulanmış mı. */
+export async function gocBakimVar(db) {
+  for (const [tablo, sutun] of GOC_BAKIM_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}
