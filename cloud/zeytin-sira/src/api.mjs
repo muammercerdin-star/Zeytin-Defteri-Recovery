@@ -28,6 +28,9 @@ import {
   yeniToken,
 } from "./guvenlik.mjs";
 import { bakimAyariYaz, bakimGunYaniti, bakimIstegi, bakimOlayAdlariEkle } from "./bakim.mjs";
+import {
+  stokGunYaniti, stokIstegi, stokOlayBilgisiEkle, teslimGeriAlStokSorgulari, teslimStokHazirla, teslimStokSonrasi,
+} from "./stok.mjs";
 import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
@@ -513,6 +516,7 @@ async function olaylar(request, env, simdi) {
   }));
   const durum = await olayDurumu(env.DB, o);
   await bakimOlayAdlariEkle(env.DB, o, liste);
+  await stokOlayBilgisiEkle(env.DB, o, liste);
   return json({ olaylar: liste, okunmamis: durum.okunmamis });
 }
 
@@ -1490,6 +1494,8 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   if (s.durum === "bitti" && bosIse(s.yag_kg)) {
     throw new Hata(409, "YAG_YOK", "Önce çıkan yağı yaz, sonra teslim et.");
   }
+  const digerOplar = [...hareketler.map((h) => h.op), ...kasa.map((k) => k.op)];
+  const stokPlan = await teslimStokHazirla(db, o, id, ureticiId, veri, digerOplar, simdi, Hata);
   const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
   const sorgular = [
     db.prepare(
@@ -1507,6 +1513,9 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   // Kasa satırı yalnız kendi cari satırı bu batch'te (teslim anıyla) yazıldıysa yazılır.
   for (const k of kasa) {
     sorgular.push(cariKasaSorgusu(db, o, simdi, k, " AND c.zaman = ? AND c.sira_id = ?", [simdi, id]));
+  }
+  for (const stSorgu of stokPlan.sorgular) {
+    sorgular.push(stSorgu);
   }
   const tarife = await tarifeAltiSorgusu(db, o, id, ucret, simdi, simdi);
   if (tarife) {
@@ -1531,6 +1540,7 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   if (veri.kasa !== undefined && (await gocKasaVar(db))) {
     sonuc.kasa = kasa.length;
   }
+  await teslimStokSonrasi(db, o, simdi, stokPlan, yazilanOlaylar, sonuc);
   return { durum: 200, sonuc };
 }
 
@@ -1564,6 +1574,9 @@ async function teslimGeriAlKasali(env, o, id, teslimAni) {
           "AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim IS NULL)"
       ).bind(o.yaghane_id, o.yaghane_id, id, teslimAni, id, o.yaghane_id)
     );
+  }
+  for (const stGeri of await teslimGeriAlStokSorgulari(db, o, id, teslimAni, Hata)) {
+    sorgular.push(stGeri);
   }
   const sonuclar = await db.batch(sorgular);
   if (sonuclar[0].meta.changes !== 1) {
@@ -3390,6 +3403,9 @@ export async function apiIstegi(request, env, ctx, simdi) {
       return await cikis(request, env);
     }
     if (yol === "/api/yaghane/gun" && yontem === "GET") {
+      return await stokGunYaniti(request, env, simdi, bakimGunYaniti, gunListesi, oturumGerekli, json);
+    }
+    if (yol === "/api/yaghane/gun" && yontem === "GET") {
       return await bakimGunYaniti(request, env, simdi, gunListesi, oturumGerekli, json);
     }
     if (yol === "/api/yaghane/gun" && yontem === "GET") {
@@ -3521,6 +3537,10 @@ export async function apiIstegi(request, env, ctx, simdi) {
     }
     if (fcm && yontem === "DELETE") {
       return await fcmVazgec(request, env, simdi, fcm[1]);
+    }
+    const stokCevap = await stokIstegi(yol, yontem, request, env, simdi, ctx, bakimYardim());
+    if (stokCevap) {
+      return stokCevap;
     }
     const bakimCevap = await bakimIstegi(yol, yontem, request, env, simdi, ctx, bakimYardim());
     if (bakimCevap) {

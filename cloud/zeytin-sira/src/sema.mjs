@@ -122,3 +122,20 @@ export async function gocBakimVar(db) {
   }
   return true;
 }
+
+/** goc-stok.sql'in eklediği sütun ve tablolar (T5: yağ deposu, ambalaj ve pirina). */
+export const GOC_STOK_SUTUNLARI = [
+  ["yaghane", "teneke16_esik"], ["yaghane", "bidon5_esik"],
+  ["tank", "id"], ["stok_hareket", "id"],
+  ["ambalaj_hareket", "id"], ["pirina", "gun"],
+];
+
+/** goc-stok.sql tamamen uygulanmış mı. */
+export async function gocStokVar(db) {
+  for (const [tablo, sutun] of GOC_STOK_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}
