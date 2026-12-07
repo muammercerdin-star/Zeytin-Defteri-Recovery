@@ -53,6 +53,16 @@ final class PatronDepo {
     private static final String K_FCM = "bildirim_fcm";
     private static final String K_BAKIM = "bakim_json";
     private static final String K_BAKIM_ZAMAN = "bakim_zaman";
+    private static final String K_KASA_BUGUN_GUN = "kasa_bugun_gun";
+    private static final String K_KASA_BUGUN = "kasa_bugun_json";
+    private static final String K_KASA_BUGUN_KAPANIS = "kasa_bugun_kapanis_json";
+    private static final String K_KASA_BUGUN_ONCEKI = "kasa_bugun_onceki_json";
+    private static final String K_KASA_BUGUN_ZAMAN = "kasa_bugun_zaman";
+    private static final String K_KASA_GUN = "kasa_secili_gun";
+    private static final String K_KASA = "kasa_secili_json";
+    private static final String K_KASA_KAPANIS = "kasa_secili_kapanis_json";
+    private static final String K_KASA_ONCEKI = "kasa_secili_onceki_json";
+    private static final String K_KASA_ZAMAN = "kasa_secili_zaman";
 
     /** Keystore yoksa yedek: yalnız bu süreçte bellekte. */
     private static volatile String bellekCerez;
@@ -236,6 +246,87 @@ final class PatronDepo {
                 .remove(K_CARI)
                 .remove(K_CARI_ZAMAN)
                 .remove(K_CARI_TAM)
+                .apply();
+    }
+
+    /** Kasa önbelleği (T4b): seçili ya da bugünkü günün ham şifreli /kasa ve /gun-kapanis JSON'ları. */
+    static final class KasaKayit {
+        final String gun;
+        final String kasa;
+        final String kapanis;
+        final String onceki;
+        final long zaman;
+
+        KasaKayit(String gun, String kasa, String kapanis, String onceki, long zaman) {
+            this.gun = gun;
+            this.kasa = kasa;
+            this.kapanis = kapanis;
+            this.onceki = onceki;
+            this.zaman = zaman;
+        }
+    }
+
+    /** Ham (şifreli) kasa ve kapanış cevaplarını yazar; çözülmüş veri buraya gelmez. */
+    void kasaOnbellekYaz(String gun, String kasaJson, String kapanisJson, String oncekiJson, long zaman, boolean bugunMu) {
+        if (gun == null || kasaJson == null) {
+            return;
+        }
+        SharedPreferences.Editor ed = onbellek().edit();
+        if (bugunMu) {
+            ed.putString(K_KASA_BUGUN_GUN, gun)
+                    .putString(K_KASA_BUGUN, kasaJson)
+                    .putString(K_KASA_BUGUN_KAPANIS, kapanisJson)
+                    .putString(K_KASA_BUGUN_ONCEKI, oncekiJson)
+                    .putLong(K_KASA_BUGUN_ZAMAN, zaman);
+        } else {
+            ed.putString(K_KASA_GUN, gun)
+                    .putString(K_KASA, kasaJson)
+                    .putString(K_KASA_KAPANIS, kapanisJson)
+                    .putString(K_KASA_ONCEKI, oncekiJson)
+                    .putLong(K_KASA_ZAMAN, zaman);
+        }
+        ed.apply();
+    }
+
+    /** Verilen gün için ham kasa önbelleği; yoksa null. */
+    KasaKayit kasaOnbellek(String gun) {
+        if (gun == null) {
+            return null;
+        }
+        String bugun = onbellek().getString(K_KASA_BUGUN_GUN, null);
+        if (gun.equals(bugun)) {
+            String k = onbellek().getString(K_KASA_BUGUN, null);
+            if (k != null) {
+                return new KasaKayit(gun, k, onbellek().getString(K_KASA_BUGUN_KAPANIS, null),
+                        onbellek().getString(K_KASA_BUGUN_ONCEKI, null),
+                        onbellek().getLong(K_KASA_BUGUN_ZAMAN, 0L));
+            }
+        }
+        String secili = onbellek().getString(K_KASA_GUN, null);
+        if (gun.equals(secili)) {
+            String k = onbellek().getString(K_KASA, null);
+            if (k != null) {
+                return new KasaKayit(gun, k, onbellek().getString(K_KASA_KAPANIS, null),
+                        onbellek().getString(K_KASA_ONCEKI, null),
+                        onbellek().getLong(K_KASA_ZAMAN, 0L));
+            }
+        }
+        return null;
+    }
+
+    /** Kasa kapatılınca kasa önbelleği de silinir. */
+    void kasaOnbellekSil() {
+        onbellek().edit()
+                .remove(K_KASA_BUGUN_GUN)
+                .remove(K_KASA_BUGUN)
+                .remove(K_KASA_BUGUN_KAPANIS)
+                .remove(K_KASA_BUGUN_ONCEKI)
+                .remove(K_KASA_BUGUN_ZAMAN)
+                .remove(K_KASA_GUN)
+                .remove(K_KASA)
+                .remove(K_KASA_KAPANIS)
+                .remove(K_KASA_ONCEKI)
+                .remove(K_KASA_ZAMAN)
                 .apply();
     }
 

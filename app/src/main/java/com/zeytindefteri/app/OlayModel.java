@@ -175,6 +175,10 @@ final class OlayModel {
      * SMS_DURDU → "Otomatik SMS gönderimi durdu — bakiye veya limit kontrol edin · 14:20"
      */
     static String metin(Olay o) {
+        String kasaMetni = OlayKasaMetin.metin(o);
+        if (kasaMetni != null) {
+            return kasaMetni;
+        }
         StringBuilder b = new StringBuilder();
         if (TARIFE_ALTI.equals(o.kod) && o.eski != null && o.yeni != null) {
             b.append(siraOnEki(o)).append(" tarife altı: ");

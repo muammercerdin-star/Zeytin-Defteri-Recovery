@@ -328,6 +328,77 @@ final class SiraPatronIstemci {
         return calis(istek);
     }
 
+    // ------------------------------------------------------------------ kasa (T4b, yalnız GET)
+
+    /** GET /api/yaghane/kasa?gun=&sonra=&limit= (limit 1..500): bir sayfa şifreli kasa satırı, ham JSON. */
+    String kasaSayfasi(String gun, long sonra, int limit) throws PatronYanit.Hata {
+        if (!KasaOnbellek.gecerliGun(gun)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        long s = Math.max(0L, sonra);
+        int l = Math.max(1, Math.min(KasaOnbellek.SAYFA_LIMIT, limit));
+        String metin = getir("/api/yaghane/kasa?gun=" + gun + "&sonra=" + s + "&limit=" + l);
+        if (!KasaOnbellek.sayfaGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/gun-kapanis?gun=: seçilen günün şifreli kapanışı (veya null), ham JSON. */
+    String kasaKapanis(String gun) throws PatronYanit.Hata {
+        if (!KasaOnbellek.gecerliGun(gun)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        String metin = getir("/api/yaghane/gun-kapanis?gun=" + gun);
+        if (!KasaOnbellek.kapanisGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/gun-kapanis?son=1&once=: devir için seçilen günden önceki en yeni kapanış, ham JSON. */
+    String kasaOncekiKapanis(String onceGun) throws PatronYanit.Hata {
+        if (!KasaOnbellek.gecerliGun(onceGun)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        String metin = getir("/api/yaghane/gun-kapanis?son=1&once=" + onceGun);
+        if (!KasaOnbellek.kapanisListesiGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /**
+     * Seçilen kasa günü için kasa hareketlerini ve gün sonu kapanışlarını çeker; ham (şifreli) JSON'u önbelleğe yazar.
+     * Hata olursa önbellek değişmez.
+     */
+    void kasaYenile(String gun, boolean bugunMu) throws PatronYanit.Hata {
+        arkaPlandaMi();
+        if (!KasaOnbellek.gecerliGun(gun)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        List<String> sayfalar = new ArrayList<>();
+        long sonra = 0L;
+        String sonKasaGunu = null;
+        for (int i = 0; i < KasaOnbellek.EN_COK_SAYFA; i++) {
+            String sayfa = kasaSayfasi(gun, sonra, KasaOnbellek.SAYFA_LIMIT);
+            sayfalar.add(sayfa);
+            String kg = KasaOnbellek.kasaGunuOku(sayfa);
+            if (kg != null) {
+                sonKasaGunu = kg;
+            }
+            long son = KasaOnbellek.sonKimlik(sayfa);
+            if (!KasaOnbellek.devam(sayfa) || son <= sonra) {
+                break;
+            }
+            sonra = son;
+        }
+        String kapanisJson = kasaKapanis(gun);
+        String oncekiJson = kasaOncekiKapanis(gun);
+        String birlesik = KasaOnbellek.birlestir(sayfalar, sonKasaGunu);
+        depo.kasaOnbellekYaz(gun, birlesik, kapanisJson, oncekiJson, System.currentTimeMillis(), bugunMu);
+    }
+
     private Request.Builder oturumlu(String yol) throws PatronYanit.Hata {
         String cerez = depo.cerez();
         if (cerez == null) {

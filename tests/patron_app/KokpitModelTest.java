@@ -48,6 +48,9 @@ public final class KokpitModelTest {
         esit(true, KokpitModel.oku(ornekJson.replace("\"kasa_acik\": false", "\"kasa_acik\": 1")).kasaAcik, "kasa_acik 1");
         esit(false, KokpitModel.oku(ornekJson.replace("\"kasa_acik\": false", "\"kasa_acik\": null")).kasaAcik, "kasa_acik null → kapalı");
         esit(false, KokpitModel.oku(eksikJson).kasaAcik, "alan yoksa kapalı (eski sunucu)");
+        esit("05:00", KokpitModel.oku(ornekJson).gunBaslangic, "gun_baslangic sayı 5 → 05:00");
+        esit("06:00", KokpitModel.oku(ornekJson.replace("\"gun_baslangic\": 5", "\"gun_baslangic\": \"06:00\"")).gunBaslangic, "gun_baslangic metin 06:00");
+        esit("05:00", KokpitModel.oku(eksikJson).gunBaslangic, "gun_baslangic yoksa varsayılan 05:00");
     }
 
     public static void main(String[] args) throws Exception {

@@ -16,6 +16,8 @@ node "$DIR/vektor.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$T/vektor.json"
 node "$DIR/cari.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yaghane/js/cari.js" "$DIR/ornek-cari.json" "$T/cari.json"
 # T13: ortak bakım verisi — web'in anahtar.js kodu şifreli /api/yaghane/bakim cevabını üretir.
 node "$DIR/bakim.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$T/bakim.json"
+# T4b: ortak kasa verisi — web'in gerçek anahtar.js + kasaHesap.js kodu kasa-ornek.json'u işler.
+node "$DIR/kasa.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yaghane/js/kasaHesap.js" "$ROOT/tests/sira_web/kasa-ornek.json" "$T/kasa.json"
 
 javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/TezgahWebProtocol.java" \
@@ -26,6 +28,9 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/CariOnbellek.java" \
   "$A/KantarModel.java" \
   "$A/BakimModel.java" \
+  "$A/KasaModel.java" \
+  "$A/KasaOnbellek.java" \
+  "$A/OlayKasaMetin.java" \
   "$A/KokpitModel.java" \
   "$A/OlayModel.java" \
   "$A/PatronYanit.java" \
@@ -38,7 +43,9 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$DIR/VeriVektorTest.java" \
   "$DIR/CariModelTest.java" \
   "$DIR/CariOnbellekTest.java" \
-  "$DIR/BakimModelTest.java"
+  "$DIR/BakimModelTest.java" \
+  "$DIR/KasaModelTest.java" \
+  "$DIR/KasaOnbellekTest.java"
 
 CP="$T/classes:$JSON_JAR"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.FabrikaAnahtariTest "$T/vektor.json"
@@ -47,6 +54,8 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.a
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.CariModelTest "$T/cari.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.CariOnbellekTest
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.BakimModelTest "$T/bakim.json"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KasaModelTest "$T/kasa.json"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KasaOnbellekTest
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KokpitModelTest "$DIR" "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KantarModelTest
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest "$T/vektor.json"
