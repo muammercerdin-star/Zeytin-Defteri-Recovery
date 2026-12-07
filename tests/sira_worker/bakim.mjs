@@ -333,6 +333,58 @@ let kiriciId = 0;
   check(del.status === 404 || del.status === 405, "bakım kaydı DELETE ucu yok");
 }
 
+// ---------------------------------------------------------------- 6) goc-sms.sql + goc-bakim.sql sıralı göç
+{
+  const siraDb = new D1();
+  siraDb.exec(readFileSync(join(dir, "schema.sql"), "utf8"));
+  gocsuzYap(siraDb);
+  const oncekiGocler = [
+    "goc-patron.sql",
+    "goc-olay.sql",
+    "goc-olay-kod.sql",
+    "goc-cari.sql",
+    "goc-kasa.sql",
+    "goc-kantar.sql",
+    "goc-sms.sql",
+  ];
+  for (const dosya of oncekiGocler) {
+    siraDb.exec(readFileSync(join(dir, dosya), "utf8"));
+  }
+  siraDb.exec(
+    "INSERT INTO yaghane (id, ad, kisa_ad, kapasite_kg_saat, gun_baslangic, olusturma) " +
+      "VALUES (1, 'Sıralı Yağhane', 'sirali', 1000, '05:00', 1000)"
+  );
+  await siraDb.prepare("INSERT INTO olay (id, yaghane_id, zaman, kod) VALUES (3, 1, 2000, 'IPTAL')").run();
+  await siraDb.prepare("INSERT INTO olay (id, yaghane_id, zaman, kod) VALUES (7, 1, 3000, 'SMS_DURDU')").run();
+
+  siraDb.exec(readFileSync(join(dir, "goc-bakim.sql"), "utf8"));
+
+  const korunanlar = (await siraDb.prepare("SELECT id, kod FROM olay ORDER BY id").all()).results;
+  esit(
+    korunanlar,
+    [{ id: 3, kod: "IPTAL" }, { id: 7, kod: "SMS_DURDU" }],
+    "goc-sms.sql sonrası goc-bakim.sql mevcut SMS_DURDU satırını ve kimlikleri korur"
+  );
+
+  for (const kod of ["SMS_DURDU", "BAKIM_UYARI", "ARIZA_KAYDI"]) {
+    let yazildi = true;
+    try {
+      await siraDb.prepare("INSERT INTO olay (yaghane_id, zaman, kod) VALUES (1, 4000, ?)").bind(kod).run();
+    } catch {
+      yazildi = false;
+    }
+    check(yazildi, "goc-sms + goc-bakim sonrası olay kodu yazılır: " + kod);
+  }
+
+  let reddedildi = false;
+  try {
+    await siraDb.prepare("INSERT INTO olay (yaghane_id, zaman, kod) VALUES (1, 5000, 'GECERSIZ_KOD')").run();
+  } catch {
+    reddedildi = true;
+  }
+  check(reddedildi, "goc-sms + goc-bakim sonrası geçersiz olay kodu yine reddedilir");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane makine ve bakım (worker)");
 if (bad) {
   process.exit(1);

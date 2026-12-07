@@ -1,4 +1,4 @@
--- T13: Makine ve bakım takibi (docs/yaghane-mimari.md §K). goc-kasa.sql'den SONRA.
+-- T13: Makine ve bakım takibi (docs/yaghane-mimari.md §K). goc-kasa.sql ve goc-sms.sql'den SONRA.
 -- UYARI: Bu göç olay tablosunu yeni CHECK listesiyle YENİDEN KURAR (goc-olay-kod.sql deseni; SQLite'ta CHECK sonradan
 -- değiştirilemez). Olay satırları ve kimlikleri korunur; olay_yeni tablosu duruyorsa ilk adımda hatayla DURUR.
 -- KİŞİSEL VERİ ŞİFRELİ: bakim_kayit içindeki yapılan iş, değişen parça, usta adı, tutar (kuruş) ve not tarayıcıda
@@ -46,7 +46,7 @@ CREATE TABLE olay_yeni (
   kod TEXT NOT NULL CHECK (kod IN (
     'IPTAL', 'KILO_DEGISTI', 'TARIFE_ALTI', 'KASA_SILINDI', 'HAT_DURDU', 'RANDIMAN',
     'CARI_DUZELTME', 'KASA_EZILDI', 'KAPANIS_DEGISTI', 'STOK_UYARI', 'TARTIM_DEGISTI',
-    'BAKIM_UYARI', 'ARIZA_KAYDI'
+    'SMS_DURDU', 'BAKIM_UYARI', 'ARIZA_KAYDI'
   )),
   sira_id INTEGER,
   kasa_id INTEGER,
