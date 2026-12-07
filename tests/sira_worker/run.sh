@@ -27,3 +27,7 @@ node --no-warnings tests/sira_worker/sms.mjs
 # T13: makine ve bakım takibi (göç, sayaç hesabı, duraklama, kasa bağlama/iptal, günde 1 BAKIM_UYARI + ARIZA_KAYDI).
 node --no-warnings tests/sira_worker/bakim.mjs
 node --no-warnings tests/sira_worker/bakim_dokum.mjs
+# T5: yağ deposu, ambalaj ve pirina takibi (sıralı göç, otomatik teslim/geri alma, günde 1 STOK_UYARI, D1 gizlilik dökümü).
+node --no-warnings tests/sira_worker/goc_stok.mjs
+node --no-warnings tests/sira_worker/stok.mjs
+node --no-warnings tests/sira_worker/stok_dokum.mjs

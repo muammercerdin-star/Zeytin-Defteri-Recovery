@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-25";'), "sw önbellek sürümü bir arttı (zs-25, T8-TV; T8 kantar'da zs-22)");
+    check(sw.includes('const SURUM = "zs-26";'), "sw önbellek sürümü bir arttı (zs-26, T5 stok; T13'te zs-25)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -897,8 +897,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     "Raporlar:Kayıtlar",
     "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|Kullanım",
   ], "menü grupları ve sırası (kasa kapalı)");
-  // T4a: Kasa artık var, ama yalnız kasa defteri koşuluyla (kasa_acik + goc-kasa); Depo hâlâ yok.
-  check(!P.MENU.some((o) => /depo/i.test(o.id + o.ad)), "bugün olmayan işlev (Depo) menüde yok");
+  // T5: Depo, Ambalaj ve Pirina artık var, ama yalnız stok_acik koşuluyla (kasa_acik + goc-stok); Personel hâlâ yok.
+  check(!P.MENU.some((o) => /personel/i.test(o.id + o.ad)), "bugün olmayan işlev (Personel) menüde yok");
+  check(P.MENU.filter((o) => /^(depo|ambalaj|pirina)$/.test(o.id)).every((o) => o.kosul === "stok_acik"), "Depo, Ambalaj ve Pirina yalnız stok_acik koşuluyla");
   check(P.MENU.filter((o) => /kasa|masraf|gunsonu/i.test(o.id)).every((o) => o.kosul === "kasa_defteri"), "Kasa, Masraflar, Gün sonu yalnız kasa defteri koşuluyla");
   check(P.MENU.filter((o) => /cari|uretici/i.test(o.id)).every((o) => o.kosul === "kasa_acik"), "Cari ve Üreticiler yalnız kasa açıkken (kosul)");
   for (const sayfa of P.SAYFALAR) {
@@ -1840,7 +1841,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
     check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
   }
-  check(swTv.includes('const SURUM = "zs-25";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-25 ve /yaghane/tv.css içerir");
+  check(swTv.includes('const SURUM = "zs-26";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-26 ve /yaghane/tv.css içerir");
   check(!swTv.includes('"/yaghane/tv.html"') && !swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesine yalnız yeni tv.css eklendi");
 }
 

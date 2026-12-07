@@ -40,10 +40,13 @@ YENI = [
     "KantarModel.java",
     # T13
     "BakimModel.java", "PatronMakineActivity.java",
+    # T5
+    "DepoModel.java", "OlayStokMetin.java", "PatronStokDestek.java", "PatronDepoActivity.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
        "CariModel.java", "CariOnbellek.java", "KasaModel.java", "KasaOnbellek.java", "OlayKasaMetin.java",
        "KantarModel.java", "BakimModel.java"]
+SAF.extend(["DepoModel.java", "OlayStokMetin.java"])
 
 # ---------------------------------------------------------------- log yok, saf sınıflarda android yok
 for name in YENI:
@@ -61,9 +64,10 @@ check(taban == "https://sira.zeytindefteri.tr" and ('"' + taban + '"') in stub, 
 check(not re.search(r"header\(\s*\"Origin\"", ist) and "addHeader" not in ist, "Origin başlığı gönderilmez")
 check('header("Cookie", PatronYanit.CEREZ_ADI + "=" + cerez)' in ist, "çerez Cookie başlığıyla gider")
 uclar = sorted(set(re.findall(r'"(/api/yaghane/[a-z/-]+)', ist)))
-check(uclar == ["/api/yaghane/bakim", "/api/yaghane/cari", "/api/yaghane/cikis", "/api/yaghane/giris",
-                "/api/yaghane/gun-kapanis", "/api/yaghane/kasa", "/api/yaghane/kokpit", "/api/yaghane/olaylar",
-                "/api/yaghane/olaylar/okundu", "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz",
+check(uclar == ["/api/yaghane/ambalaj", "/api/yaghane/bakim", "/api/yaghane/cari", "/api/yaghane/cikis",
+                "/api/yaghane/depo", "/api/yaghane/giris", "/api/yaghane/gun-kapanis", "/api/yaghane/kasa",
+                "/api/yaghane/kokpit", "/api/yaghane/olaylar", "/api/yaghane/olaylar/okundu",
+                "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz", "/api/yaghane/pirina",
                 "/api/yaghane/uretici"],
       "yalnız beklenen GET + mevcut yazma uçları: " + str(uclar))
 check(ist.count(".post(RequestBody") == 5, "POST yalnız giris, okundu, cikis, patron/cihaz ve patron/ayar")
@@ -384,5 +388,24 @@ check(" tarife altı: " in olay_m and '" TL/kg (tarife "' in olay_m, "TARIFE_ALT
 check("OlayModel.metin(son)" in read("PatronBildirim.java"), "bildirim aynı olay metnini kullanır")
 # Yasaklı dosyalar bu işte değişmez (git diff denetimi rapor adımında; burada sürüm sabit).
 check("versionCode 14" in gradle, "versionCode değişmedi")
+
+# ================================================================ T5: yağ deposu, ambalaj ve pirina (salt okunur)
+check('<activity android:name=".PatronDepoActivity" android:exported="false" />' in manifest, "PatronDepoActivity manifestte, exported=false")
+check('"Yağ deposu",' in more and "new Intent(a, PatronDepoActivity.class)" in more, "Daha Fazla → Yağ deposu")
+stok_govde = ist[ist.index("String depo()"):ist.index("// ---", ist.index("String depo()"))]
+check('getir("/api/yaghane/depo' in stok_govde and 'getir("/api/yaghane/ambalaj' in stok_govde
+      and 'getir("/api/yaghane/pirina' in stok_govde, "stok: /depo, /ambalaj ve /pirina yalnız getir (GET)")
+check(not re.search(r"\.(post|put|patch|delete)\(", stok_govde) and "RequestBody" not in stok_govde, "stok bölümünde yazma çağrısı yok")
+check("stokOnbellekYaz(String depoJson" in depo and "DepoModel" not in depo, "PatronDepo stok için yalnız ham JSON saklar")
+psd = read("PatronStokDestek.java")
+check("!k.kasaAcik" in psd and "depo.stokOnbellekSil()" in psd and '"DEPODAKİ YAĞ"' in psd, "PatronStokDestek kasa_acik=0 koruması ve kokpit kartı")
+home_stok = home[home.index("private void stokGerekirseYenile()"):home.index("// ---", home.index("private void stokGerekirseYenile()"))]
+check("!k.kasaAcik" in home_stok and "depo.stokOnbellekSil()" in home_stok
+      and home_stok.index("!k.kasaAcik") < home_stok.index("SiraPatronIstemci.calistir("), "Kokpit: kasa kapalıyken stok uçlarına istek atılmaz")
+for name in ["DepoModel.java", "OlayStokMetin.java", "PatronStokDestek.java", "PatronDepoActivity.java"]:
+    t5_text = read(name)
+    check(not re.search(r"SharedPreferences|getSharedPreferences|putString|openFileOutput|FileOutputStream|FileWriter|"
+                        r"SQLiteDatabase|DatabaseHelper|Files\.write", t5_text), name + ": diske veri yazmaz")
+    check("YaghaneFinance" not in t5_text and "YaghaneQueue" not in t5_text and "YaghaneWebBridge" not in t5_text, name + ": yerel kasa/köprü yok")
 
 print("PASS: %d patron kokpiti bağlantı/güvenlik denetimi" % checks)

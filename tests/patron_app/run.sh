@@ -31,6 +31,8 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/KasaModel.java" \
   "$A/KasaOnbellek.java" \
   "$A/OlayKasaMetin.java" \
+  "$A/DepoModel.java" \
+  "$A/OlayStokMetin.java" \
   "$A/KokpitModel.java" \
   "$A/OlayModel.java" \
   "$A/PatronYanit.java" \
@@ -45,6 +47,7 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$DIR/CariOnbellekTest.java" \
   "$DIR/BakimModelTest.java" \
   "$DIR/KasaModelTest.java" \
+  "$DIR/DepoModelTest.java" \
   "$DIR/KasaOnbellekTest.java"
 
 CP="$T/classes:$JSON_JAR"
@@ -60,4 +63,5 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.a
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KantarModelTest
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronYanitTest
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.DepoModelTest
 python3 -B "$DIR/check_wiring.py"

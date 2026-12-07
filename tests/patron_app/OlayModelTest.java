@@ -178,6 +178,16 @@ public final class OlayModelTest {
         esit("05.12", OlayKasaMetin.gunMetni(20261205.0), "gün sayısı 05.12 biçimi");
         esit(null, OlayKasaMetin.gunMetni(null), "null gün sayısı");
         esit("Yağhane: yeni uyarı", OlayModel.KILIT_METNI, "kilit ekranı T4b'de de içeriksiz");
+        // ------------------------------------------------------------ T5: STOK_UYARI ayrıntılı olay metinleri
+        String stokJson = "{\"olaylar\":["
+                + "{\"id\":70,\"zaman\":" + t1610 + ",\"kod\":\"STOK_UYARI\",\"eski\":1000,\"yeni\":950,\"stok_tur\":\"TANK\",\"tank_ad\":\"Hak Tankı\"},"
+                + "{\"id\":71,\"zaman\":" + t1705 + ",\"kod\":\"STOK_UYARI\",\"eski\":20,\"yeni\":12,\"stok_tur\":\"TENEKE16\"},"
+                + "{\"id\":72,\"zaman\":" + t1705 + ",\"kod\":\"STOK_UYARI\",\"eski\":15,\"yeni\":4,\"stok_tur\":\"BIDON5\"}"
+                + "],\"okunmamis\":3}";
+        OlayModel sm = OlayModel.oku(stokJson);
+        esit("Stok uyarısı · Hak Tankı %95 dolu (950 / 1.000 lt) · 16:10", OlayModel.metin(sm.olaylar.get(0)), "STOK_UYARI tank >%90");
+        esit("Stok uyarısı · 16 lt teneke azaldı: 12 adet (eşik 20) · 17:05", OlayModel.metin(sm.olaylar.get(1)), "STOK_UYARI 16 lt teneke");
+        esit("Stok uyarısı · 5 lt bidon azaldı: 4 adet (eşik 15) · 17:05", OlayModel.metin(sm.olaylar.get(2)), "STOK_UYARI 5 lt bidon");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {

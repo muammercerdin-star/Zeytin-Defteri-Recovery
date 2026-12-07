@@ -24,6 +24,8 @@ PATRON="$PATRON $M/CariModel.java $M/CariOnbellek.java $M/KantarModel.java $M/Pa
 PATRON="$PATRON $M/KasaModel.java $M/KasaOnbellek.java $M/OlayKasaMetin.java $M/PatronKasaDestek.java $M/PatronKasaEkran.java"
 # T13: makine ve bakım modeli ile ekranı.
 PATRON="$PATRON $M/BakimModel.java $M/PatronMakineActivity.java"
+# T5: yağ deposu, ambalaj ve pirina modeli ile ekranı.
+PATRON="$PATRON $M/DepoModel.java $M/OlayStokMetin.java $M/PatronStokDestek.java $M/PatronDepoActivity.java"
 java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -Xlint:-serial -Werror -encoding UTF-8 --release 11 -d "$D" $STUBS \
   $M/UserRole.java $M/YaghaneQueue.java $M/YaghaneFinance.java $M/TurkishText.java $M/RoleActivity.java \
   $M/YaghaneUi.java $M/YaghaneHomeActivity.java $M/YaghaneLedgerActivity.java $M/YaghaneCariActivity.java \
