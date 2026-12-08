@@ -401,6 +401,8 @@
         <activity android:name=".PatronMakineActivity" android:exported="false" />
         <!-- T5: yağ deposu, ambalaj ve pirina özeti (Daha Fazla → Yağ deposu, salt okunur). -->
         <activity android:name=".PatronDepoActivity" android:exported="false" />
+        <!-- T9: dönem raporları (Daha Fazla → Raporlar, salt okunur). -->
+        <activity android:name=".PatronRaporActivity" android:exported="false" />
         <activity android:name=".OilActivity" android:exported="false" />
         <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".LearnedActivity" android:exported="false" android:screenOrientation="portrait" />

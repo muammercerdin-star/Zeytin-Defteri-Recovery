@@ -67,6 +67,12 @@ final class PatronDepo {
     private static final String K_KASA_KAPANIS = "kasa_secili_kapanis_json";
     private static final String K_KASA_ONCEKI = "kasa_secili_onceki_json";
     private static final String K_KASA_ZAMAN = "kasa_secili_zaman";
+    private static final String K_RAPOR_DONEM = "rapor_donem";
+    private static final String K_RAPOR_JSON = "rapor_json";
+    private static final String K_RAPOR_KASA = "rapor_kasa_json";
+    private static final String K_RAPOR_DEPO = "rapor_depo_json";
+    private static final String K_RAPOR_PIRINA = "rapor_pirina_json";
+    private static final String K_RAPOR_ZAMAN = "rapor_zaman";
 
     /** Keystore yoksa yedek: yalnız bu süreçte bellekte. */
     private static volatile String bellekCerez;
@@ -246,6 +252,73 @@ final class PatronDepo {
         onbellek().edit()
                 .remove(K_STOK_DEPO).remove(K_STOK_AMBALAJ)
                 .remove(K_STOK_PIRINA).remove(K_STOK_ZAMAN).apply();
+    }
+
+    /** T9 rapor önbelleği: yalnız ham sunucu JSON'ları (kasa/cari tutarları şifreli). */
+    static final class RaporKayit {
+        final String donem;
+        final String rapor;
+        final String kasa;
+        final String depo;
+        final String pirina;
+        final long zaman;
+
+        RaporKayit(String donem, String rapor, String kasa, String depo, String pirina, long zaman) {
+            this.donem = donem;
+            this.rapor = rapor;
+            this.kasa = kasa;
+            this.depo = depo;
+            this.pirina = pirina;
+            this.zaman = zaman;
+        }
+    }
+
+    void raporOnbellekYaz(String donem, String raporJson, String kasaJson, String depoJson,
+            String pirinaJson, long zaman) {
+        if (donem == null || raporJson == null) {
+            return;
+        }
+        onbellek().edit()
+                .putString(K_RAPOR_DONEM, donem)
+                .putString(K_RAPOR_JSON, raporJson)
+                .putString(K_RAPOR_KASA, kasaJson)
+                .putString(K_RAPOR_DEPO, depoJson)
+                .putString(K_RAPOR_PIRINA, pirinaJson)
+                .putLong(K_RAPOR_ZAMAN, zaman)
+                .apply();
+    }
+
+    RaporKayit raporOnbellek(String donem) {
+        if (donem == null) {
+            return null;
+        }
+        String kayitli = onbellek().getString(K_RAPOR_DONEM, null);
+        if (!donem.equals(kayitli)) {
+            return null;
+        }
+        String rapor = onbellek().getString(K_RAPOR_JSON, null);
+        if (rapor == null) {
+            return null;
+        }
+        return new RaporKayit(
+                kayitli,
+                rapor,
+                onbellek().getString(K_RAPOR_KASA, null),
+                onbellek().getString(K_RAPOR_DEPO, null),
+                onbellek().getString(K_RAPOR_PIRINA, null),
+                onbellek().getLong(K_RAPOR_ZAMAN, 0L)
+        );
+    }
+
+    void raporOnbellekSil() {
+        onbellek().edit()
+                .remove(K_RAPOR_DONEM)
+                .remove(K_RAPOR_JSON)
+                .remove(K_RAPOR_KASA)
+                .remove(K_RAPOR_DEPO)
+                .remove(K_RAPOR_PIRINA)
+                .remove(K_RAPOR_ZAMAN)
+                .apply();
     }
 
     /** Cari önbelleği (T3b): ham üretici ve hareket JSON'u (şifreli), son alım ve son tam yenileme zamanı. */

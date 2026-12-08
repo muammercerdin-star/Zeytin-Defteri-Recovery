@@ -435,6 +435,128 @@ final class SiraPatronIstemci {
         depo.kasaOnbellekYaz(gun, birlesik, kapanisJson, oncekiJson, System.currentTimeMillis(), bugunMu);
     }
 
+    // ------------------------------------------------------------------ rapor (T9, yalnız GET)
+
+    /** GET /api/yaghane/rapor?bas=&son=: anonim günlük toplamlar ve ayar özetleri, ham JSON. */
+    String rapor(String bas, String son) throws PatronYanit.Hata {
+        String yol = "/api/yaghane/rapor";
+        if (RaporModel.gecerliGun(bas) && RaporModel.gecerliGun(son)) {
+            yol = "/api/yaghane/rapor?bas=" + bas + "&son=" + son;
+        }
+        String metin = getir(yol);
+        if (!RaporModel.raporGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/kasa?bas=&son=&sonra=&limit=: aralıktaki şifreli kasa satırları, ham JSON. */
+    String kasaAralikSayfasi(String bas, String son, long sonra, int limit) throws PatronYanit.Hata {
+        if (!RaporModel.gecerliGun(bas) || !RaporModel.gecerliGun(son)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        long s = Math.max(0L, sonra);
+        int l = Math.max(1, Math.min(KasaOnbellek.SAYFA_LIMIT, limit));
+        String metin = getir("/api/yaghane/kasa?bas=" + bas + "&son=" + son + "&sonra=" + s + "&limit=" + l);
+        if (!KasaOnbellek.sayfaGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/depo?bas=&son=&sonra=&limit=: aralıktaki tank hareketleri, ham JSON. */
+    String depoAralikSayfasi(String bas, String son, long sonra, int limit) throws PatronYanit.Hata {
+        if (!RaporModel.gecerliGun(bas) || !RaporModel.gecerliGun(son)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        long s = Math.max(0L, sonra);
+        int l = Math.max(1, Math.min(KasaOnbellek.SAYFA_LIMIT, limit));
+        String metin = getir("/api/yaghane/depo?bas=" + bas + "&son=" + son + "&sonra=" + s + "&limit=" + l);
+        if (!RaporModel.depoSayfasiGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /** GET /api/yaghane/pirina?bas=&son=&limit=365: aralıktaki pirina günleri, ham JSON. */
+    String pirinaAralik(String bas, String son) throws PatronYanit.Hata {
+        if (!RaporModel.gecerliGun(bas) || !RaporModel.gecerliGun(son)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        String metin = getir("/api/yaghane/pirina?bas=" + bas + "&son=" + son + "&limit=365");
+        if (!RaporModel.pirinaGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
+    /**
+     * Seçilen dönem için rapor verilerini (ve açıksa kasa/cari/depo/pirina ham JSON'larını) çekip önbelleğe yazar.
+     * Şifreli kasa/cari satırları ham hâliyle saklanır; çözülmüş hiçbir değer diske yazılmaz.
+     */
+    void raporYenile(String donem, String bugunTahmin, boolean parolaHazir) throws PatronYanit.Hata {
+        arkaPlandaMi();
+        String normDonem = RaporModel.donemNormalize(donem);
+        String ilkBas = null;
+        String ilkSon = null;
+        if (RaporModel.gecerliGun(bugunTahmin)) {
+            RaporModel.Aralik tahmin = RaporModel.donemAraligi(bugunTahmin, normDonem);
+            ilkBas = tahmin.bas;
+            ilkSon = tahmin.son;
+        }
+        String raporJson = rapor(ilkBas, ilkSon);
+        String bugun = RaporModel.raporBugunOku(raporJson);
+        if (bugun == null) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        RaporModel.Aralik aralik = RaporModel.donemAraligi(bugun, normDonem);
+        if (!aralik.bas.equals(ilkBas) || !aralik.son.equals(ilkSon)) {
+            raporJson = rapor(aralik.bas, aralik.son);
+        }
+        boolean kasaAcik = RaporModel.raporAyarAcikMi(raporJson, "kasa_acik");
+        boolean kasaDefteri = RaporModel.raporAyarAcikMi(raporJson, "kasa_defteri");
+        boolean stokAcik = RaporModel.raporAyarAcikMi(raporJson, "stok_acik");
+
+        String kasaJson = null;
+        if (kasaAcik && parolaHazir) {
+            if (kasaDefteri) {
+                List<String> sayfalar = new ArrayList<>();
+                long sonra = 0L;
+                for (int i = 0; i < KasaOnbellek.EN_COK_SAYFA; i++) {
+                    String sayfa = kasaAralikSayfasi(aralik.bas, aralik.son, sonra, KasaOnbellek.SAYFA_LIMIT);
+                    sayfalar.add(sayfa);
+                    long sonId = KasaOnbellek.sonKimlik(sayfa);
+                    if (!KasaOnbellek.devam(sayfa) || sonId <= sonra) {
+                        break;
+                    }
+                    sonra = sonId;
+                }
+                kasaJson = KasaOnbellek.birlestir(sayfalar, null);
+            }
+            cariYenile(true);
+        }
+
+        String depoJson = null;
+        String pirinaJson = null;
+        if (stokAcik) {
+            List<String> depoSayfalar = new ArrayList<>();
+            long sonra = 0L;
+            for (int i = 0; i < KasaOnbellek.EN_COK_SAYFA; i++) {
+                String sayfa = depoAralikSayfasi(aralik.bas, aralik.son, sonra, KasaOnbellek.SAYFA_LIMIT);
+                depoSayfalar.add(sayfa);
+                long sonId = RaporModel.depoSonKimlik(sayfa);
+                if (RaporModel.depoHareketSayisi(sayfa) < KasaOnbellek.SAYFA_LIMIT || sonId <= sonra) {
+                    break;
+                }
+                sonra = sonId;
+            }
+            depoJson = RaporModel.birlestirDepoSayfalari(depoSayfalar);
+            pirinaJson = pirinaAralik(aralik.bas, aralik.son);
+        }
+
+        depo.raporOnbellekYaz(normDonem, raporJson, kasaJson, depoJson, pirinaJson, System.currentTimeMillis());
+    }
+
     private Request.Builder oturumlu(String yol) throws PatronYanit.Hata {
         String cerez = depo.cerez();
         if (cerez == null) {

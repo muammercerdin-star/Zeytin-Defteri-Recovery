@@ -579,6 +579,7 @@ public final class YaghaneUi {
             "Bildirimler",
             "Makine durumu",
             "Yağ deposu",
+            "Raporlar",
             "Kullanım şekli · " + role,
             "Ayarlar",
             "Yedekle / Geri yükle",
@@ -591,13 +592,6 @@ public final class YaghaneUi {
     }
 
     private static void moreSecildi(Activity a, int which) {
-        if (which == 3) {
-            a.startActivity(new Intent(a, PatronDepoActivity.class));
-            return;
-        }
-        if (which > 3) {
-            which = which - 1;
-        }
         if (which == 0) {
             PatronEkran.parolaEkrani(a);
         } else if (which == 1) {
@@ -605,14 +599,18 @@ public final class YaghaneUi {
         } else if (which == 2) {
             a.startActivity(new Intent(a, PatronMakineActivity.class));
         } else if (which == 3) {
-            RoleActivity.open(a, false);
+            a.startActivity(new Intent(a, PatronDepoActivity.class));
         } else if (which == 4) {
+            a.startActivity(new Intent(a, PatronRaporActivity.class));
+        } else if (which == 5) {
+            RoleActivity.open(a, false);
+        } else if (which == 6) {
             Intent settings = new Intent(a, MainActivity.class);
             settings.putExtra("open_section", "PROFILE");
             a.startActivity(settings);
-        } else if (which == 5) {
+        } else if (which == 7) {
             a.startActivity(new Intent(a, BackupActivity.class));
-        } else if (which == 6) {
+        } else if (which == 8) {
             PatronEkran.cikis(a);
         } else {
             String surum = "Zeytin Defteri " + BuildConfig.VERSION_NAME + "\n\n"
