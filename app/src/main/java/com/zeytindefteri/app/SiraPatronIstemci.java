@@ -81,8 +81,8 @@ final class SiraPatronIstemci {
     }
 
     /**
-     * POST /api/yaghane/giris. Çerez saklanır; patron:false ise oturum saklanır ama PATRON_DEGIL hatası atılır.
-     * Şifre yalnız istek gövdesinde gider; saklanmaz.
+     * POST /api/yaghane/giris. patron:false ise oturum kaydedilmeden PATRON_DEGIL hatası atılır;
+     * patron hesabında çerez saklanır. Şifre yalnız istek gövdesinde gider; saklanmaz.
      */
     PatronYanit.Giris giris(String kullaniciAdi, String sifre) throws PatronYanit.Hata {
         arkaPlandaMi();
@@ -108,10 +108,10 @@ final class SiraPatronIstemci {
             if (cerez == null || g == null) {
                 throw PatronYanit.hata(502, null, true);
             }
-            depo.oturumKaydet(cerez, g);
             if (!g.patron) {
                 throw PatronYanit.patronDegil();
             }
+            depo.oturumKaydet(cerez, g);
             return g;
         } catch (IOException e) {
             throw PatronYanit.cevrimdisi();

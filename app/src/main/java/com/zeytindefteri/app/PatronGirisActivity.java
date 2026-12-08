@@ -3,6 +3,8 @@ package com.zeytindefteri.app;
 import android.app.Activity;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.Gravity;
+import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -33,6 +35,7 @@ public final class PatronGirisActivity extends Activity {
         LinearLayout form = YaghaneUi.form(this);
         ad = YaghaneUi.field(this, "Kullanıcı adı", false);
         ad.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        ad.setImeOptions(EditorInfo.IME_ACTION_NEXT);
         String onceki = new PatronDepo(this).kullaniciAdi();
         if (onceki != null && !onceki.isEmpty()) {
             ad.setText(onceki);
@@ -40,6 +43,15 @@ public final class PatronGirisActivity extends Activity {
         YaghaneUi.addField(form, "Kullanıcı adı", ad);
         sifre = YaghaneUi.field(this, "Şifre", false);
         sifre.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        sifre.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        sifre.setOnEditorActionListener((v, actionId, event) -> {
+            boolean tamam = actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_NULL;
+            if (!tamam) {
+                return false;
+            }
+            girisYap();
+            return true;
+        });
         YaghaneUi.addField(form, "Şifre", sifre);
         body.addView(form, YaghaneUi.margins(this, -1, -2, 14));
 
@@ -54,6 +66,8 @@ public final class PatronGirisActivity extends Activity {
         body.addView(gir, YaghaneUi.margins(this, -1, -2, 16));
 
         TextView rol = YaghaneUi.text(this, "Kullanım şeklini değiştir ›", 15, YaghaneUi.GREEN, true);
+        rol.setGravity(Gravity.CENTER_VERTICAL);
+        rol.setMinHeight(YaghaneUi.dp(this, 48));
         int p = YaghaneUi.dp(this, 12);
         rol.setPadding(0, p, 0, p);
         rol.setOnClickListener(v -> RoleActivity.open(this, false));
@@ -78,14 +92,18 @@ public final class PatronGirisActivity extends Activity {
         SiraPatronIstemci.calistir(() -> istemci.giris(kullanici, s), (g, h) -> {
             bekliyor = false;
             gir.setText("Giriş yap");
-            sifre.setText("");
             if (isFinishing()) {
+                sifre.setText("");
                 return;
             }
             if (h != null) {
+                if (h.tur == PatronYanit.Tur.GIRIS_HATALI) {
+                    sifre.setText("");
+                }
                 hataGoster(h.getMessage());
                 return;
             }
+            sifre.setText("");
             // Faz 3: bildirim açıksa (ve izin varsa) bu telefon patron bildirimine kaydedilir; hata sessizdir.
             PatronBildirimKayit.kaydet(this, true, null);
             if (depo.sir() == null && !depo.parolaAtlandi()) {

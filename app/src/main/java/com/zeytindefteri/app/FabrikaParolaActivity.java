@@ -1,8 +1,14 @@
 package com.zeytindefteri.app;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -23,6 +29,7 @@ public final class FabrikaParolaActivity extends Activity {
 
     private PatronDepo depo;
     private EditText parola;
+    private TextView sayac;
     private CheckBox yedek;
     private TextView kaydet;
     private TextView durum;
@@ -39,13 +46,26 @@ public final class FabrikaParolaActivity extends Activity {
             return;
         }
         LinearLayout body = PatronEkran.iskelet(this, -1);
+        if (!isTaskRoot()) {
+            TextView geri = PatronEkran.geriDugmesi(this, "‹ Geri", "Önceki ekrana dön", v -> finish());
+            body.addView(geri, new LinearLayout.LayoutParams(-2, -2));
+        }
         String fabrika = depo.fabrikaAd();
         PatronEkran.baslik(this, body, fabrika == null || fabrika.isEmpty() ? "Patron Kokpiti" : fabrika, "Fabrika parolası");
-        String aciklama = "Müşteri isimleri sunucuda şifreli durur; bu telefonda görmek için fabrika parolası gerekir. "
-                + "Parolayı ofis panelindeki \"Fabrika anahtarı\" kartından ya da basılı yedekten yazın.";
+        String aciklama = "Müşteri isimleri ve kasa kayıtları sunucuda şifreli durur; bu telefonda görmek için fabrika parolası gerekir. "
+                + "Ofis panelindeki \"Fabrika anahtarı\" QR kodunu okutun, panodan yapıştırın ya da basılı yedekten yazın.";
         TextView a = YaghaneUi.text(this, aciklama, 15, YaghaneUi.MUTED, false);
         a.setLineSpacing(0, 1.15f);
         body.addView(a, YaghaneUi.margins(this, -1, -2, 8));
+
+        LinearLayout kisayollar = YaghaneUi.row(this);
+        TextView qr = YaghaneUi.button(this, "QR okut", false, YaghaneUi.GREEN);
+        qr.setOnClickListener(v -> qrOkut());
+        kisayollar.addView(qr, YaghaneUi.weight(this, 0));
+        TextView yapistir = YaghaneUi.button(this, "Panodan yapıştır", false, YaghaneUi.MUTED);
+        yapistir.setOnClickListener(v -> panodanYapistir());
+        kisayollar.addView(yapistir, YaghaneUi.weight(this, 10));
+        body.addView(kisayollar, YaghaneUi.margins(this, -1, -2, 14));
 
         LinearLayout uyari = YaghaneUi.card(this);
         uyari.setBackground(YaghaneUi.round(this, YaghaneUi.AMBER_DIM, YaghaneUi.AMBER, 18));
@@ -57,18 +77,50 @@ public final class FabrikaParolaActivity extends Activity {
         yedek.setText("Basılı yedeğim var");
         yedek.setTextSize(16);
         yedek.setTextColor(YaghaneUi.TEXT);
+        yedek.setMinHeight(YaghaneUi.dp(this, 48));
         yedek.setOnCheckedChangeListener((b, isaretli) -> dugmeyiGuncelle());
         uyari.addView(yedek, YaghaneUi.margins(this, -1, -2, 8));
         body.addView(uyari, YaghaneUi.margins(this, -1, -2, 14));
 
         LinearLayout form = YaghaneUi.form(this);
+        LinearLayout etiketSatir = YaghaneUi.row(this);
+        TextView etiket = YaghaneUi.text(this, "Fabrika parolası", 13, YaghaneUi.MUTED, true);
+        etiketSatir.addView(etiket, new LinearLayout.LayoutParams(0, -2, 1));
+        sayac = YaghaneUi.text(this, "0/" + FabrikaAnahtari.PAROLA_UZUNLUK, 13, YaghaneUi.MUTED, true);
+        sayac.setTypeface(Typeface.MONOSPACE);
+        etiketSatir.addView(sayac);
+        form.addView(etiketSatir, YaghaneUi.margins(this, -1, -2, 8));
+
         parola = YaghaneUi.field(this, "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-X", false);
         int tur = InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;
+                | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
         parola.setInputType(tur);
-        YaghaneUi.addField(form, "Fabrika parolası", parola);
+        parola.setTypeface(Typeface.MONOSPACE);
+        parola.setSingleLine(false);
+        parola.setMinLines(2);
+        parola.setMaxLines(3);
+        parola.setGravity(Gravity.TOP | Gravity.START);
+        int ph = YaghaneUi.dp(this, 12);
+        int pv = YaghaneUi.dp(this, 10);
+        parola.setPadding(ph, pv, ph, pv);
+        parola.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                sayaciGuncelle();
+            }
+        });
+        form.addView(parola, YaghaneUi.margins(this, -1, -2, 6));
         body.addView(form, YaghaneUi.margins(this, -1, -2, 14));
 
         durum = YaghaneUi.text(this, "", 15, YaghaneUi.CORAL, true);
@@ -84,9 +136,10 @@ public final class FabrikaParolaActivity extends Activity {
         TextView atla = YaghaneUi.button(this, "Şimdilik atla (isimler kodla görünür)", false, YaghaneUi.MUTED);
         atla.setOnClickListener(v -> {
             depo.parolaAtla(true);
-            PatronEkran.kokpiteDon(this);
+            sonrakiEkranaDon();
         });
         body.addView(atla, YaghaneUi.margins(this, -1, -2, 10));
+        sayaciGuncelle();
         dugmeyiGuncelle();
         izGetir();
     }
@@ -102,8 +155,83 @@ public final class FabrikaParolaActivity extends Activity {
 
     private void dugmeyiGuncelle() {
         boolean hazir = yedek != null && yedek.isChecked();
-        kaydet.setEnabled(hazir);
-        kaydet.setAlpha(hazir ? 1f : 0.45f);
+        kaydet.setAlpha(hazir ? 1f : 0.7f);
+        if (hazir && durum != null && durum.getVisibility() == TextView.VISIBLE) {
+            String m = durum.getText().toString();
+            if (m.contains("Basılı yedeğim var")) {
+                durum.setVisibility(TextView.GONE);
+            }
+        }
+    }
+
+    private void sayaciGuncelle() {
+        if (sayac == null || parola == null) {
+            return;
+        }
+        int n = FabrikaAnahtari.temizUzunluk(parola.getText().toString());
+        int hedef = FabrikaAnahtari.PAROLA_UZUNLUK;
+        sayac.setText(n + "/" + hedef);
+        int renk = n == hedef ? YaghaneUi.GREEN : (n > hedef ? YaghaneUi.CORAL : YaghaneUi.MUTED);
+        sayac.setTextColor(renk);
+        sayac.setContentDescription(n + " / " + hedef + " karakter");
+    }
+
+    private void qrOkut() {
+        TezgahQrUi.scan(this, this::qrOkundu, mesaj -> {
+            if (!isFinishing()) {
+                durumYaz(mesaj, YaghaneUi.CORAL);
+            }
+        });
+    }
+
+    private void qrOkundu(String ham) {
+        if (isFinishing()) {
+            return;
+        }
+        String ayiklanan = FabrikaAnahtari.qrParolaAyikla(ham);
+        if (ayiklanan == null) {
+            durumYaz("Bu QR kod fabrika parolası içermiyor. Ofis panelindeki \"Fabrika anahtarı\" QR kodunu okutun.",
+                    YaghaneUi.CORAL);
+            return;
+        }
+        parola.setText(ayiklanan);
+        durumYaz("Parola QR koddan alındı. Basılı yedek kutusunu işaretleyip kaydedin.", YaghaneUi.GREEN);
+    }
+
+    private void panodanYapistir() {
+        ClipboardManager pano = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (pano == null || !pano.hasPrimaryClip()) {
+            durumYaz("Panoda yapıştırılacak metin yok.", YaghaneUi.AMBER);
+            return;
+        }
+        ClipData veri = pano.getPrimaryClip();
+        if (veri == null || veri.getItemCount() == 0) {
+            durumYaz("Panoda yapıştırılacak metin yok.", YaghaneUi.AMBER);
+            return;
+        }
+        CharSequence metin = veri.getItemAt(0).coerceToText(this);
+        String ham = metin == null ? "" : metin.toString().trim();
+        if (ham.isEmpty()) {
+            durumYaz("Panoda yapıştırılacak metin yok.", YaghaneUi.AMBER);
+            return;
+        }
+        String ayiklanan = FabrikaAnahtari.qrParolaAyikla(ham);
+        if (ayiklanan != null) {
+            parola.setText(ayiklanan);
+            durumYaz("Parola panodan yapıştırıldı.", YaghaneUi.GREEN);
+            return;
+        }
+        parola.setText(ham);
+        durumYaz("Metin yapıştırıldı; eksik ya da hatalı harf varsa düzeltin.", YaghaneUi.AMBER);
+    }
+
+    /** Başka bir ekrandan (Cari/Kasa/Kokpit) açıldıysa oraya, ilk kurulumdaysa Kokpit'e döner. */
+    private void sonrakiEkranaDon() {
+        if (isTaskRoot()) {
+            PatronEkran.kokpiteDon(this);
+            return;
+        }
+        finish();
     }
 
     /**
@@ -175,7 +303,7 @@ public final class FabrikaParolaActivity extends Activity {
             if (!kalici) {
                 YaghaneUi.toast(this, "Bu telefonda güvenli saklama kullanılamadı; parola uygulama kapanana kadar hatırlanır.");
             }
-            PatronEkran.kokpiteDon(this);
+            sonrakiEkranaDon();
         } finally {
             Arrays.fill(sir, (byte) 0);
         }

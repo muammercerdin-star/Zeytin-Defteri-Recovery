@@ -16,6 +16,7 @@ final class FabrikaAnahtari {
     static final int SIR_BAYT = 20;
     static final String ALFABE = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
     private static final int GOVDE_HARF = 32;
+    static final int PAROLA_UZUNLUK = GOVDE_HARF + 1;
     private static final byte[] TUZ = "zeytin-sira".getBytes(StandardCharsets.UTF_8);
 
     private FabrikaAnahtari() {
@@ -83,6 +84,60 @@ final class FabrikaAnahtari {
             out.append(tam, i, Math.min(tam.length(), i + 4));
         }
         return out.toString();
+    }
+
+    /** Yazılan metindeki boşluk ve tire dışı karakter sayısı (canlı sayaç için). */
+    static int temizUzunluk(String yazilan) {
+        if (yazilan == null) {
+            return 0;
+        }
+        return temizle(yazilan).length();
+    }
+
+    /**
+     * Web panelinin "#anahtar=..." QR bağlantısından ya da düz parola metninden geçerli parolayı ayıklar.
+     * Geçerliyse 4'lü tireli biçimde (XXXX-...) döner; geçersizse null.
+     */
+    static String qrParolaAyikla(String ham) {
+        if (ham == null) {
+            return null;
+        }
+        String aday = ham.trim();
+        if (aday.isEmpty()) {
+            return null;
+        }
+        String kucuk = aday.toLowerCase(Locale.ROOT);
+        int konum = kucuk.indexOf("#anahtar=");
+        if (konum >= 0) {
+            aday = aday.substring(konum + 9);
+        } else {
+            int ek = kucuk.indexOf("&anahtar=");
+            if (ek >= 0) {
+                aday = aday.substring(ek + 9);
+            } else {
+                int soru = kucuk.indexOf("?anahtar=");
+                if (soru >= 0) {
+                    aday = aday.substring(soru + 9);
+                }
+            }
+        }
+        int bitis = aday.indexOf('&');
+        if (bitis >= 0) {
+            aday = aday.substring(0, bitis);
+        }
+        int diyez = aday.indexOf('#');
+        if (diyez >= 0) {
+            aday = aday.substring(0, diyez);
+        }
+        byte[] sir = parolaOku(aday);
+        if (sir == null) {
+            return null;
+        }
+        try {
+            return parolaYaz(sir);
+        } finally {
+            Arrays.fill(sir, (byte) 0);
+        }
     }
 
     /** Sunucudaki parmak izi (anahtar_izi): HKDF(info "zeytin-sira/iz/"+kisaAd, 64 bit) → b64url. */
