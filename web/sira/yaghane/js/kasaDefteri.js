@@ -1196,6 +1196,14 @@ function beklenenKarti(durum) {
   k.append(hesapSatiri("+ " + (durum.gun === bugun() ? "Bugünkü" : kisaGun(durum.gun)) + " nakit girişler", tlYaz(durum.t.nakitGiris), "giris"));
   k.append(hesapSatiri("− " + (durum.gun === bugun() ? "Bugünkü" : kisaGun(durum.gun)) + " nakit çıkışlar", tlYaz(durum.t.nakitCikis), "cikis"));
   k.append(hesapSatiri("Kasada olması gereken", "—", "toplam", "gunsonu-beklenen"));
+  const kartOzet = durum.t.cikis.kart > 0
+    ? tlYaz(durum.t.giris.kart) + " (çıkış " + tlYaz(durum.t.cikis.kart) + ")"
+    : tlYaz(durum.t.giris.kart);
+  const havaleOzet = durum.t.cikis.havale > 0
+    ? tlYaz(durum.t.giris.havale) + " (çıkış " + tlYaz(durum.t.cikis.havale) + ")"
+    : tlYaz(durum.t.giris.havale);
+  k.append(hesapSatiri("Sistem · Kart (POS) toplamı", kartOzet, "", "gunsonu-sistem-kart"));
+  k.append(hesapSatiri("Sistem · Havale toplamı", havaleOzet, "", "gunsonu-sistem-havale"));
   if (durum.t.cozulemeyen) {
     k.append(el("p", "uyari", durum.t.cozulemeyen + " satır okunamadı; beklenen nakit eksik olabilir."));
   }
@@ -1240,6 +1248,10 @@ function gunSonuDugmeleri(durum) {
   const a4 = dugme("A4 yazdır", "", () => yazdir(durum, true));
   a4.id = "gunsonu-a4";
   kutu.append(kapat, yaz, a4);
+  const engel = el("p", "uyari gizli", "");
+  engel.id = "gunsonu-engel";
+  engel.setAttribute("role", "alert");
+  kutu.append(engel);
   if (durum.bilgi.kapanis) {
     const kp = durum.bilgi.kapanis;
     const bilgi = el("p", "not", "Bu gün " + saat(kp.zaman) + "'te kapatıldı" + (kp.kullanici_adi ? " (" + kp.kullanici_adi + ")" : "") + (kp.surum > 1 ? " · " + kp.surum + ". kez" : "") + ". Yeniden kapatmak onay ister ve patrona bildirilir.");
@@ -1294,6 +1306,12 @@ function gunSonuGuncelle(durum) {
   if (kapat) {
     kapat.disabled = Boolean(h.hata) || d.gunsonu.gonderiliyor;
     kapat.title = h.hata || "";
+  }
+  const engel = document.getElementById("gunsonu-engel");
+  if (engel) {
+    const neden = d.gunsonu.gonderiliyor ? "" : h.hata || "";
+    engel.textContent = neden;
+    engel.classList.toggle("gizli", !neden);
   }
   for (const id of ["gunsonu-yazdir", "gunsonu-a4"]) {
     const b = document.getElementById(id);

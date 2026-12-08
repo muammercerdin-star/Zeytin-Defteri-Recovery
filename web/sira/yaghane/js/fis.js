@@ -16,12 +16,27 @@ export function sayfaBoyu(yukseklikPx) {
 }
 
 function fisSayfasiKur(alan) {
-  alan.classList.remove("a4");
+  alan.classList.remove("a4", "rapor-a4");
   alan.classList.add("olcum");
   const boy = sayfaBoyu(alan.getBoundingClientRect().height);
   alan.classList.remove("olcum");
   baskiSayfasi("@media print { @page { size: 58mm " + boy + "mm; margin: 0; } }");
   return boy;
+}
+
+/** 58 mm fişte uzun tutar/miktarların 30pt rakam ortasından bölünmesini önleyen sınıf. */
+export function fisSatirSinifi(s) {
+  if (!s || s.tur !== "no") {
+    return "fis-" + (s ? s.tur : "satir");
+  }
+  const len = String(s.metin || "").length;
+  if (len > 10) {
+    return "fis-no fis-no-tutar fis-no-uzun";
+  }
+  if (len > 4) {
+    return "fis-no fis-no-tutar";
+  }
+  return "fis-no";
 }
 
 /**
@@ -132,10 +147,37 @@ function miktarFis(n, birim) {
   return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " lt";
 }
 
+function dagitimSatirlari(dag, birim) {
+  if (!dag) {
+    return [];
+  }
+  const parcalar = [];
+  const teneke = Math.floor(Number(dag.teneke) || 0);
+  const bidon = Math.floor(Number(dag.bidon) || 0);
+  const kendi = Number(dag.kendi) || 0;
+  const emanet = Number(dag.emanet) || 0;
+  if (teneke > 0) {
+    parcalar.push({ tur: "satir", metin: "16 lt teneke: " + teneke + " adet (" + payFis(teneke * 16, "litre") + ")" });
+  }
+  if (bidon > 0) {
+    parcalar.push({ tur: "satir", metin: "5 lt bidon: " + bidon + " adet (" + payFis(bidon * 5, "litre") + ")" });
+  }
+  if (kendi > 0) {
+    parcalar.push({ tur: "satir", metin: "Kendi kabına: " + payFis(kendi, birim) });
+  }
+  if (emanet > 0) {
+    parcalar.push({ tur: "satir", metin: "Depoda emanet: " + payFis(emanet, birim) });
+  }
+  if (!parcalar.length) {
+    return [];
+  }
+  return [{ tur: "etiket", metin: "YAĞ DAĞITIMI" }, ...parcalar];
+}
+
 /**
  * Sıkım fişi (yağ yazılınca; fabrikalardaki "Yağ sıkım fişi" gibi): fiş no, tarih, isim (yalnız bu cihazda
- * çözüldüyse), zeytin, çıkan yağ, randıman, asit, hak yağı, KALAN YAĞ ve teslim durumu. Telefon numarası yazılmaz.
- * b: {fabrika, kisaAd, siraNo, kod, ad, kap, kasa, kg, yag, birim, asit, hakYag, ucretKg, teslim, zaman}
+ * çözüldüyse), köy, zeytin, çıkan yağ, randıman, asit, hak yağı, KALAN YAĞ, dağıtım/emanet ve teslim durumu.
+ * b: {fabrika, kisaAd, siraNo, kod, ad, koy, kap, kasa, kg, yag, birim, asit, hakYag, ucretKg, teslim, zaman, dagitim}
  */
 export function sonucFisSatirlari(b) {
   const satirlar = [{ tur: "fabrika", metin: b.fabrika }];
@@ -144,6 +186,9 @@ export function sonucFisSatirlari(b) {
   satirlar.push({ tur: "bilgi", metin: fisZamani(b.zaman) });
   if (b.ad) {
     satirlar.push({ tur: "ad", metin: b.ad });
+  }
+  if (b.koy) {
+    satirlar.push({ tur: "bilgi", metin: "Köy: " + b.koy });
   }
   let kap = "";
   if (b.kap === "dokme") {
@@ -166,6 +211,7 @@ export function sonucFisSatirlari(b) {
   const kalan = Math.round((Number(b.yag) - Number(b.hakYag || 0)) * 100) / 100;
   satirlar.push({ tur: "no", metin: payFis(kalan, b.birim) });
   satirlar.push({ tur: "not", metin: b.hakYag ? "Size kalan yağ" : "Size teslim edilecek yağ" });
+  satirlar.push(...dagitimSatirlari(b.dagitim, b.birim));
   if (b.hesap) {
     // Teslim ve tahsilat (T3a): tutarlar yalnız bu cihazda çözülmüş kayıtlardan gelir; fiş sunucuya gitmez.
     satirlar.push(...hesapSatirlari(b.hesap, b.birim));
@@ -173,9 +219,14 @@ export function sonucFisSatirlari(b) {
     const tl = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " TL";
     const ucret = Math.round(Number(b.kg) * Number(b.ucretKg) * 100) / 100;
     satirlar.push({ tur: "satir", metin: "Sıkım ücreti: " + kgMetni(b.kg) + " × " + tl(b.ucretKg) });
-    satirlar.push({ tur: "ad", metin: "Ödenecek: " + tl(ucret) });
+    if (!b.teslim) {
+      satirlar.push({ tur: "ad", metin: "Ödenecek: " + tl(ucret) });
+    }
   }
   satirlar.push({ tur: "etiket", metin: b.teslim ? "TESLİM EDİLDİ" : "TESLİM BEKLİYOR" });
+  if (b.teslim && Number(b.teslim) > 100000) {
+    satirlar.push({ tur: "bilgi", metin: "Teslim saati: " + fisZamani(b.teslim) });
+  }
   satirlar.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Bereketli olsun" });
   return satirlar;
 }
@@ -253,7 +304,7 @@ export function ekstreFisiYazdir(b) {
   alan.textContent = "";
   for (const s of ekstreFisSatirlari(b)) {
     const p = document.createElement("p");
-    p.className = "fis-" + s.tur;
+    p.className = fisSatirSinifi(s);
     p.textContent = s.metin;
     alan.append(p);
   }
@@ -277,6 +328,7 @@ export function a4EkstreYazdir(b) {
     return false;
   }
   alan.textContent = "";
+  alan.classList.remove("rapor-a4");
   alan.classList.add("a4");
   const yeni = (etiket, metin) => {
     const e = document.createElement(etiket);
@@ -298,9 +350,13 @@ export function a4EkstreYazdir(b) {
     if (s.ters) {
       tr.className = "ters";
     }
-    for (const h of s.hucreler) {
-      tr.append(yeni("td", h));
-    }
+    s.hucreler.forEach((h, i) => {
+      const td = yeni("td", h);
+      if (i >= 2) {
+        td.className = "tutar";
+      }
+      tr.append(td);
+    });
     tbody.append(tr);
   }
   tablo.append(thead, tbody);
@@ -320,7 +376,7 @@ export function sonucFisiYazdir(b) {
   alan.textContent = "";
   for (const s of sonucFisSatirlari(b)) {
     const p = document.createElement("p");
-    p.className = "fis-" + s.tur;
+    p.className = fisSatirSinifi(s);
     p.textContent = s.metin;
     alan.append(p);
   }
@@ -370,7 +426,7 @@ export function fisYazdir(b) {
       continue;
     }
     const p = document.createElement("p");
-    p.className = "fis-" + s.tur;
+    p.className = fisSatirSinifi(s);
     p.textContent = s.metin;
     alan.append(p);
   }
@@ -428,7 +484,7 @@ export function gunSonuFisiYazdir(b) {
   alan.textContent = "";
   for (const s of gunSonuFisSatirlari(b)) {
     const p = document.createElement("p");
-    p.className = "fis-" + s.tur;
+    p.className = fisSatirSinifi(s);
     p.textContent = s.metin;
     alan.append(p);
   }
@@ -444,14 +500,19 @@ export function a4GunSonuYazdir(b) {
     return false;
   }
   alan.textContent = "";
+  alan.classList.remove("rapor-a4");
   alan.classList.add("a4");
-  const yeni = (etiket, metin) => {
+  const yeni = (etiket, metin, sinif) => {
     const e = document.createElement(etiket);
+    if (sinif) {
+      e.className = sinif;
+    }
     e.textContent = metin;
     return e;
   };
   alan.append(yeni("h1", b.fabrika), yeni("h2", "Gün sonu kapanışı · " + b.gunYazi));
   const tablo = document.createElement("table");
+  tablo.className = "a4-gunsonu-tablo";
   const tbody = document.createElement("tbody");
   const satirlar = [
     [b.devirYazi, tlYaz(b.devir)],
@@ -468,7 +529,7 @@ export function a4GunSonuYazdir(b) {
   }
   for (const [ad, deger] of satirlar) {
     const tr = document.createElement("tr");
-    tr.append(yeni("td", ad), yeni("td", deger));
+    tr.append(yeni("td", ad), yeni("td", deger, "tutar"));
     tbody.append(tr);
   }
   tablo.append(tbody);
@@ -476,6 +537,16 @@ export function a4GunSonuYazdir(b) {
   if (b.not) {
     alan.append(yeni("p", "Not: " + b.not));
   }
+  const imza = document.createElement("div");
+  imza.className = "a4-imza";
+  const hazirlayan = document.createElement("div");
+  hazirlayan.className = "a4-imza-kutu";
+  hazirlayan.append(yeni("span", "Hazırlayan"), yeni("span", b.kullanici || "—", "a4-imza-alt"), yeni("div", "", "a4-imza-cizgi"));
+  const onaylayan = document.createElement("div");
+  onaylayan.className = "a4-imza-kutu";
+  onaylayan.append(yeni("span", "Teslim alan / Onay"), yeni("span", "Ad soyad", "a4-imza-alt"), yeni("div", "", "a4-imza-cizgi"));
+  imza.append(hazirlayan, onaylayan);
+  alan.append(imza);
   alan.append(yeni("p", fisZamani(b.zaman) + (b.kullanici ? " · " + b.kullanici : "") + " · Tutarlar fabrika anahtarıyla şifreli tutulur."));
   baskiSayfasi("@media print { @page { size: A4; margin: 15mm; } }");
   window.addEventListener("afterprint", () => alan.classList.remove("a4"), { once: true });
