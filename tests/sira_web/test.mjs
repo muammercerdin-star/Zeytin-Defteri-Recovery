@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-28";'), "sw önbellek sürümü bir arttı (zs-28, T9 raporlar; T5'te zs-27)");
+    check(sw.includes('const SURUM = "zs-29";'), "sw önbellek sürümü bir arttı (zs-29, UX ofis-saha)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -935,13 +935,14 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(P.rozetSayilari(gunVeri), { bekleyen: 3, teslim: 2, bitenler: 4 }, "rozetler: bekleyen, teslim bekleyen, bitenler");
   esit(P.rozetSayilari(null), { bekleyen: 0, teslim: 0, bitenler: 0 }, "veri yokken rozet 0");
 
-  // Klavye: F2 ve /; alan odaktayken çalışmaz.
+  // Klavye: F2 ve Escape yazı alanlarında da çalışır; / yazı alanında çalışmaz.
   const govde = { tagName: "BODY" };
   esit(P.kisayolEylemi({ key: "F2", target: govde }), "yeni", "F2 → Yeni müşteri");
   esit(P.kisayolEylemi({ key: "/", target: govde }), "ara", "/ → arama");
   esit(P.kisayolEylemi({ key: "/", target: { tagName: "INPUT" } }), null, "input odaktayken / yazıdır");
-  esit(P.kisayolEylemi({ key: "F2", target: { tagName: "TEXTAREA" } }), null, "yazı alanında F2 çalışmaz");
-  esit(P.kisayolEylemi({ key: "F2", target: { tagName: "SELECT" } }), null, "seçim kutusunda F2 çalışmaz");
+  esit(P.kisayolEylemi({ key: "F2", target: { tagName: "TEXTAREA" } }), "yeni", "yazı alanında da F2 Yeni müşteri açar");
+  esit(P.kisayolEylemi({ key: "F2", target: { tagName: "SELECT" } }), "yeni", "seçim kutusunda da F2 Yeni müşteri açar");
+  esit(P.kisayolEylemi({ key: "Escape", target: { tagName: "INPUT" } }), "kapat", "yazı alanında da Escape kapatır");
   esit(P.kisayolEylemi({ key: "/", target: govde, ctrlKey: true }), null, "Ctrl ile kısayol yok");
   esit(P.kisayolEylemi({ key: "a", target: govde }), null, "başka tuş yok");
   check(/document\.addEventListener\("keydown", kisayol\)/.test(pj) && pj.indexOf('addEventListener("keydown"') > pj.indexOf("function kur()"), "kısayollar yalnız yeni görünümde bağlanır");
@@ -1170,7 +1171,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (let i = 0; i <= 100; i += 5) {
     check(css2.includes(".panel-y-" + i + " { height: " + i + "%; }") && css2.includes(".panel-g-" + i + " { width: " + i + "%; }"), "yükseklik/genişlik sınıfı %" + i);
   }
-  check(/\.panel-araclar \.ara-kutu \{[^}]*min-width: 180px/.test(css2) && /\.panel-araclar \{[^}]*flex-wrap: nowrap/.test(css2), "üst şerit: arama esner (min 180 px), düğmeler aynı satırda");
+  check(/\.panel-araclar \.ara-kutu \{[^}]*min-width: 180px/.test(css2) && /\.panel-araclar \{[^}]*flex-wrap: wrap/.test(css2), "üst şerit: arama esner (min 180 px), araçlar dar ekranda sarar");
 }
 
 // ---------------------------------------------------------------- T3a: kasa / cari kayıt şifrelemesi (sabit vektörler)
@@ -1392,10 +1393,12 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(P.sayfaCoz("#teslim/abc", acik), { sayfa: "ozet", eylem: null }, "bozuk kimlik varsayılana");
   esit([P.anaSayfa("teslim-et"), P.anaSayfa("uretici"), P.anaSayfa("ayarlar")], ["teslim", "cari", "ayarlar"], "kimlikli sayfada seçili menü öğesi");
   esit(P.rozetSayilari(null, { borclu: 18 }).borclu, 18, "borçlu rozeti kasa.js'ten");
-  // Fiş: hesap yoksa sıkım fişi aynı; varsa tutarlar.
-  const temel = { fabrika: "F", kisaAd: "f", siraNo: 4, kod: "5512", ad: "Hasan Çelik", kap: "kasa", kasa: 25, kg: 850, yag: 180, birim: "litre", asit: 0.4, hakYag: 0, ucretKg: 5, teslim: 1, zaman: Date.parse("2026-12-04T13:40:00+03:00") };
+  // Fiş: hesap yoksa teslim edilmemişte sıkım fişi 'Ödenecek' basar; teslim edilmişte basmaz.
+  const temel = { fabrika: "F", kisaAd: "f", siraNo: 4, kod: "5512", ad: "Hasan Çelik", kap: "kasa", kasa: 25, kg: 850, yag: 180, birim: "litre", asit: 0.4, hakYag: 0, ucretKg: 5, teslim: null, zaman: Date.parse("2026-12-04T13:40:00+03:00") };
   const eski = F.sonucFisSatirlari(temel).map((x) => x.metin);
-  check(eski.includes("Ödenecek: 4.250 TL") && !eski.includes("HESAP"), "hesapsız sıkım fişi eskisi gibi");
+  check(eski.includes("Ödenecek: 4.250 TL") && !eski.includes("HESAP"), "teslim edilmemiş hesapsız sıkım fişi 'Ödenecek' basar");
+  const teslimliEski = F.sonucFisSatirlari({ ...temel, teslim: Date.parse("2026-12-04T14:15:00+03:00") }).map((x) => x.metin);
+  check(!teslimliEski.some((m) => m.startsWith("Ödenecek:")) && teslimliEski.some((m) => m.startsWith("Teslim saati:")), "teslim edilmiş yeniden basımda 'Ödenecek' basılmaz, teslim saati yazar");
   const yeni = F.sonucFisSatirlari({ ...temel, hesap: { sikimYazi: "Sıkım ücreti (850 kg × 5 TL)", sikimKurus: 425000, yagOdeme: 0, indirimKurus: 0, ambalaj: [{ ad: "Teneke (11 adet)", kurus: 110000 }], oncekiKurus: 0, toplamKurus: 535000, odemeler: [{ ad: "Nakit", kurus: 300000 }], cariyeKurus: 235000, yeniBakiyeKurus: 235000 } }).map((x) => x.metin);
   for (const m of ["Sıkım ücreti (850 kg × 5 TL): 4.250 TL", "Teneke (11 adet): 1.100 TL", "Toplam: 5.350 TL", "Nakit alınan: 3.000 TL", "Cariye yazılan: 2.350 TL", "Güncel bakiye: 2.350 B"]) {
     check(yeni.includes(m), "tutarlı fiş satırı: " + m);
@@ -1841,8 +1844,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
     check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
   }
-  check(swTv.includes('const SURUM = "zs-28";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-28 ve /yaghane/tv.css içerir");
-  check(!swTv.includes('"/yaghane/tv.html"') && !swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesine yalnız yeni tv.css eklendi");
+  check(swTv.includes('const SURUM = "zs-29";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-29 ve /yaghane/tv.css içerir");
+  check(swTv.includes('"/yaghane/tv.html"') && swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesinde tv.html ve tv.js de var");
 }
 
 // ---------------------------------------------------------------- T13: makine ve bakım takibi
@@ -1912,6 +1915,112 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!/(ekle|yaz)\(/.test(bkKaynak) && !/bekleyen|Kuyruk/.test(bkKaynak), "bakim.js çevrimdışı kuyruk yazmaz");
   check(swBakim.includes('"/yaghane/js/bakimHesap.js"') && swBakim.includes('"/yaghane/js/bakim.js"'), "sw.js bakim dosyalarını önbelleğe alır");
 
+}
+
+// ---------------------------------------------------------------- UX ofis-saha iyileştirmeleri
+{
+  const M = await import(join(js, "musteri.js"));
+  const F = await import(join(js, "fis.js"));
+  const O = await import(join(js, "ortak.js"));
+  const KP = await import(join(js, "kantarPanel.js"));
+  const KA = await import(join(js, "kasa.js"));
+  const ST = await import(join(js, "stok.js"));
+  const GI = await import(join(js, "giris.js"));
+  const T = await import(join(js, "tv.js"));
+
+  // 1) sayiOku ondalık nokta/virgül ayrıştırması (kasa.js & stok.js)
+  for (const [etiket, fn] of [["kasa", KA.sayiOku], ["stok", ST.sayiOku]]) {
+    esit(fn("12.5"), 12.5, etiket + " sayiOku: '12.5' -> 12.5");
+    esit(fn("4.5"), 4.5, etiket + " sayiOku: '4.5' -> 4.5");
+    esit(fn("12,5"), 12.5, etiket + " sayiOku: '12,5' -> 12.5");
+    esit(fn("1.250,5"), 1250.5, etiket + " sayiOku: '1.250,5' -> 1250.5");
+    esit(fn("1.250.000"), 1250000, etiket + " sayiOku: '1.250.000' -> 1250000");
+  }
+
+  // 2) musteri.js boş kasa/çuval doğrulaması
+  check(Boolean(M.kapVeAdet({ kap: "kasa", kasa: "" }).hata), "boş kasa sayısı hata verir");
+  check(Boolean(M.kapVeAdet({ kap: "cuval", kasa: "   " }).hata), "boş çuval sayısı hata verir");
+  esit(M.kapVeAdet({ kap: "dokme", kasa: "" }), { kap: "dokme", kasa: 0 }, "dökmede boş adet hâlâ geçerli");
+
+  // 3) Kantar kararlı okuma kilidi ve bağlantı kopunca sıfırlama
+  check(Boolean(KP.kararliKantarOkumasi("koptu", { kg: 800, kararli: true }).hata), "kantar bağlı değilken reddeder");
+  check(Boolean(KP.kararliKantarOkumasi("bagli", { kg: 800, kararli: false }).hata), "kararsız kantar okuması reddedilir");
+  check(Boolean(KP.kararliKantarOkumasi("bagli", { kg: 0, kararli: true }).hata), "0 kg kantar okuması reddedilir");
+  esit(KP.kararliKantarOkumasi("bagli", { kg: 1420, kararli: true }), { kg: 1420 }, "bağlı + kararlı + >0 kg kabul edilir");
+  const kpKaynak = readFileSync(join(js, "kantarPanel.js"), "utf8");
+  check(kpKaynak.includes('if (durum !== "bagli") {\n        kp.sonOkuma = null;'), "kantarPanel bağlantı kopunca sonOkuma'yı sıfırlar");
+  check(kpKaynak.includes("tartim_kaynak: daraKaynak") && kpKaynak.includes("tartim_kaynak: araKaynak"), "kantarPanel elle girilen tartımda ELLE gönderir");
+
+  // 4) Teslim geri al kalan dakika + 58mm/A4 fiş iyileştirmeleri
+  esit(O.teslimGeriKalanDk({ teslim: 1000 }, 1000), 30, "teslim anında 30 dk kalan");
+  esit(O.teslimGeriKalanDk({ teslim: 1000 }, 1000 + 10 * 60000), 20, "10 dk sonra 20 dk kalan");
+  esit(O.teslimGeriKalanDk({ teslim: 1000 }, 1000 + 30 * 60000), 0, "30 dk dolunca 0 dk");
+  esit(F.fisSatirSinifi({ tur: "no", metin: "25" }), "fis-no", "kısa sıra no 30pt kalır");
+  esit(F.fisSatirSinifi({ tur: "no", metin: "175,75 lt" }), "fis-no fis-no-tutar", "tutar/miktar bölünmez sınıfa geçer");
+  esit(F.fisSatirSinifi({ tur: "no", metin: "12.345,50 TL" }), "fis-no fis-no-tutar fis-no-uzun", "çok uzun tutar ek küçültme alır");
+  const dagFis = F.sonucFisSatirlari({
+    fabrika: "F", kisaAd: "f", siraNo: 8, kod: "9102", ad: "Veli Demir", koy: "Aşağıköy",
+    kap: "kasa", kasa: 20, kg: 800, yag: 160, birim: "litre", asit: 0.3, hakYag: 0,
+    teslim: Date.parse("2026-12-06T12:20:00+03:00"), zaman: Date.parse("2026-12-06T11:50:00+03:00"),
+    dagitim: { teneke: 2, bidon: 1, kendi: 100, emanet: 23 },
+  }).map((x) => x.metin);
+  check(dagFis.includes("Köy: Aşağıköy"), "teslim fişinde köy bilgisi var");
+  check(dagFis.includes("YAĞ DAĞITIMI") && dagFis.some((m) => m.includes("16 lt teneke: 2 adet")) && dagFis.some((m) => m.includes("Depoda emanet: 23 lt")), "teslim fişinde yağ dağıtımı ve emanet kırılımı var");
+  check(dagFis.some((m) => m.startsWith("Teslim saati:")), "teslim fişinde teslim saati var");
+  const fisKaynak = readFileSync(join(js, "fis.js"), "utf8");
+  check(fisKaynak.includes('alan.classList.remove("a4", "rapor-a4");'), "fisSayfasiKur önceki rapor-a4 sınıfını temizler");
+  check(fisKaynak.includes("a4-imza") && fisKaynak.includes("Hazırlayan") && fisKaynak.includes("Teslim alan / Onay"), "A4 Gün Sonu'nda imza alanı var");
+
+  // 5) Giriş hedefi (TV 401 koruması) ve Türkçe küçük harf + yazım düzeltmeleri
+  esit(GI.girisHedefi("ofis", "?don=/yaghane/tv.html"), "/yaghane/tv.html", "TV 401 sonrası ofis kullanıcısı tv.html'e döner");
+  esit(GI.girisHedefi("ofis", "?don=https://evil.example"), "/yaghane/ofis.html", "dış adres reddedilir");
+  esit(GI.girisHedefi("havuzcu", "?don=/yaghane/tv.html"), "/yaghane/havuzcu.html", "havuzcu tv.html'e yönlendirilmez");
+  check(readFileSync(join(js, "giris.js"), "utf8").includes('toLocaleLowerCase("tr-TR")'), "giris.js Türkçe küçük harf kullanır");
+  check(readFileSync(join(web, "js/bul.js"), "utf8").includes('toLocaleLowerCase("tr-TR")'), "bul.js Türkçe küçük harf kullanır");
+  check(!readFileSync(join(web, "index.html"), "utf8").includes("haber geliriz") && readFileSync(join(web, "index.html"), "utf8").includes("haber veririz"), "index.html yazım hatası düzeltildi");
+  check(!readFileSync(join(web, "js/ciftci-bildirim.js"), "utf8").includes("haber geleceğiz") && readFileSync(join(web, "js/ciftci-bildirim.js"), "utf8").includes("haber vereceğiz"), "ciftci-bildirim.js yazım hatası düzeltildi");
+
+  // 6) TV hazır sayfalama, wakeLock, 401 ve ≥7:1 kontrast
+  const h6 = [1, 2, 3, 4, 5, 6].map((no) => ({ no, ad: "Kişi " + no }));
+  esit(T.hazirSayfasi(h6, 0, 4), { gorunen: h6.slice(0, 4), kalan: 2, sayfa: 0, sayfaSayisi: 2 }, "hazirSayfasi ilk sayfa ve +2 kalan");
+  esit(T.hazirSayfasi(h6, 1, 4), { gorunen: h6.slice(4, 6), kalan: 4, sayfa: 1, sayfaSayisi: 2 }, "hazirSayfasi ikinci sayfa");
+  const tvJs2 = readFileSync(join(js, "tv.js"), "utf8");
+  const tvCss2 = readFileSync(join(web, "yaghane/tv.css"), "utf8");
+  check(tvJs2.includes("navigator.wakeLock") && tvJs2.includes("/yaghane/?don=/yaghane/tv.html"), "tv.js wakeLock ve 401 TV dönüş linki içerir");
+  const kontrastOrani = (hexA, hexB) => {
+    const lum = (h) => {
+      const c = [1, 3, 5].map((i) => {
+        const v = parseInt(h.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const [l1, l2] = [lum(hexA), lum(hexB)].sort((a, b) => b - a);
+    return (l1 + 0.05) / (l2 + 0.05);
+  };
+  for (const [renk, yazi] of [["mavi", "#FFFFFF"], ["mor", "#FFFFFF"], ["yesil", "#FFFFFF"], ["turkuaz", "#FFFFFF"], ["turuncu", "#FFFFFF"], ["amber", "#0B1D28"]]) {
+    const m = tvCss2.match(new RegExp("\\.tv2-no\\.renk-" + renk + "\\s*\\{[^}]*background:\\s*(#[0-9A-Fa-f]{6})"));
+    check(Boolean(m) && kontrastOrani(m[1], yazi) >= 7, "TV sıra no rengi " + renk + " >= 7:1 kontrast (" + (m ? m[1] + " " + kontrastOrani(m[1], yazi).toFixed(2) : "yok") + ")");
+  }
+
+  // 7) CSS söz dizimi, dokunma hedefleri ve ofis/kasa/gün sonu korumaları
+  const stilCss = readFileSync(join(web, "stil.css"), "utf8");
+  const acilan = (stilCss.match(/\{/g) || []).length;
+  const kapanan = (stilCss.match(/\}/g) || []).length;
+  esit(acilan, kapanan, "stil.css süslü parantezleri dengeli (fazla '}' yok)");
+  check(stilCss.includes("button.kucuk { min-height: 44px; min-width: 44px;") && stilCss.includes("#mesajlar {\n  position: fixed;"), "stil.css 44px dokunma hedefi ve sabit #mesajlar");
+  const panelCss2 = readFileSync(join(web, "yaghane/panel.css"), "utf8");
+  check(panelCss2.includes(".panel-araclar { flex: 1 1 auto; display: flex; align-items: center; justify-content: flex-end; gap: 10px 12px; flex-wrap: wrap; }"), "panel.css .panel-araclar wrap ile taşma giderildi");
+  check(panelCss2.includes(".panel-cip-dugme { min-height: 44px;") && panelCss2.includes(".panel-bakim-mini { min-height: 44px;"), "panel.css çip ve bakım butonları >= 44px");
+  const of2 = readFileSync(join(js, "ofis.js"), "utf8");
+  const hv2 = readFileSync(join(js, "havuzcu.js"), "utf8");
+  const kd2 = readFileSync(join(js, "kasaDefteri.js"), "utf8");
+  const ks2 = readFileSync(join(js, "kasa.js"), "utf8");
+  check(!/\.style\b/.test(of2), "ofis.js satır içi .style kullanmaz");
+  check(of2.includes("durum.yeniGonderiliyor") && of2.includes("durum.islemKilit") && of2.includes("Emin misin? Çık"), "ofis.js çift tık kilidi ve Çıkış onayı var");
+  check(hv2.includes("durum.yeniGonderiliyor") && hv2.includes("durum.sonIslem") && hv2.includes("Emin misin? Çık"), "havuzcu.js çift tık kilidi ve Çıkış onayı var");
+  check(kd2.includes("gunsonu-sistem-kart") && kd2.includes("gunsonu-sistem-havale") && kd2.includes("gunsonu-engel"), "kasaDefteri.js POS/Havale sistem toplamı ve kapanış engel nedeni görünür");
+  check(ks2.includes("teslim-kalani-") && ks2.includes("kendiKabiniHesapla") && ks2.includes("indirimHatasi"), "kasa.js Kalanı buraya, kendi kabı düşümü ve geçersiz indirim uyarısı var");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " Yağhane sırası web");

@@ -9,8 +9,8 @@
   --yesil-dolu-2: #7DD35A;
   --zemin: #EFF2F5;
   --kart: #FFFFFF;
-  --cizgi: #E2E8EC;
-  --cizgi-ince: #ECEFF2;
+  --cizgi: #8595A2;
+  --cizgi-ince: #C5D0D9;
   --yazi: #0C1E2A;
   --soluk: #5A6B74;
   --cok-soluk: #8A98A0;
@@ -78,7 +78,7 @@ button.ana, .dugme.ana { background: var(--yesil-dolu); border-color: transparen
 button.ana:hover, .dugme.ana:hover { background: var(--yesil-dolu-2); border-color: transparent; color: #0B1D28; }
 button.tehlike { color: var(--kirmizi); border-color: #F0C9C9; background: #fff; }
 button.tehlike:hover { background: var(--kirmizi); border-color: var(--kirmizi); color: #fff; }
-button.kucuk { min-height: 42px; min-width: 42px; padding: 6px 15px; font-size: 14px; }
+button.kucuk { min-height: 44px; min-width: 44px; padding: 6px 15px; font-size: 14px; }
 button:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--kehribar); outline-offset: 3px; }
 .genis-dugme { width: 100%; }
@@ -99,6 +99,8 @@ input:focus { outline: none; border-color: var(--yesil-dolu); box-shadow: 0 0 0 
 .yag-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 12px 54px; }
 .yag-form input { flex: 0 0 130px; width: 130px; }
 .yag-form .hata { flex: 1 1 100%; margin: 0; }
+.islemler input.yag-giris { width: 110px; min-height: 44px; font-size: 16px; padding: 6px 10px; }
+.islemler input.asit-giris { width: 130px; min-height: 44px; font-size: 16px; padding: 6px 10px; }
 /* Ofis kayıtları: aralık düğmeleri ve 6 özet kutusu. */
 .ofis-ust.rapor-ust { grid-template-columns: repeat(6, 1fr); margin: 14px 0; }
 #rapor-aralik button[aria-pressed="true"] { background: var(--lacivert); border-color: var(--lacivert); color: var(--koyu-yazi); }
@@ -119,6 +121,24 @@ tr.takili td.tahmin-h { color: var(--turuncu); font-weight: 700; }
 .takili-not { color: var(--turuncu); font-weight: 700; margin-top: 4px; }
 .hata { background: var(--kirmizi-acik); color: var(--kirmizi); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
 .bilgilendirme { background: var(--yesil-acik); color: var(--yesil); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
+/* Sabit bildirim alanı: sayfa aşağıda olsa bile hata ve başarı mesajı görünür, ✕ ile kapatılır. */
+#mesajlar {
+  position: fixed; right: 16px; bottom: 16px; z-index: 90; width: min(460px, calc(100vw - 32px));
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+#mesajlar:empty { display: none; }
+#mesajlar > * { pointer-events: auto; margin: 0; box-shadow: var(--golge-l); }
+.mesaj-oge { display: flex; align-items: center; gap: 10px; }
+.mesaj-metin { flex: 1 1 auto; min-width: 0; }
+.mesaj-eylem {
+  flex: 0 0 auto; font-weight: 800; color: inherit; text-decoration: underline; white-space: nowrap;
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 6px;
+}
+button.mesaj-kapat {
+  flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 0; border-radius: 10px;
+  background: transparent; border-color: transparent; color: inherit; box-shadow: none; font-size: 16px;
+}
+button.mesaj-kapat:hover { background: rgba(11, 29, 40, 0.08); border-color: transparent; color: inherit; }
 .cevrim { font-size: 14px; font-weight: 700; }
 .cevrim.acik { color: var(--yesil); }
 .cevrim.kapali { color: var(--kirmizi); }
@@ -153,7 +173,7 @@ td.tartim-h { white-space: nowrap; }
 /* Kayıt düzeltme: satırın içinde isim, kasa, kilo. */
 .duzenle-form { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; align-items: center; }
 .duzenle-form label.mini { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--cok-soluk); display: flex; flex-direction: column; gap: 2px; }
-.duzenle-form input { font-size: 16px; min-height: 42px; padding: 6px 12px; width: 92px; }
+.duzenle-form input { font-size: 16px; min-height: 44px; padding: 6px 12px; width: 92px; }
 .duzenle-form label.mini:first-child input { width: 180px; }
 .duzenle-form > button { align-self: flex-end; }
 /* Duraklama bandı: belirgin, "Devam et" yanında. */
@@ -168,7 +188,7 @@ select { font: inherit; font-size: 18px; width: 100%; min-height: 48px; padding:
 .kullanici-satir .ad { flex: 1 1 140px; }
 .kullanici-satir .rol { font-size: 13px; color: var(--soluk); font-weight: 600; }
 .kullanici-satir form { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; }
-.kullanici-satir form input { flex: 1 1 160px; font-size: 16px; min-height: 42px; }
+.kullanici-satir form input { flex: 1 1 160px; font-size: 16px; min-height: 44px; }
 /* Kap seçimi: Kasa · Çuval · Dökme (büyük dokunma alanı). */
 .etiket-yazi { display: block; font-size: 14px; color: var(--soluk); font-weight: 600; margin: 12px 0 5px; }
 .kap-sec { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -281,10 +301,17 @@ body.tv.bosta { cursor: none; }
 .fis-alan .fis-fabrika { font-size: 11pt; font-weight: 700; padding-bottom: 1.5mm; border-bottom: 0.3mm dashed #000; margin-bottom: 2mm; }
 .fis-alan .fis-etiket { font-size: 8pt; letter-spacing: 0.1em; }
 .fis-alan .fis-no { font-size: 30pt; font-weight: 800; line-height: 1; margin-bottom: 1.5mm; }
+.fis-alan .fis-no.fis-no-tutar { font-size: 18pt; line-height: 1.15; white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
+.fis-alan .fis-no.fis-no-tutar.fis-no-uzun { font-size: 15pt; }
 .fis-alan .fis-kod { font-size: 14pt; font-weight: 700; letter-spacing: 0.08em; }
 .fis-alan .fis-ad { font-size: 10pt; font-weight: 700; }
 .fis-alan .fis-not { font-size: 7.5pt; }
 .fis-alan .fis-qr { display: block; width: 32mm; height: 32mm; margin: 2mm auto 1mm; image-rendering: pixelated; }
+.fis-alan.a4 td.tutar, .fis-alan.a4 .a4-gunsonu-tablo td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fis-alan.a4 .a4-imza { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16mm; margin: 12mm 0 6mm; break-inside: avoid; page-break-inside: avoid; }
+.fis-alan.a4 .a4-imza-kutu { display: flex; flex-direction: column; gap: 1mm; font-size: 9pt; }
+.fis-alan.a4 .a4-imza-alt { color: #555; font-size: 8.5pt; }
+.fis-alan.a4 .a4-imza-cizgi { margin-top: 10mm; border-bottom: 0.3mm solid #000; }
 @media print {
   @page { size: 58mm 120mm; margin: 0; }
   /* body'nin ekran boyu (min-height: 100vh) telefonda baskıya taşınıp boş 2. sayfa açıyordu. */
@@ -292,5 +319,7 @@ body.tv.bosta { cursor: none; }
   body > *:not(.fis-alan) { display: none !important; }
   .fis-alan { display: block; break-inside: avoid; page-break-inside: avoid; }
   .fis-alan > * { break-after: avoid; }
-}
+  .fis-alan.a4 { break-inside: auto; page-break-inside: auto; }
+  .fis-alan.a4 > * { break-after: auto; }
+  .fis-alan.a4 tr { break-inside: avoid; page-break-inside: avoid; }
 }

@@ -1,6 +1,6 @@
 // Havuzcu ekranı internet yokken yeniden açılabilsin diye yalnız sayfa dosyaları önbellekte tutulur.
 // API (/api/*) hiçbir zaman önbelleğe alınmaz. Sürüm değişince eski önbellek silinir.
-const SURUM = "zs-28";
+const SURUM = "zs-29";
 const DOSYALAR = [
   "/stil.css",
   "/yaghane/panel.css",
@@ -8,8 +8,10 @@ const DOSYALAR = [
   "/yaghane/",
   "/yaghane/havuzcu.html",
   "/yaghane/ofis.html",
+  "/yaghane/tv.html",
   "/yaghane/js/havuzcu.js",
   "/yaghane/js/ofis.js",
+  "/yaghane/js/tv.js",
   "/yaghane/js/gorunum.js",
   "/yaghane/js/panel.js",
   "/yaghane/js/panel-menu.js",

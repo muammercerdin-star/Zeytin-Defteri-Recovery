@@ -16,6 +16,7 @@ const KAYMA_HIZ_VH = 2.5;
 const SAYFA_MS = 8000;
 const SERIT_HIZ_VH = 9;
 const AD_BELLEK_EN_COK = 500;
+export const HAZIR_GORUNEN = 4;
 
 export const AYAR_ANAHTARI = "zd_tv_ayar";
 export const VARSAYILAN_KARSILAMA = "Mahsulünüz Bereketli Olsun";
@@ -41,6 +42,9 @@ const durum = {
   sonVeri: null,
   kahramanImza: null,
   hazirImza: null,
+  hazirListe: [],
+  hazirSayfa: 0,
+  ekranKilidi: null,
 };
 const adBellek = new Map();
 const kayma = { imza: null, y: 0, tur: 0, bekleyen: 0, sayfa: 0, son: 0, aktif: false };
@@ -54,6 +58,23 @@ export function hazirlar(sira) {
   return sira
     .filter((s) => s.durum === "bitti" && s.yag_kg && !s.teslim)
     .sort((a, b) => Number(b.bitis || 0) - Number(a.bitis || 0));
+}
+
+/** Yağı hazır olanlar şeridi için sayfa dilimi ve "+N kişi" kalan hesabı. */
+export function hazirSayfasi(liste, sayfa = 0, boyut = HAZIR_GORUNEN) {
+  const tumu = Array.isArray(liste) ? liste : [];
+  const sinir = Math.max(1, Math.trunc(Number(boyut) || HAZIR_GORUNEN));
+  if (!tumu.length) {
+    return { gorunen: [], kalan: 0, sayfa: 0, sayfaSayisi: 0 };
+  }
+  if (tumu.length <= sinir) {
+    return { gorunen: tumu, kalan: 0, sayfa: 0, sayfaSayisi: 1 };
+  }
+  const sayfaSayisi = Math.ceil(tumu.length / sinir);
+  const indeks = ((Math.trunc(Number(sayfa) || 0) % sayfaSayisi) + sayfaSayisi) % sayfaSayisi;
+  const bas = indeks * sinir;
+  const gorunen = tumu.slice(bas, bas + sinir);
+  return { gorunen, kalan: tumu.length - gorunen.length, sayfa: indeks, sayfaSayisi };
 }
 
 /**
@@ -368,21 +389,36 @@ function kahramanCiz(m) {
   return true;
 }
 
-function hazirCiz(liste) {
-  const imza = JSON.stringify(liste);
-  if (imza === durum.hazirImza) {
+function hazirCiz(liste, zorla = false) {
+  durum.hazirListe = liste;
+  const parca = hazirSayfasi(liste, durum.hazirSayfa, HAZIR_GORUNEN);
+  durum.hazirSayfa = parca.sayfa;
+  const imza = JSON.stringify({ gorunen: parca.gorunen, kalan: parca.kalan, sayfa: parca.sayfa, sayfaSayisi: parca.sayfaSayisi });
+  if (!zorla && imza === durum.hazirImza) {
     return false;
   }
   durum.hazirImza = imza;
   const kutu = $("hazir");
   kutu.textContent = "";
   $("hazir-kutu").classList.toggle("gizli", liste.length === 0);
-  for (const h of liste) {
+  for (const h of parca.gorunen) {
     const kart = el("div", "tv2-hazir-kart");
     kart.append(el("span", "tv2-hazir-no", String(h.no)), el("span", "tv2-buyuk", h.ad));
     kutu.append(kart);
   }
+  if (parca.kalan > 0) {
+    const ek = "+" + parca.kalan + " kişi" + (parca.sayfaSayisi > 1 ? " · " + (parca.sayfa + 1) + "/" + parca.sayfaSayisi : "");
+    kutu.append(el("span", "tv2-hazir-fazla", ek));
+  }
   return true;
+}
+
+function hazirSayfaIlerle() {
+  if (durum.hazirListe.length <= HAZIR_GORUNEN) {
+    return;
+  }
+  durum.hazirSayfa += 1;
+  hazirCiz(durum.hazirListe, true);
 }
 
 async function siraModeli(v) {
@@ -589,7 +625,7 @@ async function ekranCiz(v) {
 async function yukleIc() {
   const r = await api("/api/yaghane/gun").catch(() => null);
   if (r && r.status === 401) {
-    window.location.replace("/yaghane/");
+    window.location.replace("/yaghane/?don=/yaghane/tv.html");
     return;
   }
   if (!r || r.status !== 200) {
@@ -674,6 +710,31 @@ function uyandir() {
   }, BOSTA_MS);
 }
 
+async function ekranKilidiAl() {
+  if (typeof navigator === "undefined" || !navigator.wakeLock || typeof navigator.wakeLock.request !== "function") {
+    return;
+  }
+  if (document.visibilityState && document.visibilityState !== "visible") {
+    return;
+  }
+  if (durum.ekranKilidi) {
+    return;
+  }
+  try {
+    const kilit = await navigator.wakeLock.request("screen");
+    durum.ekranKilidi = kilit;
+    if (kilit && typeof kilit.addEventListener === "function") {
+      kilit.addEventListener("release", () => {
+        if (durum.ekranKilidi === kilit) {
+          durum.ekranKilidi = null;
+        }
+      });
+    }
+  } catch {
+    // tarayıcı veya enerji ayarı izin vermediyse sessiz devam edilir
+  }
+}
+
 function tamEkranGuncelle() {
   $("tam-ekran").textContent = document.fullscreenElement ? "Tam ekrandan çık" : "Tam ekran";
   uyandir();
@@ -684,11 +745,13 @@ function baslat() {
   durum.ayar = tvAyarOku(d.getItem(AYAR_ANAHTARI));
   $("ses").addEventListener("click", () => {
     durum.sesAcik = true;
+    void ekranKilidiAl();
     zil();
     konus("Ses açık. Yağı hazır olanlar okunacak.", () => {});
     $("ses").textContent = "Ses açık · Test et";
   });
   $("tam-ekran").addEventListener("click", () => {
+    void ekranKilidiAl();
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => null);
     } else {
@@ -713,6 +776,11 @@ function baslat() {
     document.addEventListener(olay, uyandir);
   }
   document.addEventListener("fullscreenchange", tamEkranGuncelle);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      void ekranKilidiAl();
+    }
+  });
   let boyutZamani = null;
   window.addEventListener("resize", () => {
     clearTimeout(boyutZamani);
@@ -726,9 +794,11 @@ function baslat() {
     kaymaYenile();
   });
   uyandir();
+  void ekranKilidiAl();
   ayarUygula();
   saatCiz();
   setInterval(saatCiz, SAAT_MS);
+  setInterval(hazirSayfaIlerle, SAYFA_MS);
   setInterval(yukle, YENILEME_MS);
   window.requestAnimationFrame(kaymaKare);
   yukle();
