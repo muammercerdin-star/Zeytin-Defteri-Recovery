@@ -3,9 +3,14 @@ package com.zeytindefteri.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 /**
  * Patron Kokpiti ekranlarının ortak parçaları (YaghaneUi koyu teması üstüne): sayfa iskeleti, bilgi kartı,
@@ -37,8 +42,55 @@ final class PatronEkran {
         if (tab >= 0) {
             root.addView(YaghaneUi.bottomNav(a, tab), new LinearLayout.LayoutParams(-1, YaghaneUi.dp(a, 68)));
         }
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets ust = insets.getInsets(WindowInsetsCompat.Type.statusBars());
+            Insets alt = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
+            Insets klavye = insets.getInsets(WindowInsetsCompat.Type.ime());
+            int sol = Math.max(ust.left, alt.left);
+            int sag = Math.max(ust.right, alt.right);
+            int asagi = Math.max(alt.bottom, klavye.bottom);
+            v.setPadding(sol, ust.top, sag, asagi);
+            return WindowInsetsCompat.CONSUMED;
+        });
         a.setContentView(root);
+        ViewCompat.requestApplyInsets(root);
         return body;
+    }
+
+    /** Üst çubuk geri düğmesi (en az 48 dp dokunma hedefi). */
+    static TextView geriDugmesi(Activity a, String etiket, String aciklama, View.OnClickListener tikla) {
+        TextView g = YaghaneUi.text(a, etiket, 15, YaghaneUi.GREEN, true);
+        g.setGravity(Gravity.CENTER_VERTICAL);
+        g.setMinHeight(YaghaneUi.dp(a, 48));
+        g.setMinWidth(YaghaneUi.dp(a, 48));
+        g.setPadding(YaghaneUi.dp(a, 4), YaghaneUi.dp(a, 8), YaghaneUi.dp(a, 14), YaghaneUi.dp(a, 8));
+        g.setContentDescription(aciklama);
+        g.setOnClickListener(tikla);
+        return g;
+    }
+
+    /** Üst çubuk yenileme düğmesi (en az 48 dp dokunma hedefi). */
+    static TextView yenileDugmesi(Activity a, boolean yukleniyor, String aciklama, View.OnClickListener tikla) {
+        return yenileDugmesi(a, yukleniyor, "↻ Yenile", aciklama, tikla);
+    }
+
+    /** Üst çubuk yenileme düğmesi (özel etiketle, en az 48 dp dokunma hedefi). */
+    static TextView yenileDugmesi(Activity a, boolean yukleniyor, String etiket, String aciklama,
+            View.OnClickListener tikla) {
+        String metin = yukleniyor ? "Yenileniyor…" : etiket;
+        int renk = yukleniyor ? YaghaneUi.MUTED : YaghaneUi.GREEN;
+        TextView y = YaghaneUi.text(a, metin, 14, renk, true);
+        y.setGravity(Gravity.CENTER);
+        y.setMinHeight(YaghaneUi.dp(a, 48));
+        y.setMinWidth(YaghaneUi.dp(a, 48));
+        y.setPadding(YaghaneUi.dp(a, 12), YaghaneUi.dp(a, 8), YaghaneUi.dp(a, 12), YaghaneUi.dp(a, 8));
+        y.setBackground(YaghaneUi.round(a, YaghaneUi.CARD, YaghaneUi.LINE, 12));
+        y.setContentDescription(aciklama);
+        y.setEnabled(!yukleniyor);
+        if (!yukleniyor && tikla != null) {
+            y.setOnClickListener(tikla);
+        }
+        return y;
     }
 
     /** Başlık bloğu: küçük üst satır + büyük başlık. */

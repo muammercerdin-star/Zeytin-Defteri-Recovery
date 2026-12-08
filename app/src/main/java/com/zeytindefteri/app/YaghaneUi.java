@@ -330,6 +330,7 @@ public final class YaghaneUi {
         line.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
         line.addView(text(c, "›", 24, GREEN, true));
         card.addView(line);
+        card.setMinimumHeight(dp(c, 48));
         card.setOnClickListener(click);
         card.setContentDescription(title + ". " + sub);
         return card;
@@ -405,7 +406,9 @@ public final class YaghaneUi {
                 final int k = i;
                 TextView chip = text(c, labels[i], 14, MUTED, true);
                 chip.setGravity(Gravity.CENTER);
-                chip.setPadding(dp(c, 14), dp(c, 9), dp(c, 14), dp(c, 9));
+                chip.setMinHeight(dp(c, 48));
+                chip.setMinWidth(dp(c, 48));
+                chip.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10));
                 chip.setOnClickListener(v -> select(k));
                 chips[i] = chip;
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -519,11 +522,11 @@ public final class YaghaneUi {
         // Cari/KasaActivity) menüden kalktı; sınıflar Faz 6 temizliğine kadar dokunulmadan durur.
         nav.addView(navItem(a, R.drawable.ic_elek_nav, "Kokpit", selected == TAB_HOME,
                 v -> go(a, YaghaneHomeActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
-        nav.addView(navItem(a, R.drawable.ic_archive_document, "Defter", selected == TAB_LEDGER,
+        nav.addView(navItem(a, R.drawable.ic_op_note, "Defter", selected == TAB_LEDGER,
                 v -> go(a, PatronDefterActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
         nav.addView(navItem(a, R.drawable.ic_settings_users, "Cari", selected == TAB_CARI,
                 v -> go(a, PatronCariActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
-        nav.addView(navItem(a, R.drawable.ic_op_cloud, "Kasa", selected == TAB_KASA,
+        nav.addView(navItem(a, R.drawable.ic_patron_kasa, "Kasa", selected == TAB_KASA,
                 v -> go(a, PatronKasaActivity.class)), new LinearLayout.LayoutParams(0, -1, 1));
         nav.addView(navItem(a, R.drawable.ic_settings_nav, "Daha Fazla", false,
                 v -> more(a)), new LinearLayout.LayoutParams(0, -1, 1));
@@ -534,6 +537,7 @@ public final class YaghaneUi {
         LinearLayout c = new LinearLayout(a);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setGravity(Gravity.CENTER);
+        c.setMinimumHeight(dp(a, 48));
         ImageView i = new ImageView(a);
         i.setImageResource(icon);
         i.setColorFilter(on ? GREEN : MUTED);
