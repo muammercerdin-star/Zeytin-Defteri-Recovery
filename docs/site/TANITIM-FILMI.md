@@ -9,7 +9,7 @@ Apple ürün sayfalarındaki geniş tipografi ve sade ürün anlatımından öğ
 
 ## Üç ayrı içerik
 
-1. **Sessiz giriş — 8 sn:** Ana sayfada yalnızca kullanıcının hareket tercihine, bağlantı hızına ve tarayıcı izinlerine uygun şekilde isteğe bağlı dekoratif oynatma. Önizleme için `tanitim-kapak.svg` her zaman çalışır. Otomatik ses **asla yok**.
+1. **Sessiz giriş — 8 sn:** Ana sayfada yalnızca kullanıcının hareket tercihine, bağlantı hızına ve tarayıcı izinlerine uygun şekilde isteğe bağlı dekoratif oynatma. Önizleme taslağı `docs/site/tanitim-kapak.svg` dosyasında saklanır (video bağlanana kadar `site/` yayın köküne kopyalanmaz). Otomatik ses **asla yok**.
 2. **Ana ürün tanıtımı — 55 sn:** Ayrı başlatılan, kontrolleri ve Türkçe altyazısı olan ana video. Önce gerçek uygulama özellikleri doğrulanacak.
 3. **Uzun hikâye — 2:58:** İsteğe bağlı ayrı sayfa/oynatıcı. Ana sayfayı zorlayarak açmayacak.
 
@@ -32,7 +32,7 @@ Seslendirme sürelere göre yeniden prova edilecek. Gerçekte olmayan ekran, ver
 
 ## Video üretim / web yayın kontrol listesi
 
-- [x] Durağan özgün tanıtım kapağı: `site/tanitim-kapak.svg` (harici kaynağa bağlı değil).
+- [x] Durağan özgün tanıtım kapağı taslağı: `docs/site/tanitim-kapak.svg` (harici kaynağa bağlı değil; video yayına girerken `site/` içine alınır).
 - [x] Ana sayfadaki sinematik bölüm ve 55 sn sahne planı.
 - [x] Mobil görünüm ve `prefers-reduced-motion` CSS desteği.
 - [ ] Gerçek uygulama ekran kayıtlarını doğrula ve izinleri kontrol et.

@@ -24,27 +24,27 @@ Doğrulama tarihi: 3 Kasım 2026. Adımlar resmî dokümana göre hazırlanmış
 
 Cloudflare Git rehberi, derleme gerekmiyorsa komutu boş bırakmayı açıkça destekler. Statik HTML rehberinde Functions gibi özellikler için `exit 0` da önerilir; bu projede Functions yok ve istenen ayar **boş komuttur**. Çıktı klasörünü `site` yazma: kök zaten `site` olduğundan `.` seçilir.
 
-## 2. Gerçek yayın adresini kaydetme
+## 2. Gerçek yayın adresi ve üretim komutu
 
-`config.json` içindeki `SITE_URL` başlangıçta gelecekteki hedef olan `https://zeytindefteri.com` değeridir. Alan adının satın alındığı, sahipliği veya bu adreste yayın yapıldığı **doğrulanmadı**. İlk `pages.dev` adresi belli olduğunda, arama motoruna bildirmeden önce geliştirici gerçek adresi bu alana yazmalı, aşağıdaki üretimi çalıştırıp oluşan dosyaları commit/push etmelidir. Telefon kullanıcısı panelden bu adresi geliştiriciye iletebilir.
+`tools/site/config.json` içindeki `SITE_URL` canlı alan adı olan `https://zeytindefteri.tr` değeridir. Alan adı veya şablon değişikliğinde geliştirici aşağıdaki komutlarla statik çıktıları yeniden üretip doğrular:
 
 ```sh
-python3 site/tools/build_legal.py
+python3 -B tools/site/build_legal.py
 sh tests/site/run.sh
 ```
 
-Betik geliştirici tarafından çalıştırılır; Cloudflare derleme komutu değildir. GitHub'a gönderilen hazır HTML'ler yayınlanır.
+Betik geliştirici tarafından çalıştırılır; Cloudflare derleme komutu değildir. GitHub'a gönderilen `site/` içindeki hazır HTML, CSS ve görseller yayınlanır; üretim araçları (`tools/site/`) ve dokümanlar (`docs/site/`) yayın kökünün dışında tutulur.
 
-**Ana sayfa tasarımında önemli kural:** Yeni premium ana sayfanın kaynak şablonu `site/tools/home.template` dosyasıdır. `site/index.html` otomatik oluşturulan çıktıdır; tasarımı kalıcı olarak değiştirmek için şablonu güncelle, ardından `python3 site/tools/build_legal.py` çalıştır. Bu yöntemle yasal belgeleri yeniden oluşturmak yeni ana sayfayı silmez. `{{SITE_URL}}` alanları `site/config.json` üzerinden doldurulur. Tanıtım bölümündeki film şimdilik *hazırlanıyor* durumundadır, gerçek video bağlantısı yoktur. `work/site` dalına sonraki push'lar bağlı Pages projesini otomatik günceller. `robots.txt`, `sitemap.xml` ve Open Graph adresleri tek ayardan üretilir. Üretim kontrolü için `python3 site/tools/build_legal.py --check` kullanılır.
+**Şablon kuralı:** Pazarlama ve ürün sayfalarının kaynak şablonları `tools/site/*.template` dosyalarıdır (`home.template`, `yaghane.template`, `tezgah.template`, `isletmeler.template`). `site/` içindeki HTML dosyaları otomatik oluşturulan çıktılardır; tasarımı kalıcı olarak değiştirmek için şablonu güncelle, ardından `python3 -B tools/site/build_legal.py` çalıştır. Bu yöntemle yasal belgeleri yeniden oluşturmak sayfa tasarımlarını silmez. `{{SITE_URL}}` alanları `tools/site/config.json` üzerinden doldurulur. `work/site` dalına sonraki push'lar bağlı Pages projesini otomatik günceller. `robots.txt`, `sitemap.xml`, `canonical` ve Open Graph adresleri tek ayardan üretilir. Üretim kontrolü için `python3 -B tools/site/build_legal.py --check` kullanılır.
 
-E-posta `config.json` içinden alınır ve uygulamadaki `LegalDocuments.CONTACT_EMAIL` ile aynı olmak zorundadır; farklıysa üretim durur. Yasal içerikler uygulamadaki üç `.txt` dosyasıdır; hazır HTML'leri elle değiştirme. Logolar da uygulamanın vektör path'lerinden üretilir. Python ve Java yalnız geliştirici testleri içindir; ziyaretçinin telefonu hiçbirini çalıştırmaz.
+E-posta `tools/site/config.json` içinden alınır ve uygulamadaki `LegalDocuments.CONTACT_EMAIL` ile aynı olmak zorundadır; farklıysa üretim durur. Yasal içerikler uygulamadaki üç `.txt` dosyasıdır; hazır HTML'leri elle değiştirme. Logolar da uygulamanın vektör path'lerinden üretilir. Python ve Java yalnız geliştirici testleri içindir; ziyaretçinin telefonu hiçbirini çalıştırmaz.
 
-## 3. Alan adı alınınca — daha sonra yapılacak
+## 3. Özel alan adı (`zeytindefteri.tr`) ve Cloudflare ayarları
 
-1. Alan adını bir kayıt firmasından satın al. Alan adı ücretsiz değildir; bu proje satın alma yapmaz.
-2. Cloudflare'a **zeytindefteri.com** alan adını ekle ve ücretsiz planı seç. Verilen iki nameserver adresini kayıt firmasının ad sunucuları ekranına yaz. Cloudflare'da alanın etkinleşmesini bekle.
-3. **Workers & Pages → Pages projesi → Custom domains → Set up a custom domain** yolunu aç. `zeytindefteri.com` yaz, devam et ve DNS önerisini onayla. Ana alan adı, Pages projesiyle aynı Cloudflare hesabında olmalı. Panelin oluşturduğu CNAME kaydı ve alan durumunu kontrol et.
-4. Durum etkin olduktan sonra HTTPS adresini telefonda aç. `SITE_URL` değerini yeni adrese aldır; üretim, test ve commit/push işlemlerini tekrarla.
+1. Alan adı Cloudflare DNS üzerinde etkinleştirilir.
+2. **Workers & Pages → Pages projesi → Custom domains → Set up a custom domain** yolundan `zeytindefteri.tr` bağlanır.
+3. Sayfalar Cloudflare Pages'in temiz URL (Pretty URLs) yapısına uygun olarak `/`, `/yaghane/`, `/tezgah/`, `/isletmeler`, `/gizlilik`, `/kvkk`, `/kosullar`, `/hesap-silme` ve `/iletisim` adreslerinden `200 OK` ile sunulur.
+4. Sıfır JavaScript hedefi için Cloudflare **Scrape Shield → Email Address Obfuscation** ayarının kapalı tutulması önerilir.
 
 ## 4. destek@zeytindefteri.com yönlendirmesi — daha sonra yapılacak
 

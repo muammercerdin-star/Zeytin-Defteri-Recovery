@@ -17,3 +17,7 @@ app/google-services.json
 
 # Supabase CLI yerel durum klasörü (proje bağlantısı, sürüm önbelleği); repoya girmez.
 supabase/.temp/
+
+# Python önbellek dosyaları
+__pycache__/
+*.pyc

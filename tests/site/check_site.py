@@ -13,8 +13,9 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+TOOLS = ROOT / 'tools/site'
 SITE = ROOT / 'site'
-spec = importlib.util.spec_from_file_location('build_legal', SITE / 'tools/build_legal.py')
+spec = importlib.util.spec_from_file_location('build_legal', TOOLS / 'build_legal.py')
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 
@@ -36,9 +37,30 @@ def normal(text):
     return ' '.join(text.split())
 
 
+def resolve_site_file(path_str):
+    rel = unquote(path_str.lstrip('/'))
+    if not rel:
+        return SITE / 'index.html'
+    candidate = SITE / rel
+    if candidate.is_dir():
+        return candidate / 'index.html'
+    if candidate.is_file():
+        return candidate
+    html_candidate = SITE / (rel + '.html')
+    if html_candidate.is_file():
+        return html_candidate
+    return candidate
+
+
 def test_site():
-    subprocess.run(['python3', str(SITE / 'tools/build_legal.py'), '--check'], check=True)
-    config = json.loads((SITE / 'config.json').read_text())
+    subprocess.run(['python3', '-B', str(TOOLS / 'build_legal.py'), '--check'], check=True)
+    config = json.loads((TOOLS / 'config.json').read_text())
+    forbidden_ext = ('.py', '.pyc', '.template', '.sh', '.md')
+    for path in SITE.rglob('*'):
+        assert '__pycache__' not in path.parts, path
+        if path.is_file():
+            assert path.suffix not in forbidden_ext, ('site/ içinde üretim dışı dosya', path)
+            assert path.name != 'config.json', ('site/ içinde config.json olmamalı', path)
     # Execute the real Android-free Java class, rather than trusting the generator's parser.
     source = ROOT / 'app/src/main/java/com/zeytindefteri/app/LegalDocuments.java'
     with tempfile.TemporaryDirectory() as tmp:
@@ -94,6 +116,7 @@ public class SiteLegalOracle {
     assert redirects.get('/style.css') == '/site.css', 'Eski /style.css yolu /site.css hedefine yönlenmeli'
     assert not (SITE / 'style.css').exists(), 'Kullanılmayan eski style.css kaldırılmalı'
     # İzinli dış adresler: Zeytin Defteri Web (Tezgâh), Yağhane Sırası (ofis/giriş/bul), Google Play ve (varsa) WhatsApp.
+    base = config['SITE_URL'].rstrip('/')
     web = config['WEB_URL'].rstrip('/')
     wa_phone = str(config.get('WHATSAPP_PHONE', '')).strip()
     play_allowed = ('index.html', 'isletmeler.html', 'tezgah/index.html')
@@ -109,6 +132,14 @@ public class SiteLegalOracle {
         ), (filename, 'viewport meta eksik')
         for key, value in [('name', 'description'), ('property', 'og:title'), ('property', 'og:description')]:
             assert any(t == 'meta' and a.get(key) == value and a.get('content', '').strip() for t, a in doc.tags), (filename, value)
+        assert any(t == 'meta' and a.get('property') == 'og:image:width' and a.get('content') == '1200' for t, a in doc.tags), (filename, 'og:image:width eksik')
+        assert any(t == 'meta' and a.get('property') == 'og:image:height' and a.get('content') == '630' for t, a in doc.tags), (filename, 'og:image:height eksik')
+        if filename == '404.html':
+            assert any(t == 'meta' and a.get('name') == 'robots' and a.get('content') == 'noindex' for t, a in doc.tags), '404.html noindex eksik'
+            assert not any(t == 'link' and a.get('rel') == 'canonical' for t, a in doc.tags), '404.html canonical olmamalı'
+        else:
+            expected_canonical = base + build.clean_url(filename)
+            assert any(t == 'link' and a.get('rel') == 'canonical' and a.get('href') == expected_canonical for t, a in doc.tags), (filename, expected_canonical)
         assert re.search(r'<title>[^<]+</title>', (SITE / filename).read_text(encoding='utf-8'))
         assert not any(t in ('script', 'iframe', 'form', 'style') for t, a in doc.tags), filename
         for tag, attrs in doc.tags:
@@ -119,6 +150,9 @@ public class SiteLegalOracle {
                 if attribute not in attrs:
                     continue
                 address = attrs[attribute]
+                if tag == 'link' and attrs.get('rel') == 'canonical':
+                    assert address.startswith(base + '/'), (filename, address)
+                    continue
                 parsed = urlsplit(address)
                 if parsed.scheme == 'mailto':
                     continue
@@ -138,11 +172,10 @@ public class SiteLegalOracle {
                     assert filename in play_allowed, (filename, address)
                     continue
                 assert not parsed.scheme and not parsed.netloc, (filename, address)
+                assert address.startswith('/') or address.startswith('#'), (filename, 'slashsız göreceli bağ', address)
                 resolved = redirects.get(parsed.path, address) if parsed.path in redirects else address
                 resolved_parsed = urlsplit(resolved)
-                target = SITE / unquote(resolved_parsed.path.lstrip('/')) if resolved_parsed.path else SITE / filename
-                if target.is_dir():
-                    target = target / 'index.html'
+                target = resolve_site_file(resolved_parsed.path) if resolved_parsed.path else SITE / filename
                 assert target.is_file(), (filename, address, target)
                 fragment = parsed.fragment or resolved_parsed.fragment
                 if fragment:
@@ -156,21 +189,24 @@ public class SiteLegalOracle {
     assert ':focus-visible' in site_css and '@media' in site_css, 'site.css'
     css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
     expected_site_css = f'/site.css?v={css_hash}'
-    for token in ('#0F1F2A', '#6CC04A', '#EEF2EC', 'min-height: 44px'):
+    for token in ('#0F1F2A', '#6CC04A', '#EEF2EC', 'min-height: 44px', 'z-index: 40', 'overflow-wrap: break-word'):
         assert token in site_css, token
-    defined_classes = set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', site_css))
+    css_no_comments = re.sub(r'/\*.*?\*/', '', site_css, flags=re.S)
+    css_selectors = re.sub(r'\{[^{}]*\}', ' ', css_no_comments)
+    defined_classes = set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', css_selectors))
     common_hrefs = (
-        '/index.html',
-        '/yaghane',
-        '/tezgah',
-        '/isletmeler.html',
+        '/',
+        '/yaghane/',
+        '/tezgah/',
+        '/isletmeler',
         '/katalog/yaghane-katalog.pdf',
-        '/gizlilik.html',
-        '/kvkk.html',
-        '/kosullar.html',
-        '/hesap-silme.html',
-        '/iletisim.html',
+        '/gizlilik',
+        '/kvkk',
+        '/kosullar',
+        '/hesap-silme',
+        '/iletisim',
     )
+    used_classes = set()
     for filename, doc in docs.items():
         assert any(t == 'link' and a.get('href') == expected_site_css for t, a in doc.tags), (filename, 'güncel /site.css bağlı olmalı')
         page_hrefs = {a.get('href') for t, a in doc.tags if t == 'a' and a.get('href')}
@@ -181,11 +217,14 @@ public class SiteLegalOracle {
             for _, attrs in doc.tags
             for cls in attrs.get('class', '').split()
         }
+        used_classes |= page_classes
         missing_classes = sorted(page_classes - defined_classes)
         assert not missing_classes, (filename, 'tanımsız CSS sınıfı', missing_classes)
+    unused_classes = sorted(defined_classes - used_classes)
+    assert not unused_classes, ('kullanılmayan ölü CSS sınıfı', unused_classes)
     home_doc = docs['index.html']
     home_hrefs = {a.get('href') for t, a in home_doc.tags if t == 'a' and a.get('href')}
-    for req_href in ('#guvenlik', web, config['PLAY_URL']):
+    for req_href in ('#guvenlik', '/isletmeler#guvenlik', web, config['PLAY_URL']):
         assert req_href in home_hrefs, ('index.html eksik bağlantı', req_href)
     assert sum(1 for t, a in home_doc.tags if t == 'article' and 'role-card' in a.get('class', '').split()) == 3
     assert sum(1 for t, a in home_doc.tags if t == 'article' and 'feature-card' in a.get('class', '').split()) == 4
@@ -194,9 +233,9 @@ public class SiteLegalOracle {
     # W2: /yaghane Yağ Fabrikası alt sayfası ve katalog PDF doğrulaması
     yag_doc = docs['yaghane/index.html']
     yag_hrefs = {a.get('href') for t, a in yag_doc.tags if t == 'a' and a.get('href')}
-    for req_href in ('/index.html#guvenlik', config['SIRA_URL'] + '/yaghane/ofis'):
+    for req_href in ('/#guvenlik', config['SIRA_URL'] + '/yaghane/ofis'):
         assert req_href in yag_hrefs, ('yaghane/index.html eksik bağlantı', req_href)
-    assert any(t == 'a' and a.get('href') == '/yaghane' and a.get('aria-current') == 'page' for t, a in yag_doc.tags)
+    assert any(t == 'a' and a.get('href') == '/yaghane/' and a.get('aria-current') == 'page' for t, a in yag_doc.tags)
     assert sum(1 for t, a in yag_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
     assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
@@ -205,9 +244,10 @@ public class SiteLegalOracle {
     # W3: /tezgah Tüccar & Alım alt sayfası doğrulaması
     tez_doc = docs['tezgah/index.html']
     tez_hrefs = {a.get('href') for t, a in tez_doc.tags if t == 'a' and a.get('href')}
-    for req_href in ('/index.html#guvenlik', web, config['PLAY_URL']):
+    for req_href in ('/#guvenlik', web, config['PLAY_URL']):
         assert req_href in tez_hrefs, ('tezgah/index.html eksik bağlantı', req_href)
-    assert any(t == 'a' and a.get('href') == '/tezgah' and a.get('aria-current') == 'page' for t, a in tez_doc.tags)
+    assert any(t == 'a' and a.get('href') == '/tezgah/' and a.get('aria-current') == 'page' for t, a in tez_doc.tags)
+    assert not any('ribbon' in a.get('class', '').split() for _, a in tez_doc.tags), 'tezgah/index.html .ribbon olmamalı'
     assert sum(1 for t, a in tez_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
     assert sum(1 for t, a in tez_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in tez_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
@@ -256,11 +296,21 @@ public class SiteLegalOracle {
     sitemap = ET.parse(SITE / 'sitemap.xml')
     sitemap_locs = [loc.text for loc in sitemap.findall('.//{*}loc')]
     assert len(sitemap_locs) == 9, sitemap_locs
+    expected_sitemap = {
+        base + '/',
+        base + '/yaghane/',
+        base + '/tezgah/',
+        base + '/isletmeler',
+        base + '/gizlilik',
+        base + '/kvkk',
+        base + '/kosullar',
+        base + '/hesap-silme',
+        base + '/iletisim',
+    }
+    assert set(sitemap_locs) == expected_sitemap, sitemap_locs
     for loc_text in sitemap_locs:
-        assert loc_text.startswith(config['SITE_URL'].rstrip('/') + '/')
-        assert (SITE / urlsplit(loc_text).path.lstrip('/')).is_file()
-    assert config['SITE_URL'].rstrip('/') + '/yaghane/index.html' in sitemap_locs
-    assert config['SITE_URL'].rstrip('/') + '/tezgah/index.html' in sitemap_locs
+        assert not loc_text.endswith('.html'), loc_text
+        assert resolve_site_file(urlsplit(loc_text).path).is_file(), loc_text
     assert 'Sitemap: ' + config['SITE_URL'].rstrip('/') + '/sitemap.xml' in (SITE / 'robots.txt').read_text()
     vector = ET.parse(ROOT / 'app/src/main/res/drawable/ic_olive_logo.xml').getroot()
     svg = ET.parse(SITE / 'favicon.svg').getroot()

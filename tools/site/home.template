@@ -8,8 +8,8 @@
 <meta name="description" content="Üretici hasadını sesle kaydeder; yağhane sırasını, kasasını ve deposunu yönetir; tüccar tezgâh başında fişini keser.">
 <meta property="og:title" content="Zeytin Defteri · Zeytinden yağa, bahçeden fabrikaya tek defter">
 <meta property="og:description" content="Bahçeden hasada, tezgâhtan yağ fabrikasına: Ege'nin zeytin ve yağhane sistemi.">
-<meta property="og:url" content="{{SITE_URL}}/index.html">
-<link rel="canonical" href="/index.html">
+<meta property="og:url" content="{{SITE_URL}}/">
+<link rel="canonical" href="{{SITE_URL}}/">
 {{HEAD_SHARED}}
 </head>
 <body class="home">
@@ -37,7 +37,7 @@
     <h2>Yağhane Yönetim Sistemi</h2>
     <p>Canlı sıra, TV panosu, kantar, cari, kasa, depo, SMS ve Patron kokpiti.</p>
     <div class="role-actions">
-     <a class="btn btn-outline-light" href="/yaghane">/yaghane İncele →</a>
+     <a class="btn btn-outline-light" href="/yaghane/">/yaghane İncele →</a>
      <a class="role-web-link" href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF) ›</a>
     </div>
    </article>
@@ -46,7 +46,7 @@
     <h2>Tezgâh &amp; Alım Ekranı</h2>
     <p>Hızlı tartım, elek sınıflandırma, anlık hesap ve 58 mm fiş yazdırma.</p>
     <div class="role-actions">
-     <a class="btn btn-outline-light" href="/tezgah">/tezgah İncele →</a>
+     <a class="btn btn-outline-light" href="/tezgah/">/tezgah İncele →</a>
      <a class="role-web-link" href="{{WEB_URL}}">Zeytin Defteri Web ›</a>
     </div>
    </article>
@@ -86,7 +86,7 @@
  <div class="container">
   <div class="trust-strip">
    <p id="guvenlik-baslik" class="trust-copy"><strong>Sıfır-Bilgi Gizlilik:</strong> İsim, tutar, kasa ve cari verileri fabrika anahtarıyla şifrelenir. Sunucu düz metin görmez.</p>
-   <a class="btn btn-outline-light" href="/isletmeler.html#guvenlik">Güvenlik Mimarisi →</a>
+   <a class="btn btn-outline-light" href="/isletmeler#guvenlik">Güvenlik Mimarisi →</a>
   </div>
  </div>
 </section>

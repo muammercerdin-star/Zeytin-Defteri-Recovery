@@ -10,6 +10,7 @@ from urllib.parse import quote, urlsplit
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+TOOLS = Path(__file__).resolve().parent
 SITE = ROOT / 'site'
 JAVA = ROOT / 'app/src/main/java/com/zeytindefteri/app/LegalDocuments.java'
 RAW = ROOT / 'app/src/main/res/raw'
@@ -80,8 +81,18 @@ def blocks(text):
     return '\n'.join(out)
 
 
+def clean_url(filename):
+    if filename == 'index.html':
+        return '/'
+    if filename.endswith('/index.html'):
+        return '/' + filename[:-len('index.html')]
+    if filename.endswith('.html'):
+        return '/' + filename[:-len('.html')]
+    return '/' + filename
+
+
 def render():
-    config = json.loads((SITE / 'config.json').read_text(encoding='utf-8'))
+    config = json.loads((TOOLS / 'config.json').read_text(encoding='utf-8'))
     values = constants()
     if config['CONTACT_EMAIL'] != values['CONTACT_EMAIL']:
         raise ValueError('config CONTACT_EMAIL uygulamanın CONTACT_EMAIL değeriyle aynı olmalı')
@@ -106,18 +117,18 @@ def render():
         raise ValueError('SIRA_URL yalnız https://alan-adi biçiminde olmalı')
     esc = html.escape
     email = esc(config['CONTACT_EMAIL'])
-    links = [('gizlilik.html', 'Gizlilik'), ('kvkk.html', 'KVKK'), ('kosullar.html', 'Kullanım Koşulları'),
-             ('hesap-silme.html', 'Hesap silme'), ('iletisim.html', 'İletişim')]
+    links = [('/gizlilik', 'Gizlilik'), ('/kvkk', 'KVKK'), ('/kosullar', 'Kullanım Koşulları'),
+             ('/hesap-silme', 'Hesap silme'), ('/iletisim', 'İletişim')]
     footer = ('<footer class="site-footer"><div class="footer-inner"><div class="footer-top">'
-              '<a class="brand" href="/index.html"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>'
+              '<a class="brand" href="/"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>'
               '<nav class="footer-nav" aria-label="Site bölümleri">'
-              '<a href="/index.html">Ana Sayfa</a>'
-              '<a href="/yaghane">Yağ Fabrikası</a>'
-              '<a href="/tezgah">Tezgâh</a>'
-              '<a href="/isletmeler.html">İşletmeler</a>'
+              '<a href="/">Ana Sayfa</a>'
+              '<a href="/yaghane/">Yağ Fabrikası</a>'
+              '<a href="/tezgah/">Tezgâh</a>'
+              '<a href="/isletmeler">İşletmeler</a>'
               '<a href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF)</a>'
               '</nav></div><nav aria-label="Yasal bilgiler">' + ''.join(
-                  f'<a href="/{href}">{label}</a>' for href, label in links) +
+                  f'<a href="{href}">{label}</a>' for href, label in links) +
               '</nav><p class="footer-copy">© 2026 Zeytin Defteri</p></div></footer>')
 
     def mailto(subject, body):
@@ -154,9 +165,9 @@ def render():
 
     def build_nav(active_href, security_href, cta_href=None, cta_label=None, mobile_cta_label=None, mobile_web=False):
         items = [
-            ('/index.html', 'Ana Sayfa'),
-            ('/yaghane', 'Yağ Fabrikası'),
-            ('/tezgah', 'Tezgâh'),
+            ('/', 'Ana Sayfa'),
+            ('/yaghane/', 'Yağ Fabrikası'),
+            ('/tezgah/', 'Tezgâh'),
             (security_href, 'Güvenlik'),
         ]
         nav_links = ''.join(
@@ -170,7 +181,7 @@ def render():
             mobile_extra += f'<a class="mobile-cta" href="{cta_href}">{esc(m_label)}</a>'
         return (
             '<header class="site-nav"><div class="nav-inner">'
-            '<a class="brand" href="/index.html" aria-label="Zeytin Defteri ana sayfa">'
+            '<a class="brand" href="/" aria-label="Zeytin Defteri ana sayfa">'
             '<span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>'
             f'<nav class="primary-nav" aria-label="Ana menü">{nav_links}</nav>'
             f'{cta_html}'
@@ -210,27 +221,29 @@ def render():
         '{{ISLETME_MAILTO}}': mailto('Zeytin Defteri işletme ön kaydı',
                                      'Merhaba,\nİşletmem için Zeytin Defteri hakkında bilgi almak istiyorum.\n\n'
                                      'İşletme türü (tüccar / yağhane):\nAdım:\nİlçem:\nTelefonum:\n'),
-        '{{NAV_HOME}}': build_nav('/index.html', '#guvenlik', esc(play), "Google Play'den İndir", mobile_web=True),
-        '{{NAV_YAGHANE}}': build_nav('/yaghane', '/index.html#guvenlik', kurulum_url, kurulum_nav),
-        '{{NAV_TEZGAH}}': build_nav('/tezgah', '/index.html#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
+        '{{NAV_HOME}}': build_nav('/', '#guvenlik', esc(play), "Google Play'den İndir", mobile_web=True),
+        '{{NAV_YAGHANE}}': build_nav('/yaghane/', '/#guvenlik', kurulum_url, kurulum_nav),
+        '{{NAV_TEZGAH}}': build_nav('/tezgah/', '/#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
         '{{NAV_ISLETMELER}}': build_nav('#guvenlik', '#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
         '{{FOOTER}}': footer,
     }
 
-    def marketing(template_name, required_site_url=1):
-        text = (SITE / 'tools' / template_name).read_text(encoding='utf-8')
+    def marketing(template_name, required_site_url=2):
+        text = (TOOLS / template_name).read_text(encoding='utf-8')
         if text.count('{{SITE_URL}}') != required_site_url:
-            raise ValueError(f'{template_name}: bir SITE_URL alanı bekleniyordu')
+            raise ValueError(f'{template_name}: {required_site_url} SITE_URL alanı bekleniyordu')
         text = text.replace('{{SITE_URL}}', esc(base))
         for key, value in shared.items():
             text = text.replace(key, value)
         if '{{' in text:
             raise ValueError(f'{template_name}: doldurulmamış alan kaldı')
         return text
-    doc_nav = build_nav(None, '/index.html#guvenlik')
+    doc_nav = build_nav(None, '/#guvenlik')
 
     def page(filename, title, description, body):
-        canonical = '' if filename == '404.html' else f'\n<link rel="canonical" href="/{filename}">'
+        is_404 = filename == '404.html'
+        page_url = f'{esc(base)}/404.html' if is_404 else f'{esc(base)}{clean_url(filename)}'
+        extra_meta = '<meta name="robots" content="noindex">' if is_404 else f'<link rel="canonical" href="{page_url}">'
         return f'''<!doctype html>
 <html lang="tr">
 <head>
@@ -241,13 +254,9 @@ def render():
 <meta name="description" content="{esc(description)}">
 <meta property="og:title" content="{esc(title)} · Zeytin Defteri">
 <meta property="og:description" content="{esc(description)}">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="tr_TR">
-<meta property="og:url" content="{esc(base)}/{filename}">
-<meta property="og:image" content="{esc(base)}/og.png">
-<meta name="twitter:card" content="summary_large_image">{canonical}
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{site_css_href}">
+<meta property="og:url" content="{page_url}">
+{extra_meta}
+{head_shared}
 </head>
 <body>
 <a class="skip" href="#icerik">İçeriğe geç</a>
@@ -333,14 +342,14 @@ def render():
 <p><strong>Yeniden giriş gerekli</strong> uyarısı çıkarsa çıkış yapıp tekrar giriş yap; ardından aynı adımları tekrarla. Başarılı işlem sonunda <strong>Hesabın ve verilerin silindi.</strong> mesajıyla giriş ekranına dönersin.</p>
 <p>Misafir oturumunda bulut hesabı yoktur; uygulama yalnız bu telefondaki misafir verilerini silme onayı ister.</p>
 <h2>Uygulamaya erişemiyorsan</h2><p>Hesabında kayıtlı e-posta adresinden <a href="mailto:{email}">{email}</a> adresine yaz. Uygulamadaki <strong>E-posta ile talep et</strong> seçeneğiyle aynı konu ve metni hazırlamak için:</p>
-<p><a class="button" href="{esc(mailto)}">Hesap silme e-postasını hazırla</a></p><p>Bağlantı e-posta uygulamanı açar; mesajı kontrol edip sen gönderirsin. Açılmazsa aşağıdaki konu ve metni kopyalayabilirsin.</p>
+<p><a class="btn btn-primary" href="{esc(mailto)}">Hesap silme e-postasını hazırla</a></p><p>Bağlantı e-posta uygulamanı açar; mesajı kontrol edip sen gönderirsin. Açılmazsa aşağıdaki konu ve metni kopyalayabilirsin.</p>
 <h3>Konu</h3><p class="mail-subject">{esc(subject)}</p><h3>Mesaj</h3><pre class="mail-body">{esc(body)}</pre>
-<h2>Hangi veriler silinir, hangileri saklanabilir?</h2><p>Aşağıdaki metin, <a href="gizlilik.html#bolum-{retention_no}">Gizlilik Politikası — {retention_no}. Saklama ve silme</a> bölümünden aynen alınmıştır. Sürüm {esc(values['VERSION'])} · {esc(values['DATE'])}</p><div class="retention">{blocks(retention)}</div></article>''')
-    output['iletisim.html'] = page('iletisim.html', 'İletişim', 'Zeytin Defteri destek, öneri, hata bildirimi, hesap silme ve kişisel veri başvuruları için iletişim adresi.', f'''<article class="document"><p class="eyebrow">BİZE YAZ</p><h1>İletişim</h1><p>Uygulamayla ilgili soruların, önerilerin ve hata bildirimlerin için yazabilirsin. Hesap silme ve kişisel verilerine ilişkin başvurularını da bu adrese iletebilirsin.</p><p><a class="contact-email" href="mailto:{email}">{email}</a></p><p>Hesap silme başvurusu için <a href="hesap-silme.html">hesap silme adımlarını</a> inceleyebilirsin.</p></article>''')
-    output['404.html'] = page('404.html', 'Sayfa bulunamadı', 'Aradığın sayfa bulunamadı. Zeytin Defteri ana sayfasına dönebilirsin.', '<section class="document"><p class="eyebrow">404</p><h1>Bu sayfayı bulamadık.</h1><p>Bağlantı değişmiş olabilir. Ana sayfadan veya ürün sayfalarından devam edebilirsin.</p><div class="doc-actions"><a class="button" href="/index.html">Ana sayfaya dön</a><a class="btn btn-outline" href="/yaghane">Yağ Fabrikası</a><a class="btn btn-outline" href="/tezgah">Tezgâh</a></div></section>')
+<h2>Hangi veriler silinir, hangileri saklanabilir?</h2><p>Aşağıdaki metin, <a href="/gizlilik#bolum-{retention_no}">Gizlilik Politikası — {retention_no}. Saklama ve silme</a> bölümünden aynen alınmıştır. Sürüm {esc(values['VERSION'])} · {esc(values['DATE'])}</p><div class="retention">{blocks(retention)}</div></article>''')
+    output['iletisim.html'] = page('iletisim.html', 'İletişim', 'Zeytin Defteri destek, öneri, hata bildirimi, hesap silme ve kişisel veri başvuruları için iletişim adresi.', f'''<article class="document"><p class="eyebrow">BİZE YAZ</p><h1>İletişim</h1><p>Uygulamayla ilgili soruların, önerilerin ve hata bildirimlerin için yazabilirsin. Hesap silme ve kişisel verilerine ilişkin başvurularını da bu adrese iletebilirsin.</p><p><a class="contact-email" href="mailto:{email}">{email}</a></p><p>Hesap silme başvurusu için <a href="/hesap-silme">hesap silme adımlarını</a> inceleyebilirsin.</p></article>''')
+    output['404.html'] = page('404.html', 'Sayfa bulunamadı', 'Aradığın sayfa bulunamadı. Zeytin Defteri ana sayfasına dönebilirsin.', '<section class="document"><p class="eyebrow">404</p><h1>Bu sayfayı bulamadık.</h1><p>Bağlantı değişmiş olabilir. Ana sayfadan veya ürün sayfalarından devam edebilirsin.</p><div class="doc-actions"><a class="btn btn-primary" href="/">Ana sayfaya dön</a><a class="btn btn-outline" href="/yaghane/">Yağ Fabrikası</a><a class="btn btn-outline" href="/tezgah/">Tezgâh</a></div></section>')
     output['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n'
     pages = [x for x in output if x.endswith('.html') and x != '404.html']
-    output['sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{esc(base)}/{name}</loc></url>\n' for name in pages) + '</urlset>\n'
+    output['sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{esc(base)}{clean_url(name)}</loc></url>\n' for name in pages) + '</urlset>\n'
     vector = ET.parse(ROOT / 'app/src/main/res/drawable/ic_olive_logo.xml').getroot()
     ns = '{http://schemas.android.com/apk/res/android}'
     paths = ''.join(f'  <path fill="{p.attrib[ns + "fillColor"]}" d="{p.attrib[ns + "pathData"]}"/>\n' for p in vector.findall('path'))

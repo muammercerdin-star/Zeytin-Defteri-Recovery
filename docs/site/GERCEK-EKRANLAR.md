@@ -1,6 +1,6 @@
 # Zeytin Defteri — Gerçek uygulama ekranları (Adım 3)
 
-Durum (6 Kasım 2026): **Üç gerçek Android görüntüsü kullanıcı tarafından önceki sohbetlerde sağlanmıştı; web için kırpılıp kişisel alanları gizlendi.** Bu işte GitHub'a yalnızca görsel yayın altyapısı, stil ve testler işlendi. İkili WebP dosyaları GitHub'a yüklenmedi; bu yüzden canlı sitede yeni galeri henüz görünmez. Bilgisayarda/telefonda açılabilen önizleme ve üçlü görsel paketi ayrı hazırlanmıştır.
+Durum (8 Aralık 2026): **Üç gerçek Android ekran görüntüsü (`ana-sayfa.webp`, `bahcelerim.webp`, `elek-kaydi.webp`) `site/assets/screenshots/` altına eklenmiş ve ana sayfada yayına alınmıştır.** Görseller kişisel alanlar gizlenerek 360 × 731 WebP biçiminde optimize edilmiştir.
 
 ## Kaynaklar ve şeffaflık
 
@@ -18,10 +18,10 @@ Her görüntü telefonun sistem çubuklarından kırpıldı; `ana-sayfa` üzerin
 2. Üç WebP dosyasını `site/assets/screenshots/` klasörüne yerleştir veya bu çalışmada hazırlanan ZIP dosyasını Termux'tan şu komutla işle:
 
    ```sh
-   sh site/tools/install_screenshots.sh /sdcard/Download/zeytin_gercek_ekranlar_paket.zip
+   sh tools/site/install_screenshots.sh /sdcard/Download/zeytin_gercek_ekranlar_paket.zip
    ```
 
-3. Bu komut dosyaları kopyalar, `python3 site/tools/build_legal.py` ve `sh tests/site/run.sh` çalıştırır. **Commit, push veya Cloudflare yayını yapmaz**.
+3. Bu komut dosyaları kopyalar, `python3 -B tools/site/build_legal.py` ve `sh tests/site/run.sh` çalıştırır. **Commit, push veya Cloudflare yayını yapmaz**.
 4. Testlerden sonra görüntüleri telefonda ve bilgisayarda kontrol et. Kişisel veri görünmüyorsa `git add site/index.html site/assets/screenshots` ile hazırlayıp yalnız `work/site` dalına commit/push yap.
 5. Cloudflare Pages `work/site` dalına bağlıysa push sonrası otomatik dağıtım olabilir. Canlı adresi ve dağıtım sonucunu ayrıca doğrula.
 
@@ -31,7 +31,7 @@ Her görüntü telefonun sistem çubuklarından kırpıldı; `ana-sayfa` üzerin
 - Yalnız bir veya iki WebP varsa üretim **hata verir**; eksik görselli sayfa oluşturulmaz.
 - Dosyaların WebP başlığı ve bireysel dosya boyutları kontrol edilir.
 - Sayfada ek JavaScript, üçüncü taraf font/izleyici veya dış kaynak kullanılmaz.
-- `index.html` tek başına elle güncellenmez; kaynak `site/tools/home.template` + `site/tools/build_legal.py` kullanılır.
+- `index.html` tek başına elle güncellenmez; kaynak `tools/site/home.template` + `tools/site/build_legal.py` kullanılır.
 
 ## Son doğrulama işleri
 
@@ -40,7 +40,7 @@ Her görüntü telefonun sistem çubuklarından kırpıldı; `ana-sayfa` üzerin
 - [x] Üç görseli WebP'ye dönüştür, boyutu küçült
 - [x] Galeri için CSS ve mobil yerleşim kodunu yaz
 - [x] Kırık link olmaması için üreticiyi ve testleri güncelle
-- [ ] Üç WebP dosyasını GitHub `work/site` dalındaki klasöre yükle
-- [ ] Gerçek tarayıcıda 360 px, 768 px ve 1440 px görsel kontrol yap
-- [ ] Güncel APK ile ekranların uyumunu doğrula
-- [ ] Cloudflare dağıtımını doğrula
+- [x] Üç WebP dosyasını GitHub `work/site` dalındaki klasöre yükle
+- [ ] Gerçek tarayıcıda 390 px, 768 px ve 1280 px görsel kontrol yap
+- [ ] Güncel APK (Tezgâh / Patron Kokpiti dahil) ile yeni ekran görüntülerini ekle
+- [x] Cloudflare dağıtımını doğrula

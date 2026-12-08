@@ -8,8 +8,8 @@
 <meta name="description" content="Zeytin alan tüccarlar için Tezgâh, yağ fabrikaları için Yağhane Yönetim Sistemi ve Sıfır-Bilgi / uçtan uca şifreleme güvenlik mimarisi.">
 <meta property="og:title" content="İşletmeler ve Güvenlik Mimarisi · Zeytin Defteri">
 <meta property="og:description" content="Yağhane sırası, kantar, kasa ve depo; tüccar için Tezgâh ve büyük ekran Web bağlantısı. Sıfır-Bilgi güvenlik mimarisiyle.">
-<meta property="og:url" content="{{SITE_URL}}/isletmeler.html">
-<link rel="canonical" href="/isletmeler.html">
+<meta property="og:url" content="{{SITE_URL}}/isletmeler">
+<link rel="canonical" href="{{SITE_URL}}/isletmeler">
 {{HEAD_SHARED}}
 </head>
 <body class="business-page">
@@ -28,7 +28,7 @@
     <h2>Yağhane Yönetim Sistemi</h2>
     <p>Duvar TV sıra panosu, Web Serial kantar, 58 mm fiş, kasa/cari, tank/pirina deposu, otomatik SMS ve Patron Android kokpiti.</p>
     <div class="role-actions">
-     <a class="btn btn-primary" href="/yaghane">/yaghane İncele →</a>
+     <a class="btn btn-primary" href="/yaghane/">/yaghane İncele →</a>
      <a class="btn btn-ghost-light" href="{{SIRA_URL}}/yaghane/">Yağhane Girişi</a>
      <a class="role-web-link" href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF) ›</a>
     </div>
@@ -38,7 +38,7 @@
     <h2>Tezgâh &amp; Büyük Ekran Web</h2>
     <p>Telefondan hızlı tartım, elek sınıflandırma, 58 mm fiş ve üretici cari hesabı; QR ile bilgisayarda canlı kasa defteri.</p>
     <div class="role-actions">
-     <a class="btn btn-outline-light" href="/tezgah">/tezgah İncele →</a>
+     <a class="btn btn-outline-light" href="/tezgah/">/tezgah İncele →</a>
      <a class="btn btn-ghost-light" href="{{WEB_URL}}">Web'i Aç</a>
      <a class="role-web-link" href="{{PLAY_URL}}">Google Play ›</a>
     </div>
@@ -78,7 +78,7 @@
      <span class="flow-num">04</span>
      <h3>İsimler ve Tutarlar Şifreli</h3>
     </div>
-    <p>Üretici adı, kasa ve cari yalnız fabrikanızın cihazlarında okunur; telefon numarası sunucuda saklanmaz. Ayrıntılar <a href="/kvkk.html#bolum-10">KVKK</a> sayfasında.</p>
+    <p>Üretici adı, kasa ve cari yalnız fabrikanızın cihazlarında okunur; telefon numarası sunucuda saklanmaz. Ayrıntılar <a href="/kvkk#bolum-10">KVKK</a> sayfasında.</p>
    </article>
   </div>
   <div class="section-actions">
@@ -132,7 +132,7 @@
      <p class="diff-kicker">İçeriksiz Bildirim &amp; Şeffaf Yasal Metin</p>
     </div>
     <h3>KVKK ve Gizlilik Uyumlu Tasarım</h3>
-    <p>Patron bildirimleri içeriksiz veri iletisi olarak gider; veri işleme ve saklama ilkelerinin tamamı <a href="/gizlilik.html">Gizlilik</a> ve <a href="/kvkk.html">KVKK</a> sayfalarında açıktır.</p>
+    <p>Patron bildirimleri içeriksiz veri iletisi olarak gider; veri işleme ve saklama ilkelerinin tamamı <a href="/gizlilik">Gizlilik</a> ve <a href="/kvkk">KVKK</a> sayfalarında açıktır.</p>
    </article>
   </div>
  </div>
@@ -147,7 +147,7 @@
     <a class="btn btn-outline-light" href="/katalog/yaghane-katalog.pdf" download>Katalog İndir (PDF)</a>
    </div>
   </div>
-  <p class="cta-note">"Bize Ulaşın" e-posta uygulamanızı hazır bir mesajla açar; göndermek sizin elinizdedir. Üreticiyseniz <a href="/index.html">ana sayfadan</a> uygulamayı inceleyebilirsiniz.</p>
+  <p class="cta-note">"Bize Ulaşın" e-posta uygulamanızı hazır bir mesajla açar; göndermek sizin elinizdedir. Üreticiyseniz <a href="/">ana sayfadan</a> uygulamayı inceleyebilirsiniz.</p>
  </div>
 </section>
 </main>

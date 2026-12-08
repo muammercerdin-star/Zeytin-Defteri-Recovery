@@ -9,13 +9,12 @@
 <meta property="og:title" content="Tezgâh &amp; Alım Ekranı · Zeytin Defteri">
 <meta property="og:description" content="Telefondan hızlı tartım, anlık hesap ve 58 mm fiş; QR kodla web.zeytindefteri.tr üzerinden bilgisayarda canlı kasa defteri.">
 <meta property="og:url" content="{{SITE_URL}}/tezgah/">
-<link rel="canonical" href="/tezgah/">
+<link rel="canonical" href="{{SITE_URL}}/tezgah/">
 {{HEAD_SHARED}}
 </head>
 <body class="tezgah-page">
 <a class="skip" href="#icerik">İçeriğe geç</a>
 {{NAV_TEZGAH}}
-<a class="ribbon" href="{{WEB_URL}}">Bilgisayar başından mı bakıyorsun? QR kodu okut, kasa defterini büyük ekranda aç. <span>Zeytin Defteri Web ›</span></a>
 
 <main id="icerik">
 <section class="hero-gate" aria-labelledby="tezgah-hero-title">
@@ -131,10 +130,10 @@
    <p id="tezgah-son-baslik" class="trust-copy"><strong>Tezgâhınız büyük ekranda hazır:</strong> Şu an ücretsiz. Telefonunuzdaki Zeytin Defteri ve bir bilgisayar tarayıcısı yeterli.</p>
    <div class="trust-actions">
     <a class="btn btn-primary" href="{{WEB_URL}}">Zeytin Defteri Web'i Aç →</a>
-    <a class="btn btn-outline-light" href="/yaghane">Yağ Fabrikasını İncele</a>
+    <a class="btn btn-outline-light" href="/yaghane/">Yağ Fabrikasını İncele</a>
    </div>
   </div>
-  <p class="cta-note">Yağhane de işletiyorsanız <a href="/yaghane">Yağ Fabrikası Yönetim Sistemi</a> sayfasına geçebilir veya <a href="/katalog/yaghane-katalog.pdf" download>6 sayfalık Tanıtım Kataloğunu (PDF)</a> indirebilirsiniz.</p>
+  <p class="cta-note">Yağhane de işletiyorsanız <a href="/yaghane/">Yağ Fabrikası Yönetim Sistemi</a> sayfasına geçebilir veya <a href="/katalog/yaghane-katalog.pdf" download>6 sayfalık Tanıtım Kataloğunu (PDF)</a> indirebilirsiniz.</p>
  </div>
 </section>
 </main>

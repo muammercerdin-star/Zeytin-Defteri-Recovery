@@ -9,7 +9,7 @@
 <meta property="og:title" content="Yağ Fabrikası Yönetim Sistemi · Zeytin Defteri">
 <meta property="og:description" content="01–04 adım adım fabrika akışı: canlı sıra, TV panosu, Web Serial kantar, 58 mm fiş, kasa, depo, SMS ve Patron kokpiti.">
 <meta property="og:url" content="{{SITE_URL}}/yaghane/">
-<link rel="canonical" href="/yaghane/">
+<link rel="canonical" href="{{SITE_URL}}/yaghane/">
 {{HEAD_SHARED}}
 </head>
 <body class="yaghane-page">

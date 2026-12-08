@@ -188,7 +188,8 @@ a:hover {
   color: var(--green);
 }
 
-.nav-cta {
+.nav-cta,
+a.nav-cta:visited {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -251,6 +252,7 @@ a:hover {
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
+  z-index: 40;
   width: min(280px, calc(100vw - 32px));
   background: var(--navy);
   border: 1px solid var(--line-dark);
@@ -342,7 +344,8 @@ a:hover {
   line-height: 1.25;
 }
 
-.btn-primary {
+.btn-primary,
+a.btn-primary:visited {
   background: var(--green);
   color: var(--navy);
 }
@@ -352,7 +355,8 @@ a:hover {
   color: var(--navy);
 }
 
-.btn-outline-light {
+.btn-outline-light,
+a.btn-outline-light:visited {
   background: transparent;
   border-color: var(--green);
   color: var(--green);
@@ -363,7 +367,8 @@ a:hover {
   color: var(--navy);
 }
 
-.btn-outline {
+.btn-outline,
+a.btn-outline:visited {
   background: transparent;
   border-color: var(--green-ink);
   color: var(--green-ink);
@@ -730,30 +735,13 @@ a:hover {
   font-size: 16px;
   color: var(--ink);
   margin-bottom: 12px;
+  overflow-wrap: break-word;
 }
 
 .document ul,
 .document ol {
   padding-left: 22px;
   margin: 0 0 14px;
-}
-
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  padding: 12px 22px;
-  border-radius: var(--radius-sm);
-  background: var(--green);
-  color: var(--navy);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.button:hover {
-  background: var(--green-soft);
-  color: var(--navy);
 }
 
 .contact-email {
@@ -843,6 +831,11 @@ a:hover {
   .trust-strip .btn,
   .role-actions .btn {
     width: 100%;
+  }
+
+  .role-web-link {
+    width: 100%;
+    justify-content: center;
   }
 
   .document {
@@ -1131,8 +1124,7 @@ a.btn-ghost-light:visited {
   .hero-actions .btn,
   .section-actions .btn,
   .trust-actions .btn,
-  .doc-actions .btn,
-  .doc-actions .button {
+  .doc-actions .btn {
     width: 100%;
   }
 
