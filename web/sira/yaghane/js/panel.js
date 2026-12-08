@@ -8,6 +8,7 @@ import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYa
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokGorunur, stokGostergeKabi, stokKabi, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
+import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi } from "./kantarPanel.js";
@@ -219,6 +220,7 @@ function sayfalariKur(main, p) {
     sayfaKabi("sira", ...p.sira),
     sayfaKabi("bitenler", teslimBos, p.bitenler),
     sayfaKabi("kayitlar", p.raporKart),
+    sayfaKabi("rapor", raporPanelKabi()),
     sayfaKabi("ayarlar", p.ayarForm, kasaAyarKabi()),
     sayfaKabi("anahtar", p.anahtarKart),
     sayfaKabi("kullanicilar", p.kullaniciKart),
@@ -423,6 +425,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   kantarSayfa(panel.sayfa);
   bakimSayfa(panel.sayfa);
   stokSayfa(panel.sayfa);
+  raporPanelSayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
     $("panel-baslik").focus({ preventScroll: true });
@@ -563,6 +566,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   smsVerisi(veri, anahtarDurumu);
   bakimVerisi(veri, anahtarDurumu);
   stokVerisi(veri, anahtarDurumu);
+  raporPanelVerisi(veri, anahtarDurumu);
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.
@@ -590,6 +594,7 @@ export function panelBagla(yardim) {
   smsYardimi(yardim);
   bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
   stokYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
+  raporPanelYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
 }
 
 if (typeof document !== "undefined") {

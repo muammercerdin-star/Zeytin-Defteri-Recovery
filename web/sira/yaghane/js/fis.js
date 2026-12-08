@@ -482,3 +482,88 @@ export function a4GunSonuYazdir(b) {
   window.print();
   return true;
 }
+
+function a4IkiliTablo(yeni, satirlar) {
+  const tablo = document.createElement("table");
+  const tbody = document.createElement("tbody");
+  for (const [ad, deger] of satirlar) {
+    const tr = document.createElement("tr");
+    tr.append(yeni("td", ad), yeni("td", deger));
+    tbody.append(tr);
+  }
+  tablo.append(tbody);
+  return tablo;
+}
+
+/**
+ * T9 A4 dönem / gün sonu raporu: #fis-alan "a4 rapor-a4" kipine girer, dinamik @page A4 kuralı kurulur (adoptedStyleSheets),
+ * yazdırma sonrası kip kaldırılır. b: raporHesap.a4RaporVerisi() çıktısı.
+ */
+export function a4RaporYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan || !b) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.add("a4", "rapor-a4");
+  const yeni = (etiket, metin) => {
+    const e = document.createElement(etiket);
+    e.textContent = metin;
+    return e;
+  };
+  alan.append(yeni("h1", b.fabrika || "Yağhane"));
+  alan.append(yeni("h2", b.baslik || "Dönem raporu"));
+  const meta = [];
+  if (b.gunBaslangic) {
+    meta.push("Gün başlangıcı " + b.gunBaslangic);
+  }
+  if (b.zaman) {
+    meta.push(fisZamani(b.zaman));
+  }
+  if (b.kullanici) {
+    meta.push(b.kullanici);
+  }
+  if (meta.length > 0) {
+    alan.append(yeni("p", meta.join(" · ")));
+  }
+  if (b.ozetSatirlari && b.ozetSatirlari.length > 0) {
+    alan.append(yeni("h3", "İşletme özeti"), a4IkiliTablo(yeni, b.ozetSatirlari));
+  }
+  if (b.paraSatirlari && b.paraSatirlari.length > 0) {
+    alan.append(yeni("h3", "Para ve cari özeti"), a4IkiliTablo(yeni, b.paraSatirlari));
+  }
+  if (b.masrafSatirlari && b.masrafSatirlari.length > 0) {
+    alan.append(yeni("h3", "Masraf dağılımı"), a4IkiliTablo(yeni, b.masrafSatirlari));
+  }
+  if (b.stokSatirlari && b.stokSatirlari.length > 0) {
+    alan.append(yeni("h3", "Stok ve pirina"), a4IkiliTablo(yeni, b.stokSatirlari));
+  }
+  if (b.personelSatirlari && b.personelSatirlari.length > 0) {
+    alan.append(yeni("h3", "Personel yevmiye"), a4IkiliTablo(yeni, b.personelSatirlari));
+  }
+  if (b.gunSatirlari && b.gunSatirlari.length > 0) {
+    alan.append(yeni("h3", "Günlük dağılım"));
+    const tablo = document.createElement("table");
+    const thead = document.createElement("thead");
+    const bas = document.createElement("tr");
+    for (const ad of b.gunBasliklari || []) {
+      bas.append(yeni("th", ad));
+    }
+    thead.append(bas);
+    const tbody = document.createElement("tbody");
+    for (const satir of b.gunSatirlari) {
+      const tr = document.createElement("tr");
+      for (const hucre of satir) {
+        tr.append(yeni("td", hucre));
+      }
+      tbody.append(tr);
+    }
+    tablo.append(thead, tbody);
+    alan.append(tablo);
+  }
+  alan.append(yeni("p", "Şifreli kayıtlar bu bilgisayarda fabrika anahtarıyla çözüldü; sunucu tutar ve ayrıntıları göremez."));
+  baskiSayfasi("@media print { @page { size: A4; margin: 15mm; } }");
+  window.addEventListener("afterprint", () => alan.classList.remove("a4", "rapor-a4"), { once: true });
+  window.print();
+  return true;
+}

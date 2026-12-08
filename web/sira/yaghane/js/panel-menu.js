@@ -43,6 +43,7 @@ export const MENU = [
   { id: "pirina", grup: "Stok", ad: "Pirina", kosul: "stok_acik" },
   { id: "tv", grup: "Yayın", ad: "TV ekranı", dis: "/yaghane/tv.html" },
   { id: "bakim", grup: "İşletme", ad: "Makine ve bakım", rozet: "bakim", rozetRenk: "sari", kosul: "bakim_acik" },
+  { id: "rapor", grup: "Raporlar", ad: "Raporlar" },
   { id: "kayitlar", grup: "Raporlar", ad: "Kayıtlar" },
   { id: "ayarlar", grup: "Yönetim", ad: "Ayarlar ve tarife" },
   { id: "anahtar", grup: "Yönetim", ad: "Fabrika anahtarı", nokta: "anahtar" },
@@ -52,7 +53,7 @@ export const MENU = [
 
 /** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır; T3a sayfaları kasa.js'te). */
 export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari", "kasa", "masraflar", "gunsonu", "kantar", "bakim"];
-SAYFALAR.push("depo", "ambalaj", "pirina");
+SAYFALAR.push("depo", "ambalaj", "pirina", "rapor");
 
 /**
  * Kimlikli sayfalar (T3a): "#teslim/12" → teslim ekranı (sıra 12), "#uretici/7" → üretici kartı (üretici 7).
