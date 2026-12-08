@@ -103,7 +103,7 @@ public final class RoleActivity extends Activity {
         String[] subs = {"Bahçe, elek kilosu ve tutarı, satış, alacak, hava durumu",
                 "Kantarda alım, alım fişi ve QR, gün sonu, kasa, tüccar cari hesabı",
                 "Hem bahçem var hem tezgâh tutuyorum. Üstte Bahçe / Tezgâh geçişi olur.",
-                "Kantar brüt/dara/net, sıra ve TV panosu, hak yağ ve fabrika kasası"};
+                "Patron Kokpiti: canlı sıra, defter, cari, kasa, yağ deposu, makine ve raporlar"};
         for (int i = 0; i < cards.length; i++) {
             final int k = i;
             LinearLayout card = new LinearLayout(this);

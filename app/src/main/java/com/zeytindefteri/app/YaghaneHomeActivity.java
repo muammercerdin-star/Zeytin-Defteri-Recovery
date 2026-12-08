@@ -35,6 +35,7 @@ public final class YaghaneHomeActivity extends Activity {
     private boolean cariYukleniyor;
     private boolean kasaYukleniyor;
     private boolean stokYukleniyor;
+    private boolean bakimYukleniyor;
     /** Çözülmüş cari yalnız bellekte; önbellek zamanı değişmedikçe yeniden çözülmez (30 sn'lik çizimde). */
     private CariModel cariModel;
     private long cariModelZaman = -1;
@@ -131,6 +132,7 @@ public final class YaghaneHomeActivity extends Activity {
                 cariGerekirseYenile();
                 kasaGerekirseYenile();
                 stokGerekirseYenile();
+                bakimGerekirseYenile();
             }
             ciz();
             if (acik) {
@@ -212,6 +214,32 @@ public final class YaghaneHomeActivity extends Activity {
         }
         PatronBildirimKayit.kaydet(this, false, null);
     }
+
+    /** Makine bakım uyarı şeridi için bakım önbelleğini en çok 2 dakikada bir yeniler. */
+    private void bakimGerekirseYenile() {
+        if (bakimYukleniyor) {
+            return;
+        }
+        PatronDepo.Onbellek ob = depo.bakimOnbellek();
+        if (ob != null && System.currentTimeMillis() - ob.zaman < CARI_YENILEME_MS) {
+            return;
+        }
+        bakimYukleniyor = true;
+        SiraPatronIstemci.calistir(() -> istemci.bakim(), (json, hata) -> {
+            bakimYukleniyor = false;
+            if (isFinishing() || !acik) {
+                return;
+            }
+            if (hata != null && hata.tur == PatronYanit.Tur.OTURUM_YOK) {
+                PatronEkran.giriseDon(this);
+                return;
+            }
+            if (hata == null) {
+                ciz();
+            }
+        });
+    }
+
     private void stokGerekirseYenile() {
         if (stokYukleniyor) {
             return;
@@ -251,12 +279,8 @@ public final class YaghaneHomeActivity extends Activity {
 
         LinearLayout satir = YaghaneUi.row(this);
         satir.addView(guncellemeYazisi(ob), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView yenileDugme = YaghaneUi.badge(this, yukleniyor ? "Yenileniyor…" : "↻ Yenile", YaghaneUi.GREEN);
-        yenileDugme.setTextSize(14);
-        int p = YaghaneUi.dp(this, 12);
-        yenileDugme.setPadding(p, YaghaneUi.dp(this, 8), p, YaghaneUi.dp(this, 8));
-        yenileDugme.setContentDescription("Kokpiti şimdi yenile");
-        yenileDugme.setOnClickListener(v -> yenile());
+        TextView yenileDugme = PatronEkran.yenileDugmesi(this, yukleniyor, "↻ Yenile",
+                "Kokpiti şimdi yenile", v -> yenile());
         satir.addView(yenileDugme);
         body.addView(satir, YaghaneUi.margins(this, -1, -2, 8));
 
@@ -269,12 +293,33 @@ public final class YaghaneHomeActivity extends Activity {
             return;
         }
         if (k.duraklatildi()) {
-            body.addView(PatronEkran.serit(this, k.duraklamaMetni(), YaghaneUi.CORAL, YaghaneUi.BG), YaghaneUi.margins(this, -1, -2, 12));
+            TextView durak = PatronEkran.serit(this, k.duraklamaMetni(), YaghaneUi.CORAL, YaghaneUi.BG);
+            durak.setMinHeight(YaghaneUi.dp(this, 48));
+            body.addView(durak, YaghaneUi.margins(this, -1, -2, 12));
         }
+        if (k.okunmamis > 0) {
+            body.addView(uyariKarti(k), YaghaneUi.margins(this, -1, -2, 12));
+        }
+        TextView kasaFark = kasaFarkUyarisi(k);
+        if (kasaFark != null) {
+            body.addView(kasaFark, YaghaneUi.margins(this, -1, -2, 12));
+        }
+        TextView bakimUyari = bakimUyariSeridi();
+        if (bakimUyari != null) {
+            body.addView(bakimUyari, YaghaneUi.margins(this, -1, -2, 12));
+        }
+        boolean cariHazir = PatronEkran.cariHali(depo, k) == PatronEkran.CariHal.HAZIR;
         byte[] anahtar = PatronEkran.adAnahtari(depo, k);
         try {
             if (anahtar == null) {
                 body.addView(parolaSatiri(k), YaghaneUi.margins(this, -1, -2, 12));
+            }
+            if (cariHazir) {
+                LinearLayout kasaKart = PatronKasaDestek.kokpitKasaKarti(this, depo, k);
+                if (kasaKart != null) {
+                    body.addView(kasaKart, YaghaneUi.margins(this, -1, -2, 12));
+                }
+                body.addView(veresiyeKarti(k), YaghaneUi.margins(this, -1, -2, 12));
             }
             body.addView(isleniyorKarti(k, anahtar), YaghaneUi.margins(this, -1, -2, 12));
         } finally {
@@ -285,18 +330,78 @@ public final class YaghaneHomeActivity extends Activity {
         body.addView(bugunKarti(k), YaghaneUi.margins(this, -1, -2, 12));
         body.addView(siradaKarti(k), YaghaneUi.margins(this, -1, -2, 12));
         body.addView(teslimKarti(k), YaghaneUi.margins(this, -1, -2, 12));
-        if (PatronEkran.cariHali(depo, k) == PatronEkran.CariHal.HAZIR) {
-            body.addView(veresiyeKarti(k), YaghaneUi.margins(this, -1, -2, 12));
-            LinearLayout kasaKart = PatronKasaDestek.kokpitKasaKarti(this, depo, k);
-            if (kasaKart != null) {
-                body.addView(kasaKart, YaghaneUi.margins(this, -1, -2, 12));
-            }
-        }
         LinearLayout depoKart = PatronStokDestek.kokpitDepoKarti(this, depo, k);
         if (depoKart != null) {
             body.addView(depoKart, YaghaneUi.margins(this, -1, -2, 12));
         }
-        body.addView(uyariKarti(k), YaghaneUi.margins(this, -1, -2, 12));
+        if (k.okunmamis == 0) {
+            body.addView(uyariKarti(k), YaghaneUi.margins(this, -1, -2, 12));
+        }
+    }
+
+    /** Bugünün gün sonu kapanışında nakit farkı varsa Kokpit üstüne uyarı şeridi kurar. */
+    private TextView kasaFarkUyarisi(KokpitModel k) {
+        if (PatronEkran.cariHali(depo, k) != PatronEkran.CariHal.HAZIR) {
+            return null;
+        }
+        String bugun = PatronKasaDestek.bugunKasaGunu(depo, k);
+        KasaModel km = PatronKasaDestek.kasaModeli(depo, k, bugun);
+        if (km == null || km.kapanis == null || km.kapanis.cozulemedi || km.kapanis.farkKurus == 0L) {
+            return null;
+        }
+        String metin = "⚠ Gün sonu kasa farkı: " + KasaModel.farkYaz(km.kapanis.farkKurus) + " ›";
+        TextView s = PatronEkran.serit(this, metin, YaghaneUi.ORANGE, YaghaneUi.ORANGE_DIM);
+        s.setMinHeight(YaghaneUi.dp(this, 48));
+        s.setContentDescription(metin + " Kasa ekranını aç.");
+        s.setOnClickListener(v -> YaghaneUi.go(this, PatronKasaActivity.class));
+        return s;
+    }
+
+    /** Bakım zamanı yaklaşan veya aşan makine varsa Kokpit üstüne uyarı şeridi kurar. */
+    private TextView bakimUyariSeridi() {
+        PatronDepo.Onbellek ob = depo.bakimOnbellek();
+        if (ob == null) {
+            return null;
+        }
+        BakimModel bm = BakimModel.oku(ob.json);
+        if (bm == null || !bm.bakimAcik) {
+            return null;
+        }
+        int sayi = 0;
+        boolean asildi = false;
+        BakimModel.Makine ilk = null;
+        for (BakimModel.Makine m : bm.makineler) {
+            if (!m.aktif) {
+                continue;
+            }
+            if (m.asildi() || m.uyari) {
+                sayi++;
+                if (m.asildi()) {
+                    asildi = true;
+                }
+                if (ilk == null) {
+                    ilk = m;
+                }
+            }
+        }
+        if (sayi == 0 || ilk == null) {
+            return null;
+        }
+        String metin;
+        if (sayi == 1) {
+            metin = "⚠ Makine bakımı: " + ilk.ad + " · " + ilk.durumMetni() + " ›";
+        } else if (asildi) {
+            metin = "⚠ " + sayi + " makinede bakım zamanı geldi / yaklaşıyor ›";
+        } else {
+            metin = "⚠ " + sayi + " makinede bakım zamanı yaklaşıyor ›";
+        }
+        int renk = asildi ? YaghaneUi.CORAL : YaghaneUi.AMBER;
+        int zemin = asildi ? YaghaneUi.BG : YaghaneUi.AMBER_DIM;
+        TextView s = PatronEkran.serit(this, metin, renk, zemin);
+        s.setMinHeight(YaghaneUi.dp(this, 48));
+        s.setContentDescription(metin + " Makine durumunu aç.");
+        s.setOnClickListener(v -> startActivity(new Intent(this, PatronMakineActivity.class)));
+        return s;
     }
 
     /**
@@ -311,7 +416,15 @@ public final class YaghaneHomeActivity extends Activity {
         String toplam = m == null ? KokpitModel.YOK : CariModel.tlYaz(m.toplamVeresiye());
         int renk = m == null ? YaghaneUi.MUTED : YaghaneUi.ORANGE;
         card.addView(YaghaneUi.text(this, toplam, 30, renk, true), YaghaneUi.margins(this, -1, -2, 6));
-        String alt = m == null ? (cariYukleniyor ? "Cari hesaplar alınıyor…" : "Cari bilgisi henüz alınamadı.") : guvenliAltYazi(m, k.gun);
+        String alt;
+        if (m == null) {
+            alt = cariYukleniyor ? "Cari hesaplar alınıyor…" : "Cari bilgisi henüz alınamadı.";
+        } else if (k.gunBaslangic != null && !k.gunBaslangic.isEmpty()
+                && !CariModel.VARSAYILAN_GUN_BASLANGIC.equals(k.gunBaslangic)) {
+            alt = guvenliAltYazi(m, k.gun, k.gunBaslangic);
+        } else {
+            alt = guvenliAltYazi(m, k.gun);
+        }
         card.addView(YaghaneUi.text(this, alt, 14, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 4));
         card.addView(YaghaneUi.text(this, "Cari hesaplara git ›", 16, YaghaneUi.GREEN, true), YaghaneUi.margins(this, -1, -2, 10));
         card.setContentDescription("Veresiye alacak " + toplam + ". " + alt + ". Cari hesaplara git.");
@@ -343,11 +456,31 @@ public final class YaghaneHomeActivity extends Activity {
         }
     }
 
-    /** "18 üretici · bugün +2.350 TL veresiye, 3.000 TL tahsilat". */
+    /** Özel gun_baslangic saatine göre korumalı veresiye alt yazısı. */
+    private static String guvenliAltYazi(CariModel m, String gun, String gunBaslangic) {
+        try {
+            return veresiyeAltYazisi(m, gun, gunBaslangic);
+        } catch (RuntimeException | LinkageError e) {
+            return "Bugünkü cari özeti hesaplanamadı.";
+        }
+    }
+
+    /** "18 üretici · bugün +2.350 TL veresiye, 3.000 TL tahsilat" (varsayılan 05:00 iş günü). */
     static String veresiyeAltYazisi(CariModel m, String gun) {
         String metin = m.borcluSayisi() + " üretici";
         long veresiye = m.bugunVeresiye(gun);
         long tahsilat = m.bugunTahsilat(gun);
+        return metin + " · bugün +" + CariModel.tlYaz(veresiye) + " veresiye, " + CariModel.tlYaz(tahsilat) + " tahsilat";
+    }
+
+    /** Fabrikanın gun_baslangic saatine göre bugünkü veresiye ve tahsilat özeti. */
+    static String veresiyeAltYazisi(CariModel m, String gun, String gunBaslangic) {
+        if (gunBaslangic == null || gunBaslangic.isEmpty()) {
+            return veresiyeAltYazisi(m, gun);
+        }
+        String metin = m.borcluSayisi() + " üretici";
+        long veresiye = m.bugunVeresiye(gun, gunBaslangic);
+        long tahsilat = m.bugunTahsilat(gun, gunBaslangic);
         return metin + " · bugün +" + CariModel.tlYaz(veresiye) + " veresiye, " + CariModel.tlYaz(tahsilat) + " tahsilat";
     }
 
@@ -431,12 +564,16 @@ public final class YaghaneHomeActivity extends Activity {
 
     private LinearLayout siradaKarti(KokpitModel k) {
         LinearLayout card = YaghaneUi.card(this);
-        card.addView(YaghaneUi.text(this, "SIRADA", 12, YaghaneUi.MUTED, true));
+        LinearLayout bas = YaghaneUi.row(this);
+        bas.addView(YaghaneUi.text(this, "SIRADA", 12, YaghaneUi.MUTED, true),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        bas.addView(YaghaneUi.text(this, "Deftere git ›", 13, YaghaneUi.GREEN, true));
+        card.addView(bas);
         LinearLayout cols = YaghaneUi.row(this);
         cols.addView(kutu("Bekleyen", k.siradaMetni(), YaghaneUi.TEXT), new LinearLayout.LayoutParams(0, -2, 2));
         cols.addView(kutu("Tahmini bitiş", k.biterMetni(), YaghaneUi.GREEN), YaghaneUi.weight(this, 8));
         card.addView(cols, YaghaneUi.margins(this, -1, -2, 8));
-        card.setContentDescription("Sırada: " + k.siradaMetni() + ". Tahmini bitiş " + k.biterMetni());
+        card.setContentDescription("Sırada: " + k.siradaMetni() + ". Tahmini bitiş " + k.biterMetni() + ". Deftere git.");
         card.setOnClickListener(v -> YaghaneUi.go(this, PatronDefterActivity.class));
         return card;
     }
@@ -455,6 +592,10 @@ public final class YaghaneHomeActivity extends Activity {
 
     private LinearLayout uyariKarti(KokpitModel k) {
         LinearLayout card = YaghaneUi.card(this);
+        if (k.okunmamis > 0) {
+            card.setBackground(YaghaneUi.round(this, YaghaneUi.CARD, YaghaneUi.CORAL, 18));
+        }
+        card.setMinimumHeight(YaghaneUi.dp(this, 48));
         LinearLayout line = YaghaneUi.row(this);
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);

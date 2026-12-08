@@ -39,10 +39,8 @@ public final class PatronRaporActivity extends Activity {
         }
         istemci = new SiraPatronIstemci(depo);
         LinearLayout body = PatronEkran.iskelet(this, -1);
-        TextView geri = YaghaneUi.text(this, "‹ Geri", 18, YaghaneUi.GREEN, true);
-        geri.setContentDescription("Önceki ekrana dön");
-        geri.setOnClickListener(v -> finish());
-        body.addView(geri);
+        TextView geri = PatronEkran.geriDugmesi(this, "‹ Geri", "Önceki ekrana dön", v -> finish());
+        body.addView(geri, new LinearLayout.LayoutParams(-2, -2));
         ust = new LinearLayout(this);
         ust.setOrientation(LinearLayout.VERTICAL);
         body.addView(ust);
@@ -179,8 +177,7 @@ public final class PatronRaporActivity extends Activity {
                 PatronEkran.guncellemeYazisi(this, ob == null ? 0L : ob.zaman, sonHata),
                 YaghaneUi.weight(this, 0)
         );
-        TextView yenileDugme = YaghaneUi.text(this, yukleniyor ? "Yükleniyor…" : "↻ Yenile", 14, YaghaneUi.GREEN, true);
-        yenileDugme.setOnClickListener(v -> yenile(seciliDonem));
+        TextView yenileDugme = PatronEkran.yenileDugmesi(this, yukleniyor, "Raporu yenile", v -> yenile(seciliDonem));
         durumSatir.addView(yenileDugme);
         ust.addView(durumSatir, YaghaneUi.margins(this, -1, -2, 4));
         if (sonHata != null && sonHata.tur != PatronYanit.Tur.CEVRIMDISI) {
@@ -246,6 +243,8 @@ public final class PatronRaporActivity extends Activity {
                     true
             );
             cip.setGravity(Gravity.CENTER);
+            cip.setMinHeight(YaghaneUi.dp(this, 48));
+            cip.setMinWidth(YaghaneUi.dp(this, 48));
             int padV = YaghaneUi.dp(this, 10);
             int padH = YaghaneUi.dp(this, 6);
             cip.setPadding(padH, padV, padH, padV);
@@ -408,8 +407,11 @@ public final class PatronRaporActivity extends Activity {
 
     private void satirEkle(LinearLayout kart, String etiket, String deger, int degerRenk) {
         LinearLayout satir = YaghaneUi.row(this);
+        satir.setMinimumHeight(YaghaneUi.dp(this, 48));
+        int pv = YaghaneUi.dp(this, 4);
+        satir.setPadding(0, pv, 0, pv);
         satir.addView(YaghaneUi.text(this, etiket, 14, YaghaneUi.MUTED, false), YaghaneUi.weight(this, 0));
         satir.addView(YaghaneUi.text(this, deger, 14, degerRenk, true));
-        kart.addView(satir, YaghaneUi.margins(this, -1, -2, 6));
+        kart.addView(satir, YaghaneUi.margins(this, -1, -2, 2));
     }
 }

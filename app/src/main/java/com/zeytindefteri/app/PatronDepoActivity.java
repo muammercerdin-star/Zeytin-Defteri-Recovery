@@ -2,6 +2,7 @@ package com.zeytindefteri.app;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -34,10 +35,6 @@ public final class PatronDepoActivity extends Activity {
         }
         istemci = new SiraPatronIstemci(depo);
         LinearLayout body = PatronEkran.iskelet(this, -1);
-        TextView geri = YaghaneUi.text(this, "‹ Geri", 18, YaghaneUi.GREEN, true);
-        geri.setContentDescription("Önceki ekrana dön");
-        geri.setOnClickListener(v -> finish());
-        body.addView(geri);
         ust = new LinearLayout(this);
         ust.setOrientation(LinearLayout.VERTICAL);
         body.addView(ust);
@@ -69,6 +66,7 @@ public final class PatronDepoActivity extends Activity {
             return;
         }
         yukleniyor = true;
+        ciz();
         SiraPatronIstemci.calistir(() -> PatronStokDestek.stokArkaPlanda(depo, istemci, true), (donen, atilan) -> {
             yukleniyor = false;
             if (isFinishing()) {
@@ -86,6 +84,12 @@ public final class PatronDepoActivity extends Activity {
     private void ciz() {
         ust.removeAllViews();
         liste.removeAllViews();
+        LinearLayout ustCubuk = YaghaneUi.row(this);
+        TextView geri = PatronEkran.geriDugmesi(this, "‹ Geri", "Önceki ekrana dön", v -> finish());
+        ustCubuk.addView(geri, new LinearLayout.LayoutParams(-2, -2));
+        ustCubuk.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        ustCubuk.addView(PatronEkran.yenileDugmesi(this, yukleniyor, "Yağ deposunu yenile", v -> yenile()));
+        ust.addView(ustCubuk, new LinearLayout.LayoutParams(-1, -2));
         KokpitModel k = PatronEkran.kayitliKokpit(depo);
         String fabrika = depo.fabrikaAd();
         String ustMetin = fabrika == null || fabrika.isEmpty() ? "Patron Kokpiti" : fabrika;
@@ -155,14 +159,17 @@ public final class PatronDepoActivity extends Activity {
         String baslik = model.emanetler.size() + " üretici · toplam " + DepoModel.litreYaz(model.emanetToplamLt);
         kart.addView(YaghaneUi.text(this, baslik, 16, YaghaneUi.GREEN, true), YaghaneUi.margins(this, -1, -2, 6));
         Map<Long, String> adlar = PatronKasaDestek.ureticiAdlari(depo, k);
+        int pv = YaghaneUi.dp(this, 6);
         for (int i = 0; i < model.emanetler.size(); i++) {
             DepoModel.EmanetSatir e = model.emanetler.get(i);
             LinearLayout satir = YaghaneUi.row(this);
+            satir.setMinimumHeight(YaghaneUi.dp(this, 48));
+            satir.setPadding(0, pv, 0, pv);
             String ad = adlar.get(e.ureticiId);
             String etiket = (ad != null && !ad.isEmpty()) ? ad : ("Üretici #" + e.ureticiId);
             satir.addView(YaghaneUi.text(this, etiket, 14, YaghaneUi.TEXT, false), YaghaneUi.weight(this, 0));
             satir.addView(YaghaneUi.text(this, DepoModel.litreYaz(e.bakiyeLt), 14, YaghaneUi.TEXT, true));
-            kart.addView(satir, YaghaneUi.margins(this, -1, -2, 6));
+            kart.addView(satir, YaghaneUi.margins(this, -1, -2, 2));
         }
         return kart;
     }
@@ -181,6 +188,9 @@ public final class PatronDepoActivity extends Activity {
     private LinearLayout ambalajSatiri(String etiket, DepoModel.AmbalajDurum d) {
         LinearLayout kutu = new LinearLayout(this);
         kutu.setOrientation(LinearLayout.VERTICAL);
+        kutu.setMinimumHeight(YaghaneUi.dp(this, 48));
+        int pv = YaghaneUi.dp(this, 4);
+        kutu.setPadding(0, pv, 0, pv);
         LinearLayout ust = YaghaneUi.row(this);
         ust.addView(YaghaneUi.text(this, etiket, 15, YaghaneUi.TEXT, true), YaghaneUi.weight(this, 0));
         int renk = d.uyari ? YaghaneUi.CORAL : YaghaneUi.GREEN;
@@ -206,12 +216,15 @@ public final class PatronDepoActivity extends Activity {
             return kart;
         }
         int limit = Math.min(PIRINA_GUN_LIMIT, gunler.size());
+        int pv = YaghaneUi.dp(this, 6);
         for (int i = 0; i < limit; i++) {
             DepoModel.PirinaGun g = gunler.get(i);
             LinearLayout satir = YaghaneUi.row(this);
+            satir.setMinimumHeight(YaghaneUi.dp(this, 48));
+            satir.setPadding(0, pv, 0, pv);
             satir.addView(YaghaneUi.text(this, g.gun, 14, YaghaneUi.MUTED, false), YaghaneUi.weight(this, 0));
             satir.addView(YaghaneUi.text(this, DepoModel.tonYaz(g.ton), 14, YaghaneUi.TEXT, true));
-            kart.addView(satir, YaghaneUi.margins(this, -1, -2, 6));
+            kart.addView(satir, YaghaneUi.margins(this, -1, -2, 2));
         }
         return kart;
     }

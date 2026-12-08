@@ -117,6 +117,7 @@ final class PatronBildirim {
         String metin = OlayModel.metin(son);
         Intent ac = new Intent(app, PatronOlaylarActivity.class);
         ac.putExtra(PatronOlaylarActivity.EK_SON_ID, son.id);
+        ac.putExtra(PatronOlaylarActivity.EK_BILDIRIMDEN, true);
         ac.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int bayrak = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
         PendingIntent pending = PendingIntent.getActivity(app, ETIKET.hashCode(), ac, bayrak);

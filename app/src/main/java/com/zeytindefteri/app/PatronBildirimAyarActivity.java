@@ -50,11 +50,8 @@ public final class PatronBildirimAyarActivity extends Activity {
 
     private void ciz() {
         LinearLayout body = PatronEkran.iskelet(this, -1);
-        TextView geri = YaghaneUi.text(this, "‹ Kokpit", 16, YaghaneUi.GREEN, true);
-        int p = YaghaneUi.dp(this, 8);
-        geri.setPadding(0, p, 0, p);
-        geri.setOnClickListener(v -> finish());
-        body.addView(geri);
+        TextView geri = PatronEkran.geriDugmesi(this, "‹ Kokpit", "Kokpite dön", v -> finish());
+        body.addView(geri, new LinearLayout.LayoutParams(-2, -2));
         PatronEkran.baslik(this, body, "Patron Kokpiti", "Bildirimler");
 
         String aciklama = "Ofiste iptal, kilo değişikliği, düşük randıman ya da hat durunca bu telefona haber gelir. "
@@ -98,6 +95,7 @@ public final class PatronBildirimAyarActivity extends Activity {
         k.setText(etiket);
         k.setTextColor(YaghaneUi.TEXT);
         k.setTextSize(16);
+        k.setMinHeight(YaghaneUi.dp(this, 48));
         return k;
     }
 
@@ -294,7 +292,8 @@ public final class PatronBildirimAyarActivity extends Activity {
         private TextView cip(Activity a, String etiket, int indeks) {
             TextView c = YaghaneUi.text(a, etiket, 14, YaghaneUi.MUTED, true);
             c.setGravity(Gravity.CENTER);
-            c.setMinHeight(YaghaneUi.dp(a, 44));
+            c.setMinHeight(YaghaneUi.dp(a, 48));
+            c.setMinWidth(YaghaneUi.dp(a, 48));
             int yatay = YaghaneUi.dp(a, 6);
             int dikey = YaghaneUi.dp(a, 9);
             c.setPadding(yatay, dikey, yatay, dikey);

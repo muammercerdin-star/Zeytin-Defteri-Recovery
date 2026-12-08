@@ -688,9 +688,17 @@ final class CariModel {
 
     // ================================================================== kokpit kartı: bugün
 
-    /** Bugünkü tahsilat (kuruş): bugün yazılmış, düzeltilmemiş TAHSILAT satırları. */
+    /** Varsayılan iş günü başlangıç saati (KasaModel ve RaporModel ile uyumlu). */
+    static final String VARSAYILAN_GUN_BASLANGIC = "05:00";
+
+    /** Bugünkü tahsilat (kuruş): iş günü (varsayılan 05:00) içinde yazılmış, düzeltilmemiş TAHSILAT satırları. */
     long bugunTahsilat(String gun) {
-        long[] aralik = gunAraligi(gun);
+        return bugunTahsilat(gun, VARSAYILAN_GUN_BASLANGIC);
+    }
+
+    /** Bugünkü tahsilat (kuruş, özel gün başlangıcıyla). */
+    long bugunTahsilat(String gun, String gunBaslangic) {
+        long[] aralik = gunAraligi(gun, gunBaslangic);
         long t = 0;
         for (EkstreSatiri s : ekstre(hareketler)) {
             Hareket h = s.h;
@@ -704,9 +712,14 @@ final class CariModel {
         return t;
     }
 
-    /** Bugünkü veresiye (kuruş): bugün cari satırı yazılan sıraların kalan borçlarının (BORÇTA / KARIŞIK) toplamı. */
+    /** Bugünkü veresiye (kuruş): iş günü (varsayılan 05:00) içinde cari satırı yazılan sıraların kalan borç toplamı. */
     long bugunVeresiye(String gun) {
-        long[] aralik = gunAraligi(gun);
+        return bugunVeresiye(gun, VARSAYILAN_GUN_BASLANGIC);
+    }
+
+    /** Bugünkü veresiye (kuruş, özel gün başlangıcıyla). */
+    long bugunVeresiye(String gun, String gunBaslangic) {
+        long[] aralik = gunAraligi(gun, gunBaslangic);
         List<Long> siralar = new ArrayList<>();
         for (Hareket h : gecerli(hareketler)) {
             if (h.siraId == null || h.zaman < aralik[0] || h.zaman >= aralik[1]) {
@@ -726,17 +739,37 @@ final class CariModel {
         return t;
     }
 
-    /** "2026-12-05" → [o günün başı, ertesi günün başı) Türkiye saatiyle; okunamazsa boş aralık. */
+    /** "2026-12-05" → [o iş gününün 05:00 başı, ertesi günün 05:00'i) Türkiye saatiyle; okunamazsa boş aralık. */
     static long[] gunAraligi(String gun) {
+        return gunAraligi(gun, VARSAYILAN_GUN_BASLANGIC);
+    }
+
+    /** "2026-12-05" + gun_baslangic ("05:00") → [o iş gününün başı, ertesi iş gününün başı) Türkiye saatiyle. */
+    static long[] gunAraligi(String gun, String gunBaslangic) {
         if (gun == null || !gun.matches("\\d{4}-\\d{2}-\\d{2}")) {
             return new long[] {0, 0};
         }
+        int dk = gunBaslangicDakika(gunBaslangic);
+        int saat = dk / 60;
+        int dakika = dk % 60;
         Calendar c = Calendar.getInstance(TR_SAAT);
         c.clear();
-        c.set(Integer.parseInt(gun.substring(0, 4)), Integer.parseInt(gun.substring(5, 7)) - 1, Integer.parseInt(gun.substring(8, 10)), 0, 0, 0);
+        int yil = Integer.parseInt(gun.substring(0, 4));
+        int ay = Integer.parseInt(gun.substring(5, 7)) - 1;
+        int ayGun = Integer.parseInt(gun.substring(8, 10));
+        c.set(yil, ay, ayGun, saat, dakika, 0);
         long bas = c.getTimeInMillis();
         c.add(Calendar.DAY_OF_MONTH, 1);
         return new long[] {bas, c.getTimeInMillis()};
+    }
+
+    private static int gunBaslangicDakika(String gunBaslangic) {
+        if (gunBaslangic == null || !gunBaslangic.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) {
+            return 5 * 60;
+        }
+        int saat = Integer.parseInt(gunBaslangic.substring(0, 2));
+        int dakika = Integer.parseInt(gunBaslangic.substring(3, 5));
+        return saat * 60 + dakika;
     }
 
     // ================================================================== arama (Türkçe harf duyarsız)

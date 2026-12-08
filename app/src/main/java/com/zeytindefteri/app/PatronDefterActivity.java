@@ -18,6 +18,8 @@ public final class PatronDefterActivity extends Activity {
     private PatronDepo depo;
     private SiraPatronIstemci istemci;
     private LinearLayout body;
+    private boolean yukleniyor;
+    private PatronYanit.Hata sonHata;
     private String durum;
 
     @Override
@@ -39,7 +41,17 @@ public final class PatronDefterActivity extends Activity {
             return;
         }
         ciz();
+        yenile();
+    }
+
+    private void yenile() {
+        if (yukleniyor) {
+            return;
+        }
+        yukleniyor = true;
+        ciz();
         SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, true, true), (donen, atilan) -> {
+            yukleniyor = false;
             if (isFinishing()) {
                 return;
             }
@@ -47,13 +59,13 @@ public final class PatronDefterActivity extends Activity {
                 PatronEkran.giriseDon(this);
                 return;
             }
-            PatronYanit.Hata hata = atilan != null ? atilan : donen;
-            if (hata == null) {
+            sonHata = atilan != null ? atilan : donen;
+            if (sonHata == null) {
                 durum = null;
-            } else if (hata.tur == PatronYanit.Tur.CEVRIMDISI) {
+            } else if (sonHata.tur == PatronYanit.Tur.CEVRIMDISI) {
                 durum = "⚠ Çevrimdışı · son kayıtlı liste";
             } else {
-                durum = hata.getMessage();
+                durum = sonHata.getMessage();
             }
             ciz();
         });
@@ -65,7 +77,15 @@ public final class PatronDefterActivity extends Activity {
         KokpitModel k = ob == null ? null : KokpitModel.oku(ob.json);
         String ust = k == null ? "Patron Kokpiti" : YaghaneHomeActivity.gunBasligi(k.gun);
         PatronEkran.baslik(this, body, ust, "Defter");
-        if (durum != null) {
+        LinearLayout durumSatir = YaghaneUi.row(this);
+        durumSatir.addView(
+                PatronEkran.guncellemeYazisi(this, ob == null ? 0L : ob.zaman, sonHata),
+                new LinearLayout.LayoutParams(0, -2, 1)
+        );
+        TextView yenileDugme = PatronEkran.yenileDugmesi(this, yukleniyor, "Defteri yenile", v -> yenile());
+        durumSatir.addView(yenileDugme);
+        body.addView(durumSatir, YaghaneUi.margins(this, -1, -2, 6));
+        if (durum != null && (sonHata == null || sonHata.tur != PatronYanit.Tur.CEVRIMDISI)) {
             body.addView(YaghaneUi.text(this, durum, 14, YaghaneUi.AMBER, true), YaghaneUi.margins(this, -1, -2, 8));
         }
         if (k == null || k.sira.isEmpty()) {
@@ -93,6 +113,7 @@ public final class PatronDefterActivity extends Activity {
 
     private LinearLayout satirKarti(KokpitModel k, KokpitModel.Satir s, byte[] anahtar, CariModel cari) {
         LinearLayout card = YaghaneUi.card(this);
+        card.setMinimumHeight(YaghaneUi.dp(this, 48));
         LinearLayout ust = YaghaneUi.row(this);
         String no = s.siraNo == null ? "—" : String.valueOf(s.siraNo);
         ust.addView(YaghaneUi.text(this, no, 22, YaghaneUi.GREEN, true));

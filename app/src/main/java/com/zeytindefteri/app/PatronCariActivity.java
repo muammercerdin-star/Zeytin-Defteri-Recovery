@@ -93,6 +93,7 @@ public final class PatronCariActivity extends Activity {
             return;
         }
         yukleniyor = true;
+        ciz();
         SiraPatronIstemci.calistir(() -> PatronEkran.cariArkaPlanda(depo, istemci, true, true), (donen, atilan) -> {
             yukleniyor = false;
             if (isFinishing()) {
@@ -114,6 +115,10 @@ public final class PatronCariActivity extends Activity {
         PatronEkran.baslik(this, ust, ustYazi == null || ustYazi.isEmpty() ? "Patron Kokpiti" : ustYazi, "Cari hesaplar");
         PatronEkran.CariHal hal = PatronEkran.cariHali(depo, k);
         if (hal != PatronEkran.CariHal.HAZIR) {
+            LinearLayout ustSatir = YaghaneUi.row(this);
+            ustSatir.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            ustSatir.addView(PatronEkran.yenileDugmesi(this, yukleniyor, "Cari hesapları yenile", v -> yenile()));
+            ust.addView(ustSatir, YaghaneUi.margins(this, -1, -2, 6));
             gizle();
             if (hal == PatronEkran.CariHal.KOKPIT_YOK) {
                 String bos = yukleniyor ? "Kokpit bilgisi alınıyor…" : "Henüz kayıtlı kokpit bilgisi yok.";
@@ -126,7 +131,13 @@ public final class PatronCariActivity extends Activity {
             return;
         }
         PatronDepo.CariKayit ob = depo.cariOnbellek();
-        ust.addView(PatronEkran.guncellemeYazisi(this, ob == null ? 0 : ob.zaman, sonHata), YaghaneUi.margins(this, -1, -2, 4));
+        LinearLayout durumSatir = YaghaneUi.row(this);
+        durumSatir.addView(
+                PatronEkran.guncellemeYazisi(this, ob == null ? 0 : ob.zaman, sonHata),
+                new LinearLayout.LayoutParams(0, -2, 1)
+        );
+        durumSatir.addView(PatronEkran.yenileDugmesi(this, yukleniyor, "Cari hesapları yenile", v -> yenile()));
+        ust.addView(durumSatir, YaghaneUi.margins(this, -1, -2, 6));
         if (sonHata != null && sonHata.tur != PatronYanit.Tur.CEVRIMDISI) {
             ust.addView(YaghaneUi.text(this, sonHata.getMessage(), 14, YaghaneUi.AMBER, true), YaghaneUi.margins(this, -1, -2, 8));
         }
@@ -140,6 +151,7 @@ public final class PatronCariActivity extends Activity {
         if (model.cozulemeyen > 0) {
             String m = model.cozulemeyen + " kayıt bu telefondaki fabrika parolasıyla okunamadı; bakiyeler eksik olabilir. Parolayı yeniden girin.";
             TextView serit = PatronEkran.serit(this, m, YaghaneUi.AMBER, YaghaneUi.AMBER_DIM);
+            serit.setMinHeight(YaghaneUi.dp(this, 48));
             serit.setOnClickListener(v -> PatronEkran.parolaEkrani(this));
             ust.addView(serit, YaghaneUi.margins(this, -1, -2, 10));
         }
@@ -203,6 +215,9 @@ public final class PatronCariActivity extends Activity {
 
     private LinearLayout satir(CariModel.Satir s) {
         LinearLayout r = YaghaneUi.row(this);
+        r.setMinimumHeight(YaghaneUi.dp(this, 48));
+        int pv = YaghaneUi.dp(this, 6);
+        r.setPadding(0, pv, 0, pv);
         LinearLayout sol = new LinearLayout(this);
         sol.setOrientation(LinearLayout.VERTICAL);
         sol.addView(YaghaneUi.text(this, s.uretici.ad, 17, YaghaneUi.TEXT, true));

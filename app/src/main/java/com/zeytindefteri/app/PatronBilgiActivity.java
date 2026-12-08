@@ -5,13 +5,13 @@ import android.os.Bundle;
 import android.widget.LinearLayout;
 
 /**
- * Patron Kokpiti'nde Kasa sekmesinin bilgi ekranı (Faz 2; T3b'den beri Cari sekmesi kendi ekranında, kasa kapalıyken
- * aynı YAKINDA metnini gösterir; Kasa T4b'ye kadar burada kalır). Kasa ve cari Faz 4'te ofis
- * bilgisayarından şifreli girilecek; o zamana kadar bu ekran yalnız bilgi verir. Telefondaki eski yerel
- * kasa/cari verisi (Faz 6'ya kadar duran eski yerel tablolar) burada GÖSTERİLMEZ.
+ * Patron Kokpiti'nde Kasa/Cari kapalıyken (kasa_acik=0) gösterilen bilgi ekranı temel sınıfı.
+ * Kasa ve cari ofis panelinden açıldığında ilgili ekranlarda şifreli olarak görünür; telefondaki eski yerel
+ * tablolar burada GÖSTERİLMEZ.
  */
 abstract class PatronBilgiActivity extends Activity {
-    static final String YAKINDA = "Kasa ve cari ofis bilgisayarından girilecek; bu ekran yakında burada görünecek.";
+    static final String YAKINDA = "Kasa ve cari takibi bu fabrikada henüz açılmamış. "
+            + "Ofis panelinden (sira.zeytindefteri.tr) açıldığında bu ekranda görünür.";
 
     abstract int sekme();
 

@@ -54,10 +54,8 @@ public final class PatronUreticiActivity extends Activity {
 
     private void ciz() {
         body.removeAllViews();
-        TextView geri = YaghaneUi.text(this, "‹ Cari", 18, YaghaneUi.GREEN, true);
-        geri.setContentDescription("Cari hesaplara dön");
-        geri.setOnClickListener(v -> finish());
-        body.addView(geri);
+        TextView geri = PatronEkran.geriDugmesi(this, "‹ Cari", "Cari hesaplara dön", v -> finish());
+        body.addView(geri, new LinearLayout.LayoutParams(-2, -2));
         KokpitModel k = PatronEkran.kayitliKokpit(depo);
         PatronEkran.CariHal hal = PatronEkran.cariHali(depo, k);
         if (hal == PatronEkran.CariHal.KASA_KAPALI || hal == PatronEkran.CariHal.KOKPIT_YOK) {
@@ -147,6 +145,9 @@ public final class PatronUreticiActivity extends Activity {
 
     private LinearLayout ekstreSatiri(CariModel.EkstreSatiri s) {
         LinearLayout r = YaghaneUi.row(this);
+        r.setMinimumHeight(YaghaneUi.dp(this, 48));
+        int pv = YaghaneUi.dp(this, 4);
+        r.setPadding(0, pv, 0, pv);
         LinearLayout sol = new LinearLayout(this);
         sol.setOrientation(LinearLayout.VERTICAL);
         String islem = CariModel.islemMetni(s.h);

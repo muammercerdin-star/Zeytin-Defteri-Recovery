@@ -36,10 +36,6 @@ public final class PatronMakineActivity extends Activity {
         }
         istemci = new SiraPatronIstemci(depo);
         LinearLayout body = PatronEkran.iskelet(this, -1);
-        TextView geri = YaghaneUi.text(this, "‹ Geri", 18, YaghaneUi.GREEN, true);
-        geri.setContentDescription("Önceki ekrana dön");
-        geri.setOnClickListener(v -> finish());
-        body.addView(geri);
         ust = new LinearLayout(this);
         ust.setOrientation(LinearLayout.VERTICAL);
         body.addView(ust);
@@ -71,6 +67,7 @@ public final class PatronMakineActivity extends Activity {
             return;
         }
         yukleniyor = true;
+        ciz();
         SiraPatronIstemci.calistir(() -> {
             PatronYanit.Hata ilk = null;
             try {
@@ -100,6 +97,12 @@ public final class PatronMakineActivity extends Activity {
     private void ciz() {
         ust.removeAllViews();
         liste.removeAllViews();
+        LinearLayout ustCubuk = YaghaneUi.row(this);
+        TextView geri = PatronEkran.geriDugmesi(this, "‹ Geri", "Önceki ekrana dön", v -> finish());
+        ustCubuk.addView(geri, new LinearLayout.LayoutParams(-2, -2));
+        ustCubuk.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        ustCubuk.addView(PatronEkran.yenileDugmesi(this, yukleniyor, "Makine durumunu yenile", v -> yenile()));
+        ust.addView(ustCubuk, new LinearLayout.LayoutParams(-1, -2));
         KokpitModel k = PatronEkran.kayitliKokpit(depo);
         String fabrika = depo.fabrikaAd();
         String ustMetin = fabrika == null || fabrika.isEmpty() ? "Patron Kokpiti" : fabrika;
@@ -174,6 +177,9 @@ public final class PatronMakineActivity extends Activity {
     private LinearLayout makineSatiri(BakimModel.Makine m) {
         LinearLayout kutu = new LinearLayout(this);
         kutu.setOrientation(LinearLayout.VERTICAL);
+        kutu.setMinimumHeight(YaghaneUi.dp(this, 48));
+        int pv = YaghaneUi.dp(this, 4);
+        kutu.setPadding(0, pv, 0, pv);
         LinearLayout ust = YaghaneUi.row(this);
         String bas = m.ad + (m.aktif ? "" : " (pasif)");
         ust.addView(YaghaneUi.text(this, bas, 16, YaghaneUi.TEXT, true), YaghaneUi.weight(this, 0));
@@ -221,6 +227,9 @@ public final class PatronMakineActivity extends Activity {
     private LinearLayout kayitSatiri(BakimModel.Kayit k) {
         LinearLayout kutu = new LinearLayout(this);
         kutu.setOrientation(LinearLayout.VERTICAL);
+        kutu.setMinimumHeight(YaghaneUi.dp(this, 48));
+        int pv = YaghaneUi.dp(this, 4);
+        kutu.setPadding(0, pv, 0, pv);
         LinearLayout bas = YaghaneUi.row(this);
         String ad = k.makineAd.isEmpty() ? "Makine" : k.makineAd;
         bas.addView(YaghaneUi.text(this, ad, 15, YaghaneUi.TEXT, true), YaghaneUi.weight(this, 0));

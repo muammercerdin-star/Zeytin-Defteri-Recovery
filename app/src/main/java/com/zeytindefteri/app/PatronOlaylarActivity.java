@@ -3,6 +3,8 @@ package com.zeytindefteri.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -14,6 +16,7 @@ import java.util.List;
  */
 public final class PatronOlaylarActivity extends Activity {
     static final String EK_SON_ID = "son_olay_id";
+    static final String EK_BILDIRIMDEN = "bildirimden";
     /** Bir istekte en çok bu kadar olay (sunucu sınırı 200). */
     static final int PENCERE = 200;
 
@@ -21,6 +24,8 @@ public final class PatronOlaylarActivity extends Activity {
     private SiraPatronIstemci istemci;
     private LinearLayout body;
     private long sonOlayId;
+    private boolean bildirimden;
+    private boolean yukleniyor;
     private String durum = "Uyarılar alınıyor…";
 
     /** Kokpitteki son olay kimliğiyle açar (son PENCERE kadar olay istenir). */
@@ -43,12 +48,32 @@ public final class PatronOlaylarActivity extends Activity {
         PatronBildirim.kapat(this);
         Intent i = getIntent();
         sonOlayId = i == null ? 0 : i.getLongExtra(EK_SON_ID, 0);
+        bildirimden = i != null && i.getBooleanExtra(EK_BILDIRIMDEN, false);
         body = PatronEkran.iskelet(this, -1);
         ciz(depo.olayOnbellek());
         getir();
     }
 
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        geriDon();
+    }
+
+    private void geriDon() {
+        if (bildirimden || isTaskRoot()) {
+            PatronEkran.kokpiteDon(this);
+            return;
+        }
+        finish();
+    }
+
     private void getir() {
+        if (yukleniyor) {
+            return;
+        }
+        yukleniyor = true;
+        ciz(depo.olayOnbellek());
         long sonra = Math.max(0, sonOlayId - PENCERE);
         SiraPatronIstemci.calistir(() -> {
             String json = istemci.olaylar(sonra, PENCERE);
@@ -59,6 +84,7 @@ public final class PatronOlaylarActivity extends Activity {
             }
             return json;
         }, (json, hata) -> {
+            yukleniyor = false;
             if (isFinishing()) {
                 return;
             }
@@ -79,11 +105,12 @@ public final class PatronOlaylarActivity extends Activity {
 
     private void ciz(PatronDepo.Onbellek ob) {
         body.removeAllViews();
-        TextView geri = YaghaneUi.text(this, "‹ Kokpit", 16, YaghaneUi.GREEN, true);
-        int p = YaghaneUi.dp(this, 8);
-        geri.setPadding(0, p, 0, p);
-        geri.setOnClickListener(v -> finish());
-        body.addView(geri);
+        LinearLayout ustCubuk = YaghaneUi.row(this);
+        TextView geri = PatronEkran.geriDugmesi(this, "‹ Kokpit", "Kokpite dön", v -> geriDon());
+        ustCubuk.addView(geri, new LinearLayout.LayoutParams(-2, -2));
+        ustCubuk.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        ustCubuk.addView(PatronEkran.yenileDugmesi(this, yukleniyor, "Uyarıları yenile", v -> getir()));
+        body.addView(ustCubuk, new LinearLayout.LayoutParams(-1, -2));
         PatronEkran.baslik(this, body, "Patron Kokpiti", "Uyarılar");
         if (durum != null) {
             body.addView(YaghaneUi.text(this, durum, 14, YaghaneUi.AMBER, true), YaghaneUi.margins(this, -1, -2, 8));
@@ -97,12 +124,21 @@ public final class PatronOlaylarActivity extends Activity {
         }
         List<OlayModel.Olay> liste = m.yenidenEskiye();
         LinearLayout card = YaghaneUi.card(this);
+        int pv = YaghaneUi.dp(this, 6);
         for (int i = 0; i < liste.size(); i++) {
+            if (i > 0) {
+                View cizgi = new View(this);
+                cizgi.setBackgroundColor(YaghaneUi.LINE);
+                card.addView(cizgi, YaghaneUi.margins(this, -1, Math.max(1, YaghaneUi.dp(this, 1)), 4));
+            }
             OlayModel.Olay o = liste.get(i);
             int renk = OlayModel.IPTAL.equals(o.kod) ? YaghaneUi.CORAL : YaghaneUi.TEXT;
             TextView t = YaghaneUi.text(this, OlayModel.metin(o), 15, renk, false);
             t.setLineSpacing(0, 1.1f);
-            card.addView(t, YaghaneUi.margins(this, -1, -2, i == 0 ? 0 : 12));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setMinHeight(YaghaneUi.dp(this, 48));
+            t.setPadding(0, pv, 0, pv);
+            card.addView(t, YaghaneUi.margins(this, -1, -2, i == 0 ? 0 : 4));
         }
         body.addView(card, YaghaneUi.margins(this, -1, -2, 12));
     }

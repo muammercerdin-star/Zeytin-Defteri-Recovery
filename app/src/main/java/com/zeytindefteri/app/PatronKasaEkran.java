@@ -84,6 +84,7 @@ final class PatronKasaEkran {
             return;
         }
         yukleniyor = true;
+        ciz();
         final String istenenGun = seciliGun;
         SiraPatronIstemci.calistir(() -> PatronKasaDestek.kasaArkaPlanda(depo, istemci, true, istenenGun),
                 (donen, atilan) -> {
@@ -109,6 +110,10 @@ final class PatronKasaEkran {
         PatronEkran.baslik(a, ust, ustYazi == null || ustYazi.isEmpty() ? "Patron Kokpiti" : ustYazi, "Kasa");
         PatronEkran.CariHal hal = PatronEkran.cariHali(depo, k);
         if (hal != PatronEkran.CariHal.HAZIR) {
+            LinearLayout ustSatir = YaghaneUi.row(a);
+            ustSatir.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1));
+            ustSatir.addView(PatronEkran.yenileDugmesi(a, yukleniyor, "Kasayı yenile", v -> yenile()));
+            ust.addView(ustSatir, YaghaneUi.margins(a, -1, -2, 6));
             model = null;
             ureticiAdlari = null;
             alt.setVisibility(View.GONE);
@@ -130,8 +135,13 @@ final class PatronKasaEkran {
                 : KasaModel.kisaGunYazisi(gun) + " · geçmiş kasa günü";
         ust.addView(YaghaneUi.text(a, durumNotu, 13, YaghaneUi.MUTED, false), YaghaneUi.margins(a, -1, -2, 4));
         PatronDepo.KasaKayit ob = depo.kasaOnbellek(gun);
-        ust.addView(PatronEkran.guncellemeYazisi(a, ob == null ? 0L : ob.zaman, sonHata),
-                YaghaneUi.margins(a, -1, -2, 2));
+        LinearLayout durumSatir = YaghaneUi.row(a);
+        durumSatir.addView(
+                PatronEkran.guncellemeYazisi(a, ob == null ? 0L : ob.zaman, sonHata),
+                new LinearLayout.LayoutParams(0, -2, 1)
+        );
+        durumSatir.addView(PatronEkran.yenileDugmesi(a, yukleniyor, "Kasayı yenile", v -> yenile()));
+        ust.addView(durumSatir, YaghaneUi.margins(a, -1, -2, 4));
         if (sonHata != null && sonHata.tur != PatronYanit.Tur.CEVRIMDISI) {
             ust.addView(hataYazisi(sonHata), YaghaneUi.margins(a, -1, -2, 8));
         }
@@ -148,6 +158,7 @@ final class PatronKasaEkran {
             String m = model.cozulemeyen + " kayıt bu telefondaki fabrika parolasıyla okunamadı; "
                     + "toplamlar eksik olabilir. Parolayı yeniden girin.";
             TextView serit = PatronEkran.serit(a, m, YaghaneUi.AMBER, YaghaneUi.AMBER_DIM);
+            serit.setMinHeight(YaghaneUi.dp(a, 48));
             serit.setOnClickListener(v -> PatronEkran.parolaEkrani(a));
             ust.addView(serit, YaghaneUi.margins(a, -1, -2, 10));
         }
@@ -409,6 +420,9 @@ final class PatronKasaEkran {
 
     private LinearLayout hareketSatiri(KasaModel.Hareket s) {
         LinearLayout r = YaghaneUi.row(a);
+        r.setMinimumHeight(YaghaneUi.dp(a, 48));
+        int pv = YaghaneUi.dp(a, 4);
+        r.setPadding(0, pv, 0, pv);
         LinearLayout sol = new LinearLayout(a);
         sol.setOrientation(LinearLayout.VERTICAL);
         KasaModel.SatirMetni m = KasaModel.satirMetni(s, ureticiAdlari);
