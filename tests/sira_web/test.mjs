@@ -355,7 +355,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(O.aramaEslesir({ kod: "1", sira_no: 1 }, "İsmail Işık", "ismail ışık"), "Türkçe büyük/küçük harf (İ/ı)");
     check(!O.aramaEslesir(s1, "", "ahmet"), "isim çözülmediyse isimle eşleşmez");
     const ofHtml = readFileSync(join(web, "yaghane/ofis.html"), "utf8");
-    check(ofHtml.includes('id="ara"') && of.includes("aramaEslesir(s, adMap.get(s.id), durum.ara)"), "ofiste arama kutusu iki tabloyu süzer");
+    check(ofHtml.includes('id="ara"') && of.includes("aramaEslesir(s, adMap.get(s.id), durum.ara, kantarPlakasi(s))"), "ofiste arama kutusu iki tabloyu süzer");
   }
   // Paket 3: kayıt düzeltme gövdesi
   {
@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-29";'), "sw önbellek sürümü bir arttı (zs-29, UX ofis-saha)");
+    check(sw.includes('const SURUM = "zs-30";'), "sw önbellek sürümü bir arttı (zs-30, plakalı kantar)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -780,8 +780,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const css = readFileSync(join(js2, "../../stil.css"), "utf8");
   check(!css.includes("58mm auto"), "geçersiz @page size kalmadı (A4'e düşüyordu)");
   check(css.includes("body > *:not(.fis-alan) { display: none !important; }"), "baskıda yalnız fiş (üst çubuk yok)");
-  // T3a: üçüncü 58 mm fiş (cari ekstre), T4a: dördüncüsü (gün sonu); hepsi aynı sayfa kurulumunu kullanır.
-  check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 4, "dört 58 mm fiş de (sıra, sıkım, ekstre, gün sonu) sayfa boyunu kurar");
+  // T3a: üçüncü 58 mm fiş (cari ekstre), T4a: dördüncüsü (gün sonu), kantar giriş ve çıkış fişleriyle toplam 6; hepsi aynı sayfa kurulumunu kullanır.
+  check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 6, "altı 58 mm fiş de (sıra, sıkım, ekstre, gün sonu, kantar giriş, kantar çıkış) sayfa boyunu kurar");
   const yv = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: 9.25, asit: 0.3 }).map((x) => x.metin).join("\n");
   check(yv.includes("Hak yağı: 9,25 lt") && yv.includes("175,75 lt"), "hak ve kalan toplamı çıkan yağa eşit: " + yv);
   const yo = O.sonucOzeti({ kg: 800, yag_kg: 185, hak_yag: 9.25 }, "litre");
@@ -1844,7 +1844,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
     check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
   }
-  check(swTv.includes('const SURUM = "zs-29";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-29 ve /yaghane/tv.css içerir");
+  check(swTv.includes('const SURUM = "zs-30";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-30 ve /yaghane/tv.css içerir");
   check(swTv.includes('"/yaghane/tv.html"') && swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesinde tv.html ve tv.js de var");
 }
 

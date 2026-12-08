@@ -293,6 +293,76 @@ const kokpitIkinci = await istek("GET", "/api/yaghane/kokpit", undefined, P2);
 esit(kokpitIkinci.body.ayar.kantar_acik, false, "ikinci fabrikada kantar hala kapalı");
 check(!Object.prototype.hasOwnProperty.call(kokpitIkinci.body.sira[0], "brut_kg"), "ikinci fabrika kokpitinde kantar alanları yok");
 
+// ---------------------------------------------------------------- 6b. Plaka hafızası sunucu genişlemeleri (goc-cari + kantar_acik=1, kasa_acik=0)
+goc("goc-cari.sql");
+const SIFRELI_VERI_1 = "1." + "V".repeat(60);
+const SIFRELI_VERI_2 = "1." + "W".repeat(60);
+const SIFRELI_AD_2 = "1." + "B".repeat(40);
+const MASKE_AD_2 = "1." + "N".repeat(56);
+
+// kasa_acik=0 && kantar_acik=1: ofis üretici (şifreli araclar[] dahil) ekleyip güncelleyebilir, havuzcu 403 alır
+const uEkleHavuz = await istek("POST", "/api/yaghane/uretici", { op_id: op(), veri_sifreli: SIFRELI_VERI_1 }, H);
+esit(uEkleHavuz.status, 403, "kantar açıkken havuzcu üretici ekleyemez (403)");
+const uEkleOfis = await istek("POST", "/api/yaghane/uretici", { op_id: op(), veri_sifreli: SIFRELI_VERI_1 }, O);
+esit(uEkleOfis.status, 201, "kasa_acik=0, kantar_acik=1 iken ofis üretici ekleyebilir (201)");
+const uId1 = uEkleOfis.body.uretici.id;
+const uGuncelleHavuz = await istek("PUT", "/api/yaghane/uretici/" + uId1, { veri_sifreli: SIFRELI_VERI_2 }, H);
+esit(uGuncelleHavuz.status, 403, "kantar açıkken havuzcu üretici güncelleyemez (403)");
+const uGuncelleOfis = await istek("PUT", "/api/yaghane/uretici/" + uId1, { veri_sifreli: SIFRELI_VERI_2 }, O);
+esit(uGuncelleOfis.status, 200, "kasa_acik=0, kantar_acik=1 iken ofis üretici (araclar[]) güncelleyebilir (200)");
+
+// İkinci fabrikada kasa_acik=0 && kantar_acik=0: POST/PUT /uretici hâlâ 409 KASA_KAPALI
+const uKapaliFab = await istek("POST", "/api/yaghane/uretici", { op_id: op(), veri_sifreli: SIFRELI_VERI_1 }, O2);
+esit([uKapaliFab.status, uKapaliFab.body.hata], [409, "KASA_KAPALI"], "kasa ve kantar kapalıyken /uretici 409 KASA_KAPALI");
+
+// İkinci fabrikada geçici kantar açıp başka fabrikanın üreticisini oluştur, sonra kapat (izolasyon testi)
+await istek("PUT", "/api/yaghane/ayar", { kantar_acik: 1 }, O2);
+const u2 = await istek("POST", "/api/yaghane/uretici", { op_id: op(), veri_sifreli: SIFRELI_VERI_1 }, O2);
+const uId2 = u2.body.uretici.id;
+await istek("PUT", "/api/yaghane/ayar", { kantar_acik: 0 }, O2);
+
+// POST /sira opsiyonel uretici_id doğrulaması
+const siraGecersizU = await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "dokme", kasa: 0, brut_kg: 3100, uretici_id: -5 }, O);
+esit(siraGecersizU.status, 400, "POST /sira geçersiz uretici_id -> 400");
+const siraBaskaFabU = await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "dokme", kasa: 0, brut_kg: 3100, uretici_id: uId2 }, O);
+esit(siraBaskaFabU.status, 404, "POST /sira başka fabrikanın uretici_id -> 404");
+const siraBagli = await istek("POST", "/api/yaghane/sira", {
+  op_id: op(),
+  kap: "dokme",
+  kasa: 0,
+  brut_kg: 3600,
+  tahmini_dara: 2400,
+  plaka_sifreli: SIFRELI_PLAKA,
+  tartim_kaynak: "KANTAR",
+  uretici_id: uId1,
+}, O);
+const siraBagliDb = await db.prepare("SELECT uretici_id, kg FROM sira WHERE id = ?").bind(siraBagli.body.id).first();
+esit([siraBagli.status, siraBagli.body.uretici_id, siraBagliDb.uretici_id, siraBagliDb.kg],
+  [201, uId1, uId1, 1200], "POST /sira geçerli uretici_id kaydeder");
+
+// POST /sira/:id/tartim sırasında opsiyonel uretici_id + ad_sifreli + ad_maske güncelleme
+const siraIsimsiz = await istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "dokme", kasa: 0, brut_kg: 4100, plaka_sifreli: SIFRELI_PLAKA_2 }, O);
+esit(siraIsimsiz.status, 201, "isimsiz hızlı brüt tartım açıldı");
+const tartimBaskaU = await istek("POST", "/api/yaghane/sira/" + siraIsimsiz.body.id + "/tartim", {
+  op_id: op(), dara_kg: 2600, uretici_id: uId2,
+}, O);
+esit(tartimBaskaU.status, 404, "/tartim başka fabrikanın uretici_id -> 404");
+const tartimDuzAd = await istek("POST", "/api/yaghane/sira/" + siraIsimsiz.body.id + "/tartim", {
+  op_id: op(), dara_kg: 2600, ad_sifreli: "Mehmet",
+}, O);
+esit(tartimDuzAd.status, 400, "/tartim düz metin ad_sifreli -> 400");
+const tartimBagli = await istek("POST", "/api/yaghane/sira/" + siraIsimsiz.body.id + "/tartim", {
+  op_id: op(),
+  dara_kg: 2600,
+  tartim_kaynak: "KANTAR",
+  uretici_id: uId1,
+  ad_sifreli: SIFRELI_AD_2,
+  ad_maske: MASKE_AD_2,
+}, O);
+const tartimBagliDb = await db.prepare("SELECT kg, dara_kg, uretici_id, ad_sifreli, ad_maske FROM sira WHERE id = ?").bind(siraIsimsiz.body.id).first();
+esit([tartimBagli.status, tartimBagli.body.kg, tartimBagli.body.uretici_id, tartimBagliDb.uretici_id, tartimBagliDb.ad_sifreli, tartimBagliDb.ad_maske],
+  [200, 1500, uId1, uId1, SIFRELI_AD_2, MASKE_AD_2], "/tartim çıkışta uretici_id, ad_sifreli ve ad_maske bağlar");
+
 // ---------------------------------------------------------------- 7. 24 saat temizliği plaka_sifreli'yi NULL yapar, kg'leri korur
 await temizle(db, simdi + 25 * SAAT);
 const temizSonra = await db.prepare("SELECT kg, brut_kg, ara_kg, dara_kg, ad_sifreli, plaka_sifreli FROM sira WHERE id = ?").bind(brutDarali.body.id).first();

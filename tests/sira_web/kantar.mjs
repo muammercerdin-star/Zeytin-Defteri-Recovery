@@ -8,11 +8,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const js = join(root, "web/sira/yaghane/js");
 
 const A = await import(join(js, "anahtar.js"));
+const C = await import(join(js, "cari.js"));
 const F = await import(join(js, "fis.js"));
 const K = await import(join(js, "kantar.js"));
 const KP = await import(join(js, "kantarPanel.js"));
 const M = await import(join(js, "musteri.js"));
 const O = await import(join(js, "ortak.js"));
+const OZ = await import(join(js, "ozet.js"));
 const PM = await import(join(js, "panel-menu.js"));
 
 let n = 0;
@@ -257,6 +259,145 @@ check(K.regexDerle("[").hata !== undefined, "bozuk özel regex reddedilir");
   check(/plakaAnahtari/.test(panelKaynak) && /plakaCoz/.test(panelKaynak), "kantarPanel plakayı yalnız bellek içi Map'te çözer");
   const swKaynak = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
   check(swKaynak.includes("/yaghane/js/kantar.js") && swKaynak.includes("/yaghane/js/kantarPanel.js"), "sw.js kantar dosyalarını önbelleğe alır");
+  check(swKaynak.includes('const SURUM = "zs-30";'), "sw.js sürümü zs-30 olarak güncellendi");
+}
+
+// ---------------------------------------------------------------- 6. Plaka hafızası, ortak araç, uyarılar ve 58mm fişler
+{
+  // Plaka normalizasyonu
+  esit(K.plakaAnahtar(" 45 abc-123 "), "45ABC123", "plakaAnahtar boşluk ve tireyi atar");
+  esit(K.plakaAnahtar("09 İğü.99"), "09İĞÜ99", "plakaAnahtar Türkçe büyük harf korur");
+  esit(K.plakaBicimle("45abc123"), "45 ABC 123", "plakaBicimle standart Türk plakasını boşluklar");
+  esit(K.plakaBicimle("09   zyt  99"), "09 ZYT 99", "plakaBicimle fazla boşlukları temizler");
+
+  // Plaka indeksi: tek eşleşme, ortak araç (çoklu), açık tartım çakışması, bugünkü dara, yeni öneri
+  const ureticiler = [
+    {
+      id: 10,
+      ad: "Ahmet Yılmaz",
+      koy: "Salihli",
+      araclar: [
+        { plaka: "45 ABC 123", son_dara_kg: 2570, son_zaman: 1000 },
+        { plaka: "45 ORT 77", son_dara_kg: 3100, son_zaman: 2000 },
+      ],
+    },
+    {
+      id: 20,
+      ad: "Mehmet Demir",
+      koy: "Akhisar",
+      araclar: [
+        { plaka: "45 ORT 77", son_dara_kg: 3180, son_zaman: 3000 },
+      ],
+    },
+  ];
+  const plakaHarita = new Map([
+    ["1.ACIK", "09 ZYT 99"],
+    ["1.BITEN", "35 KNT 55"],
+  ]);
+  const adHarita = new Map([[101, "Veli Kaya"]]);
+  const bugunSira = [
+    { id: 101, sira_no: 4, kod: "4421", durum: "sirada", brut_kg: 4200, dara_kg: null, kg: 4200, gelis: 5000, plaka_sifreli: "1.ACIK" },
+    { id: 102, sira_no: 5, kod: "4422", durum: "bitti", brut_kg: 3500, dara_kg: 2310, kg: 1190, bitis: 6000, plaka_sifreli: "1.BITEN" },
+  ];
+  const indeks = K.plakaIndeksiKur(ureticiler, bugunSira, plakaHarita, adHarita);
+
+  const tek = K.plakaEslesmeBul(indeks, "45abc123");
+  esit([tek.durum, tek.uretici.id, tek.sonDaraKg], ["tek", 10, 2570], "tek eşleşmede üretici ve son dara gelir");
+
+  const coklu = K.plakaEslesmeBul(indeks, "45 ort 77");
+  esit([coklu.durum, coklu.uretici, coklu.ureticiler.length, coklu.sonDaraKg],
+    ["coklu", null, 2, 3180], "ortak araçta otomatik üretici seçilmez, en güncel dara önerilir");
+  esit(coklu.ureticiler.map((u) => u.id), [20, 10], "ortak araçta üreticiler son kullanım sırasına göre listelenir");
+
+  const acik = K.plakaEslesmeBul(indeks, "09zyt99");
+  esit([acik.durum, acik.acikTartim.id, acik.acikTartim.brutKg], ["acik", 101, 4200], "darası alınmamış açık tartım çakışması yakalanır");
+
+  const bugunDara = K.plakaEslesmeBul(indeks, "35 knt 55");
+  esit([bugunDara.durum, bugunDara.sonDaraKg], ["dara", 2310], "üreticisiz araçta bugünkü dara hafızadan önerilir");
+
+  const yeniOn = K.plakaEslesmeBul(indeks, "45A");
+  check(yeniOn.durum === "yeni" && yeniOn.oneriler.some((o) => o.plaka === "45 ABC 123"), "kısmi plaka önek önerisi döndürür");
+
+  // [Başka üretici / Değiştir]: önceki üretici kesin silinir, sonDaraKg korunur
+  const baska = K.baskaUreticiSecimi({ ureticiId: 10, ad: "Ahmet Yılmaz", koy: "Salihli", sonDaraKg: 2570 });
+  esit(baska, { ureticiId: null, ad: "", koy: "", sonDaraKg: 2570, degistirildi: true },
+    "[Başka üretici / Değiştir] üretici bağını sıfırlar, sonDaraKg önerisini korur");
+
+  // Dara sapma uyarısı (>%15 veya >150 kg)
+  esit(K.daraFarkUyarisi(2650, 2570), "", "olağan dara farkında (+80 kg, %3) uyarı yok");
+  check(K.daraFarkUyarisi(2750, 2570).includes("2.570 kg"), ">150 kg farkta dara sapma uyarısı çıkar");
+  check(K.daraFarkUyarisi(1200, 1000).includes("1.000 kg"), ">%15 oransal farkta dara sapma uyarısı çıkar");
+
+  // cari.js aracHafizaGuncelle & ureticiKaydi (en çok 6 LRU, <= 1000 bayt, önceki üreticiye dokunmaz)
+  let aracListe = [];
+  for (let i = 1; i <= 7; i++) {
+    aracListe = C.aracHafizaGuncelle(aracListe, "45 ABC 10" + i, 2000 + i * 10, i * 1000);
+  }
+  esit(aracListe.length, 6, "araclar[] en fazla 6 araç (LRU) tutar");
+  esit(aracListe[0].plaka, "45 ABC 107", "en son gelen araç listenin başındadır");
+  check(!aracListe.some((a) => a.plaka === "45 ABC 101"), "7. araç eklenince en eski araç düşer");
+
+  const u1Arac = C.aracHafizaGuncelle([], "45 ORT 77", 3100, 1000);
+  const u2Arac = C.aracHafizaGuncelle([], "45 ORT 77", 3180, 2000);
+  esit([u1Arac[0].son_dara_kg, u2Arac[0].son_dara_kg], [3100, 3180], "yeni üreticiye plaka eklenirken önceki üreticinin aracı silinmez");
+
+  const uzunKayit = C.ureticiKaydi("Uzun İsimli Üretici", "Çok Uzun Köy Adı", "n".repeat(400), aracListe);
+  check(!uzunKayit.hata, "araclar[] + uzun not ile ureticiKaydi hatasız üretilir");
+  const kayitBayt = new TextEncoder().encode(JSON.stringify(uzunKayit.nesne)).length;
+  check(kayitBayt <= 1000, "ureticiKaydi UTF-8 boyutu 1000 bayt sınırının içinde (" + kayitBayt + " bayt)");
+  const kasaKaynak = readFileSync(join(js, "kasa.js"), "utf8");
+  check(kasaKaynak.includes("ureticiKaydi(u.ad, u.koy, alan.value, u.araclar)"), "kasa.js notKarti mevcut araclar[] dizisini korur");
+
+  // musteri.js opsiyonel ureticiId ve ortak.js plaka araması
+  const sir2 = Uint8Array.from({ length: 20 }, (_, i) => i + 11);
+  const plkAn2 = await A.plakaAnahtari(sir2, "ortahan");
+  const uGovde = await M.yeniMusteriGovdesi(
+    { ad: "", telefon: "", kap: "dokme", kasa: 0, brutKg: 3500, plaka: "45 ABC 123", ureticiId: 10 },
+    null, "ortahan", "op-web-kantar-u1", [], null, plkAn2
+  );
+  esit([!uGovde.hata, uGovde.govde.uretici_id], [true, 10], "yeniMusteriGovdesi uretici_id alanını geçirir");
+  check(O.aramaEslesir({ kod: "1234", sira_no: 2 }, "Veli", "45abc123", "45 ABC 123"), "aramaEslesir çözülmüş plakada boşluksuz eşleşir");
+  check(!O.aramaEslesir({ kod: "1234", sira_no: 2 }, "Veli", "09zyt", "45 ABC 123"), "aramaEslesir farklı plakada eşleşmez");
+
+  // 58 mm Kantar Giriş ve Çıkış Fişleri (telefon asla yazılmaz)
+  const girisSatir = F.kantarGirisFisSatirlari({
+    fabrika: "Ortahan", kisaAd: "ortahan", siraNo: 7, kod: "7788", plaka: "45 ABC 123", ad: "Ahmet Yılmaz",
+    koy: "Salihli", brutKg: 3420, tahminiDara: 2570, kg: 850, zaman: 1000, tartimKaynak: "KANTAR",
+    telefon: "05321112233",
+  });
+  check(girisSatir.some((x) => x.metin === "45 ABC 123" && x.tur === "plaka"), "giriş fişinde plaka vurgulu yazar");
+  check(girisSatir.some((x) => x.tur === "etiket" && x.metin === "BRÜT AĞIRLIK") && girisSatir.some((x) => x.tur === "no" && x.metin === "3.420 kg"), "giriş fişinde brüt kilo yazar");
+  check(girisSatir.some((x) => x.tur === "uyari" && x.metin.includes("DARA BEKLENİYOR")), "giriş fişinde dara uyarısı yazar");
+  check(!JSON.stringify(girisSatir).includes("0532"), "giriş fişine telefon numarası yazılmaz");
+
+  const cikisSatir = F.kantarCikisFisSatirlari({
+    fabrika: "Ortahan", kisaAd: "ortahan", siraNo: 7, kod: "7788", plaka: "45 ABC 123", ad: "Ahmet Yılmaz",
+    brutKg: 3420, daraKg: 2570, kg: 850, girisZaman: 1000, cikisZaman: 2000, telefon: "05321112233",
+  });
+  check(cikisSatir.some((x) => x.metin === "Brüt: 3.420 kg") && cikisSatir.some((x) => x.metin === "Dara: 2.570 kg"), "çıkış fişi brüt ve dara yazar");
+  check(cikisSatir.some((x) => x.tur === "etiket" && x.metin === "NET ZEYTİN") && cikisSatir.some((x) => x.tur === "no" && x.metin === "850 kg"), "çıkış fişi kesin net zeytin yazar");
+  check(!JSON.stringify(cikisSatir).includes("0532"), "çıkış fişine telefon numarası yazılmaz");
+
+  // Gösterge paneli Dikkat uyarısı (açık tartım)
+  const dikkatAcik = OZ.dikkatUyarilari({
+    ayar: { kantar_acik: true, kapasite_kg_saat: 1000 },
+    simdi: 10000,
+    sira: [{ id: 1, durum: "sirada", brut_kg: 3420, dara_kg: null, kg: 3420 }],
+  }, "tamam", 10000);
+  check(dikkatAcik.some((u) => u.tur === "kantar" && u.baglanti && u.baglanti.href === "#kantar"), "kantar açıkken darasız araç Dikkat kartında uyarılır");
+  const dikkatKapali = OZ.dikkatUyarilari({
+    ayar: { kantar_acik: false, kapasite_kg_saat: 1000 },
+    simdi: 10000,
+    sira: [{ id: 1, durum: "sirada", brut_kg: 3420, dara_kg: null, kg: 3420 }],
+  }, "tamam", 10000);
+  check(!dikkatKapali.some((u) => u.tur === "kantar"), "kantar kapalıyken Dikkat kartında kantar uyarısı çıkmaz");
+
+  // Ses ve otomatik fiş tercihleri (kantar.js deposunda saklanır, çıkışta silinmez)
+  const depo2 = bellekDepo();
+  esit([K.kantarSesAcikOku(depo2), K.kantarOtoFisOku(depo2)], [true, false], "varsayılan ses açık, otomatik fiş kapalı");
+  K.kantarSesAcikKaydet(depo2, false);
+  K.kantarOtoFisKaydet(depo2, true);
+  esit([K.kantarSesAcikOku(depo2), K.kantarOtoFisOku(depo2)], [false, true], "ses ve otomatik fiş tercihleri okunur/yazılır");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " T8 web kantar modülü, fiş ve güvenlik");

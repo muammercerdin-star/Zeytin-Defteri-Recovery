@@ -72,6 +72,7 @@ const sir = Uint8Array.from({ length: 20 }, (_, i) => i + 5);
 const KISA = "ortahan";
 const adAn = await A.adAnahtari(sir, KISA);
 const plakaAn = await A.plakaAnahtari(sir, KISA);
+const veriAn = await A.veriAnahtari(sir, KISA);
 const baskaPlakaAn = await A.plakaAnahtari(sir, "baskayarim");
 
 const O = await giris("ofis1", "ofis-sifresi-1");
@@ -85,6 +86,31 @@ const PLAKA2 = "09 ZYT 99";
 const sifAd1 = await A.adSifrele(adAn, KISA, AD1);
 const sifPlk1 = await A.plakaSifrele(plakaAn, KISA, PLAKA1);
 const sifPlk2 = await A.plakaSifrele(plakaAn, KISA, PLAKA2);
+const opUretici = "op-kantar-uretici-01";
+const sifUretici1 = await A.kayitSifrele(veriAn, KISA, "uretici", opUretici, {
+  ad: AD1,
+  koy: "Salihli",
+  not: "",
+  araclar: [{ plaka: PLAKA1, son_dara_kg: 2570, son_zaman: T }],
+});
+const ureticiKayit = await istek("POST", "/api/yaghane/uretici", {
+  op_id: opUretici,
+  veri_sifreli: sifUretici1,
+}, O);
+check(ureticiKayit.status === 201, "kantar açıkken şifreli araclar[] içeren üretici kaydedildi");
+const sifUretici2 = await A.kayitSifrele(veriAn, KISA, "uretici", opUretici, {
+  ad: AD1,
+  koy: "Salihli",
+  not: "",
+  araclar: [
+    { plaka: PLAKA1, son_dara_kg: 2495, son_zaman: T + 60000 },
+    { plaka: PLAKA2, son_dara_kg: 3115, son_zaman: T + 30000 },
+  ],
+});
+const ureticiGunc = await istek("PUT", "/api/yaghane/uretici/" + ureticiKayit.body.uretici.id, {
+  veri_sifreli: sifUretici2,
+}, O);
+check(ureticiGunc.status === 200, "üreticinin şifreli plaka/dara geçmişi güncellendi");
 
 const ilk = await istek("POST", "/api/yaghane/sira", {
   op_id: "op-kantar-dokum-01",
@@ -96,6 +122,7 @@ const ilk = await istek("POST", "/api/yaghane/sira", {
   tahmini_dara: 2570,
   plaka_sifreli: sifPlk1,
   tartim_kaynak: "KANTAR",
+  uretici_id: ureticiKayit.body.uretici.id,
 }, O);
 check(ilk.status === 201, "kantar döküm 1. kayıt açıldı");
 
@@ -147,12 +174,13 @@ for (const tb of tablolar) {
 const ARANAN = [
   "45 ABC 123", "45ABC123", "45 abc",
   "09 ZYT 99", "09ZYT99", "09 zyt",
-  "Ahmet", "Öztürk", "0532", "5321112233", "telefon",
+  "Ahmet", "Öztürk", "Salihli", "2495", "3115", "son_dara_kg", "araclar",
+  "0532", "5321112233", "telefon",
 ];
 for (const a of ARANAN) {
   check(!dokum.includes(a), "D1 dökümünde düz geçmiyor: " + a);
 }
-const cevaplar = JSON.stringify([ilk.body, tartim.body, ikinci.body, parca.body, kokpit.body]);
+const cevaplar = JSON.stringify([ureticiKayit.body, ureticiGunc.body, ilk.body, tartim.body, ikinci.body, parca.body, kokpit.body]);
 for (const a of ARANAN) {
   check(!cevaplar.includes(a), "sunucu yanıtlarında düz geçmiyor: " + a);
 }
