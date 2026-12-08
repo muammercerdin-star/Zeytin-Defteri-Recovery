@@ -140,10 +140,12 @@ function rozetMetni(r) {
   return "Cari kaydı yok";
 }
 
-// ---------------------------------------------------------------- kokpit kartı: bugün (CariModel.bugun* ile aynı)
-function gunAraligi(gun) {
+// ---------------------------------------------------------------- kokpit kartı: bugün (CariModel.bugun* ile aynı, 05:00 sınırı)
+function gunAraligi(gun, gunBaslangic = "05:00") {
   const [y, m, d] = gun.split("-").map(Number);
-  const bas = Date.UTC(y, m - 1, d) - 3 * 3600 * 1000;
+  const eslesme = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(gunBaslangic || "");
+  const dk = eslesme ? Number(eslesme[1]) * 60 + Number(eslesme[2]) : 5 * 60;
+  const bas = Date.UTC(y, m - 1, d) - 3 * 3600 * 1000 + dk * 60 * 1000;
   return [bas, bas + 24 * 3600 * 1000];
 }
 

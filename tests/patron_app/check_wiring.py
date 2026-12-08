@@ -174,7 +174,7 @@ olay = read("PatronOlaylarActivity.java")
 check("istemci.okundu(son)" in olay and "istemci.olaylar(" in olay, "olay ekranı açılınca okundu")
 
 bilgi = read("PatronBilgiActivity.java")
-check("Kasa ve cari ofis bilgisayarından girilecek; bu ekran yakında burada görünecek." in bilgi, "Cari/Kasa bilgi kartı")
+check("Kasa ve cari takibi bu fabrikada henüz açılmamış." in bilgi, "Cari/Kasa bilgi kartı")
 check("extends PatronBilgiActivity" in read("PatronKasaActivity.java") and "new PatronKasaEkran(this)" in read("PatronKasaActivity.java"),
       "PatronKasaActivity 0 satır silmeyle PatronBilgiActivity'den türeyip PatronKasaEkran'a bağlanır")
 
@@ -429,5 +429,25 @@ for name in ["RaporModel.java", "PatronRaporActivity.java"]:
                         r"SQLiteDatabase|DatabaseHelper|Files\.write", t9_text), name + ": diske veri yazmaz")
     check("YaghaneFinance" not in t9_text and "YaghaneQueue" not in t9_text and "YaghaneWebBridge" not in t9_text, name + ": yerel kasa/köprü yok")
     check('"/api/yaghane/' not in t9_text, name + ": doğrudan API yolu içermez")
+
+# ================================================================ UX / ergonomi ve güvenlik düzeltmeleri
+check("ViewCompat.setOnApplyWindowInsetsListener" in pe and "WindowInsetsCompat.Type.statusBars()" in pe
+      and "WindowInsetsCompat.Type.navigationBars()" in pe and "WindowInsetsCompat.Type.ime()" in pe,
+      "PatronEkran: edge-to-edge statusBars + navigationBars + ime")
+giris_met = ist[ist.index("PatronYanit.Giris giris("):ist.index("String kokpit(")]
+check(giris_met.index("if (!g.patron)") < giris_met.index("depo.oturumKaydet(cerez, g)"),
+      "SiraPatronIstemci: !g.patron iken oturum kaydedilmeden hata dönülür")
+check("TezgahQrUi.scan(" in parola and "ClipboardManager" in parola and "Typeface.MONOSPACE" in parola
+      and "FabrikaAnahtari.PAROLA_UZUNLUK" in parola and "kaydet.setEnabled(hazir)" not in parola,
+      "FabrikaParolaActivity: QR okut, pano, monospace, sayaç ve tıklanabilir kaydet uyarısı")
+check("GIRIS_HATALI" in giris and "IME_ACTION_DONE" in giris,
+      "PatronGirisActivity: şifre yalnız geçersiz girişte/başarıda temizlenir, IME_ACTION_DONE bağlı")
+check("R.drawable.ic_op_note" in nav and "R.drawable.ic_patron_kasa" in nav and "ic_op_cloud" not in nav,
+      "YaghaneUi.bottomNav: Defter ve Kasa çizgisel ikonları")
+check("EK_BILDIRIMDEN" in olay and "onBackPressed()" in olay and "PatronEkran.kokpiteDon(this)" in olay
+      and "PatronOlaylarActivity.EK_BILDIRIMDEN" in read("PatronBildirim.java"),
+      "PatronOlaylarActivity: bildirimden açılınca geri basıldığında Kokpit'e döner")
+check('VARSAYILAN_GUN_BASLANGIC = "05:00"' in read("CariModel.java"),
+      "CariModel: gunAraligi varsayılan 05:00 iş günü sınırını kullanır")
 
 print("PASS: %d patron kokpiti bağlantı/güvenlik denetimi" % checks)

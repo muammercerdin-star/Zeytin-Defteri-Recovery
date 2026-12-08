@@ -12,6 +12,8 @@ public class Activity extends android.content.Context {
     public Intent getIntent() { return null; }
     public void finish() {}
     public boolean isFinishing() { return false; }
+    public boolean isTaskRoot() { return false; }
+    public void onBackPressed() {}
     public void overridePendingTransition(int enter, int exit) {}
     public void setContentView(android.view.View v) {}
 }

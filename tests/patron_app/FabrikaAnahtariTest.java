@@ -57,6 +57,18 @@ public final class FabrikaAnahtariTest {
         bak(FabrikaAnahtari.parolaOku(null) == null, "null → null");
         bak(Arrays.equals(FabrikaAnahtari.parolaOku("  " + parola + "\n"), sir), "baştaki/sondaki boşluk atılır");
         bak(Arrays.equals(FabrikaAnahtari.parolaOku(parola.replace("-", " ")), sir), "bölünmez boşluk da atılır (JS \\s)");
+        String tiresiz = parola.replace("-", "");
+        bak(FabrikaAnahtari.temizUzunluk(parola) == FabrikaAnahtari.PAROLA_UZUNLUK, "temizUzunluk: tireler sayılmaz (33)");
+        bak(FabrikaAnahtari.temizUzunluk("  ab-cd ") == 4, "temizUzunluk: boşluk ve tire atılır");
+        bak(FabrikaAnahtari.temizUzunluk(null) == 0, "temizUzunluk: null → 0");
+        String qrUrl = "https://sira.zeytindefteri.tr/yaghane/#anahtar=" + tiresiz;
+        bak(parola.equals(FabrikaAnahtari.qrParolaAyikla(qrUrl)), "qrParolaAyikla: #anahtar= URL");
+        bak(parola.equals(FabrikaAnahtari.qrParolaAyikla("https://sira.zeytindefteri.tr/yaghane/#foo=1&anahtar=" + tiresiz + "&x=2")),
+                "qrParolaAyikla: &anahtar= ve ek parametre");
+        bak(parola.equals(FabrikaAnahtari.qrParolaAyikla(parola)), "qrParolaAyikla: düz tireli parola");
+        bak(FabrikaAnahtari.qrParolaAyikla("https://sira.zeytindefteri.tr/#l=abc123") == null, "qrParolaAyikla: sıra QR reddedilir");
+        bak(FabrikaAnahtari.qrParolaAyikla("https://sira.zeytindefteri.tr/yaghane/#anahtar=" + v.getString("tek_harf_yanlis")) == null,
+                "qrParolaAyikla: hatalı denetim harfi reddedilir");
         tekHarfTaramasi(parola);
         java.util.Locale onceki = java.util.Locale.getDefault();
         java.util.Locale.setDefault(new java.util.Locale("tr", "TR"));

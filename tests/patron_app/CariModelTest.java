@@ -208,7 +208,10 @@ public final class CariModelTest {
         bak("Ödendi".equals(new CariModel.Rozet(CariModel.Durum.ODENDI, 0, 0, new ArrayList<String>()).metin()), "şekilsiz ödendi");
         bak("13,6 lt".equals(CariModel.ltYaz(13.6)) && "10 lt".equals(CariModel.ltYaz(10)), "litre yazımı JS String() ile aynı");
         long[] g = CariModel.gunAraligi("2026-12-05");
-        bak(g[1] - g[0] == 86_400_000L && CariModel.kisaTarih(g[0]).equals("05.12") && CariModel.kisaTarih(g[1] - 1).equals("05.12"), "gün aralığı Türkiye saati");
+        bak(g[1] - g[0] == 86_400_000L && CariModel.kisaTarih(g[0]).equals("05.12") && CariModel.kisaTarih(g[1] - 1).equals("06.12"),
+                "gün aralığı Türkiye saati (05:00–05:00 iş günü)");
+        long[] g06 = CariModel.gunAraligi("2026-12-05", "06:00");
+        bak(g06[0] - g[0] == 3_600_000L && g06[1] - g06[0] == 86_400_000L, "özel gun_baslangic (06:00) +1 saat");
         bak(CariModel.gunAraligi("bozuk")[0] == 0, "bozuk gün → boş aralık");
 
         System.out.println((gecen == toplam ? "PASS " : "FAIL ") + gecen + "/" + toplam + " CariModel (cari.js ile ortak veri)");

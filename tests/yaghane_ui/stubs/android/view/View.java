@@ -12,6 +12,7 @@ public class View {
     public void setBackgroundColor(int c) {}
     public void setPadding(int l, int t, int r, int b) {}
     public void setVisibility(int v) {}
+    public int getVisibility() { return VISIBLE; }
     public void setTag(Object tag) {}
     public void setMinimumHeight(int h) {}
     public void setEnabled(boolean enabled) {}

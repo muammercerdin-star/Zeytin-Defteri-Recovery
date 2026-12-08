@@ -9,7 +9,15 @@ public class TextView extends android.view.View {
     public void setTypeface(android.graphics.Typeface t) {}
     public void setGravity(int g) {}
     public void setLineSpacing(float add, float mult) {}
+    public interface OnEditorActionListener {
+        boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent event);
+    }
     public void setMinHeight(int h) {}
+    public void setMinWidth(int w) {}
+    public void setMinLines(int lines) {}
+    public void setMaxLines(int lines) {}
+    public void setImeOptions(int imeOptions) {}
+    public void setOnEditorActionListener(OnEditorActionListener l) {}
     public void setSingleLine(boolean s) {}
     public final void setHint(CharSequence h) {}
     public final void setHintTextColor(int c) {}
