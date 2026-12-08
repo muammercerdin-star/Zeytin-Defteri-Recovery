@@ -3,7 +3,7 @@
 // tutar ve not tarayıcıda fabrika anahtarıyla şifrelenir (aciklama_sifreli: "1." + b64u(iv || şifreli)).
 // Sunucu şifreli içeriği okuyamaz ve hiçbir şeyi loglamaz. Telefon numarası kabul edilmez.
 import { gocOlayVar, gocStokVar, sutunVar } from "./sema.mjs";
-import { DAKIKA, TR_OFFSET_MS, dakikaOf, yaghaneGunu } from "./zaman.mjs";
+import { gunBasiMs, sonrakiGun, yaghaneGunu } from "./zaman.mjs";
 
 export const TANK_TURLERI = ["HAK", "ALIM", "EMANET", "DIGER"];
 export const AMBALAJ_TURLERI = ["TENEKE16", "BIDON5", "DIGER"];
@@ -127,8 +127,12 @@ function tekrarDenetle(once, o, Hata) {
   }
 }
 
-function gunBasiMs(gun, baslangic) {
-  return Date.parse(gun + "T00:00:00Z") - TR_OFFSET_MS + dakikaOf(baslangic) * DAKIKA;
+function sorguGunu(url, ad, Hata) {
+  const ham = url.searchParams.get(ad);
+  if (ham === null || ham === "") {
+    return null;
+  }
+  return gunOku(ham, Hata);
 }
 
 async function gocStokGerekli(db, Hata) {
@@ -613,6 +617,13 @@ async function depoGetir(request, env, simdi, y) {
   const url = new URL(request.url);
   const limit = sorguSayisi(url, "limit", HAREKET_LIMIT_VARSAYILAN, 1, HAREKET_LIMIT_EN_COK, y.Hata);
   const tankFiltre = sorguSayisi(url, "tank_id", 0, 1, Number.MAX_SAFE_INTEGER, y.Hata);
+  const bas = sorguGunu(url, "bas", y.Hata);
+  const son = sorguGunu(url, "son", y.Hata);
+  if (bas !== null && son !== null && bas > son) {
+    throw new y.Hata(400, "GECERSIZ_ISTEK", "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+  }
+  const artimli = url.searchParams.has("sonra");
+  const sonra = artimli ? sorguSayisi(url, "sonra", 0, 0, Number.MAX_SAFE_INTEGER, y.Hata) : 0;
   const kasaAcik = await kasaAcikMi(env.DB, o.yaghane_id);
   const tanklar = await tanklariHesapla(env.DB, o.yaghane_id);
   const { emanetler, emanet_toplam_lt } = await emanetleriHesapla(env.DB, o.yaghane_id);
@@ -622,8 +633,21 @@ async function depoGetir(request, env, simdi, y) {
     sql += " AND h.tank_id = ?";
     bag.push(tankFiltre);
   }
-  sql += " ORDER BY h.zaman DESC, h.id DESC LIMIT ?";
-  bag.push(limit);
+  if (bas !== null) {
+    sql += " AND h.zaman >= ?";
+    bag.push(gunBasiMs(bas, o.gun_baslangic));
+  }
+  if (son !== null) {
+    sql += " AND h.zaman < ?";
+    bag.push(gunBasiMs(sonrakiGun(son), o.gun_baslangic));
+  }
+  if (artimli) {
+    sql += " AND h.id > ? ORDER BY h.id ASC LIMIT ?";
+    bag.push(sonra, limit);
+  } else {
+    sql += " ORDER BY h.zaman DESC, h.id DESC LIMIT ?";
+    bag.push(limit);
+  }
   const hr = await env.DB.prepare(sql).bind(...bag).all();
   return y.json({
     kasa_acik: kasaAcik,
@@ -948,11 +972,26 @@ async function pirinaGetir(request, env, simdi, y) {
   const o = await stokOturumu(request, env, simdi, false, y);
   const url = new URL(request.url);
   const limit = sorguSayisi(url, "limit", PIRINA_LIMIT_VARSAYILAN, 1, PIRINA_LIMIT_EN_COK, y.Hata);
+  const bas = sorguGunu(url, "bas", y.Hata);
+  const son = sorguGunu(url, "son", y.Hata);
+  if (bas !== null && son !== null && bas > son) {
+    throw new y.Hata(400, "GECERSIZ_ISTEK", "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+  }
   const kasaAcik = await kasaAcikMi(env.DB, o.yaghane_id);
   const bugun = yaghaneGunu(simdi, o.gun_baslangic);
-  const gr = await env.DB.prepare("SELECT gun, ton FROM pirina WHERE yaghane_id = ? ORDER BY gun DESC LIMIT ?")
-    .bind(o.yaghane_id, limit)
-    .all();
+  let gunSql = "SELECT gun, ton FROM pirina WHERE yaghane_id = ?";
+  const gunBag = [o.yaghane_id];
+  if (bas !== null) {
+    gunSql += " AND gun >= ?";
+    gunBag.push(bas);
+  }
+  if (son !== null) {
+    gunSql += " AND gun <= ?";
+    gunBag.push(son);
+  }
+  gunSql += " ORDER BY gun DESC LIMIT ?";
+  gunBag.push(limit);
+  const gr = await env.DB.prepare(gunSql).bind(...gunBag).all();
   const tr = await env.DB.prepare("SELECT COALESCE(SUM(ton), 0) AS toplam FROM pirina WHERE yaghane_id = ?")
     .bind(o.yaghane_id)
     .first();

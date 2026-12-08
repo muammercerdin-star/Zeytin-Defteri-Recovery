@@ -44,6 +44,18 @@ export function gunGeri(gun, n) {
   return isoTarih(ms - n * GUN_MS);
 }
 
+/** Bir sonraki yağhane günü (YYYY-AA-GG). */
+export function sonrakiGun(gun) {
+  const ms = Date.parse(gun + "T00:00:00Z");
+  return isoTarih(ms + GUN_MS);
+}
+
+/** Bir yağhane gününün başladığı an (ms): Türkiye saatiyle gün başlangıcı (varsayılan 05:00). */
+export function gunBasiMs(gun, baslangic) {
+  const ms = Date.parse(gun + "T00:00:00Z");
+  return ms - TR_OFFSET_MS + dakikaOf(baslangic) * DAKIKA;
+}
+
 /** Türkiye saatiyle "SS:DD". */
 export function saatDakika(ms) {
   return new Date(ms + TR_OFFSET_MS).toISOString().slice(11, 16);

@@ -35,7 +35,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import { kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { smsGunAlani, smsIstegi, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
@@ -1780,14 +1780,20 @@ async function kasaliCariMi(db, o, cariId) {
 }
 
 /**
- * GET /api/yaghane/kasa?gun=YYYY-AA-GG | ?sonra=<id>&limit=<1..500> | ?cari_id=<id>: şifreli kasa satırları, kimliğe
- * göre eskiden yeniye (iptaller işaretiyle). gun verilirse yalnız o kasa günü (yine sayfalı); cari_id verilirse o cari
- * satırına bağlı satırlar (ters kaydın karşı kasa satırı gerekiyor mu). Ofis ve patron okur.
+ * GET /api/yaghane/kasa?gun=YYYY-AA-GG | ?bas=YYYY-AA-GG&son=YYYY-AA-GG | ?sonra=<id>&limit=<1..500> | ?cari_id=<id>:
+ * şifreli kasa satırları, kimliğe göre eskiden yeniye (iptaller işaretiyle). gun verilirse yalnız o kasa günü;
+ * bas/son verilirse o kasa gün aralığı (yine sayfalı); cari_id verilirse o cari satırına bağlı satırlar.
+ * Ofis ve patron okur.
  */
 async function kasaListesi(request, env, simdi) {
   const o = await kasaOturumu(request, env, simdi);
   const url = new URL(request.url);
   const gun = sorguGunu(url, "gun");
+  const bas = sorguGunu(url, "bas");
+  const son = sorguGunu(url, "son");
+  if (bas !== null && son !== null && bas > son) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Başlangıç tarihi bitiş tarihinden sonra olamaz.");
+  }
   const sonra = sorguSayisi(url, "sonra", 0, 0, Number.MAX_SAFE_INTEGER);
   const limit = sorguSayisi(url, "limit", KASA_LIMIT_VARSAYILAN, 1, KASA_LIMIT_EN_COK);
   let sql = "SELECT " + KASA_ALANLARI + " WHERE h.yaghane_id = ? AND h.id > ?";
@@ -1795,6 +1801,15 @@ async function kasaListesi(request, env, simdi) {
   if (gun !== null) {
     sql += " AND h.gun = ?";
     bag.push(gun);
+  } else {
+    if (bas !== null) {
+      sql += " AND h.gun >= ?";
+      bag.push(bas);
+    }
+    if (son !== null) {
+      sql += " AND h.gun <= ?";
+      bag.push(son);
+    }
   }
   const cariId = sorguSayisi(url, "cari_id", 0, 1, Number.MAX_SAFE_INTEGER);
   if (cariId > 0) {
@@ -2871,7 +2886,22 @@ async function rapor(request, env, simdi) {
       }
     }
   }
-  return json({ bas, son, bugun, gunler: liste, toplam });
+  const sonuc = await sonucAyari(env.DB, o.yaghane_id);
+  const kasa = await kasaAyari(env.DB, o.yaghane_id);
+  const kasaDefteri = Boolean(kasa.kasa_acik && (await gocKasaVar(env.DB)));
+  const stokAcik = Boolean(kasa.kasa_acik && (await gocStokVar(env.DB)));
+  return json({
+    bas,
+    son,
+    bugun,
+    gun_baslangic: o.gun_baslangic,
+    yag_birimi: sonuc.yag_birimi,
+    kasa_acik: kasa.kasa_acik,
+    kasa_defteri: kasaDefteri,
+    stok_acik: stokAcik,
+    gunler: liste,
+    toplam,
+  });
 }
 
 // ===================================================================== ÇİFTÇİ (yalnız token; başkasının hiçbir bilgisi yok)
