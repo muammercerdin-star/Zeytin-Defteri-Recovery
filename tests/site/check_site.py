@@ -77,8 +77,8 @@ public class SiteLegalOracle {
         # Saklama bölümü başlığına göre bulunur (numarası metin büyüdükçe değişebilir).
         retention = re.search(r'(?ms)^# \d+\. Saklama ve silme\n(.*?)(?=^# \d+\.)', java(build.RAW / 'legal_privacy.txt'))[1]
         assert normal(re.sub(r'(?m)^- ', '', retention)) in normal(''.join(deletion.text))
-    docs = {p.name: Document(p.read_text()) for p in SITE.glob('*.html')}
-    assert len(docs) == 8
+    docs = {p.relative_to(SITE).as_posix(): Document(p.read_text(encoding='utf-8')) for p in SITE.rglob('*.html')}
+    assert len(docs) == 9, sorted(docs)
     redirects = {}
     redirects_path = SITE / '_redirects'
     if redirects_path.is_file():
@@ -89,14 +89,15 @@ public class SiteLegalOracle {
             parts = line.split()
             assert len(parts) >= 2, raw_line
             redirects[parts[0]] = parts[1]
-    # Tek izinli dış adres: Zeytin Defteri Web (Tezgâh). Yalnız kök adresine bağlantı verilebilir.
+    # İzinli dış adresler: Zeytin Defteri Web (Tezgâh), Yağhane Sırası (ofis/giriş/bul), Google Play ve (varsa) WhatsApp.
     web = config['WEB_URL'].rstrip('/')
+    wa_phone = str(config.get('WHATSAPP_PHONE', '')).strip()
     for filename, doc in docs.items():
         assert any(t == 'html' and a.get('lang') == 'tr' for t, a in doc.tags), filename
         assert any(t == 'title' for t, a in doc.tags), filename
         for key, value in [('name', 'description'), ('property', 'og:title'), ('property', 'og:description')]:
             assert any(t == 'meta' and a.get(key) == value and a.get('content', '').strip() for t, a in doc.tags), (filename, value)
-        assert re.search(r'<title>[^<]+</title>', (SITE / filename).read_text())
+        assert re.search(r'<title>[^<]+</title>', (SITE / filename).read_text(encoding='utf-8'))
         assert not any(t in ('script', 'iframe', 'form', 'style') for t, a in doc.tags), filename
         for tag, attrs in doc.tags:
             assert 'style' not in attrs and not any(k.startswith('on') for k in attrs)
@@ -115,6 +116,12 @@ public class SiteLegalOracle {
                 if address in (config['SIRA_URL'] + '/yaghane/', config['SIRA_URL'] + '/bul/'):
                     assert filename == 'isletmeler.html', (filename, address)
                     continue
+                if address == config['SIRA_URL'] + '/yaghane/ofis':
+                    assert filename == 'yaghane/index.html', (filename, address)
+                    continue
+                if wa_phone and address.startswith('https://wa.me/' + wa_phone + '?text='):
+                    assert filename == 'yaghane/index.html', (filename, address)
+                    continue
                 if address == config['PLAY_URL']:
                     assert filename in ('index.html', 'isletmeler.html'), (filename, address)
                     continue
@@ -127,10 +134,11 @@ public class SiteLegalOracle {
                 assert target.is_file(), (filename, address, target)
                 fragment = parsed.fragment or resolved_parsed.fragment
                 if fragment:
-                    target_doc = docs.get(target.name)
+                    target_rel = target.relative_to(SITE).as_posix()
+                    target_doc = docs.get(target_rel)
                     assert target_doc and any(a.get('id') == fragment for _, a in target_doc.tags), (address, resolved)
         if filename not in ('index.html', 'isletmeler.html'):
-            assert not re.search(r"play\.google\.com", (SITE / filename).read_text(), re.I), filename
+            assert not re.search(r"play\.google\.com", (SITE / filename).read_text(encoding='utf-8'), re.I), filename
     for css_name in ('style.css', 'site.css'):
         css = (SITE / css_name).read_text(encoding='utf-8')
         assert '@import' not in css and not re.search(r'url\s*\(', css, re.I), css_name
@@ -148,11 +156,27 @@ public class SiteLegalOracle {
     assert sum(1 for t, a in home_doc.tags if t == 'article' and 'feature-card' in a.get('class', '').split()) == 4
     assert any(a.get('id') == 'guvenlik' for _, a in home_doc.tags)
     assert 'Zeytin Defteri Web ›' in (SITE / 'index.html').read_text(encoding='utf-8')
+    # W2: /yaghane Yağ Fabrikası alt sayfası ve katalog PDF doğrulaması
+    yag_doc = docs['yaghane/index.html']
+    yag_hrefs = {a.get('href') for t, a in yag_doc.tags if t == 'a' and a.get('href')}
+    for req_href in ('/index.html', '/yaghane', '/tezgah', '/index.html#guvenlik',
+                     '/katalog/yaghane-katalog.pdf', config['SIRA_URL'] + '/yaghane/ofis',
+                     '/gizlilik.html', '/kvkk.html', '/kosullar.html', '/hesap-silme.html', '/iletisim.html'):
+        assert req_href in yag_hrefs, ('yaghane/index.html eksik bağlantı', req_href)
+    assert any(t == 'a' and a.get('href') == '/yaghane' and a.get('aria-current') == 'page' for t, a in yag_doc.tags)
+    assert any(t == 'link' and a.get('href') == '/site.css' for t, a in yag_doc.tags), 'yaghane/index.html /site.css bağlı olmalı'
+    assert sum(1 for t, a in yag_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
+    assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
+    katalog = SITE / 'katalog/yaghane-katalog.pdf'
+    assert katalog.is_file() and katalog.read_bytes().startswith(b'%PDF-'), 'katalog PDF eksik veya geçersiz'
+    assert katalog.stat().st_size <= 1_500_000, katalog.stat().st_size
     headers = (SITE / '_headers').read_text()
     for policy in ["Content-Security-Policy: default-src 'self'", "img-src 'self' data:", "style-src 'self'", "frame-ancestors 'none'", 'Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosniff', 'camera=()', 'microphone=()', 'geolocation=()']:
         assert policy in headers, policy
-    size = sum(p.stat().st_size for p in SITE.rglob('*') if p.is_file() and '__pycache__' not in p.parts)
-    # Yeni üç ekran görseli toplam 100 KB altında olacak; yasal içerik testleri değişmez.
+    size = sum(p.stat().st_size for p in SITE.rglob('*')
+               if p.is_file() and '__pycache__' not in p.parts and 'katalog' not in p.parts)
+    # Katalog PDF hariç web sayfaları + CSS + ekran görselleri 280 KB bütçesinde kalır.
     assert size < 280_000, size
     photo_dir = SITE / 'assets/screenshots'
     photos = [photo_dir / name for name in ('ana-sayfa.webp', 'bahcelerim.webp', 'elek-kaydi.webp')]
@@ -179,7 +203,7 @@ public class SiteLegalOracle {
     svg = ET.parse(SITE / 'favicon.svg').getroot()
     ns = '{http://schemas.android.com/apk/res/android}'
     assert [(p.get(ns+'pathData'), p.get(ns+'fillColor')) for p in vector] == [(p.get('d'), p.get('fill')) for p in svg]
-    print(f'PASS: 8 HTML, Java fill/paragraflar/mailto, bağlantılar, metadata, CSP, SVG; site {size:,} bayt')
+    print(f'PASS: {len(docs)} HTML, Java fill/paragraflar/mailto, bağlantılar, metadata, CSP, SVG, PDF; site {size:,} bayt (+ katalog {katalog.stat().st_size:,} bayt)')
 
 if __name__ == '__main__':
     test_site()

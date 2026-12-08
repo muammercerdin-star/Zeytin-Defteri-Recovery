@@ -1,6 +1,4 @@
-# W1 geçici yönlendirmeler: W2 (/yaghane) ve W3 (/tezgah) tamamlanana kadar
-# ziyaretçiler mevcut İşletmeler sayfasındaki ilgili bölümlere yönlenir.
-/yaghane /isletmeler.html#yaghane 302
-/yaghane/ /isletmeler.html#yaghane 302
+# W1-W2 geçici yönlendirmeler: W3 (/tezgah) tamamlanana kadar
+# ziyaretçiler mevcut İşletmeler sayfasındaki Tezgâh bölümüne yönlenir.
 /tezgah /isletmeler.html#tezgah 302
 /tezgah/ /isletmeler.html#tezgah 302

@@ -121,11 +121,31 @@ def render():
     def mailto(subject, body):
         return esc('mailto:' + config['CONTACT_EMAIL'] + '?subject=' + quote(subject, safe='') +
                    '&body=' + quote(body, safe=''))
+    wa_phone = str(config.get('WHATSAPP_PHONE', '')).strip()
+    if wa_phone:
+        if not re.fullmatch(r'[0-9]{10,15}', wa_phone):
+            raise ValueError('WHATSAPP_PHONE yalnız 10-15 rakamdan oluşmalı (örn. 905XXXXXXXXX)')
+        wa_msg = quote('Merhaba, yağhanem için Zeytin Defteri kurulumu ve deneme hakkında bilgi almak istiyorum.', safe='')
+        kurulum_url = esc(f'https://wa.me/{wa_phone}?text={wa_msg}')
+        kurulum_nav = 'WhatsApp Kurulum'
+        kurulum_hero = 'WhatsApp ile Kurulum İste'
+        kurulum_alt = "WhatsApp'tan Yaz →"
+    else:
+        kurulum_url = mailto('Yağhane kurulum ve deneme talebi',
+                             'Merhaba,\nYağhanem için Zeytin Defteri kurulumu ve ücretsiz deneme hakkında bilgi almak istiyorum.\n\n'
+                             'Yağhane adı:\nİlçe:\nGünlük ortalama müşteri:\nTelefonum:\n')
+        kurulum_nav = 'Kurulum İste'
+        kurulum_hero = 'E-posta ile Kurulum İste'
+        kurulum_alt = 'Kurulum Talebi Yaz →'
     shared = {
         '{{SITE_BASE}}': esc(base),
         '{{WEB_URL}}': esc(web),
         '{{PLAY_URL}}': esc(play),
         '{{SIRA_URL}}': esc(sira),
+        '{{KURULUM_URL}}': kurulum_url,
+        '{{KURULUM_NAV_ETIKET}}': esc(kurulum_nav),
+        '{{KURULUM_HERO_ETIKET}}': esc(kurulum_hero),
+        '{{KURULUM_ALT_ETIKET}}': esc(kurulum_alt),
         '{{YAGHANE_MAILTO}}': mailto('Yağhane sırası başvurusu',
                                      'Merhaba,\nYağhanem için Yağhane sırası hizmetini kullanmak istiyorum.\n\n'
                                      'Yağhane adı:\nİlçe:\nGünlük ortalama müşteri:\nTelefonum:\n'),
@@ -237,6 +257,7 @@ def render():
         rendered_home = rendered_home.replace(hero[0], hero_html)
     output['index.html'] = rendered_home
     output['isletmeler.html'] = marketing('isletmeler.template')
+    output['yaghane/index.html'] = marketing('yaghane.template')
     subject, body = method_string('deletionSubject'), method_string('deletionBody')
     mailto = 'mailto:' + config['CONTACT_EMAIL'] + '?subject=' + quote(subject, safe='') + '&body=' + quote(body, safe='')
     # Bölüm numarası metinde değişebilir (ör. yeni bölüm eklenince 10 → 12); başlığa göre bulunur.
@@ -276,6 +297,7 @@ def main():
             if not path.exists() or path.read_bytes() != content.encode('utf-8'):
                 stale.append(name)
         else:
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content.encode('utf-8'))
     if stale:
         raise SystemExit('Üretim sapması: ' + ', '.join(stale))
