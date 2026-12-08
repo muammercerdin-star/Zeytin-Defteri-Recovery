@@ -18,6 +18,8 @@ node "$DIR/cari.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yagh
 node "$DIR/bakim.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$T/bakim.json"
 # T4b: ortak kasa verisi — web'in gerçek anahtar.js + kasaHesap.js kodu kasa-ornek.json'u işler.
 node "$DIR/kasa.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yaghane/js/kasaHesap.js" "$ROOT/tests/sira_web/kasa-ornek.json" "$T/kasa.json"
+# T9: ortak rapor verisi — web'in gerçek anahtar.js + raporHesap.js kodu rapor-ornek.json'u işler.
+node "$DIR/rapor.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yaghane/js/raporHesap.js" "$ROOT/tests/sira_web/rapor-ornek.json" "$T/rapor.json"
 
 javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/TezgahWebProtocol.java" \
@@ -33,6 +35,7 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/OlayKasaMetin.java" \
   "$A/DepoModel.java" \
   "$A/OlayStokMetin.java" \
+  "$A/RaporModel.java" \
   "$A/KokpitModel.java" \
   "$A/OlayModel.java" \
   "$A/PatronYanit.java" \
@@ -48,6 +51,7 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$DIR/BakimModelTest.java" \
   "$DIR/KasaModelTest.java" \
   "$DIR/DepoModelTest.java" \
+  "$DIR/RaporModelTest.java" \
   "$DIR/KasaOnbellekTest.java"
 
 CP="$T/classes:$JSON_JAR"
@@ -64,4 +68,5 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.a
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronYanitTest
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.DepoModelTest
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.RaporModelTest "$T/rapor.json"
 python3 -B "$DIR/check_wiring.py"

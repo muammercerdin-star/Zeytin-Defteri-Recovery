@@ -42,11 +42,13 @@ YENI = [
     "BakimModel.java", "PatronMakineActivity.java",
     # T5
     "DepoModel.java", "OlayStokMetin.java", "PatronStokDestek.java", "PatronDepoActivity.java",
+    # T9
+    "RaporModel.java", "PatronRaporActivity.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
        "CariModel.java", "CariOnbellek.java", "KasaModel.java", "KasaOnbellek.java", "OlayKasaMetin.java",
        "KantarModel.java", "BakimModel.java"]
-SAF.extend(["DepoModel.java", "OlayStokMetin.java"])
+SAF.extend(["DepoModel.java", "OlayStokMetin.java", "RaporModel.java"])
 
 # ---------------------------------------------------------------- log yok, saf sınıflarda android yok
 for name in YENI:
@@ -68,7 +70,7 @@ check(uclar == ["/api/yaghane/ambalaj", "/api/yaghane/bakim", "/api/yaghane/cari
                 "/api/yaghane/depo", "/api/yaghane/giris", "/api/yaghane/gun-kapanis", "/api/yaghane/kasa",
                 "/api/yaghane/kokpit", "/api/yaghane/olaylar", "/api/yaghane/olaylar/okundu",
                 "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz", "/api/yaghane/pirina",
-                "/api/yaghane/uretici"],
+                "/api/yaghane/rapor", "/api/yaghane/uretici"],
       "yalnız beklenen GET + mevcut yazma uçları: " + str(uclar))
 check(ist.count(".post(RequestBody") == 5, "POST yalnız giris, okundu, cikis, patron/cihaz ve patron/ayar")
 check(not re.search(r"\.(put|patch)\(RequestBody", ist), "PUT/PATCH yok")
@@ -102,7 +104,7 @@ kasa_govde = ist[ist.index("String kasaSayfasi("):]
 check('getir("/api/yaghane/kasa?gun="' in kasa_govde and 'getir("/api/yaghane/gun-kapanis?gun="' in kasa_govde
       and 'getir("/api/yaghane/gun-kapanis?son=1&once="' in kasa_govde, "kasa: yalnız GET uçları")
 check(not re.search(r"\.(post|put|patch|delete)\(", kasa_govde) and "RequestBody" not in kasa_govde, "kasa bölümünde yazma çağrısı yok")
-check(ist.count('"/api/yaghane/kasa') == 1 and ist.count('"/api/yaghane/gun-kapanis') == 2, "kasa uçları istemcide tek yerde")
+check(ist.count('"/api/yaghane/kasa') == 2 and ist.count('"/api/yaghane/gun-kapanis') == 2, "kasa uçları yalnız gün ve aralık GET metotlarında")
 
 # ---------------------------------------------------------------- depo
 depo = read("PatronDepo.java")
@@ -407,5 +409,25 @@ for name in ["DepoModel.java", "OlayStokMetin.java", "PatronStokDestek.java", "P
     check(not re.search(r"SharedPreferences|getSharedPreferences|putString|openFileOutput|FileOutputStream|FileWriter|"
                         r"SQLiteDatabase|DatabaseHelper|Files\.write", t5_text), name + ": diske veri yazmaz")
     check("YaghaneFinance" not in t5_text and "YaghaneQueue" not in t5_text and "YaghaneWebBridge" not in t5_text, name + ": yerel kasa/köprü yok")
+
+# ================================================================ T9: dönem raporları (salt okunur)
+check('<activity android:name=".PatronRaporActivity" android:exported="false" />' in manifest, "PatronRaporActivity manifestte, exported=false")
+check('"Raporlar",' in more and "new Intent(a, PatronRaporActivity.class)" in more, "Daha Fazla → Raporlar")
+rapor_govde = ist[ist.index("String rapor("):ist.index("private Request.Builder oturumlu")]
+check('getir(yol)' in rapor_govde and '"/api/yaghane/rapor' in rapor_govde
+      and 'getir("/api/yaghane/kasa?bas="' in rapor_govde
+      and 'getir("/api/yaghane/depo?bas="' in rapor_govde
+      and 'getir("/api/yaghane/pirina?bas="' in rapor_govde, "rapor: tüm uçlar yalnız getir (GET)")
+check(not re.search(r"\.(post|put|patch|delete)\(", rapor_govde) and "RequestBody" not in rapor_govde, "rapor bölümünde yazma çağrısı yok")
+check("raporOnbellekYaz(String donem, String raporJson" in depo and "RaporModel" not in depo, "PatronDepo rapor için yalnız ham JSON saklar")
+rapor_act = read("PatronRaporActivity.java")
+check("Arrays.fill(anahtar, (byte) 0)" in rapor_act and "PatronEkran.veriAnahtari(depo, k)" in rapor_act, "PatronRaporActivity veri anahtarını sıfırlar")
+check("model = null;" in rapor_act[rapor_act.index("onPause()"):], "PatronRaporActivity onPause sırasında bellekteki modeli temizler")
+for name in ["RaporModel.java", "PatronRaporActivity.java"]:
+    t9_text = read(name)
+    check(not re.search(r"SharedPreferences|getSharedPreferences|putString|openFileOutput|FileOutputStream|FileWriter|"
+                        r"SQLiteDatabase|DatabaseHelper|Files\.write", t9_text), name + ": diske veri yazmaz")
+    check("YaghaneFinance" not in t9_text and "YaghaneQueue" not in t9_text and "YaghaneWebBridge" not in t9_text, name + ": yerel kasa/köprü yok")
+    check('"/api/yaghane/' not in t9_text, name + ": doğrudan API yolu içermez")
 
 print("PASS: %d patron kokpiti bağlantı/güvenlik denetimi" % checks)

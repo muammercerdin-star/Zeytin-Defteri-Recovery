@@ -31,3 +31,5 @@ node --no-warnings tests/sira_worker/bakim_dokum.mjs
 node --no-warnings tests/sira_worker/goc_stok.mjs
 node --no-warnings tests/sira_worker/stok.mjs
 node --no-warnings tests/sira_worker/stok_dokum.mjs
+# T9: dönem raporları (/rapor ayar alanları, /kasa?bas=&son=, /depo?bas=&son=&sonra=, /pirina?bas=&son=, 05:00/özel sınır).
+node --no-warnings tests/sira_worker/rapor.mjs

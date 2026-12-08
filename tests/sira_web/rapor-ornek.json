@@ -1,0 +1,392 @@
+{
+  "bugun": "2026-12-08",
+  "gun_baslangic": "05:00",
+  "yag_birimi": "litre",
+  "rapor_gunler": [
+    {
+      "gun": "2026-12-08",
+      "ozet": false,
+      "gelen": 8,
+      "iptal": 1,
+      "gelen_kg": 4250.5,
+      "islenen": 6,
+      "islenen_kg": 3120.5,
+      "yag_kg": 642.25,
+      "yagli_kg": 3120.5,
+      "baslayan": 6,
+      "bekleme_ms": 14400000
+    },
+    {
+      "gun": "2026-12-06",
+      "ozet": false,
+      "gelen": 10,
+      "iptal": 0,
+      "gelen_kg": 5400,
+      "islenen": 10,
+      "islenen_kg": 5400,
+      "yag_kg": 1080,
+      "yagli_kg": 5400,
+      "baslayan": 10,
+      "bekleme_ms": 45000000
+    },
+    {
+      "gun": "2026-12-03",
+      "ozet": false,
+      "gelen": 5,
+      "iptal": 1,
+      "gelen_kg": 2100,
+      "islenen": 4,
+      "islenen_kg": 1800,
+      "yag_kg": 375,
+      "yagli_kg": 1800,
+      "baslayan": 4,
+      "bekleme_ms": 9600000
+    },
+    {
+      "gun": "2026-11-20",
+      "ozet": false,
+      "gelen": 12,
+      "iptal": 0,
+      "gelen_kg": 6800,
+      "islenen": 12,
+      "islenen_kg": 6800,
+      "yag_kg": 1360,
+      "yagli_kg": 6800,
+      "baslayan": 12,
+      "bekleme_ms": 39600000
+    },
+    {
+      "gun": "2026-09-12",
+      "ozet": true,
+      "gelen": null,
+      "iptal": null,
+      "gelen_kg": null,
+      "islenen": 15,
+      "islenen_kg": 8200,
+      "yag_kg": 1600,
+      "yagli_kg": 8200,
+      "baslayan": 0,
+      "bekleme_ms": 0
+    },
+    {
+      "gun": "2026-08-31",
+      "ozet": true,
+      "gelen": null,
+      "iptal": null,
+      "gelen_kg": null,
+      "islenen": 9,
+      "islenen_kg": 4500,
+      "yag_kg": 900,
+      "yagli_kg": 4500,
+      "baslayan": 0,
+      "bekleme_ms": 0
+    }
+  ],
+  "kasa_satirlari": [
+    {
+      "id": 1,
+      "gun": "2026-12-08",
+      "zaman": "2026-12-08T09:15:00+03:00",
+      "kaynak": "CARI",
+      "iptal": 0,
+      "yon": "G",
+      "kategori": "tahsilat",
+      "sekil": "nakit",
+      "tutar_kurus": 250000,
+      "aciklama": "Cari tahsilat (teslim)"
+    },
+    {
+      "id": 2,
+      "gun": "2026-12-08",
+      "zaman": "2026-12-08T10:30:00+03:00",
+      "kaynak": "CARI",
+      "iptal": 0,
+      "yon": "G",
+      "kategori": "tahsilat",
+      "sekil": "kart",
+      "tutar_kurus": 175050,
+      "aciklama": "Cari tahsilat (kart)"
+    },
+    {
+      "id": 3,
+      "gun": "2026-12-08",
+      "zaman": "2026-12-08T11:00:00+03:00",
+      "kaynak": "MASRAF",
+      "iptal": 0,
+      "yon": "C",
+      "kategori": "mazot",
+      "sekil": "nakit",
+      "tutar_kurus": 120000,
+      "aciklama": "Jeneratör mazot"
+    },
+    {
+      "id": 4,
+      "gun": "2026-12-08",
+      "zaman": "2026-12-08T11:30:00+03:00",
+      "kaynak": "MASRAF",
+      "iptal": 0,
+      "yon": "C",
+      "kategori": "elektrik",
+      "sekil": "havale",
+      "tutar_kurus": 120000,
+      "aciklama": "Fatura ödemesi"
+    },
+    {
+      "id": 5,
+      "gun": "2026-12-08",
+      "zaman": "2026-12-08T12:00:00+03:00",
+      "kaynak": "MASRAF",
+      "iptal": 1,
+      "yon": "C",
+      "kategori": "yevmiye",
+      "sekil": "nakit",
+      "tutar_kurus": 50000,
+      "aciklama": "Hatalı yevmiye"
+    },
+    {
+      "id": 6,
+      "gun": "2026-12-06",
+      "zaman": "2026-12-06T14:00:00+03:00",
+      "kaynak": "CARI",
+      "iptal": 0,
+      "yon": "G",
+      "kategori": "tahsilat",
+      "sekil": "havale",
+      "tutar_kurus": 400000,
+      "aciklama": "Havale tahsilat"
+    },
+    {
+      "id": 7,
+      "gun": "2026-12-06",
+      "zaman": "2026-12-06T15:00:00+03:00",
+      "kaynak": "CARI",
+      "iptal": 0,
+      "yon": "C",
+      "kategori": "duzeltme",
+      "sekil": "nakit",
+      "tutar_kurus": 50000,
+      "aciklama": "Tahsilat düzeltmesi"
+    },
+    {
+      "id": 8,
+      "gun": "2026-12-06",
+      "zaman": "2026-12-06T16:00:00+03:00",
+      "kaynak": "GIRIS",
+      "iptal": 0,
+      "yon": "G",
+      "kategori": "giris",
+      "sekil": "nakit",
+      "tutar_kurus": 85000,
+      "aciklama": "Pirina satışı"
+    },
+    {
+      "id": 9,
+      "gun": "2026-11-20",
+      "zaman": "2026-11-20T13:00:00+03:00",
+      "kaynak": "MASRAF",
+      "iptal": 0,
+      "yon": "C",
+      "kategori": "bakim",
+      "sekil": "nakit",
+      "tutar_kurus": 210000,
+      "aciklama": "Dekantör bakımı"
+    },
+    {
+      "id": 10,
+      "gun": "2026-09-12",
+      "zaman": "2026-09-12T17:00:00+03:00",
+      "kaynak": "CARI",
+      "iptal": 0,
+      "yon": "G",
+      "kategori": "tahsilat",
+      "sekil": "nakit",
+      "tutar_kurus": 310000,
+      "aciklama": "Sezon başı tahsilat"
+    },
+    {
+      "id": 11,
+      "gun": "2026-08-31",
+      "zaman": "2026-08-31T17:00:00+03:00",
+      "kaynak": "CARI",
+      "iptal": 0,
+      "yon": "G",
+      "kategori": "tahsilat",
+      "sekil": "nakit",
+      "tutar_kurus": 999900,
+      "aciklama": "Önceki sezon (hariç)"
+    }
+  ],
+  "cari_satirlari": [
+    {
+      "id": 101,
+      "zaman": "2026-12-08T04:59:00+03:00",
+      "silindi": 0,
+      "yon": "B",
+      "tur": "SIKIM",
+      "tutar_kurus": 180000
+    },
+    {
+      "id": 102,
+      "zaman": "2026-12-08T05:00:00+03:00",
+      "silindi": 0,
+      "yon": "B",
+      "tur": "SIKIM",
+      "tutar_kurus": 620000
+    },
+    {
+      "id": 103,
+      "zaman": "2026-12-08T06:29:00+03:00",
+      "silindi": 0,
+      "yon": "A",
+      "tur": "TAHSILAT",
+      "tutar_kurus": 150000
+    },
+    {
+      "id": 104,
+      "zaman": "2026-12-08T06:30:00+03:00",
+      "silindi": 0,
+      "yon": "A",
+      "tur": "TAHSILAT",
+      "tutar_kurus": 275050
+    },
+    {
+      "id": 105,
+      "zaman": "2026-12-08T10:00:00+03:00",
+      "silindi": 1,
+      "yon": "B",
+      "tur": "SIKIM",
+      "tutar_kurus": 90000
+    },
+    {
+      "id": 106,
+      "zaman": "2026-12-06T14:00:00+03:00",
+      "silindi": 0,
+      "yon": "A",
+      "tur": "TAHSILAT",
+      "tutar_kurus": 400000
+    },
+    {
+      "id": 107,
+      "zaman": "2026-11-20T12:00:00+03:00",
+      "silindi": 0,
+      "yon": "B",
+      "tur": "TENEKE",
+      "tutar_kurus": 95000
+    },
+    {
+      "id": 108,
+      "zaman": "2026-08-31T15:00:00+03:00",
+      "silindi": 0,
+      "yon": "B",
+      "tur": "SIKIM",
+      "tutar_kurus": 888000
+    }
+  ],
+  "tanklar": [
+    { "id": 1, "ad": "Hak Tankı", "tur": "HAK", "dolu_lt": 1250.5 },
+    { "id": 2, "ad": "Emanet Tankı", "tur": "EMANET", "dolu_lt": 640.25 },
+    { "id": 3, "ad": "Alım Tankı", "tur": "ALIM", "dolu_lt": 400 }
+  ],
+  "depo_hareketler": [
+    {
+      "id": 201,
+      "tank_id": 1,
+      "tank_tur": "HAK",
+      "yon": "GIRIS",
+      "lt": 85.5,
+      "zaman": "2026-12-08T05:10:00+03:00",
+      "silindi": 0
+    },
+    {
+      "id": 202,
+      "tank_id": 2,
+      "tank_tur": "EMANET",
+      "yon": "GIRIS",
+      "lt": 120.25,
+      "zaman": "2026-12-08T08:40:00+03:00",
+      "silindi": 0
+    },
+    {
+      "id": 203,
+      "tank_id": 2,
+      "tank_tur": "EMANET",
+      "yon": "CIKIS",
+      "lt": 45.75,
+      "zaman": "2026-12-08T15:00:00+03:00",
+      "silindi": 0
+    },
+    {
+      "id": 204,
+      "tank_id": 1,
+      "tank_tur": "HAK",
+      "yon": "GIRIS",
+      "lt": 50,
+      "zaman": "2026-12-08T16:00:00+03:00",
+      "silindi": 1
+    },
+    {
+      "id": 205,
+      "tank_id": 3,
+      "tank_tur": "ALIM",
+      "yon": "GIRIS",
+      "lt": 300,
+      "zaman": "2026-12-08T04:55:00+03:00",
+      "silindi": 0
+    },
+    {
+      "id": 206,
+      "tank_id": 1,
+      "tank_tur": "HAK",
+      "yon": "CIKIS",
+      "lt": 210,
+      "zaman": "2026-11-20T18:00:00+03:00",
+      "silindi": 0
+    },
+    {
+      "id": 207,
+      "tank_id": 1,
+      "tank_tur": "HAK",
+      "yon": "GIRIS",
+      "lt": 500,
+      "zaman": "2026-08-31T10:00:00+03:00",
+      "silindi": 0
+    }
+  ],
+  "pirina_gunler": [
+    { "gun": "2026-12-08", "ton": 2.45 },
+    { "gun": "2026-12-06", "ton": 4.2 },
+    { "gun": "2026-11-20", "ton": 5.15 },
+    { "gun": "2026-09-12", "ton": 6.4 },
+    { "gun": "2026-08-31", "ton": 9.9 }
+  ],
+  "personel_odemeler": [
+    {
+      "id": 301,
+      "gun": "2026-12-08",
+      "zaman": "2026-12-08T19:00:00+03:00",
+      "iptal": 0,
+      "tutar_kurus": 180000
+    },
+    {
+      "id": 302,
+      "gun": "2026-12-08",
+      "zaman": "2026-12-08T19:10:00+03:00",
+      "iptal": 1,
+      "tutar_kurus": 90000
+    },
+    {
+      "id": 303,
+      "gun": "2026-12-06",
+      "zaman": "2026-12-06T19:00:00+03:00",
+      "iptal": 0,
+      "tutar_kurus": 360000
+    },
+    {
+      "id": 304,
+      "gun": "2026-08-31",
+      "zaman": "2026-08-31T19:00:00+03:00",
+      "iptal": 0,
+      "tutar_kurus": 500000
+    }
+  ]
+}
