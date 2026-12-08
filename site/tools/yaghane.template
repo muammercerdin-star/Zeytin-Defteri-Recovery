@@ -8,41 +8,13 @@
 <meta name="description" content="Fabrikanızın sırası, kantarı, kasası, yağ deposu, otomatik SMS ve makine bakımı tek sistemde. Kurulumsuz web paneli ve Patron Android kokpiti.">
 <meta property="og:title" content="Yağ Fabrikası Yönetim Sistemi · Zeytin Defteri">
 <meta property="og:description" content="01–04 adım adım fabrika akışı: canlı sıra, TV panosu, Web Serial kantar, 58 mm fiş, kasa, depo, SMS ve Patron kokpiti.">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="tr_TR">
 <meta property="og:url" content="{{SITE_URL}}/yaghane/">
-<meta property="og:image" content="{{SITE_BASE}}/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="/yaghane/">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{{SITE_CSS}}">
+{{HEAD_SHARED}}
 </head>
 <body class="yaghane-page">
 <a class="skip" href="#icerik">İçeriğe geç</a>
-<header class="site-nav">
- <div class="nav-inner">
-  <a class="brand" href="/index.html" aria-label="Zeytin Defteri ana sayfa"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>
-  <nav class="primary-nav" aria-label="Ana menü">
-   <a href="/index.html">Ana Sayfa</a>
-   <a href="/yaghane" aria-current="page">Yağ Fabrikası</a>
-   <a href="/tezgah">Tezgâh</a>
-   <a href="/index.html#guvenlik">Güvenlik</a>
-  </nav>
-  <a class="nav-cta" href="{{KURULUM_URL}}">{{KURULUM_NAV_ETIKET}}</a>
-  <details class="mobile-menu">
-   <summary>Menü</summary>
-   <nav aria-label="Mobil menü">
-    <a href="/index.html">Ana Sayfa</a>
-    <a href="/yaghane" aria-current="page">Yağ Fabrikası</a>
-    <a href="/tezgah">Tezgâh</a>
-    <a href="/index.html#guvenlik">Güvenlik</a>
-    <a class="mobile-cta" href="{{KURULUM_URL}}">{{KURULUM_NAV_ETIKET}}</a>
-   </nav>
-  </details>
- </div>
-</header>
+{{NAV_YAGHANE}}
 
 <main id="icerik">
 <section class="hero-gate" aria-labelledby="yaghane-hero-title">

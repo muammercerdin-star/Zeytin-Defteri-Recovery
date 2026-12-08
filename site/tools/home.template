@@ -8,42 +8,13 @@
 <meta name="description" content="Üretici hasadını sesle kaydeder; yağhane sırasını, kasasını ve deposunu yönetir; tüccar tezgâh başında fişini keser.">
 <meta property="og:title" content="Zeytin Defteri · Zeytinden yağa, bahçeden fabrikaya tek defter">
 <meta property="og:description" content="Bahçeden hasada, tezgâhtan yağ fabrikasına: Ege'nin zeytin ve yağhane sistemi.">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="tr_TR">
 <meta property="og:url" content="{{SITE_URL}}/index.html">
-<meta property="og:image" content="{{SITE_BASE}}/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="/index.html">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{{SITE_CSS}}">
+{{HEAD_SHARED}}
 </head>
 <body class="home">
 <a class="skip" href="#icerik">İçeriğe geç</a>
-<header class="site-nav">
- <div class="nav-inner">
-  <a class="brand" href="/index.html" aria-label="Zeytin Defteri ana sayfa"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>
-  <nav class="primary-nav" aria-label="Ana menü">
-   <a href="/index.html" aria-current="page">Ana Sayfa</a>
-   <a href="/yaghane">Yağ Fabrikası</a>
-   <a href="/tezgah">Tezgâh</a>
-   <a href="#guvenlik">Güvenlik</a>
-  </nav>
-  <a class="nav-cta" href="{{PLAY_URL}}">Google Play'den İndir</a>
-  <details class="mobile-menu">
-   <summary>Menü</summary>
-   <nav aria-label="Mobil menü">
-    <a href="/index.html" aria-current="page">Ana Sayfa</a>
-    <a href="/yaghane">Yağ Fabrikası</a>
-    <a href="/tezgah">Tezgâh</a>
-    <a href="#guvenlik">Güvenlik</a>
-    <a class="mobile-web" href="{{WEB_URL}}">Zeytin Defteri Web ›</a>
-    <a class="mobile-cta" href="{{PLAY_URL}}">Google Play'den İndir</a>
-   </nav>
-  </details>
- </div>
-</header>
+{{NAV_HOME}}
 <a class="ribbon" href="{{WEB_URL}}">Bilgisayardan mı bakıyorsun? Tezgâhını büyük ekranda aç. <span>Zeytin Defteri Web ›</span></a>
 
 <main id="icerik">
@@ -67,6 +38,7 @@
     <p>Canlı sıra, TV panosu, kantar, cari, kasa, depo, SMS ve Patron kokpiti.</p>
     <div class="role-actions">
      <a class="btn btn-outline-light" href="/yaghane">/yaghane İncele →</a>
+     <a class="role-web-link" href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF) ›</a>
     </div>
    </article>
    <article class="role-card">

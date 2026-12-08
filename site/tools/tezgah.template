@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F1F2A">
+<title>Tezgâh &amp; Alım Ekranı · Zeytin Defteri</title>
+<meta name="description" content="Zeytin alımlarında hızlı tartım, elek sınıflandırma, 58 mm termal fiş, üretici cari/ödeme takibi ve QR ile uçtan uca şifreli büyük ekran kasa defteri.">
+<meta property="og:title" content="Tezgâh &amp; Alım Ekranı · Zeytin Defteri">
+<meta property="og:description" content="Telefondan hızlı tartım, anlık hesap ve 58 mm fiş; QR kodla web.zeytindefteri.tr üzerinden bilgisayarda canlı kasa defteri.">
+<meta property="og:url" content="{{SITE_URL}}/tezgah/">
+<link rel="canonical" href="/tezgah/">
+{{HEAD_SHARED}}
+</head>
+<body class="tezgah-page">
+<a class="skip" href="#icerik">İçeriğe geç</a>
+{{NAV_TEZGAH}}
+<a class="ribbon" href="{{WEB_URL}}">Bilgisayar başından mı bakıyorsun? QR kodu okut, kasa defterini büyük ekranda aç. <span>Zeytin Defteri Web ›</span></a>
+
+<main id="icerik">
+<section class="hero-gate" aria-labelledby="tezgah-hero-title">
+ <div class="container">
+  <p class="hero-pill">Tüccar &amp; Alım · Tezgâh + Bilgisayar (Web)</p>
+  <h1 id="tezgah-hero-title">Tezgâh başında hızlı tartım, anlık hesap ve büyük ekranda kasa defteri.</h1>
+  <p class="hero-lead">Zeytin alımlarınızı, elek sınıflarını, kasa/dara hesabını ve üretici ödemelerini telefondan saniyeler içinde kaydedin. Dilerseniz QR ile bilgisayar ekranına uçtan uca şifreli bağlanın.</p>
+  <ul class="badge-row" aria-label="Öne çıkan Tezgâh özellikleri">
+   <li class="mini-badge">Hızlı Tartım &amp; Dara</li>
+   <li class="mini-badge">Elek Sınıflandırma</li>
+   <li class="mini-badge">58 mm Termal Fiş</li>
+   <li class="mini-badge">Üretici Cari &amp; Ödeme</li>
+   <li class="mini-badge">Gün Sonu (Z) Kapanışı</li>
+   <li class="mini-badge">Büyük Ekran (QR Web)</li>
+  </ul>
+  <div class="hero-actions">
+   <a class="btn btn-primary" href="{{WEB_URL}}">Zeytin Defteri Web'i Aç</a>
+   <a class="btn btn-outline-light" href="{{PLAY_URL}}">Google Play'den İndir</a>
+   <a class="btn btn-ghost-light" href="{{ISLETME_MAILTO}}">Tezgâh İçin Bize Yaz</a>
+  </div>
+ </div>
+</section>
+
+<section class="flow-section" aria-labelledby="tezgah-akis-baslik">
+ <div class="container">
+  <h2 id="tezgah-akis-baslik" class="section-title">Tezgâhta Adım Adım Akış (01 → 04)</h2>
+  <p class="section-sub">Kasa tartımından elek fiyatlamasına, 58 mm termal fişten bilgisayar ekranındaki canlı kasa defterine kadar kesintisiz alım akışı.</p>
+  <div class="flow-grid">
+   <article class="flow-card">
+    <div class="flow-head">
+     <span class="flow-num">01</span>
+     <h3>Hızlı Tartım, Dara &amp; Elek</h3>
+    </div>
+    <p>Üreticiyi seçin veya sesli tartım kaydı açın. Brüt ağırlık, kasa sayısı ve dara düşümüyle net kilo anında hesaplanır; elek sınıfları ve birim fiyatlar tek ekranda toplanır.</p>
+   </article>
+   <article class="flow-card">
+    <div class="flow-head">
+     <span class="flow-num">02</span>
+     <h3>Anlık Hesap &amp; 58 mm Termal Fiş</h3>
+    </div>
+    <p>Alım tutarı ve kalan bakiye anında çıkar. Bluetooth 58 mm termal yazıcıdan okunaklı alım fişi kesilir veya üreticiyle QR ve görsel özet paylaşılır.</p>
+   </article>
+   <article class="flow-card">
+    <div class="flow-head">
+     <span class="flow-num">03</span>
+     <h3>Üretici Cari, Kasa &amp; Ödeme</h3>
+    </div>
+    <p>Kime ne kadar ödendiği, kalan borç ve kasa hareketleri üretici bazında izlenir. Borcu olan üreticiler üstte sıralanır; kısmi ödeme, ekstre ve gün sonu (Z) kapanışı tek yerden yürür.</p>
+   </article>
+   <article class="flow-card">
+    <div class="flow-head">
+     <span class="flow-num">04</span>
+     <h3>Büyük Ekranda Canlı Defter (Web)</h3>
+    </div>
+    <p>web.zeytindefteri.tr üzerinden telefonunuzu bilgisayara bağlayın. Gün sonu yapılmamış tüm alımlar, net ağırlık, toplam tutar, ödenen ve ödenecek borç büyük ekranda canlı açılır.</p>
+   </article>
+  </div>
+ </div>
+</section>
+
+<section id="nasil" class="steps-section" aria-labelledby="nasil-baslik">
+ <div class="container">
+  <h2 id="nasil-baslik" class="section-title">3 Adımda Bilgisayara Bağlanın</h2>
+  <p class="section-sub">Kurulum yok, şifre yok. Telefonunuzdaki Tezgâh ekranını saniyeler içinde bilgisayara yansıtın.</p>
+  {{TEZGAH_ADIMLAR}}
+ </div>
+</section>
+
+<section id="guvenlik" class="diff-section" aria-labelledby="tezgah-guven-baslik">
+ <div class="container">
+  <h2 id="tezgah-guven-baslik" class="section-title">Ortak Bilgisayarda da 4 Temel Güvence</h2>
+  <p class="section-sub">Alım verileriniz yalnız sizin kontrolünüzde kalır; tarayıcıya kalıcı kopya bırakmaz.</p>
+  <div class="diff-grid">
+   <article class="diff-card">
+    <div class="diff-head">
+     <span class="diff-num">01</span>
+     <p class="diff-kicker">Uçtan Uca Şifreli</p>
+    </div>
+    <h3>P-256 ECDH + AES-256-GCM</h3>
+    <p>Telefon ile bilgisayar arasındaki bağlantı uçtan uca şifrelenir; aktarıcı sunucu alım, fiyat ve üretici bilgilerini okuyamaz.</p>
+   </article>
+   <article class="diff-card">
+    <div class="diff-head">
+     <span class="diff-num">02</span>
+     <p class="diff-kicker">Bilgisayarda İz Bırakmaz</p>
+    </div>
+    <h3>5 Dakikada Otomatik Kapanma</h3>
+    <p>İş verileriniz bilgisayarda kalıcı olarak saklanmaz. 5 dakika işlem yapılmazsa oturum güvenliğiniz için kendiliğinden kapanır.</p>
+   </article>
+   <article class="diff-card">
+    <div class="diff-head">
+     <span class="diff-num">03</span>
+     <p class="diff-kicker">Yetki Sizde</p>
+    </div>
+    <h3>Telefondan Onay ve Kesme</h3>
+    <p>Hangi bilgisayarın bağlanacağına her zaman telefonunuzdan izin verir, istediğiniz an bağlantıyı tek dokunuşla sonlandırırsınız.</p>
+   </article>
+   <article class="diff-card">
+    <div class="diff-head">
+     <span class="diff-num">04</span>
+     <p class="diff-kicker">Kurulumsuz &amp; Ücretsiz</p>
+    </div>
+    <h3>Program Kurmadan Hemen Başlayın</h3>
+    <p>Bilgisayara ek program kurmak veya yeni şifre üretmek gerekmez; güncel bir tarayıcı ve telefonunuzdaki uygulama yeterlidir.</p>
+   </article>
+  </div>
+ </div>
+</section>
+
+<section class="trust-section" aria-labelledby="tezgah-son-baslik">
+ <div class="container">
+  <div class="trust-strip">
+   <p id="tezgah-son-baslik" class="trust-copy"><strong>Tezgâhınız büyük ekranda hazır:</strong> Şu an ücretsiz. Telefonunuzdaki Zeytin Defteri ve bir bilgisayar tarayıcısı yeterli.</p>
+   <div class="trust-actions">
+    <a class="btn btn-primary" href="{{WEB_URL}}">Zeytin Defteri Web'i Aç →</a>
+    <a class="btn btn-outline-light" href="/yaghane">Yağ Fabrikasını İncele</a>
+   </div>
+  </div>
+  <p class="cta-note">Yağhane de işletiyorsanız <a href="/yaghane">Yağ Fabrikası Yönetim Sistemi</a> sayfasına geçebilir veya <a href="/katalog/yaghane-katalog.pdf" download>6 sayfalık Tanıtım Kataloğunu (PDF)</a> indirebilirsiniz.</p>
+ </div>
+</section>
+</main>
+{{FOOTER}}
+</body>
+</html>

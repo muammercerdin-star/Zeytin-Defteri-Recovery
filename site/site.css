@@ -681,11 +681,26 @@ a:hover {
 }
 
 /* ---------------------------------------------------------------- Yasal ve bilgi sayfaları */
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
 .doc-main {
+  flex: 1;
   width: 100%;
   max-width: 820px;
   margin: 0 auto;
   padding: 36px 20px 64px;
+}
+
+.doc-actions {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }
 
 .document {
@@ -841,9 +856,16 @@ a:hover {
   }
 }
 
-/* ---------------------------------------------------------------- W2: Yağ Fabrikası (/yaghane) */
-.yaghane-page .hero-gate {
+/* ---------------------------------------------------------------- W2-W3: Ürün & İşletme Sayfaları (/yaghane, /tezgah, /isletmeler) */
+.home .hero-gate,
+.yaghane-page .hero-gate,
+.tezgah-page .hero-gate,
+.business-page .hero-gate {
   background: linear-gradient(180deg, var(--navy) 0%, var(--navy-2) 100%);
+}
+
+.biz-role-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .badge-row {
@@ -913,25 +935,41 @@ a.btn-ghost-light:visited {
   color: var(--muted);
 }
 
-.flow-grid {
+.flow-grid,
+.diff-grid {
   margin-top: 22px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
-.flow-card {
+.flow-card,
+.step-card,
+.diff-card {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--green);
   border-radius: var(--radius-md);
   padding: 24px;
   box-shadow: 0 2px 10px rgba(15, 31, 42, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
   overflow-wrap: break-word;
+}
+
+.flow-card {
+  border-top: 3px solid var(--green);
+  gap: 12px;
+}
+
+.diff-card {
+  border-left: 4px solid var(--green);
+  gap: 8px;
+}
+
+.step-card {
+  padding: 22px;
 }
 
 .flow-head {
@@ -940,29 +978,52 @@ a.btn-ghost-light:visited {
   gap: 12px;
 }
 
-.flow-num {
+.flow-num,
+.diff-num,
+.step-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 10px;
   background: var(--navy);
   color: var(--green);
-  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.04em;
   flex-shrink: 0;
 }
 
-.flow-card h3 {
+.flow-num {
+  min-width: 40px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.diff-num {
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.step-num {
+  min-width: 38px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.flow-card h3,
+.step-card h3 {
   font-size: 18px;
   font-weight: 700;
   color: var(--ink);
 }
 
-.flow-card p {
+.flow-card p,
+.step-card p {
   font-size: 15px;
   color: var(--muted);
 }
@@ -971,47 +1032,10 @@ a.btn-ghost-light:visited {
   padding: 12px 0 40px;
 }
 
-.diff-grid {
-  margin-top: 20px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.diff-card {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--green);
-  border-radius: var(--radius-md);
-  padding: 24px;
-  box-shadow: 0 2px 10px rgba(15, 31, 42, 0.05);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
 .diff-head {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.diff-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 8px;
-  background: var(--navy);
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  flex-shrink: 0;
 }
 
 .diff-kicker {
@@ -1039,12 +1063,43 @@ a.btn-ghost-light:visited {
   color: var(--muted-2);
 }
 
+.steps-section {
+  padding: 12px 0 36px;
+}
+
+.steps-grid {
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.section-actions {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.trust-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 @media (max-width: 820px) {
   .badge-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .biz-role-grid,
   .flow-grid,
+  .steps-grid,
   .diff-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1064,16 +1119,25 @@ a.btn-ghost-light:visited {
     font-size: 12.5px;
   }
 
-  .hero-actions {
+  .hero-actions,
+  .section-actions,
+  .trust-actions,
+  .doc-actions {
     flex-direction: column;
     align-items: stretch;
+    width: 100%;
   }
 
-  .hero-actions .btn {
+  .hero-actions .btn,
+  .section-actions .btn,
+  .trust-actions .btn,
+  .doc-actions .btn,
+  .doc-actions .button {
     width: 100%;
   }
 
   .flow-card,
+  .step-card,
   .diff-card {
     padding: 18px;
   }

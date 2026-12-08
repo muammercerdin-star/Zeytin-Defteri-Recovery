@@ -79,7 +79,7 @@ public class SiteLegalOracle {
         retention = re.search(r'(?ms)^# \d+\. Saklama ve silme\n(.*?)(?=^# \d+\.)', java(build.RAW / 'legal_privacy.txt'))[1]
         assert normal(re.sub(r'(?m)^- ', '', retention)) in normal(''.join(deletion.text))
     docs = {p.relative_to(SITE).as_posix(): Document(p.read_text(encoding='utf-8')) for p in SITE.rglob('*.html')}
-    assert len(docs) == 9, sorted(docs)
+    assert len(docs) == 10, sorted(docs)
     redirects = {}
     redirects_path = SITE / '_redirects'
     if redirects_path.is_file():
@@ -90,9 +90,14 @@ public class SiteLegalOracle {
             parts = line.split()
             assert len(parts) >= 2, raw_line
             redirects[parts[0]] = parts[1]
+    assert '/tezgah' not in redirects and '/tezgah/' not in redirects, 'W3 /tezgah geçici 302 yönlendirmesi kaldırılmalı'
+    assert redirects.get('/style.css') == '/site.css', 'Eski /style.css yolu /site.css hedefine yönlenmeli'
+    assert not (SITE / 'style.css').exists(), 'Kullanılmayan eski style.css kaldırılmalı'
     # İzinli dış adresler: Zeytin Defteri Web (Tezgâh), Yağhane Sırası (ofis/giriş/bul), Google Play ve (varsa) WhatsApp.
     web = config['WEB_URL'].rstrip('/')
     wa_phone = str(config.get('WHATSAPP_PHONE', '')).strip()
+    play_allowed = ('index.html', 'isletmeler.html', 'tezgah/index.html')
+    web_allowed = ('index.html', 'isletmeler.html', 'tezgah/index.html')
     for filename, doc in docs.items():
         assert any(t == 'html' and a.get('lang') == 'tr' for t, a in doc.tags), filename
         assert any(t == 'title' for t, a in doc.tags), filename
@@ -118,7 +123,7 @@ public class SiteLegalOracle {
                 if parsed.scheme == 'mailto':
                     continue
                 if address == web:
-                    assert filename in ('index.html', 'isletmeler.html'), (filename, address)
+                    assert filename in web_allowed, (filename, address)
                     continue
                 if address in (config['SIRA_URL'] + '/yaghane/', config['SIRA_URL'] + '/bul/'):
                     assert filename == 'isletmeler.html', (filename, address)
@@ -130,7 +135,7 @@ public class SiteLegalOracle {
                     assert filename == 'yaghane/index.html', (filename, address)
                     continue
                 if address == config['PLAY_URL']:
-                    assert filename in ('index.html', 'isletmeler.html'), (filename, address)
+                    assert filename in play_allowed, (filename, address)
                     continue
                 assert not parsed.scheme and not parsed.netloc, (filename, address)
                 resolved = redirects.get(parsed.path, address) if parsed.path in redirects else address
@@ -144,23 +149,44 @@ public class SiteLegalOracle {
                     target_rel = target.relative_to(SITE).as_posix()
                     target_doc = docs.get(target_rel)
                     assert target_doc and any(a.get('id') == fragment for _, a in target_doc.tags), (address, resolved)
-        if filename not in ('index.html', 'isletmeler.html'):
+        if filename not in play_allowed:
             assert not re.search(r"play\.google\.com", (SITE / filename).read_text(encoding='utf-8'), re.I), filename
-    for css_name in ('style.css', 'site.css'):
-        css = (SITE / css_name).read_text(encoding='utf-8')
-        assert '@import' not in css and not re.search(r'url\s*\(', css, re.I), css_name
-        assert ':focus-visible' in css and '@media' in css, css_name
     site_css = (SITE / 'site.css').read_text(encoding='utf-8')
+    assert '@import' not in site_css and not re.search(r'url\s*\(', site_css, re.I), 'site.css'
+    assert ':focus-visible' in site_css and '@media' in site_css, 'site.css'
     css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
     expected_site_css = f'/site.css?v={css_hash}'
     for token in ('#0F1F2A', '#6CC04A', '#EEF2EC', 'min-height: 44px'):
         assert token in site_css, token
+    defined_classes = set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', site_css))
+    common_hrefs = (
+        '/index.html',
+        '/yaghane',
+        '/tezgah',
+        '/isletmeler.html',
+        '/katalog/yaghane-katalog.pdf',
+        '/gizlilik.html',
+        '/kvkk.html',
+        '/kosullar.html',
+        '/hesap-silme.html',
+        '/iletisim.html',
+    )
+    for filename, doc in docs.items():
+        assert any(t == 'link' and a.get('href') == expected_site_css for t, a in doc.tags), (filename, 'güncel /site.css bağlı olmalı')
+        page_hrefs = {a.get('href') for t, a in doc.tags if t == 'a' and a.get('href')}
+        for req_href in common_hrefs:
+            assert req_href in page_hrefs, (filename, 'ortak bağlantı eksik', req_href)
+        page_classes = {
+            cls
+            for _, attrs in doc.tags
+            for cls in attrs.get('class', '').split()
+        }
+        missing_classes = sorted(page_classes - defined_classes)
+        assert not missing_classes, (filename, 'tanımsız CSS sınıfı', missing_classes)
     home_doc = docs['index.html']
     home_hrefs = {a.get('href') for t, a in home_doc.tags if t == 'a' and a.get('href')}
-    for req_href in ('/index.html', '/yaghane', '/tezgah', '#guvenlik', web, config['PLAY_URL'],
-                     '/gizlilik.html', '/kvkk.html', '/kosullar.html', '/hesap-silme.html', '/iletisim.html'):
+    for req_href in ('#guvenlik', web, config['PLAY_URL']):
         assert req_href in home_hrefs, ('index.html eksik bağlantı', req_href)
-    assert any(t == 'link' and a.get('href') == expected_site_css for t, a in home_doc.tags), 'index.html /site.css bağlı olmalı'
     assert sum(1 for t, a in home_doc.tags if t == 'article' and 'role-card' in a.get('class', '').split()) == 3
     assert sum(1 for t, a in home_doc.tags if t == 'article' and 'feature-card' in a.get('class', '').split()) == 4
     assert any(a.get('id') == 'guvenlik' for _, a in home_doc.tags)
@@ -168,25 +194,39 @@ public class SiteLegalOracle {
     # W2: /yaghane Yağ Fabrikası alt sayfası ve katalog PDF doğrulaması
     yag_doc = docs['yaghane/index.html']
     yag_hrefs = {a.get('href') for t, a in yag_doc.tags if t == 'a' and a.get('href')}
-    for req_href in ('/index.html', '/yaghane', '/tezgah', '/index.html#guvenlik',
-                     '/katalog/yaghane-katalog.pdf', config['SIRA_URL'] + '/yaghane/ofis',
-                     '/gizlilik.html', '/kvkk.html', '/kosullar.html', '/hesap-silme.html', '/iletisim.html'):
+    for req_href in ('/index.html#guvenlik', config['SIRA_URL'] + '/yaghane/ofis'):
         assert req_href in yag_hrefs, ('yaghane/index.html eksik bağlantı', req_href)
     assert any(t == 'a' and a.get('href') == '/yaghane' and a.get('aria-current') == 'page' for t, a in yag_doc.tags)
-    assert any(t == 'link' and a.get('href') == expected_site_css for t, a in yag_doc.tags), 'yaghane/index.html /site.css bağlı olmalı'
-    defined_classes = set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', site_css))
-    yag_classes = {
-        cls
-        for _, attrs in yag_doc.tags
-        for cls in attrs.get('class', '').split()
-    }
-    missing_classes = sorted(yag_classes - defined_classes)
-    assert not missing_classes, ('yaghane/index.html tanımsız CSS sınıfı', missing_classes)
     assert sum(1 for t, a in yag_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
     assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'diff-num' in a.get('class', '').split()) == 4
+    # W3: /tezgah Tüccar & Alım alt sayfası doğrulaması
+    tez_doc = docs['tezgah/index.html']
+    tez_hrefs = {a.get('href') for t, a in tez_doc.tags if t == 'a' and a.get('href')}
+    for req_href in ('/index.html#guvenlik', web, config['PLAY_URL']):
+        assert req_href in tez_hrefs, ('tezgah/index.html eksik bağlantı', req_href)
+    assert any(t == 'a' and a.get('href') == '/tezgah' and a.get('aria-current') == 'page' for t, a in tez_doc.tags)
+    assert sum(1 for t, a in tez_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
+    assert sum(1 for t, a in tez_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in tez_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in tez_doc.tags if t == 'li' and 'step-card' in a.get('class', '').split()) == 3
+    assert sum(1 for t, a in tez_doc.tags if t == 'span' and 'step-num' in a.get('class', '').split()) == 3
+    assert sum(1 for t, a in tez_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in tez_doc.tags if t == 'span' and 'diff-num' in a.get('class', '').split()) == 4
+    assert any(a.get('id') == 'nasil' for _, a in tez_doc.tags)
+    assert any(a.get('id') == 'guvenlik' for _, a in tez_doc.tags)
+    # İşletmeler ve Güvenlik Mimarisi sayfası doğrulaması
+    biz_doc = docs['isletmeler.html']
+    biz_hrefs = {a.get('href') for t, a in biz_doc.tags if t == 'a' and a.get('href')}
+    for req_href in (web, config['PLAY_URL'], config['SIRA_URL'] + '/yaghane/', config['SIRA_URL'] + '/bul/'):
+        assert req_href in biz_hrefs, ('isletmeler.html eksik bağlantı', req_href)
+    for req_id in ('tezgah', 'yaghane', 'nasil', 'guvenlik'):
+        assert any(a.get('id') == req_id for _, a in biz_doc.tags), ('isletmeler.html eksik çapa', req_id)
+    assert sum(1 for t, a in biz_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in biz_doc.tags if t == 'li' and 'step-card' in a.get('class', '').split()) == 3
+    assert sum(1 for t, a in biz_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
     katalog = SITE / 'katalog/yaghane-katalog.pdf'
     assert katalog.is_file() and katalog.read_bytes().startswith(b'%PDF-'), 'katalog PDF eksik veya geçersiz'
     assert katalog.stat().st_size <= 1_500_000, katalog.stat().st_size
@@ -214,9 +254,13 @@ public class SiteLegalOracle {
         assert 'id="gercek-ekranlar"' not in homepage
         assert '/assets/screenshots/' not in homepage
     sitemap = ET.parse(SITE / 'sitemap.xml')
-    for loc in sitemap.findall('.//{*}loc'):
-        assert loc.text.startswith(config['SITE_URL'].rstrip('/') + '/')
-        assert (SITE / urlsplit(loc.text).path.lstrip('/')).is_file()
+    sitemap_locs = [loc.text for loc in sitemap.findall('.//{*}loc')]
+    assert len(sitemap_locs) == 9, sitemap_locs
+    for loc_text in sitemap_locs:
+        assert loc_text.startswith(config['SITE_URL'].rstrip('/') + '/')
+        assert (SITE / urlsplit(loc_text).path.lstrip('/')).is_file()
+    assert config['SITE_URL'].rstrip('/') + '/yaghane/index.html' in sitemap_locs
+    assert config['SITE_URL'].rstrip('/') + '/tezgah/index.html' in sitemap_locs
     assert 'Sitemap: ' + config['SITE_URL'].rstrip('/') + '/sitemap.xml' in (SITE / 'robots.txt').read_text()
     vector = ET.parse(ROOT / 'app/src/main/res/drawable/ic_olive_logo.xml').getroot()
     svg = ET.parse(SITE / 'favicon.svg').getroot()

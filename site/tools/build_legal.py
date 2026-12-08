@@ -115,6 +115,7 @@ def render():
               '<a href="/yaghane">Yağ Fabrikası</a>'
               '<a href="/tezgah">Tezgâh</a>'
               '<a href="/isletmeler.html">İşletmeler</a>'
+              '<a href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF)</a>'
               '</nav></div><nav aria-label="Yasal bilgiler">' + ''.join(
                   f'<a href="/{href}">{label}</a>' for href, label in links) +
               '</nav><p class="footer-copy">© 2026 Zeytin Defteri</p></div></footer>')
@@ -140,9 +141,59 @@ def render():
         kurulum_alt = 'Kurulum Talebi Yaz →'
     css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
     site_css_href = f'/site.css?v={css_hash}'
+    head_shared = (
+        '<meta property="og:type" content="website">\n'
+        '<meta property="og:locale" content="tr_TR">\n'
+        f'<meta property="og:image" content="{esc(base)}/og.png">\n'
+        '<meta property="og:image:width" content="1200">\n'
+        '<meta property="og:image:height" content="630">\n'
+        '<meta name="twitter:card" content="summary_large_image">\n'
+        '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
+        f'<link rel="stylesheet" href="{site_css_href}">'
+    )
+
+    def build_nav(active_href, security_href, cta_href=None, cta_label=None, mobile_cta_label=None, mobile_web=False):
+        items = [
+            ('/index.html', 'Ana Sayfa'),
+            ('/yaghane', 'Yağ Fabrikası'),
+            ('/tezgah', 'Tezgâh'),
+            (security_href, 'Güvenlik'),
+        ]
+        nav_links = ''.join(
+            f'<a href="{href}"' + (' aria-current="page"' if href == active_href else '') + f'>{label}</a>'
+            for href, label in items
+        )
+        cta_html = f'<a class="nav-cta" href="{cta_href}">{esc(cta_label)}</a>' if cta_href else ''
+        mobile_extra = f'<a class="mobile-web" href="{esc(web)}">Zeytin Defteri Web ›</a>' if mobile_web else ''
+        if cta_href:
+            m_label = mobile_cta_label or cta_label
+            mobile_extra += f'<a class="mobile-cta" href="{cta_href}">{esc(m_label)}</a>'
+        return (
+            '<header class="site-nav"><div class="nav-inner">'
+            '<a class="brand" href="/index.html" aria-label="Zeytin Defteri ana sayfa">'
+            '<span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>'
+            f'<nav class="primary-nav" aria-label="Ana menü">{nav_links}</nav>'
+            f'{cta_html}'
+            '<details class="mobile-menu"><summary>Menü</summary>'
+            f'<nav aria-label="Mobil menü">{nav_links}{mobile_extra}</nav>'
+            '</details></div></header>'
+        )
+
+    tezgah_steps = (
+        '<ol class="steps-grid">'
+        '<li class="step-card"><div class="flow-head"><span class="step-num">01</span><h3>Tezgâh\'ı Açın</h3></div>'
+        '<p>Telefondaki Zeytin Defteri uygulamasında <strong>Tezgâh → Bilgisayara bağlan</strong> yoluna girin.</p></li>'
+        '<li class="step-card"><div class="flow-head"><span class="step-num">02</span><h3>QR Kodu Okutun</h3></div>'
+        '<p>Bilgisayarda <strong>web.zeytindefteri.tr</strong> adresini açın ve ekrandaki tek kullanımlık QR kodu telefonunuzla okutun.</p></li>'
+        '<li class="step-card"><div class="flow-head"><span class="step-num">03</span><h3>Telefondan Onaylayın</h3></div>'
+        '<p>Bilgisayara bir ad verip telefondan yetki verin. Alımlar, ödemeler ve kalan borçlar canlı ekrana gelsin.</p></li>'
+        '</ol>'
+    )
     shared = {
         '{{SITE_BASE}}': esc(base),
         '{{SITE_CSS}}': site_css_href,
+        '{{HEAD_SHARED}}': head_shared,
+        '{{TEZGAH_ADIMLAR}}': tezgah_steps,
         '{{WEB_URL}}': esc(web),
         '{{PLAY_URL}}': esc(play),
         '{{SIRA_URL}}': esc(sira),
@@ -159,6 +210,10 @@ def render():
         '{{ISLETME_MAILTO}}': mailto('Zeytin Defteri işletme ön kaydı',
                                      'Merhaba,\nİşletmem için Zeytin Defteri hakkında bilgi almak istiyorum.\n\n'
                                      'İşletme türü (tüccar / yağhane):\nAdım:\nİlçem:\nTelefonum:\n'),
+        '{{NAV_HOME}}': build_nav('/index.html', '#guvenlik', esc(play), "Google Play'den İndir", mobile_web=True),
+        '{{NAV_YAGHANE}}': build_nav('/yaghane', '/index.html#guvenlik', kurulum_url, kurulum_nav),
+        '{{NAV_TEZGAH}}': build_nav('/tezgah', '/index.html#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
+        '{{NAV_ISLETMELER}}': build_nav('#guvenlik', '#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
         '{{FOOTER}}': footer,
     }
 
@@ -172,7 +227,10 @@ def render():
         if '{{' in text:
             raise ValueError(f'{template_name}: doldurulmamış alan kaldı')
         return text
+    doc_nav = build_nav(None, '/index.html#guvenlik')
+
     def page(filename, title, description, body):
+        canonical = '' if filename == '404.html' else f'\n<link rel="canonical" href="/{filename}">'
         return f'''<!doctype html>
 <html lang="tr">
 <head>
@@ -187,14 +245,14 @@ def render():
 <meta property="og:locale" content="tr_TR">
 <meta property="og:url" content="{esc(base)}/{filename}">
 <meta property="og:image" content="{esc(base)}/og.png">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary_large_image">{canonical}
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{site_css_href}">
 </head>
 <body>
 <a class="skip" href="#icerik">İçeriğe geç</a>
 <div class="shell">
-<header class="site-nav"><div class="nav-inner"><a class="brand" href="/index.html"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a><nav class="primary-nav" aria-label="Ana menü"><a href="/index.html">Ana Sayfa</a><a href="/yaghane">Yağ Fabrikası</a><a href="/tezgah">Tezgâh</a><a href="/index.html#guvenlik">Güvenlik</a></nav><details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobil menü"><a href="/index.html">Ana Sayfa</a><a href="/yaghane">Yağ Fabrikası</a><a href="/tezgah">Tezgâh</a><a href="/index.html#guvenlik">Güvenlik</a></nav></details></div></header>
+{doc_nav}
 <main id="icerik" class="doc-main">{body}</main>
 {footer}
 </div>
@@ -262,6 +320,7 @@ def render():
     output['index.html'] = rendered_home
     output['isletmeler.html'] = marketing('isletmeler.template')
     output['yaghane/index.html'] = marketing('yaghane.template')
+    output['tezgah/index.html'] = marketing('tezgah.template')
     subject, body = method_string('deletionSubject'), method_string('deletionBody')
     mailto = 'mailto:' + config['CONTACT_EMAIL'] + '?subject=' + quote(subject, safe='') + '&body=' + quote(body, safe='')
     # Bölüm numarası metinde değişebilir (ör. yeni bölüm eklenince 10 → 12); başlığa göre bulunur.
@@ -278,7 +337,7 @@ def render():
 <h3>Konu</h3><p class="mail-subject">{esc(subject)}</p><h3>Mesaj</h3><pre class="mail-body">{esc(body)}</pre>
 <h2>Hangi veriler silinir, hangileri saklanabilir?</h2><p>Aşağıdaki metin, <a href="gizlilik.html#bolum-{retention_no}">Gizlilik Politikası — {retention_no}. Saklama ve silme</a> bölümünden aynen alınmıştır. Sürüm {esc(values['VERSION'])} · {esc(values['DATE'])}</p><div class="retention">{blocks(retention)}</div></article>''')
     output['iletisim.html'] = page('iletisim.html', 'İletişim', 'Zeytin Defteri destek, öneri, hata bildirimi, hesap silme ve kişisel veri başvuruları için iletişim adresi.', f'''<article class="document"><p class="eyebrow">BİZE YAZ</p><h1>İletişim</h1><p>Uygulamayla ilgili soruların, önerilerin ve hata bildirimlerin için yazabilirsin. Hesap silme ve kişisel verilerine ilişkin başvurularını da bu adrese iletebilirsin.</p><p><a class="contact-email" href="mailto:{email}">{email}</a></p><p>Hesap silme başvurusu için <a href="hesap-silme.html">hesap silme adımlarını</a> inceleyebilirsin.</p></article>''')
-    output['404.html'] = page('404.html', 'Sayfa bulunamadı', 'Aradığın sayfa bulunamadı. Zeytin Defteri ana sayfasına dönebilirsin.', '<section class="document"><p class="eyebrow">404</p><h1>Bu sayfayı bulamadık.</h1><p>Bağlantı değişmiş olabilir. Ana sayfadan devam edebilirsin.</p><a class="button" href="/index.html">Ana sayfaya dön</a></section>')
+    output['404.html'] = page('404.html', 'Sayfa bulunamadı', 'Aradığın sayfa bulunamadı. Zeytin Defteri ana sayfasına dönebilirsin.', '<section class="document"><p class="eyebrow">404</p><h1>Bu sayfayı bulamadık.</h1><p>Bağlantı değişmiş olabilir. Ana sayfadan veya ürün sayfalarından devam edebilirsin.</p><div class="doc-actions"><a class="button" href="/index.html">Ana sayfaya dön</a><a class="btn btn-outline" href="/yaghane">Yağ Fabrikası</a><a class="btn btn-outline" href="/tezgah">Tezgâh</a></div></section>')
     output['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n'
     pages = [x for x in output if x.endswith('.html') and x != '404.html']
     output['sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{esc(base)}/{name}</loc></url>\n' for name in pages) + '</urlset>\n'

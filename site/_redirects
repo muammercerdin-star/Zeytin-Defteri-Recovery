@@ -1,4 +1,3 @@
-# W1-W2 geçici yönlendirmeler: W3 (/tezgah) tamamlanana kadar
-# ziyaretçiler mevcut İşletmeler sayfasındaki Tezgâh bölümüne yönlenir.
-/tezgah /isletmeler.html#tezgah 302
-/tezgah/ /isletmeler.html#tezgah 302
+# W3 tamamlandı: /tezgah artık bağımsız sayfa (/tezgah/index.html).
+# Eski CSS yolunu isteyen önbellekler ortak stil dosyasına yönlenir.
+/style.css /site.css 301
