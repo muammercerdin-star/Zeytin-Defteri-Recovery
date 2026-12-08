@@ -109,9 +109,14 @@ def render():
              ('hesap-silme.html', 'Hesap silme'), ('iletisim.html', 'İletişim')]
     footer = ('<footer class="site-footer"><div class="footer-inner"><div class="footer-top">'
               '<a class="brand" href="/index.html"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>'
-              '<a href="/isletmeler.html">İşletmeler</a></div><nav aria-label="Yasal bilgiler">' + ''.join(
+              '<nav class="footer-nav" aria-label="Site bölümleri">'
+              '<a href="/index.html">Ana Sayfa</a>'
+              '<a href="/yaghane">Yağ Fabrikası</a>'
+              '<a href="/tezgah">Tezgâh</a>'
+              '<a href="/isletmeler.html">İşletmeler</a>'
+              '</nav></div><nav aria-label="Yasal bilgiler">' + ''.join(
                   f'<a href="/{href}">{label}</a>' for href, label in links) +
-              '</nav><p>© 2026 Zeytin Defteri</p></div></footer>')
+              '</nav><p class="footer-copy">© 2026 Zeytin Defteri</p></div></footer>')
 
     def mailto(subject, body):
         return esc('mailto:' + config['CONTACT_EMAIL'] + '?subject=' + quote(subject, safe='') +
@@ -149,6 +154,7 @@ def render():
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0F1F2A">
 <title>{esc(title)} · Zeytin Defteri</title>
 <meta name="description" content="{esc(description)}">
 <meta property="og:title" content="{esc(title)} · Zeytin Defteri">
@@ -159,12 +165,12 @@ def render():
 <meta property="og:image" content="{esc(base)}/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
 <a class="skip" href="#icerik">İçeriğe geç</a>
 <div class="shell">
-<header class="site-nav"><div class="nav-inner"><a class="brand" href="/index.html"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a><a class="nav-back" href="/index.html">Ana sayfa</a></div></header>
+<header class="site-nav"><div class="nav-inner"><a class="brand" href="/index.html"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a><nav class="primary-nav" aria-label="Ana menü"><a href="/index.html">Ana Sayfa</a><a href="/yaghane">Yağ Fabrikası</a><a href="/tezgah">Tezgâh</a><a href="/index.html#guvenlik">Güvenlik</a></nav><details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobil menü"><a href="/index.html">Ana Sayfa</a><a href="/yaghane">Yağ Fabrikası</a><a href="/tezgah">Tezgâh</a><a href="/index.html#guvenlik">Güvenlik</a></nav></details></div></header>
 <main id="icerik" class="doc-main">{body}</main>
 {footer}
 </div>
@@ -218,18 +224,18 @@ def render():
             'Kişisel alanlar gizlenmiştir; görünüm güncel sürümde farklı olabilir.</p></div>'
             '<div class="real-screen-grid">' + photo_items + '</div></section>'
         )
-    # Gerçek ekranlar varsa girişteki temsili telefon yerine gerçek ana sayfa görüntüsü gösterilir.
+    # Gerçek ekranlar varsa ve şablon HERO_GORSEL işareti içeriyorsa gerçek ana sayfa görüntüsü yerleştirilir.
     hero = re.search(r'<!-- HERO_GORSEL_BASLA -->.*?<!-- HERO_GORSEL_BITIR -->', homepage_template, re.S)
-    if not hero:
-        raise ValueError('Ana sayfa giriş görseli işaretleri eksik')
-    hero_html = hero[0]
-    if present:
-        hero_html = ('<figure class="hero-shot"><img width="360" height="731" fetchpriority="high" '
-                     'src="/assets/screenshots/ana-sayfa.webp" alt="Zeytin Defteri ana sayfa ekranı: '
-                     'zeytin takvimi ve hava durumu"><figcaption>Uygulamadan gerçek ekran görüntüsü. '
-                     'Kişisel alanlar gizlenmiştir.</figcaption></figure>')
-    output['index.html'] = (homepage_template.replace(hero[0], hero_html)
-                             .replace(gallery_marker, screen_gallery))
+    rendered_home = homepage_template.replace(gallery_marker, screen_gallery)
+    if hero:
+        hero_html = hero[0]
+        if present:
+            hero_html = ('<figure class="hero-shot"><img width="360" height="731" fetchpriority="high" '
+                         'src="/assets/screenshots/ana-sayfa.webp" alt="Zeytin Defteri ana sayfa ekranı: '
+                         'zeytin takvimi ve hava durumu"><figcaption>Uygulamadan gerçek ekran görüntüsü. '
+                         'Kişisel alanlar gizlenmiştir.</figcaption></figure>')
+        rendered_home = rendered_home.replace(hero[0], hero_html)
+    output['index.html'] = rendered_home
     output['isletmeler.html'] = marketing('isletmeler.template')
     subject, body = method_string('deletionSubject'), method_string('deletionBody')
     mailto = 'mailto:' + config['CONTACT_EMAIL'] + '?subject=' + quote(subject, safe='') + '&body=' + quote(body, safe='')

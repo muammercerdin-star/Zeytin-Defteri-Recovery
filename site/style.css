@@ -1,19 +1,19 @@
 /* Zeytin Defteri — Tezgâh ile ortak renk dili. Dış kaynak yok; sistem yazı tipleri. */
 :root {
-  --navy: #0B1D28;
-  --navy-2: #0D1B26;
-  --navy-3: #16293A;
-  --line-dark: #2A4256;
-  --green: #6CC24A;
-  --green-ink: #2E7D32;
-  --green-ink-2: #1F5E24;
-  --green-soft: #7DD35A;
-  --amber: #E3A63B;
+  --navy: #0F1F2A;
+  --navy-2: #142735;
+  --navy-3: #172D3C;
+  --line-dark: #2B4557;
+  --green: #6CC04A;
+  --green-ink: #24631B;
+  --green-ink-2: #184812;
+  --green-soft: #7FD15E;
+  --amber: #E5A93B;
   --amber-ink: #8A5A00;
   --paper: #FFFFFF;
-  --light: #EEF2F4;
+  --light: #EEF2EC;
   --leaf: #E3F1DC;
-  --ink: #0B1D28;
+  --ink: #0F1F2A;
   --muted: #3A4A55;
   --muted-2: #56666F;
   --on-dark: #F4F7F8;

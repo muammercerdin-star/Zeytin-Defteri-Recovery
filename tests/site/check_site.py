@@ -79,6 +79,16 @@ public class SiteLegalOracle {
         assert normal(re.sub(r'(?m)^- ', '', retention)) in normal(''.join(deletion.text))
     docs = {p.name: Document(p.read_text()) for p in SITE.glob('*.html')}
     assert len(docs) == 8
+    redirects = {}
+    redirects_path = SITE / '_redirects'
+    if redirects_path.is_file():
+        for raw_line in redirects_path.read_text(encoding='utf-8').splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith('#'):
+                continue
+            parts = line.split()
+            assert len(parts) >= 2, raw_line
+            redirects[parts[0]] = parts[1]
     # Tek izinli dış adres: Zeytin Defteri Web (Tezgâh). Yalnız kök adresine bağlantı verilebilir.
     web = config['WEB_URL'].rstrip('/')
     for filename, doc in docs.items():
@@ -109,16 +119,35 @@ public class SiteLegalOracle {
                     assert filename in ('index.html', 'isletmeler.html'), (filename, address)
                     continue
                 assert not parsed.scheme and not parsed.netloc, (filename, address)
-                target = SITE / unquote(parsed.path.lstrip('/')) if parsed.path else SITE / filename
-                assert target.is_file(), (filename, target)
-                if parsed.fragment:
+                resolved = redirects.get(parsed.path, address) if parsed.path in redirects else address
+                resolved_parsed = urlsplit(resolved)
+                target = SITE / unquote(resolved_parsed.path.lstrip('/')) if resolved_parsed.path else SITE / filename
+                if target.is_dir():
+                    target = target / 'index.html'
+                assert target.is_file(), (filename, address, target)
+                fragment = parsed.fragment or resolved_parsed.fragment
+                if fragment:
                     target_doc = docs.get(target.name)
-                    assert target_doc and any(a.get('id') == parsed.fragment for _, a in target_doc.tags), address
+                    assert target_doc and any(a.get('id') == fragment for _, a in target_doc.tags), (address, resolved)
         if filename not in ('index.html', 'isletmeler.html'):
             assert not re.search(r"play\.google\.com", (SITE / filename).read_text(), re.I), filename
-    css = (SITE / 'style.css').read_text()
-    assert '@import' not in css and not re.search(r'url\s*\(', css, re.I)
-    assert ':focus-visible' in css and '@media' in css
+    for css_name in ('style.css', 'site.css'):
+        css = (SITE / css_name).read_text(encoding='utf-8')
+        assert '@import' not in css and not re.search(r'url\s*\(', css, re.I), css_name
+        assert ':focus-visible' in css and '@media' in css, css_name
+    site_css = (SITE / 'site.css').read_text(encoding='utf-8')
+    for token in ('#0F1F2A', '#6CC04A', '#EEF2EC', 'min-height: 44px'):
+        assert token in site_css, token
+    home_doc = docs['index.html']
+    home_hrefs = {a.get('href') for t, a in home_doc.tags if t == 'a' and a.get('href')}
+    for req_href in ('/index.html', '/yaghane', '/tezgah', '#guvenlik', web, config['PLAY_URL'],
+                     '/gizlilik.html', '/kvkk.html', '/kosullar.html', '/hesap-silme.html', '/iletisim.html'):
+        assert req_href in home_hrefs, ('index.html eksik bağlantı', req_href)
+    assert any(t == 'link' and a.get('href') == '/site.css' for t, a in home_doc.tags), 'index.html /site.css bağlı olmalı'
+    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'role-card' in a.get('class', '').split()) == 3
+    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'feature-card' in a.get('class', '').split()) == 4
+    assert any(a.get('id') == 'guvenlik' for _, a in home_doc.tags)
+    assert 'Zeytin Defteri Web ›' in (SITE / 'index.html').read_text(encoding='utf-8')
     headers = (SITE / '_headers').read_text()
     for policy in ["Content-Security-Policy: default-src 'self'", "img-src 'self' data:", "style-src 'self'", "frame-ancestors 'none'", 'Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosniff', 'camera=()', 'microphone=()', 'geolocation=()']:
         assert policy in headers, policy

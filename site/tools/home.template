@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0B1D28">
-<title>Zeytin Defteri · Kağıt defter emekli oldu</title>
-<meta name="description" content="Bahçeni, hasadını, elek kayıtlarını, masrafını ve satışını tek yerde tut. Zeytin Defteri ile emeğinin kaydı cebinde.">
-<meta property="og:title" content="Zeytin Defteri · Kağıt defter emekli oldu">
-<meta property="og:description" content="Bahçeden hasada, elekten satışa: emeğinin kaydı Zeytin Defteri'nde.">
+<meta name="theme-color" content="#0F1F2A">
+<title>Zeytin Defteri · Zeytinden yağa, bahçeden fabrikaya tek defter</title>
+<meta name="description" content="Üretici hasadını sesle kaydeder; yağhane sırasını, kasasını ve deposunu yönetir; tüccar tezgâh başında fişini keser.">
+<meta property="og:title" content="Zeytin Defteri · Zeytinden yağa, bahçeden fabrikaya tek defter">
+<meta property="og:description" content="Bahçeden hasada, tezgâhtan yağ fabrikasına: Ege'nin zeytin ve yağhane sistemi.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="tr_TR">
 <meta property="og:url" content="{{SITE_URL}}/index.html">
@@ -17,137 +17,109 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="/index.html">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/site.css">
 </head>
 <body class="home">
 <a class="skip" href="#icerik">İçeriğe geç</a>
 <header class="site-nav">
  <div class="nav-inner">
   <a class="brand" href="/index.html" aria-label="Zeytin Defteri ana sayfa"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>
-  <nav class="primary-nav" aria-label="Ana menü"><a href="#elek">Elek</a><a href="#bahce">Bahçelerim</a><a href="#masraf">Masraf ve Satış</a><a href="#ses">Sesli kayıt</a><a href="/isletmeler.html">İşletmeler</a></nav>
-  <a class="nav-cta" href="{{PLAY_URL}}">İndir</a>
-  <details class="mobile-menu"><summary>Menü</summary>
-   <nav aria-label="Mobil menü"><a href="#elek">Elek</a><a href="#bahce">Bahçelerim</a><a href="#masraf">Masraf ve Satış</a><a href="#ses">Sesli kayıt</a><a href="/isletmeler.html">İşletmeler</a><a href="#haber">İndir</a></nav>
+  <nav class="primary-nav" aria-label="Ana menü">
+   <a href="/index.html" aria-current="page">Ana Sayfa</a>
+   <a href="/yaghane">Yağ Fabrikası</a>
+   <a href="/tezgah">Tezgâh</a>
+   <a href="#guvenlik">Güvenlik</a>
+  </nav>
+  <a class="nav-cta" href="{{PLAY_URL}}">Google Play'den İndir</a>
+  <details class="mobile-menu">
+   <summary>Menü</summary>
+   <nav aria-label="Mobil menü">
+    <a href="/index.html" aria-current="page">Ana Sayfa</a>
+    <a href="/yaghane">Yağ Fabrikası</a>
+    <a href="/tezgah">Tezgâh</a>
+    <a href="#guvenlik">Güvenlik</a>
+    <a class="mobile-web" href="{{WEB_URL}}">Zeytin Defteri Web ›</a>
+    <a class="mobile-cta" href="{{PLAY_URL}}">Google Play'den İndir</a>
+   </nav>
   </details>
  </div>
 </header>
 <a class="ribbon" href="{{WEB_URL}}">Bilgisayardan mı bakıyorsun? Tezgâhını büyük ekranda aç. <span>Zeytin Defteri Web ›</span></a>
 
 <main id="icerik">
-<section class="hero" aria-labelledby="hero-title">
- <h1 id="hero-title">Zeytin Defteri</h1>
- <p class="tagline">Kağıt defter emekli oldu.</p>
- <p class="lead">Bahçeni, hasadını, elek kayıtlarını, masrafını ve satışını tek yerde tut.</p>
- <div class="actions"><a class="btn btn-primary" href="{{PLAY_URL}}">Google Play’den indir</a><a class="btn btn-outline" href="#elek">Daha fazla bilgi</a></div>
- <!-- HERO_GORSEL_BASLA -->
- <figure class="hero-phone">
-  <div class="phone">
-   <div class="phone-screen">
-    <p class="phone-kicker">ELEK KAYDI</p>
-    <p class="phone-title">Her kilo kayıt altında.</p>
-    <ul class="grade-list">
-     <li><span class="grade g0">★</span><span>Double</span><strong>5 kg</strong></li>
-     <li><span class="grade g1">1</span><span>1 Numara</span><strong>15 kg</strong></li>
-     <li><span class="grade g2">2</span><span>2 Numara</span><strong>15 kg</strong></li>
-     <li><span class="grade g3">3</span><span>3 Numara</span><strong>20 kg</strong></li>
-     <li><span class="grade g4">4</span><span>4 Numara</span><strong>25 kg</strong></li>
-    </ul>
-   </div>
+<section class="hero-gate" aria-labelledby="hero-title">
+ <div class="container">
+  <p class="hero-pill">Ege'nin zeytin ve yağhane sistemi</p>
+  <h1 id="hero-title">Zeytinden yağa, bahçeden fabrikaya tek defter.</h1>
+  <p class="hero-lead">Üretici hasadını sesle kaydeder; yağhane sırasını, kasasını ve deposunu yönetir; tüccar tezgâh başında fişini keser.</p>
+  <div class="role-grid">
+   <article class="role-card role-featured">
+    <p class="role-kicker">Çiftçi / Üretici</p>
+    <h2>Bahçe &amp; Hasat Defteri</h2>
+    <p>Sesli kayıt (Tanecik), elek, masraf, alacak ve yağhane sıram takibi. Ücretsiz.</p>
+    <div class="role-actions">
+     <a class="btn btn-primary" href="{{PLAY_URL}}">Uygulamayı İndir</a>
+    </div>
+   </article>
+   <article class="role-card">
+    <p class="role-kicker">Yağ Fabrikası</p>
+    <h2>Yağhane Yönetim Sistemi</h2>
+    <p>Canlı sıra, TV panosu, kantar, cari, kasa, depo, SMS ve Patron kokpiti.</p>
+    <div class="role-actions">
+     <a class="btn btn-outline-light" href="/yaghane">/yaghane İncele →</a>
+    </div>
+   </article>
+   <article class="role-card">
+    <p class="role-kicker">Tüccar / Alım</p>
+    <h2>Tezgâh &amp; Alım Ekranı</h2>
+    <p>Hızlı tartım, elek sınıflandırma, anlık hesap ve 58 mm fiş yazdırma.</p>
+    <div class="role-actions">
+     <a class="btn btn-outline-light" href="/tezgah">/tezgah İncele →</a>
+     <a class="role-web-link" href="{{WEB_URL}}">Zeytin Defteri Web ›</a>
+    </div>
+   </article>
   </div>
-  <figcaption>Temsili görünüm. Örnek değerlerdir.</figcaption>
- </figure>
- <!-- HERO_GORSEL_BITIR -->
-</section>
-<!-- GERCEK_EKRANLAR -->
-
-<section class="band band-dark" id="ses" aria-labelledby="ses-title">
- <h2 id="ses-title">Söyle, yazılsın.</h2>
- <p class="sub">Elek başında, eller tozlu. Sesin yeter.</p>
- <div class="voice" aria-label="Temsili sesli kayıt örneği">
-  <p class="voice-bubble"><span class="mic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></span>“3 numara, 20 kilo.”</p>
-  <div class="voice-card"><p class="voice-meta">Elek kaydı · örnek</p><p class="voice-row"><span>3 Numara</span><span>20 kg</span></p><p class="voice-ok">✓ Kaydedildi</p></div>
  </div>
 </section>
 
-<div class="tiles">
- <section class="tile tile-light" id="elek" aria-labelledby="elek-title">
-  <h2 id="elek-title">Elek</h2>
-  <p>Double'dan 4 numaraya, her kilo kayıtta.</p>
-  <div class="tile-card">
-   <p class="row"><span>Double</span><strong>5 kg</strong></p>
-   <p class="row"><span>1 Numara</span><strong>15 kg</strong></p>
-   <p class="row"><span>2 Numara</span><strong>15 kg</strong></p>
-   <p class="row"><span>3 Numara</span><strong>20 kg</strong></p>
-   <p class="note">Örnek değerler</p>
+<section class="producer-section" aria-labelledby="uretici-ozellik-baslik">
+ <div class="container">
+  <h2 id="uretici-ozellik-baslik" class="section-title">Üretici Uygulamasında Neler Var?</h2>
+  <div class="producer-grid">
+   <article class="feature-card">
+    <p class="feature-kicker">Sesli Asistan</p>
+    <h3>Tanecik ile Kayıt</h3>
+    <p>"500 kg zeytin" de, kayıt kendiliğinden yazılsın.</p>
+   </article>
+   <article class="feature-card">
+    <p class="feature-kicker">Yağhane Sıram</p>
+    <h3>Sırada Bekleme</h3>
+    <p>Sıran yaklaşınca ve yağın çıkınca haber gelsin.</p>
+   </article>
+   <article class="feature-card">
+    <p class="feature-kicker">Elek &amp; Hasat</p>
+    <h3>Net Kazanç</h3>
+    <p>Yevmiye, mazot, gübre ve elek satışları tek yerde.</p>
+   </article>
+   <article class="feature-card">
+    <p class="feature-kicker">Çevrimdışı</p>
+    <h3>İnternet Şart Değil</h3>
+    <p>Tarlada kaydedilir, çekim gelince yedeklenir.</p>
+   </article>
   </div>
- </section>
- <section class="tile tile-leaf" id="bahce" aria-labelledby="bahce-title">
-  <h2 id="bahce-title">Bahçelerim</h2>
-  <p>Her bahçenin ayrı bir hikâyesi var. Ağacını, sulamasını, gübresini ayrı ayrı tut.</p>
-  <div class="tile-card">
-   <p class="card-kicker">ÖRNEK BAHÇE</p>
-   <p class="card-title">Örnek Zeytinlik</p>
-   <p class="row"><span>Ağaç</span><strong>120</strong></p>
-   <p class="row"><span>Çeşit</span><strong>Gemlik</strong></p>
-   <p class="row"><span>Son işlem</span><strong>Sulama</strong></p>
-  </div>
- </section>
- <section class="tile tile-dark" id="masraf" aria-labelledby="masraf-title">
-  <h2 id="masraf-title">Masraf ve Satış</h2>
-  <p>Giderini yaz. Satışını unutma.</p>
-  <div class="tile-card card-dark">
-   <p class="row"><span>Bahçe masrafı</span><strong class="minus">−₺1.250</strong></p>
-   <p class="row"><span>Zeytin satışı</span><strong class="plus">+₺7.500</strong></p>
-   <p class="row total"><span>Fark</span><strong>₺6.250</strong></p>
-   <p class="note">Temsili veri</p>
-  </div>
- </section>
- <section class="tile tile-light" aria-labelledby="isletme-title">
-  <h2 id="isletme-title">İşletmeler için</h2>
-  <p>Tüccarlar için Tezgâh, büyük ekranda. Yağhaneler için Yağhane sırası: üretici sırasını telefonundan görür.</p>
-  <div class="actions"><a class="btn btn-primary btn-small" href="/isletmeler.html">İşletmeler</a><a class="btn btn-outline btn-small" href="/isletmeler.html#yaghane">Yağhane sırası</a></div>
-  <div class="laptop" aria-hidden="true"><div class="laptop-screen"><span class="bar w60"></span><span class="bar w80"></span><span class="bar w70"></span><span class="qr"></span></div><div class="laptop-base"></div></div>
- </section>
-</div>
-
-<div class="tiles tiles-soon">
- <section class="tile tile-dark tile-short" aria-labelledby="piyasa-title">
-  <p class="chip">Geliştiriliyor</p>
-  <h2 id="piyasa-title">Bölge Piyasası</h2>
-  <p>Üreticilerin anonim satış kayıtlarından bölgendeki gerçek fiyat.</p>
- </section>
- <section class="tile tile-light tile-short" aria-labelledby="lig-title">
-  <p class="chip chip-dark">Geliştiriliyor</p>
-  <h2 id="lig-title">Zeytin Ligi</h2>
-  <p>Emeğini bölgendeki üreticilerle karşılaştır.</p>
- </section>
-</div>
-
-<section class="band" aria-labelledby="adim-title">
- <h2 id="adim-title">Üç adım. Hepsi bu.</h2>
- <ol class="steps">
-  <li><span class="step-n">1</span><h3>Bahçeni ekle.</h3><p>Adını, yerini ve ağaç sayısını gir.</p></li>
-  <li><span class="step-n">2</span><h3>İşini kaydet.</h3><p>Sulama, gübre, hasat, elek. Yaz ya da söyle.</p></li>
-  <li><span class="step-n">3</span><h3>Hesabını gör.</h3><p>Ne harcadın, ne kazandın, tek ekranda.</p></li>
- </ol>
+ </div>
 </section>
 
-<section class="band band-soft" aria-labelledby="guven-title">
- <h2 id="guven-title">Senin emeğin.<br>Senin verin.</h2>
- <ul class="trust">
-  <li><span class="trust-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg></span>Bu sitede çerez, reklam ve takip yok.</li>
-  <li><span class="trust-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span>Tezgâh bağlantısı uçtan uca şifreli.</li>
-  <li><span class="trust-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"></rect><path d="M11 18h2"></path></svg></span>Bilgisayara yetkiyi telefondan sen verirsin.</li>
- </ul>
+<section id="guvenlik" class="trust-section" aria-labelledby="guvenlik-baslik">
+ <div class="container">
+  <div class="trust-strip">
+   <p id="guvenlik-baslik" class="trust-copy"><strong>Sıfır-Bilgi Gizlilik:</strong> İsim, tutar, kasa ve cari verileri fabrika anahtarıyla şifrelenir. Sunucu düz metin görmez.</p>
+   <a class="btn btn-outline-light" href="/isletmeler.html#guvenlik">Güvenlik Mimarisi →</a>
+  </div>
+ </div>
 </section>
 
-<section class="band cta" id="haber" aria-labelledby="haber-title">
- <span class="mark mark-big" aria-hidden="true">Z</span>
- <h2 id="haber-title">Emeğinin kaydı.<br>Cebinde.</h2>
- <p class="sub">Zeytin Defteri Google Play’de. Ücretsiz indir, bu sezondan kullanmaya başla.</p>
- <div class="actions"><a class="btn btn-primary" href="{{PLAY_URL}}">Google Play’den indir</a></div>
- <p class="fine">Android telefonlar için. Bu sezon tüm özellikler ücretsiz.</p>
-</section>
+<!-- GERCEK_EKRANLAR -->
 </main>
 {{FOOTER}}
 </body>
