@@ -1,7 +1,7 @@
 // Elle giriş: yağhane kısa adı + 4 haneli kod + (telefonun son 2 hanesi ya da kasa sayısı) → kendi sıra sayfası.
 const form = document.getElementById("form");
 const mesaj = document.getElementById("mesaj");
-const parametre = new URLSearchParams(window.location.search).get("f");
+const parametre = (new URLSearchParams(window.location.search).get("f") || "").trim().toLocaleLowerCase("tr-TR");
 if (parametre && /^[a-z0-9]{2,32}$/.test(parametre)) {
   form.fabrika.value = parametre;
   form.kod.focus();
@@ -11,7 +11,7 @@ form.addEventListener("submit", async (olay) => {
   olay.preventDefault();
   mesaj.classList.add("gizli");
   const govde = {
-    fabrika: form.fabrika.value.trim().toLowerCase(),
+    fabrika: form.fabrika.value.trim().toLocaleLowerCase("tr-TR"),
     kod: form.kod.value.trim(),
     ek: form.ek.value.trim(),
   };

@@ -5,7 +5,7 @@ import { fisYazdir, sonucFisiYazdir } from "./fis.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -18,6 +18,9 @@ const durum = {
   anahtarDurumu: null,
   adlar: new Map(),
   gonderiliyor: false,
+  yeniGonderiliyor: false,
+  sonIslem: new Map(),
+  cikisZamanlayici: null,
   acik: null,
   onay: {},
 };
@@ -25,7 +28,12 @@ const durum = {
 const $ = (id) => document.getElementById(id);
 
 function mesajGoster(metin, tur = "bilgilendirme") {
-  const kutu = el("div", tur, metin);
+  const kutu = el("div", "mesaj-oge " + tur);
+  kutu.setAttribute("role", tur === "hata" || tur === "uyari" ? "alert" : "status");
+  kutu.append(el("span", "mesaj-metin", metin));
+  const kapat = dugme("✕", "mesaj-kapat", () => kutu.remove());
+  kapat.setAttribute("aria-label", "Bildirimi kapat");
+  kutu.append(kapat);
   $("mesajlar").appendChild(kutu);
   setTimeout(() => kutu.remove(), 12000);
 }
@@ -122,10 +130,17 @@ async function adOf(s) {
 }
 
 function islem(tur, id, yol, govde, ozet) {
+  const anahtar = tur + ":" + id + ":" + (govde.yon || "");
+  const simdi = Date.now();
+  const bekleMs = tur === "tasi" ? 400 : 1500;
+  if (simdi - (durum.sonIslem.get(anahtar) || 0) < bekleMs) {
+    return;
+  }
+  durum.sonIslem.set(anahtar, simdi);
   govde.op_id = islemKimligi();
   kuyruk.ekle({ tur, id, yol, govde, ozet });
   durum.acik = null;
-  ciz();
+  ciz(true);
   gonder();
 }
 
@@ -171,56 +186,71 @@ function formAc(ac) {
 
 async function yeniEkle(olay) {
   olay.preventDefault();
+  if (durum.yeniGonderiliyor) {
+    return;
+  }
   const v = durum.veri;
   if (!v) {
     return;
   }
-  const yedek = yedekler.al(v.gun, oncekiGun(v.gun));
-  if (!yedek && !durum.cevrimici) {
-    $("y-hata").textContent = "İnternet yok ve yedek kod kalmadı. Kodu fişe elle yaz, bağlantı gelince müşteriyi ekle.";
-    $("y-hata").classList.remove("gizli");
-    return;
+  const gonderDugme = $("yeni-form").querySelector('button[type="submit"]');
+  durum.yeniGonderiliyor = true;
+  if (gonderDugme) {
+    gonderDugme.disabled = true;
   }
-  const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kap: durum.kapSecim.kap(), kasa: $("y-kasa").value, kg: $("y-kg").value };
-  const opId = islemKimligi();
-  const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, opId, yedek, durum.listeHam);
-  if (g.hata) {
-    if (yedek) {
-      yedekler.ekle([yedek]);
+  try {
+    const yedek = yedekler.al(v.gun, oncekiGun(v.gun));
+    if (!yedek && !durum.cevrimici) {
+      $("y-hata").textContent = "İnternet yok ve yedek kod kalmadı. Kodu fişe elle yaz, bağlantı gelince müşteriyi ekle.";
+      $("y-hata").classList.remove("gizli");
+      return;
     }
-    $("y-hata").textContent = g.hata;
-    $("y-hata").classList.remove("gizli");
-    return;
-  }
-  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
-  if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
-    if (yedek) {
-      yedekler.ekle([yedek]);
+    const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kap: durum.kapSecim.kap(), kasa: $("y-kasa").value, kg: $("y-kg").value };
+    const opId = islemKimligi();
+    const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, opId, yedek, durum.listeHam);
+    if (g.hata) {
+      if (yedek) {
+        yedekler.ekle([yedek]);
+      }
+      $("y-hata").textContent = g.hata;
+      $("y-hata").classList.remove("gizli");
+      return;
     }
-    $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
-    $("y-hata").classList.remove("gizli");
-    return;
+    const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
+    if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
+      if (yedek) {
+        yedekler.ekle([yedek]);
+      }
+      $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
+      $("y-hata").classList.remove("gizli");
+      return;
+    }
+    kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg) });
+    durum.sonEklenen = {
+      opId,
+      tel: g.tel,
+      kod: yedek ? yedek.kod : null,
+      link: yedek ? yedek.link : null,
+      siraNo: null,
+      ad: String(form.ad || "").trim(),
+      kap: g.govde.kap,
+      kasa: g.govde.kasa,
+      kg: g.govde.kg,
+      zaman: Date.now(),
+    };
+    if (g.tel && yedek) {
+      defter().kaydet(yedek.kod, { tel: g.tel, link: yedek.link, siraNo: null, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg });
+    }
+    formAc(false);
+    eklendiGoster();
+    await ciz(true);
+    await gonder();
+  } finally {
+    durum.yeniGonderiliyor = false;
+    if (gonderDugme) {
+      gonderDugme.disabled = false;
+    }
   }
-  kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg) });
-  durum.sonEklenen = {
-    opId,
-    tel: g.tel,
-    kod: yedek ? yedek.kod : null,
-    link: yedek ? yedek.link : null,
-    siraNo: null,
-    ad: String(form.ad || "").trim(),
-    kap: g.govde.kap,
-    kasa: g.govde.kasa,
-    kg: g.govde.kg,
-    zaman: Date.now(),
-  };
-  if (g.tel && yedek) {
-    defter().kaydet(yedek.kod, { tel: g.tel, link: yedek.link, siraNo: null, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg });
-  }
-  formAc(false);
-  eklendiGoster();
-  await ciz();
-  await gonder();
 }
 
 function eklendiGuncelle(s) {
@@ -302,7 +332,7 @@ function siradaSatiri(s, ad, ilk, son) {
     asagi.disabled = son;
     const diger = dugme("⋯", "kucuk", () => {
       durum.acik = durum.acik === s.id ? null : s.id;
-      ciz();
+      ciz(true);
     });
     diger.setAttribute("aria-label", "Diğer işlemler");
     is.append(dugme("Başlat", "ana kucuk", () => islem("baslat", s.id, "/api/yaghane/sira/" + s.id + "/baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi, diger);
@@ -401,7 +431,8 @@ function teslimGeriDugmesi(s) {
   if (s.bekliyor || !teslimGeriAlinabilir(s, Date.now())) {
     return null;
   }
-  const b = dugme("Teslimi geri al", "kucuk", () => {
+  const dk = teslimGeriKalanDk(s, Date.now());
+  const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk", () => {
     if (b.dataset.emin === "1") {
       islem("geri", s.id, "/api/yaghane/sira/" + s.id + "/geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod);
       return;
@@ -461,7 +492,7 @@ function yagFormu(s) {
   kaydet.type = "submit";
   form.append(giris, asitKutu, kaydet, dugme("Vazgeç", "kucuk", () => {
     durum.acik = null;
-    ciz();
+    ciz(true);
   }), hata);
   form.addEventListener("submit", (olay) => {
     olay.preventDefault();
@@ -522,7 +553,7 @@ function bitenSatiri(s, ad) {
   if (!s.teslim) {
     is.append(dugme(s.yag_kg ? "Düzelt" : "Yağ yaz", "kucuk", () => {
       durum.acik = anahtar;
-      ciz();
+      ciz(true);
     }));
   }
   if (s.yag_kg) {
@@ -535,7 +566,7 @@ function bitenSatiri(s, ad) {
   return [satir];
 }
 
-async function ciz() {
+async function ciz(zorla = false) {
   const v = durum.veri;
   const bekleyen = kuyruk.sayi();
   const cevrim = $("cevrim");
@@ -553,9 +584,16 @@ async function ciz() {
   $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
   $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
   $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "ara" : "–");
-  if (durum.sonDuraklama !== v.ayar.duraklama || !$("durakla-yer").childNodes.length && !v.ayar.duraklama) {
+  const durakOnayAcik = Boolean($("durakla-yer").querySelector('[data-emin="1"]'));
+  if (!durakOnayAcik && (durum.sonDuraklama !== v.ayar.duraklama || !$("durakla-yer").childNodes.length && !v.ayar.duraklama)) {
     durum.sonDuraklama = v.ayar.duraklama;
     duraklamaCiz($("durakla-bant"), $("durakla-yer"), v.ayar.duraklama, yukle, mesajGoster);
+  }
+  const odak = document.activeElement;
+  const acikOnay = document.querySelector('#isleniyor [data-emin="1"], #sirada [data-emin="1"], #biten [data-emin="1"]');
+  const listeOdak = odak && (odak.tagName === "INPUT" || odak.tagName === "SELECT" || odak.tagName === "TEXTAREA") && odak.closest && odak.closest("#isleniyor, #sirada, #biten");
+  if (!zorla && (durum.acik !== null || acikOnay || listeOdak)) {
+    return;
   }
   const liste = yerelGorunum(v.sira, kuyruk.liste(), Date.now());
   const adlar = await Promise.all(liste.map(adOf));
@@ -598,6 +636,19 @@ async function tazele() {
   }
 }
 
+function cikisOnaySifirla() {
+  const b = $("cikis");
+  if (!b) {
+    return;
+  }
+  delete b.dataset.emin;
+  b.textContent = "Çıkış";
+  if (durum.cikisZamanlayici) {
+    clearTimeout(durum.cikisZamanlayici);
+    durum.cikisZamanlayici = null;
+  }
+}
+
 function basla() {
   qrAnahtariniAl();
   $("yeni-ac").addEventListener("click", () => formAc(true));
@@ -632,12 +683,42 @@ function basla() {
       mesajGoster("Gönderilmeyi bekleyen işlem var; bağlantı gelince çıkış yap.", "uyari");
       return;
     }
-    cikisYap(d, durum.veri ? durum.veri.yaghane.kisa_ad : "");
+    const b = $("cikis");
+    if (b.dataset.emin === "1") {
+      cikisOnaySifirla();
+      cikisYap(d, durum.veri ? durum.veri.yaghane.kisa_ad : "");
+      return;
+    }
+    b.dataset.emin = "1";
+    b.textContent = "Emin misin? Çık";
+    durum.cikisZamanlayici = setTimeout(cikisOnaySifirla, 6000);
+  });
+  document.addEventListener("keydown", (olay) => {
+    if (olay.key !== "Escape" || olay.ctrlKey || olay.altKey || olay.metaKey) {
+      return;
+    }
+    if (!$("eklendi").classList.contains("gizli")) {
+      $("eklendi").classList.add("gizli");
+      durum.sonEklenen = null;
+      return;
+    }
+    if (durum.acik !== null) {
+      durum.acik = null;
+      ciz(true);
+      return;
+    }
+    if (!$("yeni-form").classList.contains("gizli")) {
+      formAc(false);
+      return;
+    }
+    if ($("cikis") && $("cikis").dataset.emin === "1") {
+      cikisOnaySifirla();
+    }
   });
   window.addEventListener("online", tazele);
   window.addEventListener("offline", () => {
     durum.cevrimici = false;
-    ciz();
+    ciz(true);
   });
   setInterval(() => {
     if (document.visibilityState === "visible") {

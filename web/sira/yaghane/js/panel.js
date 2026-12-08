@@ -4,10 +4,10 @@
 // Rozetler ofis.js'in zaten çektiği /api/yaghane/gun cevabından gelir (panelVerisi); ek istek yok.
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
-import { kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
-import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaUstDugmeleri } from "./kasaDefteri.js";
+import { cariOnbellekTemizle, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
+import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
-import { stokGorunur, stokGostergeKabi, stokKabi, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
+import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
@@ -15,7 +15,7 @@ import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi } from "./kantarPanel.js";
 import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 
 const SAAT_MS = 15000;
-const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false };
+const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null };
 
 function $(id) {
   return document.getElementById(id);
@@ -187,8 +187,8 @@ function parcalariTopla(main) {
     yeniAc: $("yeni-ac"),
     tvAdres: tv ? tv.getAttribute("href") : "/yaghane/tv.html",
     uyarilar: [$("mesajlar"), $("anahtar-uyari"), $("durakla-bant"), $("takili-uyari")],
-    ortak: [$("yeni-form"), $("qr-panel")],
-    sira: [main.querySelector(".ofis-ust.alti"), main.querySelector(".sira-baslik"), $("ara-sonuc"), $("tablo").closest(".tablo-kutu")],
+    ortak: [$("ara-sonuc"), $("yeni-form"), $("qr-panel")],
+    sira: [main.querySelector(".ofis-ust.alti"), main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu")],
     bitenler: $("bitenler"),
     raporKart,
     ayarForm: $("ayar-form"),
@@ -485,12 +485,19 @@ function aramaSayfasi() {
 }
 
 function kisayol(olay) {
-  if (olay.key === "Escape" && document.body.classList.contains("panel-menu-acik")) {
-    menuAcKapat(false);
-    $("panel-menu-dugme").focus();
+  const eylem = kisayolEylemi(olay);
+  if (eylem === "kapat") {
+    if (document.body.classList.contains("panel-menu-acik")) {
+      olay.preventDefault();
+      menuAcKapat(false);
+      $("panel-menu-dugme").focus();
+      return;
+    }
+    if (panel.kapat && panel.kapat()) {
+      olay.preventDefault();
+    }
     return;
   }
-  const eylem = kisayolEylemi(olay);
   if (eylem === "yeni") {
     olay.preventDefault();
     yeniMusteri();
@@ -587,14 +594,22 @@ export function panelBagla(yardim) {
   if (!panel.kuruldu) {
     return;
   }
+  panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
   const paraBeklet = sahaModuAcikMi() ? sahaParaBeklet : null;
   gostergeYardimi(yardim);
-  kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
+  kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet, kasaTemizle: kasaOnbellekTemizle });
   kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
   smsYardimi(yardim);
   bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
   stokYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
   raporPanelYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
+  return {
+    teslimGeri() {
+      kasaOnbellekTemizle();
+      stokOnbellekTemizle();
+      return cariOnbellekTemizle();
+    },
+  };
 }
 
 if (typeof document !== "undefined") {

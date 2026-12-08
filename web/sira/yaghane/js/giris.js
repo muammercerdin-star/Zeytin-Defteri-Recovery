@@ -1,14 +1,29 @@
 import { api, qrAnahtariniAl } from "./ortak.js";
 
-function hedef(rol) {
-  return rol === "ofis" ? "/yaghane/ofis.html" : "/yaghane/havuzcu.html";
+const IZINLI_DON = new Set(["/yaghane/tv.html", "/yaghane/ofis.html"]);
+
+/** Giriş sonrası güvenli hedef: TV panosundan 401 ile gelindiyse ofis kullanıcısı TV'ye döner. */
+export function girisHedefi(rol, arama = "") {
+  if (rol !== "ofis") {
+    return "/yaghane/havuzcu.html";
+  }
+  try {
+    const don = new URLSearchParams(String(arama || "")).get("don");
+    if (don && IZINLI_DON.has(don)) {
+      return don;
+    }
+  } catch {
+    // geçersiz sorgu parametresi varsayılana düşer
+  }
+  return "/yaghane/ofis.html";
 }
 
 async function basla() {
   qrAnahtariniAl();
+  const arama = window.location.search;
   const acik = await api("/api/yaghane/gun").catch(() => null);
   if (acik && acik.status === 200) {
-    window.location.replace(hedef(acik.body.ben.rol));
+    window.location.replace(girisHedefi(acik.body.ben.rol, arama));
     return;
   }
   const form = document.getElementById("form");
@@ -19,7 +34,7 @@ async function basla() {
     mesaj.classList.add("gizli");
     gir.disabled = true;
     const bas = performance.now();
-    const govde = { kullanici_adi: form.ad.value.trim().toLowerCase(), sifre: form.sifre.value };
+    const govde = { kullanici_adi: form.ad.value.trim().toLocaleLowerCase("tr-TR"), sifre: form.sifre.value };
     let r = null;
     try {
       r = await api("/api/yaghane/giris", "POST", govde);
@@ -34,7 +49,7 @@ async function basla() {
       } catch {
         // ölçü işi bozmaz
       }
-      window.location.replace(hedef(r.body.rol));
+      window.location.replace(girisHedefi(r.body.rol, arama));
       return;
     }
     let metin = (r.body && r.body.mesaj) || "Giriş yapılamadı.";
@@ -49,4 +64,6 @@ async function basla() {
   });
 }
 
-basla();
+if (typeof document !== "undefined") {
+  basla();
+}

@@ -31,7 +31,7 @@ async function durumGoster() {
   try {
     const sub = await abonelikBul();
     if (sub) {
-      $("bildirim-durum").textContent = "Açık: sıran yaklaşınca telefonuna haber geleceğiz.";
+      $("bildirim-durum").textContent = "Açık: sıran yaklaşınca telefonuna haber vereceğiz.";
       $("bildirim-dugme").textContent = "Bildirimi kapat";
       $("bildirim-dugme").dataset.acik = "1";
     } else {

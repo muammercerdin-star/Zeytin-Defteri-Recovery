@@ -237,7 +237,8 @@ export function yaziAlaniMi(hedef) {
 }
 
 /**
- * Klavye kısayolu: F2 → "yeni" (Yeni müşteri), "/" → "ara". Bir alan odaktayken ya da Ctrl/Alt/Meta ile null.
+ * Klavye kısayolu: F2 → "yeni" (Yeni müşteri, yazı alanlarında da çalışır), Escape → "kapat",
+ * "/" → "ara" (yazı alanı odaktayken null). Ctrl/Alt/Meta ile null.
  * olay: keydown olayı (ya da { key, target, ctrlKey, altKey, metaKey } taşıyan düz nesne).
  */
 export function kisayolEylemi(olay) {
@@ -247,11 +248,14 @@ export function kisayolEylemi(olay) {
   if (olay.ctrlKey || olay.altKey || olay.metaKey) {
     return null;
   }
-  if (yaziAlaniMi(olay.target)) {
-    return null;
-  }
   if (olay.key === "F2") {
     return "yeni";
+  }
+  if (olay.key === "Escape") {
+    return "kapat";
+  }
+  if (yaziAlaniMi(olay.target)) {
+    return null;
   }
   if (olay.key === "/") {
     return "ara";
