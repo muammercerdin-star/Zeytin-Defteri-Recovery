@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Statik sitenin sözleşmesi; Java kaynak davranışı bağımsız JVM oracle ile karşılaştırılır."""
+import hashlib
 import html
 from html.parser import HTMLParser
 import importlib.util
@@ -95,6 +96,12 @@ public class SiteLegalOracle {
     for filename, doc in docs.items():
         assert any(t == 'html' and a.get('lang') == 'tr' for t, a in doc.tags), filename
         assert any(t == 'title' for t, a in doc.tags), filename
+        assert any(
+            t == 'meta'
+            and a.get('name') == 'viewport'
+            and a.get('content') == 'width=device-width, initial-scale=1'
+            for t, a in doc.tags
+        ), (filename, 'viewport meta eksik')
         for key, value in [('name', 'description'), ('property', 'og:title'), ('property', 'og:description')]:
             assert any(t == 'meta' and a.get(key) == value and a.get('content', '').strip() for t, a in doc.tags), (filename, value)
         assert re.search(r'<title>[^<]+</title>', (SITE / filename).read_text(encoding='utf-8'))
@@ -144,6 +151,8 @@ public class SiteLegalOracle {
         assert '@import' not in css and not re.search(r'url\s*\(', css, re.I), css_name
         assert ':focus-visible' in css and '@media' in css, css_name
     site_css = (SITE / 'site.css').read_text(encoding='utf-8')
+    css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
+    expected_site_css = f'/site.css?v={css_hash}'
     for token in ('#0F1F2A', '#6CC04A', '#EEF2EC', 'min-height: 44px'):
         assert token in site_css, token
     home_doc = docs['index.html']
@@ -151,7 +160,7 @@ public class SiteLegalOracle {
     for req_href in ('/index.html', '/yaghane', '/tezgah', '#guvenlik', web, config['PLAY_URL'],
                      '/gizlilik.html', '/kvkk.html', '/kosullar.html', '/hesap-silme.html', '/iletisim.html'):
         assert req_href in home_hrefs, ('index.html eksik bağlantı', req_href)
-    assert any(t == 'link' and a.get('href') == '/site.css' for t, a in home_doc.tags), 'index.html /site.css bağlı olmalı'
+    assert any(t == 'link' and a.get('href') == expected_site_css for t, a in home_doc.tags), 'index.html /site.css bağlı olmalı'
     assert sum(1 for t, a in home_doc.tags if t == 'article' and 'role-card' in a.get('class', '').split()) == 3
     assert sum(1 for t, a in home_doc.tags if t == 'article' and 'feature-card' in a.get('class', '').split()) == 4
     assert any(a.get('id') == 'guvenlik' for _, a in home_doc.tags)
@@ -164,15 +173,25 @@ public class SiteLegalOracle {
                      '/gizlilik.html', '/kvkk.html', '/kosullar.html', '/hesap-silme.html', '/iletisim.html'):
         assert req_href in yag_hrefs, ('yaghane/index.html eksik bağlantı', req_href)
     assert any(t == 'a' and a.get('href') == '/yaghane' and a.get('aria-current') == 'page' for t, a in yag_doc.tags)
-    assert any(t == 'link' and a.get('href') == '/site.css' for t, a in yag_doc.tags), 'yaghane/index.html /site.css bağlı olmalı'
+    assert any(t == 'link' and a.get('href') == expected_site_css for t, a in yag_doc.tags), 'yaghane/index.html /site.css bağlı olmalı'
+    defined_classes = set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', site_css))
+    yag_classes = {
+        cls
+        for _, attrs in yag_doc.tags
+        for cls in attrs.get('class', '').split()
+    }
+    missing_classes = sorted(yag_classes - defined_classes)
+    assert not missing_classes, ('yaghane/index.html tanımsız CSS sınıfı', missing_classes)
     assert sum(1 for t, a in yag_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
     assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'diff-num' in a.get('class', '').split()) == 4
     katalog = SITE / 'katalog/yaghane-katalog.pdf'
     assert katalog.is_file() and katalog.read_bytes().startswith(b'%PDF-'), 'katalog PDF eksik veya geçersiz'
     assert katalog.stat().st_size <= 1_500_000, katalog.stat().st_size
     headers = (SITE / '_headers').read_text()
-    for policy in ["Content-Security-Policy: default-src 'self'", "img-src 'self' data:", "style-src 'self'", "frame-ancestors 'none'", 'Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosniff', 'camera=()', 'microphone=()', 'geolocation=()']:
+    for policy in ["Content-Security-Policy: default-src 'self'", "img-src 'self' data:", "style-src 'self'", "frame-ancestors 'none'", 'Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosniff', 'camera=()', 'microphone=()', 'geolocation=()', '/site.css', 'Cache-Control: public, max-age=0, must-revalidate']:
         assert policy in headers, policy
     size = sum(p.stat().st_size for p in SITE.rglob('*')
                if p.is_file() and '__pycache__' not in p.parts and 'katalog' not in p.parts)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Uygulamanın tek kaynak metinlerinden deterministik statik site üretir (Python 3)."""
 import argparse
+import hashlib
 import html
 import json
 from pathlib import Path
@@ -137,8 +138,11 @@ def render():
         kurulum_nav = 'Kurulum İste'
         kurulum_hero = 'E-posta ile Kurulum İste'
         kurulum_alt = 'Kurulum Talebi Yaz →'
+    css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
+    site_css_href = f'/site.css?v={css_hash}'
     shared = {
         '{{SITE_BASE}}': esc(base),
+        '{{SITE_CSS}}': site_css_href,
         '{{WEB_URL}}': esc(web),
         '{{PLAY_URL}}': esc(play),
         '{{SIRA_URL}}': esc(sira),
@@ -185,7 +189,7 @@ def render():
 <meta property="og:image" content="{esc(base)}/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="{site_css_href}">
 </head>
 <body>
 <a class="skip" href="#icerik">İçeriğe geç</a>

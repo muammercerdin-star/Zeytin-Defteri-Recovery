@@ -331,10 +331,12 @@ a:hover {
   align-items: center;
   justify-content: center;
   min-height: 44px;
+  max-width: 100%;
   padding: 10px 18px;
   border-radius: var(--radius-sm);
   font-size: 15px;
   font-weight: 700;
+  text-align: center;
   text-decoration: none;
   border: 1.5px solid transparent;
   line-height: 1.25;
@@ -381,6 +383,7 @@ a:hover {
 
 .hero-pill {
   display: inline-block;
+  max-width: 100%;
   padding: 6px 12px;
   border-radius: 999px;
   background: var(--navy-card);
@@ -388,15 +391,17 @@ a:hover {
   color: var(--green);
   font-size: 12px;
   font-weight: 700;
+  line-height: 1.35;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .hero-gate h1 {
   margin-top: 16px;
-  font-size: clamp(30px, 4.6vw, 48px);
+  font-size: clamp(28px, 4.6vw, 48px);
   font-weight: 800;
   max-width: 820px;
+  overflow-wrap: break-word;
 }
 
 .hero-lead {
@@ -837,25 +842,43 @@ a:hover {
 }
 
 /* ---------------------------------------------------------------- W2: Yağ Fabrikası (/yaghane) */
+.yaghane-page .hero-gate {
+  background: linear-gradient(180deg, var(--navy) 0%, var(--navy-2) 100%);
+}
+
 .badge-row {
-  margin-top: 22px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
+  margin: 22px 0 0;
   padding: 0;
+  list-style: none;
+  max-width: 780px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .mini-badge {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  padding: 6px 12px;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: var(--navy-card);
+  background: var(--navy-card-2);
   border: 1px solid var(--line-dark);
   color: var(--on-dark);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+
+.mini-badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--green);
+  flex-shrink: 0;
 }
 
 .hero-actions {
@@ -866,15 +889,17 @@ a:hover {
   gap: 12px;
 }
 
-.btn-ghost-light {
-  background: var(--navy-card);
-  border-color: var(--line-dark);
+.btn-ghost-light,
+a.btn-ghost-light:visited {
+  background: rgba(244, 247, 245, 0.12);
+  border-color: rgba(244, 247, 245, 0.58);
   color: var(--on-dark);
 }
 
 .btn-ghost-light:hover {
-  border-color: var(--green);
-  color: var(--green);
+  background: rgba(244, 247, 245, 0.22);
+  border-color: var(--on-dark);
+  color: #FFFFFF;
 }
 
 .flow-section {
@@ -889,40 +914,43 @@ a:hover {
 }
 
 .flow-grid {
-  margin-top: 20px;
+  margin-top: 22px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 18px;
 }
 
 .flow-card {
   background: var(--paper);
   border: 1px solid var(--line);
+  border-top: 3px solid var(--green);
   border-radius: var(--radius-md);
-  padding: 22px;
+  padding: 24px;
+  box-shadow: 0 2px 10px rgba(15, 31, 42, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .flow-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .flow-num {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 34px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 8px;
+  min-width: 40px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
   background: var(--navy);
   color: var(--green);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.04em;
   flex-shrink: 0;
@@ -944,10 +972,10 @@ a:hover {
 }
 
 .diff-grid {
-  margin-top: 18px;
+  margin-top: 20px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
 }
 
 .diff-card {
@@ -955,11 +983,35 @@ a:hover {
   border: 1px solid var(--line);
   border-left: 4px solid var(--green);
   border-radius: var(--radius-md);
-  padding: 20px;
+  padding: 24px;
+  box-shadow: 0 2px 10px rgba(15, 31, 42, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.diff-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.diff-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--navy);
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
 }
 
 .diff-kicker {
@@ -988,6 +1040,10 @@ a:hover {
 }
 
 @media (max-width: 820px) {
+  .badge-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .flow-grid,
   .diff-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -995,6 +1051,24 @@ a:hover {
 }
 
 @media (max-width: 600px) {
+  .hero-pill {
+    border-radius: 12px;
+  }
+
+  .badge-row {
+    gap: 8px;
+  }
+
+  .mini-badge {
+    padding: 9px 10px;
+    font-size: 12.5px;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .hero-actions .btn {
     width: 100%;
   }
@@ -1002,5 +1076,11 @@ a:hover {
   .flow-card,
   .diff-card {
     padding: 18px;
+  }
+}
+
+@media (max-width: 340px) {
+  .badge-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
