@@ -178,6 +178,18 @@ export function teslimGeriAlinabilir(s, simdi) {
   return Boolean(s && s.teslim && Number(simdi) - Number(s.teslim) < GERI_AL_MS);
 }
 
+/** Teslimin geri alınabilmesi için kalan dakika (süre dolduysa 0). */
+export function teslimGeriKalanDk(s, simdi) {
+  if (!s || !s.teslim) {
+    return 0;
+  }
+  const kalan = GERI_AL_MS - (Number(simdi) - Number(s.teslim));
+  if (kalan <= 0) {
+    return 0;
+  }
+  return Math.max(1, Math.ceil(kalan / DAKIKA_MS));
+}
+
 /** Yağ formundaki asit kutusu: boş = null (yazılmadı), sayı 0–10; geçersizse undefined. */
 export function asitGirdisi(metin) {
   const t = String(metin || "").trim().replace(",", ".");
@@ -378,26 +390,42 @@ export function duraklamaMetni(saatYazi) {
  */
 export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
   dugmeYeri.textContent = "";
-  const gonder = async (deger) => {
-    const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
-    if (!r || r.status !== 200) {
-      mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
+  let gonderiliyor = false;
+  const gonder = async (deger, hedef) => {
+    if (gonderiliyor) {
       return;
     }
-    await yenile();
+    gonderiliyor = true;
+    if (hedef) {
+      hedef.disabled = true;
+    }
+    try {
+      const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
+        return;
+      }
+      await yenile();
+    } finally {
+      gonderiliyor = false;
+      if (hedef) {
+        hedef.disabled = false;
+      }
+    }
   };
   if (duraklama) {
     bant.textContent = "";
     const saatYazi = new Date(Number(duraklama)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
     bant.append(el("span", null, duraklamaMetni(saatYazi)));
-    bant.append(dugme("Devam et", "ana kucuk", () => gonder(false)));
+    const devam = dugme("Devam et", "ana kucuk", () => gonder(false, devam));
+    bant.append(devam);
     bant.classList.remove("gizli");
     return;
   }
   bant.classList.add("gizli");
   const b = dugme("Duraklat (arıza/mola)", "", () => {
     if (b.dataset.emin === "1") {
-      gonder(true);
+      gonder(true, b);
       return;
     }
     b.dataset.emin = "1";

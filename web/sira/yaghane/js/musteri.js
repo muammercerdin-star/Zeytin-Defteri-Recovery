@@ -9,13 +9,17 @@ export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kap",
 IZINLI_ALANLAR.push("brut_kg", "ara_kg", "dara_kg", "tahmini_dara", "plaka_sifreli", "tartim_kaynak");
 export const KAPLAR = ["kasa", "cuval", "dokme"];
 
-/** Kap ve adet: dökmede adet 0 (sorulmaz); kasa/çuvalda 0-500 tam sayı. Dönen {kap, kasa} ya da {hata}. */
+/** Kap ve adet: dökmede adet 0 (sorulmaz); kasa/çuvalda 0-500 tam sayı (boş bırakılamaz). Dönen {kap, kasa} ya da {hata}. */
 export function kapVeAdet(form) {
   const kap = KAPLAR.includes(form.kap) ? form.kap : "kasa";
   if (kap === "dokme") {
     return { kap, kasa: 0 };
   }
-  const kasa = Number(String(form.kasa || "").trim());
+  const ham = String(form.kasa ?? "").trim();
+  if (ham === "" || !/^[0-9]+$/.test(ham)) {
+    return { hata: kap === "cuval" ? "Çuval sayısını yaz." : "Kasa sayısını yaz." };
+  }
+  const kasa = Number(ham);
   if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
     return { hata: kap === "cuval" ? "Çuval sayısını yaz." : "Kasa sayısını yaz." };
   }

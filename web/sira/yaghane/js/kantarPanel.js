@@ -91,10 +91,27 @@ function okuyucuyuHazirla() {
     },
     onState: (durum) => {
       kp.baglantiDurum = durum;
+      if (durum !== "bagli") {
+        kp.sonOkuma = null;
+      }
       canliGostergeGuncelle();
     },
   });
   return kp.okuyucu;
+}
+
+/** "Kantardan al" kilidi: yalnız bağlı + kararlı + >0 kg okumayı kabul eder. */
+export function kararliKantarOkumasi(baglantiDurum, sonOkuma) {
+  if (baglantiDurum !== "bagli") {
+    return { hata: "Önce kantara bağlanın." };
+  }
+  if (!sonOkuma || !(sonOkuma.kg > 0)) {
+    return { hata: "Kantardan 0'dan büyük bir ağırlık okunmadı." };
+  }
+  if (!sonOkuma.kararli) {
+    return { hata: "Kantar değeri sabitlenmedi; kararlı okuma bekleyin." };
+  }
+  return { kg: sonOkuma.kg };
 }
 
 function canliDurumMetni() {
@@ -179,25 +196,30 @@ function yeniFormKantarKur() {
   const dara = alanKutusu("Dara kilo (boşsa sonra girilir)", "yk-dara", "text", "decimal");
   const canli = el("p", "not panel-kantar-canli", canliDurumMetni());
   canli.id = "yk-canli";
+  const hataEl = el("p", "hata panel-kantar-hata gizli", "");
+  hataEl.id = "yk-hata";
+  hataEl.setAttribute("role", "alert");
   const dugmeler = el("div", "dugmeler");
   if (serialSupported()) {
     const bAl = dugme("Brütü kantardan al", "kucuk", () => {
-      if (kp.sonOkuma && kp.sonOkuma.kg > 0) {
-        brut.g.value = String(kp.sonOkuma.kg).replace(".", ",");
-        kp.tartimKaynak = "KANTAR";
-        yeniFormNetGuncelle();
-      } else {
-        mesaj("Önce kantara bağlanıp sabit okuma bekleyin.", "uyari");
+      const ok = kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
+      if (ok.hata) {
+        mesaj(ok.hata, "uyari");
+        return;
       }
+      brut.g.value = String(ok.kg).replace(".", ",");
+      kp.tartimKaynak = "KANTAR";
+      yeniFormNetGuncelle();
     });
     const dAl = dugme("Darayı kantardan al", "kucuk", () => {
-      if (kp.sonOkuma && kp.sonOkuma.kg >= 0) {
-        dara.g.value = String(kp.sonOkuma.kg).replace(".", ",");
-        kp.tartimKaynak = "KANTAR";
-        yeniFormNetGuncelle();
-      } else {
-        mesaj("Önce kantara bağlanıp okuma alın.", "uyari");
+      const ok = kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
+      if (ok.hata) {
+        mesaj(ok.hata, "uyari");
+        return;
       }
+      dara.g.value = String(ok.kg).replace(".", ",");
+      kp.tartimKaynak = "KANTAR";
+      yeniFormNetGuncelle();
     });
     const baglan = dugme("Kantara bağlan", "kucuk", baglanTikla);
     dugmeler.append(baglan, bAl, dAl);
@@ -212,18 +234,23 @@ function yeniFormKantarKur() {
   $("y-kg").addEventListener("input", () => {
     kp.tartimKaynak = "ELLE";
   });
-  kutu.append(plaka.sar, brut.sar, tahmini.sar, dara.sar, canli, dugmeler);
+  kutu.append(plaka.sar, brut.sar, tahmini.sar, dara.sar, hataEl, canli, dugmeler);
   ayarlar.insertBefore(kutu, kgKutu);
   kp.yeniKutu = kutu;
-  kp.yeniEleman = { plaka: plaka.g, brut: brut.g, tahmini: tahmini.g, dara: dara.g };
+  kp.yeniEleman = { plaka: plaka.g, brut: brut.g, tahmini: tahmini.g, dara: dara.g, hata: hataEl };
 }
 
 function yeniFormNetGuncelle() {
   if (!kp.yeniEleman || !kantarAcikMi()) {
     return;
   }
+  const hataEl = kp.yeniEleman.hata;
   const b = kp.yeniEleman.brut.value.trim();
   if (!b) {
+    if (hataEl) {
+      hataEl.textContent = "";
+      hataEl.classList.add("gizli");
+    }
     return;
   }
   const sonuc = netKiloHesapla({
@@ -231,7 +258,18 @@ function yeniFormNetGuncelle() {
     dara: kp.yeniEleman.dara.value.trim(),
     tahminiDara: kp.yeniEleman.tahmini.value.trim(),
   });
-  if (!sonuc.hata && $("y-kg")) {
+  if (sonuc.hata) {
+    if (hataEl) {
+      hataEl.textContent = sonuc.hata;
+      hataEl.classList.remove("gizli");
+    }
+    return;
+  }
+  if (hataEl) {
+    hataEl.textContent = "";
+    hataEl.classList.add("gizli");
+  }
+  if ($("y-kg")) {
     $("y-kg").value = String(sonuc.kg).replace(".", ",");
   }
 }
@@ -258,6 +296,10 @@ export function kantarFormSifirla() {
   kp.yeniEleman.brut.value = "";
   kp.yeniEleman.tahmini.value = "";
   kp.yeniEleman.dara.value = "";
+  if (kp.yeniEleman.hata) {
+    kp.yeniEleman.hata.textContent = "";
+    kp.yeniEleman.hata.classList.add("gizli");
+  }
   kp.tartimKaynak = "ELLE";
 }
 
@@ -342,6 +384,21 @@ export function kantarSatirFormuAcikMi(id) {
   return kantarAcikMi() && kp.satirFormId === id;
 }
 
+export function kantarSatirFormuVarMi() {
+  return kantarAcikMi() && kp.satirFormId !== null;
+}
+
+export function kantarSatirFormuKapat() {
+  if (kp.satirFormId === null) {
+    return false;
+  }
+  kp.satirFormId = null;
+  if (kp.yardim && kp.yardim.ciz) {
+    kp.yardim.ciz(true);
+  }
+  return true;
+}
+
 export function kantarSatirDugmesi(s) {
   if (!kantarAcikMi() || !s || s.durum === "iptal" || s.teslim) {
     return null;
@@ -365,6 +422,24 @@ export function kantarSatirFormuGetir(s) {
   dara.inputMode = "decimal";
   dara.placeholder = "Dara kg";
   dara.setAttribute("aria-label", "Dara kilosu, kod " + s.kod);
+  const uyari = el("span", "hata panel-kantar-hata gizli", "");
+  uyari.setAttribute("role", "alert");
+  let daraKaynak = "ELLE";
+  const daraDenetle = () => {
+    const val = girisSayisi(dara.value);
+    if (val !== null && (!Number.isFinite(val) || val < 0 || val >= Number(s.brut_kg))) {
+      uyari.textContent = "Dara 0 ile brüt kilo (" + s.brut_kg + " kg) arasında olmalı.";
+      uyari.classList.remove("gizli");
+      return false;
+    }
+    uyari.textContent = "";
+    uyari.classList.add("gizli");
+    return true;
+  };
+  dara.addEventListener("input", () => {
+    daraKaynak = "ELLE";
+    daraDenetle();
+  });
   const kaydet = el("button", "ana kucuk", "Neti kesinleştir");
   kaydet.type = "submit";
   const vazgec = dugme("Vazgeç", "kucuk", () => {
@@ -376,34 +451,49 @@ export function kantarSatirFormuGetir(s) {
   form.append(baslik, dara);
   if (serialSupported()) {
     form.append(dugme("Kantardan al", "kucuk", () => {
-      if (kp.sonOkuma && kp.sonOkuma.kg >= 0) {
-        dara.value = String(kp.sonOkuma.kg).replace(".", ",");
-      } else {
-        mesaj("Önce kantara bağlanıp okuma alın.", "uyari");
+      const ok = kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
+      if (ok.hata) {
+        mesaj(ok.hata, "uyari");
+        return;
       }
+      dara.value = String(ok.kg).replace(".", ",");
+      daraKaynak = "KANTAR";
+      daraDenetle();
     }));
   }
-  form.append(kaydet, vazgec);
+  form.append(kaydet, vazgec, uyari);
+  let gonderiliyor = false;
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
+    if (gonderiliyor) {
+      return;
+    }
     const d = girisSayisi(dara.value);
     if (d === null || !Number.isFinite(d) || d < 0 || d >= Number(s.brut_kg)) {
+      daraDenetle();
       mesaj("Dara 0 ile brüt kilo (" + s.brut_kg + " kg) arasında olmalı.", "hata");
       return;
     }
-    const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", {
-      op_id: islemKimligi(),
-      dara_kg: d,
-      tartim_kaynak: kp.sonOkuma && kp.baglantiDurum === "bagli" ? "KANTAR" : "ELLE",
-    }).catch(() => null);
-    if (!r || r.status !== 200) {
-      mesaj((r && r.body && r.body.mesaj) || "Tartım kaydedilemedi.", "hata");
-      return;
-    }
-    kp.satirFormId = null;
-    mesaj("Net kilo kesinleşti: " + kg(r.body.kg));
-    if (kp.yardim && kp.yardim.yukle) {
-      await kp.yardim.yukle();
+    gonderiliyor = true;
+    kaydet.disabled = true;
+    try {
+      const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", {
+        op_id: islemKimligi(),
+        dara_kg: d,
+        tartim_kaynak: daraKaynak,
+      }).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj((r && r.body && r.body.mesaj) || "Tartım kaydedilemedi.", "hata");
+        return;
+      }
+      kp.satirFormId = null;
+      mesaj("Net kilo kesinleşti: " + kg(r.body.kg));
+      if (kp.yardim && kp.yardim.yukle) {
+        await kp.yardim.yukle();
+      }
+    } finally {
+      gonderiliyor = false;
+      kaydet.disabled = false;
     }
   });
   setTimeout(() => dara.focus(), 0);
@@ -534,13 +624,33 @@ function seriAyarFormu() {
   return detay;
 }
 
-function kantarSayfasiCiz() {
+function kantarSayfasiKorumaliMi(kap) {
+  const odak = typeof document !== "undefined" ? document.activeElement : null;
+  if (odak && kap.contains(odak)) {
+    const et = odak.tagName;
+    if (et === "INPUT" || et === "SELECT" || et === "TEXTAREA") {
+      return true;
+    }
+  }
+  if (typeof kap.querySelector === "function" && kap.querySelector("details[open]")) {
+    return true;
+  }
+  if (typeof kap.querySelectorAll === "function") {
+    for (const g of kap.querySelectorAll(".panel-kantar-satir input")) {
+      if (String(g.value || "").trim() !== "") {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function kantarSayfasiCiz(zorla = false) {
   const kap = kp.sayfaKap;
   if (!kap || kp.sayfa !== "kantar") {
     return;
   }
-  const odak = document.activeElement;
-  if (odak && kap.contains(odak) && (odak.tagName === "INPUT" || odak.tagName === "SELECT")) {
+  if (!zorla && kantarSayfasiKorumaliMi(kap)) {
     return;
   }
   kap.textContent = "";
@@ -592,39 +702,73 @@ function bekleyenSatirKarti(s) {
   gDara.inputMode = "decimal";
   gDara.placeholder = "örn. 2570";
   daraAlan.append(lDara, gDara);
+  const daraHata = el("p", "hata panel-kantar-hata gizli", "");
+  daraHata.setAttribute("role", "alert");
+  let daraKaynak = "ELLE";
+  const daraKontrol = () => {
+    const val = girisSayisi(gDara.value);
+    if (val !== null && (!Number.isFinite(val) || val < 0 || val >= Number(s.brut_kg))) {
+      daraHata.textContent = "Dara 0 ile brüt kilo (" + s.brut_kg + " kg) arasında olmalı.";
+      daraHata.classList.remove("gizli");
+      return false;
+    }
+    daraHata.textContent = "";
+    daraHata.classList.add("gizli");
+    return true;
+  };
+  gDara.addEventListener("input", () => {
+    daraKaynak = "ELLE";
+    daraKontrol();
+  });
   const btn = el("button", "ana", "Dara kaydet (neti kesinleştir)");
   btn.type = "submit";
   const btnKutu = el("div", "dugmeler");
   if (serialSupported()) {
     btnKutu.append(dugme("Kantardan al", "", () => {
-      if (kp.sonOkuma && kp.sonOkuma.kg >= 0) {
-        gDara.value = String(kp.sonOkuma.kg).replace(".", ",");
-      } else {
-        mesaj("Önce kantara bağlanın.", "uyari");
+      const ok = kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
+      if (ok.hata) {
+        mesaj(ok.hata, "uyari");
+        return;
       }
+      gDara.value = String(ok.kg).replace(".", ",");
+      daraKaynak = "KANTAR";
+      daraKontrol();
     }));
   }
   btnKutu.append(btn);
-  form.append(daraAlan, btnKutu);
+  form.append(daraAlan, btnKutu, daraHata);
+  let daraGonderiliyor = false;
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
+    if (daraGonderiliyor) {
+      return;
+    }
     const d = girisSayisi(gDara.value);
     if (d === null || !Number.isFinite(d) || d < 0 || d >= Number(s.brut_kg)) {
+      daraKontrol();
       mesaj("Dara 0 ile brüt kilo arasında olmalı.", "hata");
       return;
     }
-    const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", {
-      op_id: islemKimligi(),
-      dara_kg: d,
-      tartim_kaynak: kp.sonOkuma && kp.baglantiDurum === "bagli" ? "KANTAR" : "ELLE",
-    }).catch(() => null);
-    if (!r || r.status !== 200) {
-      mesaj((r && r.body && r.body.mesaj) || "Dara kaydedilemedi.", "hata");
-      return;
-    }
-    mesaj("Sıra " + (s.sira_no || "") + " net kilo kesinleşti: " + kg(r.body.kg));
-    if (kp.yardim && kp.yardim.yukle) {
-      await kp.yardim.yukle();
+    daraGonderiliyor = true;
+    btn.disabled = true;
+    try {
+      const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", {
+        op_id: islemKimligi(),
+        dara_kg: d,
+        tartim_kaynak: daraKaynak,
+      }).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj((r && r.body && r.body.mesaj) || "Dara kaydedilemedi.", "hata");
+        return;
+      }
+      mesaj("Sıra " + (s.sira_no || "") + " net kilo kesinleşti: " + kg(r.body.kg));
+      if (kp.yardim && kp.yardim.yukle) {
+        await kp.yardim.yukle();
+      }
+      kantarSayfasiCiz(true);
+    } finally {
+      daraGonderiliyor = false;
+      btn.disabled = false;
     }
   });
   const parcaDetay = el("details", "panel-kantar-parca");
@@ -636,28 +780,73 @@ function bekleyenSatirKarti(s) {
   gAra.inputMode = "decimal";
   gAra.placeholder = "örn. 8500";
   araAlan.append(lAra, gAra);
+  const araHata = el("p", "hata panel-kantar-hata gizli", "");
+  araHata.setAttribute("role", "alert");
+  let araKaynak = "ELLE";
+  const araKontrol = () => {
+    const val = girisSayisi(gAra.value);
+    if (val !== null && (!Number.isFinite(val) || val < 1 || val >= Number(s.brut_kg))) {
+      araHata.textContent = "Ara tartım 1 ile brüt kilo (" + s.brut_kg + " kg) arasında olmalı.";
+      araHata.classList.remove("gizli");
+      return false;
+    }
+    araHata.textContent = "";
+    araHata.classList.add("gizli");
+    return true;
+  };
+  gAra.addEventListener("input", () => {
+    araKaynak = "ELLE";
+    araKontrol();
+  });
   const pBtn = el("button", "", "Ara tartımı kaydet");
   pBtn.type = "submit";
-  pForm.append(araAlan, pBtn);
+  const pBtnKutu = el("div", "dugmeler");
+  if (serialSupported()) {
+    pBtnKutu.append(dugme("Kantardan al", "", () => {
+      const ok = kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
+      if (ok.hata) {
+        mesaj(ok.hata, "uyari");
+        return;
+      }
+      gAra.value = String(ok.kg).replace(".", ",");
+      araKaynak = "KANTAR";
+      araKontrol();
+    }));
+  }
+  pBtnKutu.append(pBtn);
+  pForm.append(araAlan, pBtnKutu, araHata);
+  let araGonderiliyor = false;
   pForm.addEventListener("submit", async (olay) => {
     olay.preventDefault();
+    if (araGonderiliyor) {
+      return;
+    }
     const a = girisSayisi(gAra.value);
     if (a === null || !Number.isFinite(a) || a < 1 || a >= Number(s.brut_kg)) {
+      araKontrol();
       mesaj("Ara tartım 1 ile brüt kilo arasında olmalı.", "hata");
       return;
     }
-    const r = await api("/api/yaghane/sira/" + s.id + "/parca", "POST", {
-      op_id: islemKimligi(),
-      ara_kg: a,
-      tartim_kaynak: kp.sonOkuma && kp.baglantiDurum === "bagli" ? "KANTAR" : "ELLE",
-    }).catch(() => null);
-    if (!r || r.status !== 200) {
-      mesaj((r && r.body && r.body.mesaj) || "Ara tartım kaydedilemedi.", "hata");
-      return;
-    }
-    mesaj("Ara tartım kaydedildi: net " + kg(r.body.kg) + ", araçta kalan " + kg(r.body.kalan_brut_kg) + ".");
-    if (kp.yardim && kp.yardim.yukle) {
-      await kp.yardim.yukle();
+    araGonderiliyor = true;
+    pBtn.disabled = true;
+    try {
+      const r = await api("/api/yaghane/sira/" + s.id + "/parca", "POST", {
+        op_id: islemKimligi(),
+        ara_kg: a,
+        tartim_kaynak: araKaynak,
+      }).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj((r && r.body && r.body.mesaj) || "Ara tartım kaydedilemedi.", "hata");
+        return;
+      }
+      mesaj("Ara tartım kaydedildi: net " + kg(r.body.kg) + ", araçta kalan " + kg(r.body.kalan_brut_kg) + ".");
+      if (kp.yardim && kp.yardim.yukle) {
+        await kp.yardim.yukle();
+      }
+      kantarSayfasiCiz(true);
+    } finally {
+      araGonderiliyor = false;
+      pBtn.disabled = false;
     }
   });
   parcaDetay.append(pForm);
@@ -695,5 +884,5 @@ export async function kantarVerisi(veri, anahtarDurumu) {
 
 export function kantarSayfa(sayfa) {
   kp.sayfa = sayfa;
-  kantarSayfasiCiz();
+  kantarSayfasiCiz(true);
 }

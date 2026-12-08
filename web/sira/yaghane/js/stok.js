@@ -44,8 +44,19 @@ const s = {
   pirinaForm: { gun: "", ton: "", gonderiliyor: false },
 };
 
-function sayiOku(metin) {
-  const temiz = String(metin === undefined || metin === null ? "" : metin).trim().replace(/\./g, "").replace(",", ".");
+export function sayiOku(metin) {
+  const ham = String(metin === undefined || metin === null ? "" : metin).trim().replace(/\s+/g, "");
+  if (!ham) {
+    return 0;
+  }
+  let temiz = ham;
+  if (temiz.includes(",") && temiz.includes(".")) {
+    temiz = temiz.replace(/\./g, "").replace(",", ".");
+  } else if (temiz.includes(",")) {
+    temiz = temiz.replace(",", ".");
+  } else if ((temiz.match(/\./g) || []).length > 1) {
+    temiz = temiz.replace(/\./g, "");
+  }
   const n = Number(temiz);
   return Number.isFinite(n) ? n : 0;
 }
@@ -225,7 +236,7 @@ export function stokSayfa(sayfa) {
     if (stokAcikMi()) {
       void verileriYukle(false);
     }
-    aktifSayfayiCiz();
+    aktifSayfayiCiz(true);
   }
 }
 
@@ -429,23 +440,51 @@ function ozetAltKutu(etiket, deger, uyari, href) {
 
 // ---------------------------------------------------------------- Sayfa yönlendirici
 
-function aktifSayfayiCiz() {
+function aktifSayfayiCiz(zorla = false) {
   if (s.sayfa === "depo") {
-    depoSayfasiCiz();
+    depoSayfasiCiz(zorla);
   } else if (s.sayfa === "ambalaj") {
-    ambalajSayfasiCiz();
+    ambalajSayfasiCiz(zorla);
   } else if (s.sayfa === "pirina") {
-    pirinaSayfasiCiz();
+    pirinaSayfasiCiz(zorla);
   }
 }
 
-function odakKorumaliMi(kap) {
-  const odak = typeof document !== "undefined" ? document.activeElement : null;
-  if (!odak || !kap || !kap.contains(odak)) {
+const KORUNAN_GIRISLER = new Set([
+  "stok-hr-lt",
+  "stok-hr-sebep",
+  "stok-hr-not",
+  "stok-hr-t16",
+  "stok-hr-b5",
+  "amb-adet",
+  "amb-ted",
+  "amb-birim",
+  "amb-sebep",
+  "pirina-ton",
+]);
+
+function odakKorumaliMi(kap, sayfa) {
+  if (!kap) {
     return false;
   }
-  const etiket = odak.tagName;
-  return etiket === "INPUT" || etiket === "SELECT" || etiket === "TEXTAREA";
+  if (sayfa === "depo" && s.tankForm) {
+    return true;
+  }
+  const odak = typeof document !== "undefined" ? document.activeElement : null;
+  if (odak && kap.contains(odak)) {
+    const etiket = odak.tagName;
+    if (etiket === "INPUT" || etiket === "SELECT" || etiket === "TEXTAREA") {
+      return true;
+    }
+  }
+  if (typeof kap.querySelectorAll === "function") {
+    for (const g of kap.querySelectorAll("input, textarea")) {
+      if (KORUNAN_GIRISLER.has(g.id) && String(g.value || "").trim() !== "") {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function parolaUyariSeridi() {
@@ -462,9 +501,9 @@ function parolaUyariSeridi() {
 
 // ---------------------------------------------------------------- #depo sayfası
 
-function depoSayfasiCiz() {
+function depoSayfasiCiz(zorla = false) {
   const kap = s.kaplar.get("depo");
-  if (!kap || odakKorumaliMi(kap)) {
+  if (!kap || (!zorla && odakKorumaliMi(kap, "depo"))) {
     return;
   }
   kap.textContent = "";
@@ -792,9 +831,9 @@ function depoHareketListesiCiz() {
 
 // ---------------------------------------------------------------- #ambalaj sayfası
 
-function ambalajSayfasiCiz() {
+function ambalajSayfasiCiz(zorla = false) {
   const kap = s.kaplar.get("ambalaj");
-  if (!kap || odakKorumaliMi(kap)) {
+  if (!kap || (!zorla && odakKorumaliMi(kap, "ambalaj"))) {
     return;
   }
   kap.textContent = "";
@@ -1022,9 +1061,9 @@ function ambalajHareketListesiCiz() {
 
 // ---------------------------------------------------------------- #pirina sayfası
 
-function pirinaSayfasiCiz() {
+function pirinaSayfasiCiz(zorla = false) {
   const kap = s.kaplar.get("pirina");
-  if (!kap || odakKorumaliMi(kap)) {
+  if (!kap || (!zorla && odakKorumaliMi(kap, "pirina"))) {
     return;
   }
   kap.textContent = "";
@@ -1130,5 +1169,5 @@ function kapOdakSifirlaVeCiz() {
   if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
     document.activeElement.blur();
   }
-  aktifSayfayiCiz();
+  aktifSayfayiCiz(true);
 }
