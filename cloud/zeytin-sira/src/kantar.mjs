@@ -1,7 +1,7 @@
 // İsteğe bağlı kantar tartımı (T8): brüt / ara / dara tartım, net kilo hesabı ve fabrika anahtarıyla şifreli plaka.
 // kantar_acik = 0 veya goc-kantar.sql uygulanmamışken mevcut elle kilo girişi ve tüm eski akışlar aynen çalışır.
 import { bulOzeti, b64u, kodBicimi, rastgele, tokenBicimi, yeniToken } from "./guvenlik.mjs";
-import { gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 
@@ -332,11 +332,51 @@ export async function kantarTartimYaz(env, o, id, veri) {
       }
     }
   }
+  let adDegisti = false;
+  let adSifreli = null;
+  let adMaske = null;
+  if (Object.prototype.hasOwnProperty.call(veri, "ad_sifreli")) {
+    adDegisti = true;
+    if (!bosIse(veri.ad_sifreli) && veri.ad_sifreli !== "") {
+      if (typeof veri.ad_sifreli !== "string" || !AD_DESENI.test(veri.ad_sifreli)) {
+        throw new KantarHata(400, "GECERSIZ_ISTEK", "İsim şifreli gelmeli.");
+      }
+      adSifreli = veri.ad_sifreli;
+    }
+    if (Object.prototype.hasOwnProperty.call(veri, "ad_maske") && !bosIse(veri.ad_maske) && veri.ad_maske !== "") {
+      if (typeof veri.ad_maske !== "string" || !MASKE_DESENI.test(veri.ad_maske)) {
+        throw new KantarHata(400, "GECERSIZ_ISTEK", "Liste maskesi şifreli gelmeli.");
+      }
+      adMaske = veri.ad_maske;
+    }
+  }
+  let ureticiDegisti = false;
+  let ureticiId = null;
+  if (Object.prototype.hasOwnProperty.call(veri, "uretici_id")) {
+    ureticiDegisti = true;
+    if (!bosIse(veri.uretici_id) && veri.uretici_id !== "") {
+      ureticiId = tamSayi(veri.uretici_id, 1, Number.MAX_SAFE_INTEGER);
+      if (ureticiId === null) {
+        throw new KantarHata(400, "GECERSIZ_ISTEK", "Üretici geçersiz.");
+      }
+      if (!(await sutunVar(env.DB, "sira", "uretici_id")) || !(await gocCariVar(env.DB))) {
+        throw new KantarHata(503, "GOC_GEREKLI", "Üretici bağı için veritabanı güncellemesi (goc-cari.sql) henüz uygulanmadı.");
+      }
+      const u = await env.DB.prepare("SELECT id FROM uretici WHERE id = ? AND yaghane_id = ?")
+        .bind(ureticiId, o.yaghane_id)
+        .first();
+      if (!u) {
+        throw new KantarHata(404, "YOK", "Üretici bulunamadı.");
+      }
+    }
+  }
   const alanDegisti =
     veri.brut_kg !== undefined ||
     Object.prototype.hasOwnProperty.call(veri, "ara_kg") ||
     Object.prototype.hasOwnProperty.call(veri, "dara_kg") ||
-    Object.prototype.hasOwnProperty.call(veri, "plaka_sifreli");
+    Object.prototype.hasOwnProperty.call(veri, "plaka_sifreli") ||
+    adDegisti ||
+    ureticiDegisti;
   if (!alanDegisti) {
     throw new KantarHata(400, "GECERSIZ_ISTEK", "Dara ya da ara tartım kilosu gerekli.");
   }
@@ -363,9 +403,28 @@ export async function kantarTartimYaz(env, o, id, veri) {
   await env.DB.prepare(
     "UPDATE sira SET kg = ?, brut_kg = ?, ara_kg = ?, dara_kg = ?, plaka_sifreli = ?, tartim_kaynak = ? WHERE id = ? AND yaghane_id = ?"
   ).bind(netKg, brut, ara, dara, plaka, kaynak, id, o.yaghane_id).run();
+  if (adDegisti) {
+    await env.DB.prepare("UPDATE sira SET ad_sifreli = ? WHERE id = ? AND yaghane_id = ?")
+      .bind(adSifreli, id, o.yaghane_id)
+      .run();
+    if (await sutunVar(env.DB, "sira", "ad_maske")) {
+      await env.DB.prepare("UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ?")
+        .bind(adMaske, id, o.yaghane_id)
+        .run();
+    }
+  }
+  if (ureticiDegisti && (await sutunVar(env.DB, "sira", "uretici_id"))) {
+    await env.DB.prepare("UPDATE sira SET uretici_id = ? WHERE id = ? AND yaghane_id = ?")
+      .bind(ureticiId, id, o.yaghane_id)
+      .run();
+  }
+  const sonuc = { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: dara, tartim_kaynak: kaynak };
+  if (ureticiDegisti) {
+    sonuc.uretici_id = ureticiId;
+  }
   return {
     durum: 200,
-    sonuc: { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: dara, tartim_kaynak: kaynak },
+    sonuc,
   };
 }
 

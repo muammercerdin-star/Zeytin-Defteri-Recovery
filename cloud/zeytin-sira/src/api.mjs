@@ -36,7 +36,7 @@ import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
 import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
-import { kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
+import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { smsGunAlani, smsIstegi, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
@@ -793,6 +793,16 @@ async function yeniMusteri(request, env, simdi) {
       }
       son2 = veri.son2;
     }
+    let ureticiId = null;
+    if (veri.uretici_id !== undefined && veri.uretici_id !== null) {
+      ureticiId = kimlikOku(veri.uretici_id, "Üretici");
+      if (!(await sutunVar(env.DB, "sira", "uretici_id")) || !(await gocCariVar(env.DB))) {
+        throw new Hata(503, "GOC_GEREKLI", GOC_CARI);
+      }
+      if (!(await ureticiVarMi(env.DB, o, ureticiId))) {
+        throw new Hata(404, "YOK", "Üretici bulunamadı.");
+      }
+    }
     const gun = yaghaneGunu(simdi, o.gun_baslangic);
     // Çiftçiye söylenen tahmini başlama: kuyruğun o anki sonu (bu müşteri eklenmeden önce). İsabet ölçümü için saklanır.
     const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
@@ -850,6 +860,11 @@ async function yeniMusteri(request, env, simdi) {
         if (kantar) {
           await kantarSatirKaydet(env.DB, o.yaghane_id, r.meta.last_row_id, kantar);
         }
+        if (ureticiId !== null) {
+          await env.DB.prepare("UPDATE sira SET uretici_id = ? WHERE id = ? AND yaghane_id = ?")
+            .bind(ureticiId, r.meta.last_row_id, o.yaghane_id)
+            .run();
+        }
         const sonuc = {
           id: r.meta.last_row_id,
           sira_no: ust.no,
@@ -858,6 +873,9 @@ async function yeniMusteri(request, env, simdi) {
           link: siteOrigin(env, request) + "/" + token,
           gun,
         };
+        if (ureticiId !== null) {
+          sonuc.uretici_id = ureticiId;
+        }
         if (kodDegisti) {
           sonuc.kod_degisti = true;
         }
@@ -1053,6 +1071,14 @@ async function kasaAcikGerekli(db, yaghaneId) {
   }
 }
 
+/** Üretici yazma kapısı: kasa açık ya da kantar açık (plaka hafızası) iken izinli; ikisi de kapalıysa 409. */
+async function ureticiAcikGerekli(db, yaghaneId) {
+  if ((await kasaAcikMi(db, yaghaneId)) || (await kantarAcikMi(db, yaghaneId))) {
+    return;
+  }
+  throw new Hata(409, "KASA_KAPALI", "Kasa ve cari ya da kantar bu fabrikada kapalı (Ayarlar).");
+}
+
 /** Panelin (/gun) kasa ayarları. kasa_acik yalnız goc-cari de uygulanmışsa true (menü ve ekranlar ona bakar). */
 async function kasaAyari(db, yaghaneId) {
   const ayar = { kasa_acik: false, teneke16_kurus: null, bidon5_kurus: null };
@@ -1168,7 +1194,7 @@ async function ureticiListesi(request, env, simdi) {
 /** POST /api/yaghane/uretici {op_id, veri_sifreli}: yeni üretici. op_id tekrarında aynı satır döner. */
 async function ureticiEkle(request, env, simdi) {
   const o = await cariOturumu(request, env, simdi);
-  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  await ureticiAcikGerekli(env.DB, o.yaghane_id);
   const veri = await govdeOku(request);
   const op = opOku(veri.op_id);
   const sifreli = veriOku(veri.veri_sifreli);
@@ -1197,7 +1223,7 @@ async function ureticiEkle(request, env, simdi) {
  */
 async function ureticiDegistir(request, env, simdi, id) {
   const o = await cariOturumu(request, env, simdi);
-  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  await ureticiAcikGerekli(env.DB, o.yaghane_id);
   const veri = await govdeOku(request);
   const sifreli = veriOku(veri.veri_sifreli);
   const r = await env.DB.prepare("UPDATE uretici SET veri_sifreli = ? WHERE id = ? AND yaghane_id = ?").bind(sifreli, id, o.yaghane_id).run();
