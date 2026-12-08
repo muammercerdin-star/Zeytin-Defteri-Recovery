@@ -6,7 +6,7 @@ import { adMaskele } from "./maske.js";
 import { sonIki, telefonDuzelt } from "./telefon.js";
 
 export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kap", "kasa", "kg", "yedek"];
-IZINLI_ALANLAR.push("brut_kg", "ara_kg", "dara_kg", "tahmini_dara", "plaka_sifreli", "tartim_kaynak");
+IZINLI_ALANLAR.push("brut_kg", "ara_kg", "dara_kg", "tahmini_dara", "plaka_sifreli", "tartim_kaynak", "uretici_id");
 export const KAPLAR = ["kasa", "cuval", "dokme"];
 
 /** Kap ve adet: dökmede adet 0 (sorulmaz); kasa/çuvalda 0-500 tam sayı (boş bırakılamaz). Dönen {kap, kasa} ya da {hata}. */
@@ -68,6 +68,12 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
   }
   if (yedek) {
     govde.yedek = { kod: yedek.kod, token: yedek.token };
+  }
+  if (form.ureticiId !== undefined && form.ureticiId !== null && form.ureticiId !== "") {
+    const uid = Number(form.ureticiId);
+    if (Number.isInteger(uid) && uid > 0) {
+      govde.uretici_id = uid;
+    }
   }
   return { govde, tel };
 }

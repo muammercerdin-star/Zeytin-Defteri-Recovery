@@ -556,14 +556,107 @@ export function tahsilatKaydi(tutarKurus, sekil, not) {
   return { nesne: { tur: "TAHSILAT", tutar_kurus: tutarKurus, yon: "A", sekil, aciklama: ODEME_SEKILLERI[sekil] + " tahsilat" + (ek ? " — " + ek : "") } };
 }
 
-/** Üretici kaydı içeriği: ad zorunlu; köy ve not isteğe bağlı. Telefon alanı YOK. */
-export function ureticiKaydi(ad, koy, not) {
+/** Üretici kartında saklanan en çok araç sayısı (LRU; 1000 bayt şifreleme sınırını korur). */
+export const ARAC_EN_COK = 6;
+const URETICI_EN_COK_BAYT = 980;
+const utf8Boyut = (metin) => new TextEncoder().encode(metin).length;
+
+function plakaAnahtarYerel(plaka) {
+  return String(plaka || "").toLocaleUpperCase("tr-TR").replace(/[\s._/-]+/g, "").trim().slice(0, 20);
+}
+
+function plakaYazimTemizle(plaka) {
+  const ham = String(plaka || "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
+  const sikisik = ham.replace(/[\s-]+/g, "");
+  const m = /^(\d{2})([A-ZÇĞİÖŞÜ]{1,3})(\d{2,4})$/.exec(sikisik);
+  if (m) {
+    return m[1] + " " + m[2] + " " + m[3];
+  }
+  return ham.slice(0, 20);
+}
+
+/** Üretici kartındaki araclar[] dizisini doğrular, tekilleştirir ve son kullanım sırasıyla en çok 6 kayıt döner. */
+export function araclariTemizle(araclar) {
+  if (!Array.isArray(araclar)) {
+    return [];
+  }
+  const harita = new Map();
+  for (const a of araclar) {
+    if (!a || typeof a !== "object") {
+      continue;
+    }
+    const anahtar = plakaAnahtarYerel(a.plaka);
+    if (!anahtar) {
+      continue;
+    }
+    const plaka = plakaYazimTemizle(a.plaka);
+    const daraHam = a.son_dara_kg === null || a.son_dara_kg === undefined || a.son_dara_kg === "" ? null : Number(a.son_dara_kg);
+    const dara = daraHam !== null && Number.isFinite(daraHam) && daraHam > 0 && daraHam <= 200000 ? yuvarla2(daraHam) : null;
+    const zamanHam = Number(a.son_zaman);
+    const zaman = Number.isFinite(zamanHam) && zamanHam > 0 ? Math.round(zamanHam) : 0;
+    const onceki = harita.get(anahtar);
+    if (!onceki || zaman >= onceki.son_zaman) {
+      harita.set(anahtar, {
+        plaka,
+        son_dara_kg: dara !== null ? dara : (onceki ? onceki.son_dara_kg : null),
+        son_zaman: zaman,
+      });
+    }
+  }
+  return [...harita.values()]
+    .sort((a, b) => b.son_zaman - a.son_zaman || a.plaka.localeCompare(b.plaka, "tr"))
+    .slice(0, ARAC_EN_COK);
+}
+
+/** Üreticinin araç listesine plakayı ve (varsa) son darayı ekler / günceller (LRU, en çok ARAC_EN_COK). */
+export function aracHafizaGuncelle(araclar, plaka, daraKg, zaman) {
+  const anahtar = plakaAnahtarYerel(plaka);
+  const mevcut = araclariTemizle(araclar);
+  if (!anahtar) {
+    return mevcut;
+  }
+  const yeniPlaka = plakaYazimTemizle(plaka);
+  const daraHam = daraKg === null || daraKg === undefined || daraKg === "" ? null : Number(daraKg);
+  const yeniDara = daraHam !== null && Number.isFinite(daraHam) && daraHam > 0 && daraHam <= 200000 ? yuvarla2(daraHam) : null;
+  const yeniZaman = Number.isFinite(Number(zaman)) && Number(zaman) > 0 ? Math.round(Number(zaman)) : Date.now();
+  const diger = [];
+  let eskiDara = null;
+  for (const a of mevcut) {
+    if (plakaAnahtarYerel(a.plaka) === anahtar) {
+      eskiDara = a.son_dara_kg;
+      continue;
+    }
+    diger.push(a);
+  }
+  const birlesik = [
+    { plaka: yeniPlaka, son_dara_kg: yeniDara !== null ? yeniDara : eskiDara, son_zaman: yeniZaman },
+    ...diger,
+  ];
+  return araclariTemizle(birlesik);
+}
+
+/** Üretici kaydı içeriği: ad zorunlu; köy, not ve araçlar (plaka/dara) isteğe bağlı. Telefon alanı YOK. */
+export function ureticiKaydi(ad, koy, not, araclar) {
   const temiz = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);
   const a = temiz(ad, 60);
   if (a.length < 2) {
     return { hata: "Üretici adı en az 2 harf olmalı." };
   }
-  return { nesne: { ad: a, koy: temiz(koy, 40), not: String(not || "").trim().slice(0, 400) } };
+  const nesne = { ad: a, koy: temiz(koy, 40), not: String(not || "").trim().slice(0, 400) };
+  const temizAraclar = araclariTemizle(araclar);
+  if (temizAraclar.length > 0) {
+    nesne.araclar = temizAraclar;
+    while (nesne.araclar.length > 1 && utf8Boyut(JSON.stringify(nesne)) > URETICI_EN_COK_BAYT) {
+      nesne.araclar.pop();
+    }
+    while (nesne.not.length > 0 && utf8Boyut(JSON.stringify(nesne)) > URETICI_EN_COK_BAYT) {
+      nesne.not = nesne.not.slice(0, -10);
+    }
+    if (utf8Boyut(JSON.stringify(nesne)) > URETICI_EN_COK_BAYT) {
+      delete nesne.araclar;
+    }
+  }
+  return { nesne };
 }
 
 /** Kısa tarih "22.11" (Türkiye saati). Tarayıcıdan bağımsız: bazı ICU sürümleri gün/ayı "22/11" yazıyor. */

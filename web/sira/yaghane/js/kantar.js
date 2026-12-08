@@ -4,6 +4,8 @@
 // Web Serial desteklemeyen tarayıcıda ("serial" in navigator yoksa) bağlan düğmesi gizlenir, elle giriş yedektir.
 
 export const KANTAR_AYAR_ANAHTARI = "zd_kantar_ayar";
+export const KANTAR_SES_ANAHTARI = "zd_kantar_ses";
+export const KANTAR_OTO_FIS_ANAHTARI = "zd_kantar_oto_fis";
 export const MAX_SATIR = 120;
 export const MAX_KG = 200000;
 export const BAUD_SECENEKLERI = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
@@ -122,6 +124,322 @@ export function kantarAyarKaydet(depo, ham) {
     }
   }
   return { ayar: temiz };
+}
+
+/** Sesli kantar uyarısı açık mı (varsayılan açık; kişisel veri değildir, çıkışta silinmez). */
+export function kantarSesAcikOku(depo) {
+  if (!depo) {
+    return true;
+  }
+  try {
+    return depo.getItem(KANTAR_SES_ANAHTARI) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/** Sesli kantar uyarısı tercihini tarayıcı deposuna yazar. */
+export function kantarSesAcikKaydet(depo, acik) {
+  if (!depo) {
+    return;
+  }
+  try {
+    depo.setItem(KANTAR_SES_ANAHTARI, acik ? "1" : "0");
+  } catch {
+    // Depolama kapalıysa yalnız bu oturumda geçerlidir.
+  }
+}
+
+/** Giriş fişi otomatik yazdırma tercihi (varsayılan kapalı). */
+export function kantarOtoFisOku(depo) {
+  if (!depo) {
+    return false;
+  }
+  try {
+    return depo.getItem(KANTAR_OTO_FIS_ANAHTARI) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Giriş fişi otomatik yazdırma tercihini kaydeder. */
+export function kantarOtoFisKaydet(depo, acik) {
+  if (!depo) {
+    return;
+  }
+  try {
+    depo.setItem(KANTAR_OTO_FIS_ANAHTARI, acik ? "1" : "0");
+  } catch {
+    // Depolama kapalıysa yalnız bu oturumda geçerlidir.
+  }
+}
+
+// ---------------------------------------------------------------- plaka hafızası ve eşleştirme (saf)
+
+/** Plaka karşılaştırma anahtarı: boşluk/tire/nokta atılır, Türkçe büyük harfe çevrilir ("45 abc-123" → "45ABC123"). */
+export function plakaAnahtar(plaka) {
+  const temiz = String(plaka || "")
+    .toLocaleUpperCase("tr-TR")
+    .replace(/[\s._/-]+/g, "")
+    .trim();
+  return temiz.slice(0, 20);
+}
+
+/** Okunaklı plaka biçimi: "45abc123" → "45 ABC 123"; standart dışındaysa büyük harf tek boşluk. */
+export function plakaBicimle(plaka) {
+  const ham = String(plaka || "").replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR");
+  if (!ham) {
+    return "";
+  }
+  const sikisik = ham.replace(/[\s-]+/g, "");
+  const m = /^(\d{2})([A-ZÇĞİÖŞÜ]{1,3})(\d{2,4})$/.exec(sikisik);
+  if (m) {
+    return m[1] + " " + m[2] + " " + m[3];
+  }
+  return ham.slice(0, 20);
+}
+
+/** Dara bekleyen (açık) kantar tartımları: iptal değil, brüt var, dara henüz yok. */
+export function acikTartimlar(sira) {
+  if (!Array.isArray(sira)) {
+    return [];
+  }
+  return sira.filter(
+    (s) => s && s.durum !== "iptal" && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)
+  );
+}
+
+function plakaKaydiAl(indeks, anahtar, plakaMetni) {
+  if (!indeks.has(anahtar)) {
+    indeks.set(anahtar, {
+      anahtar,
+      plaka: plakaBicimle(plakaMetni),
+      ureticiler: [],
+      sonDaraKg: null,
+      sonDaraZaman: 0,
+      acikTartim: null,
+    });
+  }
+  return indeks.get(anahtar);
+}
+
+/**
+ * Üretici kartlarındaki şifreli araclar[] geçmişi ile bugünkü çözülmüş sıra satırlarından plaka indeksi kurar.
+ * Dönen: Map(plakaAnahtar → { anahtar, plaka, ureticiler[], sonDaraKg, sonDaraZaman, acikTartim }).
+ */
+export function plakaIndeksiKur(ureticiler, bugunSira, plakaHarita, adHarita) {
+  const indeks = new Map();
+  for (const u of Array.isArray(ureticiler) ? ureticiler : []) {
+    if (!u || u.cozulemedi || !Array.isArray(u.araclar)) {
+      continue;
+    }
+    for (const a of u.araclar) {
+      if (!a || !a.plaka) {
+        continue;
+      }
+      const anahtar = plakaAnahtar(a.plaka);
+      if (!anahtar) {
+        continue;
+      }
+      const kayit = plakaKaydiAl(indeks, anahtar, a.plaka);
+      const dara = Number(a.son_dara_kg);
+      const daraGecerli = Number.isFinite(dara) && dara > 0 && dara <= MAX_KG ? yuvarla2(dara) : null;
+      const zaman = Number(a.son_zaman) || 0;
+      const mevcut = kayit.ureticiler.find((x) => Number(x.id) === Number(u.id));
+      if (!mevcut) {
+        kayit.ureticiler.push({
+          id: u.id,
+          ad: String(u.ad || ""),
+          koy: String(u.koy || ""),
+          sonDaraKg: daraGecerli,
+          sonZaman: zaman,
+        });
+      } else if (zaman >= mevcut.sonZaman) {
+        mevcut.sonZaman = zaman;
+        if (daraGecerli !== null) {
+          mevcut.sonDaraKg = daraGecerli;
+        }
+      }
+      if (daraGecerli !== null && (kayit.sonDaraKg === null || zaman >= kayit.sonDaraZaman)) {
+        kayit.sonDaraKg = daraGecerli;
+        kayit.sonDaraZaman = zaman;
+      }
+    }
+  }
+  for (const kayit of indeks.values()) {
+    kayit.ureticiler.sort((a, b) => b.sonZaman - a.sonZaman || a.ad.localeCompare(b.ad, "tr"));
+  }
+  for (const s of Array.isArray(bugunSira) ? bugunSira : []) {
+    if (!s || s.durum === "iptal") {
+      continue;
+    }
+    let plaka = s.plaka || "";
+    if (!plaka && s.plaka_sifreli && plakaHarita && typeof plakaHarita.get === "function") {
+      plaka = plakaHarita.get(s.plaka_sifreli) || "";
+    }
+    const anahtar = plakaAnahtar(plaka);
+    if (!anahtar) {
+      continue;
+    }
+    const kayit = plakaKaydiAl(indeks, anahtar, plaka);
+    const zaman = Number(s.bitis || s.gelis || 0);
+    if (s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)) {
+      const ad = adHarita && typeof adHarita.get === "function"
+        ? (adHarita.get(s.id) || (s.ad_sifreli ? adHarita.get(s.ad_sifreli) : "") || "")
+        : "";
+      if (!kayit.acikTartim || Number(s.gelis || 0) >= Number(kayit.acikTartim.gelis || 0)) {
+        kayit.acikTartim = {
+          id: s.id,
+          siraNo: s.sira_no,
+          kod: s.kod,
+          brutKg: Number(s.brut_kg),
+          kg: Number(s.kg),
+          gelis: Number(s.gelis || 0),
+          ad,
+          ureticiId: s.uretici_id || null,
+          plaka: kayit.plaka,
+        };
+      }
+    } else if (s.dara_kg !== null && s.dara_kg !== undefined) {
+      const dara = Number(s.dara_kg);
+      if (Number.isFinite(dara) && dara > 0 && (kayit.sonDaraKg === null || zaman >= kayit.sonDaraZaman)) {
+        kayit.sonDaraKg = yuvarla2(dara);
+        kayit.sonDaraZaman = zaman;
+      }
+    }
+  }
+  return indeks;
+}
+
+/**
+ * Yazılan plakaya göre indeks eşleşmesi döndürür:
+ * - "bos": plaka girilmedi / çok kısa
+ * - "acik": bu plakanın bugün darası alınmamış açık tartımı var (çift girişi engelle!)
+ * - "tek": tam 1 üretici eşleşti (uretici + sonDaraKg)
+ * - "coklu": birden fazla üretici kayıtlı (otomatik seçilmez, seçim düğmeleri gösterilir + sonDaraKg)
+ * - "dara": üretici bağı yok ama bugünden sonDaraKg biliniyor
+ * - "yeni": tam eşleşme yok (oneriler[] ile önek eşleşmeleri)
+ */
+export function plakaEslesmeBul(indeks, yazilan) {
+  const anahtar = plakaAnahtar(yazilan);
+  const plaka = plakaBicimle(yazilan);
+  if (!anahtar || anahtar.length < 2) {
+    return { durum: "bos", anahtar, plaka, uretici: null, ureticiler: [], sonDaraKg: null, acikTartim: null, oneriler: [] };
+  }
+  const harita = indeks instanceof Map ? indeks : new Map();
+  const tam = harita.get(anahtar);
+  if (tam) {
+    if (tam.acikTartim) {
+      return {
+        durum: "acik",
+        anahtar,
+        plaka: tam.plaka,
+        uretici: tam.ureticiler.length === 1 ? tam.ureticiler[0] : null,
+        ureticiler: tam.ureticiler.slice(),
+        sonDaraKg: tam.sonDaraKg,
+        acikTartim: tam.acikTartim,
+        oneriler: [],
+      };
+    }
+    if (tam.ureticiler.length === 1) {
+      return {
+        durum: "tek",
+        anahtar,
+        plaka: tam.plaka,
+        uretici: tam.ureticiler[0],
+        ureticiler: tam.ureticiler.slice(),
+        sonDaraKg: tam.sonDaraKg,
+        acikTartim: null,
+        oneriler: [],
+      };
+    }
+    if (tam.ureticiler.length > 1) {
+      return {
+        durum: "coklu",
+        anahtar,
+        plaka: tam.plaka,
+        uretici: null,
+        ureticiler: tam.ureticiler.slice(),
+        sonDaraKg: tam.sonDaraKg,
+        acikTartim: null,
+        oneriler: [],
+      };
+    }
+    if (tam.sonDaraKg !== null) {
+      return {
+        durum: "dara",
+        anahtar,
+        plaka: tam.plaka,
+        uretici: null,
+        ureticiler: [],
+        sonDaraKg: tam.sonDaraKg,
+        acikTartim: null,
+        oneriler: [],
+      };
+    }
+  }
+  const oneriler = [];
+  for (const kayit of harita.values()) {
+    if (kayit.anahtar.startsWith(anahtar) || kayit.anahtar.includes(anahtar)) {
+      oneriler.push({
+        anahtar: kayit.anahtar,
+        plaka: kayit.plaka,
+        ureticiSayisi: kayit.ureticiler.length,
+        ilkUretici: kayit.ureticiler[0] || null,
+        sonDaraKg: kayit.sonDaraKg,
+        acikTartim: kayit.acikTartim,
+      });
+    }
+  }
+  oneriler.sort((a, b) => {
+    const aBas = a.anahtar.startsWith(anahtar) ? 0 : 1;
+    const bBas = b.anahtar.startsWith(anahtar) ? 0 : 1;
+    return aBas - bBas || a.plaka.localeCompare(b.plaka, "tr");
+  });
+  return {
+    durum: "yeni",
+    anahtar,
+    plaka,
+    uretici: null,
+    ureticiler: [],
+    sonDaraKg: null,
+    acikTartim: null,
+    oneriler: oneriler.slice(0, 6),
+  };
+}
+
+/** Kayıtlı önceki dara ile yeni dara arasında >%15 veya >150 kg sapma varsa uyarı metni döner; olağansa "". */
+export function daraFarkUyarisi(yeniDara, oncekiDara) {
+  const y = sayiOku(yeniDara);
+  const o = sayiOku(oncekiDara);
+  if (y === null || o === null || !(y > 0) || !(o > 0)) {
+    return "";
+  }
+  const fark = yuvarla2(y - o);
+  const mutlak = Math.abs(fark);
+  const oran = mutlak / o;
+  if (oran <= 0.15 && mutlak <= 150) {
+    return "";
+  }
+  const bicim = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  const isaret = fark > 0 ? "+" : "−";
+  return "Önceki dara " + bicim(o) + " kg idi (fark " + isaret + bicim(mutlak) + " kg); araçta yük ya da ekipman kalmış olabilir.";
+}
+
+/**
+ * "[Başka üretici / Değiştir]" geçişi (saf): önceki üretici bağını ve adını kesin olarak siler,
+ * aracın bilinen son dara önerisini korur.
+ */
+export function baskaUreticiSecimi(mevcut) {
+  const ham = mevcut && mevcut.sonDaraKg !== null && mevcut.sonDaraKg !== undefined ? Number(mevcut.sonDaraKg) : NaN;
+  const oncekiDara = Number.isFinite(ham) && ham > 0 ? yuvarla2(ham) : null;
+  return {
+    ureticiId: null,
+    ad: "",
+    koy: "",
+    sonDaraKg: oncekiDara,
+    degistirildi: true,
+  };
 }
 
 /**

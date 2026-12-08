@@ -435,6 +435,141 @@ export function fisYazdir(b) {
   return true;
 }
 
+// ---------------------------------------------------------------- 58 mm kantar giriş / çıkış fişleri
+
+function kaynakMetni(kaynak) {
+  if (kaynak === "KANTAR") {
+    return "Kantar (kablo)";
+  }
+  if (kaynak === "ELLE") {
+    return "Elle giriş";
+  }
+  return "";
+}
+
+/**
+ * 58 mm Kantar Giriş Fişi (1. Tartım — Brüt; şoför havuza geçerken verilir).
+ * b: { fabrika, kisaAd, siraNo, kod, plaka, ad, koy, zaman, brutKg, tahminiDara, kg, tartimKaynak, link? }
+ * Telefon numarası asla basılmaz; plaka ve isim yalnız tarayıcıda çözüldüyse yazılır.
+ */
+export function kantarGirisFisSatirlari(b) {
+  const out = [{ tur: "fabrika", metin: b.fabrika || "Yağhane" }];
+  out.push({ tur: "etiket", metin: "KANTAR GİRİŞ (1. TARTIM)" });
+  out.push({ tur: "bilgi", metin: "Sıra " + (b.siraNo || "–") + " · Kod " + (b.kod || "–") });
+  if (b.plaka) {
+    out.push({ tur: "plaka", metin: b.plaka });
+  }
+  if (b.ad) {
+    out.push({ tur: "ad", metin: b.ad });
+  }
+  if (b.koy) {
+    out.push({ tur: "bilgi", metin: "Köy: " + b.koy });
+  }
+  if (b.zaman) {
+    out.push({ tur: "bilgi", metin: "Giriş: " + fisZamani(b.zaman) });
+  }
+  out.push({ tur: "etiket", metin: "BRÜT AĞIRLIK" });
+  out.push({ tur: "no", metin: kgMetni(b.brutKg) });
+  const kaynak = kaynakMetni(b.tartimKaynak);
+  if (kaynak) {
+    out.push({ tur: "not", metin: "Tartım: " + kaynak });
+  }
+  if (b.tahminiDara !== null && b.tahminiDara !== undefined && Number(b.tahminiDara) > 0) {
+    out.push({ tur: "not", metin: "Önceki dara: " + kgMetni(b.tahminiDara) + " (tahmini net ~" + kgMetni(b.kg) + ")" });
+  }
+  out.push({ tur: "uyari", metin: "DARA BEKLENİYOR · Boşaltım sonrası çıkışta tartım yaptırınız." });
+  if (b.link) {
+    out.push({ tur: "qr", metin: b.link });
+    out.push({ tur: "not", metin: "Sıranı takip için kamerayla okut" });
+  }
+  if (b.kisaAd) {
+    out.push({ tur: "not", metin: "Yağhane: " + b.kisaAd + " · Kod " + (b.kod || "–") });
+  }
+  return out;
+}
+
+/** 58 mm Kantar Giriş Fişini #fis-alan içine kurar ve yazdırma penceresini açar. */
+export function kantarGirisFisiYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  for (const s of kantarGirisFisSatirlari(b)) {
+    if (s.tur === "qr") {
+      alan.append(qrTuvali(s.metin));
+      continue;
+    }
+    const p = document.createElement("p");
+    p.className = fisSatirSinifi(s);
+    p.textContent = s.metin;
+    alan.append(p);
+  }
+  fisSayfasiKur(alan);
+  window.print();
+  return true;
+}
+
+/**
+ * 58 mm Kantar Çıkış / Kesin Tartım Fişi (2. Tartım — Dara sonrası Net kesinleşince).
+ * b: { fabrika, kisaAd, siraNo, kod, plaka, ad, koy, girisZaman, cikisZaman, brutKg, araKg, daraKg, kg, kap, kasa, tartimKaynak }
+ * Telefon numarası asla basılmaz.
+ */
+export function kantarCikisFisSatirlari(b) {
+  const out = [{ tur: "fabrika", metin: b.fabrika || "Yağhane" }];
+  out.push({ tur: "etiket", metin: "KANTAR FİŞİ · KESİN TARTIM" });
+  out.push({ tur: "bilgi", metin: "Fiş no " + (b.siraNo || "–") + " · Kod " + (b.kod || "–") });
+  if (b.plaka) {
+    out.push({ tur: "plaka", metin: b.plaka });
+  }
+  if (b.ad) {
+    out.push({ tur: "ad", metin: b.ad });
+  }
+  if (b.koy) {
+    out.push({ tur: "bilgi", metin: "Köy: " + b.koy });
+  }
+  if (b.girisZaman) {
+    out.push({ tur: "bilgi", metin: "Giriş: " + fisZamani(b.girisZaman) });
+  }
+  if (b.cikisZaman) {
+    out.push({ tur: "bilgi", metin: "Çıkış: " + fisZamani(b.cikisZaman) });
+  }
+  out.push({ tur: "satir", metin: "Brüt: " + kgMetni(b.brutKg) });
+  if (b.araKg !== null && b.araKg !== undefined) {
+    out.push({ tur: "satir", metin: "Ara tartım: " + kgMetni(b.araKg) });
+  }
+  out.push({ tur: "satir", metin: "Dara: " + kgMetni(b.daraKg) });
+  out.push({ tur: "etiket", metin: "NET ZEYTİN" });
+  out.push({ tur: "no", metin: kgMetni(b.kg) });
+  if (b.kap && b.kap !== "dokme" && Number(b.kasa) > 0) {
+    out.push({ tur: "bilgi", metin: b.kasa + (b.kap === "cuval" ? " çuval" : " kasa") });
+  }
+  const kaynak = kaynakMetni(b.tartimKaynak);
+  if (kaynak) {
+    out.push({ tur: "not", metin: "Tartım: " + kaynak });
+  }
+  out.push({ tur: "not", metin: "Yağhane: " + (b.kisaAd || "–") + " · Bereketli olsun" });
+  return out;
+}
+
+/** 58 mm Kantar Çıkış (Kesin Tartım) Fişini #fis-alan içine kurar ve yazdırma penceresini açar. */
+export function kantarCikisFisiYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  for (const s of kantarCikisFisSatirlari(b)) {
+    const p = document.createElement("p");
+    p.className = fisSatirSinifi(s);
+    p.textContent = s.metin;
+    alan.append(p);
+  }
+  fisSayfasiKur(alan);
+  window.print();
+  return true;
+}
+
 // ---------------------------------------------------------------- gün sonu fişi (T4a)
 
 /** İşaretli tutar: −5000 → "−50 TL", 2000 → "+20 TL", 0 → "0 TL". */

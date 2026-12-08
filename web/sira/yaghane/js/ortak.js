@@ -364,18 +364,22 @@ export function onaylandiMi(hafiza, anahtar, imza) {
 }
 
 /**
- * Arama: rakamsa kodun başı ya da sıra no, yazıysa isim (Türkçe küçük harfle) eşleşir. Boşsa hepsi.
- * İsimler yalnız bu bilgisayarda çözülür; arama sunucuya gitmez.
+ * Arama: rakamsa kodun başı, sıra no ya da plaka; yazıysa isim ya da çözülmüş plaka (Türkçe küçük harfle) eşleşir.
+ * İsim ve plaka yalnız bu bilgisayarda çözülür; arama sunucuya gitmez.
  */
-export function aramaEslesir(s, ad, aranan) {
+export function aramaEslesir(s, ad, aranan, plaka = "") {
   const q = String(aranan || "").trim().toLocaleLowerCase("tr-TR");
   if (!q) {
     return true;
   }
+  const p = String(plaka || "").trim().toLocaleLowerCase("tr-TR");
+  const qTemiz = q.replace(/[\s._/-]+/g, "");
+  const pTemiz = p.replace(/[\s._/-]+/g, "");
+  const plakaEslesir = Boolean(p && qTemiz && (p.includes(q) || pTemiz.includes(qTemiz)));
   if (/^[0-9]+$/.test(q)) {
-    return String(s.kod || "").startsWith(q) || String(s.sira_no || "") === q;
+    return String(s.kod || "").startsWith(q) || String(s.sira_no || "") === q || plakaEslesir;
   }
-  return String(ad || "").toLocaleLowerCase("tr-TR").includes(q);
+  return String(ad || "").toLocaleLowerCase("tr-TR").includes(q) || plakaEslesir;
 }
 
 /** Duraklama bandının metni ("11:10" gibi saatle; Türkçe ek sorunu olmasın diye "başlangıç" denir). */

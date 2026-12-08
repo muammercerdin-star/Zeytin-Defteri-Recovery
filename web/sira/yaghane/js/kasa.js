@@ -5,10 +5,10 @@
 // şifreleme var. Veri ekrana yalnız textContent ile yazılır (CSP: satır içi stil ve HTML yok).
 import { kayitCoz, kayitSifrele } from "./anahtar.js";
 import {
-  FILTRELER, ODEME_SEKILLERI, TENEKE_LT, BIDON_LT, ambalajHesabi, bakiye, bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz,
-  borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku, odemeSekliYazi, tahsilatKaydi,
-  tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra, ureticiKaydi,
-  ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, yagDagitimi, yuvarla2,
+  FILTRELER, ODEME_SEKILLERI, TENEKE_LT, BIDON_LT, ambalajHesabi, aracHafizaGuncelle, araclariTemizle, bakiye,
+  bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz, borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku,
+  odemeSekliYazi, tahsilatKaydi, tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra,
+  ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, yagDagitimi, yuvarla2,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
@@ -30,6 +30,8 @@ const k = {
   hareketler: [],
   yuklendi: false,
   yukleniyor: null,
+  ureticilerYuklendi: false,
+  ureticilerYukleniyor: null,
   yukHatasi: null,
   onbellek: new Map(),
   sonAnahtar: null,
@@ -67,6 +69,11 @@ function veriAnahtari() {
 /** Kasa sayfaları çalışabilir mi: kasa açık, bu bilgisayarda fabrika anahtarı var. */
 function kasaHazir() {
   return Boolean(ayar().kasa_acik) && k.anahtarDurumu === "tamam" && Boolean(veriAnahtari());
+}
+
+/** Üretici listesi / plaka hafızası çalışabilir mi: kasa ya da kantar açık, bu bilgisayarda fabrika anahtarı var. */
+function ureticiHazir() {
+  return Boolean(ayar().kasa_acik || ayar().kantar_acik) && k.anahtarDurumu === "tamam" && Boolean(veriAnahtari());
 }
 
 function mesaj(metin, tur, ek) {
@@ -165,9 +172,15 @@ async function ureticiCoz(r) {
   const n = await coz("uretici", r);
   const temel = { id: r.id, op_id: r.op_id, olusturma: r.olusturma };
   if (!n) {
-    return { ...temel, ad: "(okunamadı)", koy: "", not: "", cozulemedi: true };
+    return { ...temel, ad: "(okunamadı)", koy: "", not: "", araclar: [], cozulemedi: true };
   }
-  return { ...temel, ad: String(n.ad || ""), koy: String(n.koy || ""), not: String(n.not || "") };
+  return {
+    ...temel,
+    ad: String(n.ad || ""),
+    koy: String(n.koy || ""),
+    not: String(n.not || ""),
+    araclar: araclariTemizle(n.araclar),
+  };
 }
 
 async function hareketCoz(r) {
@@ -208,11 +221,118 @@ async function cariCek() {
   k.ureticiler = await Promise.all(u.body.ureticiler.map(ureticiCoz));
   k.hareketler = await Promise.all(satirlar.map(hareketCoz));
   k.yuklendi = true;
+  k.ureticilerYuklendi = true;
   k.yukHatasi = null;
   if (k.yardim.rozet) {
     k.yardim.rozet();
   }
+  if (k.yardim.ureticilerHazir) {
+    k.yardim.ureticilerHazir(k.ureticiler);
+  }
   return true;
+}
+
+async function yalnizUreticilerCek() {
+  const u = await api("/api/yaghane/uretici").catch(() => null);
+  if (!u || u.status !== 200) {
+    return false;
+  }
+  k.ureticiler = await Promise.all(u.body.ureticiler.map(ureticiCoz));
+  k.ureticilerYuklendi = true;
+  if (k.yardim.ureticilerHazir) {
+    k.yardim.ureticilerHazir(k.ureticiler);
+  }
+  return true;
+}
+
+/**
+ * Kasa açıkken cariyle birlikte, yalnız kantar açıkken (kasa_acik=0) hafif /api/yaghane/uretici çağrısıyla
+ * üreticileri ve şifreli araç (plaka/dara) hafızasını yükler.
+ */
+export function ureticilerYukle() {
+  if (kasaHazir()) {
+    return cariYukle();
+  }
+  if (!ureticiHazir()) {
+    return Promise.resolve(false);
+  }
+  if (!k.ureticilerYukleniyor) {
+    k.ureticilerYukleniyor = yalnizUreticilerCek().finally(() => {
+      k.ureticilerYukleniyor = null;
+    });
+  }
+  return k.ureticilerYukleniyor;
+}
+
+/** Bellekte çözülmüş üretici listesi (kantar plaka hafızası için). */
+export function ureticiListesiAl() {
+  return k.ureticiler.slice();
+}
+
+/** Kantar ekranından hızlı yeni üretici ekler (isteğe bağlı ilk araç/dara ile). */
+export async function ureticiHizliEkle(ad, koy, araclar, bekleyen) {
+  if (!ureticiHazir()) {
+    return { hata: "Üretici kaydı için fabrika anahtarı ve kasa/kantar ayarı gerekli." };
+  }
+  const kayit = ureticiKaydi(ad, koy, "", araclar);
+  if (kayit.hata) {
+    return { hata: kayit.hata };
+  }
+  const kutu = bekleyen || {};
+  const op = kutu.op || islemKimligi();
+  kutu.op = op;
+  const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "uretici", op, kayit.nesne);
+  const r = await api("/api/yaghane/uretici", "POST", { op_id: op, veri_sifreli: veriSifreli }).catch(() => null);
+  if (!r || (r.status !== 201 && r.status !== 200)) {
+    return { hata: (r && r.body && r.body.mesaj) || "İnternet yok; üretici eklenmedi." };
+  }
+  kutu.op = null;
+  await ureticilerYukle();
+  return { id: r.body.uretici.id, uretici: ureticiBul(r.body.uretici.id) };
+}
+
+/**
+ * Üreticinin şifreli araclar[] listesine plakayı ve son darayı birleştirerek kaydeder.
+ * Eşzamanlı başka bilgisayardaki yazımı ezmemek için önce güncel /uretici listesini okur; hata fırlatmaz.
+ */
+export async function ureticiPlakaGuncelle(ureticiId, plaka, daraKg, zaman) {
+  if (!ureticiHazir() || !ureticiId || !plaka) {
+    return { atlandi: true };
+  }
+  try {
+    const liste = await api("/api/yaghane/uretici").catch(() => null);
+    if (!liste || liste.status !== 200) {
+      return { hata: "Üretici listesi alınamadı." };
+    }
+    const ham = (liste.body.ureticiler || []).find((x) => Number(x.id) === Number(ureticiId));
+    if (!ham) {
+      return { hata: "Üretici bulunamadı." };
+    }
+    const u = await ureticiCoz(ham);
+    if (u.cozulemedi) {
+      return { hata: "Üretici kaydı bu anahtarla okunamadı." };
+    }
+    const yeniAraclar = aracHafizaGuncelle(u.araclar, plaka, daraKg, zaman);
+    const kayit = ureticiKaydi(u.ad, u.koy, u.not, yeniAraclar);
+    if (kayit.hata) {
+      return { hata: kayit.hata };
+    }
+    const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "uretici", u.op_id, kayit.nesne);
+    const r = await api("/api/yaghane/uretici/" + u.id, "PUT", { veri_sifreli: veriSifreli }).catch(() => null);
+    if (!r || r.status !== 200) {
+      return { hata: (r && r.body && r.body.mesaj) || "Plaka hafızası kaydedilemedi." };
+    }
+    k.ureticiler = await Promise.all(
+      liste.body.ureticiler.map((x) => (Number(x.id) === Number(u.id) ? ureticiCoz(r.body.uretici) : ureticiCoz(x)))
+    );
+    k.ureticilerYuklendi = true;
+    if (k.yardim.ureticilerHazir) {
+      k.yardim.ureticilerHazir(k.ureticiler);
+    }
+    return { ok: true, araclar: yeniAraclar };
+  } catch {
+    return { hata: "Plaka hafızası güncellenemedi." };
+  }
 }
 
 /** Üreticileri ve bütün cari hareketleri çeker ve bu bilgisayarda çözer (aynı anda tek istek dizisi). */
@@ -356,12 +476,16 @@ export function kasaVerisi(veri, anahtarDurumu) {
     k.sonAnahtar = anahtar;
     k.onbellek.clear();
     k.yuklendi = false;
+    k.ureticilerYuklendi = false;
   }
   ayarKartiCiz();
   if (!kasaHazir()) {
     k.yuklendi = false;
-    k.ureticiler = [];
     k.hareketler = [];
+    if (!ureticiHazir()) {
+      k.ureticilerYuklendi = false;
+      k.ureticiler = [];
+    }
   }
   const hazir = kasaHazir();
   if (hazir && !k.yuklendi && !k.yukleniyor) {
@@ -370,6 +494,8 @@ export function kasaVerisi(veri, anahtarDurumu) {
         sayfaCiz(k.sayfa, k.kimlik);
       }
     });
+  } else if (!hazir && ureticiHazir() && !k.ureticilerYuklendi && !k.ureticilerYukleniyor) {
+    ureticilerYukle();
   }
   if (onceHazir !== hazir && k.sayfa && KASA_SAYFALARI.includes(k.sayfa)) {
     kasaSayfa(k.sayfa, k.kimlik);
@@ -708,6 +834,16 @@ async function teslimCiz(kap, siraId) {
   ust.append(baglanti("#teslim", "‹ Teslim ve tahsilat (" + teslimBekleyenSayisi() + " bekleyen)"), " · kod " + s.kod + " · sıkım bitti " + saat(s.bitis));
   baslik("Sıra " + s.sira_no + (ad ? " · " + ad : ""), ust);
   kap.textContent = "";
+  if (s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)) {
+    const uyari = el("p", "uyari panel-teslim-dara-uyari");
+    uyari.id = "teslim-dara-uyari";
+    uyari.setAttribute("role", "alert");
+    uyari.append(
+      el("span", null, "⚠ Bu aracın boş darası henüz alınmadı (geçici kilo üzerinden hesaplanıyor). Doğru sıkım ücreti için önce darayı kesinleştirin. "),
+      baglanti("#kantar", "Darayı gir (#kantar) →", "panel-ozet-git")
+    );
+    kap.append(uyari);
+  }
   const izgara = el("div", "panel-teslim");
   const sol = el("div", "panel-teslim-sol");
   const sag = el("aside", "panel-teslim-sag");
@@ -1947,6 +2083,12 @@ function tahsilatFormu(c, u, oz, kap) {
 
 function notKarti(u, kap) {
   const kart = kartBolum("Not", "panel-not-kart");
+  if (Array.isArray(u.araclar) && u.araclar.length > 0) {
+    const aracMetin = u.araclar
+      .map((a) => a.plaka + (a.son_dara_kg ? " (dara " + kg(a.son_dara_kg) + ")" : ""))
+      .join(" · ");
+    kart.append(el("p", "not panel-uretici-araclar", "Kayıtlı araçlar: " + aracMetin));
+  }
   const alan = el("textarea");
   alan.id = "uretici-not";
   alan.rows = 3;
@@ -1954,7 +2096,7 @@ function notKarti(u, kap) {
   alan.value = u.not || "";
   alan.setAttribute("aria-label", "Üretici notu (şifreli)");
   const kaydet = dugme("Notu kaydet", "kucuk", async () => {
-    const kayit = ureticiKaydi(u.ad, u.koy, alan.value);
+    const kayit = ureticiKaydi(u.ad, u.koy, alan.value, u.araclar);
     if (kayit.hata) {
       mesaj(kayit.hata, "hata");
       return;

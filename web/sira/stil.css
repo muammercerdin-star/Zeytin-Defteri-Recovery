@@ -304,7 +304,9 @@ body.tv.bosta { cursor: none; }
 .fis-alan .fis-no.fis-no-tutar { font-size: 18pt; line-height: 1.15; white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
 .fis-alan .fis-no.fis-no-tutar.fis-no-uzun { font-size: 15pt; }
 .fis-alan .fis-kod { font-size: 14pt; font-weight: 700; letter-spacing: 0.08em; }
+.fis-alan .fis-plaka { font-size: 13pt; font-weight: 800; letter-spacing: 0.06em; padding: 1mm 0; border-top: 0.3mm dashed #000; border-bottom: 0.3mm dashed #000; margin: 1.5mm 0; }
 .fis-alan .fis-ad { font-size: 10pt; font-weight: 700; }
+.fis-alan .fis-uyari { font-size: 8.5pt; font-weight: 800; border: 0.4mm solid #000; padding: 1.2mm 1mm; margin: 1.5mm 0; }
 .fis-alan .fis-not { font-size: 7.5pt; }
 .fis-alan .fis-qr { display: block; width: 32mm; height: 32mm; margin: 2mm auto 1mm; image-rendering: pixelated; }
 .fis-alan.a4 td.tutar, .fis-alan.a4 .a4-gunsonu-tablo td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
