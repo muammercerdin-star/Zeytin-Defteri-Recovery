@@ -10,7 +10,7 @@ import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
-import { kantarBagla, kantarFisEkBilgi, kantarFormOku, kantarFormSifirla, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarVerisi } from "./kantarPanel.js";
+import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarVerisi } from "./kantarPanel.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -592,9 +592,12 @@ async function ciz(zorla = false) {
   if (!zorla && (durum.acik || durum.duzenle || durum.menu || kantarSatirFormuVarMi() || acikOnay || tabloOdak)) {
     return;
   }
+  if ($("ara")) {
+    $("ara").placeholder = v.ayar.kantar_acik ? "Kod, sıra no, isim ya da plaka ara" : "Kod, sıra no ya da isim ara";
+  }
   const adlar = await Promise.all(v.sira.map(adOf));
   const adMap = new Map(v.sira.map((s, i) => [s.id, adlar[i]]));
-  const gorunen = v.sira.filter((s) => aramaEslesir(s, adMap.get(s.id), durum.ara));
+  const gorunen = v.sira.filter((s) => aramaEslesir(s, adMap.get(s.id), durum.ara, kantarPlakasi(s)));
   const aktifler = gorunen.filter((s) => s.durum === "sirada" || s.durum === "isleniyor");
   // Bitenler sıra numarasına göre, yeniden eskiye (en son gelen üstte).
   const bitenler = gorunen
@@ -1054,6 +1057,9 @@ async function yeniEkle(olay) {
     $("y-sonuc").append(dugme("Fiş yazdır", "kucuk", () => fisBas(bilgi)));
     $("y-sonuc").classList.remove("gizli");
     qrGoster(bilgi);
+    if (bilgi.daraKg !== null && bilgi.daraKg !== undefined && form.ureticiId && form.plaka) {
+      await kantarPlakaHafizaKaydet(form.ureticiId, form.plaka, bilgi.daraKg);
+    }
     $("y-ad").value = "";
     $("y-kasa").value = "";
     durum.kapSecim.sifirla();
@@ -1155,7 +1161,9 @@ function basla() {
   qrAnahtariniAl();
   $("yeni-ac").addEventListener("click", () => {
     $("yeni-form").classList.remove("gizli");
-    $("y-kasa").focus();
+    if (!kantarFormOdakla()) {
+      $("y-kasa").focus();
+    }
   });
   $("yeni-vazgec").addEventListener("click", () => $("yeni-form").classList.add("gizli"));
   $("yeni-form").addEventListener("submit", yeniEkle);
@@ -1217,7 +1225,7 @@ function basla() {
   if (document.documentElement.classList.contains("saha-modu")) {
     sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
   }
-  kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz });
+  kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   yukle();
 }
 

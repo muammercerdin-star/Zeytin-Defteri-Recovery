@@ -3,6 +3,7 @@
 // /api/yaghane/rapor cevabından) gelir. Biçimler ortak.js'teki yardımcılarla yazılır: Canlı sıra ve Kayıtlar
 // ekranındaki sayıyla birebir aynı çıksın diye hiçbir hesap burada yeniden yazılmaz.
 import { teslimBekliyor } from "./panel-menu.js";
+import { acikTartimlar } from "./kantar.js";
 import { aralikHesapla } from "./rapor.js";
 import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randiman, saat, takiliDakika, tlYazi, yagMiktar } from "./ortak.js";
 import { smsDikkatUyarilari } from "./smsHesap.js";
@@ -425,6 +426,26 @@ export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
       uyari.baglanti = baglanti;
     }
     uyarilar.push(uyari);
+  }
+  if (ayar.kantar_acik) {
+    const aciklar = acikTartimlar(satirlar(veri));
+    if (aciklar.length > 0) {
+      const bitmisAcik = aciklar.filter((s) => s.durum === "bitti").length;
+      const enEskiMs = Math.min(...aciklar.map((s) => sayi(s.gelis) || sayi(simdi)));
+      const gecenDk = Math.max(0, Math.floor((sayi(simdi) - enEskiMs) / 60000));
+      let metin = aciklar.length + " aracın boş darası henüz alınmadı.";
+      if (bitmisAcik > 0) {
+        metin += " (" + bitmisAcik + " tanesinin sıkımı bitti!)";
+      } else if (gecenDk >= 60) {
+        metin += " (en eski " + Math.floor(gecenDk / 60) + " saat önce geldi)";
+      }
+      uyarilar.push({
+        tur: "kantar",
+        baslik: "Dara bekleyen araçlar",
+        metin,
+        baglanti: { href: "#kantar", ad: "Kantar", son: " ekranından darayı kesinleştir." },
+      });
+    }
   }
   uyarilar.push(...smsDikkatUyarilari(veri));
   if (ayar.bakim_acik && Array.isArray(ayar.bakim_uyari) && ayar.bakim_uyari.length) {

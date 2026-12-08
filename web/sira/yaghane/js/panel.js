@@ -11,7 +11,7 @@ import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
-import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi } from "./kantarPanel.js";
+import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 
 const SAAT_MS = 15000;
@@ -500,6 +500,9 @@ function kisayol(olay) {
   }
   if (eylem === "yeni") {
     olay.preventDefault();
+    if (panel.sayfa === "kantar" && kantarYeniOdakla()) {
+      return;
+    }
     yeniMusteri();
     return;
   }
@@ -597,7 +600,14 @@ export function panelBagla(yardim) {
   panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
   const paraBeklet = sahaModuAcikMi() ? sahaParaBeklet : null;
   gostergeYardimi(yardim);
-  kasaYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet, kasaTemizle: kasaOnbellekTemizle });
+  kasaYardimi({
+    ...yardim,
+    baslik: ustBaslik,
+    rozet: rozetleriYaz,
+    paraBeklet,
+    kasaTemizle: kasaOnbellekTemizle,
+    ureticilerHazir: () => kantarUreticilerYenilendi(),
+  });
   kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
   smsYardimi(yardim);
   bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });

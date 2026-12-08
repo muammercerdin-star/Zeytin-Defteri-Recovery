@@ -635,23 +635,118 @@ html.yeni-panel .panel-saha-alt-dugmeler {
   html.yeni-panel .panel-saha-alt-dugmeler { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---------------------------------------------------------------- T8: kantar tartımı (yalnız kantar_acik = 1) */
+/* ---------------------------------------------------------------- T8: kantar tartımı ve plakalı hızlı istasyon (yalnız kantar_acik = 1) */
 html.yeni-panel .panel-kantar { display: flex; flex-direction: column; gap: 18px; }
 html.yeni-panel .panel-kantar-kart { margin: 0; padding: 20px 22px; }
 html.yeni-panel .panel-kantar-ust { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 html.yeni-panel .panel-kantar-deger { display: block; font-size: 38px; font-weight: 800; line-height: 1.1; color: var(--yazi); font-variant-numeric: tabular-nums; }
+html.yeni-panel .panel-kantar-deger.kararli { color: #1E5B17; }
 html.yeni-panel .panel-kantar-ayar { margin-top: 14px; }
 html.yeni-panel .panel-kantar-ayar summary { cursor: pointer; font-weight: 700; color: var(--p-soluk); min-height: 44px; display: flex; align-items: center; }
 html.yeni-panel .panel-kantar-ayar form { margin-top: 12px; }
+html.yeni-panel .panel-kantar-onay {
+  margin: 0; padding: 16px 20px; border-radius: var(--p-kose);
+  background: #E4F4DC; border: 2px solid #2D7A1E; color: #12390D;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+}
+html.yeni-panel .panel-kantar-onay-metin { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 280px; }
+html.yeni-panel .panel-kantar-onay-baslik { font-size: 18px; font-weight: 800; line-height: 1.25; }
+html.yeni-panel .panel-kantar-onay-alt { margin: 0; font-size: 14px; color: #1E5B17; }
+html.yeni-panel .panel-kantar-onay-dugmeler { margin: 0; }
+html.yeni-panel .panel-kantar-istasyon {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start;
+}
+html.yeni-panel .panel-kantar-giris-form,
+html.yeni-panel .panel-kantar-dara-form { display: flex; flex-direction: column; gap: 12px; }
+html.yeni-panel .panel-kantar-plaka-giris {
+  font-size: 22px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
+}
+html.yeni-panel .panel-kantar-brut-satir { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+html.yeni-panel .panel-kantar-brut-satir > .panel-kasa-alan { flex: 1 1 180px; }
+html.yeni-panel .panel-kantar-al { min-height: 44px; flex: 0 0 auto; }
+html.yeni-panel .panel-kantar-eslesme {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--p-cizgi); background: #F4F7F2;
+  grid-column: 1 / -1;
+}
+html.yeni-panel .panel-kantar-eslesme.tek { background: #EAF5E4; border-color: #5DA142; color: #1A4A14; }
+html.yeni-panel .panel-kantar-eslesme.acik { background: #FFF2DC; border-color: #D47A1E; color: #6E3B00; }
+html.yeni-panel .panel-kantar-eslesme.coklu { background: #EDF3FA; border-color: #4D80B3; color: #163A5F; }
+html.yeni-panel .panel-kantar-eslesme.dara { background: #F2F7EE; border-color: #8FB87D; }
+html.yeni-panel .panel-kantar-cipler { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+html.yeni-panel .panel-kantar-cip { min-height: 44px; }
+html.yeni-panel .panel-kantar-cip[aria-pressed="true"] {
+  background: var(--p-menu); color: #FFFFFF; border-color: var(--p-menu);
+}
+html.yeni-panel .panel-kantar-uretici-sec {
+  display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--p-cizgi);
+}
+html.yeni-panel .panel-kantar-sec-baslik { margin: 0; }
+html.yeni-panel .panel-kantar-ara { width: 100%; min-height: 44px; }
+html.yeni-panel .panel-kantar-yeni-uretici-satir { display: flex; flex-wrap: wrap; gap: 8px; }
+html.yeni-panel .panel-kantar-yeni-uretici-satir input { flex: 1 1 140px; min-height: 44px; }
+html.yeni-panel .panel-kantar-tahmini-net { margin: 0; font-size: 14px; font-weight: 600; color: #2D5A1B; }
+html.yeni-panel .panel-kantar-detay { border-top: 1px solid var(--p-cizgi); padding-top: 6px; }
+html.yeni-panel .panel-kantar-detay summary {
+  cursor: pointer; font-weight: 600; font-size: 14px; color: var(--p-soluk); min-height: 44px; display: flex; align-items: center;
+}
+html.yeni-panel .panel-kantar-detay-ic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 8px; }
+html.yeni-panel .panel-kantar-onay-kutu {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+html.yeni-panel .panel-kantar-onay-kutu input { width: auto; min-height: 0; margin: 0; }
+html.yeni-panel .panel-kantar-kaydet { min-height: 50px; font-size: 16px; font-weight: 800; }
+html.yeni-panel .panel-kantar-acik-liste { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+html.yeni-panel .panel-kantar-acik-kart {
+  border: 1px solid var(--p-cizgi); border-radius: 12px; padding: 12px 14px; background: var(--kart);
+  display: flex; flex-direction: column; gap: 12px;
+}
+html.yeni-panel .panel-kantar-acik-kart.secili {
+  border: 2px solid var(--p-yesil); background: #FAFDF8;
+}
+html.yeni-panel .panel-kantar-acik-baslik {
+  width: 100%; min-height: 52px; padding: 4px 2px; border: 0; background: transparent; box-shadow: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; color: inherit;
+}
+html.yeni-panel .panel-kantar-acik-sol,
+html.yeni-panel .panel-kantar-acik-sag { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.yeni-panel .panel-kantar-acik-sag { text-align: right; flex: 0 0 auto; }
+html.yeni-panel .panel-kantar-acik-plaka { font-size: 18px; font-weight: 800; letter-spacing: 0.04em; }
+html.yeni-panel .panel-kantar-net-kutu {
+  padding: 12px 14px; border-radius: 12px; background: #EAF5E4; border: 2px solid #4A8B2C;
+  display: flex; flex-direction: column; gap: 2px;
+}
+html.yeni-panel .panel-kantar-net-etiket {
+  font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #2D5A1B;
+}
+html.yeni-panel .panel-kantar-net-sayi { font-size: 28px; font-weight: 800; color: #1E5B17; font-variant-numeric: tabular-nums; }
+html.yeni-panel .panel-kantar-dara-uyari {
+  margin: 0; padding: 10px 12px; border-radius: 10px; background: #FFF4DC; border: 1px solid #D9A33A; color: #6E4700; font-size: 14px;
+}
 html.yeni-panel .panel-kantar-satir { padding: 14px 0; border-top: 1px solid var(--p-cizgi); }
 html.yeni-panel .panel-kantar-satir:first-of-type { border-top: 0; }
 html.yeni-panel .panel-kantar-satir-ust { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-html.yeni-panel .panel-kantar-parca { margin-top: 10px; }
+html.yeni-panel .panel-kantar-parca { margin-top: 4px; }
 html.yeni-panel .panel-kantar-parca summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--p-soluk); min-height: 44px; display: flex; align-items: center; }
 html.yeni-panel .panel-kantar-yeni { grid-column: 1 / -1; padding: 14px; border: 1px solid var(--p-cizgi); border-radius: 12px; background: #F7F9F6; }
 html.yeni-panel .panel-kantar-canli { grid-column: 1 / -1; margin: 4px 0 0; }
 html.yeni-panel .panel-kantar-hata { grid-column: 1 / -1; margin: 4px 0 0; font-size: 14px; }
 html.yeni-panel .panel-kantar-alt { margin-top: 2px; font-size: 13px; }
+html.yeni-panel .panel-teslim-dara-uyari {
+  margin: 0 0 14px; padding: 12px 16px; border-radius: 12px;
+  background: #FFF4DC; border: 1px solid #D9A33A; color: #6E4700; font-weight: 600;
+}
+html.yeni-panel .panel-gunsonu-kantar {
+  background: #FFF8EA; border: 2px solid #D9A33A;
+}
+html.yeni-panel .panel-gunsonu-kantar-liste {
+  margin: 8px 0 12px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px;
+}
+html.yeni-panel .panel-uretici-araclar { margin: 0 0 10px; font-weight: 600; color: #2D5A1B; }
+@media (max-width: 960px) {
+  html.yeni-panel .panel-kantar-istasyon { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel .panel-kantar-detay-ic { grid-template-columns: minmax(0, 1fr); }
+}
 /* ---------------------------------------------------------------- T11: otomatik SMS */
 html.yeni-panel .panel-sms-ayar { max-width: 720px; }
 html.yeni-panel .panel-sms-izin { margin-top: 8px; }
