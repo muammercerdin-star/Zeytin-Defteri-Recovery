@@ -71,6 +71,14 @@ final class CariModel {
             this.not = not;
             this.cozulemedi = cozulemedi;
         }
+
+        /** YD2: şifreli nesnedeki onaylı telefon ("905…"); yoksa null. Ekrana yalnız UreticiTelefon.maskele ile. */
+        String tel;
+
+        Uretici(long id, String opId, long olusturma, String ad, String koy, String not, boolean cozulemedi, String tel) {
+            this(id, opId, olusturma, ad, koy, not, cozulemedi);
+            this.tel = tel;
+        }
     }
 
     /** Çözülmüş cari hareketi (düz alanlar + şifreli içerik). Çözülemezse içerik alanları boş, cozulemedi true. */
@@ -302,7 +310,7 @@ final class CariModel {
         if (n == null) {
             return new Uretici(id, op, olusturma, "(okunamadı)", "", "", true);
         }
-        return new Uretici(id, op, olusturma, jsMetin(n.opt("ad")), jsMetin(n.opt("koy")), jsMetin(n.opt("not")), false);
+        return new Uretici(id, op, olusturma, jsMetin(n.opt("ad")), jsMetin(n.opt("koy")), jsMetin(n.opt("not")), false, UreticiTelefon.telOku(n));
     }
 
     private static Hareket hareketCoz(JSONObject r, byte[] anahtar, String kisaAd) {

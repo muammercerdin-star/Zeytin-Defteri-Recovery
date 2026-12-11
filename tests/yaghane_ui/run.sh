@@ -28,6 +28,8 @@ PATRON="$PATRON $M/BakimModel.java $M/PatronMakineActivity.java"
 PATRON="$PATRON $M/DepoModel.java $M/OlayStokMetin.java $M/PatronStokDestek.java $M/PatronDepoActivity.java"
 # T9: dönem raporları modeli ile ekranı.
 PATRON="$PATRON $M/RaporModel.java $M/PatronRaporActivity.java"
+# YD2: üretici telefonu (saf maske/okuma + maskeli satır ve ACTION_DIAL "Ara").
+PATRON="$PATRON $M/UreticiTelefon.java $M/UreticiTelefonGorunum.java"
 java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -Xlint:-serial -Werror -encoding UTF-8 --release 11 -d "$D" $STUBS \
   $M/UserRole.java $M/YaghaneQueue.java $M/YaghaneFinance.java $M/TurkishText.java $M/RoleActivity.java \
   $M/YaghaneUi.java $M/YaghaneHomeActivity.java $M/YaghaneLedgerActivity.java $M/YaghaneCariActivity.java \

@@ -77,6 +77,10 @@ public final class PatronUreticiActivity extends Activity {
         }
         String ust = u.koy == null || u.koy.isEmpty() ? "Üretici" : "Üretici · " + u.koy;
         PatronEkran.baslik(this, body, ust, u.ad);
+        View telefon = UreticiTelefonGorunum.satir(this, u.tel);
+        if (telefon != null) {
+            body.addView(telefon, YaghaneUi.margins(this, -1, -2, 10));
+        }
         List<CariModel.Hareket> hs = m.ureticininHareketleri(u.id);
         CariModel.Ozet oz = CariModel.ozet(hs, System.currentTimeMillis());
         body.addView(bakiyeKarti(k, hs, oz), YaghaneUi.margins(this, -1, -2, 14));
