@@ -62,6 +62,48 @@ function raporIsle(kap) {
   arac.after(cubuk);
   kap.append(koyKarti());
   sekmeSec(kap, r.sekme, cubuk);
+  kayitlarSekmesi(kap, cubuk);
+}
+
+// YD7: "Kayıtlar" sekmesi. v6Yonetim.js mevcut Kayıtlar kartını (ofis.html .rapor-kart, id'ler aynı) Raporlar sayfasının
+// dış kabına alır; sekme yalnız ekranda o kartı gösterir, öteki bölümleri gizler (CSS). "#kayitlar" buraya yönlenir.
+const kayit = { acik: false };
+
+/** Eski "#kayitlar" yer imi ve Gösterge'deki bağlantılar: Raporlar açılınca Kayıtlar sekmesi seçili gelir. */
+export function v6KayitlarAc() {
+  kayit.acik = true;
+}
+
+function kayitlarUygula(kap, cubuk) {
+  const dis = kap.parentElement;
+  kap.classList.toggle("v6-sekme-kayitlar", kayit.acik);
+  if (dis) {
+    dis.classList.toggle("v6-kayitlar-acik", kayit.acik);
+  }
+  if (!kayit.acik) {
+    return;
+  }
+  for (const b of cubuk.querySelectorAll("button")) {
+    b.setAttribute("aria-pressed", b.dataset.sekme === "kayitlar" ? "true" : "false");
+  }
+}
+
+function kayitlarSekmesi(kap, cubuk) {
+  for (const b of cubuk.querySelectorAll("button")) {
+    b.addEventListener("click", () => {
+      kayit.acik = false;
+      kayitlarUygula(kap, cubuk);
+    });
+  }
+  const b = el("button", "v6-rapor-sekme", "Kayıtlar");
+  b.type = "button";
+  b.dataset.sekme = "kayitlar";
+  b.addEventListener("click", () => {
+    kayit.acik = true;
+    kayitlarUygula(kap, cubuk);
+  });
+  cubuk.append(b);
+  kayitlarUygula(kap, cubuk);
 }
 
 /** v6Para.v6ParaKur'dan: rapor kabı izlemeye alınır. */

@@ -103,7 +103,7 @@ const oku = (yol) => readFileSync(join(root, yol), "utf8");
   check(css.includes('html.yetki-yalniz-patron [data-yetki-pasif="1"]'), "pasif görünüm yalnız kısıt açıkken");
   const sw = oku("web/sira/yaghane/sw.js");
   check(sw.includes('"/yaghane/yetki.css"') && sw.includes('"/yaghane/js/yetki.js"'), "sw önbellek listesinde yetki dosyaları");
-  check(sw.includes('const SURUM = "zs-34";'), "sw SURUM zs-34");
+  check(sw.includes('const SURUM = "zs-35";'), "sw SURUM zs-35");
   const havuzcu = oku("web/sira/yaghane/havuzcu.html") + oku("web/sira/yaghane/js/havuzcu.js");
   check(!havuzcu.includes("yetki"), "havuzcu ekranı yetki koduna bağlı değil");
 }

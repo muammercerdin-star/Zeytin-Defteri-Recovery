@@ -1,0 +1,68 @@
+/* ---------------------------------------------------------------- gizli sayfa gizli kalır
+   Aşağıda sayfa kaplarına (.v6-ayarlar, .v6-anahtar, .v6-kullanicilar) display verilir; panel.js sayfaları hidden ile gizler. */
+html.yeni-panel.v6 .panel-sayfa[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- menü: v6'da gösterilmeyen öğeler (adres çalışır) */
+html.yeni-panel.v6 .panel-liste > li.v6-menu-gizli { display: none; }
+
+/* ---------------------------------------------------------------- ortak */
+html.yeni-panel.v6 .v6-kart-baslik { margin: 0 0 14px; font-size: 20px; font-weight: 700; color: var(--yazi); }
+html.yeni-panel.v6 .v6-yonetim-kart { margin: 0; padding: 22px 24px; border-radius: var(--p-kose); }
+html.yeni-panel.v6 .v6-alt-baslik { margin: 16px 0 8px; font-weight: 700; }
+html.yeni-panel.v6 .v6-durum {
+  display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap;
+  border: 1px solid var(--p-cizgi); background: var(--p-zemin); color: var(--p-soluk);
+}
+html.yeni-panel.v6 .v6-durum.acik { background: var(--p-yesil-acik); border-color: #BFE3B0; color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-durum.kapali { background: var(--p-zemin); color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-bilgi-kutu {
+  margin: 14px 0; padding: 14px 16px; border-radius: 12px; border: 1px solid #BFE3B0; background: var(--p-yesil-acik);
+}
+html.yeni-panel.v6 .v6-uyari-kutu {
+  margin: 0 0 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid #E8C77A; background: var(--p-sari-acik); color: #5C3B00;
+}
+html.yeni-panel.v6 .v6-madde-liste { margin: 8px 0 0; padding-left: 20px; }
+html.yeni-panel.v6 .v6-madde-liste li { margin: 4px 0; }
+html.yeni-panel.v6 .v6-git-dugme {
+  min-height: 36px; padding: 4px 12px; border: 1px solid var(--p-cizgi); border-radius: 10px; background: var(--v6-kart);
+  color: var(--p-yesil-koyu); font-weight: 600; box-shadow: none; cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- Raporlar → Kayıtlar sekmesi (yalnız ekranda) */
+html.yeni-panel.v6 .panel-sayfa:not(.v6-kayitlar-acik) > .v6-kayitlar-kart { display: none; }
+@media screen {
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-kayitlar > *:not(.v6-rapor-sekmeler) { display: none; }
+}
+html.yeni-panel.v6 .v6-kayitlar-acik > .v6-kayitlar-kart { margin-top: 0; }
+
+/* ---------------------------------------------------------------- Sistem & Kullanım (v6-19) */
+html.yeni-panel.v6 .v6-sistem > #v6-sistem-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.yeni-panel.v6 .v6-sistem-izgara { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin: 0 0 20px; }
+html.yeni-panel.v6 .v6-sistem-sol,
+html.yeni-panel.v6 .v6-sistem-sag { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+html.yeni-panel.v6 .v6-saklama-liste { margin: 0; padding: 0; list-style: none; }
+html.yeni-panel.v6 .v6-saklama {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--p-cizgi);
+}
+html.yeni-panel.v6 .v6-saklama p { margin: 4px 0 0; }
+html.yeni-panel.v6 .v6-kisayollar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+html.yeni-panel.v6 .v6-kisayol { padding: 12px 14px; border: 1px solid var(--p-cizgi); border-radius: 12px; background: var(--p-zemin); }
+html.yeni-panel.v6 .v6-kisayol kbd {
+  display: inline-block; margin: 0 0 6px; padding: 2px 8px; border: 1px solid var(--p-cizgi); border-radius: 6px; background: var(--v6-kart); font-weight: 700;
+}
+html.yeni-panel.v6 .v6-kisayol span { display: block; }
+
+/* ---------------------------------------------------------------- dar ekran: tek sütun */
+@media (max-width: 1000px) {
+  html.yeni-panel.v6 .v6-bakim > .panel-ozet-kartlar,
+  html.yeni-panel.v6 .v6-sistem > #v6-sistem-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.yeni-panel.v6 .v6-bakim > .panel-kasa-izgara,
+  html.yeni-panel.v6 .v6-ayarlar,
+  html.yeni-panel.v6 .v6-anahtar,
+  html.yeni-panel.v6 .v6-sistem-izgara { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel.v6 .v6-anahtar > #v6-anahtar-durum,
+  html.yeni-panel.v6 .v6-anahtar > #anahtar-kart,
+  html.yeni-panel.v6 .v6-anahtar > #v6-anahtar-yenileme,
+  html.yeni-panel.v6 .v6-anahtar > #v6-anahtar-cihazlar { grid-column: 1; grid-row: auto; }
+  html.yeni-panel.v6 .v6-kisayollar { grid-template-columns: minmax(0, 1fr); }
+}

@@ -6,6 +6,8 @@ import { v6GostergeKur, v6GostergeSayfa, v6GostergeVerisi } from "./v6Gosterge.j
 import { v6GunlukKur, v6GunlukSayfa, v6GunlukVerisi } from "./v6Gunluk.js";
 // YD6: para ve stok sayfaları (gün sonu, kasa, yağ deposu, teneke-bidon, pirina, raporlar).
 import { v6ParaKur, v6ParaVerisi } from "./v6Para.js";
+// YD7: yönetim sayfaları (makine, ayarlar, anahtar, kullanıcılar, sistem) ve menü sadeleştirme.
+import { v6YonetimKur, v6YonetimSayfa, v6YonetimVerisi } from "./v6Yonetim.js";
 
 const k = { kuruldu: false, gozcu: null, yeniAcik: false, eskiBaslik: "" };
 
@@ -150,6 +152,11 @@ export function v6Kur(kaplar) {
   } catch (e) {
     hataYaz("para ve stok", e);
   }
+  try {
+    v6YonetimKur(kaplar);
+  } catch (e) {
+    hataYaz("yönetim", e);
+  }
 }
 
 /** panel.js sayfaGoster sonunda (seçili menü ve başlık yazıldıktan sonra). */
@@ -163,6 +170,11 @@ export function v6Sayfa(sayfa) {
     v6GunlukSayfa(sayfa);
   } catch (e) {
     hataYaz("sayfa", e);
+  }
+  try {
+    v6YonetimSayfa(sayfa);
+  } catch (e) {
+    hataYaz("yönetim sayfa", e);
   }
 }
 
@@ -178,5 +190,10 @@ export function v6Verisi(veri, anahtarDurumu) {
     v6ParaVerisi(veri);
   } catch (e) {
     hataYaz("veri", e);
+  }
+  try {
+    v6YonetimVerisi(veri, anahtarDurumu);
+  } catch (e) {
+    hataYaz("yönetim veri", e);
   }
 }

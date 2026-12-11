@@ -294,7 +294,7 @@ const TEL_DESENI = /(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
   check(cj.includes("const telBulunan = telefonAramasi(ureticiler, aranan);"), "cari.js ureticiAra telefon aramasını önce dener");
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   check(sw.includes('"/yaghane/js/telefonHesap.js"') && sw.includes('"/yaghane/js/ureticiTelefon.js"'), "sw.js yeni dosyaları önbelleğe alır");
-  check(sw.includes('const SURUM = "zs-34";'), "sw.js SURUM zs-34 (YD2)");
+  check(sw.includes('const SURUM = "zs-35";'), "sw.js SURUM zs-35 (YD2)");
   const css = readFileSync(join(yag, "panel.css"), "utf8");
   const ydCss = css.slice(css.indexOf("/* YD2"));
   const kurallar = ydCss.split("\n").filter((x) => x.includes("{"));

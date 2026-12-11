@@ -135,7 +135,7 @@ function ornek() {
     check(!/kayitSifrele|kayitCoz|localStorage\.setItem|op_id|islemKimligi/.test(k), d + ": şifreleme, para yazımı, kuyruk yok");
   }
   const sw = oku(yag, "sw.js");
-  check(sw.includes('const SURUM = "zs-34";'), "sw.js SURUM zs-34 (YD1 sonrası)");
+  check(sw.includes('const SURUM = "zs-35";'), "sw.js SURUM zs-35 (YD1 sonrası)");
   for (const d of ["/yaghane/v6.css", "/yaghane/js/v6Hesap.js", "/yaghane/js/v6Kabuk.js", "/yaghane/js/v6Gosterge.js", "/yaghane/js/v6Gunluk.js"]) {
     check(sw.includes('"' + d + '",'), "sw.js önbellek listesinde " + d);
   }
