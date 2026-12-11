@@ -155,3 +155,47 @@ export function depoKartlari(depo) {
     { id: "depo-bos", etiket: "Boş tank kapasitesi", deger: litreMetni(Math.max(0, kapasite - dolu)), alt: bosParca.length ? bosParca.join(" + ") : "aktif tank yok" },
   ];
 }
+
+
+/** Tür başına durum rozeti: eşiği olan türde mevcut ≤ 0 → tükendi, eşik altı → eşik altında, değilse yeterli. */
+export function ambalajDurumu(k) {
+  if (!k || k.esik === null || k.esik === undefined) {
+    return null;
+  }
+  if (sayi(k.mevcut) <= 0) {
+    return { kod: "tukendi", ad: "Stok tükendi" };
+  }
+  return sayi(k.mevcut) < sayi(k.esik) ? { kod: "esik", ad: "Eşik altında" } : { kod: "yeterli", ad: "Stok yeterli" };
+}
+
+const fiyatParcasi = (ad, kurus) => ad + " satış: " + (kurus === null || kurus === undefined ? YOK : tlYaz(kurus));
+
+/** Dört özet kart ve tür rozetleri. ayar: /gun ayarı (satış fiyatları Ayarlar'dan). Maliyet değeri verisi yok → "—". */
+export function ambalajKartlari(ambalaj, ayar, gun) {
+  if (!ambalaj) {
+    return { kartlar: [], rozetler: [] };
+  }
+  const stok = ambalaj.stok || {};
+  let toplam = 0;
+  const parca = [];
+  const rozetler = [];
+  for (const [kod, ad] of AMBALAJ_TURLERI) {
+    const k = stok[kod] || { mevcut: 0, esik: null };
+    toplam += sayi(k.mevcut);
+    parca.push(sayi(k.mevcut) + " " + ad);
+    const durum = ambalajDurumu(k);
+    if (durum) {
+      rozetler.push({ tur: kod, ad, durum });
+    }
+  }
+  const kritik = rozetler.filter((r) => r.durum.kod !== "yeterli");
+  const a = ayar || {};
+  const teslim = bugunTeslimAmbalaji(ambalaj, gun, a.gun_baslangic);
+  const kartlar = [
+    { id: "amb-toplam", etiket: "Toplam ambalaj stoğu", deger: adetYaz(toplam), alt: parca.join(" + ") },
+    { id: "amb-kritik", etiket: "Kritik stok uyarısı", deger: kritik.length + " çeşit kritik", alt: kritik.length ? kritik.map((r) => r.ad + ": " + r.durum.ad.toLocaleLowerCase("tr-TR")).join(" · ") : "eşik altında tür yok" },
+    { id: "amb-maliyet", etiket: "Depo ambalaj maliyet değeri", deger: YOK, alt: "bu ekranda alış maliyeti hesaplanmaz" },
+    { id: "amb-bugun", etiket: "Bugün teslim çıkışı", deger: teslim ? adetYaz(teslim.toplam) : YOK, alt: fiyatParcasi("16 lt", a.teneke16_kurus) + " · " + fiyatParcasi("5 lt", a.bidon5_kurus) },
+  ];
+  return { kartlar, rozetler };
+}

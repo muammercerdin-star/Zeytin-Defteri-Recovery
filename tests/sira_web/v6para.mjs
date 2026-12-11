@@ -72,6 +72,11 @@ const AMB = {
   esit(d.map((x) => x.deger), ["200 lt", "200 lt", "0 lt", "3.800 lt"], "depo: toplam, fabrika malı, emanet, boş");
   check(d[0].alt.endsWith("%5 dolu") && d[3].alt === "Tank1: 1.800 lt boş + Tank2: 2.000 lt boş", "depo: doluluk ve tank başına boş");
   esit(H.depoKartlari(null), [], "depo: veri yoksa kart yok");
+  const a = H.ambalajKartlari(AMB, veri(true).ayar, GUN);
+  esit(a.rozetler.map((r) => [r.tur, r.durum.kod]), [["TENEKE16", "yeterli"], ["BIDON5", "tukendi"]], "ambalaj: eşikli türlere rozet");
+  esit(a.kartlar.map((x) => x.deger), ["42 adet", "1 çeşit kritik", H.YOK, "1 adet"], "ambalaj: dört kart, maliyet —");
+  check(a.kartlar[3].alt === "16 lt satış: 100 TL · 5 lt satış: —", "ambalaj: satış fiyatı Ayarlar'dan, yoksa —");
+  esit(H.ambalajDurumu({ mevcut: 5, esik: 20 }), { kod: "esik", ad: "Eşik altında" }, "ambalaj: eşik altı");
 }
 
 // ---------------------------------------------------------------- 2) Kasa süzgeci: yalnız ekleme

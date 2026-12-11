@@ -416,6 +416,15 @@ html.yeni-panel.v6 .v6-sayfa-pirina > section:has(#pirina-ton) { grid-column: 2;
 html.yeni-panel.v6 .v6-sayfa-depo > section:has(#stok-hr-tank) { grid-row: span 3; }
 html.yeni-panel.v6 .v6-stok .panel-stok-kartlar { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 
+/* Teneke ve bidon: durum rozetleri, kasa bilgisi */
+html.yeni-panel.v6 .v6-amb-rozetler { display: flex; flex-wrap: wrap; gap: 8px; }
+html.yeni-panel.v6 .v6-amb-rozet { padding: 4px 12px; border-radius: 999px; font-size: 14px; font-weight: 700; }
+html.yeni-panel.v6 .v6-amb-rozet.yeterli { background: var(--p-yesil-acik); color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-amb-rozet.esik { background: var(--p-sari-acik); color: #8A5A00; }
+html.yeni-panel.v6 .v6-amb-rozet.tukendi { background: #FDE8E8; color: #A61B1B; }
+html.yeni-panel.v6 .v6-amb-kasa { background: var(--p-zemin); }
+html.yeni-panel.v6 .v6-amb-kasa h3 { margin: 0 0 6px; font-size: 17px; }
+
 /* ---------------------------------------------------------------- YD6 dar ekran */
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-para-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
