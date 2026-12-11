@@ -35,3 +35,5 @@ node --no-warnings tests/sira_worker/stok_dokum.mjs
 node --no-warnings tests/sira_worker/rapor.mjs
 # YD1: yönetim yetkisi (goc-yetki.sql, yonetim_patron; kısıtlı uçlar/alanlar, günlük iş açık, kendi şifresi serbest).
 node --no-warnings tests/sira_worker/yetki.mjs
+# YD2: üretici telefonu — onaysız istek/D1 temiz; onaylıda yalnız şifreli; silmede eski şifreli metin kalmaz.
+node --no-warnings tests/sira_worker/telefon_dokum.mjs
