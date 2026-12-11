@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-31";'), "sw önbellek sürümü bir arttı (zs-31, YD5 v6 düzeni)");
+    check(sw.includes('const SURUM = "zs-32";'), "sw önbellek sürümü bir arttı (zs-32, YD1 yönetim yetkisi)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -1844,7 +1844,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
     check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
   }
-  check(swTv.includes('const SURUM = "zs-31";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-31 ve /yaghane/tv.css içerir");
+  check(swTv.includes('const SURUM = "zs-32";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-32 ve /yaghane/tv.css içerir");
   check(swTv.includes('"/yaghane/tv.html"') && swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesinde tv.html ve tv.js de var");
 }
 

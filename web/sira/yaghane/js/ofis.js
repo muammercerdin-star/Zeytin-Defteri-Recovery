@@ -10,6 +10,8 @@ import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+// YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
+import { yetkiCiz } from "./yetki.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarVerisi } from "./kantarPanel.js";
 
 const YENILEME_MS = 15000;
@@ -95,6 +97,7 @@ async function yukle() {
   await ciz();
   panelVerisi(r.body, durum.anahtarDurumu);
   await kantarVerisi(r.body, durum.anahtarDurumu);
+  yetkiCiz(r.body, yukle);
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
   maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
@@ -958,6 +961,7 @@ function kullanicilariCiz() {
   kap.textContent = "";
   for (const k of durum.kullanicilar || []) {
     const satir = el("div", "kullanici-satir");
+    satir.dataset.ben = k.ben ? "1" : "0";
     const ad = el("div", "ad");
     ad.append(el("strong", null, k.kullanici_adi), el("div", "rol", rolAdi(k) + (k.ben ? " · sen" : "")));
     satir.append(ad);
