@@ -199,3 +199,38 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
   ];
   return { kartlar, rozetler };
 }
+
+
+/**
+ * Pirina oranı (kg pirina / kg zeytin), yüzde. İki taraf da kilogram: ton × 1000 / kg. Zeytin ya da pirina yoksa null.
+ * bant: %45'in altı "dusuk", %45–50 "aralik", %50'nin üstü "yuksek".
+ */
+export function pirinaOrani(pirinaTon, zeytinKg) {
+  const pirinaKg = sayi(pirinaTon) * 1000;
+  const zeytin = sayi(zeytinKg);
+  if (zeytin <= 0 || pirinaKg <= 0) {
+    return null;
+  }
+  const yuzde = Math.round((pirinaKg / zeytin) * 1000) / 10;
+  const bant = yuzde < 45 ? "dusuk" : yuzde > 50 ? "yuksek" : "aralik";
+  return { yuzde, metin: "%" + yuzde.toLocaleString("tr-TR", { maximumFractionDigits: 1 }), bant };
+}
+
+/** Dört özet kart ve bugünkü pirina oranı. Sevkiyat ve satış verisi yok → "—". */
+export function pirinaKartlari(pirina, veri) {
+  if (!pirina) {
+    return { kartlar: [], oran: null };
+  }
+  const ayniGun = Boolean(veri) && veri.gun === pirina.bugun;
+  const zeytinKg = ayniGun ? bugunToplami(veri).islenen_kg : 0;
+  const oran = pirinaOrani(pirina.bugun_ton, zeytinKg);
+  const gunSayisi = Array.isArray(pirina.gunler) ? pirina.gunler.length : 0;
+  const bugunAlt = oran ? "Bugün işlenen " + kg(zeytinKg) + " zeytine pirina oranı: " + oran.metin : "pirina oranı: " + YOK;
+  const kartlar = [
+    { id: "pir-saha", etiket: "Sahada bekleyen pirina stoğu", deger: YOK, alt: "sevkiyat kaydı tutulmuyor" },
+    { id: "pir-bugun", etiket: "Bugün çıkan pirina", deger: tonMetni(pirina.bugun_ton), alt: bugunAlt },
+    { id: "pir-toplam", etiket: "Kayıtlı toplam üretim", deger: tonMetni(pirina.toplam_ton), alt: gunSayisi + " günün toplamı" },
+    { id: "pir-gelir", etiket: "Pirina satış geliri", deger: YOK, alt: "satış kaydı tutulmuyor" },
+  ];
+  return { kartlar, oran };
+}

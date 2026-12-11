@@ -78,6 +78,16 @@ const AMB = {
   check(a.kartlar[3].alt === "16 lt satış: 100 TL · 5 lt satış: —", "ambalaj: satış fiyatı Ayarlar'dan, yoksa —");
   esit(H.ambalajDurumu({ mevcut: 5, esik: 20 }), { kod: "esik", ad: "Eşik altında" }, "ambalaj: eşik altı");
 }
+{
+  esit(H.pirinaOrani(4.5, 9400), { yuzde: 47.9, metin: "%47,9", bant: "aralik" }, "pirina oranı: 4,5 t / 9.400 kg = %47,9 (kg/kg)");
+  check(H.pirinaOrani(0.4, 1000).bant === "dusuk" && H.pirinaOrani(0.6, 1000).bant === "yuksek", "pirina oranı: bantlar");
+  check(H.pirinaOrani(4.5, 0) === null && H.pirinaOrani(0, 900) === null, "pirina oranı: veri yoksa null");
+  const p = H.pirinaKartlari({ bugun: GUN, bugun_ton: 0.42, toplam_ton: 8.2, gunler: [{}, {}] }, veri(true));
+  esit(p.kartlar.map((x) => x.deger), [H.YOK, "0,42 ton", "8,2 ton", H.YOK], "pirina: sevkiyat ve gelir —");
+  check(p.oran.metin === "%46,7" && p.kartlar[1].alt.includes("pirina oranı: %46,7"), "pirina: bugünkü oran (420 kg / 900 kg)");
+  check(H.pirinaKartlari({ bugun: "2026-12-09", bugun_ton: 1 }, veri(true)).oran === null, "pirina: başka günün zeytiniyle oran yazılmaz");
+  check(oku(js, "v6Stok.js").includes("Pirina oranı (kg pirina / kg zeytin)"), "pirina: gösterge adı");
+}
 
 // ---------------------------------------------------------------- 2) Kasa süzgeci: yalnız ekleme
 {

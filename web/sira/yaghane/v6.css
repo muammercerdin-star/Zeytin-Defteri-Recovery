@@ -425,6 +425,20 @@ html.yeni-panel.v6 .v6-amb-rozet.tukendi { background: #FDE8E8; color: #A61B1B; 
 html.yeni-panel.v6 .v6-amb-kasa { background: var(--p-zemin); }
 html.yeni-panel.v6 .v6-amb-kasa h3 { margin: 0 0 6px; font-size: 17px; }
 
+/* Pirina: oran göstergesi (%45–50 bandı), geçmiş sekmeleri */
+html.yeni-panel.v6 .v6-pirina-oran { margin-top: 12px; }
+html.yeni-panel.v6 .v6-pirina-oran-ad { display: block; font-size: 14px; font-weight: 700; color: var(--yazi); }
+html.yeni-panel.v6 .v6-pirina-bantlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+html.yeni-panel.v6 .v6-pirina-bant {
+  padding: 3px 0; border-radius: 6px; background: var(--p-zemin); color: var(--p-soluk); font-size: 12px; text-align: center;
+}
+html.yeni-panel.v6 .v6-pirina-bant.aralik { border: 1px dashed var(--p-yesil); }
+html.yeni-panel.v6 .v6-pirina-bant.secili { background: var(--p-sari-acik); color: #8A5A00; font-weight: 800; }
+html.yeni-panel.v6 .v6-pirina-bant.aralik.secili { background: var(--p-yesil-acik); color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-pirina-sekmeler .v6-pirina-sevkiyat-not { display: none; }
+html.yeni-panel.v6 .v6-pirina-sevkiyat .v6-pirina-sekmeler .v6-pirina-sevkiyat-not { display: block; margin: 10px 0 0; }
+html.yeni-panel.v6 .v6-pirina-sevkiyat > .v6-pirina-sekmeler + section { display: none; }
+
 /* ---------------------------------------------------------------- YD6 dar ekran */
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-para-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
