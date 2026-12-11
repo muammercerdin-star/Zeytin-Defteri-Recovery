@@ -335,3 +335,25 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
   Android patron: `UreticiTelefon` (saf; JS ile ortak sonuç) ve `UreticiTelefonGorunum` (maskeli satır + `ACTION_DIAL` "Ara"; izin yok).
 - **Testler:** `tests/sira_web/telefon.mjs`, `tests/sira_worker/telefon_dokum.mjs`, `tests/patron_app/UreticiTelefonTest.java`.
   Yasal metin taslağı: `docs/yasal-taslak-yd2.md` (yayınlanmaz).
+
+### Yeni panel düzeni (v6) — yönetim (YD7)
+
+- **Kapsam:** yalnız yeni görünüm (`html.yeni-panel.v6`); eski görünüm (sol menü yok) ve havuzcu aynı. Göç, sunucu ucu ve iş kuralı yok.
+  Kod: `js/v6Yonetim.js` (menü, yönlendirme, makine, ayarlar), `js/v6Guvenlik.js` (anahtar, kullanıcılar), `js/v6Sistem.js`,
+  saf `js/v6YonetimHesap.js`, `v6-yonetim.css`; `v6Kabuk.js` → `v6YonetimKur/Sayfa/Verisi`. `MENU` dizisi değişmez.
+- **Menü:** "Kayıtlar" v6 menüsünde gösterilmez; kart (id'ler aynı) Raporlar'a "Kayıtlar" sekmesi olarak alınır, `#kayitlar` →
+  `#rapor` + Kayıtlar sekmesi (`replaceState`). "Kullanım" menüde ve başlıkta "Sistem & Kullanım" yazılır (`#kullanim` aynı).
+- **Ayarlar:** mevcut kartlar aynı düğümlerle iki sütuna alınır; "Aktif modüller" yalnız durum gösterir (açma/kapama mevcut kartlarda);
+  YD4 kartı "YD4 ile gelecek". SMS kartı bugünkü hâliyle.
+- **Fabrika anahtarı:** mevcut kart (QR/parola, parola ile yükleme, iki adımlı "Anahtarı yenile") aynen; yanına durum, parmak izi
+  (`ayar.anahtar_izi`), şifrelenen bilgiler ve "Kontrollü anahtar yenileme" notu. Yenileme yeni anahtar oluşturur; mevcut şifreli kayıtlar
+  yeniden şifrelenmez, eski anahtarla yazılanlar okunamaz olur. Yüklü cihazlar kaydedilmez ("—"). Kurtarma kartı ve `.zkey` yok.
+- **Kullanıcılar:** satırlara rol / "Bu oturum (sen)" / korumalı hesap rozetleri; rol yetki matrisi YD1 kuralının metnidir
+  (`yetki.yonetim_patron`'u yansıtır). "Pasife al" yok (sunucu ucu yok).
+- **Sistem & Kullanım:** bağlantı (saha modunda kuyruk rozeti), tahmin isabeti (`/gun` → `isabet`), sürüm (önbellek adı = `sw.js` SURUM),
+  kısayollar (F2, /, Esc, `?saha=1`). Kapasite önerisi ve ayrıntılı saklama takvimi YD4 ile gelir. Bugünkü saklama kuralları:
+  - Şifreli isimler ve maskeler: Fabrika anahtarıyla tarayıcıda çözülür; sunucuda 24 saat sonra silinir.
+  - Sıra satırları: Kod, sıra no, kasa, kg, durum ve saatler; 90 gün sonra silinir.
+  - SMS için telefon numarası: Yalnız SMS açık fabrikada, fabrika anahtarıyla şifreli ve geçici; SMS gidince silinir, gönderilmeyen 24 saatte temizlenir.
+  - Onaylı üretici telefonu: Şifreli, silinene kadar; Telefonu sil ya da pasif üretici temizliği (90/180/365 gün) ile silinir.
+- **Testler:** `tests/sira_web/v6yonetim.mjs`; `tests/sira_e2e/e2e.mjs` YD7 senaryoları.

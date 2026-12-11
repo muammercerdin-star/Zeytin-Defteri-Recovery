@@ -1044,10 +1044,51 @@ try {
   await ofis.click('#v6-rapor-sekmeler button[data-sekme="genel"]');
   await ofis.screenshot({ path: cikti + "/v6-15-raporlar.png", fullPage: true });
   check(await ofis.evaluate(() => document.querySelectorAll("[style]").length) === 0, "v6 para ve stok sayfalarında satır içi stil yok");
+  // ------------------------------------------------ YD7: v6 yönetim (menü, Kayıtlar sekmesi, ayarlar, anahtar, kullanıcılar, sistem)
+  check(!(await ofis.locator('#panel-nav a[href="#kayitlar"]').isVisible()), "v6 menü: Kayıtlar öğesi gösterilmez");
+  check((await ofis.textContent('#panel-nav a[href="#kullanim"]')).includes("Sistem & Kullanım"), "v6 menü: Sistem & Kullanım");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#kayitlar");
+  await ofis.waitForSelector("#v6-rapor-sekmeler button[data-sekme=\"kayitlar\"]");
+  check(await ofis.evaluate(() => window.location.hash) === "#rapor", "eski #kayitlar yer imi → #rapor");
+  check(await ofis.locator("#rapor-tablo").isVisible() && await ofis.locator('#v6-rapor-sekmeler button[data-sekme="kayitlar"][aria-pressed="true"]').count() === 1, "Raporlar: Kayıtlar sekmesi açık, kayıt tablosu görünür");
+  await ofis.click('#v6-rapor-sekmeler button[data-sekme="genel"]');
+  check(!(await ofis.locator("#rapor-tablo").isVisible()), "Raporlar: başka sekmede Kayıtlar gizli");
+  await ofis.click('#panel-nav a[href="#ayarlar"]');
+  await ofis.waitForSelector("#v6-ayar-sag #v6-moduller .v6-modul");
+  const ayarKolon = await ofis.evaluate(() => ["#ayar-form", "#v6-moduller"].map((s) => document.querySelector(s).getBoundingClientRect().left));
+  check(ayarKolon[1] > ayarKolon[0] + 100, "v6 ayarlar: iki sütun");
+  check(await ofis.locator("#v6-ayar-sag #sms-ayar-kart").count() === 1 && (await ofis.textContent("#v6-yd4")).includes("YD4 ile gelecek"), "v6 ayarlar: SMS kartı ve YD4 kartı");
+  for (const gizli of ["anahtar", "kullanicilar", "kullanim", "rapor"]) {
+    check(!(await ofis.locator('.panel-sayfa[data-sayfa="' + gizli + '"]').isVisible()), "v6 ayarlar açıkken " + gizli + " sayfası gizli (hidden)");
+  }
+  await ofis.screenshot({ path: cikti + "/v6-16-ayarlar.png", fullPage: true });
+  await ofis.click('#panel-nav a[href="#anahtar"]');
+  await ofis.waitForSelector("#v6-anahtar-durum .v6-anahtar-bant");
+  check((await ofis.textContent("#v6-anahtar-durum")).includes("yüklü") && !(await ofis.textContent(".panel-sayfa[data-sayfa=\"anahtar\"]")).includes("otomatik"), "v6 anahtar: durum, 'otomatik yeniden şifreleme' cümlesi yok");
+  check(await ofis.locator("#anahtar-kart #anahtar-icerik button").count() >= 1, "v6 anahtar: mevcut aktarım/yenileme düğmeleri yerinde");
+  await ofis.screenshot({ path: cikti + "/v6-17-anahtar.png", fullPage: true });
+  await ofis.click('#panel-nav a[href="#kullanicilar"]');
+  await ofis.waitForSelector("#kullanici-liste .v6-rozetler");
+  check(await ofis.locator("#v6-yetki-matrisi .v6-matris-rol").count() === 3 && await ofis.getByText("Pasife al").count() === 0, "v6 kullanıcılar: üç rollü matris, Pasife al yok");
+  await ofis.screenshot({ path: cikti + "/v6-18-kullanicilar.png", fullPage: true });
+  await ofis.click('#panel-nav a[href="#kullanim"]');
+  await ofis.waitForSelector("#v6-sistem-kartlar > article");
+  check((await ofis.textContent("#panel-baslik")) === "Sistem & Kullanım" && await ofis.locator("#v6-sistem-kartlar > article").count() === 4, "v6 sistem: başlık ve dört kart");
+  check((await ofis.textContent("#v6-sistem-saklama-kart")).includes("Onaylı üretici telefonu"), "v6 sistem: saklama listesinde üretici telefonu");
+  await ofis.screenshot({ path: cikti + "/v6-19-sistem.png", fullPage: true });
+  if (await ofis.locator('#panel-nav a[href="#bakim"]').count() > 0) {
+    await ofis.click('#panel-nav a[href="#bakim"]');
+    await ofis.waitForSelector(".v6-bakim .panel-ozet-kartlar");
+    await ofis.screenshot({ path: cikti + "/v6-14-makine.png", fullPage: true });
+  } else {
+    console.log("SKIP v6 bakım: bakım kapalı");
+  }
+  check(await ofis.evaluate(() => document.querySelectorAll("[style]").length) === 0, "v6 yönetim sayfalarında satır içi stil yok");
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
   await ofis.waitForSelector("#tablo");
   check(await ofis.evaluate(() => !document.documentElement.classList.contains("v6") && !document.getElementById("v6-ust-kartlar") && !document.getElementById("v6-ara-satir")), "eski görünümde v6 hiç kurulmaz");
   check(await ofis.evaluate(() => !document.querySelector("[data-v6]") && !document.querySelector(".v6-sayfa-gunsonu, .v6-stok, .v6-rapor")), "eski görünümde YD6 gözcüsü kurulmaz (data-v6 yok)");
+  check(await ofis.evaluate(() => !document.querySelector(".v6-ayarlar, .v6-anahtar, .v6-kullanicilar, .v6-sistem, .v6-kayitlar-kart") && document.getElementById("rapor-tablo").closest("section").previousElementSibling.textContent === "Kayıtlar"), "eski görünümde YD7 kurulmaz; Kayıtlar kartı yerinde");
   const tv6 = await ofisCtx.newPage();
   izle(tv6, "tv-v6");
   await tv6.goto(SITE + "/yaghane/tv.html");
