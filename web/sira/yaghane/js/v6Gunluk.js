@@ -3,10 +3,12 @@
 // başlık/özet/önizleme öğeleri eklenir ve görünüm sınıfları konur. Gönderim, kayıt, para ve kantar mantığı yoktur:
 // yeni müşteri formunda yalnız alanlar okunup önizleme yazılır (değer değiştirilmez).
 import { el, kg } from "./ortak.js";
-import { TESLIM_CIPLERI, netOnizleme, siraOnizleme, siraOzetiMetni, teslimOzeti, YOK } from "./v6Hesap.js";
+import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, bitenlerOzeti, netOnizleme, siraOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, YOK } from "./v6Hesap.js";
+// Yalnız okuma: bugünkü kasa satırlarının önbellek kopyası (Kapanan tahsilat kartı); istek atmaz, yazmaz.
+import { kasaBugunSatirlari } from "./kasaDefteri.js";
 import { teslimBekliyor } from "./panel-menu.js";
 
-const u = { veri: null, sayfa: null, kuruldu: false };
+const u = { veri: null, sayfa: null, kuruldu: false, suzgec: "" };
 
 function $(id) {
   return document.getElementById(id);
@@ -187,6 +189,81 @@ function teslimCiz() {
   kartlariYaz(teslimOzeti(u.veri));
 }
 
+// ---------------------------------------------------------------- Bitenler (v6-05)
+
+/** Süzgeç yalnız görünümdür: <html data-v6-suzgec> değerine göre CSS tablo satırlarını gizler (ofis.js aynı). */
+function suzgecSec(deger) {
+  u.suzgec = suzgecDegeri(deger);
+  if (u.suzgec) {
+    document.documentElement.dataset.v6Suzgec = u.suzgec;
+  } else {
+    delete document.documentElement.dataset.v6Suzgec;
+  }
+  for (const b of document.querySelectorAll("#v6-bitenler-cipler .v6-cip")) {
+    b.setAttribute("aria-pressed", b.dataset.suzgec === u.suzgec ? "true" : "false");
+  }
+}
+
+function bitenlerKur() {
+  const bolum = $("bitenler");
+  if (!bolum) {
+    return;
+  }
+  const ust = el("div", "v6-sayfa-ust v6-bitenler-ust");
+  ust.id = "v6-bitenler-ust";
+  const cipler = el("div", "v6-cipler");
+  cipler.id = "v6-bitenler-cipler";
+  cipler.setAttribute("role", "group");
+  cipler.setAttribute("aria-label", "Bitenleri süz");
+  for (const c of BITENLER_SUZGECLERI) {
+    const b = el("button", "v6-cip", c.ad);
+    b.type = "button";
+    b.dataset.suzgec = c.deger;
+    b.setAttribute("aria-pressed", c.deger === "" ? "true" : "false");
+    b.addEventListener("click", () => suzgecSec(c.deger));
+    cipler.append(b);
+  }
+  const kartlar = el("div", "v6-ozet-kartlar");
+  kartlar.id = "v6-bitenler-kartlar";
+  kartlar.append(ozetKarti("biten-kisi"), ozetKarti("biten-yag"), ozetKarti("biten-tahsilat"), ozetKarti("biten-hak"));
+  ust.append(cipler, kartlar);
+  const baslik = listeBasligi("v6-bitenler-liste-baslik", "Tamamlanan işlemler arşivi · Bugün", "Bugün sıkımı biten, teslim edilen ve iptal edilen kayıtlar");
+  const gunsonu = baglanti("#gunsonu", "Gün sonu özetine git →");
+  gunsonu.id = "v6-gunsonu-git";
+  gunsonu.classList.add("gizli");
+  baslik.append(gunsonu);
+  bolum.before(ust, baslik);
+  // Teslim sayfasındaki "Teslim edilenler" çipi Bitenler'i teslim edilenlere süzülmüş açar.
+  const teslimEdilen = document.querySelector('#v6-teslim-cipler .v6-cip[data-cip="bitenler"]');
+  if (teslimEdilen) {
+    teslimEdilen.addEventListener("click", () => suzgecSec("teslim"));
+  }
+}
+
+function bitenlerCiz() {
+  if (!$("v6-bitenler-ust")) {
+    return;
+  }
+  const ayar = (u.veri && u.veri.ayar) || {};
+  const sira = u.veri && Array.isArray(u.veri.sira) ? u.veri.sira : [];
+  const sayilar = {
+    "": sira.filter((s) => s.durum === "bitti" || s.durum === "iptal").length,
+    teslim: sira.filter((s) => s.durum === "bitti" && s.teslim).length,
+    bitti: sira.filter(teslimBekliyor).length,
+    iptal: sira.filter((s) => s.durum === "iptal").length,
+  };
+  for (const b of document.querySelectorAll("#v6-bitenler-cipler .v6-cip")) {
+    const c = BITENLER_SUZGECLERI.find((x) => x.deger === b.dataset.suzgec);
+    b.textContent = c.ad + " (" + sayilar[c.deger] + ")";
+  }
+  const gunsonu = $("v6-gunsonu-git");
+  if (gunsonu) {
+    gunsonu.classList.toggle("gizli", !(ayar.kasa_acik && ayar.kasa_gunu));
+  }
+  const kasaSatirlari = u.sayfa === "bitenler" ? kasaBugunSatirlari() : null;
+  kartlariYaz(bitenlerOzeti(u.veri, kasaSatirlari));
+}
+
 // ---------------------------------------------------------------- v6Kabuk'un çağırdıkları
 
 /** v6Kabuk → v6Kur: sayfa kapları (panel.js). */
@@ -200,6 +277,7 @@ export function v6GunlukKur(kaplar) {
   if (listeKabi) {
     teslimKur(listeKabi);
   }
+  bitenlerKur();
 }
 
 /** Sayfa değişince. */
@@ -207,6 +285,7 @@ export function v6GunlukSayfa(sayfa) {
   u.sayfa = sayfa;
   onizlemeCiz();
   teslimCiz();
+  bitenlerCiz();
 }
 
 /** Her /gun yüklemesinden sonra (ek istek yok). */
@@ -214,4 +293,5 @@ export function v6GunlukVerisi(veri) {
   u.veri = veri || null;
   onizlemeCiz();
   teslimCiz();
+  bitenlerCiz();
 }

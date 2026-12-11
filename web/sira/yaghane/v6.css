@@ -312,6 +312,16 @@ html.yeni-panel.v6 #biten-tablo td.no::before { content: "#"; }
 html.yeni-panel.v6 #biten-tablo .durum.bitti { background: var(--p-yesil-acik); color: var(--p-yesil-koyu); }
 html.yeni-panel.v6 #biten-tablo .durum.teslim { background: #E6F3EC; color: #1E6B3A; }
 
+html.yeni-panel.v6:not([data-sayfa="bitenler"]) #v6-bitenler-ust,
+html.yeni-panel.v6:not([data-sayfa="bitenler"]) #v6-bitenler-liste-baslik { display: none; }
+html.yeni-panel.v6[data-sayfa="bitenler"] #bitenler > summary { display: none; }
+html.yeni-panel.v6 .v6-liste-baslik .v6-git.gizli { display: none; }
+/* Bitenler süzgeci (yalnız görünüm): ofis.js'in durum etiketine göre satırlar gizlenir. */
+html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="teslim"] #biten-tablo tr:not(:has(.durum.teslim)),
+html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="bitti"] #biten-tablo tr:not(:has(.durum.bitti)),
+html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="iptal"] #biten-tablo tr:not(:has(.durum.iptal)) { display: none; }
+html.yeni-panel.v6 #v6-bitenler-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
 /* #teslim/ID onay sayfası (kasa.js; alanlar ve düğmeler aynı): solda sonuç ve dağıtım, sağda onay paneli kartı. */
 html.yeni-panel.v6 .panel-teslim { grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); gap: 22px; }
 html.yeni-panel.v6 .panel-teslim-sag {
@@ -332,6 +342,7 @@ html.yeni-panel.v6 .panel-teslim-sol > .kart { margin: 0; }
   html.yeni-panel.v6 .v6-yeni-onizleme { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel.v6 .panel-kantar-istasyon { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel.v6 .panel-teslim { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel.v6 #v6-bitenler-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-ust > div:first-child { min-width: 0; }
   html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-deger { font-size: 40px; }
   html.yeni-panel.v6 .panel-araclar button,

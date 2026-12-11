@@ -272,7 +272,9 @@ function ornek() {
   }
   check(gu.includes('ozetKarti("teslim-kisi"), ozetKarti("teslim-yag"), ozetKarti("teslim-ucret")'), "üç teslim kartı");
   check(gu.includes('"Teslimat bekleyenler listesi"'), "liste başlığı");
-  check(!/from "\.\/kasa\.js"|from "\.\/kasaDefteri\.js"|from "\.\/cari\.js"|from "\.\/stok\.js"/.test(gu), "v6Gunluk kasa/cari/stok modüllerini içe aktarmaz (para formlarına dokunmaz)");
+  check(!/from "\.\/kasa\.js"|from "\.\/cari\.js"|from "\.\/stok\.js"/.test(gu), "v6Gunluk kasa/cari/stok modüllerini içe aktarmaz (para formlarına dokunmaz)");
+  const kasaIthal = gu.match(/import \{[^}]*\} from "\.\/kasaDefteri\.js";/g) || [];
+  esit(kasaIthal, ['import { kasaBugunSatirlari } from "./kasaDefteri.js";'], "kasaDefteri'nden yalnız salt okunur kasaBugunSatirlari");
   esit(H.TESLIM_CIPLERI.map((c) => c.href), ["#teslim", "#bitenler", "#cari"], "teslim çipleri mevcut sayfalara gider");
   esit(H.TESLIM_CIPLERI.find((c) => c.sayfa === "cari").kosul, "kasa_acik", "Cari hesaplar çipi yalnız kasa açıkken");
   const kartlar = H.teslimOzeti(ornek());
@@ -289,6 +291,35 @@ function ornek() {
   const css = oku(yag, "v6.css");
   check(css.includes('html.yeni-panel.v6:not([data-sayfa="teslim"]) #v6-teslim-ust'), "teslim üst bölümü yalnız teslim sayfasında");
   check(css.includes("html.yeni-panel.v6 .panel-teslim {") && css.includes("html.yeni-panel.v6 .panel-teslim-sag {"), "#teslim/ID iki sütun düzeni yalnız CSS ile");
+}
+
+// ---------------------------------------------------------------- 12) Bitenler (v6-05)
+{
+  const gu = oku(js, "v6Gunluk.js");
+  for (const id of ["v6-bitenler-ust", "v6-bitenler-cipler", "v6-bitenler-kartlar", "v6-bitenler-liste-baslik", "v6-gunsonu-git"]) {
+    check(gu.includes('"' + id + '"'), "bitenler kimliği " + id);
+  }
+  check(gu.includes('ozetKarti("biten-kisi"), ozetKarti("biten-yag"), ozetKarti("biten-tahsilat"), ozetKarti("biten-hak")'), "dört bitenler kartı");
+  check(gu.includes('"Tamamlanan işlemler arşivi · Bugün"'), "arşiv başlığı");
+  esit(H.BITENLER_SUZGECLERI.map((c) => c.deger), ["", "teslim", "bitti", "iptal"], "bitenler süzgeç değerleri (yalnız /gun durumu)");
+  esit([H.suzgecDegeri("teslim"), H.suzgecDegeri("nakit"), H.suzgecDegeri(undefined)], ["teslim", "", ""], "bilinmeyen süzgeç → Tümü");
+  const css = oku(yag, "v6.css");
+  for (const [d, sinif] of [["teslim", "teslim"], ["bitti", "bitti"], ["iptal", "iptal"]]) {
+    check(css.includes('html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="' + d + '"] #biten-tablo tr:not(:has(.durum.' + sinif + '))'), "süzgeç CSS: " + d);
+  }
+  const of = oku(js, "ofis.js");
+  check(of.includes('el("span", "durum teslim", "Teslim edildi")') && of.includes('el("span", "durum " + s.durum, adlar[s.durum])'), "süzgecin dayandığı durum sınıfları ofis.js'te");
+  const v = ornek();
+  const k = H.bitenlerOzeti(v, null);
+  esit(k.map((x) => x.id), ["biten-kisi", "biten-yag", "biten-tahsilat", "biten-hak"], "bitenler kart sırası");
+  esit(k.map((x) => x.deger), ["1 kişi", "900 kg → 150 lt", "—", "15 lt"], "bitenler kartları (kasa yok → tahsilat —)");
+  esit(k[3].alt, "hak yağı · emanet: —", "emanet verisi yok → —");
+  const kasa = [
+    { yon: "G", tutar_kurus: 490000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
+    { yon: "G", tutar_kurus: 20000, sekil: "nakit", kaynak: "GIRIS", iptal: 0 },
+    { yon: "C", tutar_kurus: 5000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
+  ];
+  esit(H.bitenlerOzeti(v, kasa)[2].deger, "4.900 TL", "kapanan tahsilat: yalnız CARI kaynaklı girişler");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD5 v6 yeni panel düzeni (web)");
