@@ -277,3 +277,25 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
 - **T13 — Makine bakım** (`goc-bakim`): hat / dekantör / malaksör bakım ve arıza günlüğü, periyodik bakım uyarıları.
 - **T14 — Sezon devri ve kıyas** (göç yok): sezon açılış / kapanış devri ve mevcut sezon kayıtlarından dönemler arası verim / randıman kıyası.
 - **T15 — Tablet saha modu** (göç yok): ofis panelinde dokunmatik saha modu (yalnız yeni görünümde, varsayılan kapalı; `zd_saha_modu` ve `?saha=1|0`; büyük düğmeler ≥ 52 px, kaydırmasız hızlı kartlar, mevcut `kuyruk.js` deseniyle çevrimdışı ofis kuyruğu ve bağlantı durumu rozeti).
+
+### Yönetim yetkisi (YD1)
+
+- **Göç (`goc-yetki.sql`):** `yaghane.yonetim_patron` (0/1, varsayılan 0). 0 = ofis de yönetebilir (bugünkü davranış),
+  1 = yönetim işleri yalnız patronda. Göç yoksa her şey 0 sayılır; yalnız `yonetim_patron` yazımı 503 `GOC_GEREKLI`.
+- **Kural (`src/yetki.mjs` → `yonetimGerekli`):** 1 iken patron olmayan oturum 403 `PATRON_GEREKLI` alır:
+  `POST /kullanicilar`, `PUT /kullanicilar/:id/sifre` (yalnız başkasının; kendi şifresi her zaman serbest),
+  `DELETE /kullanicilar/:id`, `PUT /anahtar`, `PUT /sms/ayar`, `POST /sms/temizle`, `POST /bakim/makine`,
+  `PUT /bakim/makine/:id`.
+- **`PUT /ayar` alan bazında süzülür:** kısıtlı alanlar `kapasite_kg_saat`, `gun_baslangic`, `yag_birimi`, `hak_orani`,
+  `ucret_kg`, `kasa_acik`, `teneke16_kurus`, `bidon5_kurus`, `kantar_acik`, `bakim_acik`. Değeri kayıttakiyle aynı olan
+  alan (sayı/metin, null/boş farkı normalleştirilerek) değişiklik sayılmaz; gerçekten değişen kısıtlı alan varsa hiçbir
+  yazım yapılmadan 403 döner (`alanlar` listesiyle).
+- **`yonetim_patron`'u yalnız patron yazar** (`PUT /ayar`). Yağhanede patron yoksa 1 yapılamaz: 409 `PATRON_YOK`
+  (kilitlenme olmaz; son patron kendini zaten silemez).
+- **Etkilenmeyenler:** bütün okuma uçları ve günlük iş — sıra işlemleri, yeni müşteri, yedek kod, duraklatma/devam,
+  teslim, tahsilat, cari, kasa, masraf, gün sonu, üretici kartı, stok, kantar tartımı, bakım kaydı ve sayaç düzeltme,
+  SMS kaydı/gönderimi, patron uçları.
+- **Web (`js/yetki.js`):** Ayarlar'da "Yönetim yetkisi" kartı (patron düzenler, ofiste salt okunur; eski görünümde
+  yalnız patrona ya da kısıt açıkken görünür). Kısıt açıkken kısıtlı ekranların düğmeleri gizlenmez, pasif olur ve
+  "Bu ayarı yalnız patron değiştirebilir." yazar; menü öğeleri, kendi şifresi ve anahtarı bu tarayıcıya yükleme açık kalır.
+  `/gun` cevabında `yetki: {goc, yonetim_patron, ben_patron}` (kişisel veri yok).
