@@ -3,6 +3,7 @@
 // Para her yerde KURUŞ cinsinden tamsayıdır; ondalıklı TL hiçbir yerde saklanmaz, yalnız ekrana yazılırken oluşur.
 // Yön: B = üretici fabrikaya borçlandı (bakiyeyi artırır), A = alacak (bakiyeyi azaltır). Bakiye > 0 → "B" (üretici
 // borçlu), < 0 → "A" (fabrika borçlu). Kayıt silinmez; düzeltme ters kayıttır (aynı tutar, ters yön).
+import { telefonAramasi } from "./telefonHesap.js";
 
 /** Hareket türleri (şifreli içerikte). TENEKE fabrikadan verilen kabın (16 lt teneke ya da 5 lt bidon) ücretidir. */
 export const TURLER = ["SIKIM", "TENEKE", "TAHSILAT", "ODEME", "DUZELTME"];
@@ -330,6 +331,10 @@ export function aramaAnahtari(metin) {
 
 /** Üretici listesinde istemci tarafı arama (ad ya da köy). Boş arama → hepsi. */
 export function ureticiAra(ureticiler, aranan) {
+  const telBulunan = telefonAramasi(ureticiler, aranan);
+  if (telBulunan) {
+    return telBulunan;
+  }
   const a = aramaAnahtari(aranan);
   if (!a) {
     return (ureticiler || []).slice();
@@ -635,6 +640,7 @@ export function aracHafizaGuncelle(araclar, plaka, daraKg, zaman) {
   return araclariTemizle(birlesik);
 }
 
+// YD2: tel / tel_onay bu fonksiyonda kurulmaz; mevcut kayıttaki telefon telefonHesap.js telefonuKoru ile taşınır.
 /** Üretici kaydı içeriği: ad zorunlu; köy, not ve araçlar (plaka/dara) isteğe bağlı. Telefon alanı YOK. */
 export function ureticiKaydi(ad, koy, not, araclar) {
   const temiz = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n);

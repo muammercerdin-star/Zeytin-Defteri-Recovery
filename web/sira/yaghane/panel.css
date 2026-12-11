@@ -909,3 +909,17 @@ html.yeni-panel .fis-alan.a4.rapor-a4 th:last-child { text-align: right; white-s
   html.yeni-panel .fis-alan.a4 h3 { break-after: avoid; page-break-after: avoid; }
   html.yeni-panel .fis-alan.a4 tr { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
+html.yeni-panel .uretici-tel-maske { display: block; font-size: 14px; color: var(--p-soluk); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+html.yeni-panel .panel-tel-kart .uretici-tel-maske { display: inline-block; font-size: 18px; color: inherit; margin-right: 8px; }
+html.yeni-panel .panel-tel-form { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+html.yeni-panel .panel-tel-form input[type="tel"] { min-height: 48px; border-radius: 12px; font-size: 18px; }
+html.yeni-panel .panel-tel-onay { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+html.yeni-panel .panel-tel-onay input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+html.yeni-panel .panel-tel-form button:disabled { opacity: 0.55; cursor: not-allowed; }
+html.yeni-panel .panel-tel-tehlike { border-color: #B3261E; color: #B3261E; }
+html.yeni-panel .panel-tel-ayar { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--p-cizgi, #E3E8E0); }
+html.yeni-panel .panel-tel-pasif { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+html.yeni-panel .panel-tel-pasif select { min-height: 44px; border-radius: 12px; font-size: 16px; max-width: 220px; }
+html.yeni-panel .panel-tel-durum:empty { display: none; }

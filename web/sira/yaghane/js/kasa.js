@@ -16,6 +16,7 @@ import { islemKimligi } from "./kuyruk.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
 import { api, asitYazi, dugme, el, kg, randiman, saat, yagMiktar } from "./ortak.js";
+import { telAlanlari, telefonAyarBolumu, telefonMaskesi, telefonuKoru, ureticiTelefonKarti } from "./ureticiTelefon.js";
 
 /** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR ile aynı). */
 export const KASA_SAYFALARI = ["teslim-et", "ureticiler", "cari", "uretici"];
@@ -180,6 +181,7 @@ async function ureticiCoz(r) {
     koy: String(n.koy || ""),
     not: String(n.not || ""),
     araclar: araclariTemizle(n.araclar),
+    ...telAlanlari(n),
   };
 }
 
@@ -314,6 +316,7 @@ export async function ureticiPlakaGuncelle(ureticiId, plaka, daraKg, zaman) {
     }
     const yeniAraclar = aracHafizaGuncelle(u.araclar, plaka, daraKg, zaman);
     const kayit = ureticiKaydi(u.ad, u.koy, u.not, yeniAraclar);
+    telefonuKoru(kayit.nesne, u);
     if (kayit.hata) {
       return { hata: kayit.hata };
     }
@@ -639,6 +642,7 @@ function ayarKartiCiz() {
     kap.append(onayKutusu());
   }
   kap.append(fiyatFormu(a));
+  kap.append(telefonAyarBolumu({ anahtar: veriAnahtari(), kisaAd: kisaAd(), ureticiler: () => k.ureticiler, hareketler: () => k.hareketler, hazir: kasaHazir() && k.yuklendi, yenile: cariYukle }));
 }
 
 function onayKutusu() {
@@ -1697,6 +1701,7 @@ function ureticilerCiz(kap) {
       const tr = el("tr");
       const ad = el("td", "ad");
       ad.append(baglanti("#uretici/" + u.id, u.ad));
+      ad.append(...telefonMaskesi(u));
       const b = bakiyeler.get(Number(u.id)) || 0;
       const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, u.id), Date.now());
       tr.append(ad, el("td", null, u.koy || "–"), el("td", borcluSinifi(b), bakiyeYaz(b)), el("td", null, oz.sikim ? oz.sikim + " kez" : "–"));
@@ -1776,6 +1781,7 @@ function cariCiz(kap) {
     const tr = el("tr");
     const ad = el("td", "ad");
     ad.append(baglanti("#uretici/" + x.uretici.id, x.uretici.ad));
+    ad.append(...telefonMaskesi(x.uretici));
     const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, x.uretici.id), Date.now());
     tr.append(ad, el("td", null, x.uretici.koy || "–"), el("td", "panel-kasa-b", bakiyeYaz(x.bakiye)), el("td", null, oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "–"));
     govde.append(tr);
@@ -1850,6 +1856,7 @@ function ureticiKartCiz(kap, id) {
     sol.append(duzeltmeFormu(c, satirlar, kap, u));
   }
   sag.append(islemlerKarti(c, u, oz, satirlar, kap), notKarti(u, kap), el("p", "not", "İsim, not ve tutarlar fabrika anahtarıyla şifrelidir. Telefon numarası tutulmaz."));
+  sag.append(ureticiTelefonKarti(u, veriAnahtari(), kisaAd(), () => cariYukle().then(() => ureticiKartCiz(kap, u.id)), sag));
   izgara.append(sol, sag);
   kap.append(izgara);
 }
@@ -2097,6 +2104,7 @@ function notKarti(u, kap) {
   alan.setAttribute("aria-label", "Üretici notu (şifreli)");
   const kaydet = dugme("Notu kaydet", "kucuk", async () => {
     const kayit = ureticiKaydi(u.ad, u.koy, alan.value, u.araclar);
+    telefonuKoru(kayit.nesne, u);
     if (kayit.hata) {
       mesaj(kayit.hata, "hata");
       return;
