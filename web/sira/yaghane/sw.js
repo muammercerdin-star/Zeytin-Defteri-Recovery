@@ -61,6 +61,7 @@ const DOSYALAR = [
   "/yaghane/v6-yonetim.css",
   "/yaghane/js/v6YonetimHesap.js",
   "/yaghane/js/v6Yonetim.js",
+  "/yaghane/js/v6Guvenlik.js",
   "/yaghane/js/v6Sistem.js",
 ];
 

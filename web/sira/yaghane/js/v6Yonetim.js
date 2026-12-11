@@ -7,6 +7,7 @@ import { el } from "./ortak.js";
 import { v6HataYaz, v6IcKap, v6Izle, v6Oge } from "./v6Para.js";
 import { v6KayitlarAc } from "./v6Rapor.js";
 import { V6_GIZLI_OGELER, V6_MENU_ADLARI, YD4_GELECEK, modulSatirlari, v6SayfaAdi, v6Yonlendirme } from "./v6YonetimHesap.js";
+import { v6GuvenlikKur, v6GuvenlikVerisi } from "./v6Guvenlik.js";
 import { v6SistemKur, v6SistemSayfa, v6SistemVerisi } from "./v6Sistem.js";
 
 const y = { kuruldu: false, veri: null, sol: null, sag: null, moduller: null };
@@ -219,6 +220,7 @@ export function v6YonetimKur(kaplar) {
     }
   });
   guvenli("ayarlar", () => ayarlarKur(kaplar));
+  guvenli("anahtar ve kullanıcılar", () => v6GuvenlikKur(kaplar));
   guvenli("sistem", () => v6SistemKur(kaplar));
 }
 
@@ -243,5 +245,6 @@ export function v6YonetimVerisi(veri, anahtarDurumu) {
     ayarYerlestir();
     modulCiz();
   });
+  guvenli("anahtar ve kullanıcılar", () => v6GuvenlikVerisi(veri, anahtarDurumu));
   guvenli("sistem", () => v6SistemVerisi(veri));
 }

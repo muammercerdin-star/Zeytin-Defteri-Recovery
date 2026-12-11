@@ -1,3 +1,8 @@
+/* YD7 — yeni panel düzeni (v6) "Yönetim": Makine ve bakım (v6-14), Ayarlar ve tarife (v6-16), Fabrika anahtarı (v6-17),
+   Kullanıcılar (v6-18), Sistem & Kullanım (v6-19), menü sadeleştirme ve Raporlar → Kayıtlar sekmesi. Her kural
+   html.yeni-panel.v6 ile başlar: eski görünümde ve havuzcu ekranında hiçbir kuralı uygulanmaz. v6.css'ten sonra yüklenir;
+   yalnız görünüşü değiştirir (id'ler, düğmeler ve dinleyiciler aynı). Satır içi stil yoktur. */
+
 /* ---------------------------------------------------------------- gizli sayfa gizli kalır
    Aşağıda sayfa kaplarına (.v6-ayarlar, .v6-anahtar, .v6-kullanicilar) display verilir; panel.js sayfaları hidden ile gizler. */
 html.yeni-panel.v6 .panel-sayfa[hidden] { display: none; }
@@ -71,6 +76,34 @@ html.yeni-panel.v6 .v6-modul:last-child { border-bottom: 0; }
 html.yeni-panel.v6 .v6-modul-govde p { margin: 4px 0 0; }
 html.yeni-panel.v6 .v6-modul-sag { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 html.yeni-panel.v6 #sms-ayar-kart .not { overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- Fabrika anahtarı (v6-17) */
+html.yeni-panel.v6 .v6-anahtar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+html.yeni-panel.v6 .v6-anahtar > * { min-width: 0; margin: 0; }
+html.yeni-panel.v6 .v6-anahtar > #v6-anahtar-durum { grid-column: 1; grid-row: 1; }
+html.yeni-panel.v6 .v6-anahtar > #anahtar-kart { grid-column: 2; grid-row: 1 / span 2; padding: 22px 24px; border-radius: var(--p-kose); }
+html.yeni-panel.v6 .v6-anahtar > #v6-anahtar-yenileme { grid-column: 1; grid-row: 2; }
+html.yeni-panel.v6 .v6-anahtar > #v6-anahtar-cihazlar { grid-column: 1; grid-row: 3; }
+html.yeni-panel.v6 .v6-anahtar-bant {
+  padding: 14px 16px; border-radius: 12px; font-weight: 700; border: 1px solid var(--p-cizgi); background: var(--p-zemin);
+}
+html.yeni-panel.v6 .v6-anahtar-bant.tamam { background: var(--p-yesil-acik); border-color: #BFE3B0; color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-anahtar-bant.uyari,
+html.yeni-panel.v6 .v6-anahtar-bant.yok { background: var(--p-sari-acik); border-color: #E8C77A; color: #5C3B00; }
+html.yeni-panel.v6 .v6-anahtar-iz { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
+html.yeni-panel.v6 .v6-iz {
+  padding: 4px 10px; border: 1px solid var(--p-cizgi); border-radius: 8px; background: var(--p-zemin); font-size: 18px; letter-spacing: 0.06em;
+}
+html.yeni-panel.v6 .v6-kapsam { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+html.yeni-panel.v6 .v6-kapsam-cip {
+  padding: 6px 14px; border-radius: 999px; border: 1px solid #BFE3B0; background: var(--p-yesil-acik); color: var(--p-yesil-koyu); font-weight: 600;
+}
+html.yeni-panel.v6 .v6-cihaz-liste { margin: 0; padding: 0; list-style: none; }
+html.yeni-panel.v6 .v6-cihaz {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--p-cizgi);
+}
+html.yeni-panel.v6 .v6-cihaz:last-child { border-bottom: 0; }
+html.yeni-panel.v6 #anahtar-kart .tehlike { border: 1px solid #D9534F; color: #B02A25; background: #FFFFFF; }
 
 /* ---------------------------------------------------------------- Sistem & Kullanım (v6-19) */
 html.yeni-panel.v6 .v6-sistem > #v6-sistem-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
