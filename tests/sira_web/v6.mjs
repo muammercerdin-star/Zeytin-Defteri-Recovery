@@ -235,6 +235,7 @@ function ornek() {
   check(oku(js, "kantarPanel.js").includes("ayarlar.insertBefore(kutu, kgKutu);"), "kantarPanel #yk-kutu'yu #y-kg kutusunun önüne ekler (v6 ızgarası buna göre)");
   const css = oku(yag, "v6.css");
   check(css.includes('html.yeni-panel.v6.v6-yeni-acik .panel-sayfa[data-sayfa="sira"] { display: none; }'), "form açıkken sıra içeriği gizli");
+  check(css.includes("html.yeni-panel.v6:not(.v6-yeni-acik) #yeni-form { display: none; }"), "başka sayfada yeni müşteri formu gizli");
   check(css.includes("grid-auto-flow: row dense") && css.includes("> #yk-kutu,") && css.includes("> div:has(#y-kg),"), "iki sütun ızgarası");
   // Önizleme hesapları (kantar.js netKiloHesapla ile aynı kural)
   const n1 = H.netOnizleme({ brut: "4240", dara: "1540" });

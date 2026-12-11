@@ -190,6 +190,8 @@ html.yeni-panel.v6 .v6-kasa-sekil.gizli { display: none; }
 /* ---------------------------------------------------------------- Yeni müşteri & tartım (v6-02) */
 /* Form açıkken (html.v6-yeni-acik; yalnız Canlı sıra sayfasında) sıra içeriği gizlenir, form ayrı sayfa gibi görünür. */
 html.yeni-panel.v6.v6-yeni-acik .panel-sayfa[data-sayfa="sira"] { display: none; }
+/* Başka sayfaya geçilince form (ortak alanda durur) gizlenir; yazılanlar kaybolmaz, Yeni müşteri ya da Canlı sıra açılınca geri gelir. */
+html.yeni-panel.v6:not(.v6-yeni-acik) #yeni-form { display: none; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form { max-width: none; padding: 0; overflow: hidden; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > h2 {
   margin: 0; padding: 20px 28px; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
