@@ -9,3 +9,4 @@ node --no-warnings tests/sira_web/rapor.mjs
 node --no-warnings tests/sira_web/v6.mjs
 # YD1: yönetim yetkisi (kart, salt okunur durum, pasif düğmeler, TV tam ad varsayılanı).
 node --no-warnings tests/sira_web/yetki.mjs
+node --no-warnings tests/sira_web/v6para.mjs

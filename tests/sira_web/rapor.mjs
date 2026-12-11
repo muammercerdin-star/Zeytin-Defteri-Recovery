@@ -241,7 +241,7 @@ const personelMs = msYap(ornek.personel_odemeler);
   check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|localStorage|sessionStorage|confirm\(|alert\(/.test(rpKaynak), "raporPanel.js CSP ve depolama güvenli");
   check(/kayitCoz\(vk, ka, "kasa_hareket"/.test(rpKaynak) && /kayitCoz\(vk, ka, "cari_hareket"/.test(rpKaynak), "raporPanel.js şifreli satırları istemcide çözer");
   check(fisKaynak.includes("export function a4RaporYazdir(") && fisKaynak.includes("@page { size: A4; margin: 15mm; }"), "fis.js A4 rapor baskısı dinamik @page kullanır");
-  check(swKaynak.includes('const SURUM = "zs-32";'), "sw.js sürümü zs-32");
+  check(swKaynak.includes('const SURUM = "zs-33";'), "sw.js sürümü zs-33");
   check(swKaynak.includes('"/yaghane/js/raporHesap.js"') && swKaynak.includes('"/yaghane/js/raporPanel.js"'), "sw.js rapor dosyalarını içerir");
   check(!/raporHesap\.js|raporPanel\.js/.test(korunan), "eski görünüm ve havuzcu/tv rapor modüllerine bağlanmadı");
 }

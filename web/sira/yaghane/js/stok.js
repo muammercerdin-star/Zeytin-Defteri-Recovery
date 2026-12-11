@@ -222,6 +222,15 @@ export function teslimStokEkle(govde, girdi) {
   }
 }
 
+/**
+ * YD6 v6 (para ve stok kartları): sunucudan gelen depo/ambalaj/pirina gövdelerinin kopyası. Salt okunur: istek atmaz,
+ * şifre çözmez, önbelleği değiştirmez (kopya döner). Stok kapalıysa ya da yüklenmediyse alanlar null.
+ */
+export function stokV6Ozeti() {
+  const kopya = (x) => (x ? structuredClone(x) : null);
+  return { depo: kopya(s.depo), ambalaj: kopya(s.ambalaj), pirina: kopya(s.pirina), ayar: kopya(ayar()) };
+}
+
 export function stokGorunur(gorunur) {
   s.ozetGorunur = Boolean(gorunur);
   if (s.ozetGorunur && stokAcikMi() && !s.yuklendi) {

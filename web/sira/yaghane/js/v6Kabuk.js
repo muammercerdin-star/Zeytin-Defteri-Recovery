@@ -4,6 +4,8 @@
 // taşınır, sınıf/öznitelik konur. v6'daki bir hata paneli bozmasın diye her giriş try/catch içindedir.
 import { v6GostergeKur, v6GostergeSayfa, v6GostergeVerisi } from "./v6Gosterge.js";
 import { v6GunlukKur, v6GunlukSayfa, v6GunlukVerisi } from "./v6Gunluk.js";
+// YD6: para ve stok sayfaları (gün sonu, kasa, yağ deposu, teneke-bidon, pirina, raporlar).
+import { v6ParaKur, v6ParaVerisi } from "./v6Para.js";
 
 const k = { kuruldu: false, gozcu: null, yeniAcik: false, eskiBaslik: "" };
 
@@ -143,6 +145,11 @@ export function v6Kur(kaplar) {
   } catch (e) {
     hataYaz("günlük iş", e);
   }
+  try {
+    v6ParaKur(kaplar);
+  } catch (e) {
+    hataYaz("para ve stok", e);
+  }
 }
 
 /** panel.js sayfaGoster sonunda (seçili menü ve başlık yazıldıktan sonra). */
@@ -168,6 +175,7 @@ export function v6Verisi(veri, anahtarDurumu) {
     yeniModu();
     v6GostergeVerisi(veri, anahtarDurumu);
     v6GunlukVerisi(veri);
+    v6ParaVerisi(veri);
   } catch (e) {
     hataYaz("veri", e);
   }

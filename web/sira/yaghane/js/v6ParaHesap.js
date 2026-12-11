@@ -1,0 +1,126 @@
+// YD6 — yeni panel düzeni (v6) "Para ve stok": saf hesaplar ve sayfa gözcüsü. DOM oluşturmaz; tarayıcıda v6Para.js,
+// Node'da tests/sira_web/v6para.mjs kullanır. Yeni iş kuralı ya da para hesabı yoktur: değerler /gun cevabından ve
+// stok.js'in salt okunur özetinden gelir, yalnız ekrana yazılacak biçime getirilir. Veri yoksa değer "—" olur.
+import { teslimBekliyor } from "./panel-menu.js";
+import { bugunBitenler, bugunToplami, randimanEki } from "./ozet.js";
+import { kg, randiman, yagMiktar } from "./ortak.js";
+import { acikTartimlar } from "./kantar.js";
+import { AMBALAJ_TURLERI, litreMetni, tankDurumu, tonMetni } from "./stokHesap.js";
+import { yaghaneGunu } from "./raporHesap.js";
+import { tlYaz } from "./cari.js";
+
+export const YOK = "—";
+
+const sayi = (n) => (Number.isFinite(Number(n)) ? Number(n) : 0);
+
+const satirlar = (veri) => (veri && Array.isArray(veri.sira) ? veri.sira : []);
+const birimOf = (veri) => (veri && veri.ayar && veri.ayar.yag_birimi === "kg" ? "kg" : "litre");
+
+const adetYaz = (n) => sayi(n).toLocaleString("tr-TR") + " adet";
+
+
+/** v6'nın eklediği düğüm mü (data-v6 işaretli öğe). Metin düğümü ve işaretsiz öğe v6 değildir. */
+export function v6DugumMu(n) {
+  return Boolean(n) && n.nodeType === 1 && Boolean(n.dataset) && n.dataset.v6 !== undefined;
+}
+
+/** Gözcü kaydı yalnız v6 düğümlerinin eklenip silinmesinden mi oluşuyor (o zaman yeniden işlenmez). */
+export function yalnizV6Kaydi(kayit) {
+  const eklenen = Array.from(kayit.addedNodes || []);
+  const silinen = Array.from(kayit.removedNodes || []);
+  return eklenen.concat(silinen).every(v6DugumMu);
+}
+
+/**
+ * Sayfa kabını izler; mevcut ekran (kasaDefteri/stok/raporPanel) kabı yeniden çizince isle(kap) çağrılır. Yalnız
+ * <html class="yeni-panel"> iken kurulur; yalnız doğrudan alt öğeler izlenir (childList). v6'nın kendi eklediği ya da
+ * sildiği data-v6 düğümlerinden oluşan kayıtlar yok sayılır: gözcü kendi ekiyle yeniden tetiklenmez.
+ */
+export function gozcuKur(kap, kok, Gozcu, isle) {
+  if (!kap || !kok || !Gozcu || !kok.classList.contains("yeni-panel")) {
+    return null;
+  }
+  const g = new Gozcu((kayitlar) => {
+    if (!kayitlar.every(yalnizV6Kaydi)) {
+      isle(kap);
+    }
+  });
+  g.observe(kap, { childList: true });
+  return g;
+}
+
+
+/** Bugün teslimde verilen ambalaj (CIKIS + sıra bağlı) tür başına adet. Stok verisi yoksa null. */
+export function bugunTeslimAmbalaji(ambalaj, gun, gunBaslangic) {
+  if (!ambalaj || !Array.isArray(ambalaj.hareketler)) {
+    return null;
+  }
+  const sonuc = Object.fromEntries([["toplam", 0]].concat(AMBALAJ_TURLERI.map(([kod]) => [kod, 0])));
+  for (const h of ambalaj.hareketler) {
+    const teslimCikisi = h && Number(h.silindi) !== 1 && h.yon === "CIKIS" && h.sira_no && h.zaman && sonuc[h.tur] !== undefined;
+    if (!teslimCikisi || yaghaneGunu(h.zaman, gunBaslangic) !== gun) {
+      continue;
+    }
+    const adet = Math.floor(sayi(h.adet));
+    sonuc[h.tur] += adet;
+    sonuc.toplam += adet;
+  }
+  return sonuc;
+}
+
+const GUN_SONU_ETIKETLERI = [
+  ["gs-uretim", "Günlük zeytin & çıkan yağ"],
+  ["gs-hak", "Hakkı yağ & emanet depo"],
+  ["gs-ambalaj", "Satılan ambalaj / bidon"],
+  ["gs-cari", "Bugün veresiye (cari) yazılan"],
+];
+
+/** Gün sonunun dört üst kartı. stok: stokV6Ozeti() (yoksa null). Bugün değilse /gun verisi o güne ait olmadığından "—". */
+export function gunSonuKartlari(veri, stok, bugunMu) {
+  if (!veri || !bugunMu) {
+    return GUN_SONU_ETIKETLERI.map(([id, etiket]) => ({ id, etiket, deger: YOK, alt: "yalnız bugün için gösterilir" }));
+  }
+  const birim = birimOf(veri);
+  const t = bugunToplami(veri);
+  const yag = t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK;
+  const ort = t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + randimanEki(veri) : YOK;
+  const hak = bugunBitenler(veri).reduce((top, s) => top + sayi(s.hak_yag), 0);
+  const emanet = stok && stok.depo ? litreMetni(stok.depo.emanet_toplam_lt) : YOK;
+  const amb = bugunTeslimAmbalaji(stok && stok.ambalaj, veri.gun, veri.ayar && veri.ayar.gun_baslangic);
+  const ambAlt = amb ? AMBALAJ_TURLERI.map(([kod, ad]) => ad + " " + amb[kod]).join(" · ") + " · tutar: " + YOK : "stok verisi yüklenmedi";
+  const degerler = [
+    [kg(t.islenen_kg) + " → " + yag, "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan"],
+    [yagMiktar(Math.round(hak * 100) / 100, birim) + " hakkı", "Depodaki üretici emaneti: " + emanet],
+    [amb ? adetYaz(amb.toplam) : YOK, ambAlt],
+    [YOK, "bu ekranda cari verisi yok"],
+  ];
+  return GUN_SONU_ETIKETLERI.map(([id, etiket], i) => ({ id, etiket, deger: degerler[i][0], alt: degerler[i][1] }));
+}
+
+function kantarOgesi(veri) {
+  const acik = veri.ayar && veri.ayar.kantar_acik;
+  const aciklar = acik ? acikTartimlar(satirlar(veri)) : [];
+  if (!aciklar.length) {
+    return { id: "kantar", uyari: false, baslik: "Açık kantar tartımı", metin: acik ? "Darası alınmamış araç yok" : "Kantar kapalı", baglanti: null };
+  }
+  const ilk = aciklar[0];
+  let metin = "Darası alınmamış " + aciklar.length + " araç var (Sıra #" + (ilk.sira_no || "–") + " · Kod " + ilk.kod + " · Brüt " + kg(ilk.brut_kg) + ")";
+  metin += aciklar.length > 1 ? " · +" + (aciklar.length - 1) + " araç" : "";
+  return { id: "kantar", uyari: true, baslik: "Açık kantar tartımı", metin, baglanti: { href: "#kantar", ad: "Kantar ekranına git →" } };
+}
+
+/** Gün sonu kontrol şeridi: açık kantar tartımı, hattaki sıkım, teslim bekleyen. Yalnız /gun verisinden. */
+export function kontrolSeridi(veri) {
+  if (!veri) {
+    return [];
+  }
+  const hatta = satirlar(veri).filter((s) => s.durum === "isleniyor");
+  const sikim = hatta.length
+    ? { id: "sikim", uyari: true, baslik: "Aktif sıkım hattı", metin: "Hatta " + hatta.length + " işlem sürüyor (Sıra #" + hatta[0].sira_no + ")", baglanti: { href: "#sira", ad: "Canlı sıraya git →" } }
+    : { id: "sikim", uyari: false, baslik: "Aktif sıkım hattı", metin: "Makinede bekleyen açık sıkım yok", baglanti: null };
+  const bekleyen = satirlar(veri).filter(teslimBekliyor);
+  const teslim = bekleyen.length
+    ? { id: "teslim", uyari: true, baslik: "Teslim & tahsilat", metin: "Yağı ya da ödemesi bekleyen " + bekleyen.length + " müşteri var", baglanti: { href: "#teslim", ad: "Teslim ekranına git →" } }
+    : { id: "teslim", uyari: false, baslik: "Teslim & tahsilat", metin: "Yağı veya ödemesi bekleyen müşteri yok", baglanti: null };
+  return [kantarOgesi(veri), sikim, teslim];
+}
