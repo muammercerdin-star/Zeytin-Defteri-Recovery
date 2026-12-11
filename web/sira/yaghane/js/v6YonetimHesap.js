@@ -12,8 +12,29 @@ export const YD4_GELECEK = "YD4 ile gelecek";
 /** v6 menüsünde yeni adı olan öğeler (MENU dizisi değişmez; ad yalnız yeni görünümde ekrana yazılır). */
 export const V6_MENU_ADLARI = { kullanim: "Sistem & Kullanım" };
 
-/** v6 menüsünde gösterilmeyen öğeler (sayfaları ve adresleri çalışmaya devam eder). */
-export const V6_GIZLI_OGELER = ["kayitlar"];
+/**
+ * v6 menüsünde gösterilmeyen öğeler (sayfaları ve adresleri çalışmaya devam eder). Masraflar (karar M/a): #masraflar
+ * sayfası aynen kalır, yönlendirilmez; Kasa'da "Masraflar" süzgeci seçiliyken "Dönemlik masraf dökümü →" bağlantısıyla açılır.
+ */
+export const V6_GIZLI_OGELER = ["kayitlar", "masraflar"];
+
+/** Menüde gizli sayfa açıkken seçili görünen öğe: Masraflar sayfasında "Kasa". */
+export const V6_MENU_ANA = { masraflar: "kasa" };
+
+/** Sayfa açıkken menüde seçili görünecek v6 öğesi (yoksa null: panel.js'in seçimi aynen kalır). */
+export function v6MenuAnaOgesi(sayfa) {
+  return V6_MENU_ANA[sayfa] || null;
+}
+
+/** Dönemlik masraf dökümü bağlantısı (Kasa sayfası, "Masraflar" süzgeci seçiliyken). */
+export const MASRAF_DOKUM = { href: "#masraflar", ad: "Dönemlik masraf dökümü →", filtre: "masraflar" };
+
+/**
+ * Kasa süzgeç düğmelerinden ([{ filtre, basili }]) döküm bağlantısı gösterilsin mi: yalnız "Masraflar" basılıyken.
+ */
+export function masrafDokumuGosterilsinMi(dugmeler) {
+  return (dugmeler || []).some((d) => d.filtre === MASRAF_DOKUM.filtre && d.basili === true);
+}
 
 /**
  * Eski yer imleri: v6'da taşınan sayfanın adresi yeni yerine yönlenir.

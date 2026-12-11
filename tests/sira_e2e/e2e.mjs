@@ -1047,6 +1047,23 @@ try {
   // ------------------------------------------------ YD7: v6 yönetim (menü, Kayıtlar sekmesi, ayarlar, anahtar, kullanıcılar, sistem)
   check(!(await ofis.locator('#panel-nav a[href="#kayitlar"]').isVisible()), "v6 menü: Kayıtlar öğesi gösterilmez");
   check((await ofis.textContent('#panel-nav a[href="#kullanim"]')).includes("Sistem & Kullanım"), "v6 menü: Sistem & Kullanım");
+  check(!(await ofis.locator('#panel-nav a[href="#masraflar"]').isVisible()), "v6 menü: Masraflar öğesi gösterilmez");
+  await ofis.click('#panel-nav a[href="#kasa"]');
+  await ofis.waitForSelector('.panel-kasa-suz button[data-filtre="masraflar"]');
+  check(await ofis.locator("#v6-masraf-dokum").count() === 0, "v6 kasa: Hepsi süzgecinde döküm bağlantısı yok");
+  await ofis.click('.panel-kasa-suz button[data-filtre="masraflar"]');
+  await ofis.waitForSelector("#v6-masraf-dokum");
+  await ofis.click("#v6-masraf-dokum");
+  await ofis.waitForSelector("#masraf-toplam");
+  check(await ofis.evaluate(() => window.location.hash) === "#masraflar" && await ofis.locator('#panel-nav a[href="#kasa"][aria-current="page"]').count() === 1, "v6: Dönemlik masraf dökümü açılır, menüde Kasa seçili");
+  await ofis.click('.panel-donem-suz button[data-donem="sezon"]');
+  await ofis.waitForSelector('.panel-donem-suz button[data-donem="sezon"][aria-pressed="true"]');
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#masraflar");
+  await ofis.waitForSelector("#masraf-toplam");
+  check(await ofis.evaluate(() => window.location.hash) === "#masraflar", "eski #masraflar yer imi aynen çalışır (yönlendirilmez)");
+  await ofis.click('#panel-nav a[href="#kasa"]');
+  await ofis.waitForSelector('.panel-kasa-suz button[data-filtre="hepsi"]');
+  await ofis.click('.panel-kasa-suz button[data-filtre="hepsi"]');
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#kayitlar");
   await ofis.waitForSelector("#v6-rapor-sekmeler button[data-sekme=\"kayitlar\"]");
   check(await ofis.evaluate(() => window.location.hash) === "#rapor", "eski #kayitlar yer imi → #rapor");

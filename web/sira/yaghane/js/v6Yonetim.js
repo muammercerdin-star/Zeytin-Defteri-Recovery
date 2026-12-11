@@ -7,6 +7,7 @@ import { el } from "./ortak.js";
 import { v6HataYaz, v6IcKap, v6Izle, v6Oge } from "./v6Para.js";
 import { v6KayitlarAc } from "./v6Rapor.js";
 import { V6_GIZLI_OGELER, V6_MENU_ADLARI, YD4_GELECEK, modulSatirlari, v6SayfaAdi, v6Yonlendirme } from "./v6YonetimHesap.js";
+import { MASRAF_DOKUM, masrafDokumuGosterilsinMi, v6MenuAnaOgesi } from "./v6YonetimHesap.js";
 import { v6GuvenlikKur, v6GuvenlikVerisi } from "./v6Guvenlik.js";
 import { v6SistemKur, v6SistemSayfa, v6SistemVerisi } from "./v6Sistem.js";
 
@@ -40,6 +41,48 @@ function menuDuzenle() {
       oge.parentElement.classList.add("v6-menu-gizli");
     }
   }
+  anaOgeIsaretle();
+}
+
+/** Gizli öğenin sayfası açıkken (Masraflar) menüde ana öğe (Kasa) seçili görünür. */
+function anaOgeIsaretle() {
+  const ana = v6MenuAnaOgesi(document.documentElement.dataset.sayfa);
+  if (!ana) {
+    return;
+  }
+  const oge = document.querySelector('.panel-oge[data-oge="' + ana + '"]');
+  if (oge && oge.getAttribute("aria-current") !== "page") {
+    oge.setAttribute("aria-current", "page");
+  }
+}
+
+// ---------------------------------------------------------------- Kasa: dönemlik masraf dökümü bağlantısı (karar M/a)
+
+/**
+ * kasaDefteri.js Kasa sayfasını her çizişte: "Masraflar" süzgeci basılıysa süzgeç çubuğunun ardına #masraflar
+ * bağlantısı. Bağlantı süzgeç çubuğunun yanına (kabın doğrudan altına değil) konur; v6Para kasaIsle'nin temizliği
+ * yalnız kabın doğrudan altındaki v6 öğelerini siler. kasaDefteri.js'e dokunulmaz; kayıt yazılmaz.
+ */
+function kasaIsle(kap) {
+  const suz = kap.querySelector(".panel-kasa-suz");
+  if (!suz || !suz.parentElement) {
+    return;
+  }
+  const dugmeler = Array.from(suz.querySelectorAll("button")).map((b) => ({ filtre: b.dataset.filtre, basili: b.getAttribute("aria-pressed") === "true" }));
+  const mevcut = suz.parentElement.querySelector(".v6-masraf-dokum");
+  if (!masrafDokumuGosterilsinMi(dugmeler)) {
+    if (mevcut) {
+      mevcut.remove();
+    }
+    return;
+  }
+  if (mevcut) {
+    return;
+  }
+  const a = v6Oge("a", "v6-git v6-masraf-dokum", MASRAF_DOKUM.ad);
+  a.id = "v6-masraf-dokum";
+  a.href = MASRAF_DOKUM.href;
+  suz.after(a);
 }
 
 function menuGozcusu() {
@@ -212,6 +255,12 @@ export function v6YonetimKur(kaplar) {
     window.addEventListener("hashchange", () => guvenli("yönlendirme", yonlendir));
     menuGozcusu();
     kayitlarTasi(kaplar);
+  });
+  guvenli("kasa", () => {
+    const kap = v6IcKap(kaplar, "kasa");
+    if (kap) {
+      v6Izle(kap, "masraf dökümü", kasaIsle);
+    }
   });
   guvenli("bakım", () => {
     const kap = v6IcKap(kaplar, "bakim");

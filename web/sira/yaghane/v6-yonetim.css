@@ -10,6 +10,9 @@ html.yeni-panel.v6 .panel-sayfa[hidden] { display: none; }
 /* ---------------------------------------------------------------- menü: v6'da gösterilmeyen öğeler (adres çalışır) */
 html.yeni-panel.v6 .panel-liste > li.v6-menu-gizli { display: none; }
 
+/* ---------------------------------------------------------------- Kasa: dönemlik masraf dökümü bağlantısı (Masraflar süzgecinde) */
+html.yeni-panel.v6 .v6-masraf-dokum { align-self: center; margin-left: 12px; }
+
 /* ---------------------------------------------------------------- ortak */
 html.yeni-panel.v6 .v6-kart-baslik { margin: 0 0 14px; font-size: 20px; font-weight: 700; color: var(--yazi); }
 html.yeni-panel.v6 .v6-yonetim-kart { margin: 0; padding: 22px 24px; border-radius: var(--p-kose); }

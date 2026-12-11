@@ -343,6 +343,9 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
   saf `js/v6YonetimHesap.js`, `v6-yonetim.css`; `v6Kabuk.js` → `v6YonetimKur/Sayfa/Verisi`. `MENU` dizisi değişmez.
 - **Menü:** "Kayıtlar" v6 menüsünde gösterilmez; kart (id'ler aynı) Raporlar'a "Kayıtlar" sekmesi olarak alınır, `#kayitlar` →
   `#rapor` + Kayıtlar sekmesi (`replaceState`). "Kullanım" menüde ve başlıkta "Sistem & Kullanım" yazılır (`#kullanim` aynı).
+  "Masraflar" (karar M/a) yalnız v6 menüsünde gizlenir; `#masraflar` sayfası (dönemlik kalem dökümü) aynen kalır, yönlendirilmez.
+  Kasa'da "Masraflar" süzgeci basılıyken süzgeç çubuğunun ardında "Dönemlik masraf dökümü →" (`#masraflar`); o sayfada menüde
+  "Kasa" seçili görünür. kasaDefteri.js değişmez.
 - **Ayarlar:** mevcut kartlar aynı düğümlerle iki sütuna alınır; "Aktif modüller" yalnız durum gösterir (açma/kapama mevcut kartlarda);
   YD4 kartı "YD4 ile gelecek". SMS kartı bugünkü hâliyle.
 - **Fabrika anahtarı:** mevcut kart (QR/parola, parola ile yükleme, iki adımlı "Anahtarı yenile") aynen; yanına durum, parmak izi

@@ -33,8 +33,14 @@ const mimari = oku(root, "docs/yaghane-mimari.md");
   esit(H.v6Yonlendirme("#kayitlar"), { sayfa: "rapor", sekme: "kayitlar" }, "yönlendirme: #kayitlar → Raporlar / Kayıtlar");
   esit(H.v6Yonlendirme("kayitlar"), { sayfa: "rapor", sekme: "kayitlar" }, "yönlendirme: # olmadan da");
   esit([H.v6Yonlendirme("#kasa"), H.v6Yonlendirme(""), H.v6Yonlendirme(null), H.v6Yonlendirme("#teslim/12")], [null, null, null, null], "yönlendirme: öteki adresler aynen");
-  esit(H.v6Yonlendirme("#masraflar"), null, "yönlendirme: #masraflar sayfası aynen çalışır (karar bekliyor)");
+  esit(H.v6Yonlendirme("#masraflar"), null, "yönlendirme: #masraflar sayfası aynen çalışır, yönlendirilmez (karar M/a)");
   esit([H.v6SayfaAdi("kullanim"), H.v6SayfaAdi("ayarlar")], ["Sistem & Kullanım", null], "başlık: yalnız kullanim yeni adla");
+  esit(H.V6_GIZLI_OGELER, ["kayitlar", "masraflar"], "menü: v6'da gizlenen öğeler (Masraflar karar M/a)");
+  esit([H.v6MenuAnaOgesi("masraflar"), H.v6MenuAnaOgesi("kasa"), H.v6MenuAnaOgesi(undefined)], ["kasa", null, null], "menü: Masraflar sayfasında Kasa seçili");
+  esit(H.MASRAF_DOKUM, { href: "#masraflar", ad: "Dönemlik masraf dökümü →", filtre: "masraflar" }, "masraf dökümü bağlantısı");
+  const dg = (secili) => ["hepsi", "girisler", "masraflar", "nakit", "banka"].map((f) => ({ filtre: f, basili: f === secili }));
+  esit(["masraflar", "hepsi", "banka", null].map((f) => H.masrafDokumuGosterilsinMi(dg(f))), [true, false, false, false], "masraf dökümü: yalnız Masraflar süzgeci basılıyken");
+  esit([H.masrafDokumuGosterilsinMi([]), H.masrafDokumuGosterilsinMi(null)], [false, false], "masraf dökümü: düğme yoksa yok");
 
   esit(H.parmakIziYaz("abcdEFGH123"), "abcd EFGH 123", "parmak izi: 4'lü gruplar");
   esit([H.parmakIziYaz(""), H.parmakIziYaz(null)], ["—", "—"], "parmak izi: yoksa —");
@@ -138,6 +144,10 @@ class SahteGozcu {
   }
 }
 function basitUyar(o, sec) {
+  const oz = /\[data-([\w-]+)="([^"]*)"\]$/.exec(sec);
+  if (oz) {
+    return o.dataset[oz[1]] === oz[2] && basitUyar(o, sec.slice(0, oz.index));
+  }
   const m = /^([a-z0-9]*)((?:#[\w-]+)?)((?:\.[\w-]+)*)$/i.exec(sec);
   if (!m) {
     return false;
@@ -269,8 +279,8 @@ globalThis.document = {
   title: "",
   createElement: (e) => new Oge(e),
   getElementById: (id) => html.tumu().find((x) => x.id === id) || null,
-  querySelector: () => null,
-  querySelectorAll: () => [],
+  querySelector: (sec) => html.querySelector(sec),
+  querySelectorAll: (sec) => html.querySelectorAll(sec),
 };
 globalThis.window = { location: adres, addEventListener: (tur, f) => (pencere[tur] = f) };
 globalThis.history = {
@@ -281,6 +291,7 @@ globalThis.history = {
 };
 globalThis.MutationObserver = SahteGozcu;
 const bekle = () => new Promise((r) => setTimeout(r, 0));
+let P_YD6 = null;
 const v6Cocuklar = (kap) => kap.children.filter((c) => c.dataset.v6 !== undefined).map((c) => c.id);
 
 function sayfa(id, ...ic) {
@@ -328,7 +339,9 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
   const kullanim = sayfa("kullanim", yeni("section", "kart"));
   const bakimIc = yeni("div", "panel-bakim");
   const bakim = sayfa("bakim", bakimIc);
-  const kaplar = new Map(Object.entries({ kayitlar, rapor, ayarlar, anahtar, kullanicilar, kullanim, bakim }));
+  const kasaIc = yeni("div", "panel-kasa");
+  const kasa = sayfa("kasa", kasaIc);
+  const kaplar = new Map(Object.entries({ kayitlar, rapor, ayarlar, anahtar, kullanicilar, kullanim, bakim, kasa }));
 
   const Y = await yukle("v6Yonetim.js");
   // Kurulmadan çağrılar hiçbir şey yapmaz.
@@ -383,6 +396,65 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
 
   esit(v6Cocuklar(kullanim), ["v6-sistem-kartlar", "v6-sistem-izgara"], "sistem: kartlar ve ızgara");
 
+  // Kasa: "Masraflar" süzgeci basılıyken dönemlik döküm bağlantısı (kasaDefteri.js çizimi taklit edilir).
+  const kasaCiz = (secili) => {
+    kasaIc.textContent = "";
+    const kartK = yeni("section", "kart panel-kasa-hareket");
+    const bas = yeni("div", "panel-kasa-kart-bas");
+    const suz = yeni("div", "panel-ekstre-suz panel-kasa-suz");
+    for (const f of ["hepsi", "girisler", "masraflar", "nakit", "banka"]) {
+      const b = yeni("button", "", "", f);
+      b.dataset.filtre = f;
+      b.setAttribute("aria-pressed", f === secili ? "true" : "false");
+      suz.append(b);
+    }
+    bas.append(yeni("h3", "panel-kasa-baslik", "", "Bugünkü kasa hareketleri"), suz);
+    kartK.append(bas);
+    kasaIc.append(yeni("div", "panel-kasa-arac"), kartK);
+  };
+  kasaCiz("hepsi");
+  await bekle();
+  check(document.getElementById("v6-masraf-dokum") === null, "kasa: Hepsi süzgecinde döküm bağlantısı yok");
+  kasaCiz("masraflar");
+  await bekle();
+  const dokum = document.getElementById("v6-masraf-dokum");
+  check(dokum !== null && dokum.textContent === "Dönemlik masraf dökümü →" && dokum.href === "#masraflar", "kasa: Masraflar süzgecinde 'Dönemlik masraf dökümü →' (#masraflar)");
+  check(dokum.parentElement.classList.contains("panel-kasa-kart-bas") && dokum.parentElement.children.indexOf(dokum) === 2, "kasa: bağlantı süzgeç çubuğunun ardında (kabın doğrudan altında değil)");
+  esit(v6Cocuklar(kasaIc), [], "kasa: kabın doğrudan altına v6 öğesi eklenmez (v6Para temizliğiyle çakışmaz)");
+  P_YD6 = await yukle("v6Para.js");
+  P_YD6.v6ParaKur(new Map([["kasa", kasa]]));
+  kasaCiz("masraflar");
+  await bekle();
+  await bekle();
+  check(document.querySelectorAll("#v6-masraf-dokum").length === 1, "kasa: v6Para kasa işleyicisiyle birlikte tek bağlantı");
+  kasaCiz("banka");
+  await bekle();
+  check(document.getElementById("v6-masraf-dokum") === null, "kasa: başka süzgeçte bağlantı kalkar");
+
+  // Menü: Kayıtlar ve Masraflar gizli, Kullanım yeni adla; Masraflar sayfasında Kasa seçili.
+  const nav = yeni("nav", "", "panel-nav");
+  const liste2 = yeni("ul", "panel-liste");
+  for (const id of ["kasa", "masraflar", "gunsonu", "rapor", "kayitlar", "kullanim"]) {
+    const li = yeni("li");
+    const a = yeni("a", "panel-oge");
+    a.dataset.oge = id;
+    a.append(yeni("span", "panel-oge-ad", "", id === "kullanim" ? "Kullanım" : id));
+    li.append(a);
+    liste2.append(li);
+  }
+  nav.append(liste2);
+  govde.append(nav);
+  html.dataset.sayfa = "masraflar";
+  Y.v6YonetimSayfa("masraflar");
+  const ogeLi = (id) => liste2.children.find((li) => li.children[0].dataset.oge === id);
+  esit(["kasa", "masraflar", "gunsonu", "rapor", "kayitlar", "kullanim"].map((id) => ogeLi(id).classList.contains("v6-menu-gizli")), [false, true, false, false, true, false], "menü: yalnız Masraflar ve Kayıtlar gizli");
+  esit(ogeLi("kasa").children[0].getAttribute("aria-current"), "page", "menü: Masraflar sayfasında Kasa seçili");
+  esit(ogeLi("kullanim").children[0].textContent, "Sistem & Kullanım", "menü: Sistem & Kullanım adı");
+  ogeLi("kasa").children[0].setAttribute("aria-current", null);
+  html.dataset.sayfa = "rapor";
+  Y.v6YonetimSayfa("rapor");
+  esit(ogeLi("kasa").children[0].getAttribute("aria-current"), null, "menü: başka sayfada Kasa'ya dokunulmaz");
+
   Y.v6YonetimVerisi({ ayar: { anahtar_izi: "abcdEFGH123", kasa_acik: 1, bakim_acik: 0 }, isabet: { n: 18, ort_mutlak_dk: 88, ort_isaretli_dk: 82 }, yetki: { goc: true, yonetim_patron: 1 } }, "tamam");
   const bant = document.getElementById("v6-anahtar-durum").querySelector(".v6-anahtar-bant");
   check(bant.classList.contains("tamam") && bant.textContent.includes("yüklü"), "anahtar: durum bandı");
@@ -431,6 +503,9 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
 {
   const menu = M.MENU.map((o) => o.id + ":" + o.ad).join(",");
   check(menu.includes("kayitlar:Kayıtlar") && menu.includes("kullanim:Kullanım") && menu.includes("masraflar:Masraflar"), "MENU dizisi değişmedi (eski adlar ve öğeler)");
+  check(M.KOSULLU_SAYFALAR.masraflar === "kasa_defteri", "#masraflar sayfası aynı koşulla çalışır");
+  const v6y = oku(js, "v6Yonetim.js");
+  check(!/kasaDefteri/.test(v6y.replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "")), "v6Yonetim.js kasaDefteri.js'i içe aktarmaz / çağırmaz");
   for (const s of ["kayitlar", "masraflar", "kullanim", "rapor", "kasa"]) {
     check(M.SAYFALAR.includes(s), "SAYFALAR'da " + s + " (eski adres çalışır)");
   }
