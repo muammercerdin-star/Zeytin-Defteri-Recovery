@@ -146,7 +146,7 @@ const onaysiz = await telefonYaz(id1, (x) => TH.telKaydi(x, TEL1, false, simdi),
 check(onaysiz.gonderilmedi === true, "onay kutusu işaretsiz: PUT gönderilmedi");
 esit(giden.length, istekSayisi + 1, "onaysız denemede yalnız liste okundu (yazma isteği yok)");
 // Not kaydı (telefon yokken): telefonuKoru alan oluşturmaz.
-await telefonYaz(id2, (x) => ({ nesne: TH.telefonuKoru({ ...x, not: "yeni not" }, x) }), O);
+await telefonYaz(id2, (x) => TH.telefonuKoru({ nesne: { ...x, not: "yeni not" } }, x), O);
 const once = await ureticiNesneleri();
 check(once.every((s) => s.n && !("tel" in s.n) && !("tel_onay" in s.n)), "onaysız akıştan sonra şifreli nesnelerde de tel/tel_onay yok");
 const d1 = await dokumAl();
@@ -175,7 +175,7 @@ esit(usutunlar, ["id", "yaghane_id", "veri_sifreli", "olusturma", "op_id"], "ure
 // Not ve plaka yazımı (ureticiKaydi ile baştan kurulur) telefonu korur.
 const eskiNesne = s1.n;
 const yeniKayit = { ad: eskiNesne.ad, koy: eskiNesne.koy, not: "not değişti", araclar: [{ plaka: "45 ABC 123", son_dara_kg: 1450, son_zaman: simdi }] };
-await telefonYaz(id1, (x) => ({ nesne: TH.telefonuKoru({ ...yeniKayit }, x) }), O);
+await telefonYaz(id1, (x) => TH.telefonuKoru({ nesne: { ...yeniKayit } }, x), O);
 const korunan = (await ureticiNesneleri()).find((s) => s.id === id1).n;
 check(korunan.tel === eskiNesne.tel && korunan.tel_onay === eskiNesne.tel_onay && korunan.not === "not değişti", "not/plaka yazımından sonra tel ve tel_onay aynen");
 

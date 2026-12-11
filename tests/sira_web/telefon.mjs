@@ -84,27 +84,52 @@ const TEL_DESENI = /(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
   const eski = { ad: "Mehmet Yılmaz", koy: "Girelli", not: "eski not", araclar: [], tel: "905321112245", tel_onay: T - 5 * GUN };
   const notKaydi = C.ureticiKaydi(eski.ad, eski.koy, "yeni not", eski.araclar);
   check(!("tel" in notKaydi.nesne), "ureticiKaydi telefonu kurmaz (bu yüzden korunmalı)");
-  TH.telefonuKoru(notKaydi.nesne, eski);
+  TH.telefonuKoru(notKaydi, eski);
   esit([notKaydi.nesne.tel, notKaydi.nesne.tel_onay], [eski.tel, eski.tel_onay], "not kaydından sonra tel ve tel_onay aynen");
   esit(notKaydi.nesne.not, "yeni not", "not değişti");
   const telsiz = { ad: "Hakan Kılınç", koy: "Yukarıköy", not: "", araclar: [] };
   const telsizKayit = C.ureticiKaydi(telsiz.ad, telsiz.koy, "not", telsiz.araclar);
-  TH.telefonuKoru(telsizKayit.nesne, telsiz);
+  TH.telefonuKoru(telsizKayit, telsiz);
   check(!("tel" in telsizKayit.nesne) && !("tel_onay" in telsizKayit.nesne), "telefonsuz kayıtta tel/tel_onay hiç oluşmaz");
   const onaysizEski = { ...telsiz, tel: "905321112245" };
   const k2 = C.ureticiKaydi(telsiz.ad, telsiz.koy, "", []);
-  TH.telefonuKoru(k2.nesne, onaysizEski);
+  TH.telefonuKoru(k2, onaysizEski);
   check(!("tel" in k2.nesne), "onaysız eski numara taşınmaz");
-  esit(TH.telefonuKoru(undefined, eski), undefined, "hatalı kayıtta (nesne yok) dokunmaz");
-  // 980 bayt sınırı: uzun not + 6 araç; telefon korunur, nesne sınırda kalır.
-  const araclar = [0, 1, 2, 3, 4, 5].map((i) => ({ plaka: "45 ABC 10" + i, son_dara_kg: 1400 + i, son_zaman: T - i * GUN }));
-  const dolu = C.ureticiKaydi("Mustafa Karaca", "Kavaklıdere", "ç".repeat(400), araclar);
-  TH.telefonuKoru(dolu.nesne, eski);
-  const boyut = new TextEncoder().encode(JSON.stringify(dolu.nesne)).length;
-  check(boyut <= 980, "telefon eklenince nesne 980 baytı geçmez (" + boyut + ")");
-  esit(dolu.nesne.tel, eski.tel, "sınırda telefon korunur");
-  const sifreli = await A.kayitSifrele(anahtar, KISA, "uretici", "op-yd2-sinir", dolu.nesne, iv());
-  check(sifreli.length <= 1400, "şifreli metin sunucu sınırında");
+  esit(TH.telefonuKoru(undefined, eski), undefined, "kayıt yoksa dokunmaz");
+  esit(TH.telefonuKoru({ hata: "x" }, eski), { hata: "x" }, "hatalı kayıtta (nesne yok) dokunmaz");
+  // 980 bayt sınırı: telefonsuz sığan ama telefonla sığmayan kayıt (sabit arama; rastgele değil). ureticiKaydi notu
+  // 400 karakterde keser, bu yüzden araç sayısı da aranır; kayıt ureticiKaydi'den hiç kısaltılmadan çıkmalı.
+  const boyutu = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
+  const aracListesi = (adet) => Array.from({ length: adet }, (_, i) => ({ plaka: "45 ABC 10" + i, son_dara_kg: 1400 + i, son_zaman: T - i * GUN }));
+  let sinirNot = null;
+  let sinirArac = [];
+  for (let adet = 0; adet <= 6 && sinirNot === null; adet++) {
+    for (let uzunluk = 0; uzunluk <= 400 && sinirNot === null; uzunluk++) {
+      const aday = C.ureticiKaydi("Mustafa Karaca", "Kavaklıdere", "ç".repeat(uzunluk), aracListesi(adet));
+      const tam = aday.nesne.not.length === uzunluk && (aday.nesne.araclar || []).length === adet;
+      if (tam && boyutu(aday.nesne) <= 980 && boyutu({ ...aday.nesne, tel: eski.tel, tel_onay: eski.tel_onay }) > 980) {
+        sinirNot = "ç".repeat(uzunluk);
+        sinirArac = aracListesi(adet);
+      }
+    }
+  }
+  check(sinirNot !== null, "sınırda not bulundu (telefonsuz sığar, telefonla sığmaz)");
+  const sinir = C.ureticiKaydi("Mustafa Karaca", "Kavaklıdere", sinirNot, sinirArac);
+  const sinirOnce = JSON.stringify(sinir.nesne);
+  TH.telefonuKoru(sinir, eski);
+  esit(sinir.hata, "Not çok uzun; telefonla birlikte sığmıyor. Notu kısaltın ya da telefonu silin.", "sınırda not + telefon: uyarı");
+  esit(sinir.hata, TH.SIGMIYOR_UYARISI, "uyarı sabiti aynı metin");
+  esit(JSON.stringify(sinir.nesne), sinirOnce, "sınırda: not kısaltılmadı, nesneye telefon eklenmedi");
+  esit(sinir.nesne.not, sinirNot, "sınırda: not aynen (sessiz kısaltma yok)");
+  const telsizUzun = C.ureticiKaydi("Mustafa Karaca", "Kavaklıdere", sinirNot, sinirArac);
+  TH.telefonuKoru(telsizUzun, { ad: "Mustafa Karaca" });
+  check(!telsizUzun.hata && telsizUzun.nesne.not === sinirNot && !("tel" in telsizUzun.nesne), "telefonsuz kayıtta aynı not bugünkü gibi kaydedilir");
+  const yeniTel = TH.telKaydi(sinir.nesne, "0532 111 22 45", true, T);
+  esit([yeniTel.hata, yeniTel.nesne], [TH.SIGMIYOR_UYARISI, undefined], "kartta yeni numara da sınırı aşarsa kaydedilmez");
+  const sigan = C.ureticiKaydi("Mustafa Karaca", "Kavaklıdere", "kısa not", []);
+  TH.telefonuKoru(sigan, eski);
+  const sifreli = await A.kayitSifrele(anahtar, KISA, "uretici", "op-yd2-sinir", sigan.nesne, iv());
+  check(!sigan.hata && sigan.nesne.tel === eski.tel && sifreli.length <= 1400, "sığan kayıtta telefon taşınır, şifreli metin sunucu sınırında");
 }
 
 // ---------------------------------------------------------------- PUT gövdesi: onaysızken telefon yok
@@ -173,6 +198,38 @@ const TEL_DESENI = /(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
   const liste = KA.ureticiListesiAl();
   esit(liste.find((u) => u.id === 1).tel, "905321112245", "kasa.js ureticiCoz tel'i belleğe taşır");
   check(!("tel" in liste.find((u) => u.id === 2)), "telefonsuz üreticide tel alanı yok");
+  // Plaka yazımı sınırda: kayıt yok, uyarı var, not ve telefon değişmemiş. Kayıtta 5 araç var; aynı plakanın darası
+  // güncellenir (araç sayısı değişmez). Not, telefonsuz sığıp telefonla sığmayacak biçimde sabit aramayla seçilir.
+  const besArac = Array.from({ length: 5 }, (_, i) => ({ plaka: "45 KLM 89" + i, son_dara_kg: 1600 + i, son_zaman: T - (i + 1) * GUN }));
+  let sinirNotu = null;
+  for (let uzunluk = 0; uzunluk <= 400 && sinirNotu === null; uzunluk++) {
+    const yeniAraclar = C.aracHafizaGuncelle(besArac, "45 KLM 890", 1620, T);
+    const aday = C.ureticiKaydi("Sınır Üretici", "Köy", "ç".repeat(uzunluk), yeniAraclar);
+    const boy = (x) => new TextEncoder().encode(JSON.stringify(x)).length;
+    const tam = aday.nesne.not.length === uzunluk && (aday.nesne.araclar || []).length === yeniAraclar.length;
+    if (tam && boy(aday.nesne) <= 980 && boy({ ...aday.nesne, tel: "905351112218", tel_onay: T - GUN }) > 980) {
+      sinirNotu = "ç".repeat(uzunluk);
+    }
+  }
+  check(sinirNotu !== null, "plaka sınır notu bulundu");
+  const opS = "op-yd2-plaka-03";
+  const sinirli = { ad: "Sınır Üretici", koy: "Köy", not: sinirNotu, araclar: besArac, tel: "905351112218", tel_onay: T - GUN };
+  satirlar.push({ id: 3, op_id: opS, olusturma: T - 30 * GUN, veri_sifreli: await A.kayitSifrele(anahtar, KISA, "uretici", opS, sinirli, iv()) });
+  const sakli = satirlar[2].veri_sifreli;
+  const putOnce = putlar.length;
+  globalThis.fetch = async (yol, init) => {
+    if (init && init.method === "PUT") {
+      putlar.push({ id: 3, govde: JSON.parse(init.body) });
+      return new Response("{}", { status: 200 });
+    }
+    return new Response(JSON.stringify({ ureticiler: satirlar }), { status: 200 });
+  };
+  const r3 = await KA.ureticiPlakaGuncelle(3, "45 KLM 890", 1620, T);
+  globalThis.fetch = oncekiFetch;
+  esit(r3.hata, TH.SIGMIYOR_UYARISI, "plaka sınırda: uyarı döner (kantar ekranı gösterir)");
+  esit(putlar.length, putOnce, "plaka sınırda: PUT yok (kayıt yapılmadı)");
+  const n3 = await A.kayitCoz(anahtar, KISA, "uretici", opS, satirlar[2].veri_sifreli);
+  check(satirlar[2].veri_sifreli === sakli && n3.not === sinirNotu && n3.tel === "905351112218", "plaka sınırda: not ve telefon değişmedi");
 }
 
 // ---------------------------------------------------------------- istemci araması (cari.js ureticiAra)
@@ -231,7 +288,7 @@ const TEL_DESENI = /(\+?90[\s-]?)?0?\s?5\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/;
   check(/if \(!onayKutu\.checked\) \{[\s\S]*?return;\n    \}[\s\S]*?telefonlariYaz/.test(ut), "onay işaretsizken istek gönderilmeden çıkılır");
   check(/api\("\/api\/yaghane\/uretici"\)/.test(ut) && /api\("\/api\/yaghane\/uretici\/" \+ ham\.id, "PUT", g\.govde\)/.test(ut), "yalnız üretici listesi ve PUT /uretici/:id (adreste numara yok)");
   check(!/textContent = [^;]*\.tel\b/.test(ut) && !/el\([^()]*,\s*(u|x)\.tel\)/.test(ut) && (ut.match(/u\.tel\b/g) || []).length === (ut.match(/(telefonMaskele|araAdresi|smsAdresi)\(u\.tel\)/g) || []).length, "tam numara ekrana yazılmaz (yalnız maske)");
-  const koru = kj.match(/const kayit = ureticiKaydi\(u\.ad, u\.koy, [^\n]+\n    telefonuKoru\(kayit\.nesne, u\);/g) || [];
+  const koru = kj.match(/const kayit = ureticiKaydi\(u\.ad, u\.koy, [^\n]+\n    telefonuKoru\(kayit, u\);\n    if \(kayit\.hata\) \{/g) || [];
   esit(koru.length, 2, "kasa.js: not ve plaka yazımında telefonuKoru satırı (2 yer)");
   check(kj.includes("    ...telAlanlari(n),\n"), "kasa.js ureticiCoz telefon alanlarını taşır");
   check(cj.includes("const telBulunan = telefonAramasi(ureticiler, aranan);"), "cari.js ureticiAra telefon aramasını önce dener");

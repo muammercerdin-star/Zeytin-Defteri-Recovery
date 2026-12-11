@@ -60,24 +60,18 @@ export function smsAdresi(tel) {
   return telGecerli(tel) ? "sms:+" + tel : null;
 }
 
-/** Nesneyi 980 bayta sığdırır (yerinde): ureticiKaydi ile aynı sıra — önce araç, sonra not; telefon korunur. */
-function boyutaSigdir(nesne) {
-  const boyut = () => utf8Boyut(JSON.stringify(nesne));
-  while (Array.isArray(nesne.araclar) && nesne.araclar.length > 1 && boyut() > URETICI_EN_COK_BAYT) {
-    nesne.araclar.pop();
-  }
-  while (typeof nesne.not === "string" && nesne.not.length > 0 && boyut() > URETICI_EN_COK_BAYT) {
-    nesne.not = nesne.not.slice(0, -10);
-  }
-  if (boyut() > URETICI_EN_COK_BAYT) {
-    delete nesne.araclar;
-  }
-  return nesne;
+/** Telefonla birlikte sınırı aşınca gösterilen uyarı: hiçbir alan sessizce kısaltılmaz, kayıt yapılmaz. */
+export const SIGMIYOR_UYARISI = "Not çok uzun; telefonla birlikte sığmıyor. Notu kısaltın ya da telefonu silin.";
+
+/** Nesne (düz JSON) 980 bayt sınırında mı. */
+export function sigarMi(nesne) {
+  return utf8Boyut(JSON.stringify(nesne)) <= URETICI_EN_COK_BAYT;
 }
 
 /**
  * Kartın güncel (çözülmüş) nesnesine telefon yazar. onay false ise numara nesneye YAZILMAZ: {hata} döner ve çağıran
- * hiçbir istek göndermez. Diğer alanlar (ad, köy, not, araçlar) aynen kalır. simdi: onay zamanı (ms).
+ * hiçbir istek göndermez. Diğer alanlar (ad, köy, not, araçlar) aynen kalır; telefonla birlikte 980 baytı aşarsa
+ * hiçbir şey kısaltılmaz, {hata: SIGMIYOR_UYARISI} döner. simdi: onay zamanı (ms).
  */
 export function telKaydi(nesne, telMetni, onay, simdi) {
   if (onay !== true) {
@@ -92,7 +86,10 @@ export function telKaydi(nesne, telMetni, onay, simdi) {
     return { hata: "Onay zamanı geçersiz." };
   }
   const yeni = { ...(nesne || {}), tel, tel_onay: zaman };
-  return { nesne: boyutaSigdir(yeni) };
+  if (!sigarMi(yeni)) {
+    return { hata: SIGMIYOR_UYARISI };
+  }
+  return { nesne: yeni };
 }
 
 /** "Telefonu sil": tel ve tel_onay çıkarılmış kopya; diğer alanlar aynen. */
@@ -104,20 +101,26 @@ export function telSil(nesne) {
 }
 
 /**
- * Not / plaka yazımında kayıt ureticiKaydi ile baştan kurulur; bu, mevcut kayıttaki tel ve tel_onay'ı yeni nesneye
- * taşır (yerinde). Eski kayıtta geçerli telefon yoksa hiçbir alan oluşturmaz. yeni yoksa (hata) dokunmaz.
+ * Not / plaka yazımında kayıt ureticiKaydi ile baştan kurulur ({nesne} | {hata}); bu, mevcut kayıttaki tel ve
+ * tel_onay'ı kayit.nesne'ye taşır (yerinde) ve kayit'i döndürür. Eski kayıtta geçerli telefon yoksa hiçbir alan
+ * oluşturmaz (telefonsuz kayıt bugünkü gibi). Telefonla birlikte 980 baytı aşarsa NOT KISALTILMAZ: nesne telefonsuz
+ * hâline döner ve kayit.hata = SIGMIYOR_UYARISI olur; çağıran (kasa.js) hata varsa kaydetmez ve uyarıyı gösterir.
  */
-export function telefonuKoru(yeni, eski) {
-  if (!yeni || typeof yeni !== "object") {
-    return yeni;
+export function telefonuKoru(kayit, eski) {
+  if (!kayit || kayit.hata || !kayit.nesne || typeof kayit.nesne !== "object") {
+    return kayit;
   }
   const alanlar = telAlanlari(eski);
   if (!alanlar.tel) {
-    return yeni;
+    return kayit;
   }
-  yeni.tel = alanlar.tel;
-  yeni.tel_onay = alanlar.tel_onay;
-  return boyutaSigdir(yeni);
+  const yeni = { ...kayit.nesne, tel: alanlar.tel, tel_onay: alanlar.tel_onay };
+  if (!sigarMi(yeni)) {
+    kayit.hata = SIGMIYOR_UYARISI;
+    return kayit;
+  }
+  kayit.nesne = yeni;
+  return kayit;
 }
 
 /** Aramadaki rakamları saklanan biçimin son 10 hanesiyle karşılaştırılabilir yapar; telefon araması değilse null. */

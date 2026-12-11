@@ -316,7 +316,7 @@ export async function ureticiPlakaGuncelle(ureticiId, plaka, daraKg, zaman) {
     }
     const yeniAraclar = aracHafizaGuncelle(u.araclar, plaka, daraKg, zaman);
     const kayit = ureticiKaydi(u.ad, u.koy, u.not, yeniAraclar);
-    telefonuKoru(kayit.nesne, u);
+    telefonuKoru(kayit, u);
     if (kayit.hata) {
       return { hata: kayit.hata };
     }
@@ -2104,7 +2104,7 @@ function notKarti(u, kap) {
   alan.setAttribute("aria-label", "Üretici notu (şifreli)");
   const kaydet = dugme("Notu kaydet", "kucuk", async () => {
     const kayit = ureticiKaydi(u.ad, u.koy, alan.value, u.araclar);
-    telefonuKoru(kayit.nesne, u);
+    telefonuKoru(kayit, u);
     if (kayit.hata) {
       mesaj(kayit.hata, "hata");
       return;
