@@ -35,6 +35,7 @@ Belge Faz 0 iş emriyle (4 Aralık 2026) yazıldı.
   - Şifreleme: AES-GCM-256; saklanan biçim IV + şifreli metin.
 - Telefon numarası asla sunucuya gitmez.
   - **İstisna (T11):** Otomatik SMS ayarı açık (`sms_acik = 1`) fabrikada, üretici açıkça SMS onayı verdiyse numara tarayıcıda fabrika veri anahtarıyla şifreli (`sms_kuyruk`, AAD `op_id`) ve geçici olarak kuyruğa alınır; ofis köprüsü üzerinden gönderim anında Worker belleğinden geçer (D1'e/loga yazılmaz; `SMS_KOPRU_URL` tanımlıysa Worker düz numara da görmez) ve gönderilince/iptalde/teslimde derhal `NULL` yapılır.
+  - **İstisna (YD2 / Karar A1):** üretici kartı telefonu yalnız çiftçinin açık onayıyla ("Çiftçi telefonunun kaydedilmesini kabul etti" kutusu), üretici kartının fabrika veri anahtarıyla şifreli nesnesi içinde (`{…, tel, tel_onay}`) saklanır. Onaysızken numara hiçbir ağ isteğine, şifreli dahil, girmez. Başka hiçbir yerde (D1 düz alan, log, URL, arama parametresi) telefon yoktur. Ayrıntı: aşağıda "Üretici telefonu (YD2)".
 - Fabrika anahtarı 20 baytlık rastgele bir sırdır. Sunucuda yalnız parmak izi (`anahtar_izi`) durur.
   Yeni cihaza QR kodu ya da fabrika parolasıyla girer.
 - Patron telefonu parolayı bir kez yazar. Sır Android Keystore ile sarılıp telefonda saklanır.
@@ -311,3 +312,26 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
 - **Raporlar:** sekmeler yalnız ekranda (`@media screen`); CSV, A4 ve Gün sonu raporu veriden üretilir, sekmeden etkilenmez.
 - **Veri yok → "—":** gün sonu "bugün cariye yazılan" ve ambalaj tutarı, ambalaj maliyet değeri, pirina sahadaki stok ve satış geliri
   (sevkiyat kaydı yok), raporda köy dağılımı. Pirina oranı = kg pirina / kg zeytin (ton × 1000 / kg).
+
+### Üretici telefonu (YD2)
+
+- **Karar A1:** numara yalnız onay kutusu işaretliyken üretici kartının şifreli veri nesnesine yazılır: `tel` = "90" + 10 hane
+  (`telefon.js telefonDuzelt` biçimi), `tel_onay` = onay zamanı (ms). Sunucu ne numarayı ne onayın varlığını düz görür. Şema, göç ve
+  sunucu kodu değişmedi (mevcut `PUT /api/yaghane/uretici/:id`). Kutu işaretsizken numara kaydedilmez ve hiçbir istek gitmez;
+  kartı olmayan günlük müşterinin numarası bugünkü gibi yalnız cihazda (`TelefonDefteri`, o gün) kalır.
+- **Görünüm:** rehberde, cari listesinde ve kartta yalnız maske ("0532 *** ** 45"). Tam numara DOM'a yazılmaz; yalnız "Ara"
+  (`tel:`) ve "SMS" (`sms:`) tıklandığı an adrese verilir. Telefonla arama (≥ 3 hane; 0…, 90…, +90 … ve boşluklu biçimler) yalnız
+  tarayıcıda, çözülmüş veride yapılır; sunucuya numara ya da parçası gitmez.
+- **Silme (Karar B1):** "Telefonu sil" `tel` ve `tel_onay`'ı çıkarır ve aynı `op_id` ile, yeni rastgele IV'yle yeniden şifreler
+  (AAD satırın sabit op_id'sine bağlı; iş emrindeki "yeni op_id" sunucu değişikliği isteyeceği için uygulanmadı). Satır yerinde
+  güncellenir (UPDATE). Denetim (YD2): üretici verisinin kopyası olay, `islem_kaydi`, `sms_kuyruk` ya da başka bir tabloda tutulmaz,
+  log kapalı (`observability.enabled = false`). Cloudflare D1 zaman yolculuğu (Time Travel) yedekleri en çok 30 gün durur.
+  Ayarlar'da "Pasif üreticilerin telefonlarını temizle": son 90 / 180 / 365 gündür (varsayılan 180) işlemi olmayanlar; işlem = kart
+  oluşturma, silinmemiş cari hareketi ya da kantar araç zamanı. Tarayıcıda listelenir, onaydan sonra sırayla yazılır.
+- **Ayar (Karar D1, hasat kuralı):** varsayılan kapalı; bu tarayıcının `zd_uretici_tel` ayarı (Ayarlar → "Üretici telefonu").
+  Kapalıyken alan, onay kutusu, maske, Ara/SMS ve telefonla arama yoktur. Kapalıyken de kayıtlı numara not/plaka yazımında korunur
+  (`telefonuKoru`) ve kartta numara varsa "Telefonu sil" çalışır.
+- **Kod:** `js/telefonHesap.js` (saf), `js/ureticiTelefon.js` (ekran). kasa.js ve cari.js'e yalnız bağlantı satırları eklendi.
+  Android patron: `UreticiTelefon` (saf; JS ile ortak sonuç) ve `UreticiTelefonGorunum` (maskeli satır + `ACTION_DIAL` "Ara"; izin yok).
+- **Testler:** `tests/sira_web/telefon.mjs`, `tests/sira_worker/telefon_dokum.mjs`, `tests/patron_app/UreticiTelefonTest.java`.
+  Yasal metin taslağı: `docs/yasal-taslak-yd2.md` (yayınlanmaz).

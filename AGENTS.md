@@ -107,6 +107,7 @@ Her akıllı özellik şu döngüye uyar: **topla → iyileştir → ölç → g
   havuzcunun tarayıcısında, o gün); elle giriş için son 2 hanenin yalnız tuzlu özeti. Sunucuda düz yalnız: kod,
   token, sıra no, konum, kasa, kg, durum, saatler, yağ kg. Şifreli ad ve özet 24 saat, satırlar 90 gün sonra
   silinir.
+  İstisna (YD2 / Karar A1): üretici telefonu yalnız açık onayla, üretici kartının fabrika anahtarıyla şifreli veri nesnesi içinde saklanabilir; başka hiçbir yerde (D1 düz alan, log, URL, arama parametresi) telefon yoktur.
 - Çiftçinin gördüğü sıra listesi (İP9-C): başka müşteriler maskeli adla ("Al* Özd**") görünür. Maske tarayıcıda
   üretilir ve fabrika sırrından türetilen liste anahtarıyla ŞİFRELİ gider (`ad_maske`); sunucu okuyamaz. Liste
   anahtarı yalnız fiş/QR/WhatsApp linkinin `#l=` parçasında çiftçiye gider (sunucuya gitmez); uygulama telefonda
