@@ -234,3 +234,41 @@ export function pirinaKartlari(pirina, veri) {
   ];
   return { kartlar, oran };
 }
+
+
+/** Rapor sekmeleri: yalnız ekranda bölümleri gösterir/gizler; CSV, A4 ve gün sonu çıktısı veriden üretilir. */
+export const RAPOR_SEKMELERI = [
+  { deger: "genel", ad: "Genel özet & bilanço" },
+  { deger: "gider", ad: "Gider & masraf analizi" },
+  { deger: "randiman", ad: "Randıman & günlük dağılım" },
+  { deger: "stok", ad: "Stok, bidon & pirina" },
+];
+
+/** raporPanel.js bölüm başlıklarının başı → bölüm anahtarı ve göründüğü sekmeler (genel her bölümü gösterir). */
+const RAPOR_BOLUMLERI = [
+  { onEk: "Para ve cari", anahtar: "para", sekmeler: ["genel", "gider"] },
+  { onEk: "Personel", anahtar: "personel", sekmeler: ["genel", "gider"] },
+  { onEk: "Stok ve pirina", anahtar: "stok", sekmeler: ["genel", "stok"] },
+  { onEk: "Günlük dağılım", anahtar: "gunluk", sekmeler: ["genel", "randiman"] },
+];
+
+/**
+ * Rapor bölümünün anahtarı ve sekmeleri. Bölüm raporPanel.js'in başlığından tanınır; tanınmayan bölüm her sekmede
+ * görünür (hiçbir veri gizlenmez).
+ */
+export function raporBolumu(baslik, isletmeMi) {
+  if (isletmeMi) {
+    return { anahtar: "isletme", sekmeler: ["genel", "randiman"] };
+  }
+  const b = String(baslik || "");
+  const bulunan = RAPOR_BOLUMLERI.find((x) => b.startsWith(x.onEk));
+  if (bulunan) {
+    return { anahtar: bulunan.anahtar, sekmeler: bulunan.sekmeler.slice() };
+  }
+  return { anahtar: "diger", sekmeler: RAPOR_SEKMELERI.map((x) => x.deger) };
+}
+
+/** Geçerli sekme değeri (bilinmeyen → genel). */
+export function raporSekmesi(deger) {
+  return RAPOR_SEKMELERI.some((s) => s.deger === deger) ? deger : "genel";
+}

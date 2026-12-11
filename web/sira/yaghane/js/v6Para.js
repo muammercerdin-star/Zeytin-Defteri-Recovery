@@ -7,6 +7,7 @@ import { el } from "./ortak.js";
 import { stokV6Ozeti } from "./stok.js";
 import { gozcuKur, gunSonuKartlari, kontrolSeridi, v6DugumMu } from "./v6ParaHesap.js";
 import { v6StokKur } from "./v6Stok.js";
+import { v6RaporKur } from "./v6Rapor.js";
 
 const p = { veri: null, izlenen: [] };
 
@@ -161,6 +162,7 @@ export function v6ParaKur(kaplar) {
     v6Izle(kasa, "kasa", kasaIsle);
   }
   v6StokKur(kaplar);
+  v6RaporKur(kaplar);
 }
 
 /** v6Kabuk.v6Verisi'nden: aynı /gun cevabı (ek istek yok); dolu kaplar yeniden işlenir. */

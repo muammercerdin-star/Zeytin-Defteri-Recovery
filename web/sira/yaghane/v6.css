@@ -439,6 +439,29 @@ html.yeni-panel.v6 .v6-pirina-sekmeler .v6-pirina-sevkiyat-not { display: none; 
 html.yeni-panel.v6 .v6-pirina-sevkiyat .v6-pirina-sekmeler .v6-pirina-sevkiyat-not { display: block; margin: 10px 0 0; }
 html.yeni-panel.v6 .v6-pirina-sevkiyat > .v6-pirina-sekmeler + section { display: none; }
 
+/* ---------------------------------------------------------------- Raporlar (v6-15): sekmeler yalnız ekranda */
+html.yeni-panel.v6 .v6-rapor-sekmeler { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 0 0 18px; border-bottom: 1px solid var(--p-cizgi); }
+html.yeni-panel.v6 .v6-rapor-sekme {
+  min-height: 44px; padding: 8px 2px; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  background: none; color: var(--p-soluk); font-size: 16px; font-weight: 600;
+}
+html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: var(--p-yesil-koyu); color: var(--p-yesil-koyu); }
+@media screen {
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-koy,
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-gider > section:not(.v6-s-gider):not(.panel-rapor-arac),
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-randiman > section:not(.v6-s-randiman):not(.panel-rapor-arac),
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-stok > section:not(.v6-s-stok):not(.panel-rapor-arac) { display: none; }
+}
+@media screen and (min-width: 1300px) {
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel {
+    display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-auto-flow: row dense; gap: 18px; align-items: start;
+  }
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > * { grid-column: 1 / -1; margin: 0; min-width: 0; }
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-isletme { grid-column: 1; grid-row: span 2; }
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para,
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-stok { grid-column: 2; }
+}
+
 /* ---------------------------------------------------------------- YD6 dar ekran */
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-para-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }

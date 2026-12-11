@@ -88,6 +88,12 @@ const AMB = {
   check(H.pirinaKartlari({ bugun: "2026-12-09", bugun_ton: 1 }, veri(true)).oran === null, "pirina: başka günün zeytiniyle oran yazılmaz");
   check(oku(js, "v6Stok.js").includes("Pirina oranı (kg pirina / kg zeytin)"), "pirina: gösterge adı");
 }
+{
+  esit(H.raporBolumu("Para ve cari özeti", false).sekmeler, ["genel", "gider"], "rapor: para → genel, gider");
+  esit(H.raporBolumu("", true), { anahtar: "isletme", sekmeler: ["genel", "randiman"] }, "rapor: işletme bölümü");
+  esit(H.raporBolumu("Bilinmeyen", false).sekmeler, ["genel", "gider", "randiman", "stok"], "rapor: tanınmayan bölüm her sekmede");
+  check(H.raporSekmesi("x") === "genel" && H.raporSekmesi("stok") === "stok", "rapor: geçersiz sekme → genel");
+}
 
 // ---------------------------------------------------------------- 2) Kasa süzgeci: yalnız ekleme
 {
@@ -243,7 +249,11 @@ const v6 = (kap) => kap.children.filter((c) => c.dataset.v6 !== undefined).map((
   const css = oku(yag, "v6.css");
   const kantarKurallari = css.split("\n").filter((x) => x.includes("#gunsonu-kantar-uyari"));
   check(kantarKurallari.length === 1 && kantarKurallari[0].includes(".v6-serit-kantar"), "CSS: kantar kartı yalnız .v6-serit-kantar ile gizlenir");
-  for (const d of ["v6ParaHesap.js", "v6Para.js", "v6Stok.js"]) {
+  const ekran = css.indexOf("@media screen {");
+  const sekmeGizle = [...css.matchAll(/\.v6-sekme-(gider|randiman|stok) > section:not/g)].map((m) => m.index);
+  check(ekran > 0 && sekmeGizle.length === 3 && sekmeGizle.every((i) => i > ekran && i < css.indexOf("}\n", ekran) + 2), "CSS: sekme gizlemesi yalnız @media screen içinde");
+  check(!css.includes("@media print"), "CSS: yazdırmada sekme gizlemesi yok");
+  for (const d of ["v6ParaHesap.js", "v6Para.js", "v6Stok.js", "v6Rapor.js"]) {
     const k = oku(js, d);
     check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|outerHTML/.test(k), d + ": satır içi stil ve HTML yok (CSP)");
     check(!/fetch\(|\bapi\(|XMLHttpRequest|sendBeacon|kasaYaz|paraBeklet|kuyruk/.test(k), d + ": istek, kasa yazımı, kuyruk yok");
