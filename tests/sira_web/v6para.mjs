@@ -67,6 +67,12 @@ const AMB = {
   check(!H.kontrolSeridi(veri(false))[0].uyari, "şerit: kantar kapalıyken uyarı yok");
   esit(H.kontrolSeridi(null), [], "şerit: veri yoksa boş (şerit çizilmez)");
 }
+{
+  const d = H.depoKartlari(DEPO);
+  esit(d.map((x) => x.deger), ["200 lt", "200 lt", "0 lt", "3.800 lt"], "depo: toplam, fabrika malı, emanet, boş");
+  check(d[0].alt.endsWith("%5 dolu") && d[3].alt === "Tank1: 1.800 lt boş + Tank2: 2.000 lt boş", "depo: doluluk ve tank başına boş");
+  esit(H.depoKartlari(null), [], "depo: veri yoksa kart yok");
+}
 
 // ---------------------------------------------------------------- 3) Sahte DOM: gözcü ve gün sonu kantar kartı
 class Sinif extends Set {
@@ -206,7 +212,7 @@ const v6 = (kap) => kap.children.filter((c) => c.dataset.v6 !== undefined).map((
   const css = oku(yag, "v6.css");
   const kantarKurallari = css.split("\n").filter((x) => x.includes("#gunsonu-kantar-uyari"));
   check(kantarKurallari.length === 1 && kantarKurallari[0].includes(".v6-serit-kantar"), "CSS: kantar kartı yalnız .v6-serit-kantar ile gizlenir");
-  for (const d of ["v6ParaHesap.js", "v6Para.js"]) {
+  for (const d of ["v6ParaHesap.js", "v6Para.js", "v6Stok.js"]) {
     const k = oku(js, d);
     check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|outerHTML/.test(k), d + ": satır içi stil ve HTML yok (CSP)");
     check(!/fetch\(|\bapi\(|XMLHttpRequest|sendBeacon|kasaYaz|paraBeklet|kuyruk/.test(k), d + ": istek, kasa yazımı, kuyruk yok");

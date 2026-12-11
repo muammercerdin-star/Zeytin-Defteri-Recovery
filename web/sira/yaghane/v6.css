@@ -385,6 +385,23 @@ html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-kasa-sag {
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-kasa-sag > .kart { flex: 1 1 320px; margin: 0; padding: 0; border: 0; box-shadow: none; }
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-kasa-sag > .not { flex: 1 1 360px; margin: 0; text-align: right; }
 
+/* ---------------------------------------------------------------- Stok sayfaları: iki sütun (v6-09, v6-11, v6-12) */
+html.yeni-panel.v6 .v6-stok {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); grid-auto-flow: row dense; gap: 18px; align-items: start;
+}
+html.yeni-panel.v6 .v6-stok > * { grid-column: 1; margin: 0; min-width: 0; }
+html.yeni-panel.v6 .v6-stok > .v6-ozet-kartlar,
+html.yeni-panel.v6 .v6-stok > .v6-amb-rozetler,
+html.yeni-panel.v6 .v6-stok > .panel-kasa-kilit,
+html.yeni-panel.v6 .v6-stok > .panel-bos { grid-column: 1 / -1; }
+html.yeni-panel.v6 .v6-sayfa-depo > section:has(#stok-hr-tank),
+html.yeni-panel.v6 .v6-sayfa-ambalaj > section:has(#amb-tur),
+html.yeni-panel.v6 .v6-sayfa-ambalaj > section:has(#amb-esik-t16),
+html.yeni-panel.v6 .v6-sayfa-ambalaj > .v6-amb-kasa,
+html.yeni-panel.v6 .v6-sayfa-pirina > section:has(#pirina-ton) { grid-column: 2; }
+html.yeni-panel.v6 .v6-sayfa-depo > section:has(#stok-hr-tank) { grid-row: span 3; }
+html.yeni-panel.v6 .v6-stok .panel-stok-kartlar { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+
 /* ---------------------------------------------------------------- YD6 dar ekran */
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-para-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); }

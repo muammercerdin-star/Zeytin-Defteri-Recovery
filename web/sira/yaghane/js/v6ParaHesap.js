@@ -124,3 +124,34 @@ export function kontrolSeridi(veri) {
     : { id: "teslim", uyari: false, baslik: "Teslim & tahsilat", metin: "Yağı veya ödemesi bekleyen müşteri yok", baglanti: null };
   return [kantarOgesi(veri), sikim, teslim];
 }
+
+
+/** Dört özet kart: toplam fiziksel yağ, fabrika malı (hak + alınan), üretici emaneti, boş kapasite. */
+export function depoKartlari(depo) {
+  if (!depo || !Array.isArray(depo.tanklar)) {
+    return [];
+  }
+  let dolu = 0;
+  let kapasite = 0;
+  let fabrika = 0;
+  const bosParca = [];
+  for (const t of depo.tanklar) {
+    if (!t || Number(t.aktif) === 0) {
+      continue;
+    }
+    const d = tankDurumu(t);
+    dolu += d.doluLt;
+    kapasite += d.kapasiteLt;
+    if (t.tur === "HAK" || t.tur === "ALIM") {
+      fabrika += d.doluLt;
+    }
+    bosParca.push(t.ad + ": " + litreMetni(Math.max(0, d.kapasiteLt - d.doluLt)) + " boş");
+  }
+  const yuzde = kapasite > 0 ? Math.round((dolu / kapasite) * 100) : 0;
+  return [
+    { id: "depo-toplam", etiket: "Depodaki toplam fiziksel yağ", deger: litreMetni(dolu), alt: "Toplam kapasite: " + litreMetni(kapasite) + " · %" + yuzde + " dolu" },
+    { id: "depo-fabrika", etiket: "Fabrika malı (hakkı yağ & alınan)", deger: litreMetni(fabrika), alt: "Hak yağı ve alınan yağ tankları" },
+    { id: "depo-emanet", etiket: "Üretici emanet yağı", deger: litreMetni(depo.emanet_toplam_lt), alt: "Üreticilere ait bekleyen emanet" },
+    { id: "depo-bos", etiket: "Boş tank kapasitesi", deger: litreMetni(Math.max(0, kapasite - dolu)), alt: bosParca.length ? bosParca.join(" + ") : "aktif tank yok" },
+  ];
+}
