@@ -105,6 +105,43 @@ html.yeni-panel.v6 .v6-cihaz {
 html.yeni-panel.v6 .v6-cihaz:last-child { border-bottom: 0; }
 html.yeni-panel.v6 #anahtar-kart .tehlike { border: 1px solid #D9534F; color: #B02A25; background: #FFFFFF; }
 
+/* ---------------------------------------------------------------- Kullanıcılar (v6-18) */
+html.yeni-panel.v6 .v6-kullanicilar { display: flex; flex-direction: column; gap: 20px; }
+html.yeni-panel.v6 .v6-kullanicilar > * { margin: 0; }
+@media (min-width: 1100px) {
+  html.yeni-panel.v6 .v6-kullanici-kart {
+    display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); column-gap: 28px; align-items: start;
+  }
+  html.yeni-panel.v6 .v6-kullanici-kart > h2,
+  html.yeni-panel.v6 .v6-kullanici-kart > .not,
+  html.yeni-panel.v6 .v6-kullanici-kart > #kullanici-liste { grid-column: 1; }
+  html.yeni-panel.v6 .v6-kullanici-kart > #kullanici-form { grid-column: 2; grid-row: 1 / span 3; }
+  html.yeni-panel.v6 .v6-kullanici-kart > #v6-kullanici-hatirlatma { grid-column: 2; }
+}
+html.yeni-panel.v6 .v6-kullanici-kart { padding: 22px 24px; border-radius: var(--p-kose); }
+html.yeni-panel.v6 #kullanici-form {
+  padding: 18px 20px; border: 1px solid var(--p-cizgi); border-radius: 12px; background: var(--p-zemin);
+}
+html.yeni-panel.v6 #kullanici-form .ana { width: 100%; }
+html.yeni-panel.v6 .v6-kullanici-satir { padding: 12px 0; border-bottom: 1px solid var(--p-cizgi); }
+html.yeni-panel.v6 .v6-rozetler { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; vertical-align: middle; }
+html.yeni-panel.v6 .v6-kullanici-satir .ad > .rol { display: none; }
+html.yeni-panel.v6 .v6-rol-rozet,
+html.yeni-panel.v6 .v6-oturum-rozet,
+html.yeni-panel.v6 .v6-korumali {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid var(--p-cizgi);
+}
+html.yeni-panel.v6 .v6-oturum-rozet { background: var(--p-yesil-acik); border-color: #BFE3B0; color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-korumali { color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-matris { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+html.yeni-panel.v6 .v6-matris-rol { padding: 16px 18px; border: 1px solid var(--p-cizgi); border-radius: 12px; background: var(--p-zemin); }
+html.yeni-panel.v6 .v6-matris-bas { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 10px; }
+html.yeni-panel.v6 .v6-matris-rozet { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--p-cizgi); background: var(--v6-kart); font-size: 13px; }
+html.yeni-panel.v6 .v6-matris-liste { margin: 0; padding: 0; list-style: none; }
+html.yeni-panel.v6 .v6-matris-liste li { display: flex; gap: 8px; margin: 6px 0; }
+html.yeni-panel.v6 .v6-matris-liste li.var .v6-isaret { color: var(--p-yesil-koyu); font-weight: 700; }
+html.yeni-panel.v6 .v6-matris-liste li.yok .v6-isaret { color: #B02A25; font-weight: 700; }
+
 /* ---------------------------------------------------------------- Sistem & Kullanım (v6-19) */
 html.yeni-panel.v6 .v6-sistem > #v6-sistem-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html.yeni-panel.v6 .v6-sistem-izgara { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin: 0 0 20px; }

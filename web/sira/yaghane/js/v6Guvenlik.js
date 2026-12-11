@@ -5,9 +5,9 @@
 // Hesap pasifleştirme düğmesi yoktur (sunucu ucu yok). Kâğıda kurtarma çıktısı ve anahtar dosyası indirme yoktur (karar R1).
 import { el } from "./ortak.js";
 import { v6Oge } from "./v6Para.js";
-import { SIFRELI_KAPSAM, YENILEME_UYARISI, YOK, anahtarDurumMetni, parmakIziYaz } from "./v6YonetimHesap.js";
+import { SIFRELI_KAPSAM, YENILEME_UYARISI, YOK, anahtarDurumMetni, parmakIziYaz, rolRozeti, yetkiMatrisi } from "./v6YonetimHesap.js";
 
-const g = { durum: null, cihaz: null, veri: null, anahtarDurumu: null };
+const g = { durum: null, cihaz: null, matris: null, veri: null, anahtarDurumu: null };
 
 function $(id) {
   return document.getElementById(id);
@@ -93,14 +93,99 @@ function anahtarCiz() {
   bu.textContent = g.anahtarDurumu ? (yuklu ? "Yüklü" : "Yüklü değil") : YOK;
 }
 
+// ---------------------------------------------------------------- Kullanıcılar (v6-18)
+
+/** ofis.js listeyi her çizişte: satıra rol / oturum / korumalı rozetleri (yalnız satırdaki mevcut bilgiden). */
+function satirlariSusle() {
+  const liste = $("kullanici-liste");
+  if (!liste) {
+    return;
+  }
+  for (const satir of liste.querySelectorAll(":scope > .kullanici-satir")) {
+    const ad = satir.querySelector(".ad");
+    if (!ad || ad.querySelector(".v6-rozetler")) {
+      continue;
+    }
+    const rolYazi = ad.querySelector(".rol");
+    const r = rolRozeti(rolYazi ? rolYazi.textContent : "");
+    const rozetler = v6Oge("span", "v6-rozetler");
+    rozetler.append(el("span", "v6-rol-rozet " + r.rol, r.ad));
+    if (satir.dataset.ben === "1") {
+      rozetler.append(el("span", "v6-oturum-rozet", "Bu oturum (sen)"));
+    }
+    if (r.rol === "patron" && !satir.querySelector("button")) {
+      rozetler.append(el("span", "v6-korumali", "Korumalı hesap (yalnız patron yönetir)"));
+    }
+    ad.append(rozetler);
+    satir.classList.add("v6-kullanici-satir");
+  }
+}
+
+function hatirlatma() {
+  const k = v6Oge("div", "v6-bilgi-kutu");
+  k.id = "v6-kullanici-hatirlatma";
+  const a = el("a", "v6-git", "Fabrika anahtarı →");
+  a.href = "#anahtar";
+  k.append(el("strong", null, "Güvenlik hatırlatması: "), el("span", null, "Yeni personelin cihazında isim ve plakaların görünmesi için o cihaza fabrika anahtarı (QR / parola) aktarılmalıdır. "), a);
+  return k;
+}
+
+function matrisCiz() {
+  if (!g.matris) {
+    return;
+  }
+  const izgara = g.matris.querySelector(".v6-matris");
+  izgara.textContent = "";
+  for (const r of yetkiMatrisi(g.veri ? g.veri.yetki : null)) {
+    const sutun = el("article", "v6-matris-rol");
+    sutun.dataset.rol = r.rol;
+    const bas = el("div", "v6-matris-bas");
+    bas.append(el("strong", null, r.ad), el("span", "v6-matris-rozet", r.rozet));
+    const liste = el("ul", "v6-matris-liste");
+    for (const m of r.maddeler) {
+      const li = el("li", m.var ? "var" : "yok");
+      li.append(el("span", "v6-isaret", m.var ? "✓" : "✕"), el("span", null, m.metin));
+      liste.append(li);
+    }
+    sutun.append(bas, liste);
+    izgara.append(sutun);
+  }
+}
+
+function kullanicilarKur(kaplar) {
+  const kap = kaplar.get("kullanicilar");
+  const kk = $("kullanici-kart");
+  if (!kap || !kk) {
+    return;
+  }
+  kap.classList.add("v6-kullanicilar");
+  kk.classList.add("v6-kullanici-kart");
+  const form = $("kullanici-form");
+  if (form) {
+    form.after(hatirlatma());
+  }
+  g.matris = kart("v6-yetki-matrisi", "Rol yetki matrisi");
+  g.matris.append(el("p", "not", "Her rolün açabildiği ekran ve işlemler. Kural sunucudadır; bu kart yalnız özetler."), el("div", "v6-matris"));
+  kap.append(g.matris);
+  matrisCiz();
+  const liste = $("kullanici-liste");
+  if (liste && typeof MutationObserver !== "undefined") {
+    const gozcu = new MutationObserver(() => satirlariSusle());
+    gozcu.observe(liste, { childList: true });
+  }
+  satirlariSusle();
+}
+
 // ---------------------------------------------------------------- v6Yonetim.js'in çağırdıkları
 
 export function v6GuvenlikKur(kaplar) {
   anahtarKur(kaplar);
+  kullanicilarKur(kaplar);
 }
 
 export function v6GuvenlikVerisi(veri, anahtarDurumu) {
   g.veri = veri || null;
   g.anahtarDurumu = anahtarDurumu || null;
   anahtarCiz();
+  matrisCiz();
 }
