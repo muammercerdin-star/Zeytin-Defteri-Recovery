@@ -146,7 +146,7 @@ function esit(a, b, m) {
   check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|localStorage|sessionStorage|confirm\(|alert\(/.test(stKaynak), "stok.js CSP ve depolama güvenli");
   check(/kayitSifrele\(veriAnahtari\(\)/.test(stKaynak) && /kayitCoz\(vk, kisaAd\(\)/.test(stKaynak), "stok.js açıklamaları veri anahtarıyla şifreler ve çözer");
   check(!/telefon|y-tel|"tel"/i.test(stKaynak), "stok.js telefon alanı içermez");
-  check(swKaynak.includes('const SURUM = "zs-33";'), "sw.js sürümü zs-33");
+  check(swKaynak.includes('const SURUM = "zs-34";'), "sw.js sürümü zs-34");
   check(swKaynak.includes('"/yaghane/js/stokHesap.js"') && swKaynak.includes('"/yaghane/js/stok.js"'), "sw.js stok dosyalarını içerir");
   check(!/stok\.js|stokHesap\.js/.test(korunan), "korunan dosyalar (ofis.html, ofis.js, havuzcu, tv, gosterge, ozet) stok modülüne bağlanmadı");
 }
