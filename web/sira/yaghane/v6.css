@@ -255,6 +255,41 @@ html.yeni-panel.v6.v6-yeni-acik .v6-sira-ozeti {
 html.yeni-panel.v6 .v6-sira-ozeti-metin { margin: 0; color: var(--p-soluk); }
 html.yeni-panel.v6 .v6-sira-ozeti-metin strong { color: var(--yazi); }
 
+/* ---------------------------------------------------------------- Kantar (v6-03): yalnız görünüm */
+/* T8 kantar istasyonu aynen çalışır (kantarPanel.js değişmedi); burada koyu gösterge şeridi ve iki sütun kartları. */
+html.yeni-panel.v6 .panel-kantar-ust-kart { background: #17222C; border-color: #17222C; color: #E6EEF3; }
+html.yeni-panel.v6 .panel-kantar-ust-kart .not { color: #9FB2C0; }
+html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-ust > div:first-child {
+  display: inline-flex; flex-direction: column; gap: 4px; min-width: 300px; padding: 14px 22px; border-radius: 12px;
+  background: #0E161D; border: 1px solid #2A3A47;
+}
+html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-deger {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 56px; letter-spacing: 0.04em;
+  color: #4C8F3A; text-align: right;
+}
+html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-deger.kararli { color: #6BE05A; }
+html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-deger.kararli::after {
+  content: "● STABİL"; display: block; margin-top: 2px; font-family: inherit; font-size: 13px; letter-spacing: 0.08em; color: #6BE05A;
+}
+html.yeni-panel.v6 .panel-kantar-ust-kart button {
+  background: transparent; border: 1px solid #3A4E5E; color: #E6EEF3; box-shadow: none; min-height: 44px;
+}
+html.yeni-panel.v6 .panel-kantar-ust-kart button.ana { background: var(--p-yesil); border-color: var(--p-yesil); color: #FFFFFF; }
+html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-ayar summary { color: #C9D6DF; }
+html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-ayar form { color: var(--yazi); background: var(--v6-kart); padding: 14px; border-radius: 10px; }
+html.yeni-panel.v6 .panel-kantar-istasyon { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+html.yeni-panel.v6 .panel-kantar-kart { padding: 24px 26px; }
+html.yeni-panel.v6 .panel-kantar-kart > .panel-kasa-baslik { font-size: 22px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+html.yeni-panel.v6 .panel-kantar-kart input:not([type="checkbox"]):not([type="radio"]) { min-height: 50px; border-radius: 10px; font-size: 17px; }
+html.yeni-panel.v6 .panel-kantar-plaka-giris { border-color: var(--p-yesil); }
+html.yeni-panel.v6 .panel-kantar-tahmini-net {
+  display: inline-block; padding: 8px 14px; border-radius: 8px; background: #F4F7F2; border: 1px solid var(--p-cizgi);
+  color: var(--yazi); font-size: 15px;
+}
+html.yeni-panel.v6 .panel-kantar-net-kutu { background: var(--p-yesil-acik); border-color: #BFE3B0; }
+html.yeni-panel.v6 .panel-kantar-kaydet { background: var(--p-yesil); border-color: var(--p-yesil); color: #FFFFFF; width: 100%; }
+html.yeni-panel.v6 .panel-kantar-acik-kart.secili { border-color: var(--p-yesil); background: #F6FBF3; }
+
 /* ---------------------------------------------------------------- telefon / dar ekran */
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-ust-kartlar,
@@ -266,6 +301,9 @@ html.yeni-panel.v6 .v6-sira-ozeti-metin strong { color: var(--yazi); }
   html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > div:has(#y-kg) { order: 12; }
   html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #v6-yeni-onizleme { order: 13; }
   html.yeni-panel.v6 .v6-yeni-onizleme { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel.v6 .panel-kantar-istasyon { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-ust > div:first-child { min-width: 0; }
+  html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-deger { font-size: 40px; }
   html.yeni-panel.v6 .panel-araclar button,
   html.yeni-panel.v6 .panel-araclar .dugme { min-height: 44px; padding: 6px 12px; }
 }

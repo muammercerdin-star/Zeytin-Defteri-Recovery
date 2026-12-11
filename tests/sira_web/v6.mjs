@@ -251,5 +251,18 @@ function ornek() {
   esit(H.siraOzetiMetni(null), "—", "veri yokken —");
 }
 
+// ---------------------------------------------------------------- 10) Kantar (v6-03): yalnız CSS
+{
+  const css = oku(yag, "v6.css");
+  const kantarKurallari = seciciler(css).filter((x) => x.includes("panel-kantar"));
+  check(kantarKurallari.length >= 10 && kantarKurallari.every((x) => x.startsWith("html.yeni-panel.v6 ")), "kantar görünümü yalnız v6 CSS kurallarıyla");
+  check(css.includes('content: "● STABİL"') && css.includes(".panel-kantar-deger.kararli::after"), "STABİL göstergesi mevcut kararli sınıfına bağlı");
+  for (const d of ["v6Hesap.js", "v6Kabuk.js", "v6Gosterge.js", "v6Gunluk.js"]) {
+    const k = oku(js, d);
+    check(!/from "\.\/kantarPanel\.js"|"F4"|"F5"|"F8"|"F9"|serialSupported|navigator\.serial/.test(k), d + ": kantar mantığına ve F4/F5/F8/F9 kısayollarına dokunmaz");
+  }
+  check(!/"F4"|"F8"/.test(oku(js, "panel-menu.js")), "F4/F8 kısayolu eklenmedi (iş emri: mevcut değilse ekleme)");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD5 v6 yeni panel düzeni (web)");
 process.exit(bad ? 1 : 0);
