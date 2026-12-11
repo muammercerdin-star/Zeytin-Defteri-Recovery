@@ -259,7 +259,7 @@ check(K.regexDerle("[").hata !== undefined, "bozuk özel regex reddedilir");
   check(/plakaAnahtari/.test(panelKaynak) && /plakaCoz/.test(panelKaynak), "kantarPanel plakayı yalnız bellek içi Map'te çözer");
   const swKaynak = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
   check(swKaynak.includes("/yaghane/js/kantar.js") && swKaynak.includes("/yaghane/js/kantarPanel.js"), "sw.js kantar dosyalarını önbelleğe alır");
-  check(swKaynak.includes('const SURUM = "zs-30";'), "sw.js sürümü zs-30 olarak güncellendi");
+  check(swKaynak.includes('const SURUM = "zs-31";'), "sw.js sürümü zs-31 olarak güncellendi");
 }
 
 // ---------------------------------------------------------------- 6. Plaka hafızası, ortak araç, uyarılar ve 58mm fişler

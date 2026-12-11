@@ -1,0 +1,99 @@
+/* YD5 — yeni panel düzeni (v6). Yalnız <html class="yeni-panel v6"> altında geçerlidir: her kural html.yeni-panel ile
+   başlar; eski görünümde ve havuzcu ekranında bu dosyanın hiçbir kuralı uygulanmaz. panel.css'ten sonra yüklenir
+   ve yalnız görünüşü değiştirir (id'ler, düğmeler ve olay dinleyicileri aynı kalır). Satır içi stil yoktur. */
+
+/* ---------------------------------------------------------------- renkler (v6: koyu yeşil menü, açık zemin) */
+html.yeni-panel.v6 {
+  --p-menu: #14221A;
+  --p-menu-2: #1F3227;
+  --p-menu-yazi: #E9F0EA;
+  --p-menu-soluk: #93A79A;
+  --p-yesil: #5DB83C;
+  --p-yesil-koyu: #2F7D1E;
+  --p-yesil-acik: #EAF6E4;
+  --p-sari: #F2B33D;
+  --p-sari-acik: #FFF4DC;
+  --p-zemin: #F3F5F1;
+  --p-cizgi: #DCE3DA;
+  --v6-kart: #FFFFFF;
+  --v6-golge: 0 1px 3px rgba(20, 34, 26, 0.06);
+}
+
+/* ---------------------------------------------------------------- sol menü */
+html.yeni-panel.v6 .panel-yan { background: var(--p-menu); }
+html.yeni-panel.v6 .panel-marka .isaret { background: var(--p-yesil); color: #FFFFFF; }
+html.yeni-panel.v6 .panel-grup { margin: 16px 14px 4px; font-size: 12px; letter-spacing: 0.1em; }
+html.yeni-panel.v6 .panel-oge { min-height: 40px; padding: 7px 14px; font-size: 16px; border-radius: 10px; }
+html.yeni-panel.v6 .panel-oge[aria-current="page"] { background: var(--p-yesil); color: #FFFFFF; }
+html.yeni-panel.v6 .panel-oge[aria-current="page"] .panel-kisayol { color: #FFFFFF; }
+html.yeni-panel.v6 .panel-oge[aria-current="page"] .panel-rozet { background: var(--p-menu); color: #FFFFFF; }
+html.yeni-panel.v6 .panel-rozet { background: var(--p-menu-2); }
+html.yeni-panel.v6 .panel-rozet.sari { background: var(--p-sari); color: var(--p-menu); }
+html.yeni-panel.v6 .panel-kullanici { border-top-color: var(--p-menu-2); }
+html.yeni-panel.v6 .panel-avatar { background: var(--p-menu-2); }
+
+/* ---------------------------------------------------------------- üst bar */
+html.yeni-panel.v6 .panel-ust { align-items: center; margin-bottom: 14px; }
+html.yeni-panel.v6 .panel-araclar { gap: 10px; }
+html.yeni-panel.v6 .panel-araclar button,
+html.yeni-panel.v6 .panel-araclar .dugme {
+  min-height: 46px; padding: 8px 16px; border-radius: 10px; background: var(--v6-kart); border: 1px solid var(--p-cizgi);
+  color: var(--yazi); box-shadow: var(--v6-golge); font-weight: 600;
+}
+html.yeni-panel.v6 .panel-araclar #yeni-ac { background: var(--p-yesil); border-color: var(--p-yesil); color: #FFFFFF; }
+html.yeni-panel.v6 .panel-araclar #durakla-yer button { background: var(--p-sari-acik); border-color: #E8C77A; color: #6E4700; }
+
+/* Yönetim sayfalarında üst barda yalnız Saha modu (v6Hesap.YONETIM_SAYFALARI ile aynı liste). */
+html.yeni-panel.v6[data-sayfa="ayarlar"] .panel-araclar > :not(#saha-ust-dugme),
+html.yeni-panel.v6[data-sayfa="anahtar"] .panel-araclar > :not(#saha-ust-dugme),
+html.yeni-panel.v6[data-sayfa="kullanicilar"] .panel-araclar > :not(#saha-ust-dugme),
+html.yeni-panel.v6[data-sayfa="kullanim"] .panel-araclar > :not(#saha-ust-dugme) { display: none; }
+
+/* Arama: başlığın altında tam genişlik satır (mevcut #ara, aynı arama işlevi). */
+html.yeni-panel.v6 .v6-ara-satir { margin: 0 0 18px; }
+html.yeni-panel.v6 .v6-ara-satir .ara-kutu { max-width: none; width: 100%; }
+html.yeni-panel.v6 .v6-ara-satir .ara-kutu input {
+  width: 100%; min-height: 52px; border-radius: 12px; border: 1px solid var(--p-cizgi); background: var(--v6-kart);
+  padding-left: 18px; font-size: 17px; box-shadow: var(--v6-golge);
+}
+html.yeni-panel.v6[data-sayfa="ayarlar"] .v6-ara-satir,
+html.yeni-panel.v6[data-sayfa="anahtar"] .v6-ara-satir,
+html.yeni-panel.v6[data-sayfa="kullanicilar"] .v6-ara-satir,
+html.yeni-panel.v6[data-sayfa="kullanim"] .v6-ara-satir { display: none; }
+
+/* ---------------------------------------------------------------- ortak kartlar */
+html.yeni-panel.v6 .kart,
+html.yeni-panel.v6 .tablo-kutu,
+html.yeni-panel.v6 .panel-ozet-bolum,
+html.yeni-panel.v6 .panel-ozet-kart { background: var(--v6-kart); border-color: var(--p-cizgi); box-shadow: var(--v6-golge); }
+html.yeni-panel.v6 .v6-kart-etiket {
+  margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--p-soluk);
+}
+html.yeni-panel.v6 .v6-git { color: var(--p-yesil-koyu); font-weight: 600; text-decoration: none; white-space: nowrap; }
+html.yeni-panel.v6 .v6-git:hover { text-decoration: underline; }
+html.yeni-panel.v6 .v6-rozet {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  background: var(--p-sari-acik); color: #6E4700; border: 1px solid #E8C77A;
+}
+html.yeni-panel.v6 .v6-cipler { display: flex; flex-wrap: wrap; gap: 8px; }
+html.yeni-panel.v6 .v6-cip {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border-radius: 999px;
+  border: 1px solid var(--p-cizgi); background: var(--v6-kart); color: var(--yazi); font-size: 15px; font-weight: 600;
+  text-decoration: none; box-shadow: none; cursor: pointer;
+}
+html.yeni-panel.v6 .v6-cip[aria-current="page"],
+html.yeni-panel.v6 .v6-cip[aria-pressed="true"] { border-color: var(--p-yesil); background: var(--p-yesil-acik); color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-ozet-kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 0 0 18px; }
+html.yeni-panel.v6 .v6-ozet-kart {
+  margin: 0; padding: 20px 22px; background: var(--v6-kart); border: 1px solid var(--p-cizgi); border-radius: var(--p-kose);
+  box-shadow: var(--v6-golge); min-width: 0;
+}
+html.yeni-panel.v6 .v6-ozet-kart .v6-kart-etiket { color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-ozet-deger { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+html.yeni-panel.v6 .v6-ozet-alt { margin: 6px 0 0; color: var(--p-soluk); font-size: 15px; }
+
+/* ---------------------------------------------------------------- telefon / dar ekran */
+@media (max-width: 1000px) {
+  html.yeni-panel.v6 .panel-araclar button,
+  html.yeni-panel.v6 .panel-araclar .dugme { min-height: 44px; padding: 6px 12px; }
+}

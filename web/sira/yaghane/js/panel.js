@@ -13,6 +13,8 @@ import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
+// YD5: v6 düzeni (yalnız yeni görünüm; kur() içinden bağlanır).
+import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
 
 const SAAT_MS = 15000;
 const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null };
@@ -274,6 +276,7 @@ function kur() {
   icerik.append(main);
   kabuk.append(telefonCubukKur(), yan, icerik);
   panel.kuruldu = true;
+  v6Kur(panel.kaplar);
   menuCiz();
   saatCiz();
   window.setInterval(saatCiz, SAAT_MS);
@@ -426,6 +429,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   bakimSayfa(panel.sayfa);
   stokSayfa(panel.sayfa);
   raporPanelSayfa(panel.sayfa);
+  v6Sayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
     $("panel-baslik").focus({ preventScroll: true });
@@ -577,6 +581,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   bakimVerisi(veri, anahtarDurumu);
   stokVerisi(veri, anahtarDurumu);
   raporPanelVerisi(veri, anahtarDurumu);
+  v6Verisi(veri, anahtarDurumu);
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.

@@ -1,0 +1,198 @@
+// YD5 web testleri: yeni panel düzeni (v6) "Günlük iş". Saf hesaplar (v6Hesap.js) sabit örneklerle; kabuk, sayfa
+// yapıları, CSS kapsamı (yalnız html.yeni-panel), CSP, sw.js ve eski görünüm/havuzcu DOM'unun değişmediği kaynak
+// üzerinden sınanır. Rastgele veri yok; her çalıştırmada aynı sonuç.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const web = join(root, "web/sira");
+const yag = join(web, "yaghane");
+const js = join(yag, "js");
+
+const H = await import(pathToFileURL(join(js, "v6Hesap.js")).href);
+const PM = await import(pathToFileURL(join(js, "panel-menu.js")).href);
+
+let n = 0;
+let bad = 0;
+function check(ok, m) {
+  n++;
+  if (!ok) {
+    bad++;
+    console.log("FAIL " + m);
+  }
+}
+function esit(a, b, m) {
+  check(JSON.stringify(a) === JSON.stringify(b), m + ": " + JSON.stringify(a) + " beklenen " + JSON.stringify(b));
+}
+function oku(...yol) {
+  return readFileSync(join(...yol), "utf8");
+}
+function sha(metin) {
+  return createHash("sha256").update(metin).digest("hex");
+}
+/** CSS'teki seçiciler (yorumlar ve @media başlıkları atılır). */
+function seciciler(css) {
+  return css
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/@media[^{]*\{/g, "")
+    .split("}")
+    .map((k) => k.split("{")[0].trim())
+    .filter(Boolean)
+    .flatMap((k) => k.split(",").map((x) => x.trim()))
+    .filter(Boolean);
+}
+
+// Sabit örnek gün (v6 görsellerindeki durumun sayıları; isim yok).
+const GUN = "2026-12-10";
+const SIMDI = Date.parse("2026-12-10T22:25:00Z");
+function ornek() {
+  return {
+    gun: GUN,
+    simdi: SIMDI,
+    ozet: { bekleyen: 1, bekleyen_kg: 2700, biter: "02:00", islenen_kg: 900, yag_kg: 150 },
+    ayar: { ucret_kg: 5, hak_orani: 10, kasa_acik: 1, kasa_gunu: GUN, kapasite_kg_saat: 1000, yag_birimi: "litre" },
+    isabet: {},
+    sira: [
+      { id: 1, sira_no: 1, kod: "8216", durum: "bitti", gun: GUN, kg: 900, yag_kg: 150, ucret_kg: 5, hak_yag: 15, teslim: null, gelis: SIMDI - 3 * 3600000 },
+      { id: 2, sira_no: 2, kod: "1111", durum: "bitti", gun: GUN, kg: 0, yag_kg: null, ucret_kg: null, hak_yag: 0, teslim: SIMDI - 600000 },
+      { id: 3, sira_no: 3, kod: "2222", durum: "iptal", gun: GUN, kg: 300 },
+      { id: 4, sira_no: 4, kod: "2963", durum: "sirada", konum: 1, kg: 2700, tahmini: "01:30" },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------- 1) Menü sırası ve kabuk
+{
+  const v6Menu = [
+    ["Günlük iş", ["ozet", "sira", "yeni", "kantar", "teslim", "bitenler"]],
+    ["Müşteri", ["ureticiler", "cari"]],
+    ["Para", ["kasa", "masraflar", "gunsonu"]],
+    ["Stok", ["depo", "ambalaj", "pirina"]],
+    ["Yayın", ["tv"]],
+    ["İşletme", ["bakim"]],
+    ["Raporlar", ["rapor", "kayitlar"]],
+    ["Yönetim", ["ayarlar", "anahtar", "kullanicilar", "kullanim"]],
+  ];
+  const gruplar = PM.menuGruplari(PM.MENU).map((g) => [g.grup, g.ogeler.map((o) => o.id)]);
+  esit(gruplar, v6Menu, "menü grupları ve sırası v6 ile aynı (Kullanım v6 görsellerinde de var; yeni sayfa eklenmedi)");
+  esit(PM.MENU.find((o) => o.id === "yeni").kisayol, "F2", "Yeni müşteri F2");
+  const kapali = PM.gorunurOgeler(PM.MENU, {}).map((o) => o.id);
+  check(!kapali.includes("kantar") && !kapali.includes("kasa") && !kapali.includes("depo") && !kapali.includes("bakim"), "modül kapalıyken koşullu öğeler gizli (kosul kuralı korunur)");
+  esit(PM.ogeAdi(PM.MENU.find((o) => o.id === "teslim"), { kasa_acik: 1 }), "Teslim ve tahsilat", "kosulAd korunur");
+}
+
+// ---------------------------------------------------------------- 2) Eski görünüm ve havuzcu değişmez
+{
+  const ofis = oku(yag, "ofis.html");
+  const govde = ofis.slice(ofis.indexOf("<body>"));
+  // Bu özetler origin/main cbc1de3'ten alındı; eski görünümün DOM'u (body) ve havuzcu ekranı birebir aynı kalmalı.
+  esit(sha(govde), "f3a6abc38168f14637a1b45d36fe0c9ac0df29ad88939f09d9c72c4d2aaf5357", "ofis.html <body> (eski görünüm DOM) değişmedi");
+  esit(sha(oku(yag, "havuzcu.html")), "686a9535aebf250aa2b194711b0b40b2f7314ff339ed74683cfe109e197b7efe", "havuzcu.html değişmedi");
+  check(!oku(yag, "havuzcu.html").includes("v6"), "havuzcu v6 dosyalarını yüklemez");
+  const bas = ofis.slice(0, ofis.indexOf("<body>"));
+  check(bas.indexOf('href="/yaghane/panel.css"') < bas.indexOf('href="/yaghane/v6.css"') && bas.includes('<link rel="stylesheet" href="/yaghane/v6.css">'), "v6.css panel.css'ten sonra yüklenir");
+  const css = oku(yag, "v6.css");
+  const kapsamsiz = seciciler(css).filter((x) => !x.startsWith("html.yeni-panel"));
+  esit(kapsamsiz, [], "v6.css'in her kuralı html.yeni-panel altında (eski görünümde hiçbir kural uygulanmaz)");
+  check(!/!important/.test(css), "v6.css !important kullanmaz");
+}
+
+// ---------------------------------------------------------------- 3) panel.js bağlantıları yalnız yeni görünümde
+{
+  const pj = oku(js, "panel.js");
+  check(pj.includes('import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";'), "panel.js v6Kabuk'u içe aktarır");
+  check(pj.includes("  panel.kuruldu = true;\n  v6Kur(panel.kaplar);\n"), "v6Kur yalnız kur() içinde (eski görünümde kur çalışmaz)");
+  check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "kur yalnız yeni görünümde");
+  check(pj.includes("  raporPanelSayfa(panel.sayfa);\n  v6Sayfa(panel.sayfa);\n"), "v6Sayfa sayfaGoster sonunda");
+  check(pj.includes("  raporPanelVerisi(veri, anahtarDurumu);\n  v6Verisi(veri, anahtarDurumu);\n"), "v6Verisi panelVerisi içinde (kuruldu korumasının ardında)");
+  const kb = oku(js, "v6Kabuk.js");
+  check(/export function v6Sayfa\(sayfa\) \{\s+if \(!k\.kuruldu\) \{\s+return;/.test(kb), "v6Sayfa kurulmadan çalışmaz");
+  check(/export function v6Verisi\(veri, anahtarDurumu\) \{\s+if \(!k\.kuruldu\) \{\s+return;/.test(kb), "v6Verisi kurulmadan çalışmaz");
+  check(kb.includes('document.querySelector(".panel-araclar .ara-kutu")') && kb.includes("satir.append(araKutu)"), "arama: mevcut .ara-kutu taşınır (yeni arama yok)");
+  check(kb.includes('attributeFilter: ["class"]') && kb.includes('classList.toggle("v6-yeni-acik"'), "yeni müşteri modu formun görünürlüğünü izler");
+}
+
+// ---------------------------------------------------------------- 4) Yönetim sayfalarında yalnız Saha modu
+{
+  const css = oku(yag, "v6.css");
+  esit(H.YONETIM_SAYFALARI, ["ayarlar", "anahtar", "kullanicilar", "kullanim"], "yönetim sayfaları");
+  for (const s of H.YONETIM_SAYFALARI) {
+    check(css.includes('html.yeni-panel.v6[data-sayfa="' + s + '"] .panel-araclar > :not(#saha-ust-dugme)'), s + ": üst barda yalnız Saha modu");
+  }
+  check(oku(js, "panel.js").includes('sahaAnahtariDugmesi("saha-ust-dugme")'), "Saha modu düğmesinin id'si saha-ust-dugme");
+}
+
+// ---------------------------------------------------------------- 5) CSP, ek istek ve iş mantığı yasakları
+{
+  const dosyalar = ["v6Hesap.js", "v6Kabuk.js", "v6Gosterge.js", "v6Gunluk.js"];
+  for (const d of dosyalar) {
+    const k = oku(js, d);
+    check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|outerHTML/.test(k), d + ": satır içi stil ve HTML yok (CSP)");
+    check(!/fetch\(|\bapi\(|XMLHttpRequest|sendBeacon/.test(k), d + ": ek istek yok");
+    check(!/kayitSifrele|kayitCoz|localStorage\.setItem|op_id|islemKimligi/.test(k), d + ": şifreleme, para yazımı, kuyruk yok");
+  }
+  const sw = oku(yag, "sw.js");
+  check(sw.includes('const SURUM = "zs-31";'), "sw.js SURUM bir arttı (zs-31)");
+  for (const d of ["/yaghane/v6.css", "/yaghane/js/v6Hesap.js", "/yaghane/js/v6Kabuk.js", "/yaghane/js/v6Gosterge.js", "/yaghane/js/v6Gunluk.js"]) {
+    check(sw.includes('"' + d + '",'), "sw.js önbellek listesinde " + d);
+  }
+}
+
+// ---------------------------------------------------------------- 6) Üç üst kart (Gösterge) sabit örnekle
+{
+  const v = ornek();
+  const kartlar = H.v6UstKartlar(v, null, false);
+  esit(kartlar.map((k) => k.id), ["sira", "uretim", "kasa"], "üç kart sırası");
+  esit(kartlar.map((k) => k.etiket), ["Sıra & hat durumu", "Üretim & randıman", "Günlük kasa & hak ediş"], "kart başlıkları");
+  esit([kartlar[0].deger, kartlar[0].alt, kartlar[0].satir], ["1 kişi bekliyor", "2.700 kg zeytin · tahmini bitiş: 02:00", "Hatta: işlenen yok"], "sıra kartı");
+  esit([kartlar[1].deger, kartlar[1].satir, kartlar[1].satirAlt, kartlar[1].satirEk], ["900 kg zeytin → 150 lt yağ", "Ortalama randıman: 6 kg/lt", "2 müşteri", "Sezon ortalaması: —"], "üretim kartı (sezon verisi yok → —)");
+  esit([kartlar[2].deger, kartlar[2].alt, kartlar[2].satir], ["—", "kasa okunamadı", "Beklenen sıkım ücreti: 4.500 TL"], "kasa kartı: defter açık ama satır yok → —");
+  const kasaSatir = [
+    { yon: "G", tutar_kurus: 450000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
+    { yon: "G", tutar_kurus: 40000, sekil: "havale", kaynak: "GIRIS", iptal: 0 },
+    { yon: "C", tutar_kurus: 10000, sekil: "nakit", kaynak: "MASRAF", iptal: 0 },
+    { yon: "G", tutar_kurus: 99900, sekil: "nakit", kaynak: "CARI", iptal: 1 },
+  ];
+  const k2 = H.v6UstKartlar(v, kasaSatir, true)[2];
+  esit([k2.deger, k2.alt, k2.rozet, k2.baglanti.href], ["4.800 TL net kasa", "Giren: 4.900 TL · Çıkan: 100 TL", "Gün sonu açık", "#kasa"], "kasa kartı (iptal sayılmaz)");
+  esit(H.kasaSekilOzeti(kasaSatir), ["Nakit: 4.500 TL", "Kart: 0 TL", "IBAN / Havale: 400 TL", "Hakkı yağ kesintisi: —"], "kasa şekil özeti");
+  esit(H.kasaSekilOzeti(null), null, "kasa yoksa şekil özeti yok");
+  const kapali = ornek();
+  kapali.ayar.kasa_acik = 0;
+  const k3 = H.v6UstKartlar(kapali, null, false)[2];
+  esit([k3.deger, k3.alt, k3.baglanti], ["—", "kasa defteri kapalı", null], "kasa kapalıyken —, bağlantı yok");
+  const islenen = ornek();
+  islenen.sira[3].durum = "isleniyor";
+  islenen.sira[3].baslama = SIMDI - 30 * 60000;
+  esit([H.v6UstKartlar(islenen, null, false)[0].satir, H.v6UstKartlar(islenen, null, false)[0].satirEk], ["Hatta: Sıra 4 · Kod 2963", "~01:30"], "hatta işlenen: ad yok, sıra no ve kod");
+  const durakli = ornek();
+  durakli.ayar.duraklama = SIMDI;
+  esit(H.v6UstKartlar(durakli, null, false)[0].alt, "2.700 kg zeytin · tahmini bitiş: duraklatıldı", "duraklamada tahmin gizli");
+  esit(H.v6UstKartlar(null, null, false), [], "veri yoksa kart yok");
+}
+
+// ---------------------------------------------------------------- 7) Dikkat şeridi ve randıman noktaları
+{
+  const v = ornek();
+  const s = H.dikkatSeridi(v, "tamam", SIMDI);
+  esit(s, null, "uyarı yoksa şerit yok");
+  const a = H.dikkatSeridi(v, "yok", SIMDI);
+  check(a && a.sayi === 1 && a.maddeler[0].startsWith("Fabrika anahtarı: ") && a.dugme.href === "#anahtar", "anahtar uyarısı şeritte, düğme #anahtar");
+  const kantarli = ornek();
+  kantarli.ayar.kantar_acik = 1;
+  kantarli.sira[3].brut_kg = 4240;
+  kantarli.sira[3].dara_kg = null;
+  kantarli.sira[3].gelis = SIMDI - 2 * 3600000;
+  const kd = H.dikkatSeridi(kantarli, "tamam", SIMDI);
+  check(kd && kd.dugme.href === "#kantar" && kd.dugme.ad === "Darayı onayla →", "dara bekleyen varsa Darayı onayla → #kantar");
+  esit(H.randimanSayisi("4,8"), 4.8, "randıman metni sayıya");
+  esit(H.randimanSayisi(""), null, "boş randıman");
+  const seri = { gunler: [{ gun: "a", etiket: "Per", randiman: "" }, { gun: "b", etiket: "Cum", randiman: "4,8" }, { gun: "c", etiket: "Çar", randiman: "6", bugun: true }] };
+  esit(H.randimanNoktalari(seri).map((x) => x.basamak), [null, 80, 100], "randıman noktası basamakları (en büyük 100)");
+  esit(H.randimanNoktalari(null), [], "seri yoksa nokta yok");
+}
+
+console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD5 v6 yeni panel düzeni (web)");
+process.exit(bad ? 1 : 0);
