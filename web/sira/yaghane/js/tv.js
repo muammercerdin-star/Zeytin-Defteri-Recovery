@@ -6,6 +6,8 @@
 // Ses için bir kez "Sesi aç"a basılır. Karşılama ve duyuru yazısı "zd_tv_ayar" anahtarında, yalnız bu tarayıcıda durur.
 import { adCoz, kisalt } from "./anahtar.js";
 import { api, cihazAnahtari, depo, el, kg } from "./ortak.js";
+// YD5: v6 TV düzeni (yalnız ?gorunum=yeni / zd_gorunum=yeni; varsayılan TV aynen).
+import { tvV6Ciz } from "./tvV6.js";
 
 const YENILEME_MS = 10000;
 const SAAT_MS = 5000;
@@ -620,6 +622,7 @@ async function ekranCiz(v) {
   siradakiAnons();
   listeCiz(satirlar, ustDegisti);
   $("sayac").textContent = "Sırada bekleyen: " + satirlar.length + (v.ozet && v.ozet.biter ? " · Sıra biter ~" + v.ozet.biter : "");
+  tvV6Ciz(v);
 }
 
 async function yukleIc() {

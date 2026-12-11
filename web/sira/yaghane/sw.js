@@ -48,6 +48,8 @@ const DOSYALAR = [
   "/yaghane/js/v6Kabuk.js",
   "/yaghane/js/v6Gosterge.js",
   "/yaghane/js/v6Gunluk.js",
+  "/yaghane/tv-v6.css",
+  "/yaghane/js/tvV6.js",
 ];
 
 self.addEventListener("install", (olay) => {

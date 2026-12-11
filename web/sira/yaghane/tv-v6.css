@@ -1,0 +1,88 @@
+/* YD5 — TV ekranı v6 düzeni (v6-13). Yalnız <html class="tv-v6"> altında (tvV6.js ?gorunum=yeni ya da kayıtlı
+   zd_gorunum=yeni ile ekler); varsayılan TV'de bu dosyanın hiçbir kuralı uygulanmaz. tv.css'ten sonra yüklenir.
+   Satır içi stil yok (CSP); boyutlar ekran yüksekliğine (vh) göre. İsimler tv.js'te kısaltılmış (varsayılan). */
+html.tv-v6 body.tv { --tv6-zemin: #0E1622; --tv6-kart: #152030; --tv6-cizgi: #24344A; --tv6-yesil: #22D36B; background: var(--tv6-zemin); }
+
+/* İzgara: üst şerit · (işlenen | sağ sütun) · (bekleyen sıra | sağ sütun) · alt şerit */
+html.tv-v6 body.tv main.tv2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  column-gap: 1.6vw;
+  row-gap: 1.6vh;
+}
+html.tv-v6 .tv2-ust { grid-column: 1 / -1; grid-row: 1; background: var(--tv6-zemin); border-bottom: 1px solid var(--tv6-cizgi); padding: 1.6vh 2.4vw; }
+html.tv-v6 .tv2-alt-ust { grid-column: 1 / -1; grid-row: 2; min-height: 0; }
+html.tv-v6 .tv2-alt-ust .tv2-urun { display: none; }
+html.tv-v6 .tv2-kahraman { grid-column: 1; grid-row: 3; margin-left: 2.4vw; margin-right: 0; }
+html.tv-v6 .tv2-sira { grid-column: 1; grid-row: 4; margin-left: 2.4vw; margin-right: 0; min-height: 0; }
+html.tv-v6 .tv6-sag { grid-column: 2; grid-row: 3 / 5; display: flex; flex-direction: column; gap: 1.6vh; min-height: 0; margin-right: 2.4vw; }
+html.tv-v6 .tv2-serit { grid-column: 1 / -1; grid-row: 5; }
+
+/* Marka bloğu: Z logosu, fabrika adı (veriden), alt yazı ve hat durumu hapı */
+html.tv-v6 .tv6-marka { display: flex; align-items: center; gap: 1.4vw; min-width: 0; }
+html.tv-v6 .tv6-logo {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 8vh; height: 8vh;
+  border-radius: 1.6vh; background: var(--tv6-yesil); color: #0B1D14; font-size: 5.4vh; font-weight: 900;
+}
+html.tv-v6 .tv6-marka-yazi { min-width: 0; }
+html.tv-v6 .tv2-fabrika { font-size: clamp(18px, 4.2vh, 64px); font-weight: 800; text-transform: uppercase; }
+html.tv-v6 .tv6-altyazi { display: flex; align-items: center; gap: 1vw; flex-wrap: wrap; margin: .4vh 0 0; color: #9FB0C3; font-size: clamp(12px, 2vh, 30px); }
+html.tv-v6 .tv6-durum {
+  padding: .3vh .9vw; border-radius: 8px; border: 1px solid #2C8F55; background: #10301F; color: var(--tv6-yesil); font-weight: 700;
+}
+html.tv-v6 .tv6-durum::before { content: "\25CF"; margin-right: .5vw; }
+html.tv-v6 .tv6-durum.durdu { border-color: var(--tv-kehribar); background: #2E2410; color: var(--tv-kehribar); }
+html.tv-v6 .tv2-saat { font-size: clamp(18px, 4.6vh, 72px); font-weight: 800; }
+
+/* Şu an işlenen: parlak yeşil kart ve ilerleme çubuğu (%5 basamak sınıfı) */
+html.tv-v6 .tv2-kahraman { border-radius: 16px; border: 2px solid var(--tv6-yesil); background: #0F2A1D; box-shadow: 0 0 24px rgba(34, 211, 107, .25); }
+html.tv-v6 .tv6-ilerleme { height: 1.4vh; margin-top: 1.4vh; border-radius: 999px; background: #2A3A4D; overflow: hidden; }
+html.tv-v6 .tv6-ilerleme-dolu { display: block; height: 100%; border-radius: 999px; background: var(--tv6-yesil); }
+html.tv-v6 .tv6-g-0 { width: 0%; }
+html.tv-v6 .tv6-g-5 { width: 5%; }
+html.tv-v6 .tv6-g-10 { width: 10%; }
+html.tv-v6 .tv6-g-15 { width: 15%; }
+html.tv-v6 .tv6-g-20 { width: 20%; }
+html.tv-v6 .tv6-g-25 { width: 25%; }
+html.tv-v6 .tv6-g-30 { width: 30%; }
+html.tv-v6 .tv6-g-35 { width: 35%; }
+html.tv-v6 .tv6-g-40 { width: 40%; }
+html.tv-v6 .tv6-g-45 { width: 45%; }
+html.tv-v6 .tv6-g-50 { width: 50%; }
+html.tv-v6 .tv6-g-55 { width: 55%; }
+html.tv-v6 .tv6-g-60 { width: 60%; }
+html.tv-v6 .tv6-g-65 { width: 65%; }
+html.tv-v6 .tv6-g-70 { width: 70%; }
+html.tv-v6 .tv6-g-75 { width: 75%; }
+html.tv-v6 .tv6-g-80 { width: 80%; }
+html.tv-v6 .tv6-g-85 { width: 85%; }
+html.tv-v6 .tv6-g-90 { width: 90%; }
+html.tv-v6 .tv6-g-95 { width: 95%; }
+html.tv-v6 .tv6-g-100 { width: 100%; }
+html.tv-v6 .tv6-ilerleme-yazi { margin: .8vh 0 0; color: #C9D6E2; font-size: clamp(12px, 2.2vh, 32px); }
+html.tv-v6 .tv6-ilerleme.gizli,
+html.tv-v6 .tv6-ilerleme-yazi.gizli { display: none; }
+
+/* Bekleyen sıra: koyu kart satırları, sarı sıra no kutusu */
+html.tv-v6 .tv2-sira { padding: 1.6vh 1.4vw; border-radius: 16px; border: 1px solid var(--tv6-cizgi); background: var(--tv6-kart); }
+html.tv-v6 .tv2-satir { background: #1B293B; border-color: var(--tv6-cizgi); }
+html.tv-v6 .tv2-no { background: var(--tv-kehribar); color: #0B1D28; }
+
+/* Sağ sütun: Yağı hazır (yeşil) ve fabrika bilgilendirme */
+html.tv-v6 .tv6-sag .tv2-hazir {
+  flex-direction: column; align-items: stretch; margin: 0; padding: 1.8vh 1.4vw; border-radius: 16px;
+  border: 2px solid var(--tv6-yesil); background: #12442A; box-shadow: 0 0 24px rgba(34, 211, 107, .3);
+}
+html.tv-v6 .tv6-sag .tv2-hazir-etiket { color: #E8FFF0; }
+html.tv-v6 .tv6-sag .tv2-hazir-liste { flex-direction: column; align-items: stretch; }
+html.tv-v6 .tv6-sag .tv2-hazir-kart { background: #0F3522; border: 1px solid #2C8F55; padding: 1vh 1vw; }
+html.tv-v6 .tv6-sag .tv2-hazir-kart .tv2-hazir-no { background: var(--tv6-yesil); }
+html.tv-v6 .tv6-bilgi { flex: 1 1 auto; padding: 1.8vh 1.4vw; border-radius: 16px; border: 1px solid var(--tv6-cizgi); background: var(--tv6-kart); }
+html.tv-v6 .tv6-bilgi-ust { margin: 0 0 1.2vh; color: #E6EEF6; font-size: clamp(13px, 2.4vh, 36px); font-weight: 800; letter-spacing: .04em; }
+html.tv-v6 .tv6-bilgi-madde { margin-top: 1vh; padding: 1.2vh 1vw; border-radius: 10px; border: 1px solid var(--tv6-cizgi); background: #101A27; }
+html.tv-v6 .tv6-bilgi-baslik { margin: 0; color: #9FB0C3; font-size: clamp(11px, 1.8vh, 26px); font-weight: 800; }
+html.tv-v6 .tv6-bilgi-deger { margin: .4vh 0 0; color: #F2F6FA; font-size: clamp(13px, 2.4vh, 36px); font-weight: 600; }
+
+/* Alt şerit: yeşil bant */
+html.tv-v6 .tv2-serit { background: #1E7A35; }

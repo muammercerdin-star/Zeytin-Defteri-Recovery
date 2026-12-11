@@ -13,6 +13,7 @@ const js = join(yag, "js");
 
 const H = await import(pathToFileURL(join(js, "v6Hesap.js")).href);
 const PM = await import(pathToFileURL(join(js, "panel-menu.js")).href);
+const TV = await import(pathToFileURL(join(js, "tv.js")).href);
 
 let n = 0;
 let bad = 0;
@@ -126,7 +127,7 @@ function ornek() {
 
 // ---------------------------------------------------------------- 5) CSP, ek istek ve iş mantığı yasakları
 {
-  const dosyalar = ["v6Hesap.js", "v6Kabuk.js", "v6Gosterge.js", "v6Gunluk.js"];
+  const dosyalar = ["v6Hesap.js", "v6Kabuk.js", "v6Gosterge.js", "v6Gunluk.js", "tvV6.js"];
   for (const d of dosyalar) {
     const k = oku(js, d);
     check(!/style=|\.style\b|innerHTML|insertAdjacentHTML|outerHTML/.test(k), d + ": satır içi stil ve HTML yok (CSP)");
@@ -320,6 +321,49 @@ function ornek() {
     { yon: "C", tutar_kurus: 5000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
   ];
   esit(H.bitenlerOzeti(v, kasa)[2].deger, "4.900 TL", "kapanan tahsilat: yalnız CARI kaynaklı girişler");
+}
+
+// ---------------------------------------------------------------- 13) TV (v6-13): yalnız ?gorunum=yeni, isim kısaltılmış
+{
+  esit(H.tvGorunumu("", null), { secim: "eski", kaydet: false }, "TV varsayılanı bugünkü düzen");
+  esit(H.tvGorunumu("", "yeni"), { secim: "yeni", kaydet: false }, "kayıtlı zd_gorunum=yeni ile v6");
+  esit(H.tvGorunumu("?gorunum=yeni", null), { secim: "yeni", kaydet: true }, "?gorunum=yeni açar ve kaydeder");
+  esit(H.tvGorunumu("?gorunum=eski", "yeni"), { secim: "eski", kaydet: true }, "?gorunum=eski kapatır");
+  esit(H.tvGorunumu("?gorunum=x", "baska"), { secim: "eski", kaydet: false }, "geçersiz değer → bugünkü düzen");
+  // İsim varsayılanı: kısaltılmış; tam ad yalnız mevcut "Tam ad göster" ayarıyla (tv.js aynı; v6 isim yazmaz).
+  esit(TV.adSecimi("Mehmet Yılmaz", false, "3041"), "Mehmet Y.", "TV varsayılanı kısaltılmış ad");
+  esit(TV.adSecimi("Mehmet Yılmaz", true, "3041"), "Mehmet Yılmaz", "tam ad yalnız ayar açıkken");
+  esit(TV.adSecimi("", true, "3041"), "Kod 3041", "ad çözülemezse kod");
+  esit(TV.tvAyarOku(null).tamAd, false, "Tam ad göster varsayılan kapalı");
+  esit(TV.tvAyarOku('{"tamAd":"evet"}').tamAd, false, "tam ad yalnız açıkça true ise");
+  const tvj = oku(js, "tvV6.js");
+  check(!/adSecimi|adCoz|kisalt|gosterilenAd|ad_sifreli/.test(tvj), "tvV6 isim çözmez ve yazmaz (isimler tv.js'te kısaltılmış)");
+  check(!/Ortehan|ORTEHAN/i.test(tvj + oku(yag, "tv-v6.css")), "fabrika adı sabit yazılmaz");
+  check(/if \(!t\.acik \|\| !t\.kuruldu \|\| !v\) \{\s+return;/.test(tvj), "varsayılan TV'de tvV6Ciz hiçbir şey yapmaz");
+  check(tvj.includes('document.documentElement.classList.add("tv-v6");') && /if \(t\.acik\) \{/.test(tvj), "html.tv-v6 yalnız seçimle");
+  const tvCss = oku(yag, "tv-v6.css");
+  const kapsamsiz = seciciler(tvCss).filter((x) => !x.startsWith("html.tv-v6"));
+  esit(kapsamsiz, [], "tv-v6.css'in her kuralı html.tv-v6 altında (varsayılan TV aynı)");
+  for (let i = 0; i <= 100; i += 5) {
+    check(tvCss.includes("html.tv-v6 .tv6-g-" + i + " { width: " + i + "%; }"), "TV ilerleme basamağı " + i);
+  }
+  const tvh = oku(yag, "tv.html");
+  check(tvh.includes('<link rel="stylesheet" href="/yaghane/tv.css">\n<link rel="stylesheet" href="/yaghane/tv-v6.css">'), "tv-v6.css tv.css'ten sonra");
+  const govde = tvh.slice(tvh.indexOf("<body"));
+  esit(sha(govde), "1d0972110489e4495b83daa8430284b86e83eafec3bb62c185e69fa64632189d", "tv.html <body> origin/main (cbc1de3) ile aynı (varsayılan TV DOM'u)");
+  check(!govde.includes("tv6") && govde.includes('id="ayar-tam-ad"'), "tv.html gövdesi değişmedi; Tam ad ayarı yerinde");
+  const tvjs = oku(js, "tv.js");
+  check(tvjs.includes('import { tvV6Ciz } from "./tvV6.js";') && tvjs.includes(" : \"\");\n  tvV6Ciz(v);\n}"), "tv.js yalnız ekranCiz sonunda tvV6Ciz çağırır");
+  const v = ornek();
+  esit(H.tvBilgi(v), { tarife: "5,00 TL / kg (veya %10 hak yağı)", tamamlanan: "2 üretici · 900 kg zeytin", hatAktif: true }, "TV bilgilendirme (isim yok)");
+  esit(H.tvBilgi({ ayar: {} }).tarife, "—", "tarife yoksa —");
+  const isl = ornek();
+  isl.sira[3].durum = "isleniyor";
+  isl.sira[3].baslama = SIMDI - 81 * 60000;
+  esit(H.tvIlerleme(isl, SIMDI), { yuzde: 50, basamak: 50, tahmini: "~01:30" }, "TV ilerlemesi (2700 kg / 1000 kg/sa, 81 dk)");
+  esit(H.tvIlerleme(ornek(), SIMDI), null, "işlenen yoksa ilerleme yok");
+  const sw = oku(yag, "sw.js");
+  check(sw.includes('"/yaghane/tv-v6.css",') && sw.includes('"/yaghane/js/tvV6.js",'), "TV v6 dosyaları sw önbelleğinde");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD5 v6 yeni panel düzeni (web)");
