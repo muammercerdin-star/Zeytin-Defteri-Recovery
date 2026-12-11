@@ -264,5 +264,32 @@ function ornek() {
   check(!/"F4"|"F8"/.test(oku(js, "panel-menu.js")), "F4/F8 kısayolu eklenmedi (iş emri: mevcut değilse ekleme)");
 }
 
+// ---------------------------------------------------------------- 11) Teslim ve tahsilat (v6-04)
+{
+  const gu = oku(js, "v6Gunluk.js");
+  for (const id of ["v6-teslim-ust", "v6-teslim-cipler", "v6-teslim-kartlar", "v6-teslim-liste-baslik"]) {
+    check(gu.includes('"' + id + '"'), "teslim kimliği " + id);
+  }
+  check(gu.includes('ozetKarti("teslim-kisi"), ozetKarti("teslim-yag"), ozetKarti("teslim-ucret")'), "üç teslim kartı");
+  check(gu.includes('"Teslimat bekleyenler listesi"'), "liste başlığı");
+  check(!/from "\.\/kasa\.js"|from "\.\/kasaDefteri\.js"|from "\.\/cari\.js"|from "\.\/stok\.js"/.test(gu), "v6Gunluk kasa/cari/stok modüllerini içe aktarmaz (para formlarına dokunmaz)");
+  esit(H.TESLIM_CIPLERI.map((c) => c.href), ["#teslim", "#bitenler", "#cari"], "teslim çipleri mevcut sayfalara gider");
+  esit(H.TESLIM_CIPLERI.find((c) => c.sayfa === "cari").kosul, "kasa_acik", "Cari hesaplar çipi yalnız kasa açıkken");
+  const kartlar = H.teslimOzeti(ornek());
+  esit(kartlar.map((k) => k.id), ["teslim-kisi", "teslim-yag", "teslim-ucret"], "teslim kart sırası");
+  esit(kartlar.map((k) => k.deger), ["1 kişi", "150 lt", "4.500 TL"], "teslim kartları (yalnız bitmiş ve teslim edilmemiş)");
+  esit(kartlar[0].alt, "Sıra 1 · Kod 8216", "teslim bekleyen kimliği (isim yok)");
+  esit(kartlar[1].alt, "Randıman: 6 kg/lt · 900 kg zeytin", "yağ kartı alt satırı");
+  const fiyatsiz = ornek();
+  fiyatsiz.sira[0].ucret_kg = null;
+  esit(H.teslimOzeti(fiyatsiz)[2].deger, "—", "dondurulmuş fiyat yoksa ücret —");
+  const bos = ornek();
+  bos.sira = [];
+  esit(H.teslimOzeti(bos).map((k) => k.deger), ["0 kişi", "—", "—"], "teslim bekleyen yoksa");
+  const css = oku(yag, "v6.css");
+  check(css.includes('html.yeni-panel.v6:not([data-sayfa="teslim"]) #v6-teslim-ust'), "teslim üst bölümü yalnız teslim sayfasında");
+  check(css.includes("html.yeni-panel.v6 .panel-teslim {") && css.includes("html.yeni-panel.v6 .panel-teslim-sag {"), "#teslim/ID iki sütun düzeni yalnız CSS ile");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD5 v6 yeni panel düzeni (web)");
 process.exit(bad ? 1 : 0);

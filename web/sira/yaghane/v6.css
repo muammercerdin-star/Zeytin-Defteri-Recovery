@@ -290,6 +290,35 @@ html.yeni-panel.v6 .panel-kantar-net-kutu { background: var(--p-yesil-acik); bor
 html.yeni-panel.v6 .panel-kantar-kaydet { background: var(--p-yesil); border-color: var(--p-yesil); color: #FFFFFF; width: 100%; }
 html.yeni-panel.v6 .panel-kantar-acik-kart.secili { border-color: var(--p-yesil); background: #F6FBF3; }
 
+/* ---------------------------------------------------------------- Teslim ve tahsilat (v6-04) · Bitenler (v6-05) */
+/* İki sayfa aynı kabı (ofis.js #bitenler tablosu) paylaşır; üst bölümler sayfaya göre görünür. */
+html.yeni-panel.v6:not([data-sayfa="teslim"]) #v6-teslim-ust,
+html.yeni-panel.v6:not([data-sayfa="teslim"]) #v6-teslim-liste-baslik { display: none; }
+html.yeni-panel.v6 .v6-sayfa-ust .v6-cipler { margin: 0 0 18px; }
+html.yeni-panel.v6 .v6-cip.gizli { display: none; }
+html.yeni-panel.v6 .v6-liste-baslik {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 20px 24px 14px; background: var(--v6-kart); border: 1px solid var(--p-cizgi); border-bottom: 0;
+  border-radius: var(--p-kose) var(--p-kose) 0 0;
+}
+html.yeni-panel.v6 .v6-liste-baslik .v6-alt-baslik { margin: 0; }
+html.yeni-panel.v6 .v6-liste-alt { margin: 4px 0 0; color: var(--p-soluk); }
+html.yeni-panel.v6[data-sayfa="teslim"] #bitenler .tablo-kutu,
+html.yeni-panel.v6[data-sayfa="bitenler"] #bitenler .tablo-kutu { margin-top: 0; border-radius: 0 0 var(--p-kose) var(--p-kose); }
+html.yeni-panel.v6 #biten-tablo td.no {
+  font-weight: 800;
+}
+html.yeni-panel.v6 #biten-tablo td.no::before { content: "#"; }
+html.yeni-panel.v6 #biten-tablo .durum.bitti { background: var(--p-yesil-acik); color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 #biten-tablo .durum.teslim { background: #E6F3EC; color: #1E6B3A; }
+
+/* #teslim/ID onay sayfası (kasa.js; alanlar ve düğmeler aynı): solda sonuç ve dağıtım, sağda onay paneli kartı. */
+html.yeni-panel.v6 .panel-teslim { grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr); gap: 22px; }
+html.yeni-panel.v6 .panel-teslim-sag {
+  padding: 22px; background: var(--v6-kart); border: 1px solid var(--p-cizgi); border-radius: var(--p-kose); box-shadow: var(--v6-golge);
+}
+html.yeni-panel.v6 .panel-teslim-sol > .kart { margin: 0; }
+
 /* ---------------------------------------------------------------- telefon / dar ekran */
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-ust-kartlar,
@@ -302,6 +331,7 @@ html.yeni-panel.v6 .panel-kantar-acik-kart.secili { border-color: var(--p-yesil)
   html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #v6-yeni-onizleme { order: 13; }
   html.yeni-panel.v6 .v6-yeni-onizleme { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel.v6 .panel-kantar-istasyon { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel.v6 .panel-teslim { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-ust > div:first-child { min-width: 0; }
   html.yeni-panel.v6 .panel-kantar-ust-kart .panel-kantar-deger { font-size: 40px; }
   html.yeni-panel.v6 .panel-araclar button,
