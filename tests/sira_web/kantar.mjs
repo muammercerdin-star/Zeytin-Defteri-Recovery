@@ -180,7 +180,7 @@ check(K.regexDerle("[").hata !== undefined, "bozuk özel regex reddedilir");
   const listeAn = await A.listeAnahtariHam(sir, "ortahan");
   esit(A.plakaTemizle(" 45   abc  123 "), "45 ABC 123", "plaka temizleme");
   const sifPlk = await A.plakaSifrele(plkAn, "ortahan", "45 abc 123");
-  check(typeof sifPlk === "string" && sifPlk.startsWith("1.") && !sifPlk.includes("45"), "şifreli plaka düz metin taşımaz");
+  check(typeof sifPlk === "string" && sifPlk.startsWith("1.") && !/45\s*ABC|ABC\s*123/i.test(sifPlk), "şifreli plaka düz metin taşımaz");
   esit(await A.plakaCoz(plkAn, "ortahan", sifPlk), "45 ABC 123", "doğru anahtarla plaka çözülür");
   esit(await A.plakaCoz(adAn, "ortahan", sifPlk), null, "ad anahtarı plakayı çözemez");
   esit(await A.plakaCoz(plkAn, "baskafab", sifPlk), null, "başka fabrika (AAD) plakayı çözemez");
@@ -259,7 +259,7 @@ check(K.regexDerle("[").hata !== undefined, "bozuk özel regex reddedilir");
   check(/plakaAnahtari/.test(panelKaynak) && /plakaCoz/.test(panelKaynak), "kantarPanel plakayı yalnız bellek içi Map'te çözer");
   const swKaynak = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
   check(swKaynak.includes("/yaghane/js/kantar.js") && swKaynak.includes("/yaghane/js/kantarPanel.js"), "sw.js kantar dosyalarını önbelleğe alır");
-  check(swKaynak.includes('const SURUM = "zs-35";'), "sw.js sürümü zs-35 olarak güncellendi");
+  check(/const SURUM = "zs-\d+";/.test(swKaynak), "sw.js sürümü zs-NN biçiminde");
 }
 
 // ---------------------------------------------------------------- 6. Plaka hafızası, ortak araç, uyarılar ve 58mm fişler

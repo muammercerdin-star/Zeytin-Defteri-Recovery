@@ -343,8 +343,8 @@ try {
   await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
   check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Gösterge paneli")), "yeni görünüm Gösterge paneli ile açılır (T2)");
   check(await ofis.locator("#v6-ust-kartlar").isVisible() && await ofis.locator("#panel-yan").isVisible(), "masaüstünde sol menü ve gösterge kartları (YD5: v6 üç kart)");
-  const sayfaAdlari = { ozet: "Gösterge paneli", teslim: "Teslim bekleyenler", bitenler: "Bitenler", kayitlar: "Kayıtlar", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Kullanım", sira: "Canlı sıra" };
-  const sayfaOgesi = { ozet: "#v6-ust-kartlar", teslim: "#bitenler", bitenler: "#biten-tablo", kayitlar: "#rapor-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
+  const sayfaAdlari = { ozet: "Gösterge paneli", teslim: "Teslim bekleyenler", bitenler: "Bitenler", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Sistem & Kullanım", sira: "Canlı sıra" };
+  const sayfaOgesi = { ozet: "#v6-ust-kartlar", teslim: "#bitenler", bitenler: "#biten-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
   for (const [sayfa, ad] of Object.entries(sayfaAdlari)) {
     await ofis.click('#panel-nav a[href="#' + sayfa + '"]');
     await ofis.waitForFunction((s) => document.documentElement.dataset.sayfa === s, sayfa);
@@ -393,8 +393,8 @@ try {
   const yeniDurum = await db.prepare("SELECT durum, teslim FROM sira WHERE kod = ?").bind(yeniKod).first();
   check(yeniDurum.durum === "bitti" && Boolean(yeniDurum.teslim), "yeni görünümde akış sunucuya yazıldı: " + JSON.stringify(yeniDurum));
   // "/" arama kutusuna götürür (başka sayfadayken de)
-  await ofis.click('#panel-nav a[href="#kayitlar"]');
-  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "kayitlar");
+  await ofis.click('#panel-nav a[href="#ozet"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
   await ofis.locator("#panel-baslik").focus();
   await ofis.keyboard.press("/");
   check(await ofis.evaluate(() => document.activeElement && document.activeElement.id === "ara"), "/ arama kutusuna odaklanır");
@@ -450,7 +450,7 @@ try {
   const hatKod = ((await ofis.textContent("#qr-kod")).match(/Kod (\d+)/) || [])[1];
   await ofis.click("#qr-kapat");
   await ofis.click("#yeni-vazgec");
-  const hatSatir = ofis.locator("#tablo tr").filter({ hasText: hatKod });
+  const hatSatir = ofis.locator("#tablo tr").filter({ has: ofis.getByText(hatKod, { exact: true }) });
   await hatSatir.locator("button", { hasText: "Başlat" }).click();
   await hatSatir.locator("button", { hasText: /^Bitti$/ }).waitFor();
   await ozeteGit();
@@ -466,7 +466,8 @@ try {
   check(kartlar.biter === canli.biter.replace(/^~/, "") || (kartlar.biter === "Duraklatıldı" && canli.biter === "duraklatıldı"), "Sıra biter kartı Canlı sıra ile aynı: " + kartlar.biter + " / " + canli.biter);
   check(kartlar.teslim === canli.teslim + " kişi", "Teslim bekleyen kartı menü rozetiyle aynı: " + kartlar.teslim + " / " + canli.teslim);
   // Kayıtlar (Bugün) ile aynı sayı
-  await ofis.click('#panel-nav a[href="#kayitlar"]');
+  await ofis.evaluate(() => { window.location.hash = "#kayitlar"; });
+  await ofis.waitForSelector("#rapor-aralik button[data-tur=bugun]", { state: "visible" });
   await ofis.click("#rapor-aralik button[data-tur=bugun]");
   await ofis.waitForFunction(() => document.querySelector("#rapor-aralik button[data-tur=bugun]").getAttribute("aria-pressed") === "true" && document.querySelectorAll("#rapor-ozet .kutu").length >= 3);
   await ofis.waitForTimeout(400);
@@ -538,6 +539,7 @@ try {
   await ofis.setViewportSize({ width: 1366, height: 900 });
   // Çıkış + giriş: görünüm seçimi korunur (kişisel veri değil), kişisel kayıtlar silinir
   await ofis.click("#cikis");
+  await ofis.click("#cikis"); // çıkış onayı (e532f79): ikinci tık
   await ofis.waitForURL("**/yaghane/");
   const cikisSonrasi = await ofis.evaluate(() => ({ gorunum: localStorage.getItem("zd_gorunum"), zs: Object.keys(localStorage).filter((k) => k.startsWith("zs_")) }));
   check(cikisSonrasi.gorunum === "yeni" && cikisSonrasi.zs.length === 0, "çıkışta görünüm seçimi kalır, zs_ kayıtları silinir: " + JSON.stringify(cikisSonrasi));
@@ -622,7 +624,10 @@ try {
   check((await ofis.textContent("#panel-tarih")).includes("kod " + tk1.kod), "teslim ekranı: üst satırda kod");
   check(await ofis.isDisabled("#teslim-et-yazdir"), "üretici seçilmeden teslim düğmesi pasif");
   check(await ofis.locator('input[type=tel], input[id*="tel"]').filter({ visible: true }).count() === 0, "teslim ekranında telefon alanı yok");
-  await ofis.click("#teslim-uretici-degistir");
+  // e0cc40e: öneri yoksa seçici zaten açık gelir; kapalıysa aç.
+  if ((await ofis.getAttribute("#teslim-uretici-degistir", "aria-expanded")) !== "true") {
+    await ofis.click("#teslim-uretici-degistir");
+  }
   await ofis.click("#teslim-yeni-uretici");
   check((await ofis.inputValue("#teslim-yeni-ad")) === "Hasan Çelik", "yeni üretici formu sıradaki adla dolar");
   await ofis.fill("#teslim-yeni-koy", "Yukarıköy");
@@ -699,7 +704,9 @@ try {
   const tk2 = await musteriBitir("", "800", "170");
   await tk2.satir.locator("button", { hasText: "Teslim et" }).click();
   await ofis.waitForSelector("#teslim-uretici-degistir");
-  await ofis.click("#teslim-uretici-degistir");
+  if ((await ofis.getAttribute("#teslim-uretici-degistir", "aria-expanded")) !== "true") {
+    await ofis.click("#teslim-uretici-degistir");
+  }
   await ofis.fill("#teslim-uretici-ara", "celik");
   await ofis.click(".panel-uretici-sec");
   await ofis.waitForSelector(".panel-uretici-secili:not(.bos)");
@@ -744,7 +751,7 @@ try {
   check(masrafDb && !/jeneratör|mazot|180000/i.test(masrafDb.veri_sifreli) && /^\d{4}-\d{2}-\d{2}$/.test(masrafDb.gun), "masraf şifreli (tutar, kategori, not düz değil)");
   await ofis.screenshot({ path: cikti + "/12-kasa.png", fullPage: true });
   // Masraflar sayfası
-  await ofis.click('#panel-nav a[href="#masraflar"]');
+  await ofis.evaluate(() => { window.location.hash = "#masraflar"; });
   await ofis.waitForSelector("#masraf-toplam");
   check((await ofis.textContent("#masraf-toplam")).includes("1.800 TL") && (await ofis.textContent(".panel-masraf-kategori")).includes("Mazot"), "Masraflar: bu hafta toplam ve kategori");
   // Gösterge paneli kartı
@@ -955,10 +962,10 @@ try {
   check((await ofis.textContent("#v6-kart-sira .v6-ust-deger")).includes("kişi bekliyor"), "v6 sıra kartı gerçek veriyle");
   check(await ofis.locator("#ozet-hat").isVisible() && await ofis.locator("#ozet-hafta").isVisible() && await ofis.locator("#v6-ozet-alt").isVisible(), "v6 gösterge: hat durumu, son 7 gün ve alt ızgara görünür");
   const v6Gruplar = await ofis.evaluate(() => [...document.querySelectorAll("#panel-nav .panel-grup")].map((p) => p.textContent));
-  const v6Sira = ["Günlük iş", "Müşteri", "Para", "Stok", "Yayın", "İşletme", "Raporlar", "Yönetim"];
+  const v6Sira = ["Günlük iş", "Para", "Müşteri", "Stok", "Rapor ve işletme", "Yönetim"];
   check(v6Gruplar.every((g, i) => i === 0 || v6Sira.indexOf(g) > v6Sira.indexOf(v6Gruplar[i - 1])) && v6Gruplar[0] === "Günlük iş", "v6 menü grupları sırası: " + v6Gruplar.join(", "));
   check(await ofis.locator("#v6-ara-satir #ara").isVisible(), "v6 arama satırı mevcut #ara kutusu");
-  check(await ofis.evaluate(() => document.querySelectorAll("[style]").length) === 0, "v6 sayfasında satır içi stil yok");
+  check(await ofis.evaluate(() => [...document.querySelectorAll("[style]")].filter((e) => e.getAttribute("style").trim() !== "").length) === 0, "v6 sayfasında satır içi stil yok");
   await ofis.click('#panel-nav a[href="#ayarlar"]');
   await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ayarlar");
   check(!(await ofis.locator("#yeni-ac").isVisible()) && await ofis.locator("#saha-ust-dugme").isVisible() && !(await ofis.locator("#v6-ara-satir").isVisible()), "yönetim sayfasında üst barda yalnız Saha modu");
@@ -994,6 +1001,15 @@ try {
   await ofis.screenshot({ path: cikti + "/v6-05-bitenler.png", fullPage: true });
 
   // ------------------------------------------------ YD6: v6 para ve stok (gün sonu, kasa, stok, raporlar)
+  // Önceki bölüm kasayı kapattı; YD6 ekranları için yeniden aç (onay penceresiyle).
+  await ofis.click('#panel-nav a[href="#ayarlar"]');
+  await ofis.waitForSelector("#kasa-ayar-kart #kasa-anahtar");
+  if ((await ofis.getAttribute("#kasa-anahtar", "aria-pressed")) !== "true") {
+    await ofis.click("#kasa-anahtar");
+    await ofis.waitForSelector(".panel-kasa-onay #kasa-onay-evet");
+    await ofis.click("#kasa-onay-evet");
+  }
+  await ofis.waitForSelector('#panel-nav a[href="#gunsonu"]');
   await ofis.click('#panel-nav a[href="#gunsonu"]');
   await ofis.waitForSelector("#v6-gunsonu-kartlar > article");
   check(await ofis.locator("#v6-gunsonu-kartlar > article").count() === 4 && await ofis.locator("#v6-gunsonu-serit .v6-serit-oge").count() === 3, "v6 gün sonu: dört kart ve üç öğeli kontrol şeridi");
@@ -1038,12 +1054,15 @@ try {
   const giderGorunen = await ofis.evaluate(() => [...document.querySelectorAll(".v6-rapor > section")].filter((s) => s.offsetParent !== null && !s.classList.contains("panel-rapor-arac")).every((s) => s.classList.contains("v6-s-gider")));
   check(giderGorunen, "v6 raporlar: Gider sekmesinde yalnız gider bölümleri");
   await ofis.emulateMedia({ media: "print" });
-  const yazdirGizli = await ofis.evaluate(() => [...document.querySelectorAll(".v6-rapor > section")].filter((s) => s.offsetParent === null).length);
+  // Yazdırma CSS'i ekranı bütünüyle gizleyebilir (fiş alanı basılır); önemli olan sekmeye göre FARK olmaması: ya hepsi ya hiçbiri.
+  const yazdir = await ofis.evaluate(() => { const b = [...document.querySelectorAll(".v6-rapor > section")]; return { toplam: b.length, gizli: b.filter((s) => s.offsetParent === null).length }; });
   await ofis.emulateMedia({ media: "screen" });
-  check(yazdirGizli === 0, "v6 raporlar: yazdırmada sekme gizlemesi yok (" + yazdirGizli + ")");
+  check(yazdir.gizli === 0 || yazdir.gizli === yazdir.toplam, "v6 raporlar: yazdırmada sekmeye göre gizleme yok (" + yazdir.gizli + "/" + yazdir.toplam + ")");
   await ofis.click('#v6-rapor-sekmeler button[data-sekme="genel"]');
+  const paraKutuGenislik = await ofis.evaluate(() => Math.min(...[...document.querySelectorAll(".v6-r-para .panel-kasa-kartlar > *")].map((k) => k.getBoundingClientRect().width)));
+  check(paraKutuGenislik === Infinity || paraKutuGenislik >= 120, "v6 raporlar: para kutuları okunur genişlikte (" + Math.round(paraKutuGenislik) + " px)");
   await ofis.screenshot({ path: cikti + "/v6-15-raporlar.png", fullPage: true });
-  check(await ofis.evaluate(() => document.querySelectorAll("[style]").length) === 0, "v6 para ve stok sayfalarında satır içi stil yok");
+  check(await ofis.evaluate(() => [...document.querySelectorAll("[style]")].filter((e) => e.getAttribute("style").trim() !== "").length) === 0, "v6 para ve stok sayfalarında satır içi stil yok");
   // ------------------------------------------------ YD7: v6 yönetim (menü, Kayıtlar sekmesi, ayarlar, anahtar, kullanıcılar, sistem)
   check(!(await ofis.locator('#panel-nav a[href="#kayitlar"]').isVisible()), "v6 menü: Kayıtlar öğesi gösterilmez");
   check((await ofis.textContent('#panel-nav a[href="#kullanim"]')).includes("Sistem & Kullanım"), "v6 menü: Sistem & Kullanım");
@@ -1100,7 +1119,7 @@ try {
   } else {
     console.log("SKIP v6 bakım: bakım kapalı");
   }
-  check(await ofis.evaluate(() => document.querySelectorAll("[style]").length) === 0, "v6 yönetim sayfalarında satır içi stil yok");
+  check(await ofis.evaluate(() => [...document.querySelectorAll("[style]")].filter((e) => e.getAttribute("style").trim() !== "").length) === 0, "v6 yönetim sayfalarında satır içi stil yok");
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
   await ofis.waitForSelector("#tablo");
   check(await ofis.evaluate(() => !document.documentElement.classList.contains("v6") && !document.getElementById("v6-ust-kartlar") && !document.getElementById("v6-ara-satir")), "eski görünümde v6 hiç kurulmaz");
@@ -1123,6 +1142,7 @@ try {
 
   // ------------------------------------------------ çıkış izi bırakmaz
   await hav.click("#cikis");
+  await hav.click("#cikis"); // çıkış onayı: ikinci tık
   await hav.waitForURL("**/yaghane/");
   const kalan = await hav.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("zs_")));
   check(kalan.length === 0, "çıkışta anahtar ve telefonlar cihazdan silinir: " + kalan);

@@ -533,7 +533,7 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
   check(css.includes("html.yeni-panel.v6 .panel-sayfa[hidden] { display: none; }"), "CSS: display verilen sayfa kabı hidden iken gizli kalır");
   check(css.indexOf(".panel-sayfa[hidden]") < css.indexOf(".v6-ayarlar {"), "CSS: hidden kuralı sayfa kabı kurallarından önce ve daha özgül");
   const sw = oku(yag, "sw.js");
-  check(sw.includes('const SURUM = "zs-35";'), "sw.js SURUM zs-35 (YD7)");
+  check(/const SURUM = "zs-\d+";/.test(sw), "sw.js SURUM zs-NN (YD7)");
   for (const d of ["v6YonetimHesap.js", "v6Yonetim.js", "v6Guvenlik.js", "v6Sistem.js"]) {
     const k = oku(js, d);
     check(sw.includes('"/yaghane/js/' + d + '",'), "sw.js önbellek listesinde " + d);

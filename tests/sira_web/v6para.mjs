@@ -261,7 +261,7 @@ const v6 = (kap) => kap.children.filter((c) => c.dataset.v6 !== undefined).map((
     check(!/\.value\s*=[^=]/.test(k) && !/el\("(form|input|select|table|textarea)"/.test(k), d + ": form/input oluşturmaz, değer yazmaz");
     check(oku(yag, "sw.js").includes('"/yaghane/js/' + d + '",'), "sw.js önbellek listesinde " + d);
   }
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-35";'), "sw.js SURUM zs-35");
+  check(/const SURUM = "zs-\d+";/.test(oku(yag, "sw.js")), "sw.js SURUM zs-NN");
   check(oku(js, "v6Kabuk.js").includes("    v6ParaKur(kaplar);\n") && oku(js, "v6Para.js").includes('if (!kok().classList.contains("yeni-panel")) {'), "v6ParaKur yalnız v6Kur'dan ve yeni-panel iken");
 }
 

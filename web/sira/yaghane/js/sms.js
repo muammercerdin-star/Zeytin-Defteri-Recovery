@@ -81,7 +81,7 @@ function izinKutusunuGuncelle() {
     const onay = document.createElement("input");
     onay.type = "checkbox";
     onay.id = "y-sms-izin";
-    etiket.append(onay, " Üretici SMS almayı kabul etti (yalnız şifreli ve geçici olarak geçer)");
+    etiket.append(onay, " Üretici SMS almayı kabul etti (numara yalnız SMS için, şifreli ve geçici olarak gider)");
     kutu.append(etiket);
     telGiris.parentElement.append(kutu);
     s.izinKutu = kutu;

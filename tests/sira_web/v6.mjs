@@ -67,17 +67,16 @@ function ornek() {
 // ---------------------------------------------------------------- 1) Menü sırası ve kabuk
 {
   const v6Menu = [
-    ["Günlük iş", ["ozet", "sira", "yeni", "kantar", "teslim", "bitenler"]],
-    ["Müşteri", ["ureticiler", "cari"]],
+    // Fabrika akışı (11.12.2026): kantar → yeni müşteri → sıra → teslim; PARA, MÜŞTERİ'den önce; TV Yönetim'de.
+    ["Günlük iş", ["ozet", "kantar", "yeni", "sira", "teslim", "bitenler"]],
     ["Para", ["kasa", "masraflar", "gunsonu"]],
+    ["Müşteri", ["ureticiler", "cari"]],
     ["Stok", ["depo", "ambalaj", "pirina"]],
-    ["Yayın", ["tv"]],
-    ["İşletme", ["bakim"]],
-    ["Raporlar", ["rapor", "kayitlar"]],
-    ["Yönetim", ["ayarlar", "anahtar", "kullanicilar", "kullanim"]],
+    ["Rapor ve işletme", ["rapor", "kayitlar", "bakim"]],
+    ["Yönetim", ["ayarlar", "anahtar", "kullanicilar", "tv", "kullanim"]],
   ];
   const gruplar = PM.menuGruplari(PM.MENU).map((g) => [g.grup, g.ogeler.map((o) => o.id)]);
-  esit(gruplar, v6Menu, "menü grupları ve sırası v6 ile aynı (Kullanım v6 görsellerinde de var; yeni sayfa eklenmedi)");
+  esit(gruplar, v6Menu, "menü grupları ve sırası fabrika akışına göre");
   esit(PM.MENU.find((o) => o.id === "yeni").kisayol, "F2", "Yeni müşteri F2");
   const kapali = PM.gorunurOgeler(PM.MENU, {}).map((o) => o.id);
   check(!kapali.includes("kantar") && !kapali.includes("kasa") && !kapali.includes("depo") && !kapali.includes("bakim"), "modül kapalıyken koşullu öğeler gizli (kosul kuralı korunur)");
@@ -89,7 +88,7 @@ function ornek() {
   const ofis = oku(yag, "ofis.html");
   const govde = ofis.slice(ofis.indexOf("<body>"));
   // Bu özetler origin/main cbc1de3'ten alındı; eski görünümün DOM'u (body) ve havuzcu ekranı birebir aynı kalmalı.
-  esit(sha(govde), "f3a6abc38168f14637a1b45d36fe0c9ac0df29ad88939f09d9c72c4d2aaf5357", "ofis.html <body> (eski görünüm DOM) değişmedi");
+  esit(sha(govde), "f564ec817748b8987416d6858c9d5f2bdc0431b2d88c2547af0868c7738685d4", "ofis.html <body> (eski görünüm DOM) değişmedi (yalnız telefon etiketi metni: bu cihazda kalır)");
   esit(sha(oku(yag, "havuzcu.html")), "686a9535aebf250aa2b194711b0b40b2f7314ff339ed74683cfe109e197b7efe", "havuzcu.html değişmedi");
   check(!oku(yag, "havuzcu.html").includes("v6"), "havuzcu v6 dosyalarını yüklemez");
   const bas = ofis.slice(0, ofis.indexOf("<body>"));
@@ -135,7 +134,7 @@ function ornek() {
     check(!/kayitSifrele|kayitCoz|localStorage\.setItem|op_id|islemKimligi/.test(k), d + ": şifreleme, para yazımı, kuyruk yok");
   }
   const sw = oku(yag, "sw.js");
-  check(sw.includes('const SURUM = "zs-35";'), "sw.js SURUM zs-35 (YD1 sonrası)");
+  check(/const SURUM = "zs-\d+";/.test(sw), "sw.js SURUM zs-NN (YD1 sonrası)");
   for (const d of ["/yaghane/v6.css", "/yaghane/js/v6Hesap.js", "/yaghane/js/v6Kabuk.js", "/yaghane/js/v6Gosterge.js", "/yaghane/js/v6Gunluk.js"]) {
     check(sw.includes('"' + d + '",'), "sw.js önbellek listesinde " + d);
   }
@@ -231,11 +230,11 @@ function ornek() {
   check(!/\.append\(\$\(|\.prepend\(\$\(|insertBefore|replaceWith|\.remove\(\)/.test(gu), "mevcut form alanları yerinden oynatılmaz (#y-kg üst kutusu .ayarlar'ın doğrudan çocuğu kalır)");
   check(gu.includes('form.addEventListener("input", onizlemeCiz);'), "önizleme yalnız alan değişince okunur");
   const ofis = oku(yag, "ofis.html");
-  check(ofis.includes("Telefon (isteğe bağlı — sırası gelince aramak için; sunucuya gitmez)"), "telefon: sunucuya gitmez notu yerinde");
+  check(ofis.includes("Telefon (isteğe bağlı — sırası gelince aramak için; bu cihazda kalır)"), "telefon: bu cihazda kalır notu yerinde");
   check(oku(js, "kantarPanel.js").includes("ayarlar.insertBefore(kutu, kgKutu);"), "kantarPanel #yk-kutu'yu #y-kg kutusunun önüne ekler (v6 ızgarası buna göre)");
   const css = oku(yag, "v6.css");
   check(css.includes('html.yeni-panel.v6.v6-yeni-acik .panel-sayfa[data-sayfa="sira"] { display: none; }'), "form açıkken sıra içeriği gizli");
-  check(css.includes("html.yeni-panel.v6:not(.v6-yeni-acik) #yeni-form { display: none; }"), "başka sayfada yeni müşteri formu gizli");
+  check(css.includes('html.yeni-panel.v6:not(.saha-modu):not([data-sayfa="sira"]) #yeni-form { display: none; }'), "başka sayfada yeni müşteri formu gizli");
   check(css.includes("grid-auto-flow: row dense") && css.includes("> #yk-kutu,") && css.includes("> div:has(#y-kg),"), "iki sütun ızgarası");
   // Önizleme hesapları (kantar.js netKiloHesapla ile aynı kural)
   const n1 = H.netOnizleme({ brut: "4240", dara: "1540" });

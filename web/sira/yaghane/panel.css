@@ -751,6 +751,7 @@ html.yeni-panel .panel-uretici-araclar { margin: 0 0 10px; font-weight: 600; col
 html.yeni-panel .panel-sms-ayar { max-width: 720px; }
 html.yeni-panel .panel-sms-izin { margin-top: 8px; }
 html.yeni-panel .panel-sms-izin-etiket { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; cursor: pointer; }
+html.yeni-panel .panel-sms-izin-etiket input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin: 0; }
 html.yeni-panel .panel-sms-durdu { margin: 12px 0; padding: 14px 16px; border-radius: 12px; background: #FFF4DC; border: 1px solid #D9A33A; color: #6E4700; }
 html.yeni-panel .panel-sms-durdu strong { display: block; margin-bottom: 4px; }
 html.yeni-panel .panel-sms-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }

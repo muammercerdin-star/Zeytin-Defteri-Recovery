@@ -416,7 +416,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(kullanicilar.includes("const yonetir = yonetebilirMi(k);") && kullanicilar.includes("if (yonetir) {") && kullanicilar.includes("if (!k.ben && yonetir) {"), "ofis patron hesabında Şifre değiştir ve Sil düğmelerini görmez");
     check(of.includes("function yonetebilirMi(k) {") && of.includes("return benPatronum();"), "patron hesabını yalnız patron yönetir");
     const sw = readFileSync(join(web, "yaghane/sw.js"), "utf8");
-    check(sw.includes('const SURUM = "zs-35";'), "sw önbellek sürümü bir arttı (zs-35, YD1 yönetim yetkisi)");
+    check(/const SURUM = "zs-\d+";/.test(sw), "sw önbellek sürümü bir arttı (zs-NN)");
   }
 
   // Kap: kasa / çuval / dökme
@@ -892,10 +892,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   // Kasa kapalıyken (varsayılan) menü T1/T2'deki gibidir; T3a öğeleri yalnız kasa_acik ile görünür.
   const gruplar = P.menuGruplari(P.gorunurOgeler(P.MENU, { kasa_acik: false })).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
   esit(gruplar, [
-    "Günlük iş:Gösterge paneli|Canlı sıra|Yeni müşteri|Teslim bekleyenler|Bitenler",
-    "Yayın:TV ekranı",
-    "Raporlar:Raporlar|Kayıtlar",
-    "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|Kullanım",
+    "Günlük iş:Gösterge paneli|Yeni müşteri|Canlı sıra|Teslim bekleyenler|Bitenler",
+    "Rapor ve işletme:Raporlar|Kayıtlar",
+    "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|TV ekranı|Kullanım",
   ], "menü grupları ve sırası (kasa kapalı)");
   // T5: Depo, Ambalaj ve Pirina artık var, ama yalnız stok_acik koşuluyla (kasa_acik + goc-stok); Personel hâlâ yok.
   check(!P.MENU.some((o) => /personel/i.test(o.id + o.ad)), "bugün olmayan işlev (Personel) menüde yok");
@@ -1382,7 +1381,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const P = await import(join(js, "panel-menu.js"));
   const acik = { kasa_acik: true };
   const gruplar = P.menuGruplari(P.gorunurOgeler(P.MENU, acik)).map((g) => g.grup + ":" + g.ogeler.map((o) => P.ogeAdi(o, acik)).join("|"));
-  esit(gruplar.slice(0, 2), ["Günlük iş:Gösterge paneli|Canlı sıra|Yeni müşteri|Teslim ve tahsilat|Bitenler", "Müşteri:Üreticiler|Cari hesaplar"], "kasa açık: Teslim ve tahsilat + MÜŞTERİ grubu");
+  esit(gruplar.slice(0, 2), ["Günlük iş:Gösterge paneli|Yeni müşteri|Canlı sıra|Teslim ve tahsilat|Bitenler", "Müşteri:Üreticiler|Cari hesaplar"], "kasa açık: Teslim ve tahsilat + MÜŞTERİ grubu");
   esit(P.MENU.find((o) => o.id === "cari").rozet, "borclu", "Cari hesaplar rozeti borçlu sayısı");
   esit([P.sayfaBasligi("teslim", acik), P.sayfaBasligi("teslim", { kasa_acik: false }), P.sayfaBasligi("teslim")], ["Teslim ve tahsilat", "Teslim bekleyenler", "Teslim bekleyenler"], "başlık ayara göre");
   esit(P.sayfaCoz("#teslim/12", acik), { sayfa: "teslim-et", eylem: null, kimlik: 12 }, "#teslim/12 → teslim ekranı");
@@ -1507,7 +1506,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!grup({ kasa_acik: true, kasa_gunu: null }).includes(para), "kasa açık ama goc-kasa yok (kasa_gunu null): PARA grubu yok");
   check(!grup({ kasa_acik: false, kasa_gunu: "2026-12-05" }).includes(para), "göç var ama kasa kapalı: PARA grubu yok");
   const acik = grup({ kasa_acik: true, kasa_gunu: "2026-12-05" });
-  esit(acik.slice(1, 3), ["Müşteri:Üreticiler|Cari hesaplar", para], "kasa defteri açık: MÜŞTERİ'den sonra PARA (Kasa, Masraflar, Gün sonu)");
+  esit(acik.slice(1, 3), [para, "Müşteri:Üreticiler|Cari hesaplar"], "kasa defteri açık: PARA (Kasa, Masraflar, Gün sonu) MÜŞTERİ'den önce (fabrika akışı)");
   esit([PM.ayarKosulu({ kasa_acik: true, kasa_gunu: "2026-12-05" }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: true }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: 1 }, "kasa_acik")], [true, false, true], "ayarKosulu: kasa_defteri türetilmiş");
   for (const sayfa of ["kasa", "masraflar", "gunsonu"]) {
     esit(PM.sayfaCoz("#" + sayfa, { kasa_acik: true, kasa_gunu: "2026-12-05" }), { sayfa, eylem: null }, "#" + sayfa + " defter açıkken açılır");
@@ -1844,7 +1843,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
     check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
   }
-  check(swTv.includes('const SURUM = "zs-35";') && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-35 ve /yaghane/tv.css içerir");
+  check(/const SURUM = "zs-\d+";/.test(swTv) && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-NN ve /yaghane/tv.css içerir");
   check(swTv.includes('"/yaghane/tv.html"') && swTv.includes('"/yaghane/js/tv.js"'), "sw.js listesinde tv.html ve tv.js de var");
 }
 

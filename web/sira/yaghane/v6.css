@@ -190,8 +190,9 @@ html.yeni-panel.v6 .v6-kasa-sekil.gizli { display: none; }
 /* ---------------------------------------------------------------- Yeni müşteri & tartım (v6-02) */
 /* Form açıkken (html.v6-yeni-acik; yalnız Canlı sıra sayfasında) sıra içeriği gizlenir, form ayrı sayfa gibi görünür. */
 html.yeni-panel.v6.v6-yeni-acik .panel-sayfa[data-sayfa="sira"] { display: none; }
-/* Başka sayfaya geçilince form (ortak alanda durur) gizlenir; yazılanlar kaybolmaz, Yeni müşteri ya da Canlı sıra açılınca geri gelir. */
-html.yeni-panel.v6:not(.v6-yeni-acik) #yeni-form { display: none; }
+/* Başka sayfaya geçilince form (ortak alanda durur) gizlenir; yazılanlar kaybolmaz, Yeni müşteri ya da Canlı sıra açılınca geri gelir.
+   Saha modunda form her yerde açılır (T15), bu yüzden orada uygulanmaz. Sayfa bilgisine bağlıdır; F2 odaklanması gözcüyü beklemez. */
+html.yeni-panel.v6:not(.saha-modu):not([data-sayfa="sira"]) #yeni-form { display: none; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form { max-width: none; padding: 0; overflow: hidden; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > h2 {
   margin: 0; padding: 20px 28px; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
@@ -462,6 +463,8 @@ html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: v
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-isletme { grid-column: 1; grid-row: span 2; }
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para,
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-stok { grid-column: 2; }
+  /* Dar sağ sütunda dört para kutusu tek satıra sığmıyor (tutarlar harf harf kırılıyordu): iki sütun. */
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para .panel-kasa-kartlar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------------------------------------------------------------- YD6 dar ekran */
