@@ -299,3 +299,15 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
   yalnız patrona ya da kısıt açıkken görünür). Kısıt açıkken kısıtlı ekranların düğmeleri gizlenmez, pasif olur ve
   "Bu ayarı yalnız patron değiştirebilir." yazar; menü öğeleri, kendi şifresi ve anahtarı bu tarayıcıya yükleme açık kalır.
   `/gun` cevabında `yetki: {goc, yonetim_patron, ben_patron}` (kişisel veri yok).
+
+### Yeni panel düzeni (v6) — para ve stok (YD6)
+
+- **Kapsam:** yalnız yeni görünüm (`html.yeni-panel`); eski görünüm ve havuzcu aynı. Göç, sunucu ucu ve iş kuralı yok.
+- **Bağlanma:** `js/v6Para.js` (gün sonu, kasa), `js/v6Stok.js` (yağ deposu, teneke-bidon, pirina), `js/v6Rapor.js` sayfa kabını
+  MutationObserver ile (yalnız `childList`) izler; kap yeniden çizilince yalnız `data-v6` işaretli yeni kartlar eklenir, kaba sınıf
+  konur. Mevcut form, input, düğme ve tablolar taşınmaz/değişmez/kopyalanmaz; iki sütun CSS grid ile. Saf hesaplar `js/v6ParaHesap.js`.
+- **Gün sonu:** eski kantar uyarı kartı yalnız şeridin kantar öğesi çizildiyse (`.v6-serit-kantar`) gizlenir.
+- **Kasa:** `KASA_FILTRELERI.banka` (havale + kart) yalnız eklendi; düğmesi yalnız v6'da görünür.
+- **Raporlar:** sekmeler yalnız ekranda (`@media screen`); CSV, A4 ve Gün sonu raporu veriden üretilir, sekmeden etkilenmez.
+- **Veri yok → "—":** gün sonu "bugün cariye yazılan" ve ambalaj tutarı, ambalaj maliyet değeri, pirina sahadaki stok ve satış geliri
+  (sevkiyat kaydı yok), raporda köy dağılımı. Pirina oranı = kg pirina / kg zeytin (ton × 1000 / kg).

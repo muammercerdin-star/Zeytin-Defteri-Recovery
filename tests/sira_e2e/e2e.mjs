@@ -992,9 +992,62 @@ try {
   check(gorunenSatir === 0, "İptal süzgecinde yalnız iptal satırları: " + gorunenSatir);
   await ofis.click('#v6-bitenler-cipler .v6-cip[data-suzgec=""]');
   await ofis.screenshot({ path: cikti + "/v6-05-bitenler.png", fullPage: true });
+
+  // ------------------------------------------------ YD6: v6 para ve stok (gün sonu, kasa, stok, raporlar)
+  await ofis.click('#panel-nav a[href="#gunsonu"]');
+  await ofis.waitForSelector("#v6-gunsonu-kartlar > article");
+  check(await ofis.locator("#v6-gunsonu-kartlar > article").count() === 4 && await ofis.locator("#v6-gunsonu-serit .v6-serit-oge").count() === 3, "v6 gün sonu: dört kart ve üç öğeli kontrol şeridi");
+  const gsKolon = await ofis.evaluate(() => [".panel-gunsonu-beklenen", ".panel-gunsonu-sayim"].map((s) => document.querySelector(s).getBoundingClientRect().left));
+  check(gsKolon[1] > gsKolon[0] + 100, "v6 gün sonu: beklenen ve sayım yan yana (CSS grid)");
+  const kantarKart = await ofis.evaluate(() => {
+    const kap = document.querySelector(".v6-sayfa-gunsonu");
+    const kart = document.getElementById("gunsonu-kantar-uyari");
+    if (!kart) {
+      return "kart yok";
+    }
+    const gizli = kart.offsetParent === null;
+    kap.classList.remove("v6-serit-kantar");
+    const gorunur = kart.offsetParent !== null;
+    kap.classList.add("v6-serit-kantar");
+    return gizli && gorunur ? "tamam" : "gizli=" + gizli + " gorunur=" + gorunur;
+  });
+  check(kantarKart === "tamam" || kantarKart === "kart yok", "v6 gün sonu: kantar kartı yalnız şerit sınıfıyla gizli, sınıf yoksa görünür (" + kantarKart + ")");
+  check(!(await ofis.isDisabled("#gunsonu-yazdir")) && await ofis.locator("#gunsonu-kapat").count() === 1, "v6 gün sonu: mevcut düğmeler yerinde");
+  await ofis.screenshot({ path: cikti + "/v6-08-gun-sonu.png", fullPage: true });
+  await ofis.click('#panel-nav a[href="#kasa"]');
+  await ofis.waitForSelector("#v6-kasa-devir a");
+  check(await ofis.locator('.panel-kasa-suz button[data-filtre="banka"]').isVisible(), "v6 kasa: IBAN / Banka süzgeci görünür");
+  await ofis.click('.panel-kasa-suz button[data-filtre="banka"]');
+  await ofis.waitForFunction(() => document.querySelector('.panel-kasa-suz button[data-filtre="banka"]').getAttribute("aria-pressed") === "true");
+  const bankaSatir = await ofis.evaluate(() => [...document.querySelectorAll(".panel-kasa-hareketler tbody tr[data-kasa]")].filter((tr) => !/Havale|Kart/.test(tr.children[3].textContent)).length);
+  check(bankaSatir === 0, "v6 kasa: banka süzgecinde yalnız havale/kart satırları (" + bankaSatir + ")");
+  await ofis.click('.panel-kasa-suz button[data-filtre="hepsi"]');
+  await ofis.screenshot({ path: cikti + "/v6-10-kasa.png", fullPage: true });
+  for (const [sayfa, kart] of [["depo", "#v6-depo-kartlar"], ["ambalaj", "#v6-amb-kartlar"], ["pirina", "#v6-pirina-kartlar"]]) {
+    if (await ofis.locator('#panel-nav a[href="#' + sayfa + '"]').count() === 0) {
+      console.log("SKIP v6 " + sayfa + ": stok kapalı (goc-stok yok)");
+      continue;
+    }
+    await ofis.click('#panel-nav a[href="#' + sayfa + '"]');
+    await ofis.waitForSelector(kart + " > article");
+    check(await ofis.locator(kart + " > article").count() === 4, "v6 " + sayfa + ": dört özet kart");
+  }
+  await ofis.click('#panel-nav a[href="#rapor"]');
+  await ofis.waitForSelector("#v6-rapor-sekmeler button");
+  await ofis.click('#v6-rapor-sekmeler button[data-sekme="gider"]');
+  const giderGorunen = await ofis.evaluate(() => [...document.querySelectorAll(".v6-rapor > section")].filter((s) => s.offsetParent !== null && !s.classList.contains("panel-rapor-arac")).every((s) => s.classList.contains("v6-s-gider")));
+  check(giderGorunen, "v6 raporlar: Gider sekmesinde yalnız gider bölümleri");
+  await ofis.emulateMedia({ media: "print" });
+  const yazdirGizli = await ofis.evaluate(() => [...document.querySelectorAll(".v6-rapor > section")].filter((s) => s.offsetParent === null).length);
+  await ofis.emulateMedia({ media: "screen" });
+  check(yazdirGizli === 0, "v6 raporlar: yazdırmada sekme gizlemesi yok (" + yazdirGizli + ")");
+  await ofis.click('#v6-rapor-sekmeler button[data-sekme="genel"]');
+  await ofis.screenshot({ path: cikti + "/v6-15-raporlar.png", fullPage: true });
+  check(await ofis.evaluate(() => document.querySelectorAll("[style]").length) === 0, "v6 para ve stok sayfalarında satır içi stil yok");
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
   await ofis.waitForSelector("#tablo");
   check(await ofis.evaluate(() => !document.documentElement.classList.contains("v6") && !document.getElementById("v6-ust-kartlar") && !document.getElementById("v6-ara-satir")), "eski görünümde v6 hiç kurulmaz");
+  check(await ofis.evaluate(() => !document.querySelector("[data-v6]") && !document.querySelector(".v6-sayfa-gunsonu, .v6-stok, .v6-rapor")), "eski görünümde YD6 gözcüsü kurulmaz (data-v6 yok)");
   const tv6 = await ofisCtx.newPage();
   izle(tv6, "tv-v6");
   await tv6.goto(SITE + "/yaghane/tv.html");
