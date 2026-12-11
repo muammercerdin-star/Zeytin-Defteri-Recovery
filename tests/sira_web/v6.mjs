@@ -209,7 +209,8 @@ function ornek() {
   for (let i = 0; i <= 100; i += 5) {
     check(css.includes("html.yeni-panel.v6 .v6-r-" + i + " { bottom: " + i + "%; }"), "randıman basamağı " + i);
   }
-  check(css.includes("html.yeni-panel.v6 #ozet-kartlar,\nhtml.yeni-panel.v6 #ozet-hat,\nhtml.yeni-panel.v6 #ozet-dikkat { display: none; }"), "T2 kartları yalnız v6'da gizli (DOM'da kalır)");
+  check(css.includes("html.yeni-panel.v6 #ozet-kartlar { display: none; }"), "T2'nin altı küçük kartı yalnız v6'da gizli (DOM'da kalır)");
+  check(!/#ozet-hat[^{]*\{[^}]*display: none/.test(css) && !/#ozet-dikkat[^{]*\{[^}]*display: none/.test(css), "hat durumu (Bitti · yağı yaz) ve Dikkat kartı görünür kalır");
   const go = oku(js, "gosterge.js");
   const getir = go.slice(go.indexOf("export function gostergeHaftaSerisi"));
   check(getir.length > 0 && !/api\(|await|g\.[a-z]+ =/.test(getir), "gostergeHaftaSerisi salt okunur (istek ve atama yok)");

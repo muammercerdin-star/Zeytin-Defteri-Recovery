@@ -342,9 +342,9 @@ try {
   await ofis.waitForSelector("html.panel-hazir #panel-nav a");
   await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
   check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Gösterge paneli")), "yeni görünüm Gösterge paneli ile açılır (T2)");
-  check(await ofis.locator("#ozet-kartlar").isVisible() && await ofis.locator("#panel-yan").isVisible(), "masaüstünde sol menü ve gösterge kartları");
+  check(await ofis.locator("#v6-ust-kartlar").isVisible() && await ofis.locator("#panel-yan").isVisible(), "masaüstünde sol menü ve gösterge kartları (YD5: v6 üç kart)");
   const sayfaAdlari = { ozet: "Gösterge paneli", teslim: "Teslim bekleyenler", bitenler: "Bitenler", kayitlar: "Kayıtlar", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Kullanım", sira: "Canlı sıra" };
-  const sayfaOgesi = { ozet: "#ozet-kartlar", teslim: "#bitenler", bitenler: "#biten-tablo", kayitlar: "#rapor-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
+  const sayfaOgesi = { ozet: "#v6-ust-kartlar", teslim: "#bitenler", bitenler: "#biten-tablo", kayitlar: "#rapor-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
   for (const [sayfa, ad] of Object.entries(sayfaAdlari)) {
     await ofis.click('#panel-nav a[href="#' + sayfa + '"]');
     await ofis.waitForFunction((s) => document.documentElement.dataset.sayfa === s, sayfa);
@@ -523,20 +523,17 @@ try {
   const ozetTasma = await ofis.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(ozetTasma <= 1, "390 px'te gösterge panelinde yatay taşma yok: " + ozetTasma);
   await ofis.screenshot({ path: cikti + "/10b-gosterge-telefon.png", fullPage: true });
-  // Üst şerit (T1 düzeltmesi): orta genişlikte düğmeler aynı satırda, arama en az 180 px
+  // Üst şerit (T1 düzeltmesi; YD5: arama başlığın altında tam genişlik satırda): düğmeler aynı satırda, arama ≥ 180 px
   for (const genislik of [1300, 1100, 950]) {
     await ofis.setViewportSize({ width: genislik, height: 900 });
     await ofis.waitForTimeout(150);
     const serit = await ofis.evaluate(() => {
       const a = document.querySelector("#durakla-yer button").getBoundingClientRect();
       const b = document.getElementById("yeni-ac").getBoundingClientRect();
-      const ara = document.querySelector(".panel-araclar .ara-kutu").getBoundingClientRect();
+      const ara = document.querySelector("#v6-ara-satir .ara-kutu").getBoundingClientRect();
       return { ayniSatir: Math.abs(a.top - b.top) < 2, ara: Math.round(ara.width), araAltta: ara.top > b.bottom - 1 };
     });
-    check(serit.ayniSatir && serit.ara >= 180, genislik + " px: düğmeler aynı satırda, arama ≥ 180 px: " + JSON.stringify(serit));
-    if (genislik === 950) {
-      check(serit.araAltta, "950 px: çok darsa önce arama kutusu alt satıra iner");
-    }
+    check(serit.ayniSatir && serit.ara >= 180 && serit.araAltta, genislik + " px: düğmeler aynı satırda, arama altta ve ≥ 180 px: " + JSON.stringify(serit));
   }
   await ofis.setViewportSize({ width: 1366, height: 900 });
   // Çıkış + giriş: görünüm seçimi korunur (kişisel veri değil), kişisel kayıtlar silinir
@@ -947,6 +944,71 @@ try {
   await sahaSayfa.waitForFunction(() => (document.getElementById("saha-rozet").textContent || "").trim() === "● Çevrimiçi", null, { timeout: 8000 });
   check(true, "saha modu bağlantı gelince otomatik tek gönderim");
   await sahaCtx.close();
+
+  // ------------------------------------------------ YD5: v6 yeni panel düzeni (Günlük iş) ve v6 TV
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#ozet");
+  await ofis.waitForSelector("html.yeni-panel.v6.panel-hazir #panel-nav a");
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
+  const v6Kartlar = await ofis.evaluate(() => [...document.querySelectorAll("#v6-ust-kartlar > article")].map((a) => a.id));
+  esit(v6Kartlar, ["v6-kart-sira", "v6-kart-uretim", "v6-kart-kasa"], "v6 gösterge: üç üst kart");
+  await ofis.waitForFunction(() => (document.querySelector("#v6-kart-sira .v6-ust-deger") || {}).textContent);
+  check((await ofis.textContent("#v6-kart-sira .v6-ust-deger")).includes("kişi bekliyor"), "v6 sıra kartı gerçek veriyle");
+  check(await ofis.locator("#ozet-hat").isVisible() && await ofis.locator("#ozet-hafta").isVisible() && await ofis.locator("#v6-ozet-alt").isVisible(), "v6 gösterge: hat durumu, son 7 gün ve alt ızgara görünür");
+  const v6Gruplar = await ofis.evaluate(() => [...document.querySelectorAll("#panel-nav .panel-grup")].map((p) => p.textContent));
+  const v6Sira = ["Günlük iş", "Müşteri", "Para", "Stok", "Yayın", "İşletme", "Raporlar", "Yönetim"];
+  check(v6Gruplar.every((g, i) => i === 0 || v6Sira.indexOf(g) > v6Sira.indexOf(v6Gruplar[i - 1])) && v6Gruplar[0] === "Günlük iş", "v6 menü grupları sırası: " + v6Gruplar.join(", "));
+  check(await ofis.locator("#v6-ara-satir #ara").isVisible(), "v6 arama satırı mevcut #ara kutusu");
+  check(await ofis.evaluate(() => document.querySelectorAll("[style]").length) === 0, "v6 sayfasında satır içi stil yok");
+  await ofis.click('#panel-nav a[href="#ayarlar"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ayarlar");
+  check(!(await ofis.locator("#yeni-ac").isVisible()) && await ofis.locator("#saha-ust-dugme").isVisible() && !(await ofis.locator("#v6-ara-satir").isVisible()), "yönetim sayfasında üst barda yalnız Saha modu");
+  await ofis.click('#panel-nav a[href="#ozet"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
+  await ofis.locator("body").click({ position: { x: 900, y: 860 } });
+  await ofis.keyboard.press("F2");
+  await ofis.waitForSelector("html.v6-yeni-acik #yeni-form:not(.gizli)");
+  check((await ofis.textContent("#panel-baslik")).trim() === "Yeni müşteri" && await ofis.getAttribute('#panel-nav a[data-oge="yeni"]', "aria-current") === "page", "v6 yeni müşteri: başlık ve menü seçili");
+  check(await ofis.locator("#v6-yeni-sutun-1").isVisible() && await ofis.locator("#v6-yeni-sutun-2").isVisible() && !(await ofis.locator("#tablo").isVisible()), "v6 yeni müşteri iki sütun; sıra tablosu gizli");
+  const sutunlar = await ofis.evaluate(() => [document.getElementById("v6-yeni-sutun-1").getBoundingClientRect().left, document.getElementById("v6-yeni-sutun-2").getBoundingClientRect().left]);
+  check(sutunlar[1] > sutunlar[0] + 200, "masaüstünde iki sütun yan yana: " + JSON.stringify(sutunlar));
+  await ofis.fill("#y-kg", "850");
+  await ofis.waitForFunction(() => document.getElementById("v6-yeni-net").textContent === "850 kg");
+  check((await ofis.textContent("#v6-yeni-sira")).startsWith("#"), "verilecek sıra önizlemesi");
+  await ofis.screenshot({ path: cikti + "/v6-02-yeni-musteri.png", fullPage: true });
+  await ofis.fill("#y-kg", "");
+  await ofis.click("#yeni-vazgec");
+  await ofis.waitForFunction(() => !document.documentElement.classList.contains("v6-yeni-acik"));
+  check(await ofis.locator("#tablo").isVisible() && (await ofis.textContent("#panel-baslik")).trim() === "Canlı sıra", "form kapanınca Canlı sıra geri gelir");
+  await ofis.click('#panel-nav a[href="#teslim"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "teslim");
+  check(await ofis.locator("#v6-teslim-kartlar").isVisible() && await ofis.locator("#v6-teslim-kartlar > article").count() === 3 && !(await ofis.locator("#v6-bitenler-ust").isVisible()), "v6 teslim: üç özet kartı");
+  await ofis.screenshot({ path: cikti + "/v6-04-teslim.png", fullPage: true });
+  await ofis.click('#panel-nav a[href="#bitenler"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "bitenler");
+  check(await ofis.locator("#v6-bitenler-kartlar > article").count() === 4 && !(await ofis.locator("#v6-teslim-ust").isVisible()), "v6 bitenler: dört özet kartı");
+  await ofis.click('#v6-bitenler-cipler .v6-cip[data-suzgec="iptal"]');
+  check(await ofis.evaluate(() => document.documentElement.dataset.v6Suzgec) === "iptal", "bitenler süzgeci yalnız görünüm özniteliği");
+  const gorunenSatir = await ofis.evaluate(() => [...document.querySelectorAll("#biten-tablo tr")].filter((tr) => tr.offsetParent !== null && !tr.querySelector(".durum.iptal")).length);
+  check(gorunenSatir === 0, "İptal süzgecinde yalnız iptal satırları: " + gorunenSatir);
+  await ofis.click('#v6-bitenler-cipler .v6-cip[data-suzgec=""]');
+  await ofis.screenshot({ path: cikti + "/v6-05-bitenler.png", fullPage: true });
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.waitForSelector("#tablo");
+  check(await ofis.evaluate(() => !document.documentElement.classList.contains("v6") && !document.getElementById("v6-ust-kartlar") && !document.getElementById("v6-ara-satir")), "eski görünümde v6 hiç kurulmaz");
+  const tv6 = await ofisCtx.newPage();
+  izle(tv6, "tv-v6");
+  await tv6.goto(SITE + "/yaghane/tv.html");
+  await tv6.waitForSelector("#liste");
+  check(await tv6.evaluate(() => !document.documentElement.classList.contains("tv-v6") && !document.getElementById("tv6-bilgi")), "varsayılan TV düzeni aynı (v6 kurulmaz)");
+  await tv6.goto(SITE + "/yaghane/tv.html?gorunum=yeni");
+  await tv6.waitForSelector("html.tv-v6 #tv6-bilgi");
+  await tv6.waitForFunction(() => document.getElementById("tv6-tamamlanan").textContent !== "—");
+  check((await tv6.textContent("#tv6-tamamlanan")).includes("üretici"), "v6 TV bilgilendirme gerçek veriyle");
+  const tvAdlar = await tv6.evaluate(() => [...document.querySelectorAll(".tv2-buyuk")].map((e) => e.textContent).join(" | "));
+  check(!/ÖRNEK ÜRETİCİ|Örnek Üretici/.test(tvAdlar), "v6 TV'de ad varsayılan kısaltılmış: " + tvAdlar);
+  await tv6.screenshot({ path: cikti + "/v6-13-tv.png" });
+  await tv6.goto(SITE + "/yaghane/tv.html?gorunum=eski");
+  await tv6.close();
 
   // ------------------------------------------------ çıkış izi bırakmaz
   await hav.click("#cikis");

@@ -93,10 +93,9 @@ html.yeni-panel.v6 .v6-ozet-deger { margin: 0; font-size: 30px; font-weight: 800
 html.yeni-panel.v6 .v6-ozet-alt { margin: 6px 0 0; color: var(--p-soluk); font-size: 15px; }
 
 /* ---------------------------------------------------------------- Gösterge paneli (v6-01) */
-/* T2'nin altı küçük kartı, hat ve dikkat bölümleri yerine v6'nın üç kartı ve dikkat şeridi (öğeler DOM'da kalır). */
-html.yeni-panel.v6 #ozet-kartlar,
-html.yeni-panel.v6 #ozet-hat,
-html.yeni-panel.v6 #ozet-dikkat { display: none; }
+/* T2'nin altı küçük kartı yerine v6'nın üç kartı (öğeler DOM'da kalır). Hat durumu ("Bitti · yağı yaz" eylemi) ve
+   ayrıntılı Dikkat kartı işlev taşıdığı için görünür kalır; üstteki şerit uyarıların tek satırlık özetidir. */
+html.yeni-panel.v6 #ozet-kartlar { display: none; }
 html.yeni-panel.v6 .v6-ust-kartlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 0 0 18px; }
 html.yeni-panel.v6 .v6-ust-kart {
   display: flex; flex-direction: column; margin: 0; padding: 22px 24px; min-width: 0; background: var(--v6-kart);
