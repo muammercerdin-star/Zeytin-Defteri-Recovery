@@ -307,3 +307,11 @@ export function gostergeGorunur(gorunur) {
   haftaYukle();
   ciz();
 }
+
+/** YD5 v6: son 7 gün serisinin salt okunur hâli (yeni istek atmaz; mevcut rapor cevabından); veri yoksa null. */
+export function gostergeHaftaSerisi() {
+  if (!g.hafta || !g.veri) {
+    return null;
+  }
+  return haftalikSeri(g.hafta, g.veri.gun, bugunToplami(g.veri));
+}

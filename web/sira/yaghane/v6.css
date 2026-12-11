@@ -92,8 +92,106 @@ html.yeni-panel.v6 .v6-ozet-kart .v6-kart-etiket { color: var(--p-yesil-koyu); }
 html.yeni-panel.v6 .v6-ozet-deger { margin: 0; font-size: 30px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
 html.yeni-panel.v6 .v6-ozet-alt { margin: 6px 0 0; color: var(--p-soluk); font-size: 15px; }
 
+/* ---------------------------------------------------------------- Gösterge paneli (v6-01) */
+/* T2'nin altı küçük kartı, hat ve dikkat bölümleri yerine v6'nın üç kartı ve dikkat şeridi (öğeler DOM'da kalır). */
+html.yeni-panel.v6 #ozet-kartlar,
+html.yeni-panel.v6 #ozet-hat,
+html.yeni-panel.v6 #ozet-dikkat { display: none; }
+html.yeni-panel.v6 .v6-ust-kartlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 0 0 18px; }
+html.yeni-panel.v6 .v6-ust-kart {
+  display: flex; flex-direction: column; margin: 0; padding: 22px 24px; min-width: 0; background: var(--v6-kart);
+  border: 1px solid var(--p-cizgi); border-radius: var(--p-kose); box-shadow: var(--v6-golge);
+}
+html.yeni-panel.v6 .v6-ust-kart-ust { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+html.yeni-panel.v6 .v6-ust-deger { margin: 2px 0 0; font-size: 32px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+html.yeni-panel.v6 .v6-ust-alt { margin: 6px 0 0; font-size: 16px; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-ust-kart-alt {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px;
+  margin-top: auto; padding-top: 16px; border-top: 1px solid var(--p-cizgi);
+}
+html.yeni-panel.v6 .v6-ust-kart-ust + .v6-ust-deger { margin-bottom: 0; }
+html.yeni-panel.v6 .v6-ust-alt + .v6-ust-kart-alt,
+html.yeni-panel.v6 .v6-ust-deger + .v6-ust-kart-alt { margin-top: 18px; }
+html.yeni-panel.v6 .v6-ust-kart-sol { display: flex; flex-direction: column; min-width: 0; }
+html.yeni-panel.v6 .v6-ust-satir { font-size: 16px; }
+html.yeni-panel.v6 .v6-ust-satir-alt, html.yeni-panel.v6 .v6-ust-satir-ek { font-size: 14px; color: var(--p-soluk); }
+html.yeni-panel.v6 #v6-kart-sira .v6-ust-satir {
+  padding: 5px 12px; border-radius: 8px; background: var(--p-yesil-acik); border: 1px solid #BFE3B0; color: var(--p-yesil-koyu); font-size: 15px;
+}
+
+html.yeni-panel.v6 .v6-dikkat {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap;
+  margin: 0 0 18px; padding: 14px 20px; border-radius: var(--p-kose); background: var(--p-sari-acik); border: 1px solid #F0D28E;
+}
+html.yeni-panel.v6 .v6-dikkat.gizli { display: none; }
+html.yeni-panel.v6 .v6-dikkat-metin { margin: 0; flex: 1 1 420px; color: #5B3B00; font-size: 16px; }
+html.yeni-panel.v6 .v6-dikkat-metin strong { color: #8A5A00; }
+html.yeni-panel.v6 .v6-dikkat .v6-git {
+  padding: 6px 14px; border-radius: 8px; border: 1px solid #D9A33A; background: var(--v6-kart); color: #6E4700; font-size: 14px;
+}
+
+/* Son 7 gün: randıman noktaları çubukların üstünde (aynı 7 sütun); yükseklik %5 basamak sınıfıyla. */
+html.yeni-panel.v6 #ozet-hafta { display: flex; flex-direction: column; }
+html.yeni-panel.v6 #ozet-hafta > .panel-ozet-bolum-ust { order: 0; }
+html.yeni-panel.v6 #ozet-hafta > .v6-randiman { order: 1; }
+html.yeni-panel.v6 #ozet-hafta > .panel-ozet-icerik { order: 2; }
+html.yeni-panel.v6 .v6-randiman { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; height: 64px; margin-bottom: 6px; }
+html.yeni-panel.v6 .v6-randiman.gizli { display: none; }
+html.yeni-panel.v6 .v6-randiman-gun { position: relative; min-width: 0; border-bottom: 1px dashed var(--p-cizgi); }
+html.yeni-panel.v6 .v6-randiman-kuyu { position: absolute; inset: 18px 0 0; }
+html.yeni-panel.v6 .v6-nokta {
+  position: absolute; left: 50%; width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%;
+  background: var(--p-yesil-koyu); border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px var(--p-yesil-koyu);
+}
+html.yeni-panel.v6 .v6-randiman-bugun .v6-nokta { background: var(--p-yesil); }
+html.yeni-panel.v6 .v6-nokta-deger {
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 700;
+  color: var(--p-yesil-koyu); white-space: nowrap;
+}
+html.yeni-panel.v6 .v6-r-0 { bottom: 0%; }
+html.yeni-panel.v6 .v6-r-5 { bottom: 5%; }
+html.yeni-panel.v6 .v6-r-10 { bottom: 10%; }
+html.yeni-panel.v6 .v6-r-15 { bottom: 15%; }
+html.yeni-panel.v6 .v6-r-20 { bottom: 20%; }
+html.yeni-panel.v6 .v6-r-25 { bottom: 25%; }
+html.yeni-panel.v6 .v6-r-30 { bottom: 30%; }
+html.yeni-panel.v6 .v6-r-35 { bottom: 35%; }
+html.yeni-panel.v6 .v6-r-40 { bottom: 40%; }
+html.yeni-panel.v6 .v6-r-45 { bottom: 45%; }
+html.yeni-panel.v6 .v6-r-50 { bottom: 50%; }
+html.yeni-panel.v6 .v6-r-55 { bottom: 55%; }
+html.yeni-panel.v6 .v6-r-60 { bottom: 60%; }
+html.yeni-panel.v6 .v6-r-65 { bottom: 65%; }
+html.yeni-panel.v6 .v6-r-70 { bottom: 70%; }
+html.yeni-panel.v6 .v6-r-75 { bottom: 75%; }
+html.yeni-panel.v6 .v6-r-80 { bottom: 80%; }
+html.yeni-panel.v6 .v6-r-85 { bottom: 85%; }
+html.yeni-panel.v6 .v6-r-90 { bottom: 90%; }
+html.yeni-panel.v6 .v6-r-95 { bottom: 95%; }
+html.yeni-panel.v6 .v6-r-100 { bottom: 100%; }
+html.yeni-panel.v6 .v6-bolum-alt { margin: 14px 0 0; }
+
+/* Alt ızgara: Kasa & günlük hareketler · Yağ deposu & stok durumu */
+html.yeni-panel.v6 .v6-alt-izgara { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; align-items: start; }
+html.yeni-panel.v6 .v6-alt-sutun {
+  min-width: 0; padding: 22px 24px; background: var(--v6-kart); border: 1px solid var(--p-cizgi);
+  border-radius: var(--p-kose); box-shadow: var(--v6-golge);
+}
+html.yeni-panel.v6 .v6-alt-baslik { margin: 0 0 12px; font-size: 19px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--yazi); }
+html.yeni-panel.v6 .v6-alt-baslik::after { display: none; }
+html.yeni-panel.v6 .v6-alt-sutun .panel-kasa-gosterge,
+html.yeni-panel.v6 .v6-alt-sutun .panel-ozet-stok { margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+html.yeni-panel.v6 .v6-alt-sutun .panel-kasa-gosterge-izgara { grid-template-columns: minmax(0, 1fr); }
+html.yeni-panel.v6 .v6-kasa-sekil { margin: 12px 0; padding-top: 12px; border-top: 1px solid var(--p-cizgi); font-size: 14px; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-bos { margin: 0 0 8px; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-alt-sutun .gizli,
+html.yeni-panel.v6 .v6-bos.gizli,
+html.yeni-panel.v6 .v6-kasa-sekil.gizli { display: none; }
+
 /* ---------------------------------------------------------------- telefon / dar ekran */
 @media (max-width: 1000px) {
+  html.yeni-panel.v6 .v6-ust-kartlar,
+  html.yeni-panel.v6 .v6-alt-izgara { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel.v6 .panel-araclar button,
   html.yeni-panel.v6 .panel-araclar .dugme { min-height: 44px; padding: 6px 12px; }
 }

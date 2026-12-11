@@ -194,5 +194,29 @@ function ornek() {
   esit(H.randimanNoktalari(null), [], "seri yoksa nokta yok");
 }
 
+// ---------------------------------------------------------------- 8) Gösterge yapısı (v6-01)
+{
+  const gs = oku(js, "v6Gosterge.js");
+  for (const id of ["v6-ust-kartlar", "v6-dikkat", "v6-randiman", "v6-ozet-alt", "v6-ozet-kasa", "v6-ozet-stok", "v6-kasa-sekil"]) {
+    check(gs.includes('"' + id + '"'), "gösterge kimliği " + id);
+  }
+  check(gs.includes('for (const id of ["sira", "uretim", "kasa"])') && gs.includes('kart.id = "v6-kart-" + id;'), "üç kart kimliği v6-kart-sira/uretim/kasa");
+  check(gs.includes('"Kasa & günlük hareketler"') && gs.includes('"Yağ deposu & stok durumu"') && gs.includes('"Son 7 gün · işlenen zeytin ve günlük randıman"'), "bölüm başlıkları");
+  check(gs.includes('$("ozet-kasa")') && gs.includes('$("ozet-depo")'), "mevcut kasa ve stok kartları taşınır (yeniden yazılmaz)");
+  check(gs.includes('"v6-nokta v6-r-" + n.basamak'), "randıman noktası basamak sınıfıyla (satır içi stil yok)");
+  const css = oku(yag, "v6.css");
+  for (let i = 0; i <= 100; i += 5) {
+    check(css.includes("html.yeni-panel.v6 .v6-r-" + i + " { bottom: " + i + "%; }"), "randıman basamağı " + i);
+  }
+  check(css.includes("html.yeni-panel.v6 #ozet-kartlar,\nhtml.yeni-panel.v6 #ozet-hat,\nhtml.yeni-panel.v6 #ozet-dikkat { display: none; }"), "T2 kartları yalnız v6'da gizli (DOM'da kalır)");
+  const go = oku(js, "gosterge.js");
+  const getir = go.slice(go.indexOf("export function gostergeHaftaSerisi"));
+  check(getir.length > 0 && !/api\(|await|g\.[a-z]+ =/.test(getir), "gostergeHaftaSerisi salt okunur (istek ve atama yok)");
+  const kd = oku(js, "kasaDefteri.js");
+  const kg = kd.slice(kd.indexOf("export function kasaBugunSatirlari"), kd.indexOf("// ---------------------------------------------------------------- panel bağlantısı"));
+  check(kg.includes("export function kasaBugunSatirlari") && !/api\(|await|d\.[a-z]+ =|\.set\(|\.delete\(|kayit/.test(kg), "kasaBugunSatirlari salt okunur (istek, yazma, şifreleme yok)");
+  check(kg.includes("b.satirlar.slice()"), "kasa satırlarının kopyası döner");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD5 v6 yeni panel düzeni (web)");
 process.exit(bad ? 1 : 0);

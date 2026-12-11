@@ -298,6 +298,18 @@ export function gunSonuAcikMi() {
   return Boolean(b) && !b.kapanis;
 }
 
+/**
+ * YD5 v6 (Gösterge ve Bitenler kartları): bugünkü kasa satırlarının önbellekteki kopyası. Salt okunur: istek atmaz,
+ * yazmaz, önbelleği değiştirmez. Defter hazır değilse ya da bugün henüz yüklenmediyse null.
+ */
+export function kasaBugunSatirlari() {
+  if (!defterHazir() || !bugun()) {
+    return null;
+  }
+  const b = d.gunler.get(bugun());
+  return b && Array.isArray(b.satirlar) ? b.satirlar.slice() : null;
+}
+
 // ---------------------------------------------------------------- panel bağlantısı
 
 /** panel.js'in kurduğu sayfa kabı (bir kez). */
