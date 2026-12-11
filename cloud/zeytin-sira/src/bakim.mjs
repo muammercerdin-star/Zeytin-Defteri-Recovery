@@ -4,6 +4,7 @@
 // fabrika anahtarıyla şifrelenir (veri_sifreli); sunucu okumaz ve loga yazmaz.
 import { gocBakimVar, gocOlayVar, sutunVar } from "./sema.mjs";
 import { DAKIKA, SAAT, TR_OFFSET_MS, dakikaOf, yaghaneGunu } from "./zaman.mjs";
+import { yonetimGerekli } from "./yetki.mjs";
 
 export const MAKINE_TURLERI = ["KIRICI", "MALAKSOR", "DEKANTOR", "SEPARATOR", "KANTAR", "DIGER"];
 export const BAKIM_TURLERI = ["PERIYODIK", "ARIZA", "PARCA"];
@@ -446,6 +447,7 @@ async function bakimDurumuGetir(request, env, simdi, y) {
 
 async function makineEkle(request, env, simdi, y) {
   const o = await bakimOturumu(request, env, simdi, true, y);
+  await yonetimGerekli(env.DB, o, y.Hata);
   const veri = await y.govdeOku(request);
   const ad = makineAdiOku(veri.ad, y.Hata);
   const tur = makineTuruOku(veri.tur, y.Hata);
@@ -469,6 +471,7 @@ async function makineEkle(request, env, simdi, y) {
 
 async function makineDuzenle(request, env, simdi, id, y) {
   const o = await bakimOturumu(request, env, simdi, true, y);
+  await yonetimGerekli(env.DB, o, y.Hata);
   const veri = await y.govdeOku(request);
   const surum = typeof veri.surum === "number" ? tamSayi(veri.surum, 1, Number.MAX_SAFE_INTEGER) : null;
   if (surum === null) {

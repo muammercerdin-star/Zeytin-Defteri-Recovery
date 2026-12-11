@@ -38,6 +38,8 @@ import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.m
 import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { smsGunAlani, smsIstegi, smsSiraDegistiGuvenli } from "./sms.mjs";
+// YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
+import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
 const GOVDE_SINIRI = 4096;
@@ -336,6 +338,7 @@ async function gunListesi(request, env, simdi) {
     istek_bugun: Number(sayac?.n || 0),
     isabet,
     sira: h.sira,
+    yetki: await yetkiDurumu(env.DB, o),
     ...(await smsGunAlani(env, o, satirlar, simdi)),
   });
 }
@@ -2496,6 +2499,7 @@ async function kullaniciListesi(request, env, simdi) {
 async function kullaniciEkle(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
+  await yonetimGerekli(env.DB, o, Hata);
   const veri = await govdeOku(request);
   const ad = String(veri.kullanici_adi || "").trim().toLowerCase();
   if (!KULLANICI_DESENI.test(ad)) {
@@ -2558,6 +2562,10 @@ async function kullaniciSifre(request, env, simdi, id) {
   if (k.patron && !o.patron) {
     throw new Hata(403, "YETKI_YOK", PATRON_YETKI);
   }
+  // Kişinin kendi şifresi her zaman serbest; başkasınınki yonetim_patron = 1 iken yalnız patronda.
+  if (k.id !== o.kullanici_id) {
+    await yonetimGerekli(env.DB, o, Hata);
+  }
   yeniSifreDenetle(veri.sifre);
   if (k.id === o.kullanici_id && !(await sifreDogru(String(veri.eski_sifre || ""), k.sifre_ozeti))) {
     throw new Hata(403, "ESKI_SIFRE", "Şu anki şifren yanlış.");
@@ -2581,6 +2589,7 @@ async function kullaniciSil(request, env, simdi, id) {
   if (k.patron && !o.patron) {
     throw new Hata(403, "YETKI_YOK", PATRON_YETKI);
   }
+  await yonetimGerekli(env.DB, o, Hata);
   if (k.id === o.kullanici_id && k.patron && (await patronSayisi(env.DB, o.yaghane_id)) <= 1) {
     throw new Hata(409, "SON_PATRON", "Son patron kendi hesabını silemez.");
   }
@@ -2764,6 +2773,7 @@ async function ayarDegistir(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
   const veri = await govdeOku(request);
+  await ayarYetkisiDenetle(env.DB, o, veri, Hata);
   let kapasite = o.kapasite_kg_saat;
   let baslangic = o.gun_baslangic;
   if (veri.kapasite_kg_saat !== undefined) {
@@ -2831,12 +2841,14 @@ async function ayarDegistir(request, env, simdi) {
   await kasaAyariYaz(env.DB, o, veri, sonuc);
   await kantarCagir(Hata, () => kantarAyariYaz(env.DB, o, veri, sonuc));
   await bakimAyariYaz(env.DB, o, veri, sonuc, bakimYardim());
+  await yonetimAyariYaz(env.DB, o, veri, sonuc);
   return json(sonuc);
 }
 
 async function anahtarIzi(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
+  await yonetimGerekli(env.DB, o, Hata);
   const veri = await govdeOku(request);
   if (typeof veri.iz !== "string" || !IZ_DESENI.test(veri.iz)) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Anahtar izi geçersiz.");

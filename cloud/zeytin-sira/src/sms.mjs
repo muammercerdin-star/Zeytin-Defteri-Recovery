@@ -2,6 +2,7 @@
 // Düz telefon numarası D1'e, olay tablosuna, loglara ve hata cevaplarına ASLA yazılmaz.
 import { patronItele } from "./patron_bildirim.mjs";
 import { sutunVar } from "./sema.mjs";
+import { yonetimGerekli } from "./yetki.mjs";
 import { SMS_SAGLAYICILAR, kopruAcikMi, kopruGonder, saglayiciGonder, saglayiciHazirMi } from "./sms_saglayici.mjs";
 import { onundekiler } from "./tahmin.mjs";
 import { DAKIKA, GUN_MS, TR_OFFSET_MS, dakikaOf, saatDakika, yaghaneGunu } from "./zaman.mjs";
@@ -492,6 +493,7 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
     return json(await smsDurumGetir(env, o, simdi));
   }
   if (yol === "/api/yaghane/sms/ayar" && yontem === "PUT") {
+    await yonetimGerekli(env.DB, o, Hata);
     const veri = await govdeOku(request);
     return json(await smsAyarYaz(env, o, veri, Hata));
   }
@@ -512,6 +514,7 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
     return json(await satirGonder(env, o.yaghane_id, id, tel || null, simdi, ctx, Hata));
   }
   if (yol === "/api/yaghane/sms/temizle" && yontem === "POST") {
+    await yonetimGerekli(env.DB, o, Hata);
     await govdeOku(request);
     const r = await env.DB.prepare(
       "UPDATE sms_kuyruk SET durum = 'IPTAL', tel_sifreli = NULL " +

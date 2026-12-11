@@ -33,3 +33,5 @@ node --no-warnings tests/sira_worker/stok.mjs
 node --no-warnings tests/sira_worker/stok_dokum.mjs
 # T9: dönem raporları (/rapor ayar alanları, /kasa?bas=&son=, /depo?bas=&son=&sonra=, /pirina?bas=&son=, 05:00/özel sınır).
 node --no-warnings tests/sira_worker/rapor.mjs
+# YD1: yönetim yetkisi (goc-yetki.sql, yonetim_patron; kısıtlı uçlar/alanlar, günlük iş açık, kendi şifresi serbest).
+node --no-warnings tests/sira_worker/yetki.mjs
