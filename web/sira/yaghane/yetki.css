@@ -3,6 +3,8 @@
 .yetki-kart fieldset { border: 0; margin: 0 0 0.5rem; padding: 0; }
 .yetki-kart legend { font-weight: 600; margin-bottom: 0.25rem; }
 .yetki-secenek { align-items: center; display: flex; gap: 0.5rem; margin: 0.25rem 0; }
+.yetki-secenek { justify-content: flex-start; }
+.yetki-secenek input { width: auto; flex: 0 0 auto; }
 .yetki-durum { font-weight: 600; }
 .yetki-not { color: #8a4b00; font-weight: 600; }
 html.yetki-yalniz-patron [data-yetki-pasif="1"] { cursor: not-allowed; opacity: 0.5; }
