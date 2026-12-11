@@ -3,7 +3,7 @@
 // Yalnız yeni görünümde çalışır: v6Kabuk.js (panel.js kur() içinden) çağırır; eski görünümde ve havuzcuda hiçbir işlevi
 // çağrılmaz. Yeni sunucu ucu, istek, şifreleme ya da para yazımı yoktur. Mevcut kartlar (aynı düğüm, id ve dinleyiciyle)
 // yalnız aynı sayfa içinde sütun kabına alınır; içerikleri ve akışları değişmez.
-import { v6HataYaz } from "./v6Para.js";
+import { v6HataYaz, v6IcKap, v6Izle, v6Oge } from "./v6Para.js";
 import { v6KayitlarAc } from "./v6Rapor.js";
 import { V6_GIZLI_OGELER, V6_MENU_ADLARI, v6SayfaAdi, v6Yonlendirme } from "./v6YonetimHesap.js";
 import { v6SistemKur, v6SistemSayfa, v6SistemVerisi } from "./v6Sistem.js";
@@ -76,6 +76,13 @@ function kayitlarTasi(kaplar) {
   rapor.append(kart);
 }
 
+// ---------------------------------------------------------------- Makine ve bakım (v6-14)
+
+/** bakim.js sayfayı her çizişte: kaba sınıf (sıra, iki sütun ve rozetler CSS'te). Yeni öğe yok. */
+function bakimIsle(kap) {
+  kap.classList.add("v6-bakim");
+}
+
 // ---------------------------------------------------------------- v6Kabuk.js'in çağırdıkları
 
 /** Sayfa başlığı v6 adıyla (yalnız yeni adı olan sayfada; panel.js ustBaslik'ten sonra). */
@@ -106,6 +113,12 @@ export function v6YonetimKur(kaplar) {
     window.addEventListener("hashchange", () => guvenli("yönlendirme", yonlendir));
     menuGozcusu();
     kayitlarTasi(kaplar);
+  });
+  guvenli("bakım", () => {
+    const kap = v6IcKap(kaplar, "bakim");
+    if (kap) {
+      v6Izle(kap, "bakım", bakimIsle);
+    }
   });
   guvenli("sistem", () => v6SistemKur(kaplar));
 }
