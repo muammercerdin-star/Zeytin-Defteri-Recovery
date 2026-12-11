@@ -55,6 +55,23 @@ html.yeni-panel.v6 .v6-bakim .panel-bakim-cubuk { height: 10px; border-radius: 9
 html.yeni-panel.v6 .v6-bakim .panel-bakim-alt { display: inline-block; margin: 8px 0 0; padding: 2px 10px; border-radius: 999px; font-weight: 600; }
 html.yeni-panel.v6 .v6-bakim .panel-bakim-tablo th { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--p-soluk); }
 
+/* ---------------------------------------------------------------- Ayarlar ve tarife (v6-16) */
+html.yeni-panel.v6 .v6-ayarlar {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; max-width: none;
+}
+html.yeni-panel.v6 .v6-ayarlar > :not(.v6-ayar-sutun) { grid-column: 1 / -1; }
+html.yeni-panel.v6 .v6-ayar-sutun { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+html.yeni-panel.v6 .v6-ayar-sutun > .kart { margin: 0; max-width: none; padding: 22px 24px; border-radius: var(--p-kose); }
+html.yeni-panel.v6 #ayar-form .dugmeler .ana { width: 100%; }
+html.yeni-panel.v6 .v6-modul-liste { margin: 0; padding: 0; list-style: none; }
+html.yeni-panel.v6 .v6-modul {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--p-cizgi);
+}
+html.yeni-panel.v6 .v6-modul:last-child { border-bottom: 0; }
+html.yeni-panel.v6 .v6-modul-govde p { margin: 4px 0 0; }
+html.yeni-panel.v6 .v6-modul-sag { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+html.yeni-panel.v6 #sms-ayar-kart .not { overflow-wrap: anywhere; }
+
 /* ---------------------------------------------------------------- Sistem & Kullanım (v6-19) */
 html.yeni-panel.v6 .v6-sistem > #v6-sistem-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html.yeni-panel.v6 .v6-sistem-izgara { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin: 0 0 20px; }

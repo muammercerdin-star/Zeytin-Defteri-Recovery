@@ -3,12 +3,13 @@
 // Yalnız yeni görünümde çalışır: v6Kabuk.js (panel.js kur() içinden) çağırır; eski görünümde ve havuzcuda hiçbir işlevi
 // çağrılmaz. Yeni sunucu ucu, istek, şifreleme ya da para yazımı yoktur. Mevcut kartlar (aynı düğüm, id ve dinleyiciyle)
 // yalnız aynı sayfa içinde sütun kabına alınır; içerikleri ve akışları değişmez.
+import { el } from "./ortak.js";
 import { v6HataYaz, v6IcKap, v6Izle, v6Oge } from "./v6Para.js";
 import { v6KayitlarAc } from "./v6Rapor.js";
-import { V6_GIZLI_OGELER, V6_MENU_ADLARI, v6SayfaAdi, v6Yonlendirme } from "./v6YonetimHesap.js";
+import { V6_GIZLI_OGELER, V6_MENU_ADLARI, YD4_GELECEK, modulSatirlari, v6SayfaAdi, v6Yonlendirme } from "./v6YonetimHesap.js";
 import { v6SistemKur, v6SistemSayfa, v6SistemVerisi } from "./v6Sistem.js";
 
-const y = { kuruldu: false, veri: null };
+const y = { kuruldu: false, veri: null, sol: null, sag: null, moduller: null };
 
 function $(id) {
   return document.getElementById(id);
@@ -83,6 +84,103 @@ function bakimIsle(kap) {
   kap.classList.add("v6-bakim");
 }
 
+// ---------------------------------------------------------------- Ayarlar ve tarife (v6-16)
+
+const SOL_KARTLAR = ["ayar-form", "kasa-ayar-kart", "kantar-ayar-kart", "bakim-ayar-kart"];
+const SAG_KARTLAR = ["v6-moduller", "yetki-kart", "sms-ayar-kart", "v6-yd4"];
+
+function sutun(id) {
+  const s = v6Oge("div", "v6-ayar-sutun");
+  s.id = id;
+  return s;
+}
+
+function modulKarti() {
+  const kart = v6Oge("section", "kart v6-moduller");
+  kart.id = "v6-moduller";
+  const h = el("h3", "v6-kart-baslik", "Aktif modüller");
+  h.id = "v6-moduller-baslik";
+  kart.setAttribute("aria-labelledby", h.id);
+  kart.append(h, el("ul", "v6-modul-liste"));
+  return kart;
+}
+
+function modulCiz() {
+  const liste = y.moduller ? y.moduller.querySelector(".v6-modul-liste") : null;
+  if (!liste) {
+    return;
+  }
+  liste.textContent = "";
+  for (const m of modulSatirlari(y.veri ? y.veri.ayar : null)) {
+    const li = el("li", "v6-modul");
+    li.dataset.modul = m.kod;
+    const govde = el("div", "v6-modul-govde");
+    govde.append(el("strong", null, m.ad), el("p", "not", m.alt));
+    const sag = el("div", "v6-modul-sag");
+    sag.append(el("span", "v6-durum " + (m.acik ? "acik" : "kapali"), m.durum));
+    if (m.kart && $(m.kart)) {
+      const git = el("button", "v6-git-dugme", "Ayara git →");
+      git.type = "button";
+      git.addEventListener("click", () => $(m.kart).scrollIntoView({ block: "start" }));
+      sag.append(git);
+    }
+    li.append(govde, sag);
+    liste.append(li);
+  }
+}
+
+function yd4Karti() {
+  const kart = v6Oge("section", "kart v6-yd4");
+  kart.id = "v6-yd4";
+  kart.append(el("h3", "v6-kart-baslik", "Yoğunluk ve kapasite önerisi"), el("p", "not", YD4_GELECEK));
+  return kart;
+}
+
+/** Kartlar sütunlara yerleşir; sonradan eklenen kart (yetki.js #yetki-kart'ı formun ardına koyar) sağa alınır. */
+function ayarYerlestir() {
+  if (!y.sol || !y.sag) {
+    return;
+  }
+  for (const id of SOL_KARTLAR) {
+    const k = $(id);
+    if (k && k.parentElement !== y.sol) {
+      y.sol.append(k);
+    }
+  }
+  const sag = SAG_KARTLAR.map((id) => $(id)).filter(Boolean);
+  const yerinde = sag.every((k, i) => k.parentElement === y.sag && y.sag.children[i] === k);
+  if (!yerinde) {
+    y.sag.append(...sag);
+  }
+}
+
+function ayarlarKur(kaplar) {
+  const kap = kaplar.get("ayarlar");
+  if (!kap) {
+    return;
+  }
+  kap.classList.add("v6-ayarlar");
+  const form = $("ayar-form");
+  if (form) {
+    const h = v6Oge("h3", "v6-kart-baslik", "Kapasite, vardiya ve sıkım tarifesi");
+    form.prepend(h);
+  }
+  y.sol = sutun("v6-ayar-sol");
+  y.sag = sutun("v6-ayar-sag");
+  y.moduller = modulKarti();
+  kap.prepend(y.sol, y.sag);
+  y.sag.append(y.moduller);
+  ayarYerlestir();
+  y.sag.append(yd4Karti());
+  ayarYerlestir();
+  if (typeof MutationObserver === "undefined") {
+    return;
+  }
+  const g = new MutationObserver(() => guvenli("ayarlar", ayarYerlestir));
+  g.observe(y.sol, { childList: true });
+  g.observe(kap, { childList: true });
+}
+
 // ---------------------------------------------------------------- v6Kabuk.js'in çağırdıkları
 
 /** Sayfa başlığı v6 adıyla (yalnız yeni adı olan sayfada; panel.js ustBaslik'ten sonra). */
@@ -120,6 +218,7 @@ export function v6YonetimKur(kaplar) {
       v6Izle(kap, "bakım", bakimIsle);
     }
   });
+  guvenli("ayarlar", () => ayarlarKur(kaplar));
   guvenli("sistem", () => v6SistemKur(kaplar));
 }
 
@@ -140,5 +239,9 @@ export function v6YonetimVerisi(veri, anahtarDurumu) {
   }
   y.veri = veri || null;
   guvenli("başlık", () => baslikDuzelt(document.documentElement.dataset.sayfa));
+  guvenli("ayarlar", () => {
+    ayarYerlestir();
+    modulCiz();
+  });
   guvenli("sistem", () => v6SistemVerisi(veri));
 }
