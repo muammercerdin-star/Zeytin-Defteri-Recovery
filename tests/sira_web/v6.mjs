@@ -218,5 +218,38 @@ function ornek() {
   check(kg.includes("b.satirlar.slice()"), "kasa satırlarının kopyası döner");
 }
 
+// ---------------------------------------------------------------- 9) Yeni müşteri & tartım (v6-02)
+{
+  const gu = oku(js, "v6Gunluk.js");
+  for (const id of ["v6-yeni-sutun-1", "v6-yeni-sutun-2", "v6-yeni-onizleme", "v6-yeni-net", "v6-yeni-sira", "v6-sira-ozeti"]) {
+    check(gu.includes('"' + id + '"'), "yeni müşteri kimliği " + id);
+  }
+  check(gu.includes('"1. Üretici & geliş şekli"') && gu.includes('"2. Kantar & tartım hesabı"'), "iki sütun başlığı");
+  check(!/\.value\s*=[^=]|\.checked\s*=[^=]|\.click\(\)|requestSubmit|\.submit\(|dispatchEvent/.test(gu), "v6Gunluk form alanlarına yazmaz, göndermez, tıklamaz");
+  check(!/\.append\(\$\(|\.prepend\(\$\(|insertBefore|replaceWith|\.remove\(\)/.test(gu), "mevcut form alanları yerinden oynatılmaz (#y-kg üst kutusu .ayarlar'ın doğrudan çocuğu kalır)");
+  check(gu.includes('form.addEventListener("input", onizlemeCiz);'), "önizleme yalnız alan değişince okunur");
+  const ofis = oku(yag, "ofis.html");
+  check(ofis.includes("Telefon (isteğe bağlı — sırası gelince aramak için; sunucuya gitmez)"), "telefon: sunucuya gitmez notu yerinde");
+  check(oku(js, "kantarPanel.js").includes("ayarlar.insertBefore(kutu, kgKutu);"), "kantarPanel #yk-kutu'yu #y-kg kutusunun önüne ekler (v6 ızgarası buna göre)");
+  const css = oku(yag, "v6.css");
+  check(css.includes('html.yeni-panel.v6.v6-yeni-acik .panel-sayfa[data-sayfa="sira"] { display: none; }'), "form açıkken sıra içeriği gizli");
+  check(css.includes("grid-auto-flow: row dense") && css.includes("> #yk-kutu,") && css.includes("> div:has(#y-kg),"), "iki sütun ızgarası");
+  // Önizleme hesapları (kantar.js netKiloHesapla ile aynı kural)
+  const n1 = H.netOnizleme({ brut: "4240", dara: "1540" });
+  esit([n1.kg, n1.gecici, n1.metin], [2700, false, "(4.240 kg brüt − 1.540 kg dara)"], "net = brüt − dara");
+  const n2 = H.netOnizleme({ brut: "3420", tahminiDara: "1450" });
+  esit([n2.kg, n2.gecici, n2.metin], [1970, true, "(3.420 kg brüt − 1.450 kg tahmini dara)"], "tahmini dara ile geçici net");
+  esit(H.netOnizleme({ brut: "100", dara: "200" }).hata, "Dara 0 ile brüt kilo arasında olmalı.", "hatalı darada kantar.js hatası");
+  esit([H.netOnizleme({ kg: "850" }).kg, H.netOnizleme({ kg: "850" }).metin], [850, "(elle girilen kilo)"], "kantar kapalıyken Kilo alanı");
+  esit(H.netOnizleme({}).kg, null, "boş form → net yok");
+  esit(H.siraOnizleme(ornek()), { no: 5, sonTahmini: "~02:00" }, "verilecek sıra: en büyük no + 1, sıra sonu tahmini");
+  const d = ornek();
+  d.ayar.duraklama = SIMDI;
+  esit(H.siraOnizleme(d).sonTahmini, "", "duraklamada tahmin yok");
+  esit(H.siraOnizleme(null), { no: 1, sonTahmini: "" }, "veri yokken sıra 1");
+  esit(H.siraOzetiMetni(ornek()), "1 kişi bekliyor (2.700 kg) · Sıradaki: #4 Kod 2963", "bugünkü sıra özeti (isim yok)");
+  esit(H.siraOzetiMetni(null), "—", "veri yokken —");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD5 v6 yeni panel düzeni (web)");
 process.exit(bad ? 1 : 0);
