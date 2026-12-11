@@ -74,6 +74,22 @@ const AMB = {
   esit(H.depoKartlari(null), [], "depo: veri yoksa kart yok");
 }
 
+// ---------------------------------------------------------------- 2) Kasa süzgeci: yalnız ekleme
+{
+  const sz = [
+    { yon: "G", kaynak: "CARI", sekil: "nakit" },
+    { yon: "G", kaynak: "GIRIS", sekil: "havale" },
+    { yon: "C", kaynak: "MASRAF", sekil: "nakit" },
+    { yon: "C", kaynak: "MASRAF", sekil: "kart" },
+    { yon: "G", kaynak: "CARI", sekil: "kart" },
+  ];
+  const say = (f) => KH.kasaSuz(sz, f).length;
+  esit(["hepsi", "girisler", "masraflar", "nakit"].map(say), [5, 3, 2, 2], "kasa: mevcut süzgeç sonuçları aynı");
+  check(say("banka") === 3, "kasa: banka = havale + kart");
+  esit(Object.keys(KH.KASA_FILTRELERI), ["hepsi", "girisler", "masraflar", "nakit", "banka"], "kasa: banka sona eklendi");
+  check(oku(yag, "v6.css").includes('html.yeni-panel:not(.v6) .panel-kasa-suz [data-filtre="banka"] { display: none; }'), "kasa: banka düğmesi yalnız v6'da");
+}
+
 // ---------------------------------------------------------------- 3) Sahte DOM: gözcü ve gün sonu kantar kartı
 class Sinif extends Set {
   contains(x) {

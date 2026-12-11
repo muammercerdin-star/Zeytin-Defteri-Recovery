@@ -316,6 +316,8 @@ export function kapanisNesnesi(g) {
 
 /** Kasa tablosu süzgeçleri. */
 export const KASA_FILTRELERI = { hepsi: "Hepsi", girisler: "Girişler", masraflar: "Masraflar", nakit: "Nakit" };
+// YD6: IBAN / Banka süzgeci (havale ve kart). Yalnız ekleme; düğmesi yalnız v6'da görünür (v6.css).
+KASA_FILTRELERI.banka = "IBAN / Banka";
 
 /** Süzgeç: hepsi; girisler (yön G); masraflar (MASRAF kaynaklı); nakit (nakit ödeme). İptaller "hepsi"de görünür. */
 export function kasaSuz(satirlar, filtre) {
@@ -328,6 +330,9 @@ export function kasaSuz(satirlar, filtre) {
   }
   if (filtre === "nakit") {
     return liste.filter((s) => s.sekil === "nakit");
+  }
+  if (filtre === "banka") {
+    return liste.filter((s) => s.sekil === "havale" || s.sekil === "kart");
   }
   return liste;
 }

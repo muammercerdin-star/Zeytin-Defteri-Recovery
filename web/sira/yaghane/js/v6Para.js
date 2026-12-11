@@ -132,6 +132,21 @@ function gunSonuIsle(kap) {
   }
 }
 
+// Kasa (v6-10): koyu karta bağlı "Açılış devri" bağlantısı kartların altında; banka süzgeci kasaHesap.js'te.
+
+function kasaIsle(kap) {
+  v6Temizle(kap);
+  kap.classList.add("v6-sayfa-kasa");
+  const nakit = kap.querySelector("#kasa-kart-nakit");
+  if (!nakit || !nakit.parentElement || nakit.parentElement.parentElement !== kap) {
+    return;
+  }
+  const bag = v6Oge("p", "v6-kasa-devir");
+  bag.id = "v6-kasa-devir";
+  bag.append(v6Baglanti("#gunsonu", "Açılış devri gir / düzenle →"));
+  nakit.parentElement.after(bag);
+}
+
 /** v6Kabuk.v6Kur'dan bir kez: para, stok ve rapor sayfalarının kapları izlemeye alınır. */
 export function v6ParaKur(kaplar) {
   if (!kok().classList.contains("yeni-panel")) {
@@ -140,6 +155,10 @@ export function v6ParaKur(kaplar) {
   const gunsonu = v6IcKap(kaplar, "gunsonu");
   if (gunsonu) {
     v6Izle(gunsonu, "gün sonu", gunSonuIsle);
+  }
+  const kasa = v6IcKap(kaplar, "kasa");
+  if (kasa) {
+    v6Izle(kasa, "kasa", kasaIsle);
   }
   v6StokKur(kaplar);
 }
