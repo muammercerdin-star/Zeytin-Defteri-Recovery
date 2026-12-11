@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B1D28">
+<title>Kişisel veriler · Yağhane sırası</title>
+<link rel="stylesheet" href="/stil.css">
+</head>
+<body>
+<header class="marka-cubuk"><div class="marka-ic"><a class="marka" href="https://zeytindefteri.tr/" rel="noopener"><span class="isaret" aria-hidden="true">Z</span>Zeytin Defteri</a><span class="marka-alt">Yağhane sırası</span></div></header>
+<main class="kvkk">
+  <h1>Kişisel verilerin hakkında aydınlatma</h1>
+  <p class="not">Yağhane sırası · Sürüm 1.0 · 11 Aralık 2026</p>
+  <p>Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. maddesi uyarınca, zeytinini sıkmaya getirdiğin yağhanenin
+    "Yağhane sırası" sistemini kullanırken kişisel verilerinin nasıl işlendiğini anlatır. Bilgilendirme amaçlıdır; sözleşme ya da rıza beyanı değildir.</p>
+
+  <section class="kart">
+    <h2 id="bolum-1">1. Kim sorumlu?</h2>
+    <ul>
+      <li><strong>Veri sorumlusu, zeytinini getirdiğin yağhanedir.</strong> Yağhanenin adı fişinde ve sıra sayfanın üstünde yazar.</li>
+      <li><strong>Zeytin Defteri yalnız sistemi sağlar</strong> (veri işleyen). Kayıtları yağhane adına saklar ve iletir; kendi amacı için kullanmaz.</li>
+    </ul>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-2">2. Sistem nasıl işler?</h2>
+    <ol>
+      <li><strong>Geliş ve kayıt:</strong> Yağhane seni sıraya alır. Sana dört haneli bir sıra kodu verilir; adını söylemek isteğe bağlıdır.</li>
+      <li><strong>Kantar (yağhane açtıysa):</strong> Aracın plakası ve tartım kiloları yazılır; plaka şifrelenir.</li>
+      <li><strong>Sıra takibi:</strong> Fişteki QR ya da bağlantıyla sıranı kendi telefonundan izlersin. Salondaki ekranda ve sıra listesinde adın yalnız kısaltılmış ya da maskeli görünür ("Al* Özd**" gibi).</li>
+      <li><strong>Sıkım:</strong> Zeytinin makineye girince ve yağın çıkınca durum güncellenir; kilo, yağ miktarı ve randıman kaydedilir.</li>
+      <li><strong>Teslim ve ödeme (yağhane açtıysa):</strong> Sıkım ücreti, kap, ödeme şekli ve ödenmeyen kısım (cari hesap) kaydedilir.</li>
+      <li><strong>SMS (yağhane açtıysa ve sen onay verdiysen):</strong> Telefonuna durum mesajı gider.</li>
+    </ol>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-3">3. Hangi bilgiler işlenir?</h2>
+    <ul>
+      <li><strong>Kimlik:</strong> Ad soyad (isteğe bağlı), köy (isteğe bağlı).</li>
+      <li><strong>İletişim:</strong> Telefon numarası (isteğe bağlı; aşağıdaki 5. maddeye bak).</li>
+      <li><strong>Araç:</strong> Plaka ve dara kilosu (yalnız kantar kullanan yağhanede).</li>
+      <li><strong>İşlem:</strong> Sıra kodu, sıra numarası, kap türü ve adedi, zeytin kilosu, çıkan yağ, randıman, yağhane yazarsa asit değeri ve hak yağı, geliş, başlama, bitiş ve teslim saatleri.</li>
+      <li><strong>Finans (yalnız kasa ve cari açık yağhanede):</strong> Ücret, ödeme şekli, tahsilat, cari bakiye, kısa notlar.</li>
+    </ul>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-4">4. Bilgilerin nasıl korunur?</h2>
+    <ul>
+      <li><strong>Şifreleme cihazda yapılır.</strong> Adın, plakan, tutarlar, notlar ve telefonun yağhanenin bilgisayarında ya da telefonunda,
+        yağhanenin kendi "fabrika anahtarı" ile şifrelenir (AES-GCM, 256 bit). Sunucuya yalnız şifreli hâli gider.</li>
+      <li><strong>Sunucu okuyamaz.</strong> Fabrika anahtarı sunucuda tutulmaz. Sistemin barındırıldığı altyapı da Zeytin Defteri de bu bilgileri okuyamaz. Tek istisna SMS gönderimidir (5. madde).</li>
+      <li><strong>Şifresiz kalanlar kişiyi tanıtmaz:</strong> Sıra kodu, kilo, yağ miktarı, randıman, saatler ve kilo başı ücret gibi işletme sayıları.</li>
+      <li><strong>Kimler görür:</strong> Yalnız fabrika anahtarı kendi cihazında bulunan yağhane çalışanları. Havuzcu hesabı para kayıtlarını göremez.</li>
+      <li><strong>Sıra sayfan:</strong> Sıra kodun tek başına yetmez; ikinci bir bilgi (telefonunun son iki hanesi ya da kasa sayın) istenir.</li>
+    </ul>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-5">5. Telefon numaran</h2>
+    <ul>
+      <li><strong>Vermek zorunda değilsin.</strong> Verirsen yalnız yağhanenin seni araması, sıra bağlantını sana iletmesi ya da SMS göndermesi için kullanılır.</li>
+      <li><strong>Sıra sayfanı açmak için</strong> numaranın kendisi değil, yalnız son iki hanesinden türetilen tuzlu bir özet saklanır (24 saat).</li>
+      <li><strong>Onay vermezsen</strong> numara yalnız o günkü sıra için yağhanenin cihazında kalır ve gün değişince silinir; sunucuya gitmez.</li>
+      <li><strong>SMS'e onay verirsen</strong> numara gönderim sırasını şifreli bekler; gönderim anında mesaj metniyle birlikte SMS sağlayıcısına iletilir. Mesaj gidince numara silinir, gönderilemeyen 24 saatte temizlenir.</li>
+      <li><strong>Üretici kartına kaydedilmesine açıkça onay verirsen</strong> numara şifreli olarak saklanır, ekranda maskeli görünür ("0532 *** ** 45") ve
+        istediğin an yağhaneye söyleyerek sildirebilirsin. Uzun süre işlem yapmayan üreticilerin numaraları yağhane tarafından toplu silinebilir.</li>
+    </ul>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-6">6. Hangi amaçlarla ve hangi hukuki sebeple?</h2>
+    <ul>
+      <li><strong>Sıkım hizmetinin verilmesi</strong> (sıra, tartım, sıkım, teslim): sözleşmenin kurulması ve ifası (KVKK m. 5/2-c).</li>
+      <li><strong>Ücret, tahsilat ve cari kayıtları:</strong> yağhanenin hukuki yükümlülükleri (ticari defter ve belgeler; KVKK m. 5/2-ç) ve sözleşmenin ifası.</li>
+      <li><strong>Sıra düzeni, kantar ve hata önleme:</strong> yağhanenin meşru menfaati (KVKK m. 5/2-f).</li>
+      <li><strong>Telefonun üretici kartında saklanması ve SMS:</strong> açık onayın (KVKK m. 5/1). Onayını istediğin an geri alabilirsin.</li>
+    </ul>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-7">7. Ne kadar saklanır?</h2>
+    <ul>
+      <li><strong>Sıra listesindeki şifreli ad ve maskeler:</strong> 24 saat.</li>
+      <li><strong>Sıra satırları</strong> (kod, sıra no, kilo, durum, saatler): 90 gün.</li>
+      <li><strong>SMS için iletilen numara:</strong> mesaj gidince; gönderilemezse 24 saat içinde silinir.</li>
+      <li><strong>Onaylı üretici telefonu:</strong> sen ya da yağhane silene kadar.</li>
+      <li><strong>Kasa, cari ve teslim kayıtları:</strong> yağhanenin yasal saklama yükümlülüğü süresince (ticari defter ve belgeler).</li>
+      <li>Sistemin altyapısındaki teknik yedekler en çok 30 gün tutulur; bunlar da şifrelidir.</li>
+    </ul>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-8">8. Kimlere aktarılır?</h2>
+    <ul>
+      <li><strong>Barındırma:</strong> Sistem Cloudflare (ABD merkezli) altyapısında çalışır; sunucular Türkiye dışında olabilir. Bu altyapıya kişisel veriler
+        yalnız yağhanenin anahtarıyla şifrelenmiş hâlde gider; altyapı sağlayıcısı bunları okuyamaz. Yurt dışına aktarım KVKK'nın 9. maddesi hükümlerine tabidir.</li>
+      <li><strong>SMS sağlayıcısı:</strong> Yalnız SMS açık yağhanede ve onay verdiysen, mesajın iletilmesi için numaran ve mesaj metni.</li>
+      <li><strong>Yetkili kurumlar:</strong> Kanunen zorunlu hâllerde, talep eden yetkili kamu kurumlarına.</li>
+      <li>Bilgilerin reklam ya da pazarlama için hiç kimseyle paylaşılmaz.</li>
+    </ul>
+  </section>
+
+  <section class="kart">
+    <h2 id="bolum-9">9. Hakların ve başvuru</h2>
+    <p>KVKK m. 11 uyarınca; kişisel verilerinin işlenip işlenmediğini öğrenme, bilgi isteme, amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,
+      aktarıldığı kişileri bilme, eksik ya da yanlışsa düzeltilmesini, şartları oluştuğunda silinmesini isteme, bu işlemlerin aktarıldığı kişilere
+      bildirilmesini isteme, yalnız otomatik sistemlerle analiz sonucu aleyhine çıkan bir sonuca itiraz etme ve kanuna aykırı işleme nedeniyle zarara
+      uğradıysan zararın giderilmesini isteme hakların vardır.</p>
+    <ul>
+      <li><strong>Başvuruyu yağhaneye yap</strong> (veri sorumlusu). Yağhane talebini en geç 30 gün içinde ücretsiz sonuçlandırır.</li>
+      <li>Telefonunun silinmesini ya da SMS onayını geri almayı yağhaneye sözlü olarak da söyleyebilirsin.</li>
+      <li>Sistemle ilgili teknik sorular için: muammercerdin@gmail.com (Zeytin Defteri).</li>
+    </ul>
+  </section>
+
+  <p class="not"><a href="/">Sıra sayfasına dön</a> · <a href="https://zeytindefteri.tr/kvkk.html">Zeytin Defteri uygulaması için aydınlatma metni</a></p>
+</main>
+</body>
+</html>

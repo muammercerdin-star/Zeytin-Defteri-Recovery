@@ -6,6 +6,16 @@ import { el } from "./ortak.js";
 import { v6Kartlar, v6Oge } from "./v6Para.js";
 import { KISAYOLLAR, SAKLAMA_KURALLARI, YD4_GELECEK, YOK, baglantiOzeti, isabetOzeti, surumBul } from "./v6YonetimHesap.js";
 
+/** Veri sorumlusu yağhanedir; Zeytin Defteri veri işleyendir. Liste hukuki görüş yerine geçmez. */
+const KVKK_GOREVLERI = [
+  "Aydınlatma metnini çiftçiye göster: salona as ya da QR ile ver (sira.zeytindefteri.tr/kvkk.html).",
+  "Zeytin Defteri ile veri işleme sözleşmesi imzala.",
+  "Telefon ve SMS için onayı yalnız çiftçi \"evet\" derse işaretle; istediğinde Telefonu sil.",
+  "Fabrika anahtarını ve parolasını yalnız yetkili çalışanlarla paylaş; basılı yedeğini kilitli yerde tut.",
+  "Çiftçinin bilgi, düzeltme ve silme başvurusunu en geç 30 gün içinde yanıtla.",
+  "VERBİS kaydı gerekip gerekmediğini muhasebecine ya da avukatına sor.",
+];
+
 const s = { kap: null, kartlar: null, isabet: null, veri: null, surum: YOK, cevrimici: true };
 
 function $(id) {
@@ -85,6 +95,17 @@ function saklamaKarti() {
     liste.append(li);
   }
   k.append(liste, el("p", "not", "Ayrıntılı saklama takvimi: " + YD4_GELECEK + "."));
+  k.append(el("p", "v6-alt-baslik", "Yağhanenin yapması gerekenler"));
+  const gorev = el("ul", "v6-kvkk-gorev");
+  for (const metin of KVKK_GOREVLERI) {
+    gorev.append(el("li", null, metin));
+  }
+  k.append(gorev);
+  const a = el("a", "v6-git", "Çiftçi aydınlatma metni →");
+  a.href = "/kvkk.html";
+  a.target = "_blank";
+  a.rel = "noopener";
+  k.append(a);
   return k;
 }
 

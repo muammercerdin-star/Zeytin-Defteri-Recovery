@@ -176,3 +176,6 @@ html.yeni-panel.v6 .v6-kisayol span { display: block; }
   html.yeni-panel.v6 .v6-anahtar > #v6-anahtar-cihazlar { grid-column: 1; grid-row: auto; }
   html.yeni-panel.v6 .v6-kisayollar { grid-template-columns: minmax(0, 1fr); }
 }
+/* KVKK: yağhanenin yapması gerekenler (Sistem & Kullanım). */
+html.yeni-panel.v6 .v6-kvkk-gorev { margin: 0 0 12px; padding-left: 20px; }
+html.yeni-panel.v6 .v6-kvkk-gorev li { margin: 4px 0; line-height: 1.45; }
