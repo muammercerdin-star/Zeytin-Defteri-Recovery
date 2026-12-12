@@ -14,3 +14,5 @@ node --no-warnings tests/sira_web/v6para.mjs
 node --no-warnings tests/sira_web/telefon.mjs
 # YD7: v6 yönetim (makine, ayarlar, anahtar, kullanıcılar, sistem & kullanım, menü sadeleştirme).
 node --no-warnings tests/sira_web/v6yonetim.mjs
+# YD3: tek etiket, üç istasyon (okutma çözümü, istasyon seçici varsayılanı Liste, havuz/dolum ekranı, ofis ödeme bekliyor, 58 mm etiket).
+node --no-warnings tests/sira_web/istasyon.mjs

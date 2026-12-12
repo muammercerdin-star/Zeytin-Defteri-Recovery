@@ -3,7 +3,7 @@
 // bağlantı gelince gönderilir, çakışma söylenir, elle giriş çalışır, CSP ihlali olmaz.
 // Playwright ya da Chrome yoksa SKIP (çıkış 0).
 import { createRequire } from "node:module";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { baslat } from "./sunucu.mjs";
 
 let chromium;
@@ -1139,6 +1139,110 @@ try {
   await tv6.screenshot({ path: cikti + "/v6-13-tv.png" });
   await tv6.goto(SITE + "/yaghane/tv.html?gorunum=eski");
   await tv6.close();
+
+  // ------------------------------------------------ YD3: tek etiket, üç istasyon (kamera yerine kod kutusu)
+  db.exec(readFileSync(new URL("../../cloud/zeytin-sira/goc-sms.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../../cloud/zeytin-sira/goc-istasyon.sql", import.meta.url), "utf8"));
+  const siraSatiri = (kod) => db.prepare("SELECT * FROM sira WHERE kod = ? ORDER BY id DESC LIMIT 1").bind(kod).first();
+  async function bekleDb(kosul, ad) {
+    for (let i = 0; i < 50; i += 1) {
+      if (await kosul()) {
+        return true;
+      }
+      await hav.waitForTimeout(100);
+    }
+    check(false, "zaman aşımı: " + ad);
+    return false;
+  }
+  await hav.reload();
+  await hav.waitForSelector("#yeni-ac");
+  await hav.waitForTimeout(500);
+  check(await hav.evaluate(() => !document.getElementById("istasyon-sec") && !document.getElementById("istasyon")), "YD3 ayar kapalıyken havuzcuda istasyon seçicisi yok");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.waitForSelector("#istasyon-kart");
+  check(await ofis.evaluate(() => !document.getElementById("ofis-okutma")), "YD3 ayar kapalıyken ofiste okutma bölümü yok");
+  await ofis.check("#ist-acik");
+  await ofis.selectOption("#ist-fis", "etiket58");
+  await ofis.click("#istasyon-kart button[type=submit]");
+  await ofis.waitForSelector("#ofis-okutma:not(.gizli)");
+  // Kayıt
+  const e1 = await musteriEkle("Etiket Deneme", "", "5", "300");
+  check(/^\d{4}$/.test(e1.kod), "YD3 kayıt: kod " + e1.kod);
+  // Ofis 58 mm etiketi basar (ad en üstte, kod, QR; tanıtım yok)
+  await ofis.reload();
+  await ofis.waitForSelector("text=Etiket Deneme");
+  await ofis.evaluate(() => {
+    window.__yazdir = 0;
+    window.print = () => {
+      window.__yazdir += 1;
+    };
+  });
+  await ofis.locator("#tablo tr").filter({ hasText: "Etiket Deneme" }).getByRole("button", { name: /Diğer işlemler/ }).click();
+  await ofis.locator("#tablo tr").filter({ hasText: "Etiket Deneme" }).locator("button", { hasText: "Fiş yazdır" }).click();
+  const etiket = await ofis.evaluate(() => {
+    const a = document.getElementById("fis-alan");
+    return { metin: a.textContent, sinif: a.className, ilk: a.firstElementChild.textContent, qr: a.querySelectorAll("canvas.fis-qr").length, yazdir: window.__yazdir };
+  });
+  check(etiket.yazdir === 1 && etiket.sinif.includes("etiket") && etiket.ilk === "Etiket Deneme", "YD3 58 mm etiket: ad en üstte: " + JSON.stringify(etiket));
+  check(etiket.metin.includes("Kod " + e1.kod) && etiket.qr === 1 && !etiket.metin.includes("Play Store") && !etiket.metin.includes("/bul"), "YD3 etiket: kod ve QR var, tanıtım yok");
+  await ofis.screenshot({ path: cikti + "/yd3-1-ofis.png", fullPage: true });
+  // Havuz istasyonu: kod kutusuyla okut → işleniyor
+  await hav.reload();
+  await hav.waitForSelector("#istasyon-sec");
+  check(await hav.evaluate(() => document.querySelector("#istasyon-sec [aria-pressed=true]").textContent === "Liste"), "YD3 tablet varsayılanı Liste");
+  await hav.click("#istasyon-sec button:has-text(\"Havuz\")");
+  await hav.waitForSelector("#istasyon:not(.gizli) .okutma-giris");
+  await hav.fill("#istasyon .okutma-giris", e1.kod);
+  await hav.press("#istasyon .okutma-giris", "Enter");
+  await hav.waitForFunction(() => /işleme alındı|başlatayım mı/.test(document.getElementById("istasyon").textContent));
+  if (await hav.locator("#istasyon button:has-text(\"Evet, başlat\")").count()) {
+    await hav.click("#istasyon button:has-text(\"Evet, başlat\")");
+  }
+  await hav.waitForSelector("#istasyon .istasyon-bilgi.tamam");
+  await hav.screenshot({ path: cikti + "/yd3-2-havuz.png" });
+  await bekleDb(async () => (await siraSatiri(e1.kod)).durum === "isleniyor", "havuz okutması işleniyor yapar");
+  const baslama = (await siraSatiri(e1.kod)).baslama;
+  // Aynı etiket ikinci kez: hiçbir şey değişmez
+  await hav.click("#istasyon button:has-text(\"Sonraki\")");
+  await hav.fill("#istasyon .okutma-giris", e1.kod);
+  await hav.press("#istasyon .okutma-giris", "Enter");
+  await hav.waitForFunction(() => document.getElementById("istasyon").textContent.includes("zaten işlemde"));
+  await hav.waitForTimeout(500);
+  const yd3Ikinci = await siraSatiri(e1.kod);
+  check(yd3Ikinci.durum === "isleniyor" && yd3Ikinci.baslama === baslama, "YD3 ikinci okutma durumu değiştirmez");
+  // Dolum istasyonu: aynı etiket, yağ gir, onayla → bitti
+  await hav.click("#istasyon .istasyon-sec button:has-text(\"Dolum\")");
+  await hav.waitForSelector("#istasyon .okutma-giris");
+  await hav.fill("#istasyon .okutma-giris", e1.kod);
+  await hav.press("#istasyon .okutma-giris", "Enter");
+  await hav.waitForSelector("#istasyon .istasyon-tuslar");
+  for (const t of ["4", "5"]) {
+    await hav.click("#istasyon .istasyon-tus:text-is(\"" + t + "\")");
+  }
+  await hav.click("#istasyon button:has-text(\"Onayla\")");
+  await hav.waitForFunction(() => document.getElementById("istasyon").textContent.includes("yağ yazıldı"));
+  await hav.screenshot({ path: cikti + "/yd3-3-dolum.png" });
+  await bekleDb(async () => {
+    const s = await siraSatiri(e1.kod);
+    return s.durum === "bitti" && Number(s.yag_kg) === 45;
+  }, "dolum onayı bitti + yağ yazar");
+  // Ofis: Ödeme bekliyor listesinde; etiketi okutunca mevcut teslim akışı
+  await ofis.reload();
+  await ofis.waitForSelector("#ofis-okutma:not(.gizli)");
+  await ofis.waitForFunction((kod) => document.getElementById("ofis-okutma").textContent.includes("kod " + kod), e1.kod);
+  check((await ofis.textContent("#ofis-okutma .odeme-bekliyor-liste")).includes("Etiket Deneme"), "YD3 ofiste Ödeme bekliyor listesinde");
+  await ofis.screenshot({ path: cikti + "/yd3-4-odeme.png", fullPage: true });
+  await ofis.fill("#ofis-okutma .okutma-giris", e1.kod);
+  await ofis.press("#ofis-okutma .okutma-giris", "Enter");
+  await bekleDb(async () => Boolean((await siraSatiri(e1.kod)).teslim), "ofiste etiket okutma teslim akışını açar");
+  const yd3Dokum = JSON.stringify((await db.prepare("SELECT * FROM sira").all()).results);
+  check(!yd3Dokum.includes("Etiket Deneme") && !yd3Dokum.includes("#l="), "YD3 sunucuda ad ve # parçası düz yok");
+  // Bugünkü ekrana dön: tablet Liste, akış kapalı
+  await hav.click("#istasyon .istasyon-sec button:has-text(\"Liste\")");
+  await hav.waitForSelector("#istasyon.gizli", { state: "attached" });
+  await ofis.uncheck("#ist-acik");
+  await ofis.click("#istasyon-kart button[type=submit]");
+  await ofis.waitForSelector("#ofis-okutma.gizli", { state: "attached" });
 
   // ------------------------------------------------ çıkış izi bırakmaz
   await hav.click("#cikis");

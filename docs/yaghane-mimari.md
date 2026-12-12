@@ -360,3 +360,44 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
   - SMS için telefon numarası: Yalnız SMS açık fabrikada, fabrika anahtarıyla şifreli ve geçici; SMS gidince silinir, gönderilmeyen 24 saatte temizlenir.
   - Onaylı üretici telefonu: Şifreli, silinene kadar; Telefonu sil ya da pasif üretici temizliği (90/180/365 gün) ile silinir.
 - **Testler:** `tests/sira_web/v6yonetim.mjs`; `tests/sira_e2e/e2e.mjs` YD7 senaryoları.
+
+### Üç istasyon (YD3)
+
+- **Akış:** tek etiket malla dolaşır ve üç yerde okutulur; okutmanın anlamını tabletin istasyonu belirler. Ofis kaydı açar ve
+  etiketi basar → havuz istasyonu (havuzcu tableti) mal havuza girerken okutur → sıra "işleniyor" → dolum istasyonu (aynı havuzcu
+  kullanıcısı, cihaz ayarı "Dolum") yağı girer → "bitti" + yağ → ofis etiketi okutur ya da "Ödeme bekliyor"dan seçer → mevcut teslim
+  akışı. Yeni rol yok (`kullanici.rol` CHECK aynı).
+- **Göç (`goc-istasyon.sql`, `goc-sms`'ten sonra):** `sira.havuz_no` (1–5), `sira.goz_no` (1–9); `yaghane.istasyon_acik` (0/1,
+  varsayılan 0), `havuz_sayisi` (1–5, varsayılan 1), `goz_sayisi` (0–9; 0 = göz seçimi kapalı), `fis_turu` ('fis' | 'etiket58'),
+  `sms_kayit_acik`, `sms_isleme_acik` (0/1, varsayılan 0). `sms_kuyruk` yeniden kurulur (`olay_tur` CHECK'ine `KAYIT_ALINDI`,
+  `ISLEME_BASLADI`); satır sayısı bekçisi var. Tekrar çalıştırma ilk ALTER'da "duplicate column" ile durur. `schema.sql` değişmez.
+  Göç yoksa (`sema.mjs` → `gocIstasyonVar`) akış kapalı sayılır, başlatmadaki havuz/göz yok sayılır, yalnız yeni ayarların yazımı
+  503 `GOC_GEREKLI`.
+- **Uçlar (yeni uç yok):** `/gun` → `ayar.istasyon {goc, acik, havuz_sayisi, goz_sayisi, fis_turu}` ve satırlarda `havuz_no`, `goz_no`;
+  `PUT /ayar` yeni dört alan (YD1 kısıtlı alanlarına eklendi); `POST /sira/:id/baslat` isteğe bağlı `havuz_no`/`goz_no` (fabrika
+  ayarına göre aralık denetimi, yazımdan önce); `geri` (işleniyor → sırada) havuz/göz'ü de siler. Dolum mevcut uçlarla: işleniyor →
+  `bitti {yag_kg}` (tek işlem), sırada → `baslat` + `bitti` (kuyrukta sırayla), bitti → `yag` (düzeltme). `PUT /sms/ayar`
+  `sms_kayit_acik`, `sms_isleme_acik`; `/sms/kayit` en çok 4 paket.
+- **Okutma tarayıcıda:** QR linkinden (`/s/<token>` ya da `/<token>`) yalnız token alınır, `#` parçası (liste anahtarı) ilk adımda
+  atılır (`okutmaHesap.js` → `okutulanCoz`); 4 haneli kod da kabul. Eşleştirme `/gun` listesinde; sunucuya okutma isteği gitmez.
+  Kamera: Android Chrome `BarcodeDetector` + `getUserMedia` (`_headers` → `camera=(self)`); destek/izin yoksa büyük kod kutusu
+  (her zaman görünür). Ofiste klavye gibi yazan USB barkod okuyucu aynı kutuya yazar (Enter ile).
+- **Havuzcu tableti (`js/istasyon.js`):** akış açıkken "Bu tablet: Liste / Havuz / Dolum" (`zd_istasyon`, varsayılan Liste); kapalıyken
+  DOM'a hiçbir şey eklenmez (havuzcu.html değişmedi). Havuz: önünde bekleyen varsa sorar (engellemez), birden çok havuzda tablet bir kez
+  sorar (`zd_istasyon_havuz`: 1..N ya da "sor"), göz açıksa "Göz 1…N"; 5 sn "Geri al" = `geri`. Zaten işlemde/bitti → hiçbir şey
+  gönderilmez. Dolum: rakam tuş takımı, birim `yag_birimi`; sıradaysa "havuza okutulmamış" uyarısı; yağı yazılmışsa mevcut değer.
+  Wake Lock (yoksa sessiz), ses + titreşim.
+- **Ofis (`js/ofisIstasyon.js`):** Ayarlar'da "İstasyon akışı" kartı (göç varsa); akış açıkken "Etiket okut · Ödeme bekliyor"
+  (bugün, `bitti` + yağ yazılmış + teslim boş). Seçim/okutma mevcut `teslimEt`'i çağırır; kasa ve tahsilat koduna dokunulmadı.
+- **58 mm etiket (`fis.js` → `etiketSatirlari`, `etiketYazdir`):** `fis_turu = 'etiket58'` iken ofis ve havuzcu "Fiş yazdır"
+  etiketi basar: en üstte tam ad soyad (yalnız tarayıcıda çözülmüşse; uzun ad küçülür, kısaltılmaz), çok büyük sıra no + kod, 38 mm
+  QR, tarih-saat · fabrika kısa adı; tanıtım satırları yok. Sabit sayfa `@page 58mm 60mm`: kesik etikete sığar, ruloda tek sayfa.
+- **SMS:** `KAYIT_ALINDI` kayıtta tetiklenir ("Sıranız alındı. Sıra no 23, kod 1234. Takip: <link>"; link `#` taşımaz);
+  `ISLEME_BASLADI` satır işleniyor olunca bir kez (kaynak fark etmez), başlatma geri alınırsa gönderilmemişse IPTAL + numara NULL;
+  `SIKIM_BITTI` tetiği aynı, istasyon akışı açıkken metni "Yağınız hazır, ofise geçebilirsiniz. Kod 1234." (rakamsız), kapalıyken
+  bugünkü metin. Yeni iki türün ayrı anahtarı var (varsayılan kapalı); SIKIM_BITTI bugünkü gibi genel `sms_acik`'e bağlı. Tür başına
+  sıra başına tek satır (`op_id`); günlük limit, `SMS_DURDU`, 24 saat temizliği yeni türleri de kapsar. Ayarı kapatılan türün
+  bekleyeni gönderilmez. Risk: `SMS_KOPRU_URL` modunda ISLEME_BASLADI, 5 sn "Geri al"dan önce gidebilir (erteleme eklenmedi).
+- **Panel / TV:** ofis tablosunda işlenen satırın Durum hücresinde "Havuz 2 · Göz 3"; TV'de yalnız "Havuz 2", ad gösterimi değişmedi.
+- **Tahmin (K11):** değişmedi; bütün gözlerin tek dekantöre gittiği varsayılır. Paralel hat tahmini YD4'e bırakıldı.
+- **Testler:** `tests/sira_worker/istasyon.mjs`, `tests/sira_web/istasyon.mjs`, `tests/sira_e2e/e2e.mjs` YD3 senaryosu.
