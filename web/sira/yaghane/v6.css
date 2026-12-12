@@ -475,3 +475,7 @@ html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: v
   html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol,
   html.yeni-panel.v6 .v6-stok { display: flex; flex-direction: column; align-items: stretch; }
 }
+
+/* Raporlar: dar ekranda (dizüstü) beş kart sığmıyor, sayılar "2.29 / 0 kg" diye kırılıyordu; kart en az 150 px. */
+html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar strong { overflow-wrap: normal; word-break: keep-all; }

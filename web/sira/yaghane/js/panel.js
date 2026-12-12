@@ -84,7 +84,9 @@ function kullaniciKur(p) {
   const ad = yeni("div", "panel-kullanici-ad");
   const isim = yeni("strong", null, "");
   isim.id = "panel-kullanici-adi";
-  ad.append(isim, yeni("span", null, "Ofis"));
+  const rol = yeni("span", null, "Ofis");
+  rol.id = "panel-kullanici-rol";
+  ad.append(isim, rol);
   kutu.append(harf, ad, p.cikis);
   return kutu;
 }
@@ -548,12 +550,16 @@ function siraDurumuYaz(ayar) {
   p.classList.remove("durdu");
 }
 
-function kullaniciYaz(ben) {
+function kullaniciYaz(ben, yetki) {
   if (!ben) {
     return;
   }
   const ad = String(ben.kullanici_adi || "");
   $("panel-kullanici-adi").textContent = ad;
+  const rol = $("panel-kullanici-rol");
+  if (rol) {
+    rol.textContent = yetki && yetki.ben_patron === true ? "Patron" : "Ofis";
+  }
   $("panel-avatar").textContent = ad ? ad.charAt(0).toLocaleUpperCase("tr-TR") : "–";
 }
 
@@ -571,7 +577,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   rozetleriYaz();
   if (veri) {
     siraDurumuYaz(veri.ayar);
-    kullaniciYaz(veri.ben);
+    kullaniciYaz(veri.ben, veri.yetki);
   }
   gostergeVerisi(veri, anahtarDurumu);
   sahaVerisi(veri, anahtarDurumu);
