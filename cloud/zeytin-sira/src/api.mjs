@@ -38,6 +38,7 @@ import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.m
 import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { smsGunAlani, smsIstegi, smsSiraDegistiGuvenli } from "./sms.mjs";
+import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
@@ -245,7 +246,7 @@ function patronGerekli(o) {
 
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
 async function gorunenSatirlar(db, o, gun) {
-  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db));
+  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db)) + (await istasyonSutunlari(db, ""));
   const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + ")";
   // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
   // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
@@ -327,7 +328,7 @@ async function gunListesi(request, env, simdi) {
     saat: saatDakika(simdi),
     ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
     yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
-    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), ...(await kantarAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi) },
+    ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), ...(await kantarAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi), istasyon: await istasyonAyari(env.DB, o.yaghane_id) },
     ozet: {
       bekleyen: h.t.bekleyen,
       bekleyen_kg: h.t.bekleyenKg,
@@ -2244,15 +2245,24 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       const once = await env.DB.prepare("SELECT gun, tahmin_baslama FROM sira WHERE id = ? AND yaghane_id = ?")
         .bind(id, o.yaghane_id)
         .first();
-      const r = await env.DB.prepare(
-        "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
-      ).bind(simdi, id, o.yaghane_id).run();
+      // YD3: isteğe bağlı havuz / malaksör gözü (goc-istasyon.sql). Denetim yazımdan önce; göç yoksa yok sayılır.
+      const yer = await baslatYeriOku(env.DB, o, veri, Hata);
+      const r = yer
+        ? await env.DB.prepare(
+            "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
+          ).bind(simdi, yer.havuz_no, yer.goz_no, id, o.yaghane_id).run()
+        : await env.DB.prepare(
+            "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
+          ).bind(simdi, id, o.yaghane_id).run();
       if (r.meta.changes !== 1) {
         await cakisma(env.DB, o, id);
       }
       // İsabet: çiftçiye söylenen başlama ile gerçek başlama farkı (op_id ile korunduğu için iki kez sayılmaz).
       if (once && once.tahmin_baslama !== null && once.tahmin_baslama !== undefined) {
         await isabetYaz(env.DB, o.yaghane_id, once.gun, simdi - Number(once.tahmin_baslama));
+      }
+      if (yer) {
+        return { durum: 200, sonuc: { id, durum: "isleniyor", havuz_no: yer.havuz_no, goz_no: yer.goz_no } };
       }
       return { durum: 200, sonuc: { id, durum: "isleniyor" } };
     }
@@ -2723,6 +2733,10 @@ async function geriAl(env, o, veri, id, simdi) {
   if (r.meta.changes !== 1) {
     await cakisma(env.DB, o, id);
   }
+  // YD3: yanlış başlatma geri alınınca havuz/göz de silinir.
+  if (s.durum === "isleniyor") {
+    await baslatYeriSil(env.DB, o.yaghane_id, id);
+  }
   return { durum: 200, sonuc: { id, durum: yeni } };
 }
 
@@ -2841,6 +2855,7 @@ async function ayarDegistir(request, env, simdi) {
   await kasaAyariYaz(env.DB, o, veri, sonuc);
   await kantarCagir(Hata, () => kantarAyariYaz(env.DB, o, veri, sonuc));
   await bakimAyariYaz(env.DB, o, veri, sonuc, bakimYardim());
+  await istasyonAyariYaz(env.DB, o, veri, sonuc, Hata);
   await yonetimAyariYaz(env.DB, o, veri, sonuc);
   return json(sonuc);
 }

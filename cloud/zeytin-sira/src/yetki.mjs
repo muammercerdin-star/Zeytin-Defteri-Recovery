@@ -25,6 +25,11 @@ export const KISITLI_AYAR_ALANLARI = [
   ["bidon5_kurus", "sayi"],
   ["kantar_acik", "ikili"],
   ["bakim_acik", "ikili"],
+  // YD3 (goc-istasyon.sql): istasyon akışı, havuz ve göz sayısı, fiş türü.
+  ["istasyon_acik", "ikili"],
+  ["havuz_sayisi", "sayi"],
+  ["goz_sayisi", "sayi"],
+  ["fis_turu", "metin"],
 ];
 
 const GECERSIZ = "gecersiz";

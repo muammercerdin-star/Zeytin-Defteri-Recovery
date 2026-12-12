@@ -139,3 +139,25 @@ export async function gocStokVar(db) {
   }
   return true;
 }
+
+/** goc-istasyon.sql'in eklediği sütunlar (YD3: havuz/göz, istasyon akışı, fiş türü, istasyon SMS anahtarları). */
+export const GOC_ISTASYON_SUTUNLARI = [
+  ["sira", "havuz_no"],
+  ["sira", "goz_no"],
+  ["yaghane", "istasyon_acik"],
+  ["yaghane", "havuz_sayisi"],
+  ["yaghane", "goz_sayisi"],
+  ["yaghane", "fis_turu"],
+  ["yaghane", "sms_kayit_acik"],
+  ["yaghane", "sms_isleme_acik"],
+];
+
+/** goc-istasyon.sql tamamen uygulanmış mı. Yoksa istasyon akışı kapalı sayılır, uçlar bugünkü gibi çalışır. */
+export async function gocIstasyonVar(db) {
+  for (const [tablo, sutun] of GOC_ISTASYON_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}
