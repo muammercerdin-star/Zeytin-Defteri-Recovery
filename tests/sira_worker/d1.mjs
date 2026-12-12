@@ -31,13 +31,22 @@ class Statement {
   }
 }
 
+/**
+ * Yalnız baştan sona yorum olan satırları atar (satır sonundaki yorumlara ve metinlere dokunmaz). Neden: SQLite 3.46.x
+ * (Node 22.22), tablo tanımında silinen sütundan önce virgüllü/parantezli bir yorum satırı varsa DROP COLUMN'da
+ * "incomplete input" verir; göçsüz şemayı taklit eden testler (gocsuz.mjs) bu yüzden çöküyordu. Canlı D1 etkilenmez.
+ */
+export function yorumsuz(sql) {
+  return String(sql).replace(/^[ \t]*--[^\n]*$/gm, "");
+}
+
 export class D1 {
   constructor() {
     this.db = new DatabaseSync(":memory:");
     this.db.exec("PRAGMA foreign_keys = ON");
   }
   exec(sql) {
-    this.db.exec(sql);
+    this.db.exec(yorumsuz(sql));
   }
   prepare(sql) {
     return new Statement(this.db, sql);
