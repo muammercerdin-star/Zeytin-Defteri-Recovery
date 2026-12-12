@@ -1,3 +1,4 @@
+-- Not: bildirim_abone canlıda yok (goc-bildirim hiç uygulanmadı); bu yüzden dosyada yer almaz.
 -- Pilot öncesi DENEME VERİSİ TEMİZLİĞİ — yalnız kisa_ad = 'ortahan' olan fabrika.
 -- Çalıştırma: GitHub → Actions → sira-goc → goc_dosyasi: goc-temizle-ortahan-deneme.sql, onay: ONAYLIYORUM.
 --
@@ -24,7 +25,6 @@ SELECT 'once' AS asama,
   (SELECT COUNT(*) FROM yaghane) AS fabrika_toplam_kalir;
 
 DELETE FROM sms_kuyruk WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM bildirim_abone WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
 DELETE FROM olay WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
 DELETE FROM islem_kaydi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
 DELETE FROM isabet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
