@@ -117,7 +117,7 @@ function op() {
   esit(Y.degisenKisitliAlanlar({ bakim_acik: 1 }, kayit), ["bakim_acik"], "bakım açma değişikliktir");
   esit(Y.degisenKisitliAlanlar({ kapasite_kg_saat: "abc", kasa_acik: 2 }, kayit), ["kapasite_kg_saat", "kasa_acik"], "geçersiz değer değişiklik sayılır");
   esit(Y.degisenKisitliAlanlar({ yonetim_patron: 1, durakla: true }, kayit), [], "kısıtlı listede olmayan alan sayılmaz");
-  esit(Y.KISITLI_AYAR_ALANLARI.map((x) => x[0]), ["kapasite_kg_saat", "gun_baslangic", "yag_birimi", "hak_orani", "ucret_kg", "kasa_acik", "teneke16_kurus", "bidon5_kurus", "kantar_acik", "bakim_acik"], "kısıtlı alan listesi");
+  esit(Y.KISITLI_AYAR_ALANLARI.map((x) => x[0]), ["kapasite_kg_saat", "gun_baslangic", "yag_birimi", "hak_orani", "ucret_kg", "kasa_acik", "teneke16_kurus", "bidon5_kurus", "kantar_acik", "bakim_acik", "istasyon_acik", "havuz_sayisi", "goz_sayisi", "fis_turu"], "kısıtlı alan listesi (YD3 ile istasyon alanları eklendi)");
 }
 
 // ================================================================ 2) göç yokken: bugünkü davranış, yalnız ayar 503

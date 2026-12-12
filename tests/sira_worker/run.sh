@@ -37,3 +37,5 @@ node --no-warnings tests/sira_worker/rapor.mjs
 node --no-warnings tests/sira_worker/yetki.mjs
 # YD2: üretici telefonu — onaysız istek/D1 temiz; onaylıda yalnız şifreli; silmede eski şifreli metin kalmaz.
 node --no-warnings tests/sira_worker/telefon_dokum.mjs
+# YD3: üç istasyon (goc-istasyon.sql, havuz/göz, çift okutma, geri al, istasyon SMS'leri, rakamsız SIKIM_BITTI, göçsüz şema).
+node --no-warnings tests/sira_worker/istasyon.mjs
