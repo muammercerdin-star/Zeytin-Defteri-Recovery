@@ -1,0 +1,278 @@
+// YD3 — Tek etiket, üç istasyon: saf hesaplar (DOM yok; testler doğrudan sınar).
+// Etiket okutma tamamen tarayıcıda çözülür: QR linkinden yalnız token alınır ya da 4 haneli kod okunur, /gun
+// listesindeki satırla eşleştirilir. QR'ın # parçası (liste anahtarı) daha ilk adımda atılır; hiçbir yere
+// (sunucuya, günlüğe, ekrana) geçirilmez.
+
+export const ISTASYONLAR = ["liste", "havuz", "dolum"];
+export const ISTASYON_ANAHTARI = "zd_istasyon";
+export const HAVUZ_ANAHTARI = "zd_istasyon_havuz";
+export const HER_SEFER = "sor";
+
+const TOKEN_DESENI = /^[A-Za-z0-9_-]{22}$/;
+const KOD_DESENI = /^[0-9]{4}$/;
+
+/**
+ * Okutulan ya da yazılan metni çözer: {tur: "token", token} | {tur: "kod", kod} | null.
+ * Kabul: "https://site/s/<token>#l=…", "https://site/<token>", çıplak 22 karakter token, 4 haneli kod
+ * (USB okuyucunun eklediği satır sonu ve boşluklar atılır).
+ */
+export function okutulanCoz(metin) {
+  if (typeof metin !== "string") {
+    return null;
+  }
+  // # ve sonrası (liste anahtarı) burada atılır; aşağıdaki hiçbir adım onu görmez.
+  const yalin = metin.split("#")[0].split("?")[0].trim();
+  if (KOD_DESENI.test(yalin)) {
+    return { tur: "kod", kod: yalin };
+  }
+  if (TOKEN_DESENI.test(yalin)) {
+    return { tur: "token", token: yalin };
+  }
+  const parcalar = yalin.split("/").filter((p) => p !== "");
+  if (parcalar.length < 2) {
+    return null;
+  }
+  const son = parcalar[parcalar.length - 1];
+  if (TOKEN_DESENI.test(son)) {
+    return { tur: "token", token: son };
+  }
+  return null;
+}
+
+function aktifMi(s) {
+  return s.durum === "sirada" || s.durum === "isleniyor";
+}
+
+/**
+ * Okunanı listedeki satırla eşleştirir. Token tekildir. Kod yalnız gün içinde tekildir; dünden kalan aktif satır
+ * aynı kodu taşıyabilir: önce bugünün iptal olmayan satırı, yoksa aktif satır seçilir. Bulunamazsa null.
+ */
+export function satirBul(sira, okunan, gun) {
+  if (!okunan || !Array.isArray(sira)) {
+    return null;
+  }
+  if (okunan.tur === "token") {
+    return sira.find((s) => s.token && s.token === okunan.token) || null;
+  }
+  const adaylar = sira.filter((s) => String(s.kod) === okunan.kod && s.durum !== "iptal");
+  const bugun = adaylar.find((s) => s.gun === gun);
+  if (bugun) {
+    return bugun;
+  }
+  return adaylar.find(aktifMi) || adaylar[0] || null;
+}
+
+/** Bu satırın önünde sırada bekleyenler (konuma göre; önden arkaya). */
+export function onundekiler(sira, satir) {
+  if (!satir || satir.durum !== "sirada") {
+    return [];
+  }
+  return sira
+    .filter((s) => s.durum === "sirada" && s.id !== satir.id && Number(s.konum) < Number(satir.konum))
+    .sort((a, b) => Number(a.konum) - Number(b.konum));
+}
+
+/**
+ * Havuz okutmasının kararı:
+ * {tur: "yok"} | {tur: "iptal"} | {tur: "zaten_islemde"} | {tur: "zaten_bitti"} | {tur: "baslat", onunde: [..]}.
+ * Önünde bekleyen varsa ekran sorar ama engellemez.
+ */
+export function havuzKarari(sira, satir) {
+  if (!satir) {
+    return { tur: "yok" };
+  }
+  if (satir.durum === "iptal") {
+    return { tur: "iptal" };
+  }
+  if (satir.durum === "isleniyor") {
+    return { tur: "zaten_islemde" };
+  }
+  if (satir.durum === "bitti") {
+    return { tur: "zaten_bitti" };
+  }
+  return { tur: "baslat", onunde: onundekiler(sira, satir) };
+}
+
+/** Önünde bekleyen uyarısı: "Sırada 21 var, 23'ü başlatayım mı?" (birden çoksa "21 ve 2 kişi daha"). */
+export function onundeUyarisi(satir, onunde) {
+  if (!onunde || onunde.length === 0) {
+    return "";
+  }
+  const ilk = onunde[0].sira_no || "–";
+  const ek = onunde.length > 1 ? " ve " + (onunde.length - 1) + " kişi daha" : "";
+  return "Sırada " + ilk + ek + " var, " + (satir.sira_no || "–") + "'ü başlatayım mı?";
+}
+
+/**
+ * Dolum okutmasının kararı:
+ * {tur: "yok"|"iptal"|"teslim_edildi"} | {tur: "havuzsuz"} (sırada; uyarıyla geçer) | {tur: "bitir"} (işleniyor) |
+ * {tur: "duzelt", mevcut} (bitti; yağ yazılmışsa mevcut değer, SMS yeniden gitmez).
+ */
+export function dolumKarari(satir) {
+  if (!satir) {
+    return { tur: "yok" };
+  }
+  if (satir.durum === "iptal") {
+    return { tur: "iptal" };
+  }
+  if (satir.durum === "sirada") {
+    return { tur: "havuzsuz" };
+  }
+  if (satir.durum === "isleniyor") {
+    return { tur: "bitir" };
+  }
+  if (satir.teslim) {
+    return { tur: "teslim_edildi" };
+  }
+  const mevcut = satir.yag_kg === null || satir.yag_kg === undefined ? null : Number(satir.yag_kg);
+  return { tur: "duzelt", mevcut };
+}
+
+/**
+ * Dolum onayının mevcut uçlara çevrilmesi (sırası korunarak çevrimdışı kuyruğa girer):
+ * sırada → başlat + bitti(yağ), işleniyor → bitti(yağ) (tek işlem), bitti → yag (düzeltme).
+ */
+export function dolumIslemleri(satir, yag) {
+  const yol = "/api/yaghane/sira/" + satir.id + "/";
+  if (satir.durum === "sirada") {
+    return [
+      { tur: "baslat", yol: yol + "baslat", govde: {} },
+      { tur: "bitti", yol: yol + "bitti", govde: { yag_kg: yag } },
+    ];
+  }
+  if (satir.durum === "isleniyor") {
+    return [{ tur: "bitti", yol: yol + "bitti", govde: { yag_kg: yag } }];
+  }
+  return [{ tur: "yag", yol: yol + "yag", govde: { yag_kg: yag } }];
+}
+
+/** Rakam tuş takımı: "0"–"9", "," ve "⌫". En çok bir virgül, virgülden sonra en çok 2 hane, en çok 7 karakter. */
+export function tusEkle(metin, tus) {
+  const m = String(metin || "");
+  if (tus === "⌫") {
+    return m.slice(0, -1);
+  }
+  if (tus === ",") {
+    if (m.includes(",")) {
+      return m;
+    }
+    return (m === "" ? "0" : m) + ",";
+  }
+  if (!/^[0-9]$/.test(tus) || m.length >= 7) {
+    return m;
+  }
+  const virgul = m.indexOf(",");
+  if (virgul >= 0 && m.length - virgul > 2) {
+    return m;
+  }
+  if (m === "0") {
+    return tus;
+  }
+  return m + tus;
+}
+
+/** Tuş takımı metnini sayıya çevirir; 0 < yağ ≤ zeytin kilosu değilse null. */
+export function yagOku(metin, kg) {
+  const n = Number(String(metin || "").replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0 || n > Number(kg)) {
+    return null;
+  }
+  return n;
+}
+
+/** "Ödeme bekliyor": bugün yağı yazılmış ve teslim edilmemiş biten satırlar (önce biten önde). */
+export function odemeBekleyenler(sira, gun) {
+  if (!Array.isArray(sira)) {
+    return [];
+  }
+  return sira
+    .filter((s) => s.durum === "bitti" && s.gun === gun && s.yag_kg !== null && s.yag_kg !== undefined && Number(s.yag_kg) > 0 && !s.teslim)
+    .sort((a, b) => Number(a.bitis || 0) - Number(b.bitis || 0));
+}
+
+/** İstasyon akışı açık mı (/gun → ayar.istasyon.acik). Göç yoksa ya da alan yoksa kapalı. */
+export function istasyonAcikMi(ayar) {
+  return Boolean(ayar && ayar.istasyon && ayar.istasyon.acik);
+}
+
+function oku(depo, anahtar) {
+  try {
+    return depo ? depo.getItem(anahtar) : null;
+  } catch {
+    return null;
+  }
+}
+
+function yaz(depo, anahtar, deger) {
+  try {
+    if (depo) {
+      depo.setItem(anahtar, deger);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Bu tabletin istasyonu. Ayar kapalıysa, kayıt yoksa, bozuksa ya da depo erişilemezse "liste" (bugünkü ekran). */
+export function istasyonOku(depo, ayar) {
+  if (!istasyonAcikMi(ayar)) {
+    return "liste";
+  }
+  const v = oku(depo, ISTASYON_ANAHTARI);
+  return ISTASYONLAR.includes(v) ? v : "liste";
+}
+
+export function istasyonYaz(depo, deger) {
+  return yaz(depo, ISTASYON_ANAHTARI, ISTASYONLAR.includes(deger) ? deger : "liste");
+}
+
+/**
+ * Tabletin havuzu: tek havuzlu fabrikada 1; kayıtlı 1..N ise o; "sor" = her okutmada sor; kayıt yoksa null (bir kez sor).
+ */
+export function havuzOku(depo, havuzSayisi) {
+  const n = Number(havuzSayisi) || 1;
+  if (n <= 1) {
+    return 1;
+  }
+  const v = oku(depo, HAVUZ_ANAHTARI);
+  if (v === HER_SEFER) {
+    return HER_SEFER;
+  }
+  const no = Number(v);
+  if (Number.isInteger(no) && no >= 1 && no <= n) {
+    return no;
+  }
+  return null;
+}
+
+export function havuzYaz(depo, deger) {
+  return yaz(depo, HAVUZ_ANAHTARI, String(deger));
+}
+
+/** Okutmadan sonra sorulacak adımlar: havuz (birden çok havuz ve tablet sabit değilse), göz (göz seçimi açıksa). */
+export function yerAdimlari(ayar, tabletHavuzu) {
+  const ist = (ayar && ayar.istasyon) || {};
+  const havuzSayisi = Number(ist.havuz_sayisi) || 1;
+  return {
+    havuz: havuzSayisi > 1 && (tabletHavuzu === null || tabletHavuzu === HER_SEFER),
+    goz: Number(ist.goz_sayisi) > 0,
+  };
+}
+
+/** Panel satırı: "Havuz 2 · Göz 3" (yalnız olanlar); hiçbiri yoksa "". */
+export function yerYazisi(s) {
+  const parca = [];
+  if (s && s.havuz_no) {
+    parca.push("Havuz " + s.havuz_no);
+  }
+  if (s && s.goz_no) {
+    parca.push("Göz " + s.goz_no);
+  }
+  return parca.join(" · ");
+}
+
+/** TV: yalnız havuz numarası ("Havuz 2"); göz ve ad gösterilmez. */
+export function tvYerYazisi(s) {
+  return s && s.havuz_no ? "Havuz " + s.havuz_no : "";
+}

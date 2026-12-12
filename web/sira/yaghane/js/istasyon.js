@@ -1,0 +1,485 @@
+// YD3 — Havuzcu tabletinde istasyon: "Bu tablet: Liste / Havuz / Dolum" (cihaza özel, localStorage; varsayılan Liste).
+// Ayarlar'da "İstasyon akışı" kapalıysa seçici hiç görünmez ve havuzcu ekranı bugünkü gibidir.
+// Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 5 sn "Geri al" = mevcut "geri".
+// Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
+// kuyruğundan geçer (islem). Okutulan link ya da kod sunucuya gönderilmez; eşleştirme /gun listesinde yapılır.
+import { dugme, el, onaylandiMi, yagUyarisi } from "./ortak.js";
+import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
+import {
+  HER_SEFER, dolumIslemleri, dolumKarari, havuzKarari, havuzOku, havuzYaz, istasyonAcikMi, istasyonOku, istasyonYaz,
+  okutulanCoz, onundeUyarisi, satirBul, tusEkle, yagOku, yerAdimlari, yerYazisi,
+} from "./okutmaHesap.js";
+
+const GERI_AL_SN = 5;
+const BILGI_MS = 4000;
+const TUSLAR = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"];
+const ADLAR = { liste: "Liste", havuz: "Havuz", dolum: "Dolum" };
+
+/**
+ * b: { depo, veri(), liste(), adOf(s), islem(tur, id, yol, govde, ozet), yagBirimi(), mesaj(metin, tur) }.
+ * Dönen: { ciz() } — havuzcu her çizimde çağırır (seçiciyi ve modu ayara göre günceller).
+ */
+export function istasyonKur(b) {
+  const $ = (id) => document.getElementById(id);
+  const uyanik = ekranUyanik();
+  const d = {
+    mod: "liste",
+    adim: "okut",
+    satir: null,
+    havuz: null,
+    onay: {},
+    tus: "",
+    zaman: null,
+    kamera: null,
+  };
+
+  function ayar() {
+    const v = b.veri();
+    return v ? v.ayar : null;
+  }
+
+  function istasyonAyari() {
+    const a = ayar();
+    return (a && a.istasyon) || { havuz_sayisi: 1, goz_sayisi: 0 };
+  }
+
+  function birimYazi() {
+    return b.yagBirimi() === "kg" ? "kg" : "litre";
+  }
+
+  function sayiYaz(n) {
+    return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  }
+
+  function zamanlayiciSil() {
+    if (d.zaman) {
+      clearInterval(d.zaman);
+      clearTimeout(d.zaman);
+      d.zaman = null;
+    }
+  }
+
+  function adimaGec(adim) {
+    zamanlayiciSil();
+    if (d.kamera) {
+      d.kamera.kapat();
+      d.kamera = null;
+    }
+    d.adim = adim;
+    cizEkran();
+  }
+
+  function okutmaya() {
+    d.satir = null;
+    d.havuz = null;
+    d.tus = "";
+    d.onay = {};
+    adimaGec("okut");
+  }
+
+  function bilgi(metin, tur) {
+    d.bilgi = { metin, tur };
+    haberVer(tur === "tamam" ? "tamam" : "uyari");
+    adimaGec("bilgi");
+    d.zaman = setTimeout(okutmaya, BILGI_MS);
+  }
+
+  function siraAdi(s) {
+    return "Sıra " + (s.sira_no || "–");
+  }
+
+  // ---------------------------------------------------------------- seçici
+
+  function seciciCiz(kap) {
+    kap.textContent = "";
+    kap.append(el("span", "istasyon-sec-etiket", "Bu tablet:"));
+    for (const m of ["liste", "havuz", "dolum"]) {
+      const db = dugme(ADLAR[m], m === d.mod ? "ana istasyon-sec-dugme" : "istasyon-sec-dugme", () => modSec(m));
+      db.setAttribute("aria-pressed", m === d.mod ? "true" : "false");
+      kap.append(db);
+    }
+  }
+
+  function modSec(m) {
+    istasyonYaz(b.depo, m);
+    ciz();
+  }
+
+  // ---------------------------------------------------------------- okutma
+
+  function okut(metin) {
+    const okunan = okutulanCoz(metin);
+    if (!okunan) {
+      bilgi("Etiket okunamadı. Etiketteki 4 haneli kodu kutuya yaz.", "uyari");
+      return;
+    }
+    const v = b.veri();
+    const satir = satirBul(b.liste(), okunan, v ? v.gun : "");
+    if (d.mod === "havuz") {
+      havuzOkut(satir);
+      return;
+    }
+    dolumOkut(satir);
+  }
+
+  function havuzOkut(satir) {
+    const karar = havuzKarari(b.liste(), satir);
+    if (karar.tur === "yok") {
+      bilgi("Bu etiket bugünkü sırada yok.", "uyari");
+      return;
+    }
+    if (karar.tur === "iptal") {
+      bilgi(siraAdi(satir) + " iptal edilmiş; hiçbir şey değişmedi.", "uyari");
+      return;
+    }
+    if (karar.tur === "zaten_islemde") {
+      const yer = yerYazisi(satir);
+      bilgi(siraAdi(satir) + " — bu mal zaten işlemde" + (yer ? " (" + yer + ")" : "") + ". Hiçbir şey değişmedi.", "uyari");
+      return;
+    }
+    if (karar.tur === "zaten_bitti") {
+      bilgi(siraAdi(satir) + " — bu mal zaten bitti. Hiçbir şey değişmedi.", "uyari");
+      return;
+    }
+    d.satir = satir;
+    if (karar.onunde.length > 0) {
+      d.onundeMetni = onundeUyarisi(satir, karar.onunde);
+      haberVer("uyari");
+      adimaGec("onunde");
+      return;
+    }
+    havuzAdimi();
+  }
+
+  function havuzAdimi() {
+    const ist = istasyonAyari();
+    const tablet = havuzOku(b.depo, ist.havuz_sayisi);
+    const adimlar = yerAdimlari(ayar(), tablet);
+    if (adimlar.havuz) {
+      adimaGec("havuz");
+      return;
+    }
+    d.havuz = Number(ist.havuz_sayisi) > 1 ? tablet : null;
+    gozAdimi();
+  }
+
+  function gozAdimi() {
+    if (yerAdimlari(ayar(), 1).goz) {
+      adimaGec("goz");
+      return;
+    }
+    baslat(null);
+  }
+
+  function baslat(goz) {
+    const s = d.satir;
+    const govde = {};
+    if (d.havuz) {
+      govde.havuz_no = d.havuz;
+    }
+    if (goz) {
+      govde.goz_no = goz;
+    }
+    b.islem("baslat", s.id, "/api/yaghane/sira/" + s.id + "/baslat", govde, "Başlat · kod " + s.kod);
+    d.yer = yerYazisi({ havuz_no: govde.havuz_no, goz_no: govde.goz_no });
+    d.geriKalan = GERI_AL_SN;
+    haberVer("tamam");
+    adimaGec("basladi");
+    d.zaman = setInterval(() => {
+      d.geriKalan -= 1;
+      if (d.geriKalan <= 0) {
+        okutmaya();
+        return;
+      }
+      const g = $("istasyon-geri");
+      if (g) {
+        g.textContent = "Geri al (" + d.geriKalan + ")";
+      }
+    }, 1000);
+  }
+
+  function geriAl() {
+    const s = d.satir;
+    b.islem("geri", s.id, "/api/yaghane/sira/" + s.id + "/geri", { beklenen: "isleniyor" }, "Başlatma geri alındı · kod " + s.kod);
+    bilgi(siraAdi(s) + " geri alındı; yeniden sırada.", "uyari");
+  }
+
+  function dolumOkut(satir) {
+    const karar = dolumKarari(satir);
+    if (karar.tur === "yok") {
+      bilgi("Bu etiket bugünkü sırada yok.", "uyari");
+      return;
+    }
+    if (karar.tur === "iptal") {
+      bilgi(siraAdi(satir) + " iptal edilmiş; hiçbir şey değişmedi.", "uyari");
+      return;
+    }
+    if (karar.tur === "teslim_edildi") {
+      bilgi(siraAdi(satir) + " teslim edilmiş; yağ buradan değiştirilmez.", "uyari");
+      return;
+    }
+    d.satir = satir;
+    d.mevcut = karar.tur === "duzelt" ? karar.mevcut : null;
+    d.tus = d.mevcut ? String(d.mevcut).replace(".", ",") : "";
+    d.onay = {};
+    if (karar.tur === "havuzsuz") {
+      haberVer("uyari");
+      adimaGec("havuzsuz");
+      return;
+    }
+    adimaGec("tus");
+  }
+
+  function onayla() {
+    const s = d.satir;
+    const yag = yagOku(d.tus, s.kg);
+    const hata = $("istasyon-hata");
+    if (yag === null) {
+      hata.textContent = "Yağ 0 ile " + sayiYaz(s.kg) + " arasında olmalı.";
+      hata.classList.remove("gizli");
+      haberVer("uyari");
+      return;
+    }
+    const uyari = yagUyarisi(s.kg, yag);
+    if (uyari && !onaylandiMi(d.onay, "yag-" + s.id, String(yag))) {
+      hata.textContent = uyari + " Doğruysa yeniden Onayla'ya bas.";
+      hata.classList.remove("gizli");
+      haberVer("uyari");
+      return;
+    }
+    for (const is of dolumIslemleri(s, yag)) {
+      b.islem(is.tur, s.id, is.yol, is.govde, (is.tur === "baslat" ? "Başlat" : "Yağ") + " · kod " + s.kod);
+    }
+    bilgi(siraAdi(s) + " — yağ yazıldı: " + sayiYaz(yag) + " " + birimYazi() + ".", "tamam");
+  }
+
+  // ---------------------------------------------------------------- çizim
+
+  function buyukDugmeler(sayi, onEk, sec) {
+    const kap = el("div", "istasyon-secimler");
+    for (let i = 1; i <= sayi; i += 1) {
+      kap.append(dugme(onEk + " " + i, "ana istasyon-buyuk", () => sec(i)));
+    }
+    return kap;
+  }
+
+  function kartBaslik(s) {
+    const k = el("div", "istasyon-kart");
+    k.append(el("div", "istasyon-no", siraAdi(s)), el("div", "istasyon-kod", "Kod " + s.kod));
+    const ad = el("div", "istasyon-ad");
+    k.append(ad);
+    // Ad yalnız bu cihazda fabrika anahtarı varsa çözülür; yoksa hiç gösterilmez.
+    Promise.resolve(b.adOf(s)).then((x) => {
+      ad.textContent = x || "";
+    }).catch(() => {});
+    return k;
+  }
+
+  function okutCiz(ic) {
+    const ust = d.mod === "havuz" ? "Havuza giren malın etiketini okut" : "Dolumdaki malın etiketini okut";
+    ic.append(el("p", "istasyon-yonerge", ust));
+    const kutu = okutmaKutusu({ etiket: "Etiket (QR) ya da 4 haneli kod", ipucu: "Kod", sayisal: true, okut });
+    ic.append(kutu.kutu);
+    d.kamera = kameraDugmesi(okut, (m) => bilgi(m, "uyari"));
+    if (d.kamera) {
+      ic.append(d.kamera.kap);
+    }
+    setTimeout(() => kutu.odakla(), 0);
+  }
+
+  function tusCiz(ic) {
+    const s = d.satir;
+    ic.append(kartBaslik(s));
+    if (d.mevcut) {
+      ic.append(el("p", "istasyon-not", "Yağı zaten yazılmış (" + sayiYaz(d.mevcut) + " " + birimYazi() + "). Düzeltebilirsin; SMS yeniden gitmez."));
+    }
+    const gosterge = el("div", "istasyon-gosterge", (d.tus || "0") + " " + birimYazi());
+    gosterge.setAttribute("aria-live", "polite");
+    ic.append(gosterge);
+    const tuslar = el("div", "istasyon-tuslar");
+    for (const t of TUSLAR) {
+      const db = dugme(t, "istasyon-tus", () => {
+        d.tus = tusEkle(d.tus, t);
+        gosterge.textContent = (d.tus || "0") + " " + birimYazi();
+        $("istasyon-hata").classList.add("gizli");
+      });
+      if (t === "⌫") {
+        db.setAttribute("aria-label", "Sil");
+      }
+      tuslar.append(db);
+    }
+    ic.append(tuslar);
+    const hata = el("div", "hata gizli");
+    hata.id = "istasyon-hata";
+    hata.setAttribute("role", "alert");
+    ic.append(hata);
+    const alt = el("div", "dugmeler istasyon-alt");
+    alt.append(dugme("Vazgeç", "istasyon-buyuk", okutmaya), dugme("Onayla", "ana istasyon-buyuk", onayla));
+    ic.append(alt);
+  }
+
+  function cizEkran() {
+    const kap = $("istasyon");
+    if (!kap) {
+      return;
+    }
+    kap.textContent = "";
+    const ust = el("div", "istasyon-ust");
+    ust.append(el("h1", "istasyon-baslik", d.mod === "havuz" ? "Havuz istasyonu" : "Dolum istasyonu"));
+    const sec = el("div", "istasyon-sec");
+    seciciCiz(sec);
+    ust.append(sec);
+    const ist = istasyonAyari();
+    if (d.mod === "havuz" && Number(ist.havuz_sayisi) > 1) {
+      const tablet = havuzOku(b.depo, ist.havuz_sayisi);
+      const yazi = tablet === HER_SEFER ? "her okutmada sorulur" : tablet ? "Havuz " + tablet : "seçilmedi";
+      const satir = el("div", "istasyon-tablet-havuz", "Bu tablet: " + yazi + " ");
+      satir.append(dugme("Değiştir", "kucuk", () => adimaGec("tablet_havuz")));
+      ust.append(satir);
+    }
+    kap.append(ust);
+    const ic = el("div", "istasyon-ic");
+    kap.append(ic);
+    if (d.mod === "havuz" && Number(ist.havuz_sayisi) > 1 && havuzOku(b.depo, ist.havuz_sayisi) === null && d.adim === "okut") {
+      d.adim = "tablet_havuz";
+    }
+    if (d.adim === "tablet_havuz") {
+      ic.append(el("p", "istasyon-yonerge", "Bu tablet hangi havuzda?"));
+      ic.append(buyukDugmeler(Number(ist.havuz_sayisi), "Havuz", (i) => {
+        havuzYaz(b.depo, i);
+        okutmaya();
+      }));
+      ic.append(dugme("Her okutmada sor", "istasyon-buyuk", () => {
+        havuzYaz(b.depo, HER_SEFER);
+        okutmaya();
+      }));
+      return;
+    }
+    if (d.adim === "okut") {
+      okutCiz(ic);
+      return;
+    }
+    if (d.adim === "bilgi") {
+      const k = el("div", "istasyon-bilgi " + (d.bilgi.tur === "tamam" ? "tamam" : "uyari"), d.bilgi.metin);
+      k.setAttribute("role", d.bilgi.tur === "tamam" ? "status" : "alert");
+      ic.append(k, dugme("Tamam", "istasyon-buyuk", okutmaya));
+      return;
+    }
+    if (d.adim === "onunde") {
+      ic.append(kartBaslik(d.satir), el("p", "istasyon-uyari", d.onundeMetni));
+      const alt = el("div", "dugmeler istasyon-alt");
+      alt.append(dugme("Vazgeç", "istasyon-buyuk", okutmaya), dugme("Evet, başlat", "ana istasyon-buyuk", havuzAdimi));
+      ic.append(alt);
+      return;
+    }
+    if (d.adim === "havuz") {
+      ic.append(kartBaslik(d.satir), el("p", "istasyon-yonerge", "Hangi havuz?"));
+      ic.append(buyukDugmeler(Number(ist.havuz_sayisi), "Havuz", (i) => {
+        d.havuz = i;
+        gozAdimi();
+      }));
+      ic.append(dugme("Vazgeç", "istasyon-buyuk", okutmaya));
+      return;
+    }
+    if (d.adim === "goz") {
+      ic.append(kartBaslik(d.satir), el("p", "istasyon-yonerge", "Hangi malaksör gözü?"));
+      ic.append(buyukDugmeler(Number(ist.goz_sayisi), "Göz", (i) => baslat(i)));
+      ic.append(dugme("Vazgeç", "istasyon-buyuk", okutmaya));
+      return;
+    }
+    if (d.adim === "basladi") {
+      const k = el("div", "istasyon-bilgi tamam");
+      k.setAttribute("role", "status");
+      k.append(el("div", "istasyon-no", siraAdi(d.satir) + " — işleme alındı"));
+      if (d.yer) {
+        k.append(el("div", "istasyon-yer", d.yer));
+      }
+      ic.append(k);
+      const alt = el("div", "dugmeler istasyon-alt");
+      const geri = dugme("Geri al (" + d.geriKalan + ")", "istasyon-buyuk", geriAl);
+      geri.id = "istasyon-geri";
+      alt.append(geri, dugme("Sonraki", "ana istasyon-buyuk", okutmaya));
+      ic.append(alt);
+      return;
+    }
+    if (d.adim === "havuzsuz") {
+      ic.append(kartBaslik(d.satir), el("p", "istasyon-uyari", "Bu mal havuza okutulmamış, yine de bitireyim mi?"));
+      const alt = el("div", "dugmeler istasyon-alt");
+      alt.append(dugme("Vazgeç", "istasyon-buyuk", okutmaya), dugme("Evet, devam", "ana istasyon-buyuk", () => adimaGec("tus")));
+      ic.append(alt);
+      return;
+    }
+    if (d.adim === "tus") {
+      tusCiz(ic);
+    }
+  }
+
+  /**
+   * Seçici (#istasyon-sec, başlığın altında) ve tam ekran istasyon (#istasyon, body'de) yalnız akış ilk kez açık
+   * görülünce oluşturulur; havuzcu.html değişmez, ayar kapalıyken DOM bugünküyle aynıdır.
+   */
+  function ogeleriKur() {
+    if ($("istasyon-sec") && $("istasyon")) {
+      return true;
+    }
+    const ust = document.querySelector("main .ust");
+    if (!ust) {
+      return false;
+    }
+    const sec = el("div", "istasyon-sec gizli");
+    sec.id = "istasyon-sec";
+    sec.setAttribute("role", "group");
+    sec.setAttribute("aria-label", "Bu tabletin istasyonu");
+    ust.after(sec);
+    const ekran = el("section", "istasyon gizli");
+    ekran.id = "istasyon";
+    ekran.setAttribute("aria-live", "polite");
+    document.body.append(ekran);
+    return true;
+  }
+
+  /** Ayara ve cihaz seçimine göre seçiciyi ve modu kurar. Ayar kapalıyken hiçbir şey görünmez (bugünkü ekran). */
+  function ciz() {
+    const acik = istasyonAcikMi(ayar());
+    if (!acik && !$("istasyon")) {
+      return;
+    }
+    if (!ogeleriKur()) {
+      return;
+    }
+    const seciciKap = $("istasyon-sec");
+    const ekran = $("istasyon");
+    const mod = istasyonOku(b.depo, ayar());
+    seciciKap.classList.toggle("gizli", !acik);
+    if (acik) {
+      d.mod = mod;
+      seciciCiz(seciciKap);
+    } else {
+      seciciKap.textContent = "";
+    }
+    const istasyonModu = acik && mod !== "liste";
+    ekran.classList.toggle("gizli", !istasyonModu);
+    document.body.classList.toggle("istasyon-acik", istasyonModu);
+    if (!istasyonModu) {
+      if (d.aktif) {
+        d.aktif = null;
+        zamanlayiciSil();
+        if (d.kamera) {
+          d.kamera.kapat();
+          d.kamera = null;
+        }
+        ekran.textContent = "";
+        uyanik.birak();
+      }
+      return;
+    }
+    if (d.aktif !== mod) {
+      d.aktif = mod;
+      d.mod = mod;
+      uyanik.ac();
+      okutmaya();
+    }
+  }
+
+  return { ciz };
+}

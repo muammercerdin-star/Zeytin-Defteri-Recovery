@@ -1,9 +1,11 @@
 // Havuzcu ekranı (telefon): yeni müşteri, Başlat, tek dokunuş Bitti, sonradan yağ kg, ↑↓, iptal. İnternet giderse işlemler
 // kuyruğa girer, ekranda hemen görünür, bağlantı gelince sırayla gönderilir.
 import { adCoz } from "./anahtar.js";
-import { fisYazdir, sonucFisiYazdir } from "./fis.js";
+import { etiketYazdir, fisYazdir, sonucFisiYazdir } from "./fis.js";
+import { istasyonKur } from "./istasyon.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
+import { yerYazisi } from "./okutmaHesap.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
 import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
@@ -346,10 +348,11 @@ function siradaSatiri(s, ad, ilk, son) {
   return kap;
 }
 
-/** Fiş: ad yalnız bu cihazda çözüldüyse yazılır; fiş sunucuya bir şey göndermez. */
+/** Fiş: ad yalnız bu cihazda çözüldüyse yazılır; fiş sunucuya bir şey göndermez. Fiş türü "etiket58" ise etiket (YD3). */
 function fisBas(bilgi) {
   const v = durum.veri;
-  fisYazdir({
+  const yazdir = v.ayar.istasyon && v.ayar.istasyon.fis_turu === "etiket58" ? etiketYazdir : fisYazdir;
+  yazdir({
     fabrika: v.yaghane.ad,
     kisaAd: v.yaghane.kisa_ad,
     siraNo: bilgi.siraNo,
@@ -405,7 +408,8 @@ function isleniyorKarti(s, ad) {
   const takili = durum.veri ? takiliDakika(s, durum.veri.ayar.kapasite_kg_saat, Date.now()) : 0;
   const k = el("div", takili ? "kart vurgu takili" : "kart vurgu");
   k.append(el("div", "ad", (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod)));
-  k.append(el("div", "alt", tartimYazi(s.kap, s.kasa, s.kg) + " · başladı " + saat(s.baslama) + (s.tahmini ? " · tahmini bitiş " + s.tahmini : "")));
+  const yer = yerYazisi(s);
+  k.append(el("div", "alt", tartimYazi(s.kap, s.kasa, s.kg) + " · başladı " + saat(s.baslama) + (yer ? " · " + yer : "") + (s.tahmini ? " · tahmini bitiş " + s.tahmini : "")));
   if (takili) {
     // Unutulan "Bitti" sıradakilerin saatini kaydırır.
     k.append(el("div", "takili-not", "⚠ " + takili + " dk'dır işleniyor. Bittiyse “Bitti”ye bas."));
@@ -589,6 +593,10 @@ async function ciz(zorla = false) {
     durum.sonDuraklama = v.ayar.duraklama;
     duraklamaCiz($("durakla-bant"), $("durakla-yer"), v.ayar.duraklama, yukle, mesajGoster);
   }
+  // YD3: istasyon seçici ve Havuz/Dolum ekranı (ayar kapalıyken hiçbir şey eklenmez).
+  if (durum.istasyon) {
+    durum.istasyon.ciz();
+  }
   const odak = document.activeElement;
   const acikOnay = document.querySelector('#isleniyor [data-emin="1"], #sirada [data-emin="1"], #biten [data-emin="1"]');
   const listeOdak = odak && (odak.tagName === "INPUT" || odak.tagName === "SELECT" || odak.tagName === "TEXTAREA") && odak.closest && odak.closest("#isleniyor, #sirada, #biten");
@@ -651,6 +659,15 @@ function cikisOnaySifirla() {
 
 function basla() {
   qrAnahtariniAl();
+  durum.istasyon = istasyonKur({
+    depo: d,
+    veri: () => durum.veri,
+    liste: () => (durum.veri ? yerelGorunum(durum.veri.sira, kuyruk.liste(), Date.now()) : []),
+    adOf,
+    islem,
+    yagBirimi,
+    mesaj: mesajGoster,
+  });
   $("yeni-ac").addEventListener("click", () => formAc(true));
   $("yeni-vazgec").addEventListener("click", () => formAc(false));
   $("yeni-form").addEventListener("submit", yeniEkle);

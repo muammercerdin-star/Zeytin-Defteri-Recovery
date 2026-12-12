@@ -325,3 +325,59 @@ body.tv.bosta { cursor: none; }
   .fis-alan.a4 > * { break-after: auto; }
   .fis-alan.a4 tr { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* ---------------------------------------------------------------- YD3: 58 mm etiket (fis.js etiketYazdir)
+   58 × 60 mm kesik etikete sığar (içerik ~58 mm), sürekli ruloda da aynı sayfa boyuyla çıkar. QR en az 38 mm. */
+.fis-alan.etiket { width: 48mm; padding: 1mm 0; }
+.fis-alan.etiket p { margin: 0 0 0.7mm; }
+.fis-alan.etiket .etiket-ad { font-size: 12pt; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.fis-alan.etiket .etiket-ad.etiket-ad-orta { font-size: 10pt; }
+.fis-alan.etiket .etiket-ad.etiket-ad-uzun { font-size: 8pt; line-height: 1.1; }
+.fis-alan.etiket .etiket-ust { display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; margin: 0 1mm 0.5mm; }
+.fis-alan.etiket .etiket-no { font-size: 24pt; font-weight: 900; line-height: 1; margin: 0; white-space: nowrap; }
+.fis-alan.etiket .etiket-kod { font-size: 13pt; font-weight: 800; letter-spacing: 0.06em; margin: 0; white-space: nowrap; }
+.fis-alan.etiket .fis-qr { width: 38mm; height: 38mm; margin: 0.5mm auto 0.7mm; }
+.fis-alan.etiket .etiket-alt { font-size: 7pt; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------------------------------------------------------- YD3: istasyon (havuzcu tableti) ve okutma */
+.istasyon-sec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.istasyon-sec-etiket { font-weight: 700; }
+.istasyon-sec-dugme { min-height: 44px; min-width: 88px; }
+.istasyon { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: #fff; padding: 14px 16px 40px; }
+body.istasyon-acik { overflow: hidden; }
+body.istasyon-acik #mesajlar { position: fixed; top: 0; left: 0; right: 0; z-index: 1001; }
+.istasyon-ust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
+.istasyon-baslik { font-size: 22px; margin: 0; }
+.istasyon-tablet-havuz { width: 100%; font-size: 15px; }
+.istasyon-ic { max-width: 640px; margin: 18px auto 0; }
+.istasyon-yonerge { font-size: 22px; font-weight: 700; text-align: center; margin: 12px 0; }
+.istasyon-not { font-size: 16px; text-align: center; }
+.istasyon-uyari { font-size: 24px; font-weight: 800; text-align: center; color: #8A4B00; margin: 16px 0; }
+.istasyon-kart { text-align: center; padding: 12px; border: 2px solid #ccc; border-radius: 14px; margin-bottom: 12px; }
+.istasyon-no { font-size: 44px; font-weight: 900; line-height: 1.1; }
+.istasyon-kod { font-size: 26px; font-weight: 800; letter-spacing: 0.08em; }
+.istasyon-ad { font-size: 22px; font-weight: 700; min-height: 0; }
+.istasyon-yer { font-size: 26px; font-weight: 800; margin-top: 6px; }
+.istasyon-bilgi { font-size: 30px; font-weight: 800; text-align: center; padding: 28px 16px; border-radius: 16px; margin: 12px 0; }
+.istasyon-bilgi.tamam { background: #2E7D32; color: #fff; }
+.istasyon-bilgi.uyari { background: #FFF3E0; color: #6B3A00; border: 3px solid #E08A00; }
+.istasyon-secimler { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin: 12px 0; }
+.istasyon-buyuk { min-height: 64px; font-size: 22px; font-weight: 800; width: 100%; }
+.istasyon-alt { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.istasyon-gosterge { font-size: 52px; font-weight: 900; text-align: center; padding: 10px; border: 2px solid #333; border-radius: 12px; margin: 10px 0; font-variant-numeric: tabular-nums; }
+.istasyon-tuslar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.istasyon-tus { min-height: 72px; font-size: 32px; font-weight: 800; }
+.okutma-kutu { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.okutma-etiket { grid-column: 1 / -1; font-weight: 700; }
+.okutma-giris { font-size: 40px; font-weight: 800; letter-spacing: 0.12em; text-align: center; min-height: 64px; }
+.okutma-tamam { min-height: 64px; min-width: 96px; font-size: 20px; }
+.kamera-kap { margin-top: 12px; text-align: center; }
+.okutma-kamera { min-height: 52px; font-size: 18px; }
+.kamera-goruntu { display: block; width: 100%; max-width: 480px; margin: 10px auto 0; border-radius: 12px; background: #000; }
+.kamera-goruntu.gizli { display: none; }
+
+/* YD3: ofiste etiket okutma ve "Ödeme bekliyor" */
+.ofis-okutma .okutma-giris { font-size: 28px; min-height: 52px; }
+.odeme-bekliyor-liste { list-style: none; margin: 8px 0 0; padding: 0; }
+.odeme-bekliyor-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eee; }
+.sira-yer { font-weight: 700; }

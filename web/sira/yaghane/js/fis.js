@@ -16,7 +16,7 @@ export function sayfaBoyu(yukseklikPx) {
 }
 
 function fisSayfasiKur(alan) {
-  alan.classList.remove("a4", "rapor-a4");
+  alan.classList.remove("a4", "rapor-a4", "etiket");
   alan.classList.add("olcum");
   const boy = sayfaBoyu(alan.getBoundingClientRect().height);
   alan.classList.remove("olcum");
@@ -431,6 +431,78 @@ export function fisYazdir(b) {
     alan.append(p);
   }
   fisSayfasiKur(alan);
+  window.print();
+  return true;
+}
+
+// ---------------------------------------------------------------- 58 mm etiket (YD3)
+
+/** Etiket sayfası: 58 × 60 mm kesik etikete sığar; sürekli ruloda da aynı boyla tek sayfa çıkar. */
+export const ETIKET_SAYFASI = "@media print { @page { size: 58mm 60mm; margin: 0; } }";
+
+/** Uzun adı tek etikete sığdırmak için yazı boyu sınıfı (ad hiçbir zaman kısaltılmaz). */
+export function etiketAdSinifi(ad) {
+  const n = String(ad || "").length;
+  if (n > 26) {
+    return "etiket-ad etiket-ad-uzun";
+  }
+  if (n > 18) {
+    return "etiket-ad etiket-ad-orta";
+  }
+  return "etiket-ad";
+}
+
+/**
+ * 58 mm yapışkan etiketin satırları (saf; testler bunu denetler). Malla birlikte fabrikada dolaşır ve üç yerde
+ * okutulur. En üstte tam ad soyad (yalnız bu tarayıcıda çözülmüşse; sunucuya düz gitmez), çok büyük sıra no ve kod,
+ * en az 38 mm QR, tarih-saat ve fabrika kısa adı. Tanıtım ve uzun not satırları yoktur.
+ * b: {kisaAd, siraNo, kod, zaman, ad, link}
+ */
+export function etiketSatirlari(b) {
+  const satirlar = [];
+  const ad = String(b.ad || "").replace(/\s+/g, " ").trim();
+  if (ad) {
+    satirlar.push({ tur: "etiket-ad", metin: ad });
+  }
+  satirlar.push({ tur: "etiket-no", metin: b.siraNo ? String(b.siraNo) : "–" });
+  satirlar.push({ tur: "etiket-kod", metin: "Kod " + b.kod });
+  if (b.link) {
+    satirlar.push({ tur: "qr", metin: b.link });
+  }
+  satirlar.push({ tur: "etiket-alt", metin: fisZamani(b.zaman) + " · " + (b.kisaAd || "") });
+  return satirlar;
+}
+
+/** Etiketi #fis-alan içine kurar ve yazdırma penceresini açar (sabit 58 × 60 mm sayfa). */
+export function etiketYazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.remove("a4", "rapor-a4");
+  alan.classList.add("etiket");
+  const ust = document.createElement("div");
+  ust.className = "etiket-ust";
+  for (const s of etiketSatirlari(b)) {
+    if (s.tur === "qr") {
+      alan.append(qrTuvali(s.metin));
+      continue;
+    }
+    const p = document.createElement("p");
+    p.className = s.tur === "etiket-ad" ? etiketAdSinifi(s.metin) : s.tur;
+    p.textContent = s.metin;
+    if (s.tur === "etiket-no" || s.tur === "etiket-kod") {
+      ust.append(p);
+      if (s.tur === "etiket-kod") {
+        alan.append(ust);
+      }
+      continue;
+    }
+    alan.append(p);
+  }
+  baskiSayfasi(ETIKET_SAYFASI);
+  window.addEventListener("afterprint", () => alan.classList.remove("etiket"), { once: true });
   window.print();
   return true;
 }
