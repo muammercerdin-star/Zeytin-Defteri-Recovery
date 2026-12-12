@@ -1,6 +1,6 @@
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
 import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
-import { sonucFisiYazdir, fisYazdir, qrTuvali } from "./fis.js";
+import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { panelBagla, panelVerisi } from "./panel.js";
@@ -12,6 +12,9 @@ import { qrcode } from "./vendor/qrcode.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
+// YD3: istasyon akışı ayar kartı, etiket okutma ve "Ödeme bekliyor" (ayar kapalıyken ekran bugünkü gibi).
+import { ofisIstasyonBagla } from "./ofisIstasyon.js";
+import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarVerisi } from "./kantarPanel.js";
 
 const YENILEME_MS = 15000;
@@ -98,6 +101,9 @@ async function yukle() {
   panelVerisi(r.body, durum.anahtarDurumu);
   await kantarVerisi(r.body, durum.anahtarDurumu);
   yetkiCiz(r.body, yukle);
+  if (durum.istasyon) {
+    await durum.istasyon.ciz();
+  }
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
   maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
@@ -188,10 +194,11 @@ function durumEtiketi(s) {
   return el("span", "durum " + s.durum, adlar[s.durum]);
 }
 
-/** Fiş: ad yalnız bu bilgisayarda çözüldüyse yazılır; fiş sunucuya bir şey göndermez. */
+/** Fiş: ad yalnız bu bilgisayarda çözüldüyse yazılır; fiş sunucuya bir şey göndermez. Fiş türü "etiket58" ise etiket (YD3). */
 function fisBas(bilgi) {
   const v = durum.veri;
-  fisYazdir({
+  const yazdir = v.ayar.istasyon && v.ayar.istasyon.fis_turu === "etiket58" ? etiketYazdir : fisYazdir;
+  yazdir({
     fabrika: v.yaghane.ad,
     kisaAd: v.yaghane.kisa_ad,
     siraNo: bilgi.siraNo,
@@ -652,6 +659,11 @@ function adHucresi(s, ad) {
 function durumHucresi(s) {
   const td = hucre("durum-h", "", "Durum");
   td.append(durumEtiketi(s));
+  // YD3: havuz okutmasında seçilen havuz / malaksör gözü (yalnız işlenirken ve seçildiyse).
+  const yer = s.durum === "isleniyor" ? yerYazisi(s) : "";
+  if (yer) {
+    td.append(el("div", "sira-yer", yer));
+  }
   return td;
 }
 
@@ -1230,6 +1242,13 @@ function basla() {
     sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
   }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
+  durum.istasyon = ofisIstasyonBagla({
+    veri: () => durum.veri,
+    adOf,
+    teslimEt: (s) => teslimEt(s, "/api/yaghane/sira/" + s.id + "/"),
+    mesaj: mesajGoster,
+    yukle,
+  });
   yukle();
 }
 

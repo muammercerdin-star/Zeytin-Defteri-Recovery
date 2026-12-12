@@ -9,7 +9,25 @@ export const SMS_TUR_ADLARI = {
   SIRA_YAKLASTI: "Sıra yaklaştı",
   SIKIM_BITTI: "Sıkım bitti",
   RANDEVU_HATIRLATMA: "Randevu hatırlatma",
+  KAYIT_ALINDI: "Sıra alındı",
+  ISLEME_BASLADI: "İşleme başladı",
 };
+
+/**
+ * YD3: yeni müşteri kaydında şifrelenecek türler. Bugünkü iki tür her zaman; istasyon türleri yalnız Ayarlar'da
+ * açıksa (/gun → sms.kayit_acik / sms.isleme_acik). Kapalı türün numarası şifrelenmez, gönderilmez.
+ */
+export function smsKayitTurleri(veri) {
+  const turler = SMS_TURLER.slice();
+  const sms = veri && veri.sms;
+  if (sms && sms.kayit_acik) {
+    turler.push("KAYIT_ALINDI");
+  }
+  if (sms && sms.isleme_acik) {
+    turler.push("ISLEME_BASLADI");
+  }
+  return turler;
+}
 
 export const SMS_DURUM_ADLARI = {
   BEKLIYOR: "Bekliyor",

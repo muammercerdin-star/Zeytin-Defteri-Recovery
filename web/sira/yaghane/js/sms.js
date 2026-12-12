@@ -11,6 +11,7 @@ import {
   smsDurumOzetiSatiri,
   smsIzinGorunurMu,
   smsKayitGovdesi,
+  smsKayitTurleri,
   smsSablonOnizlemeleri,
 } from "./smsHesap.js";
 
@@ -106,6 +107,7 @@ export async function smsKayitGonder(siraYanit, tel) {
     acik: true,
     veriAnahtari: veriAnahtari(),
     kisaAd: kisaAd(),
+    turler: smsKayitTurleri(s.veri),
   });
   s.izinGiris.checked = false;
   if (!sonuc) {
@@ -232,7 +234,12 @@ function sablonKutusu(d) {
   kap.append(el("h3", "panel-sms-alt-baslik", "Şablon önizlemeleri (isim, kg ve tutar içermez)"));
   const liste = el("ul", "panel-sms-sablonlar");
   const ornekler = (d && d.sablonlar) || smsSablonOnizlemeleri(fabrikaAdi(), d ? d.esik_kisi : 2);
-  for (const tur of ["SIRA_YAKLASTI", "SIKIM_BITTI", "RANDEVU_HATIRLATMA"]) {
+  const turler = ["SIRA_YAKLASTI", "SIKIM_BITTI", "RANDEVU_HATIRLATMA"];
+  // YD3: istasyon türleri yalnız goc-istasyon.sql uygulanmışsa (sunucu önizlemesi geldiyse) listelenir.
+  if (d && d.istasyon_goc) {
+    turler.push("KAYIT_ALINDI", "ISLEME_BASLADI");
+  }
+  for (const tur of turler) {
     const li = el("li", "panel-sms-sablon");
     const ek = tur === "RANDEVU_HATIRLATMA" ? " (önizleme)" : "";
     li.append(el("strong", null, (SMS_TUR_ADLARI[tur] || tur) + ek), el("span", null, ornekler[tur] || ""));
@@ -386,11 +393,38 @@ function ayarKartiCiz() {
     )
   );
   kap.append(ayarFormu(d));
+  if (d.istasyon_goc) {
+    kap.append(istasyonSmsSatiri(d));
+  }
   const temizleSatir = el("div", "dugmeler");
   const temizleBtn = dugme("Bekleyen numaraları hemen temizle", "", bekleyenleriTemizle);
   temizleBtn.id = "sms-temizle";
   temizleSatir.append(temizleBtn);
   kap.append(temizleSatir, sablonKutusu(d), son20Kutusu(d));
+}
+
+/**
+ * YD3: istasyon SMS'leri (her biri ayrı, varsayılan kapalı). Genel "Otomatik SMS" kapalıyken hiçbiri gitmez.
+ * Sıkım bitti SMS'i bugünkü gibi genel ayara bağlıdır; istasyon akışı açıkken metni "Yağınız hazır, ofise geçebilirsiniz".
+ */
+function istasyonSmsSatiri(d) {
+  const kap = el("div", "panel-sms-bolum");
+  kap.append(el("h3", "panel-sms-alt-baslik", "İstasyon SMS'leri (her biri sıra başına en çok bir kez)"));
+  const satir = el("div", "dugmeler");
+  const kayit = Boolean(d.kayit_acik);
+  const isleme = Boolean(d.isleme_acik);
+  const k = dugme(kayit ? "Sıra alındı SMS'i: açık (kapat)" : "Sıra alındı SMS'i: kapalı (aç)", kayit ? "" : "ana", () => {
+    smsAyarYaz({ sms_kayit_acik: kayit ? 0 : 1 }, kayit ? "Sıra alındı SMS'i kapatıldı." : "Sıra alındı SMS'i açıldı.");
+  });
+  k.setAttribute("aria-pressed", kayit ? "true" : "false");
+  const i = dugme(isleme ? "İşleme başladı SMS'i: açık (kapat)" : "İşleme başladı SMS'i: kapalı (aç)", isleme ? "" : "ana", () => {
+    smsAyarYaz({ sms_isleme_acik: isleme ? 0 : 1 }, isleme ? "İşleme başladı SMS'i kapatıldı." : "İşleme başladı SMS'i açıldı.");
+  });
+  i.setAttribute("aria-pressed", isleme ? "true" : "false");
+  satir.append(k, i);
+  kap.append(satir);
+  kap.append(el("p", "not", "Sıra alındı: kayıtta. İşleme başladı: mal havuza okutulunca (ya da Başlat'a basılınca). Yağ hazır: dolumda yağ onaylanınca."));
+  return kap;
 }
 
 /** panel.js Ayarlar sayfasına SMS ayar kartını ekler (bir kez). */
