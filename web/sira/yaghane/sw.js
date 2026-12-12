@@ -1,6 +1,6 @@
 // Havuzcu ekranı internet yokken yeniden açılabilsin diye yalnız sayfa dosyaları önbellekte tutulur.
 // API (/api/*) hiçbir zaman önbelleğe alınmaz. Sürüm değişince eski önbellek silinir.
-const SURUM = "zs-36";
+const SURUM = "zs-37";
 const DOSYALAR = [
   "/stil.css",
   "/yaghane/panel.css",
@@ -63,6 +63,10 @@ const DOSYALAR = [
   "/yaghane/js/v6Yonetim.js",
   "/yaghane/js/v6Guvenlik.js",
   "/yaghane/js/v6Sistem.js",
+  "/yaghane/js/okutmaHesap.js",
+  "/yaghane/js/okutma.js",
+  "/yaghane/js/istasyon.js",
+  "/yaghane/js/ofisIstasyon.js",
 ];
 
 self.addEventListener("install", (olay) => {

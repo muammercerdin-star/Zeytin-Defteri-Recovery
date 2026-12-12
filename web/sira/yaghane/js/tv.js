@@ -8,6 +8,7 @@ import { adCoz, kisalt } from "./anahtar.js";
 import { api, cihazAnahtari, depo, el, kg } from "./ortak.js";
 // YD5: v6 TV düzeni (yalnız ?gorunum=yeni / zd_gorunum=yeni; varsayılan TV aynen).
 import { tvV6Ciz } from "./tvV6.js";
+import { tvYerYazisi } from "./okutmaHesap.js";
 
 const YENILEME_MS = 10000;
 const SAAT_MS = 5000;
@@ -335,10 +336,15 @@ async function kahramanModeli(v) {
   const digerleri = [];
   for (const s of isleniyor) {
     if (s !== son) {
-      digerleri.push({ no: s.sira_no, ad: await gosterilenAd(v, s) });
+      const diger = { no: s.sira_no, ad: await gosterilenAd(v, s) };
+      // YD3: TV'de yalnız havuz numarası (göz yok); seçilmediyse alan hiç eklenmez.
+      if (tvYerYazisi(s)) {
+        diger.havuz = tvYerYazisi(s);
+      }
+      digerleri.push(diger);
     }
   }
-  return {
+  const model = {
     tur: "aktif",
     no: son.sira_no,
     ad: await gosterilenAd(v, son),
@@ -347,6 +353,10 @@ async function kahramanModeli(v) {
     tahmini: son.tahmini || "",
     digerleri,
   };
+  if (tvYerYazisi(son)) {
+    model.havuz = tvYerYazisi(son);
+  }
+  return model;
 }
 
 function kahramanCiz(m) {
@@ -378,12 +388,18 @@ function kahramanCiz(m) {
   if (m.kantar) {
     ad.append(el("span", "tv2-buyuk tv2-kantar", " (KANTAR)"));
   }
+  if (m.havuz) {
+    ad.append(el("span", "tv2-havuz", " · " + m.havuz));
+  }
   $("isleniyor-net").textContent = m.kilo;
   if (m.digerleri.length) {
     alt.append(el("span", null, "Ayrıca işleniyor: "));
     m.digerleri.forEach((x, i) => {
       const ayrac = i > 0 ? ", " : "";
       alt.append(el("span", null, ayrac + "Sıra " + x.no + " · "), el("span", "tv2-buyuk", x.ad));
+      if (x.havuz) {
+        alt.append(el("span", "tv2-havuz", " (" + x.havuz + ")"));
+      }
     });
   } else if (m.tahmini) {
     alt.textContent = "Tahmini bitiş ~" + m.tahmini;
