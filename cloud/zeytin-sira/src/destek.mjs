@@ -7,6 +7,9 @@
 // - Destek oturumu VARSAYILAN RET ile çalışır: yalnız DESTEK_IZINLI listesindeki uçlar açıktır, gerisi 403 DESTEK_YASAK.
 //   Her izinli yazma, açılış ve kapanış olay tablosuna destek = 1 işaretiyle düşer; patron "Destek işlemleri"nde görür.
 // - Kişisel veri yok: konsol listelerinde ad, plaka, telefon, tutar ve kullanıcı adı yoktur.
+// - YD9.1: /gun'da destek_ekrani (fabrikanın normal ofis sekmesindeki terminal penceresi; yalnız sayılar ve sıra no),
+//   tek sayısal ayar değişikliğinde önce → sonra (olay.eski / olay.yeni), konsolda "bu cihazı 30 gün hatırla",
+//   DESTEK_ANAHTARI'ndan türetilen parmak izi (anahtar değişince bütün konsol oturumları düşer), "bütün cihazlardan çık".
 import { b64u, denemeSayisi, denemeYaz, denemeleriSil, esit, hmac, ipOzeti, rastgele, sha256, OTURUM_CEREZI } from "./guvenlik.mjs";
 import { sutunVar } from "./sema.mjs";
 import { saglayiciHazirMi } from "./sms_saglayici.mjs";
@@ -17,6 +20,8 @@ export const DESTEK_KULLANICI_ONEKI = "~destek-";
 export const DESTEK_ADI_LIKE = "~destek-%";
 export const DESTEK_OTURUM_MS = 2 * SAAT;
 export const KONSOL_OMRU_MS = 8 * SAAT;
+export const KONSOL_HATIRLA_MS = 30 * GUN_MS;
+export const DESTEK_EKRANI_SATIR = 100;
 export const KONSOL_CEREZI = "zs_destek";
 export const DESTEK_ANAHTAR_EN_AZ = 32;
 export const DESTEK_PENCERE_MS = 10 * DAKIKA;
@@ -96,8 +101,14 @@ export function destekIzinli(yol, yontem) {
 // Bu istekte destek oturumunun yaptığı izinli iş: cevap başarılıysa olay tablosuna yazılır (destekIslemiKaydet).
 const istekKaydi = new WeakMap();
 
-/** oturumGerekli içinden çağrılır: destek oturumu listede olmayan uca giremez (403, iş çalışmadan). */
-export function destekKapisi(o, request, Hata) {
+// Önce → sonra karşılaştırması yapılan işler (YD9.1, A5): yazımdan önce fabrika satırının kopyası alınır.
+const ONCESI_ALINAN = ["ayar", "sms_ayar"];
+
+/**
+ * oturumGerekli içinden çağrılır: destek oturumu listede olmayan uca giremez (403, iş çalışmadan).
+ * Ayar işlerinde fabrika satırının yazımdan önceki hâli saklanır (db verilmişse).
+ */
+export async function destekKapisi(o, request, Hata, db) {
   if (!o || !o.destek) {
     return;
   }
@@ -106,7 +117,95 @@ export function destekKapisi(o, request, Hata) {
   if (!izin) {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_YASAK_MESAJ);
   }
-  istekKaydi.set(request, { o, ...izin });
+  const kayit = { o, ...izin, once: null };
+  istekKaydi.set(request, kayit);
+  if (db && ONCESI_ALINAN.includes(izin.islem)) {
+    kayit.once = await fabrikaSatiri(db, o.yaghane_id);
+  }
+}
+
+async function fabrikaSatiri(db, yaghaneId) {
+  return db.prepare("SELECT * FROM yaghane WHERE id = ?").bind(yaghaneId).first().catch(() => null);
+}
+
+// ===================================================================== A5: AYAR ÖNCE → SONRA
+
+/**
+ * Önce → sonra yazılan sayısal (kişisel ve parasal olmayan) alanlar: [sütun, islem]. islem GLOB '[a-z_]*', ≤ 24.
+ * gun_baslangic dakikaya çevrilir ("05:00" → 300).
+ */
+export const AYAR_SAYISAL = {
+  ayar: [
+    ["kapasite_kg_saat", "ayar_kapasite"],
+    ["gun_baslangic", "ayar_gun_baslangic"],
+    ["hak_orani", "ayar_hak_orani"],
+    ["havuz_sayisi", "ayar_havuz"],
+    ["goz_sayisi", "ayar_goz"],
+    ["kasa_acik", "ayar_kasa"],
+    ["kantar_acik", "ayar_kantar"],
+    ["bakim_acik", "ayar_bakim"],
+    ["istasyon_acik", "ayar_istasyon"],
+  ],
+  sms_ayar: [
+    ["sms_acik", "sms_ayar_acik"],
+    ["sms_esik_kisi", "sms_ayar_esik"],
+    ["sms_gunluk_limit", "sms_ayar_limit"],
+  ],
+};
+
+/** Değeri sayılmakla birlikte hiçbir zaman yazılmayan alanlar (para / tutar ya da sayısal olmayan). */
+export const AYAR_DIGER = {
+  ayar: ["ucret_kg", "teneke16_kurus", "bidon5_kurus", "yag_birimi", "fis_turu"],
+  sms_ayar: ["sms_saglayici", "sms_kayit_acik", "sms_isleme_acik"],
+};
+
+function sayisalDeger(sutun, deger) {
+  if (deger === undefined || deger === null || deger === "") {
+    return null;
+  }
+  if (sutun === "gun_baslangic") {
+    const m = /^(\d{2}):(\d{2})$/.exec(String(deger));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  }
+  const n = Number(deger);
+  return Number.isFinite(n) ? n : null;
+}
+
+function farkli(a, b) {
+  const x = a === undefined || a === "" ? null : a;
+  const y = b === undefined || b === "" ? null : b;
+  return String(x) !== String(y);
+}
+
+/**
+ * Bir destek isteğinin olay satırı (saf): tek sayısal alan değiştiyse {islem: "ayar_kapasite", eski, yeni};
+ * aksi hâlde {islem: "ayar" | "sms_ayar", eski: null, yeni: değişen alan sayısı (0 ise null)}.
+ * Para alanlarının değeri hiçbir zaman dönmez. Satır yoksa (okunamadıysa) yalnız temel ad.
+ */
+export function ayarDegisimi(islem, once, sonra) {
+  const temel = { islem, eski: null, yeni: null };
+  if (!once || !sonra || !AYAR_SAYISAL[islem]) {
+    return temel;
+  }
+  const degisen = [];
+  for (const [sutun, ad] of AYAR_SAYISAL[islem]) {
+    if (farkli(once[sutun], sonra[sutun])) {
+      degisen.push({ sutun, ad });
+    }
+  }
+  for (const sutun of AYAR_DIGER[islem]) {
+    if (farkli(once[sutun], sonra[sutun])) {
+      degisen.push({ sutun, ad: null });
+    }
+  }
+  if (degisen.length === 1 && degisen[0].ad) {
+    const eski = sayisalDeger(degisen[0].sutun, once[degisen[0].sutun]);
+    const yeni = sayisalDeger(degisen[0].sutun, sonra[degisen[0].sutun]);
+    if (eski !== null && yeni !== null) {
+      return { islem: degisen[0].ad, eski, yeni };
+    }
+  }
+  return { islem, eski: null, yeni: degisen.length || null };
 }
 
 function dolu(deger) {
@@ -132,19 +231,29 @@ export function destekGovdeDenetle(o, islem, veri, Hata) {
   }
 }
 
-function olayEkle(db, yaghaneId, simdi, kod, kullaniciId, siraId, islem) {
+function olayEkle(db, yaghaneId, simdi, kod, kullaniciId, siraId, islem, eski = null, yeni = null) {
   return db.prepare(
-    "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, destek, islem) VALUES (?, ?, ?, ?, ?, 1, ?)"
-  ).bind(yaghaneId, simdi, kod, siraId, kullaniciId, islem);
+    "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, destek, islem, eski, yeni) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)"
+  ).bind(yaghaneId, simdi, kod, siraId, kullaniciId, islem, eski, yeni);
 }
 
-/** apiIstegi sonunda: destek oturumunun başarılı yazma işlemi DESTEK_ISLEM olarak kaydedilir. Hata yutulmaz. */
+/**
+ * apiIstegi sonunda: destek oturumunun başarılı yazma işlemi DESTEK_ISLEM olarak kaydedilir (istek başına tek satır).
+ * Ayar: tek sayısal alan değiştiyse önce → sonra; durakla: yeni = 1 (duraklatıldı) / 0 (devam). Hata yutulmaz.
+ */
 export async function destekIslemiKaydet(request, env, simdi, cevap) {
   const k = istekKaydi.get(request);
   if (!k || !k.islem || !cevap || cevap.status >= 300) {
     return;
   }
-  await olayEkle(env.DB, k.o.yaghane_id, simdi, "DESTEK_ISLEM", k.o.kullanici_id, k.sira_id, k.islem).run();
+  let satir = { islem: k.islem, eski: null, yeni: null };
+  if (ONCESI_ALINAN.includes(k.islem)) {
+    satir = ayarDegisimi(k.islem, k.once, await fabrikaSatiri(env.DB, k.o.yaghane_id));
+  } else if (k.islem === "durakla") {
+    const y = await fabrikaSatiri(env.DB, k.o.yaghane_id);
+    satir.yeni = y && y.duraklama ? 1 : 0;
+  }
+  await olayEkle(env.DB, k.o.yaghane_id, simdi, "DESTEK_ISLEM", k.o.kullanici_id, k.sira_id, satir.islem, satir.eski, satir.yeni).run();
 }
 
 // ===================================================================== GİZLİ DESTEK KULLANICISI
@@ -242,6 +351,23 @@ export async function destekIzniYaz(db, o, veri, sonuc, simdi) {
   sonuc.destek_izni = deger;
 }
 
+function bosMu(x) {
+  return x === undefined || x === null;
+}
+
+/** Destek olay satırının dışarı giden biçimi (beyaz liste): ad, kod, kg, tutar, kullanıcı yoktur. */
+function destekSatiri(x) {
+  return {
+    id: x.id,
+    zaman: x.zaman,
+    kod: x.kod,
+    islem: x.islem || null,
+    sira_no: bosMu(x.sira_no) ? null : x.sira_no,
+    eski: bosMu(x.eski) ? null : Number(x.eski),
+    yeni: bosMu(x.yeni) ? null : Number(x.yeni),
+  };
+}
+
 /** GET /api/yaghane/destek-islemleri: yalnız patron. Destek oturumlarının açılış, kapanış ve işlemleri (son 100). */
 export async function destekIslemleri(request, env, simdi, y) {
   const o = await y.oturumGerekli(request, env, simdi);
@@ -252,17 +378,11 @@ export async function destekIslemleri(request, env, simdi, y) {
     throw new y.Hata(503, "GOC_GEREKLI", "Uzaktan destek için veritabanı güncellemesi (goc-destek.sql) henüz uygulanmadı.");
   }
   const r = await env.DB.prepare(
-    "SELECT ol.id, ol.zaman, ol.kod, ol.islem, s.sira_no FROM olay ol " +
+    "SELECT ol.id, ol.zaman, ol.kod, ol.islem, ol.eski, ol.yeni, s.sira_no FROM olay ol " +
       "LEFT JOIN sira s ON s.id = ol.sira_id AND s.yaghane_id = ol.yaghane_id " +
       "WHERE ol.yaghane_id = ? AND ol.destek = 1 ORDER BY ol.id DESC LIMIT 100"
   ).bind(o.yaghane_id).all();
-  const islemler = (r.results || []).map((x) => ({
-    id: x.id,
-    zaman: x.zaman,
-    kod: x.kod,
-    islem: x.islem || null,
-    sira_no: x.sira_no === undefined || x.sira_no === null ? null : x.sira_no,
-  }));
+  const islemler = (r.results || []).map(destekSatiri);
   const y2 = await env.DB.prepare("SELECT destek_izni FROM yaghane WHERE id = ?").bind(o.yaghane_id).first();
   return y.json({
     destek_izni: Number(y2 && y2.destek_izni) === 1 ? 1 : 0,
@@ -340,6 +460,8 @@ export async function destekGunAlani(env, o, request, simdi, ctx, origin) {
   if (o.destek) {
     alan.destek = true;
     alan.destek_bitis = Number(o.oturum_bitis) || null;
+  } else if (o.rol === "ofis") {
+    alan.destek_ekrani = await destekEkrani(env.DB, o.yaghane_id, simdi);
   }
   const is = ekranSurumYaz(env.DB, o, request, simdi);
   if (is && ctx && typeof ctx.waitUntil === "function") {
@@ -348,6 +470,33 @@ export async function destekGunAlani(env, o, request, simdi, ctx, origin) {
     await is;
   }
   return alan;
+}
+
+/**
+ * YD9.1 — fabrikanın normal ofis sekmesindeki destek penceresi. Açık destek oturumu yoksa {acik: false} (tek sorgu).
+ * Varsa bitiş, son 24 saatin hata sayısı ve son DESTEK_ACILDI'dan bu yana destek olayları (artan, en çok 100).
+ * Satırlarda yalnız saat, olay kodu, işlem adı, sıra no ve sayısal ayar önce/sonra vardır.
+ */
+async function destekEkrani(db, yaghaneId, simdi) {
+  const bitis = await acikDestekBitisi(db, yaghaneId, simdi);
+  if (!bitis) {
+    return { acik: false };
+  }
+  const ac = await db.prepare("SELECT MAX(id) AS id FROM olay WHERE yaghane_id = ? AND kod = 'DESTEK_ACILDI'").bind(yaghaneId).first();
+  const r = await db.prepare(
+    "SELECT ol.id, ol.zaman, ol.kod, ol.islem, ol.eski, ol.yeni, s.sira_no FROM olay ol " +
+      "LEFT JOIN sira s ON s.id = ol.sira_id AND s.yaghane_id = ol.yaghane_id " +
+      "WHERE ol.yaghane_id = ? AND ol.destek = 1 AND ol.id >= ? ORDER BY ol.id DESC LIMIT ?"
+  ).bind(yaghaneId, Number(ac && ac.id) || 0, DESTEK_EKRANI_SATIR).all();
+  const hata = await db.prepare("SELECT COALESCE(SUM(sayi), 0) AS n FROM hata_kaydi WHERE yaghane_id = ? AND son_zaman > ?")
+    .bind(yaghaneId, simdi - GUN_MS)
+    .first();
+  return {
+    acik: true,
+    bitis,
+    hata_24s: Number(hata && hata.n) || 0,
+    satirlar: (r.results || []).map(destekSatiri).reverse(),
+  };
 }
 
 // ===================================================================== DESTEK KONSOLU
@@ -363,8 +512,21 @@ function cerezDegeri(request, ad) {
   return "";
 }
 
-function konsolCerezi(deger) {
-  return KONSOL_CEREZI + "=" + deger + "; Path=/api/destek; Max-Age=" + KONSOL_OMRU_MS / 1000 + "; HttpOnly; Secure; SameSite=Strict";
+function konsolCerezi(deger, omur) {
+  return KONSOL_CEREZI + "=" + deger + "; Path=/api/destek; Max-Age=" + omur / 1000 + "; HttpOnly; Secure; SameSite=Strict";
+}
+
+/**
+ * DESTEK_ANAHTARI'nın parmak izi: HMAC-SHA256(anahtar, sabit metin) özetinin ilk 16 karakteri. Tek yönlüdür; anahtar
+ * hiçbir yere yazılmaz. Konsol satırının özeti bu ize bağlıdır: anahtar değişince bütün konsol oturumları düşer.
+ */
+export async function anahtarIzi(env) {
+  return (await hmac(env.DESTEK_ANAHTARI, "zs-destek-konsol")).slice(0, 16);
+}
+
+/** destek_konsol.ozet: parmak izi ve çerez değerinin SHA-256 özeti (çerez değeri düz durmaz). */
+async function konsolOzeti(env, deger) {
+  return sha256((await anahtarIzi(env)) + ":" + deger);
 }
 
 function konsolSilCerezi() {
@@ -405,9 +567,10 @@ async function konsolGiris(request, env, simdi, y) {
     throw new y.Hata(401, "GIRIS", "Destek anahtarı yanlış.");
   }
   await denemeleriSil(env.DB, ipKey);
+  const omur = veri.hatirla === true ? KONSOL_HATIRLA_MS : KONSOL_OMRU_MS;
   const deger = b64u(rastgele(32));
-  await env.DB.prepare("INSERT INTO destek_konsol (ozet, bitis) VALUES (?, ?)").bind(await sha256(deger), simdi + KONSOL_OMRU_MS).run();
-  return y.json({ ok: true, bitis: simdi + KONSOL_OMRU_MS }, 200, { "Set-Cookie": konsolCerezi(deger) });
+  await env.DB.prepare("INSERT INTO destek_konsol (ozet, bitis) VALUES (?, ?)").bind(await konsolOzeti(env, deger), simdi + omur).run();
+  return y.json({ ok: true, bitis: simdi + omur, hatirla: omur === KONSOL_HATIRLA_MS }, 200, { "Set-Cookie": konsolCerezi(deger, omur) });
 }
 
 async function konsolOturumu(request, env, simdi, y) {
@@ -415,7 +578,7 @@ async function konsolOturumu(request, env, simdi, y) {
   if (!DEGER_DESENI.test(deger)) {
     throw new y.Hata(401, "OTURUM_YOK", "Önce destek anahtarıyla gir.");
   }
-  const ozet = await sha256(deger);
+  const ozet = await konsolOzeti(env, deger);
   const r = await env.DB.prepare("SELECT ozet, bitis FROM destek_konsol WHERE ozet = ? AND bitis > ?").bind(ozet, simdi).first();
   if (!r) {
     throw new y.Hata(401, "OTURUM_YOK", "Önce destek anahtarıyla gir.");
@@ -426,9 +589,15 @@ async function konsolOturumu(request, env, simdi, y) {
 async function konsolCikis(request, env) {
   const deger = cerezDegeri(request, KONSOL_CEREZI);
   if (DEGER_DESENI.test(deger)) {
-    await env.DB.prepare("DELETE FROM destek_konsol WHERE ozet = ?").bind(await sha256(deger)).run();
+    await env.DB.prepare("DELETE FROM destek_konsol WHERE ozet = ?").bind(await konsolOzeti(env, deger)).run();
   }
   return new Response(null, { status: 204, headers: { "Set-Cookie": konsolSilCerezi(), "Cache-Control": "no-store" } });
+}
+
+/** "Bütün cihazlardan çık" (B3): bütün konsol oturumları silinir, bu tarayıcının çerezi de. */
+async function konsolHepsindenCik(env, h) {
+  const r = await env.DB.prepare("DELETE FROM destek_konsol").run();
+  return h.json({ ok: true, silinen: Number(r.meta && r.meta.changes) || 0 }, 200, { "Set-Cookie": konsolSilCerezi() });
 }
 
 function ikili(deger) {
@@ -553,6 +722,9 @@ export async function destekIstegi(yol, yontem, request, env, simdi, ctx, h) {
   const konsol = await konsolOturumu(request, env, simdi, h);
   if (yol === "/api/destek/durum" && yontem === "GET") {
     return h.json({ ok: true, bitis: konsol.bitis });
+  }
+  if (yol === "/api/destek/cikis-hepsi" && yontem === "POST") {
+    return await konsolHepsindenCik(env, h);
   }
   if (yol === "/api/destek/yaghaneler" && yontem === "GET") {
     return await fabrikaListesi(env, simdi, h);

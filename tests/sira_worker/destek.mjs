@@ -21,6 +21,9 @@ const DS = await import(join(dir, "src/destek.mjs"));
 const tohum = await import(join(dir, "tohum.mjs"));
 const vektorler = JSON.parse(readFileSync(join(root, "tests/sira_web/hata-vektorleri.json"), "utf8"));
 const SW_METNI = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
+// Yayındaki sürüm her fazda artar (YD9: zs-38, YD9.1: zs-39); testler sw.js'ten okur, sabit sürüm aramaz.
+const SW_SURUM = DS.surumOku(SW_METNI);
+const SONRAKI_SURUM = "zs-999";
 
 let n = 0;
 let bad = 0;
@@ -127,7 +130,7 @@ function hataGovdesi(ek) {
   check(!(await DS.gocDestekVar(env.DB)), "göçsüz: gocDestekVar false");
   env.ASSETS = sahteAssets(SW_METNI);
   const g2 = await istek("GET", "/api/yaghane/gun", undefined, O);
-  esit(g2.body.web_surum, "zs-38", "göçsüz ama ASSETS varken web_surum gelir (göç istemez)");
+  esit(g2.body.web_surum, SW_SURUM, "göçsüz ama ASSETS varken web_surum gelir (göç istemez)");
 }
 
 // ================================================================ 2) göç var, DESTEK_ANAHTARI yok ya da kısa → 404
@@ -258,13 +261,13 @@ const Y1 = (await tek("SELECT id FROM yaghane WHERE kisa_ad = 'ortahan'")).id;
   DS.webSurumOnbellegiSifirla();
   env.ASSETS = sahteAssets(SW_METNI);
   const g = await istek("GET", "/api/yaghane/gun", undefined, O);
-  esit([g.body.web_surum, env.ASSETS.son], ["zs-38", "/yaghane/sw.js"], "web_surum: ASSETS'teki sw.js SURUM");
-  env.ASSETS.metin = SW_METNI.replace("zs-38", "zs-39");
+  esit([g.body.web_surum, env.ASSETS.son], [SW_SURUM, "/yaghane/sw.js"], "web_surum: ASSETS'teki sw.js SURUM");
+  env.ASSETS.metin = SW_METNI.replace(SW_SURUM, SONRAKI_SURUM);
   simdi = T + 4 * DAKIKA;
-  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).body.web_surum, "zs-38", "web_surum 5 dk önbellekli");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).body.web_surum, SW_SURUM, "web_surum 5 dk önbellekli");
   esit(env.ASSETS.cagri, 1, "önbellek süresinde ASSETS'e tekrar gidilmez");
   simdi = T + 6 * DAKIKA;
-  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).body.web_surum, "zs-39", "5 dk sonra yeni sürüm görülür");
+  esit((await istek("GET", "/api/yaghane/gun", undefined, O)).body.web_surum, SONRAKI_SURUM, "5 dk sonra yeni sürüm görülür");
   esit(DS.surumOku("const SURUM = \"bozuk\";"), null, "geçersiz SURUM okunmaz");
   env.ASSETS.metin = SW_METNI;
   DS.webSurumOnbellegiSifirla();

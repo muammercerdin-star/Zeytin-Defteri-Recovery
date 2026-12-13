@@ -41,3 +41,5 @@ node --no-warnings tests/sira_worker/telefon_dokum.mjs
 node --no-warnings tests/sira_worker/istasyon.mjs
 # YD9: uzaktan destek (goc-destek.sql; hata ucu, /gun sürümü, konsol, patron izni, gizli destek kullanıcısı, C7/C8, D1 dökümü).
 node --no-warnings tests/sira_worker/destek.mjs
+# YD9.1: destek ekranı (/gun destek_ekrani, ayar önce → sonra), konsol 30 gün hatırla, anahtar parmak izi, bütün cihazlardan çık.
+node --no-warnings tests/sira_worker/destek_ekrani.mjs

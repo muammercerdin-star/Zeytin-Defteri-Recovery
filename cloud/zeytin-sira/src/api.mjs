@@ -221,7 +221,7 @@ async function oturumGerekli(request, env, simdi) {
     throw new Hata(401, "OTURUM_YOK", "Önce giriş yap.");
   }
   // YD9: destek oturumu yalnız beyaz listedeki uçlara girer; ötekilerde iş çalışmadan 403.
-  destekKapisi(o, request, Hata);
+  await destekKapisi(o, request, Hata, env.DB);
   return o;
 }
 
