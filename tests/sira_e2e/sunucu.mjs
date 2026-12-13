@@ -34,12 +34,19 @@ function basliklar(yol) {
   return out;
 }
 
-export async function baslat(port = 0) {
+/**
+ * secenek (YD9, isteğe bağlı): gocler — schema.sql'den sonra uygulanacak göç dosyaları; env — Worker ortamına ek alanlar
+ * (ör. ASSETS, DESTEK_ANAHTARI). Verilmezse bugünkü gibi yalnız schema.sql ve temel ortam.
+ */
+export async function baslat(port = 0, secenek = {}) {
   const db = new D1();
   db.exec(readFileSync(join(root, "cloud/zeytin-sira/schema.sql"), "utf8"));
+  for (const dosya of secenek.gocler || []) {
+    db.exec(readFileSync(join(root, "cloud/zeytin-sira", dosya), "utf8"));
+  }
   const a = tohum.argumanlar(["--fabrika", "[FABRİKA ADI]", "--kisa", "ornekyaghane", "--ofis", "ofis1", "--havuzcu", "havuz1", "--tekrar", "2000"]);
   db.exec(await tohum.tohumSql(a, { ofis: "ofis-sifresi-1", havuzcu: "havuz-sifresi-1" }, Date.now()));
-  const env = { DB: db, GIZLI_TUZ: "yerel-deneme-tuzu-0123456789abcdefghijkl", SITE_ORIGIN: null };
+  const env = { DB: db, GIZLI_TUZ: "yerel-deneme-tuzu-0123456789abcdefghijkl", SITE_ORIGIN: null, ...(secenek.env || {}) };
   const sunucu = createServer(async (req, res) => {
     const url = new URL(req.url, "http://" + req.headers.host);
     if (url.pathname.startsWith("/api/")) {
@@ -77,7 +84,7 @@ export async function baslat(port = 0) {
     res.end(readFileSync(dosya));
   });
   await new Promise((r) => sunucu.listen(port, "127.0.0.1", r));
-  return { sunucu, db, port: sunucu.address().port };
+  return { sunucu, db, env, port: sunucu.address().port };
 }
 
 if (import.meta.url === "file://" + process.argv[1]) {

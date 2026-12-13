@@ -119,6 +119,19 @@ veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bi
    üretici onay verirse ve özellik açıkken fabrika anahtarıyla şifreli geçer; SMS gidince, sıra iptal/teslim edilince ya da
    24 saatte otomatik silinir.
 
+## 4f. Uzaktan destek (YD9; isteğe bağlı)
+
+1. **Göç:** GitHub → Actions → **sira-goc** ile `goc-destek.sql` (önce `goc-sms`, `goc-istasyon`, `goc-yetki`, `goc-stok`
+   uygulanmış olmalı). Göçten önce D1 → zeytin-sira → **Time Travel** ile geri dönüş noktasını not et (olay tablosu yeniden
+   kurulur; satır sayısı bekçisi vardır). Göç yokken her şey bugünkü gibi çalışır.
+2. **Destek anahtarı (yalnız sistem sahibi):** en az 32 karakterlik rastgele bir değer üret ve yalnız Worker secret olarak gir:
+   `npx wrangler@4 secret put DESTEK_ANAHTARI` (ya da **Workers → zeytin-sira → Settings → Variables and Secrets**, tür
+   **Secret**). Değeri hiçbir dosyaya, sohbete ya da depoya yazma; bir parola yöneticisinde sakla. Tanımlı değilse
+   `/api/destek/*` 404 döner.
+3. **Fabrika izni:** patron, ofis panelinde **Ayarlar → Uzaktan destek erişimi** ile açar (varsayılan kapalı). Kapatınca açık
+   destek oturumu hemen düşer.
+4. Konsol: `https://sira.zeytindefteri.tr/destek/`.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

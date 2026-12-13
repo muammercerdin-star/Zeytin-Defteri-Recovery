@@ -401,3 +401,49 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
 - **Panel / TV:** ofis tablosunda işlenen satırın Durum hücresinde "Havuz 2 · Göz 3"; TV'de yalnız "Havuz 2", ad gösterimi değişmedi.
 - **Tahmin (K11):** değişmedi; bütün gözlerin tek dekantöre gittiği varsayılır. Paralel hat tahmini YD4'e bırakıldı.
 - **Testler:** `tests/sira_worker/istasyon.mjs`, `tests/sira_web/istasyon.mjs`, `tests/sira_e2e/e2e.mjs` YD3 senaryosu.
+
+### Uzaktan destek (YD9)
+
+Amaç: sistemi kuran kişi (sistem sahibi) fabrikaya gitmeden ve fabrikayı uğraştırmadan arızayı görsün ve çözsün. Varsayılan
+fabrika davranışı değişmez (izin kapalı, konsol yalnız anahtarla); her ekranda çalışan tek yenilik boşta güncellemedir.
+
+- **Göç (`goc-destek.sql`, `goc-stok`'tan sonra):** `yaghane.yenile_zaman` (ms), `yaghane.destek_izni` (0/1, varsayılan **0**),
+  `oturum.destek` (0/1; yalnız ALTER, tablo yeniden kurulmaz), `hata_kaydi`, `ekran_surum`, `destek_konsol`; `olay` yeniden kurulur
+  (`DESTEK_ACILDI`, `DESTEK_KAPANDI`, `DESTEK_ISLEM` + `destek`, `islem` sütunları; satır sayısı bekçisi). Tekrar çalıştırma ilk
+  ALTER'da durur. Göç yoksa (`destek.mjs` → `gocDestekVar`): `POST /hata` 503 (istemci susar), `/api/destek/*` 404, `/gun`'a göç
+  alanı eklenmez, `destek_izni` yazımı 503.
+- **A. Hata bildirimi:** `js/hataBildir.js` `ortak.js` üzerinden bütün yaghane sayfalarında yüklenir (HTML'ler değişmedi):
+  `error`, `unhandledrejection` ve `api()` içinde 5xx / JSON olmayan beklenmedik cevap. Ağ reddi ve 4xx gönderilmez. Alanlar yalnız
+  sürüm, sayfa (ofis/panel/havuzcu/istasyon/tv), görünüm (eski/yeni/saha), tür (hata/soz/api/cevap), temizlenmiş mesaj (≤ 200),
+  dosya:satır, tarayıcı ailesi, uç adı (kimlikler `:id`, tokenlar `:t`), HTTP kodu. Temizleme istemcide ve sunucuda (`src/hata.mjs`)
+  aynı kurallarla iki kez: URL `?`/`#` parçaları, e-posta, tırnak içi metin, telefon, 22+ karakterlik token/şifreli veri, 4+ haneli
+  sayılar `…` olur (ortak vektörler: `tests/sira_web/hata-vektorleri.json`). Tırnaksız düz ad yakalanamaz; bu yüzden kod hata
+  metnine ad koymaz. Sunucu: rol oturumdan (ofis/havuzcu/patron/destek; kullanıcı adı yazılmaz), aynı imza (sayfa+tür+mesaj+yer)
+  günde tek satır (`sayi` artar), fabrika başına günde 200 satır (yeni imza sessizce düşer), 14 gün (saatlik temizlik).
+- **B. Kendiliğinden güncelleme (`js/guncelle.js`, `js/surum.js`):** `/gun` cevabında `web_surum` = ASSETS'teki `/yaghane/sw.js`
+  SURUM (Worker'da 5 dk önbellek). Ekran kendi `surum.js` sürümüyle farklıysa yeni sürüm hazırdır. Ofis ve TV'ye service worker
+  eklenmez; havuzcu/saha ekranlarında sw güncellemesi (5 dk + sekme görünür olunca `registration.update()`; yeni sw devralınca) aynı
+  boşta kuralına bağlanır. `yenile_zaman`, ekranın açılış anından (ilk `/gun`'daki sunucu saati) yeniyse fabrika çapında yenileme.
+  Boşta: form/modal açık değil, odakta giriş yok, kaydedilmemiş yazı yok, yazdırma yok, `zs_kuyruk`/`zs_ofis_kuyruk` boş ve gönderim
+  yok, son 60 sn dokunma/tuş yok; TV her zaman boşta. Yenilenince 5 sn "Sistem güncellendi"; 30 dk boşta olunmazsa zorlanmaz, şerit
+  "Yeni sürüm hazır — Yenile". Döngü koruması: aynı hedef için 10 dk içinde ikinci kez kendiliğinden yenilenmez (şerit çıkar). Ekran
+  `/gun` isteğinde `X-ZS-Surum` / `X-ZS-Sayfa` gönderir; sunucu `ekran_surum`'a en çok 15 dk'da bir yazar (14 gün).
+- **C. Destek konsolu (`/destek/`, `src/destek.mjs`):** Worker secret `DESTEK_ANAHTARI` (≥ 32 karakter; değeri hiçbir dosyada yok)
+  yoksa `/api/destek/*` 404. Giriş: rastgele anahtarlı HMAC ile sabit süreli karşılaştırma; `giris_deneme` ile IP başına 5 / 10 dk ve
+  genel 20 / 10 dk. Başarıda `destek_konsol` (yalnız özet) + ayrı çerez `zs_destek` (`Path=/api/destek`, 8 saat). Liste: kısa ad,
+  son etkinlik, bugünkü sıra, açık modüller, SMS (açık/durdu/sağlayıcı hazır), ekran sürümleri, 24 saat hata sayısı, izin; ad,
+  plaka, telefon, tutar, kullanıcı adı yok. Ayrıntı: 14 gün hata kayıtları, "Ekranları yenile", "Destek oturumu aç/kapat".
+- **Destek oturumu:** patron Ayarlar'daki "Uzaktan destek erişimi" kartından açar (`PUT /ayar {destek_izni}` yalnız patron). İzin
+  açılınca fabrikaya gizli kullanıcı `~destek-<id>` açılır (rol ofis, patron 0, `kullanilamaz$…` özeti; ad giriş desenine uymaz;
+  Kullanıcılar listesinde, sayımda, şifre/silme uçlarında görünmez; olaylarda "Destek"). Konsol 2 saatlik `oturum.destek = 1`
+  açar ve normal `zs_oturum` çerezini yazar; ofis paneli yeni sekmede açılır (`destekGorunum.js`: şerit, isimler "(gizli)",
+  yasak düğmeler gizli). `oturumBul` destek oturumunu yalnız `yaghane.destek_izni = 1` iken kabul eder; izin kapanınca gizli
+  kullanıcının oturumları silinir ve `DESTEK_KAPANDI` yazılır.
+- **Yetki (varsayılan RET):** `oturumGerekli` içinde `destekKapisi`: yalnız beyaz liste — okuma (`/gun`, `/rapor`, `/sms`,
+  `/bakim`, `/depo`, `/ambalaj`, `/pirina`), `POST /hata`, `PUT /ayar` (YD1 kısıtlı alanlar dahil; `yonetim_patron` ve
+  `destek_izni` hariç), `baslat` / `bitti` (yağ/asit olmadan) / `tasi` / `geri` (teslimi geri alma hariç), `durakla`,
+  `PUT /sms/ayar`. Geri kalan her uç 403 `DESTEK_YASAK` (kayıt, yedek kod, iptal, teslim, yağ, düzelt, maske, tartım, üretici,
+  cari, kasa, gün sonu, kullanıcılar, anahtar, SMS kayıt/gönder/temizle/bekleyen, patron uçları, stok ve bakım yazımı). Her izinli
+  yazma `olay`'a `DESTEK_ISLEM, destek = 1, islem` olarak; açılış patrona mevcut `patronItele` ile bildirilir. Patron
+  `GET /api/yaghane/destek-islemleri` ile kartta görür.
+- **Testler:** `tests/sira_worker/destek.mjs`, `tests/sira_web/destek.mjs`, `tests/sira_e2e/e2e_yd9.mjs` (yazıldı, denetçi çalıştırır).
