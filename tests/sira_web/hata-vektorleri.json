@@ -1,0 +1,66 @@
+[
+  {
+    "girdi": "TypeError: Cannot read properties of undefined (reading 'kg')",
+    "beklenen": "TypeError: Cannot read properties of undefined (reading …)"
+  },
+  {
+    "girdi": "Ayşe Yılmaz için \"Ayşe Yılmaz\" adı çözülemedi",
+    "beklenen": "Ayşe Yılmaz için … adı çözülemedi"
+  },
+  {
+    "girdi": "fetch https://sira.zeytindefteri.tr/yaghane/ofis.html#anahtar=ABCD-EFGH-IJKL failed",
+    "beklenen": "fetch https://sira.zeytindefteri.tr/yaghane/ofis.html failed"
+  },
+  {
+    "girdi": "GET /api/sira/Ab3dEf6hIj9kLm2nOp5qRs?x=1 başarısız",
+    "beklenen": "GET /api/sira/… başarısız"
+  },
+  {
+    "girdi": "yol /yaghane/ofis.html?gorunum=yeni&t=Ab3dEf6hIj9kLm2nOp5qRs açılamadı",
+    "beklenen": "yol /yaghane/ofis.html açılamadı"
+  },
+  {
+    "girdi": "token Ab3dEf6hIj9kLm2nOp5qRs geçersiz",
+    "beklenen": "token … geçersiz"
+  },
+  {
+    "girdi": "şifreli 1.QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo xyz",
+    "beklenen": "şifreli 1.… xyz"
+  },
+  {
+    "girdi": "Tutar 12500 TL, kilo 980",
+    "beklenen": "Tutar … TL, kilo 980"
+  },
+  {
+    "girdi": "Telefon 0532 123 45 67 ve +90 535 111 22 18",
+    "beklenen": "Telefon … ve …"
+  },
+  {
+    "girdi": "Telefon 905351112218 kayıtlı",
+    "beklenen": "Telefon … kayıtlı"
+  },
+  {
+    "girdi": "e-posta ahmet.kaya@ornek.com.tr bulunamadı",
+    "beklenen": "e-posta … bulunamadı"
+  },
+  {
+    "girdi": "Plaka '35 ABC 123' okunamadı",
+    "beklenen": "Plaka … okunamadı"
+  },
+  {
+    "girdi": "Ad “Mehmet Öz” ve ‘Fatma’ ve `Ali`",
+    "beklenen": "Ad … ve … ve …"
+  },
+  {
+    "girdi": "Sıra 12 · kod 4821",
+    "beklenen": "Sıra 12 · kod …"
+  },
+  {
+    "girdi": "  çok    boşluk\n\tvar  ",
+    "beklenen": "çok boşluk var"
+  },
+  {
+    "girdi": "kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime ",
+    "beklenen": "kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kel…"
+  }
+]

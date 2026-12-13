@@ -180,15 +180,28 @@ export async function oturumBul(db, request, simdi) {
   const ozet = await sha256(deger);
   const patronVar = await sutunVar(db, "kullanici", "patron");
   const patronAlani = patronVar ? "k.patron" : "0";
+  // YD9 (goc-destek.sql): destek oturumu (oturum.destek = 1) yalnız fabrikanın destek izni açıkken geçerlidir.
+  const destekVar = (await sutunVar(db, "oturum", "destek")) && (await sutunVar(db, "yaghane", "destek_izni"));
+  const destekAlani = destekVar ? ", o.destek AS destek_oturum, y.destek_izni AS destek_izni, o.bitis AS oturum_bitis" : "";
   const sql =
     "SELECT o.ozet, k.id AS kullanici_id, k.kullanici_adi, k.rol, " + patronAlani + " AS patron, " +
     "y.id AS yaghane_id, y.ad, y.kisa_ad, " +
-    "y.kapasite_kg_saat, y.gun_baslangic, y.anahtar_izi " +
+    "y.kapasite_kg_saat, y.gun_baslangic, y.anahtar_izi" + destekAlani + " " +
     "FROM oturum o JOIN kullanici k ON k.id = o.kullanici_id JOIN yaghane y ON y.id = k.yaghane_id " +
     "WHERE o.ozet = ? AND o.bitis > ?";
   const o = await db.prepare(sql).bind(ozet, simdi).first();
   if (!o) {
     return null;
+  }
+  o.destek = Number(o.destek_oturum) === 1;
+  if (o.destek && Number(o.destek_izni) !== 1) {
+    return null;
+  }
+  if (o.destek) {
+    o.kullanici_adi = "destek";
+    o.rol = "ofis";
+    o.patron = false;
+    return o;
   }
   o.patron = o.rol === "ofis" && Number(o.patron) === 1;
   return o;

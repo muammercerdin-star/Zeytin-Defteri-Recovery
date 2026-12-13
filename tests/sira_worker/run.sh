@@ -39,3 +39,5 @@ node --no-warnings tests/sira_worker/yetki.mjs
 node --no-warnings tests/sira_worker/telefon_dokum.mjs
 # YD3: üç istasyon (goc-istasyon.sql, havuz/göz, çift okutma, geri al, istasyon SMS'leri, rakamsız SIKIM_BITTI, göçsüz şema).
 node --no-warnings tests/sira_worker/istasyon.mjs
+# YD9: uzaktan destek (goc-destek.sql; hata ucu, /gun sürümü, konsol, patron izni, gizli destek kullanıcısı, C7/C8, D1 dökümü).
+node --no-warnings tests/sira_worker/destek.mjs

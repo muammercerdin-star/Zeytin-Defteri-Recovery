@@ -3,6 +3,7 @@
 // yalnız patrona kalır. Göç yoksa her şey 0 sayılır. Okuma uçları ve günlük iş (sıra, teslim, kasa, masraf, gün
 // sonu, duraklatma) bu kurala hiç girmez. Kişinin kendi şifresini değiştirmesi her zaman serbesttir.
 import { sutunVar } from "./sema.mjs";
+import { destekGovdeDenetle, destekIzniDenetle } from "./destek.mjs";
 
 export const GOC_YETKI = "Yönetim yetkisi için veritabanı güncellemesi (goc-yetki.sql) henüz uygulanmadı.";
 export const PATRON_GEREKLI_MESAJ = "Bu işlemi yalnız patron yapabilir.";
@@ -50,7 +51,8 @@ export async function yonetimPatronMu(db, yaghaneId) {
 
 /** Yönetim ucu kapısı: yonetim_patron = 1 ve oturum patron değilse 403 PATRON_GEREKLI. */
 export async function yonetimGerekli(db, o, Hata) {
-  if (o.patron) {
+  // YD9: destek oturumu (patronun izniyle) yönetim kısıtına takılmaz; neye girebileceğini destek.mjs beyaz listesi belirler.
+  if (o.patron || o.destek) {
     return;
   }
   if (await yonetimPatronMu(db, o.yaghane_id)) {
@@ -154,6 +156,9 @@ export function degisenKisitliAlanlar(veri, kayit) {
  * - yonetim_patron = 1 iken oturum patron değilse ve değeri gerçekten değişen kısıtlı alan varsa 403 PATRON_GEREKLI.
  */
 export async function ayarYetkisiDenetle(db, o, veri, Hata) {
+  // YD9: destek oturumu yonetim_patron ve destek_izni gönderemez (403); destek_izni yalnız patron, göç yoksa 503.
+  destekGovdeDenetle(o, "ayar", veri, Hata);
+  await destekIzniDenetle(db, o, veri, Hata);
   if (veri.yonetim_patron !== undefined) {
     if (!(await gocYetkiVar(db))) {
       throw new Hata(503, "GOC_GEREKLI", GOC_YETKI);
@@ -169,7 +174,8 @@ export async function ayarYetkisiDenetle(db, o, veri, Hata) {
       throw new Hata(403, "PATRON_GEREKLI", YETKI_AYARI_MESAJ);
     }
   }
-  if (o.patron) {
+  // YD9: destek oturumu kısıtlı ayar alanlarını değiştirebilir (C7); yonetim_patron ve destek_izni destek.mjs'te 403.
+  if (o.patron || o.destek) {
     return;
   }
   if (!(await yonetimPatronMu(db, o.yaghane_id))) {
