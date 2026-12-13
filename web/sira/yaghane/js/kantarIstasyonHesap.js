@@ -1,0 +1,538 @@
+// YD12.1 — Kantar istasyon ekranı (K1–K5) saf hesap ve durum makinesi modülü.
+// DOM, tarayıcı depolaması ve ağ isteği yoktur; Node testleri ve tarayıcı aynı kodu çalıştırır.
+// KVKK / Sıfır Bilgi: plaka, müşteri ve köy önerileri yalnız tarayıcıda çözülmüş yerel veriden üretilir.
+import {
+  KABUL_KAPLAR,
+  boxDaraHesapla,
+  sonYerOnerileri,
+  tumDaraBekleyenler,
+} from "./kabulHesap.js";
+import { acikTartimlar, plakaAnahtar, plakaBicimle, plakaEslesmeBul, sayiOku } from "./kantar.js";
+import { telefonDuzelt } from "./telefon.js";
+import { sonIslemZamani } from "./telefonHesap.js";
+
+export const ISTASYON_BIDON_LT = [16, 20, 30, 55];
+export const ONERI_EN_COK = 3;
+export const K5_DONUS_SN = 5;
+export const KANTAR_YENILEME_MS = 10000;
+
+function yuvarla2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+function bosMu(deger) {
+  return deger === null || deger === undefined || String(deger).trim() === "";
+}
+
+function kgYaz(n) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+}
+
+/**
+ * Hasat kuralı: kantar istasyon ekranı (K1–K5) yalnız iki koşul birlikteyken açılır:
+ * 1) Cihaz oturumunun rolü "kantar".
+ * 2) Fabrika ayarlarında "Kabul akışı" açık (ayar.kabul.acik === true).
+ */
+export function kantarIstasyonAcikMi(veri) {
+  return Boolean(
+    veri &&
+      veri.cihaz &&
+      veri.cihaz.rol === "kantar" &&
+      veri.ayar &&
+      veri.ayar.kabul &&
+      veri.ayar.kabul.acik
+  );
+}
+
+/**
+ * K2/K3/K4 büyük rakam tuşları için girdi güncellemesi (0–9, ⌫, temizle).
+ * En çok 6 hane (200.000 kg üst sınırı); baştaki gereksiz sıfır atılır.
+ */
+export function kiloTusEkle(mevcut, tus) {
+  const ham = String(mevcut || "").replace(/\D/g, "");
+  if (tus === "temizle" || tus === "Temizle") {
+    return "";
+  }
+  if (tus === "⌫" || tus === "sil") {
+    return ham.slice(0, -1);
+  }
+  if (!/^[0-9]$/.test(String(tus))) {
+    return ham;
+  }
+  if (ham === "" && tus === "0") {
+    return "";
+  }
+  const yeni = (ham + tus).slice(0, 6);
+  return yeni;
+}
+
+/**
+ * K1 Bekleyenler listesi (en eski üstte, mükerrer kart yok):
+ * - isim_bekliyor dökme kabuller (tur: "isim_bekliyor")
+ * - açık (tamamlanmamış) parçalı kabuller (tur: "transit_acik")
+ * - ismi girilmiş ama darası henüz alınmamış sıra satırları (tur: "dara_bekliyor")
+ */
+export function k1Bekleyenler(sira, kabuller) {
+  const ogeler = [];
+  for (const k of Array.isArray(kabuller) ? kabuller : []) {
+    if (!k || k.durum !== "isim_bekliyor") {
+      continue;
+    }
+    if (k.tur === "dokme") {
+      ogeler.push({
+        tur: "isim_bekliyor",
+        kaynak: "kabul",
+        id: Number(k.id),
+        kabulId: Number(k.id),
+        plaka_sifreli: k.plaka_sifreli || null,
+        brut_kg: k.brut_kg ?? null,
+        dara_kg: k.dara_kg ?? null,
+        net_kg: k.net_kg ?? null,
+        zaman: Number(k.olusturma || 0),
+        kabul: k,
+      });
+    } else if (k.tur === "parcali") {
+      ogeler.push({
+        tur: "transit_acik",
+        kaynak: "kabul",
+        id: Number(k.id),
+        kabulId: Number(k.id),
+        plaka_sifreli: k.plaka_sifreli || null,
+        parca_sayisi: Number(k.parca_sayisi || 0),
+        zaman: Number(k.olusturma || 0),
+        kabul: k,
+      });
+    }
+  }
+  for (const s of acikTartimlar(sira)) {
+    ogeler.push({
+      tur: "dara_bekliyor",
+      kaynak: "sira",
+      id: Number(s.id),
+      siraId: Number(s.id),
+      kabulId: s.kabul_id ? Number(s.kabul_id) : null,
+      sira_no: s.sira_no || null,
+      kod: s.kod || "",
+      plaka_sifreli: s.plaka_sifreli || null,
+      brut_kg: s.brut_kg ?? null,
+      zaman: Number(s.gelis || 0),
+      satir: s,
+    });
+  }
+  ogeler.sort((a, b) => a.zaman - b.zaman || a.id - b.id);
+  return ogeler;
+}
+
+/** K4 Dara bekleyen araçlar listesi (en eski üstte): hem açık sira hem darasız isim_bekliyor dökme kabuller. */
+export function k4DaraListesi(sira, kabuller) {
+  return tumDaraBekleyenler(sira, kabuller).sort(
+    (a, b) => Number(a.gelis || 0) - Number(b.gelis || 0) || Number(a.id || 0) - Number(b.id || 0)
+  );
+}
+
+/** K1 alt özet: bugün araç, bugün net kg, sırada kişi. */
+export function k1GunOzeti(sira, kabuller, ozet) {
+  const aktifKabuller = (Array.isArray(kabuller) ? kabuller : []).filter((k) => k && k.durum !== "iptal");
+  const kabulIdler = new Set(aktifKabuller.map((k) => Number(k.id)));
+  const aktifSira = (Array.isArray(sira) ? sira : []).filter((s) => s && s.durum !== "iptal");
+  let kabulDisiArac = 0;
+  let toplamNet = 0;
+  for (const s of aktifSira) {
+    if (!s.kabul_id || !kabulIdler.has(Number(s.kabul_id))) {
+      kabulDisiArac += 1;
+    }
+    const kg = Number(s.kg);
+    if (Number.isFinite(kg) && kg > 0) {
+      toplamNet += kg;
+    }
+  }
+  return {
+    bugunArac: aktifKabuller.length + kabulDisiArac,
+    bugunNetKg: Math.round(toplamNet),
+    siradaKisi: Number((ozet && ozet.bekleyen) || 0),
+  };
+}
+
+function haritadanPlaka(nesne, plakaHarita) {
+  if (!nesne) {
+    return "";
+  }
+  if (nesne.plaka) {
+    return String(nesne.plaka);
+  }
+  if (nesne.plaka_sifreli && plakaHarita && typeof plakaHarita.get === "function") {
+    return String(plakaHarita.get(nesne.plaka_sifreli) || "");
+  }
+  return "";
+}
+
+/**
+ * S3: Plaka hafızası öneri çipleri — yalnız tarayıcıda çözülmüş yerel veriden, son kullanılan önce, en çok 3 çip.
+ */
+export function sonPlakaOnerileri({ indeks, kabuller, sira, plakaHarita, yazilan = "", enCok = ONERI_EN_COK }) {
+  const sinir = Math.max(1, Math.min(ONERI_EN_COK, Number(enCok) || ONERI_EN_COK));
+  const adaylar = new Map();
+  const ekle = (hamPlaka, zaman, uretici, sonDaraKg) => {
+    const anahtar = plakaAnahtar(hamPlaka);
+    if (!anahtar) {
+      return;
+    }
+    const bicimli = plakaBicimle(hamPlaka);
+    const t = Number(zaman) || 0;
+    const mevcut = adaylar.get(anahtar);
+    if (!mevcut) {
+      adaylar.set(anahtar, {
+        anahtar,
+        plaka: bicimli,
+        zaman: t,
+        ad: uretici ? String(uretici.ad || "") : "",
+        koy: uretici ? String(uretici.koy || "") : "",
+        ureticiId: uretici && uretici.id ? Number(uretici.id) : null,
+        sonDaraKg: sonDaraKg ?? null,
+      });
+      return;
+    }
+    if (t > mevcut.zaman) {
+      mevcut.zaman = t;
+    }
+    if (!mevcut.ad && uretici && uretici.ad) {
+      mevcut.ad = String(uretici.ad);
+      mevcut.koy = String(uretici.koy || "");
+      mevcut.ureticiId = uretici.id ? Number(uretici.id) : null;
+    }
+    if (mevcut.sonDaraKg === null && sonDaraKg !== null && sonDaraKg !== undefined) {
+      mevcut.sonDaraKg = sonDaraKg;
+    }
+  };
+
+  for (const k of Array.isArray(kabuller) ? kabuller : []) {
+    if (!k || k.durum === "iptal") {
+      continue;
+    }
+    const p = haritadanPlaka(k, plakaHarita);
+    if (p) {
+      ekle(p, k.olusturma, null, k.dara_kg ?? null);
+    }
+  }
+  for (const s of Array.isArray(sira) ? sira : []) {
+    if (!s || s.durum === "iptal") {
+      continue;
+    }
+    const p = haritadanPlaka(s, plakaHarita);
+    if (p) {
+      ekle(p, s.gelis, null, s.dara_kg ?? null);
+    }
+  }
+  if (indeks instanceof Map) {
+    for (const kayit of indeks.values()) {
+      const ilk = Array.isArray(kayit.ureticiler) && kayit.ureticiler.length ? kayit.ureticiler[0] : null;
+      const z = Math.max(Number(kayit.sonDaraZaman || 0), ilk ? Number(ilk.sonZaman || 0) : 0);
+      ekle(kayit.plaka, z, ilk, kayit.sonDaraKg);
+    }
+  }
+
+  const q = plakaAnahtar(yazilan);
+  let liste = [...adaylar.values()];
+  if (q) {
+    liste = liste.filter((x) => x.anahtar.includes(q));
+  }
+  liste.sort((a, b) => {
+    if (q) {
+      const aBas = a.anahtar.startsWith(q) ? 0 : 1;
+      const bBas = b.anahtar.startsWith(q) ? 0 : 1;
+      if (aBas !== bBas) {
+        return aBas - bBas;
+      }
+    }
+    return b.zaman - a.zaman || a.plaka.localeCompare(b.plaka, "tr");
+  });
+  return liste.slice(0, sinir);
+}
+
+/** Seçilen plakanın "Geçen sefer: <isim> · <köy>" eşleşmesi (yalnız çözülmüş yerel indeksten). */
+export function plakaGecenSefer(indeks, plaka) {
+  const es = plakaEslesmeBul(indeks, plaka);
+  if (!es || es.durum === "bos") {
+    return null;
+  }
+  const u = es.uretici || (Array.isArray(es.ureticiler) && es.ureticiler.length ? es.ureticiler[0] : null);
+  return {
+    durum: es.durum,
+    plaka: es.plaka,
+    ad: u ? String(u.ad || "") : "",
+    koy: u ? String(u.koy || "") : "",
+    ureticiId: u && u.id ? Number(u.id) : null,
+    sonDaraKg: es.sonDaraKg ?? null,
+    acikTartim: es.acikTartim || null,
+  };
+}
+
+/**
+ * S3: K3 eski müşteri önerileri ("Ad · Köy") — yalnız tarayıcıda çözülmüş üreticilerden, son kullanılan önce, en çok 3.
+ */
+export function eskiMusteriOnerileri(ureticiler, aranan, enCok = ONERI_EN_COK) {
+  const sinir = Math.max(1, Math.min(ONERI_EN_COK, Number(enCok) || ONERI_EN_COK));
+  const q = String(aranan || "").trim().toLocaleLowerCase("tr-TR");
+  if (!q) {
+    return [];
+  }
+  const eslesen = [];
+  for (const u of Array.isArray(ureticiler) ? ureticiler : []) {
+    if (!u || u.cozulemedi || !u.ad) {
+      continue;
+    }
+    const ad = String(u.ad).trim();
+    const koy = String(u.koy || "").trim();
+    const adKucuk = ad.toLocaleLowerCase("tr-TR");
+    const koyKucuk = koy.toLocaleLowerCase("tr-TR");
+    if (!adKucuk.includes(q) && !koyKucuk.includes(q)) {
+      continue;
+    }
+    const bas = adKucuk.startsWith(q) ? 0 : 1;
+    eslesen.push({
+      id: Number(u.id),
+      ad,
+      koy,
+      etiket: koy ? ad + " · " + koy : ad,
+      bas,
+      zaman: sonIslemZamani(u, []),
+    });
+  }
+  eslesen.sort((a, b) => a.bas - b.bas || b.zaman - a.zaman || a.ad.localeCompare(b.ad, "tr"));
+  return eslesen.slice(0, sinir).map(({ id, ad, koy, etiket }) => ({ id, ad, koy, etiket }));
+}
+
+/** S3: K3 son köy öneri çipleri — yalnız tarayıcıda çözülmüş veriden, son kullanılan önce, en çok 3. */
+export function sonKoyOnerileri(cozulmusYerler, ureticiler, enCok = ONERI_EN_COK) {
+  const sinir = Math.max(1, Math.min(ONERI_EN_COK, Number(enCok) || ONERI_EN_COK));
+  return sonYerOnerileri(cozulmusYerler, ureticiler, sinir);
+}
+
+/** K3 üst çipleri ve K5 çoklu mal sahibi listesi (E1) için bu araçta kaydedilenler. */
+export function aracKaydedilenler(sira, kabulId, adCozum) {
+  const kid = Number(kabulId);
+  if (!kid) {
+    return [];
+  }
+  const satirlar = (Array.isArray(sira) ? sira : [])
+    .filter((s) => s && s.durum !== "iptal" && Number(s.kabul_id) === kid)
+    .sort((a, b) => Number(a.sira_no || 0) - Number(b.sira_no || 0) || Number(a.id || 0) - Number(b.id || 0));
+  return satirlar.map((s) => {
+    let ad = "";
+    if (typeof adCozum === "function") {
+      ad = String(adCozum(s) || "");
+    } else if (adCozum && typeof adCozum.get === "function") {
+      ad = String(adCozum.get(s.id) || (s.ad_sifreli ? adCozum.get(s.ad_sifreli) : "") || "");
+    }
+    return {
+      id: Number(s.id),
+      siraNo: Number(s.sira_no || 0),
+      kod: String(s.kod || ""),
+      ad,
+      kap: s.kap || "kasa",
+      kasa: Number(s.kasa || 0),
+      kg: Number(s.kg || 0),
+      token: s.token || "",
+      zaman: Number(s.gelis || 0),
+      bidon_adet: s.bidon_adet ?? null,
+      bidon_lt: s.bidon_lt ?? null,
+    };
+  });
+}
+
+/** K3 bidon çipi dokunuş güncellemesi: ilk dokunuş ×1, aynı çipe tekrar dokunulursa adet +1. */
+export function bidonSecimGuncelle(mevcut, lt) {
+  if (lt === null || lt === undefined) {
+    return { lt: null, adet: 0 };
+  }
+  const hedefLt = Number(lt);
+  if (!Number.isFinite(hedefLt) || hedefLt <= 0) {
+    return { lt: null, adet: 0 };
+  }
+  if (mevcut && Number(mevcut.lt) === hedefLt) {
+    return { lt: hedefLt, adet: Math.min(200, Number(mevcut.adet || 0) + 1) };
+  }
+  return { lt: hedefLt, adet: 1 };
+}
+
+/** S6: K4 dara doğrulaması (dara > brüt veya dara >= brüt ise onay kapalı ve uyarı). */
+export function daraOnayKontrol(brutKg, daraGirdi) {
+  const brut = sayiOku(brutKg);
+  if (brut === null || !(brut > 0)) {
+    return { gecerli: false, bos: true, brutKg: null, daraKg: null, netKg: null, hata: "Brüt kilo bulunamadı." };
+  }
+  if (bosMu(daraGirdi)) {
+    return { gecerli: false, bos: true, brutKg: yuvarla2(brut), daraKg: null, netKg: null, hata: "" };
+  }
+  const dara = sayiOku(daraGirdi);
+  if (dara === null || dara < 0) {
+    return { gecerli: false, bos: false, brutKg: yuvarla2(brut), daraKg: null, netKg: null, hata: "Dara 0 veya pozitif bir sayı olmalı." };
+  }
+  if (dara >= brut) {
+    return {
+      gecerli: false,
+      bos: false,
+      brutKg: yuvarla2(brut),
+      daraKg: yuvarla2(dara),
+      netKg: null,
+      hata: "Dara brüt kilodan (" + kgYaz(brut) + " kg) büyük ya da eşit olamaz.",
+    };
+  }
+  const net = yuvarla2(brut - dara);
+  if (net < 1 || net > 100000) {
+    return {
+      gecerli: false,
+      bos: false,
+      brutKg: yuvarla2(brut),
+      daraKg: yuvarla2(dara),
+      netKg: null,
+      hata: "Net zeytin kilosu 1 ile 100.000 kg arasında olmalı.",
+    };
+  }
+  return {
+    gecerli: true,
+    bos: false,
+    brutKg: yuvarla2(brut),
+    daraKg: yuvarla2(dara),
+    netKg: net,
+    hata: "",
+  };
+}
+
+/**
+ * S6: K3 mal sahibi formu ön doğrulaması (ad zorunlu, telefon yazıldıysa YD2 biçimi, box darası < tartılan).
+ */
+export function k3KayitKontrol({ dokme, ad, telefon, kap, adet, tartilanKg, boxDaraKg }) {
+  const temizAd = String(ad || "").replace(/\s+/g, " ").trim();
+  if (!temizAd) {
+    return { gecerli: false, hata: "Mal sahibinin adını yaz." };
+  }
+  let temizTel = null;
+  if (!bosMu(telefon)) {
+    temizTel = telefonDuzelt(telefon);
+    if (!temizTel) {
+      return { gecerli: false, hata: "Telefon numarası 05xx xxx xx xx biçiminde olmalı." };
+    }
+  }
+  if (dokme) {
+    return { gecerli: true, ad: temizAd, telefon: temizTel, hesap: null, hata: "" };
+  }
+  const secKap = KABUL_KAPLAR.includes(kap) ? kap : "box";
+  if (secKap !== "dokme") {
+    const n = Number(adet);
+    if (!Number.isInteger(n) || n < 1 || n > 500) {
+      return { gecerli: false, hata: "Kap adedi en az 1 olmalı." };
+    }
+  }
+  const h = boxDaraHesapla({
+    kap: secKap,
+    adet: secKap === "dokme" ? 0 : Number(adet),
+    tartilanKg,
+    boxDaraKg: secKap === "box" ? boxDaraKg : null,
+  });
+  if (h.hata) {
+    return { gecerli: false, hata: h.hata };
+  }
+  return { gecerli: true, ad: temizAd, telefon: temizTel, hesap: h, hata: "" };
+}
+
+/**
+ * K4 SMS bilgi kutusu metni (Karar 3: "gider" yerine "sıraya alınır").
+ */
+export function k4SmsBilgiMetni({ secili, veri, ad, netKg }) {
+  if (!secili) {
+    return "";
+  }
+  if (secili.kaynak === "kabul") {
+    return "İsim henüz girilmedi. Onaylayınca yalnız boş araç darası kaydedilir; isim girilince sıra ve SMS sıraya alınır.";
+  }
+  const sms = veri && veri.sms;
+  if (!sms || !sms.acik || !sms.kayit_acik) {
+    return "Otomatik kayıt SMS'i kapalı; onaylayınca yalnız net kilo kesinleşir.";
+  }
+  if (!(sms.saglayici_hazir || sms.kopru) || sms.durdu) {
+    return "SMS sağlayıcısı hazır değil; onaylayınca yalnız net kilo kesinleşir.";
+  }
+  const kisi = ad ? ad + " için" : "üretici için";
+  if (Number(netKg) > 0 && secili.sira_no) {
+    return (
+      "Onaylayınca " +
+      kisi +
+      ' "malınız kabul edildi, net ' +
+      kgYaz(netKg) +
+      " kg, sıranız " +
+      secili.sira_no +
+      '" SMS\'i (onayı varsa) sıraya alınır.'
+    );
+  }
+  return "Onaylayınca " + kisi + " (onayı varsa) mal kabul SMS'i sıraya alınır.";
+}
+
+/**
+ * K5 SMS durum satırı (S5 + Karar 3):
+ * Kantar cihazı SMS'i yalnız kuyruğa alır → yeşil "✓ SMS sıraya alındı".
+ * Kuyruğa alınmadıysa turuncu neden: "SMS kapalı" / "sağlayıcı hazır değil" / "telefon yok".
+ */
+export function k5SmsDurumu({ tur, veri, telGirildi, smsOnayli, smsSonuc, daraBekliyor }) {
+  if (tur === "isim_bekliyor") {
+    return { renk: "turuncu", metin: "İsim ve dara sonrası SMS sıraya alınır" };
+  }
+  if (tur === "on_dara") {
+    return { renk: "turuncu", metin: "İsim girilince SMS sıraya alınır" };
+  }
+  const sms = veri && veri.sms;
+  if (!sms || !sms.acik || !sms.kayit_acik) {
+    return { renk: "turuncu", metin: "SMS sıraya alınmadı · SMS kapalı" };
+  }
+  if (!(sms.saglayici_hazir || sms.kopru) || sms.durdu) {
+    return { renk: "turuncu", metin: "SMS sıraya alınmadı · sağlayıcı hazır değil" };
+  }
+  if (tur === "dara") {
+    if (telGirildi === false) {
+      return { renk: "turuncu", metin: "SMS sıraya alınmadı · telefon yok" };
+    }
+    if (smsOnayli === false) {
+      return { renk: "turuncu", metin: "SMS sıraya alınmadı · SMS onayı yok" };
+    }
+    return { renk: "yesil", metin: "✓ SMS sıraya alındı" };
+  }
+  if (!telGirildi) {
+    return { renk: "turuncu", metin: "SMS sıraya alınmadı · telefon yok" };
+  }
+  if (!smsOnayli) {
+    return { renk: "turuncu", metin: "SMS sıraya alınmadı · SMS onayı yok" };
+  }
+  if (daraBekliyor) {
+    return { renk: "turuncu", metin: "Dara alınınca SMS sıraya alınır" };
+  }
+  if (smsSonuc && smsSonuc.ok) {
+    return { renk: "yesil", metin: "✓ SMS sıraya alındı" };
+  }
+  return { renk: "turuncu", metin: "SMS sıraya alınamadı" };
+}
+
+/** S1: Alt ekranda yarım kalan/kirli veri var mı (Vazgeç onayı için). */
+export function formKirliMi(ekran, durum) {
+  if (!durum) {
+    return false;
+  }
+  if (ekran === "K2") {
+    return Boolean(String(durum.plaka || "").trim() || String(durum.brut || "").trim());
+  }
+  if (ekran === "K3_PLAKA") {
+    return Boolean(String(durum.plaka || "").trim());
+  }
+  if (ekran === "K3") {
+    return Boolean(
+      String(durum.ad || "").trim() ||
+        String(durum.tel || "").trim() ||
+        String(durum.yer || "").trim() ||
+        String(durum.tartilan || "").trim() ||
+        Number(durum.bidonAdet || 0) > 0
+    );
+  }
+  if (ekran === "K4") {
+    return Boolean(String(durum.dara || "").trim());
+  }
+  return false;
+}

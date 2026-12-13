@@ -144,6 +144,14 @@ export function kabulPlakasi(o) {
   return kb.plakalar.get(o.plaka_sifreli) || kantarPlakasi(o) || "";
 }
 
+export function kabulYerHaritasiAl() {
+  return kb.yerler;
+}
+
+export function kabulPlakaHaritasiAl() {
+  return kb.plakalar;
+}
+
 export function kabulBidonEksikLt(s) {
   const ayar = kabulAyari();
   if (!s || !ayar || !ayar.sezon_randiman) {
@@ -1013,11 +1021,15 @@ function bolumKorumaliMi(kap) {
   return Boolean(odak && kap && kap.contains(odak) && (odak.tagName === "INPUT" || odak.tagName === "SELECT" || odak.tagName === "TEXTAREA"));
 }
 
+function kantarIstasyonModuMu() {
+  return Boolean(kb.veri && kb.veri.cihaz && kb.veri.cihaz.rol === "kantar" && kabulAcikMi());
+}
+
 function bolumIcerigiCiz(kap, onek, zorla) {
   if (!kap) {
     return;
   }
-  const gorunur = kabulAcikMi() && !destekModu();
+  const gorunur = kabulAcikMi() && !destekModu() && !kantarIstasyonModuMu();
   kap.classList.toggle("gizli", !gorunur);
   if (!gorunur) {
     kap.textContent = "";
@@ -1252,7 +1264,7 @@ export async function kabulVerisi(veri, anahtarDurumu) {
     }
     degisti = kb.yerler.size !== oncekiYer || kb.plakalar.size !== oncekiPlaka;
     const iz = String(kabulAcikMi()) + "|" + String(kb.veri.ayar && kb.veri.ayar.anahtar_izi);
-    if (kabulAcikMi() && anahtarlarAl().veri && kb.ureticiYuklendiIzi !== iz && kb.veri.ayar && kb.veri.ayar.kasa_acik) {
+    if (kabulAcikMi() && anahtarlarAl().veri && kb.ureticiYuklendiIzi !== iz) {
       kb.ureticiYuklendiIzi = iz;
       ureticilerYukle().catch(() => {});
     }

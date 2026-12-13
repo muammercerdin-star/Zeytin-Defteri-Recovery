@@ -21,6 +21,9 @@ import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarF
 import { kasaVerisi, kasaYardimi } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
+// YD12.1: kantar rolünde kabul açıkken açılan tek işe odaklı tablet istasyon ekranı (K1–K5).
+import { kantarIstasyonKur } from "./kantarIstasyon.js";
+import { KANTAR_YENILEME_MS } from "./kantarIstasyonHesap.js";
 // YD11: cihaz kurulumu, cihaz listesi, kurtarma kartı ve ilk fabrika kurulum sihirbazı.
 import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
 import { cihazPanelCiz } from "./cihazPanel.js";
@@ -47,8 +50,10 @@ const durum = {
   islemKilit: new Set(),
   panelArayuz: null,
   cikisZamanlayici: null,
+  yenilemeZamanlayici: null,
   kantarCihazi: false,
   eskiKasaBagli: false,
+  kantarIstasyon: null,
 };
 const $ = (id) => document.getElementById(id);
 
@@ -171,6 +176,9 @@ async function yukle() {
   await kabulVerisi(r.body, durum.anahtarDurumu);
   if (!document.documentElement.classList.contains("yeni-panel")) {
     smsVerisi(r.body, durum.anahtarDurumu);
+  }
+  if (durum.kantarIstasyon) {
+    await durum.kantarIstasyon.verisi(r.body, durum.anahtarDurumu);
   }
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
@@ -1311,6 +1319,9 @@ function cikisOnaySifirla() {
 
 /** Merkezi Esc kapatma: QR paneli, satır menüsü, satır içi formlar, yeni müşteri formu ve çıkış onayı. */
 function acikOlanlariKapat() {
+  if (durum.kantarIstasyon && durum.kantarIstasyon.kapat()) {
+    return true;
+  }
   if ($("qr-panel") && !$("qr-panel").classList.contains("gizli")) {
     qrKapat();
     return true;
@@ -1409,19 +1420,25 @@ function basla() {
       durum.cikisZamanlayici = setTimeout(cikisOnaySifirla, 6000);
     });
   }
-  setInterval(() => {
-    if (document.visibilityState === "visible") {
-      yukle();
-    }
-  }, YENILEME_MS);
-  // Yeni görünüm (T2): sekme yeniden görünür olunca beklemeden bir kez yenilenir (gizliyken istek yok).
-  if (document.documentElement.classList.contains("yeni-panel")) {
+  const yenilemePlanla = () => {
+    const sure = durum.kantarIstasyon && durum.kantarIstasyon.aktifMi() ? KANTAR_YENILEME_MS : YENILEME_MS;
+    durum.yenilemeZamanlayici = setTimeout(async () => {
+      if (document.visibilityState === "visible") {
+        await yukle();
+      }
+      yenilemePlanla();
+    }, sure);
+  };
+  yenilemePlanla();
+  // Yeni görünüm (T2) veya kantar istasyonu: sekme yeniden görünür olunca beklemeden yenilenir.
+  if (document.documentElement.classList.contains("yeni-panel") || durum.kantarCihazi) {
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         yukle();
       }
     });
-  } else {
+  }
+  if (!document.documentElement.classList.contains("yeni-panel")) {
     document.addEventListener("keydown", (olay) => {
       if (olay.key === "Escape" && !olay.ctrlKey && !olay.altKey && !olay.metaKey && acikOlanlariKapat()) {
         olay.preventDefault();
@@ -1449,6 +1466,7 @@ function basla() {
   }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
+  durum.kantarIstasyon = kantarIstasyonKur({ durum, yukle, mesajGoster, adOf, defter });
   if (!durum.kantarCihazi) {
     durum.istasyon = ofisIstasyonBagla({
       veri: () => durum.veri,

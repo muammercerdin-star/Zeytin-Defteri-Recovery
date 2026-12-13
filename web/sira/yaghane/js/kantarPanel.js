@@ -90,6 +90,10 @@ const kp = {
   sonOnay: null,
   ureticiYuklendiIzi: "",
   kabulSlotDinleyici: null,
+  kiloDinleyiciler: new Set(),
+  yerelKopru: null,
+  yerelKopruKapat: null,
+  yerelOkuma: null,
 };
 
 function $(id) {
@@ -230,6 +234,112 @@ function sesCal(tur) {
   }
 }
 
+function kiloDinleyicileriBildir() {
+  const durum = kiloOku();
+  for (const cb of kp.kiloDinleyiciler) {
+    try {
+      cb(durum);
+    } catch {
+      // dinleyici hatası öteki aboneleri bozmaz
+    }
+  }
+}
+
+function yerelKopruDenetle() {
+  if (kp.yerelKopru || typeof window === "undefined" || !window.__zeytinKantar) {
+    return;
+  }
+  kiloKaynagiBagla(window.__zeytinKantar);
+}
+
+/**
+ * YD12.1 (S2): APK 1.7 yerel kantar köprüsü (USB-OTG / Bluetooth) bu tek noktadan bağlanır;
+ * null geçilirse Web Serial kaynağına dönülür.
+ */
+export function kiloKaynagiBagla(kopru) {
+  if (typeof kp.yerelKopruKapat === "function") {
+    try {
+      kp.yerelKopruKapat();
+    } catch {
+      // kapatma hatası yutulur
+    }
+    kp.yerelKopruKapat = null;
+  }
+  kp.yerelKopru = kopru && typeof kopru === "object" ? kopru : null;
+  kp.yerelOkuma = null;
+  if (kp.yerelKopru && typeof kp.yerelKopru.dinle === "function") {
+    kp.yerelKopruKapat = kp.yerelKopru.dinle((okuma) => {
+      kp.yerelOkuma = okuma || null;
+      const yeniKararli = Boolean(okuma && okuma.kararli && okuma.kg > 0);
+      if (yeniKararli && !kp.oncekiKararli) {
+        sesCal("kararli");
+      }
+      kp.oncekiKararli = yeniKararli;
+      kiloDinleyicileriBildir();
+    });
+  }
+  kiloDinleyicileriBildir();
+}
+
+/**
+ * YD12.1 (S2): Tek kilo okuma kapısı (yerel köprü varsa ondan, yoksa Web Serial'dan).
+ * Okuma/bağlantı yoksa { destekli, bagli: false, durum: "kapali", kg: null, kararli: false, kaynak: "yok" }.
+ */
+export function kiloOku() {
+  yerelKopruDenetle();
+  if (kp.yerelKopru) {
+    const o = kp.yerelOkuma || (typeof kp.yerelKopru.oku === "function" ? kp.yerelKopru.oku() : null) || {};
+    const bagli = Boolean(o.bagli);
+    const kgDeger = bagli && Number.isFinite(Number(o.kg)) ? Number(o.kg) : null;
+    const kararli = Boolean(bagli && o.kararli && kgDeger !== null && kgDeger > 0);
+    return {
+      destekli: true,
+      bagli,
+      durum: bagli ? "bagli" : o.durum === "koptu" ? "koptu" : "kapali",
+      kg: kgDeger,
+      kararli,
+      sayac: Number(o.sayac || 0),
+      esik: Number(o.esik || 1),
+      kaynak: "yerel",
+    };
+  }
+  const destekli = serialSupported();
+  const bagli = kp.baglantiDurum === "bagli";
+  const kgDeger = bagli && kp.sonOkuma && Number.isFinite(Number(kp.sonOkuma.kg)) ? Number(kp.sonOkuma.kg) : null;
+  const kararli = Boolean(bagli && kp.sonOkuma && kp.sonOkuma.kararli && kgDeger !== null && kgDeger > 0);
+  return {
+    destekli,
+    bagli,
+    durum: kp.baglantiDurum,
+    kg: kgDeger,
+    kararli,
+    sayac: kp.sonOkuma ? Number(kp.sonOkuma.sayac || 0) : 0,
+    esik: kp.sonOkuma ? Number(kp.sonOkuma.esik || 3) : 3,
+    kaynak: destekli ? "web-serial" : "yok",
+  };
+}
+
+/** YD12.1 (S2): Canlı kilo ve bağlantı durumu dinleyicisi; abonelikten çıkma fonksiyonu döner. */
+export function kiloDinle(cb) {
+  if (typeof cb !== "function") {
+    return () => {};
+  }
+  yerelKopruDenetle();
+  kp.kiloDinleyiciler.add(cb);
+  return () => {
+    kp.kiloDinleyiciler.delete(cb);
+  };
+}
+
+/** YD12.1 (S2): Desteklenen kantar kaynağına bağlan / bağlantıyı kes. */
+export async function kantarBaglan() {
+  yerelKopruDenetle();
+  if (kp.yerelKopru && typeof kp.yerelKopru.baglan === "function") {
+    return kp.yerelKopru.baglan();
+  }
+  return baglanTikla();
+}
+
 // ---------------------------------------------------------------- Web Serial okuyucu
 
 function okuyucuyuHazirla() {
@@ -249,6 +359,7 @@ function okuyucuyuHazirla() {
       kp.oncekiKararli = yeniKararli;
       kp.sonOkuma = okuma;
       canliGostergeGuncelle();
+      kiloDinleyicileriBildir();
       if (okuma.kararli && kp.aktifHedef) {
         kp.aktifHedef(okuma.kg);
       }
@@ -260,6 +371,7 @@ function okuyucuyuHazirla() {
         kp.oncekiKararli = false;
       }
       canliGostergeGuncelle();
+      kiloDinleyicileriBildir();
     },
   });
   return kp.okuyucu;
@@ -2173,9 +2285,17 @@ function acikTartimlarKarti() {
   return kart;
 }
 
+function kantarIstasyonModuMu() {
+  return Boolean(kp.veri && kp.veri.cihaz && kp.veri.cihaz.rol === "kantar" && kabulAcikMi());
+}
+
 function kantarSayfasiCiz(zorla = false) {
   const kap = kp.sayfaKap;
   if (!kap || kp.sayfa !== "kantar") {
+    return;
+  }
+  if (kantarIstasyonModuMu()) {
+    kap.textContent = "";
     return;
   }
   if (!zorla && kantarSayfasiKorumaliMi(kap)) {
@@ -2239,13 +2359,31 @@ function kantarSayfasiCiz(zorla = false) {
   kap.append(istasyon);
 }
 
-/** YD12: kabulPanel Web Serial kararlı okumasını ve plaka hafızasını kantarPanel'le paylaşır. */
+/** YD12: kabulPanel ve kantarIstasyon Web Serial / yerel kararlı okumasını ve plaka hafızasını paylaşır. */
 export function kantarKararliOku() {
-  return kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
+  const d = kiloOku();
+  if (!d.bagli) {
+    return { hata: "Önce kantara bağlanın." };
+  }
+  if (!(d.kg > 0)) {
+    return { hata: "Kantardan 0'dan büyük bir ağırlık okunmadı." };
+  }
+  if (!d.kararli) {
+    return { hata: "Kantar değeri sabitlenmedi; kararlı okuma bekleyin." };
+  }
+  return { kg: d.kg };
 }
 
 export function kantarPlakaOnerileri(yazilan) {
   return plakaEslesmeBul(kp.indeks, yazilan);
+}
+
+export function kantarIndeksAl() {
+  return kp.indeks;
+}
+
+export function kantarPlakaHaritasiAl() {
+  return kp.plakalar;
 }
 
 export function kantarKabulSlotBagla(dinleyici) {
@@ -2297,8 +2435,15 @@ export async function kantarVerisi(veri, anahtarDurumu) {
       });
     }
   }
-  const ureticiIzi = (kp.veri && kp.veri.ayar ? String(Boolean(kp.veri.ayar.kantar_acik)) + "|" + String(kp.veri.ayar.anahtar_izi || "") : "") + "|" + String(anahtarDurumu || "");
-  if (kantarAcikMi() && veriAnahtariVarMi() && kp.ureticiYuklendiIzi !== ureticiIzi) {
+  if (kp.veri && Array.isArray(kp.veri.kabuller) && plakaAnahtari()) {
+    const oncekiBoyut = kp.plakalar.size;
+    await Promise.all(kp.veri.kabuller.map(plakaOf));
+    if (kp.plakalar.size !== oncekiBoyut) {
+      plakaEklendi = true;
+    }
+  }
+  const ureticiIzi = (kp.veri && kp.veri.ayar ? String(Boolean(tartimAcikMi())) + "|" + String(kp.veri.ayar.anahtar_izi || "") : "") + "|" + String(anahtarDurumu || "");
+  if (tartimAcikMi() && veriAnahtariVarMi() && kp.ureticiYuklendiIzi !== ureticiIzi) {
     kp.ureticiYuklendiIzi = ureticiIzi;
     ureticilerYukle().then(() => kantarUreticilerYenilendi()).catch(() => {});
   }
