@@ -17,11 +17,12 @@ import { destekIzniCiz } from "./destekIzni.js";
 // YD3: istasyon akışı ayar kartı, etiket okutma ve "Ödeme bekliyor" (ayar kapalıyken ekran bugünkü gibi).
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
-import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarVerisi } from "./kantarPanel.js";
+import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi } from "./kantarPanel.js";
+import { kasaVerisi, kasaYardimi } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD11: cihaz kurulumu, cihaz listesi, kurtarma kartı ve ilk fabrika kurulum sihirbazı.
-import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
+import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
 import { cihazPanelCiz } from "./cihazPanel.js";
 import { kurtarmaKartiBolumuEkle, kurtarmaKartiOkutEkle } from "./kurtarma.js";
 import { sihirbazDenetle } from "./sihirbaz.js";
@@ -46,10 +47,16 @@ const durum = {
   islemKilit: new Set(),
   panelArayuz: null,
   cikisZamanlayici: null,
+  kantarCihazi: false,
+  eskiKasaBagli: false,
 };
 const $ = (id) => document.getElementById(id);
 
 function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
+  const hedef = $("mesajlar");
+  if (!hedef) {
+    return;
+  }
   const kutu = el("div", "mesaj-oge " + tur);
   kutu.setAttribute("role", tur === "hata" || tur === "uyari" ? "alert" : "status");
   kutu.append(el("span", "mesaj-metin", metin));
@@ -67,9 +74,30 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   const kapat = dugme("✕", "mesaj-kapat", () => kutu.remove());
   kapat.setAttribute("aria-label", "Bildirimi kapat");
   kutu.append(kapat);
-  $("mesajlar").appendChild(kutu);
+  hedef.appendChild(kutu);
   const sure = ek && ek.href ? 15000 : 12000;
   setTimeout(() => kutu.remove(), sure);
+}
+
+/** YD12.1 (S7): Kantar cihazı eski görünümde açılırsa da kantar ekranı kabı ve üretici yardımcısı hazır olsun. */
+function eskiKantarHazirla() {
+  if (document.documentElement.classList.contains("yeni-panel")) {
+    return;
+  }
+  const main = document.querySelector("main.genis");
+  if (main && !main.querySelector(".panel-kantar")) {
+    main.append(kantarSayfaKabi());
+    kantarSayfa("kantar");
+  }
+  if (!durum.eskiKasaBagli) {
+    durum.eskiKasaBagli = true;
+    kasaYardimi({
+      anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar }),
+      yenile: yukle,
+      mesaj: mesajGoster,
+      ureticilerHazir: () => kantarUreticilerYenilendi(),
+    });
+  }
 }
 
 /** Numara yalnız bu tarayıcıda, o günün defterinde durur; sunucuya gitmez, gün başında silinir. */
@@ -102,8 +130,12 @@ async function yukle() {
     window.location.replace("/yaghane/havuzcu.html");
     return;
   }
-  if (cihaz && cihaz.rol === "kantar" && window.location.hash !== "#kantar") {
-    window.location.hash = "#kantar";
+  if (cihaz && cihaz.rol === "kantar") {
+    durum.kantarCihazi = true;
+    eskiKantarHazirla();
+    if (window.location.hash !== "#kantar") {
+      window.location.hash = "#kantar";
+    }
   }
   const izDegisti = !durum.veri || durum.veri.ayar.anahtar_izi !== r.body.ayar.anahtar_izi;
   durum.veri = r.body;
@@ -123,13 +155,18 @@ async function yukle() {
   }
   await ciz();
   panelVerisi(r.body, durum.anahtarDurumu);
+  if (durum.kantarCihazi && !document.documentElement.classList.contains("yeni-panel")) {
+    kasaVerisi(r.body, durum.anahtarDurumu);
+  }
   await kantarVerisi(r.body, durum.anahtarDurumu);
   yetkiCiz(r.body, yukle);
-  destekIzniCiz(r.body, yukle);
-  cihazPanelCiz(r.body, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
-  sihirbazDenetle(r.body, d, yukle);
-  if (durum.istasyon) {
-    await durum.istasyon.ciz();
+  if (!durum.kantarCihazi) {
+    destekIzniCiz(r.body, yukle);
+    cihazPanelCiz(r.body, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
+    sihirbazDenetle(r.body, d, yukle);
+    if (durum.istasyon) {
+      await durum.istasyon.ciz();
+    }
   }
   await kabulVerisi(r.body, durum.anahtarDurumu);
   if (!document.documentElement.classList.contains("yeni-panel")) {
@@ -606,35 +643,62 @@ function yagFormu(s, yol) {
  */
 async function ciz(zorla = false) {
   const v = durum.veri;
-  if (!v) {
+  if (!v || durum.kantarCihazi || !$("tablo")) {
     return;
   }
-  $("fabrika").textContent = v.yaghane.ad;
-  $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (ofis)";
-  $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
-  $("isleniyor-sayi").textContent = v.sira.filter((s) => s.durum === "isleniyor").length + " kişi";
-  $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
-  $("islenen").textContent = kg(v.ozet.islenen_kg);
-  $("cikan-yag").textContent = v.ozet.yag_kg ? yagMiktar(v.ozet.yag_kg, v.ayar.yag_birimi) : "–";
-  $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "duraklatıldı" : "–");
-  // Duraklat bandı yalnız durum değişince yeniden çizilir (iki dokunuşlu düğme yenilemede sıfırlanmasın).
-  const durakOnayAcik = Boolean($("durakla-yer").querySelector('[data-emin="1"]'));
-  if (!durakOnayAcik && (durum.sonDuraklama !== v.ayar.duraklama || !$("durakla-yer").childNodes.length && !v.ayar.duraklama)) {
-    durum.sonDuraklama = v.ayar.duraklama;
-    duraklamaCiz($("durakla-bant"), $("durakla-yer"), v.ayar.duraklama, yukle, mesajGoster);
+  if ($("fabrika")) {
+    $("fabrika").textContent = v.yaghane.ad;
   }
-  $("isabet-deger").textContent = isabetMetni(v.isabet);
-  $("istek").textContent = "Bugünkü API isteği: " + v.istek_bugun.toLocaleString("tr-TR") + " / " + UCRETSIZ_SINIR.toLocaleString("tr-TR") + " (ücretsiz plan, UTC gün)";
+  if ($("tarih")) {
+    $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (ofis)";
+  }
+  if ($("bekleyen")) {
+    $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
+  }
+  if ($("isleniyor-sayi")) {
+    $("isleniyor-sayi").textContent = v.sira.filter((s) => s.durum === "isleniyor").length + " kişi";
+  }
+  if ($("bekleyen-kg")) {
+    $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
+  }
+  if ($("islenen")) {
+    $("islenen").textContent = kg(v.ozet.islenen_kg);
+  }
+  if ($("cikan-yag")) {
+    $("cikan-yag").textContent = v.ozet.yag_kg ? yagMiktar(v.ozet.yag_kg, v.ayar.yag_birimi) : "–";
+  }
+  if ($("biter")) {
+    $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "duraklatıldı" : "–");
+  }
+  // Duraklat bandı yalnız durum değişince yeniden çizilir (iki dokunuşlu düğme yenilemede sıfırlanmasın).
+  const duraklaYer = $("durakla-yer");
+  if (duraklaYer) {
+    const durakOnayAcik = Boolean(duraklaYer.querySelector('[data-emin="1"]'));
+    if (!durakOnayAcik && (durum.sonDuraklama !== v.ayar.duraklama || !duraklaYer.childNodes.length && !v.ayar.duraklama)) {
+      durum.sonDuraklama = v.ayar.duraklama;
+      duraklamaCiz($("durakla-bant"), duraklaYer, v.ayar.duraklama, yukle, mesajGoster);
+    }
+  }
+  if ($("isabet-deger")) {
+    $("isabet-deger").textContent = isabetMetni(v.isabet);
+  }
+  if ($("istek")) {
+    $("istek").textContent = "Bugünkü API isteği: " + v.istek_bugun.toLocaleString("tr-TR") + " / " + UCRETSIZ_SINIR.toLocaleString("tr-TR") + " (ücretsiz plan, UTC gün)";
+  }
   const ms = d.getItem("zs_giris_ms");
-  $("giris-suresi").textContent = ms ? "Son giriş süresi (bu tarayıcıda, şifre özeti + ağ): " + ms + " ms" : "";
-  if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#ayar-form")) {
-    // kullanıcı yazarken ayar alanlarına dokunulmaz
-  } else {
-    $("kapasite").value = v.ayar.kapasite_kg_saat;
-    $("baslangic").value = v.ayar.gun_baslangic;
-    $("yag-birimi").value = v.ayar.yag_birimi === "kg" ? "kg" : "litre";
-    $("ucret-kg").value = v.ayar.ucret_kg === null || v.ayar.ucret_kg === undefined ? "" : String(v.ayar.ucret_kg).replace(".", ",");
-    $("hak-orani").value = v.ayar.hak_orani === null || v.ayar.hak_orani === undefined ? "" : String(v.ayar.hak_orani).replace(".", ",");
+  if ($("giris-suresi")) {
+    $("giris-suresi").textContent = ms ? "Son giriş süresi (bu tarayıcıda, şifre özeti + ağ): " + ms + " ms" : "";
+  }
+  if ($("ayar-form")) {
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#ayar-form")) {
+      // kullanıcı yazarken ayar alanlarına dokunulmaz
+    } else {
+      $("kapasite").value = v.ayar.kapasite_kg_saat;
+      $("baslangic").value = v.ayar.gun_baslangic;
+      $("yag-birimi").value = v.ayar.yag_birimi === "kg" ? "kg" : "litre";
+      $("ucret-kg").value = v.ayar.ucret_kg === null || v.ayar.ucret_kg === undefined ? "" : String(v.ayar.ucret_kg).replace(".", ",");
+      $("hak-orani").value = v.ayar.hak_orani === null || v.ayar.hak_orani === undefined ? "" : String(v.ayar.hak_orani).replace(".", ",");
+    }
   }
   const odak = document.activeElement;
   const acikOnay = document.querySelector('#tablo [data-emin="1"], #biten-tablo [data-emin="1"]');
@@ -865,8 +929,20 @@ async function anahtarOlustur(yenile) {
 function anahtarCiz() {
   const kutu = $("anahtar-icerik");
   const uyari = $("anahtar-uyari");
+  if (uyari) {
+    uyari.classList.add("gizli");
+  }
+  if (!kutu) {
+    if (uyari && durum.anahtarDurumu && durum.anahtarDurumu !== "tamam") {
+      uyari.textContent =
+        durum.anahtarDurumu === "kurulmadi"
+          ? "Fabrika anahtarı oluşturulmadı: isimler girilemez, sıra kodlarla çalışır."
+          : "Bu cihazda fabrika anahtarı yok: isimler okunamaz. Patrondan yeniden eşleme isteyin.";
+      uyari.classList.remove("gizli");
+    }
+    return;
+  }
   kutu.textContent = "";
-  uyari.classList.add("gizli");
   const v = durum.veri;
   if (durum.anahtarDurumu === "kurulmadi") {
     kutu.append(el("p", null, "Henüz anahtar yok. Oluşturunca müşteri isimleri şifreli yazılabilir."));
@@ -1235,7 +1311,7 @@ function cikisOnaySifirla() {
 
 /** Merkezi Esc kapatma: QR paneli, satır menüsü, satır içi formlar, yeni müşteri formu ve çıkış onayı. */
 function acikOlanlariKapat() {
-  if (!$("qr-panel").classList.contains("gizli")) {
+  if ($("qr-panel") && !$("qr-panel").classList.contains("gizli")) {
     qrKapat();
     return true;
   }
@@ -1256,7 +1332,7 @@ function acikOlanlariKapat() {
   if (kabulKapat()) {
     return true;
   }
-  if (!$("yeni-form").classList.contains("gizli")) {
+  if ($("yeni-form") && !$("yeni-form").classList.contains("gizli")) {
     $("yeni-form").classList.add("gizli");
     return true;
   }
@@ -1269,41 +1345,70 @@ function acikOlanlariKapat() {
 
 function basla() {
   qrAnahtariniAl();
-  $("yeni-ac").addEventListener("click", () => {
-    $("yeni-form").classList.remove("gizli");
-    if (!kantarFormOdakla()) {
-      $("y-kasa").focus();
-    }
-  });
-  $("yeni-vazgec").addEventListener("click", () => $("yeni-form").classList.add("gizli"));
-  $("yeni-form").addEventListener("submit", yeniEkle);
-  raporKur(() => (durum.veri ? durum.veri.yaghane.kisa_ad : ""));
-  $("qr-kapat").addEventListener("click", qrKapat);
-  $("qr-fis").addEventListener("click", () => {
-    if (durum.qrBilgi) {
-      fisBas(durum.qrBilgi);
-    }
-  });
-  $("ayar-form").addEventListener("submit", ayarKaydet);
-  durum.kapSecim = kapSecimiBagla($("yeni-form"));
-  $("kullanici-form").addEventListener("submit", kullaniciEkle);
-  $("k-rol").addEventListener("change", patronNotunuGuncelle);
-  kullanicilariYukle();
-  $("ara").addEventListener("input", () => {
-    durum.ara = $("ara").value;
-    ciz(true);
-  });
-  $("cikis").addEventListener("click", () => {
-    const b = $("cikis");
-    if (b.dataset.emin === "1") {
-      cikisOnaySifirla();
-      cikisYap(d, durum.veri ? durum.veri.yaghane.kisa_ad : "");
-      return;
-    }
-    b.dataset.emin = "1";
-    b.textContent = "Emin misin? Çık";
-    durum.cikisZamanlayici = setTimeout(cikisOnaySifirla, 6000);
-  });
+  if (kilitliCihazRoluOku(d) === "kantar") {
+    durum.kantarCihazi = true;
+    cihazDomKilitle("kantar", document);
+    eskiKantarHazirla();
+  }
+  if ($("yeni-ac") && $("yeni-form")) {
+    $("yeni-ac").addEventListener("click", () => {
+      $("yeni-form").classList.remove("gizli");
+      if (!kantarFormOdakla() && $("y-kasa")) {
+        $("y-kasa").focus();
+      }
+    });
+  }
+  if ($("yeni-vazgec") && $("yeni-form")) {
+    $("yeni-vazgec").addEventListener("click", () => $("yeni-form").classList.add("gizli"));
+  }
+  if ($("yeni-form")) {
+    $("yeni-form").addEventListener("submit", yeniEkle);
+    durum.kapSecim = kapSecimiBagla($("yeni-form"));
+  }
+  if (!durum.kantarCihazi && $("rapor-aralik")) {
+    raporKur(() => (durum.veri ? durum.veri.yaghane.kisa_ad : ""));
+  }
+  if ($("qr-kapat")) {
+    $("qr-kapat").addEventListener("click", qrKapat);
+  }
+  if ($("qr-fis")) {
+    $("qr-fis").addEventListener("click", () => {
+      if (durum.qrBilgi) {
+        fisBas(durum.qrBilgi);
+      }
+    });
+  }
+  if ($("ayar-form")) {
+    $("ayar-form").addEventListener("submit", ayarKaydet);
+  }
+  if ($("kullanici-form")) {
+    $("kullanici-form").addEventListener("submit", kullaniciEkle);
+  }
+  if ($("k-rol")) {
+    $("k-rol").addEventListener("change", patronNotunuGuncelle);
+  }
+  if (!durum.kantarCihazi) {
+    kullanicilariYukle();
+  }
+  if ($("ara")) {
+    $("ara").addEventListener("input", () => {
+      durum.ara = $("ara").value;
+      ciz(true);
+    });
+  }
+  if ($("cikis")) {
+    $("cikis").addEventListener("click", () => {
+      const b = $("cikis");
+      if (b.dataset.emin === "1") {
+        cikisOnaySifirla();
+        cikisYap(d, durum.veri ? durum.veri.yaghane.kisa_ad : "");
+        return;
+      }
+      b.dataset.emin = "1";
+      b.textContent = "Emin misin? Çık";
+      durum.cikisZamanlayici = setTimeout(cikisOnaySifirla, 6000);
+    });
+  }
   setInterval(() => {
     if (document.visibilityState === "visible") {
       yukle();
@@ -1339,19 +1444,23 @@ function basla() {
       mesaj: mesajGoster,
     });
   }
-  if (document.documentElement.classList.contains("saha-modu")) {
+  if (!durum.kantarCihazi && document.documentElement.classList.contains("saha-modu")) {
     sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
   }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
-  durum.istasyon = ofisIstasyonBagla({
-    veri: () => durum.veri,
-    adOf,
-    teslimEt: (s) => teslimEt(s, "/api/yaghane/sira/" + s.id + "/"),
-    mesaj: mesajGoster,
-    yukle,
-  });
+  if (!durum.kantarCihazi) {
+    durum.istasyon = ofisIstasyonBagla({
+      veri: () => durum.veri,
+      adOf,
+      teslimEt: (s) => teslimEt(s, "/api/yaghane/sira/" + s.id + "/"),
+      mesaj: mesajGoster,
+      yukle,
+    });
+  }
   yukle();
 }
 
-basla();
+if (typeof document !== "undefined") {
+  basla();
+}

@@ -87,6 +87,12 @@
   }
 
   var d = depo();
+  var kok = document.documentElement;
+  var cihazRol = kayitliAnahtar(d, "zs_cihaz_rol");
+  if (cihazRol === "kantar") {
+    kok.classList.add("cihaz-oturumu");
+    kok.classList.add("cihaz-rol-kantar");
+  }
   eskiAdiAktar(d);
   var secim = adrestenSecim();
   if (secim) {
@@ -97,16 +103,16 @@
   if (secim !== "yeni") {
     return;
   }
-  var kok = document.documentElement;
   kok.classList.add("yeni-panel");
   // Saha modu (T15): yalnız yeni görünümde geçerlidir; ?saha=1|0 > localStorage "zd_saha_modu" > kapalı.
+  // YD12.1 (S7): kantar cihazında Saha modu hiçbir zaman açılmaz.
   var sahaSecim = adrestenSaha();
   if (sahaSecim !== null) {
     anahtarKaydet(d, SAHA_ANAHTAR, sahaSecim);
   } else {
     sahaSecim = kayitliAnahtar(d, SAHA_ANAHTAR);
   }
-  if (sahaSecim === "1") {
+  if (sahaSecim === "1" && cihazRol !== "kantar") {
     kok.classList.add("saha-modu");
   }
   // panel.js yüklenemezse içerik sonsuza dek gizli kalmasın.

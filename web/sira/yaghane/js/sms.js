@@ -47,6 +47,10 @@ function kabulAcikMi(veri) {
   return Boolean(veri && veri.ayar && veri.ayar.kabul && veri.ayar.kabul.acik);
 }
 
+function kantarCihaziMi(veri) {
+  return Boolean(veri && veri.cihaz && veri.cihaz.rol === "kantar");
+}
+
 function mesaj(metin, tur) {
   if (s.yardim.mesaj) {
     s.yardim.mesaj(metin, tur);
@@ -137,8 +141,17 @@ export async function smsKayitGonder(siraYanit, tel) {
 
 /** YD12: kabul parça formundan açık T11 SMS onayıyla kayıt (eski ve yeni görünümde çalışır). */
 export async function smsKayitGonderKabul(siraYanit, tel, izinVerildi) {
-  if (!izinVerildi || !smsAcikMi(s.veri) || !siraYanit || !siraYanit.id) {
-    return;
+  if (!smsAcikMi(s.veri)) {
+    return { ok: false, durum: "kapali" };
+  }
+  if (!String(tel || "").trim()) {
+    return { ok: false, durum: "tel_yok" };
+  }
+  if (!izinVerildi) {
+    return { ok: false, durum: "izinsiz" };
+  }
+  if (!siraYanit || !siraYanit.id) {
+    return { ok: false, durum: "hata" };
   }
   const sonuc = await smsKayitGovdesi({
     yaghaneId: s.veri.sms.yaghane_id,
@@ -151,25 +164,36 @@ export async function smsKayitGonderKabul(siraYanit, tel, izinVerildi) {
     turler: smsKayitTurleri(s.veri),
   });
   if (!sonuc) {
-    return;
+    return { ok: false, durum: "hata" };
   }
   if (sonuc.hata) {
     mesaj(sonuc.hata, "hata");
-    return;
+    return { ok: false, durum: "hata", mesaj: sonuc.hata };
   }
   const r = await api("/api/yaghane/sms/kayit", "POST", sonuc.govde).catch(() => null);
   if (!r || r.status !== 201) {
-    mesaj((r && r.body && r.body.mesaj) || "SMS kaydı eklenemedi; sıra kaydedildi.", "hata");
-    return;
+    const hata = (r && r.body && r.body.mesaj) || "SMS kaydı eklenemedi; sıra kaydedildi.";
+    mesaj(hata, "hata");
+    return { ok: false, durum: "hata", mesaj: hata };
   }
-  smsDurumYukle();
-  kopruCalistir();
+  if (!kantarCihaziMi(s.veri)) {
+    smsDurumYukle();
+    kopruCalistir();
+  }
+  const smsAyar = s.veri && s.veri.sms ? s.veri.sms : {};
+  const saglayiciHazir = Boolean((smsAyar.saglayici_hazir || smsAyar.kopru) && !smsAyar.durdu);
+  return {
+    ok: true,
+    durum: "kuyrukta",
+    kayitAcik: Boolean(smsAyar.kayit_acik),
+    saglayiciHazir,
+  };
 }
 
 // ---------------------------------------------------------------- Ofis tarayıcı köprüsü (K1-A)
 
 async function kopruCalistir() {
-  if (typeof document === "undefined" || (!yeniGorunumMu() && !kabulAcikMi(s.veri))) {
+  if (typeof document === "undefined" || kantarCihaziMi(s.veri) || (!yeniGorunumMu() && !kabulAcikMi(s.veri))) {
     return;
   }
   if (!kopruCalismaliMi(s.veri, document.hidden, s.kopruMesgul)) {
@@ -508,6 +532,9 @@ export function smsYardimi(yardim) {
 export function smsVerisi(veri, anahtarDurumu) {
   s.veri = veri || null;
   s.anahtarDurumu = anahtarDurumu || null;
+  if (kantarCihaziMi(veri)) {
+    return;
+  }
   izinKutusunuGuncelle();
   const ayarAcik = typeof window !== "undefined" && window.location.hash === "#ayarlar";
   if (s.ayarKap && !s.gocYok && (!s.durum || ayarAcik)) {

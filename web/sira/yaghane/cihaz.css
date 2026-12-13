@@ -24,22 +24,36 @@ html.cihaz-oturumu #istasyon-secici,
 html.cihaz-oturumu #istasyon-liste-dugme,
 html.cihaz-oturumu .giris-link { display: none !important; }
 
-/* havuz ve dolum cihazlarında liste / yeni müşteri / iptal / taşı / teslim düğmeleri görünmez */
-html.cihaz-rol-havuz #yeni-kart,
-html.cihaz-rol-havuz #liste-bolum,
-html.cihaz-rol-havuz #biten-bolum,
+/* havuz ve dolum cihazlarında liste / yeni müşteri / duraklat / çıkış görünmez (S7: DOM'dan da sökülür) */
+html.cihaz-rol-havuz #yeni-form,
 html.cihaz-rol-havuz #yeni-ac,
-html.cihaz-rol-dolum #yeni-kart,
-html.cihaz-rol-dolum #liste-bolum,
-html.cihaz-rol-dolum #biten-bolum,
-html.cihaz-rol-dolum #yeni-ac { display: none !important; }
+html.cihaz-rol-havuz #durakla-yer,
+html.cihaz-rol-havuz #isleniyor,
+html.cihaz-rol-havuz #sirada,
+html.cihaz-rol-havuz #biten,
+html.cihaz-rol-havuz .kutular,
+html.cihaz-rol-dolum #yeni-form,
+html.cihaz-rol-dolum #yeni-ac,
+html.cihaz-rol-dolum #durakla-yer,
+html.cihaz-rol-dolum #isleniyor,
+html.cihaz-rol-dolum #sirada,
+html.cihaz-rol-dolum #biten,
+html.cihaz-rol-dolum .kutular { display: none !important; }
 
-/* kantar cihazında yalnız kantar ekranı görünür; sol menü ve öteki sekmeler gizlenir */
-html.cihaz-rol-kantar .panel-menu,
-html.cihaz-rol-kantar .v6-sol,
-html.cihaz-rol-kantar .panel-ust-cikis,
-html.cihaz-rol-kantar .gorunum-sec,
-html.cihaz-rol-kantar #destek-ekran-dugme { display: none !important; }
+/* kantar cihazında yalnız kantar ekranı görünür; sol menü ve ofis araçları ilk boyamada da gizlidir (S7: DOM'a eklenmez) */
+html.cihaz-rol-kantar #panel-yan,
+html.cihaz-rol-kantar .panel-yan,
+html.cihaz-rol-kantar .panel-telefon-cubuk,
+html.cihaz-rol-kantar #panel-menu-dugme,
+html.cihaz-rol-kantar .panel-ust,
+html.cihaz-rol-kantar #saha-ust-dugme,
+html.cihaz-rol-kantar .panel-kasa-kisayol,
+html.cihaz-rol-kantar #durakla-yer,
+html.cihaz-rol-kantar #yeni-ac,
+html.cihaz-rol-kantar #gorunum-dugme,
+html.cihaz-rol-kantar #v6-ara-satir,
+html.cihaz-rol-kantar #zs-destek-ekrani { display: none !important; }
+html.cihaz-rol-kantar .panel-kabuk { display: block; }
 
 /* ---------------------------------------------------------------- K7 anahtar uyuşmazlığı kilidi */
 .anahtar-uyusmaz-serit { margin: 0.75rem auto; padding: 0.85rem 1rem; max-width: 68rem; border: 2px solid #b42318; border-radius: 0.65rem; background: #fef3f2; color: #7a271a; font-weight: 700; }

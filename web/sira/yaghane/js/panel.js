@@ -18,9 +18,11 @@ import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
 // YD9.1-D1: destek oturumunda yasak sayfalar menüde yok, adresle de açılmaz.
 import { destekModu, destekYasakMesaji } from "./destekGorunum.js";
+// YD12.1 (S7): kantar cihazında menü ve ofis düğmeleri DOM'a hiç eklenmez.
+import { cihazDomKilitle, kilitliCihazRoluOku } from "./cihazEkran.js";
 
 const SAAT_MS = 15000;
-const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null };
+const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null, cihazRol: null, kantarKilitli: false };
 
 function $(id) {
   return document.getElementById(id);
@@ -266,9 +268,55 @@ function sayfalariKur(main, p) {
   main.append(...kaplar, artik);
 }
 
+/** YD12.1 (S7): Kantar cihazı açılışta tanındıysa sol menü, üst ofis düğmeleri ve ofis sayfaları DOM'a hiç eklenmez. */
+function kantarKabuguKur(main) {
+  cihazDomKilitle("kantar", document);
+  const kap = sayfaKabi("kantar", kantarSayfaKabi());
+  kap.hidden = false;
+  main.append(kap);
+  panel.kantarKilitli = true;
+  panel.cihazRol = "kantar";
+  panel.kuruldu = true;
+  panel.sayfa = "kantar";
+  document.documentElement.dataset.sayfa = "kantar";
+  kantarSayfa("kantar");
+  document.documentElement.classList.add("panel-hazir");
+}
+
+/** YD12.1 (S7): Kantar rolü /gun cevabında sonradan öğrenilirse kurulmuş tüm menü ve ofis öğelerini DOM'dan söker. */
+function panelCihazKilitle() {
+  panel.cihazRol = "kantar";
+  if (panel.kantarKilitli) {
+    cihazDomKilitle("kantar", document);
+    return;
+  }
+  panel.kantarKilitli = true;
+  let kantarKap = panel.kaplar.get("kantar");
+  const main = document.querySelector("main.genis");
+  if (!kantarKap && main) {
+    kantarKap = sayfaKabi("kantar", kantarSayfaKabi());
+    main.append(kantarKap);
+  }
+  if (kantarKap) {
+    kantarKap.hidden = false;
+  }
+  cihazDomKilitle("kantar", document);
+  panel.kaplar.clear();
+  if (kantarKap) {
+    panel.kaplar.set("kantar", kantarKap);
+  }
+  panel.sayfa = "kantar";
+  document.documentElement.dataset.sayfa = "kantar";
+  kantarSayfa("kantar");
+}
+
 function kur() {
   const main = document.querySelector("main.genis");
   if (!main || !$("tablo")) {
+    return;
+  }
+  if (kilitliCihazRoluOku() === "kantar") {
+    kantarKabuguKur(main);
     return;
   }
   const p = parcalariTopla(main);
@@ -336,6 +384,13 @@ function ogeCiz(o, ayar) {
 }
 
 function menuCiz() {
+  if (panel.kantarKilitli) {
+    return;
+  }
+  const nav = $("panel-nav");
+  if (!nav) {
+    return;
+  }
   const ayar = panel.veri ? panel.veri.ayar : {};
   const ogeler = gorunurOgeler(MENU, ayar, { destek: destekModu() });
   const iz = ogeler.map((o) => o.id + ":" + ogeAdi(o, ayar)).join(",");
@@ -343,7 +398,6 @@ function menuCiz() {
     return;
   }
   panel.menuIzi = iz;
-  const nav = $("panel-nav");
   nav.textContent = "";
   for (const g of menuGruplari(ogeler)) {
     const baslik = yeni("p", "panel-grup", g.grup);
@@ -410,6 +464,12 @@ function menuAcKapat(ac) {
 // ---------------------------------------------------------------- sayfalar
 
 function sayfaGoster(sayfa, odakla, kimlik) {
+  if (panel.kantarKilitli) {
+    panel.sayfa = "kantar";
+    document.documentElement.dataset.sayfa = "kantar";
+    kantarSayfa("kantar");
+    return;
+  }
   panel.sayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
   panel.kimlik = kimlik === undefined ? null : kimlik;
   const gorunen = panel.kaplar.get(panel.sayfa);
@@ -417,7 +477,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
     kap.hidden = kap !== gorunen;
   }
   document.documentElement.dataset.sayfa = panel.sayfa;
-  if (panel.sayfa === "teslim" || panel.sayfa === "bitenler") {
+  if ((panel.sayfa === "teslim" || panel.sayfa === "bitenler") && $("bitenler")) {
     $("bitenler").open = true;
   }
   gostergeGorunur(panel.sayfa === "ozet");
@@ -438,22 +498,36 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   v6Sayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
-    $("panel-baslik").focus({ preventScroll: true });
+    if ($("panel-baslik")) {
+      $("panel-baslik").focus({ preventScroll: true });
+    }
   }
 }
 
 function yeniMusteri() {
+  if (panel.kantarKilitli) {
+    return;
+  }
   if (panel.sayfa !== SIRA_SAYFASI) {
     history.pushState(null, "", "#" + SIRA_SAYFASI);
     sayfaGoster(SIRA_SAYFASI, false);
   }
   menuAcKapat(false);
   // ofis.js'in kendi düğmesi: formu açar ve kasa alanına odaklanır.
-  $("yeni-ac").click();
+  if ($("yeni-ac")) {
+    $("yeni-ac").click();
+  }
   window.scrollTo(0, 0);
 }
 
 function yonlendir(odakla) {
+  if (panel.kantarKilitli) {
+    if (window.location.hash !== "#kantar") {
+      history.replaceState(null, "", "#kantar");
+    }
+    sayfaGoster("kantar", false);
+    return;
+  }
   const c = sayfaCoz(window.location.hash, panel.veri ? panel.veri.ayar : null, { destek: destekModu() });
   if (c.destekYasak) {
     history.replaceState(null, "", "#" + c.sayfa);
@@ -473,10 +547,17 @@ function yonlendir(odakla) {
  * o yazılır ve saat döngüsü dokunmaz; null ise tarih/saat döner. kasa.js bunu yardım olarak alır.
  */
 function ustBaslik(ad, ust) {
-  $("panel-baslik").textContent = ad;
-  $("panel-telefon-baslik").textContent = ad;
+  if ($("panel-baslik")) {
+    $("panel-baslik").textContent = ad;
+  }
+  if ($("panel-telefon-baslik")) {
+    $("panel-telefon-baslik").textContent = ad;
+  }
   document.title = ad + " · Yağhane paneli";
   const tarih = $("panel-tarih");
+  if (!tarih) {
+    return;
+  }
   if (ust) {
     panel.ozelUst = true;
     tarih.textContent = "";
@@ -491,7 +572,7 @@ function ustBaslik(ad, ust) {
 
 /** Arama başka sayfadayken yazılırsa Canlı sıra açılır (arama iki tabloyu süzer). */
 function aramaSayfasi() {
-  if (ARAMA_SAYFALARI.includes(panel.sayfa)) {
+  if (panel.kantarKilitli || ARAMA_SAYFALARI.includes(panel.sayfa)) {
     return;
   }
   history.pushState(null, "", "#" + SIRA_SAYFASI);
@@ -499,12 +580,17 @@ function aramaSayfasi() {
 }
 
 function kisayol(olay) {
+  if (panel.kantarKilitli) {
+    return;
+  }
   const eylem = kisayolEylemi(olay);
   if (eylem === "kapat") {
     if (document.body.classList.contains("panel-menu-acik")) {
       olay.preventDefault();
       menuAcKapat(false);
-      $("panel-menu-dugme").focus();
+      if ($("panel-menu-dugme")) {
+        $("panel-menu-dugme").focus();
+      }
       return;
     }
     if (panel.kapat && panel.kapat()) {
@@ -524,8 +610,10 @@ function kisayol(olay) {
     olay.preventDefault();
     menuAcKapat(false);
     const ara = $("ara");
-    ara.focus();
-    ara.select();
+    if (ara) {
+      ara.focus();
+      ara.select();
+    }
   }
 }
 
@@ -563,12 +651,16 @@ function kullaniciYaz(ben, yetki) {
     return;
   }
   const ad = String(ben.kullanici_adi || "");
-  $("panel-kullanici-adi").textContent = ad;
+  if ($("panel-kullanici-adi")) {
+    $("panel-kullanici-adi").textContent = ad;
+  }
   const rol = $("panel-kullanici-rol");
   if (rol) {
     rol.textContent = yetki && yetki.ben_patron === true ? "Patron" : "Ofis";
   }
-  $("panel-avatar").textContent = ad ? ad.charAt(0).toLocaleUpperCase("tr-TR") : "–";
+  if ($("panel-avatar")) {
+    $("panel-avatar").textContent = ad ? ad.charAt(0).toLocaleUpperCase("tr-TR") : "–";
+  }
 }
 
 /**
@@ -576,6 +668,17 @@ function kullaniciYaz(ben, yetki) {
  */
 export function panelVerisi(veri, anahtarDurumu) {
   if (!panel.kuruldu) {
+    return;
+  }
+  if (veri && veri.cihaz && veri.cihaz.rol === "kantar") {
+    panelCihazKilitle();
+    panel.veri = veri;
+    panel.anahtarDurumu = anahtarDurumu || null;
+    kasaVerisi(veri, anahtarDurumu);
+    smsVerisi(veri, anahtarDurumu);
+    return;
+  }
+  if (panel.kantarKilitli) {
     return;
   }
   const ilkVeri = !panel.veri && Boolean(veri);
@@ -620,6 +723,14 @@ export function panelBagla(yardim) {
     return;
   }
   panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
+  if (panel.kantarKilitli) {
+    kasaYardimi({
+      ...yardim,
+      ureticilerHazir: () => kantarUreticilerYenilendi(),
+    });
+    smsYardimi(yardim);
+    return {};
+  }
   const paraBeklet = sahaModuAcikMi() ? sahaParaBeklet : null;
   gostergeYardimi(yardim);
   kasaYardimi({

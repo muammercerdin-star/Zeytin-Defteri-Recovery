@@ -448,22 +448,27 @@ export function istasyonKur(b) {
    * görülünce oluşturulur; havuzcu.html değişmez, ayar kapalıyken DOM bugünküyle aynıdır.
    */
   function ogeleriKur() {
-    if ($("istasyon-sec") && $("istasyon")) {
+    const kilitli = Boolean(kilitliRolBul());
+    if ($("istasyon") && (kilitli || $("istasyon-sec"))) {
       return true;
     }
     const ust = document.querySelector("main .ust");
     if (!ust) {
       return false;
     }
-    const sec = el("div", "istasyon-sec gizli");
-    sec.id = "istasyon-sec";
-    sec.setAttribute("role", "group");
-    sec.setAttribute("aria-label", "Bu tabletin istasyonu");
-    ust.after(sec);
-    const ekran = el("section", "istasyon gizli");
-    ekran.id = "istasyon";
-    ekran.setAttribute("aria-live", "polite");
-    document.body.append(ekran);
+    if (!kilitli && !$("istasyon-sec")) {
+      const sec = el("div", "istasyon-sec gizli");
+      sec.id = "istasyon-sec";
+      sec.setAttribute("role", "group");
+      sec.setAttribute("aria-label", "Bu tabletin istasyonu");
+      ust.after(sec);
+    }
+    if (!$("istasyon")) {
+      const ekran = el("section", "istasyon gizli");
+      ekran.id = "istasyon";
+      ekran.setAttribute("aria-live", "polite");
+      document.body.append(ekran);
+    }
     return true;
   }
 
@@ -480,12 +485,16 @@ export function istasyonKur(b) {
     const seciciKap = $("istasyon-sec");
     const ekran = $("istasyon");
     const mod = kilitliRol || istasyonOku(b.depo, ayar());
-    seciciKap.classList.toggle("gizli", !acik || Boolean(kilitliRol));
-    if (acik && !kilitliRol) {
-      d.mod = mod;
-      seciciCiz(seciciKap);
-    } else {
-      seciciKap.textContent = "";
+    if (kilitliRol && seciciKap) {
+      seciciKap.remove();
+    } else if (seciciKap) {
+      seciciKap.classList.toggle("gizli", !acik);
+      if (acik) {
+        d.mod = mod;
+        seciciCiz(seciciKap);
+      } else {
+        seciciKap.textContent = "";
+      }
     }
     const istasyonModu = acik && mod !== "liste";
     ekran.classList.toggle("gizli", !istasyonModu);

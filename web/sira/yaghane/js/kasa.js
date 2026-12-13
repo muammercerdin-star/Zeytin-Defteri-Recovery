@@ -68,14 +68,31 @@ function veriAnahtari() {
   return a && a.veri ? a.veri : null;
 }
 
-/** Kasa sayfaları çalışabilir mi: kasa açık, bu bilgisayarda fabrika anahtarı var. */
-function kasaHazir() {
-  return Boolean(ayar().kasa_acik) && k.anahtarDurumu === "tamam" && Boolean(veriAnahtari());
+/** Kasa sayfaları çalışabilir mi: kasa açık, anahtar var ve oturum kantar cihazı değil (kantar /cari'de 403 alır). */
+export function kasaHazirMi(veri, anahtarDurumu, veriAnahtar) {
+  if (veri && veri.cihaz && veri.cihaz.rol === "kantar") {
+    return false;
+  }
+  const a = (veri && veri.ayar) || {};
+  return Boolean(a.kasa_acik) && anahtarDurumu === "tamam" && Boolean(veriAnahtar);
 }
 
-/** Üretici listesi / plaka hafızası çalışabilir mi: kasa ya da kantar açık, bu bilgisayarda fabrika anahtarı var. */
+/**
+ * Üretici listesi / plaka hafızası çalışabilir mi: kasa, kantar ya da kabul akışı açık ve fabrika anahtarı var.
+ * YD12.1 (E2): kabul kapalıyken ofis/patron davranışı birebir korunur (yalnız kasa_acik || kantar_acik).
+ */
+export function ureticiHazirMi(veri, anahtarDurumu, veriAnahtar) {
+  const a = (veri && veri.ayar) || {};
+  const kabulAcik = Boolean(a.kabul && a.kabul.acik);
+  return Boolean(a.kasa_acik || a.kantar_acik || kabulAcik) && anahtarDurumu === "tamam" && Boolean(veriAnahtar);
+}
+
+function kasaHazir() {
+  return kasaHazirMi(k.veri, k.anahtarDurumu, veriAnahtari());
+}
+
 function ureticiHazir() {
-  return Boolean(ayar().kasa_acik || ayar().kantar_acik) && k.anahtarDurumu === "tamam" && Boolean(veriAnahtari());
+  return ureticiHazirMi(k.veri, k.anahtarDurumu, veriAnahtari());
 }
 
 function mesaj(metin, tur, ek) {

@@ -14,6 +14,141 @@ export const CIHAZ_ROL_ADLARI = {
 
 const CIHAZ_ANAHTAR_ONEK = "zs_anahtar_";
 const CIHAZ_ISARET_ANAHTARLARI = ["zs_cihaz_kurulu", "zs_cihaz_kisa_ad", "zs_cihaz_rol"];
+export const KILITLI_CIHAZ_ROLLERI = ["kantar", "havuz", "dolum"];
+
+/**
+ * YD12.1 (S7): Kantar cihazında eski ve yeni (v6) görünümde DOM'da kesinlikle bulunmayacak menü ve ofis öğeleri.
+ * Gizlemek yetmez; DOM'a hiç eklenmez ya da ilk tanımada sökülür.
+ */
+export const KANTAR_YASAK_SECICILER = [
+  "#panel-yan",
+  "#panel-nav",
+  ".panel-telefon-cubuk",
+  "#panel-menu-dugme",
+  ".panel-ust",
+  "#saha-ust-dugme",
+  "#saha-kullanim-dugme",
+  ".panel-kasa-kisayol",
+  "#durakla-yer",
+  "#durakla-bant",
+  "#yeni-ac",
+  "#yeni-form",
+  "#cikis",
+  "#ayar-form",
+  "#anahtar-kart",
+  "#kullanici-kart",
+  "#kasa-ayar-kart",
+  "#kantar-ayar-kart",
+  "#kantar-ayar-kart-eski",
+  "#kabul-ayar-kart",
+  "#kabul-ayar-kart-eski",
+  "#sms-ayar-kart",
+  "#bakim-ayar-kart",
+  "#yetki-kart",
+  "#cihazlar-kart",
+  "#destek-izni-kart",
+  ".rapor-kart",
+  "#gorunum-dugme",
+  'a[href="/yaghane/tv.html"]',
+  "#v6-ara-satir",
+  "#zs-destek-ekrani",
+  ".panel-artik",
+  '.panel-sayfa:not([data-sayfa="kantar"])',
+  ".ofis-ust",
+  ".sira-baslik",
+  "#ara-sonuc",
+  "#bitenler",
+  "#qr-panel",
+  "#takili-uyari",
+  "#kabul-bolum",
+  "main.genis > .ust",
+  "main.genis > .tablo-kutu",
+  "main.genis > .ayarlar",
+  "main.genis > h2",
+];
+
+/** YD12.1 (S7): Havuz ve dolum cihazlarında DOM'da kesinlikle bulunmayacak liste/yeni/çıkış/seçici öğeleri. */
+export const HAVUZ_DOLUM_YASAK_SECICILER = [
+  "#yeni-ac",
+  "#yeni-form",
+  "#eklendi",
+  "#durakla-yer",
+  "#durakla-bant",
+  "#cikis",
+  "#isleniyor",
+  "#sirada",
+  "#biten",
+  ".kutular",
+  "#istasyon-sec",
+  ".istasyon-sec",
+  "#istasyon-secici",
+  "#istasyon-liste-dugme",
+  "main > h2",
+];
+
+/** Yerel depoda kayıtlı kilitli cihaz rolü ("kantar" | "havuz" | "dolum") varsa döner; yoksa null. */
+export function kilitliCihazRoluOku(d) {
+  let depo = d;
+  if (!depo && typeof window !== "undefined") {
+    try {
+      depo = window.localStorage;
+    } catch {
+      depo = null;
+    }
+  }
+  if (!depo || typeof depo.getItem !== "function") {
+    return null;
+  }
+  let rol = null;
+  try {
+    rol = depo.getItem("zs_cihaz_rol");
+  } catch {
+    rol = null;
+  }
+  return KILITLI_CIHAZ_ROLLERI.includes(rol) ? rol : null;
+}
+
+/**
+ * YD12.1 (S7): Verilen kilitli cihaz rolü için yasak menü ve ofis/liste öğelerini DOM'dan tamamen kaldırır.
+ * Kaldırılan düğüm sayısını döner. Ofis/patron/tv için hiçbir öğeye dokunmaz.
+ */
+export function cihazDomKilitle(rol, doc) {
+  const belge = doc || (typeof document !== "undefined" ? document : null);
+  if (!belge || typeof belge.querySelectorAll !== "function") {
+    return 0;
+  }
+  let seciciler = null;
+  if (rol === "kantar") {
+    seciciler = KANTAR_YASAK_SECICILER;
+  } else if (rol === "havuz" || rol === "dolum") {
+    seciciler = HAVUZ_DOLUM_YASAK_SECICILER;
+  }
+  if (!seciciler) {
+    return 0;
+  }
+  let silinen = 0;
+  for (const secici of seciciler) {
+    let liste = [];
+    try {
+      liste = Array.from(belge.querySelectorAll(secici));
+    } catch {
+      liste = [];
+    }
+    for (const oge of liste) {
+      if (oge && typeof oge.remove === "function") {
+        oge.remove();
+        silinen += 1;
+      }
+    }
+  }
+  if (rol === "kantar" && belge.documentElement && belge.documentElement.classList) {
+    belge.documentElement.classList.remove("saha-modu", "v6");
+    if (belge.body && belge.body.classList) {
+      belge.body.classList.remove("panel-menu-acik");
+    }
+  }
+  return silinen;
+}
 
 /** K4: cihaz rolüne göre açılacak ekran adresi. */
 export function cihazHedefi(rol) {
@@ -121,6 +256,9 @@ export function cihazOturumuUygula(veri, sayfa, d) {
   }
   if (kok) {
     kok.classList.add("cihaz-oturumu", "cihaz-rol-" + cihaz.rol);
+  }
+  if (KILITLI_CIHAZ_ROLLERI.includes(cihaz.rol)) {
+    cihazDomKilitle(cihaz.rol);
   }
   if (sayfa && !cihazSayfaUygunMu(cihaz.rol, sayfa) && typeof window !== "undefined" && window.location) {
     window.location.replace(cihazHedefi(cihaz.rol));

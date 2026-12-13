@@ -285,6 +285,9 @@ function kartCiz() {
 
 /** ofis.js her /gun yüklemesinden sonra çağırır. yenile: listeyi yeniden yükleyen işlev (ofis.js yukle). */
 export function yetkiCiz(veri, yenile) {
+  if (veri && veri.cihaz && veri.cihaz.rol === "kantar") {
+    return;
+  }
   try {
     y.veri = veri || null;
     y.yenile = yenile || null;

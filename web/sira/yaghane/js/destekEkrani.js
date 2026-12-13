@@ -361,6 +361,9 @@ export function destekEkraniGunGeldi(body, olcum) {
   if (!body || typeof body !== "object" || !ort().document || !ofisSayfasiMi(ort().yol)) {
     return;
   }
+  if (body.cihaz && (body.cihaz.rol === "kantar" || body.cihaz.rol === "havuz" || body.cihaz.rol === "dolum")) {
+    return;
+  }
   const e = body.destek_ekrani;
   if (body.destek !== true && e && e.acik === true) {
     if (durum.kapanis !== null) {
