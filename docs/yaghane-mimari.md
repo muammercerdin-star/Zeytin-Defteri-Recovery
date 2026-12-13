@@ -610,4 +610,44 @@ kantar/ofis tabletlerinde (YD11) kurmak. Varsayılan kapalıdır (`kabul_acik = 
   geldiği yer etikete yazılmaz. Raporlar'da `"Geldiği yere göre"` tablosu tarayıcıda çözülen `yer_satirlari`'ndan hesaplanır.
 - **Testler:** `tests/sira_worker/kabul.mjs`, `tests/sira_web/kabul.mjs`, `tests/sira_e2e/e2e_yd12.mjs` (yazıldı, denetçi çalıştırır). Web sürümü `zs-41`.
 
+### Kantar istasyon ekranı ve menü kilidi (YD12.1)
+
+Amaç: `kantar` rolündeki tablette ofis panelinin tamamı yerine tek işe odaklı, büyük dokunma hedefli (≥ 56 px) istasyon ekranını
+(K1–K5) açmak ve `kantar` / `havuz` / `dolum` rollerinde eski ve yeni (v6) görünümdeki menü kilidi açığını DOM düzeyinde kapatmak.
+Sunucu göçü veya yeni uç yoktur; YD12'nin mevcut `/api/yaghane/kabul*` ve `/api/yaghane/sira/:id/tartim` uçları kullanılır.
+
+- **Hasat kuralı (`kantarIstasyonAcikMi`):** İstasyon ekranı (`web/sira/yaghane/js/kantarIstasyon.js`, `kantarIstasyonHesap.js`,
+  `kantar-istasyon.css`) **yalnız** iki koşul birlikteyken açılır: `cihaz.rol === "kantar"` VE `ayar.kabul.acik === true`.
+  Kabul akışı kapalıyken kantar cihazı bugünkü kantar ekranını görür; ofis, patron, havuz ve dolum ekranları değişmez (tek istisna S7 kilit düzeltmesidir).
+- **Tek sayfa durum makinesi (K1–K5, sayfa yenilemesiz, 800×1280 dikey / yatayda ≤ 900 px ortalanmış):**
+  - **K1 (Ana ekran):** ≥ 96 px canlı kilo, `"Traktör geldi"` (`→ K2`), `"Transit geldi"` (`→ K3_PLAKA`), `"Boş araç · dara al"` + sayı rozeti (`→ K4`),
+    en eski üstte `BEKLEYENLER` (`isim_bekliyor`, `transit_acik`, `dara_bekliyor`) ve gün özeti.
+  - **K2 (Traktör / dökme):** plaka hafızası çipleri (≤ 3, son kullanılan önce), `"Geçen sefer: <ad> · <köy>"`, brüt kilo + kantar bağlı değilse
+    kendiliğinden açılan rakam tuşları; `"İsmi şimdi gir"` hemen `POST /api/yaghane/kabul` açıp K3'e geçer (sıra adaleti için geliş saati mühürlenir),
+    `"İsim sonra · sıraya al"` K5'te `"İsim bekliyor"` özeti gösterir.
+  - **K3 (Mal sahibi formu):** eski müşteri önerileri (`"Ad · Köy"`, ≤ 3), telefon + SMS onay kutusu (`sms_acik = 0` iken gizli),
+    son köy çipleri (≤ 3) + `"+ Başka"`, Transit'te kap türü (`Box`/`Çuval`/`Kasa`/`Dökme`) + adet `−`/`+`, küçük kantar kilosu + box dara satırı
+    (`dara ≥ tartılan` engeli), bidon çipleri + eksik yağ uyarısı, üstte bu araçta kaydedilenlerin çipleri, `"Kaydet · sonraki mal sahibi"` ve
+    `"Kaydet · araç bitti"`. 58 mm etiket (`etiketYazdir`) basılır.
+  - **K4 (Boş araç · dara al):** bekleyen araç listesi (`sira` açık tartımlar + darasız `isim_bekliyor` dökme kabuller), dara kilosu,
+    Brüt / Dara / Net üçlüsü (`dara ≥ brüt` ise `"Darayı onayla"` kapalı + uyarı), `"sıraya alınır"` ifadeli SMS bilgisi.
+  - **K5 (Kaydedildi):** tek mal sahibinde büyük sıra numarası, çoklu mal sahipli Transit'te araçtaki bütün mal sahiplerinin listesi
+    (`sıra no · ad · net kg`, `"Etiketi tekrar bas"` son kaydedilenin etiketini basar); kantar cihazı SMS'i yalnız kuyruğa alabildiği için
+    yeşil `"✓ SMS sıraya alındı"` (asla `"SMS gönderildi"` değil) veya turuncu neden (`"SMS kapalı"` / `"sağlayıcı hazır değil"` / `"telefon yok"`);
+    5 sn sonra kendiliğinden K1'e dönüş (dokunuş/tuşla durur).
+- **Kilo kaynağı soyutlaması (S2, `kantarPanel.js`):** Canlı kilo ve bağlantı durumu tek kapıdan okunur:
+  `kiloOku()`, `kiloDinle(cb)`, `kantarBaglan()`, `kiloKaynagiBagla(kopru)` (`window.__zeytinKantar`). Web Serial desteklenmeyen
+  Android Chrome tablette `"Kantar bağlı değil · elle giriş"` gösterilir ve rakam tuşları kendiliğinden açılır; APK 1.7'de USB-OTG/Bluetooth
+  köprüsü yalnız `kiloKaynagiBagla` üzerinden bağlanacaktır.
+- **S7 menü kilidi ve 403 temizliği:** Eski `cihaz.css` gerçek DOM'da olmayan hayalet seçicileri hedefliyordu ve `panel.js` / `panel-menu.js`
+  kilitli cihaz rollerinde menü/v6 kabuğunu yine de DOM'a kuruyordu. `cihazDomKilitle(rol, doc)` (`cihazEkran.js`), `kantarKabuguKur` (`panel.js`),
+  `gorunurOgeler`/`sayfaCoz` (`panel-menu.js`), `gorunum.js`, `ofis.js` ve `havuzcu.js` / `istasyon.js` ile `kantar`, `havuz` ve `dolum` rollerinde
+  yasaklı menü ve ofis düğmeleri DOM'a hiç eklenmez (varsa fiziksel kaldırılır) ve tüm DOM başvuruları null korumalıdır. Ayrıca `kasa.js`
+  (`kasaHazirMi` / `ureticiHazirMi`) ve `sms.js` kantar cihazında 403 veren `GET /cari`, `GET /sms`, `GET /sms/bekleyen` çağrılarını atlar.
+- **KVKK / Sıfır Bilgi (S3):** Plaka, eski müşteri ve köy önerileri (≤ 3 çip) yalnız tarayıcıda çözülmüş yerel bellekten üretilir;
+  sunucuya düz metin arama gitmez.
+- **Testler:** `tests/sira_web/kantar_istasyon.mjs` (Hasat kuralı, S7, S2, E1/E2/E3 ve K1–K5 etkileşimli akış),
+  `tests/sira_e2e/e2e_yd12_1.mjs` (yazıldı, denetçide koşulacak). Web sürümü `zs-42`.
+
+
 

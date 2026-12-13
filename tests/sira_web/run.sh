@@ -24,3 +24,5 @@ node --no-warnings tests/sira_web/destek_ekrani.mjs
 node --no-warnings tests/sira_web/cihaz.mjs
 # YD12: mal kabul akışı (yer kripto, box darası, bidon uyarısı, isimli SMS + 155/149 sayfa, 58 mm etiket, geldiği yer raporu, zs-41).
 node --no-warnings tests/sira_web/kabul.mjs
+# YD12.1: kantar istasyon ekranı (K1–K5), S7 menü kilidi (eski/v6/havuz/dolum), S2 kilo soyutlaması, E1/E2/E3 ve zs-42.
+node --no-warnings tests/sira_web/kantar_istasyon.mjs

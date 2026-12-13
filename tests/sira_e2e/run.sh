@@ -10,3 +10,5 @@ node --no-warnings tests/sira_e2e/e2e_yd9_1.mjs
 node --no-warnings tests/sira_e2e/e2e_yd11.mjs
 # YD12: mal kabul akışı (dökme: plaka+brüt → isim → dara → KAYIT_ALINDI; transit parçalı: 3 parça + box darası + 58 mm etiket) (yazıldı; denetçi çalıştırır).
 node --no-warnings tests/sira_e2e/e2e_yd12.mjs
+# YD12.1: kantar istasyon ekranı (K1–K5, S7 menü kilidi, 5 ekran görüntüsü) (yazıldı; denetçi çalıştırır).
+node --no-warnings tests/sira_e2e/e2e_yd12_1.mjs

@@ -150,7 +150,13 @@ function sahteDepo(baslangic = {}) {
   check(css.includes("html.cihaz-oturumu #cikis"), "cihaz.css: çıkış düğmesi gizlenir");
   check(css.includes("html.cihaz-oturumu .istasyon-sec"), "cihaz.css: istasyon seçici gizlenir");
   check(css.includes("html.cihaz-oturumu .giris-link"), "cihaz.css: giriş linki gizlenir");
-  check(css.includes("html.cihaz-rol-havuz #yeni-kart") && css.includes("html.cihaz-rol-dolum #yeni-kart"), "S3: havuz/dolumda yeni müşteri kartı gizlenir");
+  check(
+    css.includes("html.cihaz-rol-havuz #yeni-form") &&
+      css.includes("html.cihaz-rol-dolum #yeni-form") &&
+      css.includes("html.cihaz-rol-havuz #yeni-ac") &&
+      css.includes("html.cihaz-rol-dolum #yeni-ac"),
+    "S3: havuz/dolumda yeni müşteri formu ve düğmesi gizlenir"
+  );
   const istKaynak = readFileSync(join(js, "istasyon.js"), "utf8");
   check(istKaynak.includes("if (!kilitliRolBul())"), "istasyon.js: kilitli cihazda istasyon seçici çizilmez");
   check(istKaynak.includes('karar.tur === "havuzsuz" && kilitliRolBul() === "dolum"'), "S3: dolum cihazı başlatmadan havuzsuz kayıt başlatmaz");

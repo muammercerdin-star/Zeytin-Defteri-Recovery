@@ -258,8 +258,8 @@ const yerKey = await A.yerAnahtari(SIR, KISA);
 
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-41", "sw.js SURUM = zs-41");
-  esit(SURUM, "zs-41", "surum.js SURUM = zs-41");
+  check(Boolean(swSurum) && Number(swSurum.slice(3)) >= 41, "sw.js SURUM zs-41 veya üstü: " + swSurum);
+  esit(SURUM, swSurum, "surum.js ve sw.js SURUM aynı");
   for (const dosya of ["/yaghane/kabul.css", "/yaghane/js/kabulHesap.js", "/yaghane/js/kabulPanel.js"]) {
     check(sw.includes('"' + dosya + '"'), "sw.js DOSYALAR içinde: " + dosya);
   }
