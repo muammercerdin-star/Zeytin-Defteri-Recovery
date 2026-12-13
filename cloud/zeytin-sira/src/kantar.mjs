@@ -4,6 +4,7 @@ import { bulOzeti, b64u, kodBicimi, rastgele, tokenBicimi, yeniToken } from "./g
 import { gocCariVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
+import { anahtarIziDenetle } from "./cihaz.mjs";
 
 export const GOC_KANTAR = "Kantar tartımı için veritabanı güncellemesi (goc-kantar.sql) henüz uygulanmadı.";
 const GOC_PATRON_MESAJ = "Bu özellik için veritabanı güncellemesi (goc-patron.sql) henüz uygulanmadı.";
@@ -593,6 +594,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
 export async function kantarIstegi(request, env, simdi, id, tur, baglam) {
   const o = await baglam.oturumGerekli(request, env, simdi);
   const veri = await baglam.govdeOku(request);
+  anahtarIziDenetle(request, o, veri, baglam.Hata);
   return baglam.tekSefer(env, o, veri, simdi, async () => {
     try {
       if (tur === "parca") {

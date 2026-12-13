@@ -9,6 +9,9 @@ export const PBKDF2_EN_COK = 100000;
 export const PBKDF2_VARSAYILAN = 100000;
 export const OTURUM_GUN = 30;
 export const OTURUM_CEREZI = "zs_oturum";
+export const CIHAZ_OTURUM_BITIS = 4102444800000;
+export const CIHAZ_CEREZ_SN = 400 * 24 * 60 * 60;
+export const CIHAZ_OMUR_MS = 60 * GUN_MS;
 export const GIRIS_PENCERE_MS = 10 * DAKIKA;
 export const GIRIS_HATA_SINIRI = 5;
 export const BUL_PENCERE_MS = 10 * DAKIKA;
@@ -148,6 +151,11 @@ export function oturumSilCerezi() {
   return OTURUM_CEREZI + "=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict";
 }
 
+/** Cihaz oturumu çerezi: tarayıcı tavanı 400 gün, etkin kullanımda /gun ile kayarak yenilenir. */
+export function cihazOturumCerezi(deger) {
+  return OTURUM_CEREZI + "=" + deger + "; Path=/; Max-Age=" + CIHAZ_CEREZ_SN + "; HttpOnly; Secure; SameSite=Strict";
+}
+
 export function cerezOku(request) {
   const header = request.headers.get("Cookie") || "";
   for (const parca of header.split(";")) {
@@ -168,6 +176,27 @@ export async function oturumAc(db, kullaniciId, simdi) {
   return deger;
 }
 
+/** Cihaz oturumu açar: süre bitmez (2100); cihaz iptal edilince ya da 60 gün görülmeyince düşer. */
+export async function cihazOturumuAc(db, kullaniciId, cihazId) {
+  const deger = b64u(rastgele(32));
+  const ozet = await sha256(deger);
+  await db
+    .prepare("INSERT INTO oturum (ozet, kullanici_id, bitis, cihaz_id) VALUES (?, ?, ?, ?)")
+    .bind(ozet, kullaniciId, CIHAZ_OTURUM_BITIS, cihazId)
+    .run();
+  return deger;
+}
+
+function cihazSunucuRolu(cihazRol) {
+  if (cihazRol === "ofis" || cihazRol === "kantar") {
+    return "ofis";
+  }
+  if (cihazRol === "havuz" || cihazRol === "dolum") {
+    return "havuzcu";
+  }
+  return "tv";
+}
+
 /**
  * Çerezden oturum: kullanıcı, rol, patron işareti ve yağhane ayarları. Yoksa null.
  * patron: rol 'ofis' ve kullanici.patron = 1 (goc-patron.sql). Sütun yoksa false; oturum hiç bozulmaz.
@@ -183,10 +212,13 @@ export async function oturumBul(db, request, simdi) {
   // YD9 (goc-destek.sql): destek oturumu (oturum.destek = 1) yalnız fabrikanın destek izni açıkken geçerlidir.
   const destekVar = (await sutunVar(db, "oturum", "destek")) && (await sutunVar(db, "yaghane", "destek_izni"));
   const destekAlani = destekVar ? ", o.destek AS destek_oturum, y.destek_izni AS destek_izni, o.bitis AS oturum_bitis" : "";
+  // YD11 (goc-cihaz.sql): cihaz oturumu (oturum.cihaz_id). Göç yoksa sorgu değişmez.
+  const cihazVar = (await sutunVar(db, "oturum", "cihaz_id")) && (await sutunVar(db, "cihaz", "iptal_zaman"));
+  const cihazAlani = cihazVar ? ", o.cihaz_id AS cihaz_id" : "";
   const sql =
     "SELECT o.ozet, k.id AS kullanici_id, k.kullanici_adi, k.rol, " + patronAlani + " AS patron, " +
     "y.id AS yaghane_id, y.ad, y.kisa_ad, " +
-    "y.kapasite_kg_saat, y.gun_baslangic, y.anahtar_izi" + destekAlani + " " +
+    "y.kapasite_kg_saat, y.gun_baslangic, y.anahtar_izi" + destekAlani + cihazAlani + " " +
     "FROM oturum o JOIN kullanici k ON k.id = o.kullanici_id JOIN yaghane y ON y.id = k.yaghane_id " +
     "WHERE o.ozet = ? AND o.bitis > ?";
   const o = await db.prepare(sql).bind(ozet, simdi).first();
@@ -203,8 +235,57 @@ export async function oturumBul(db, request, simdi) {
     o.patron = false;
     return o;
   }
+  if (cihazVar && o.cihaz_id !== null && o.cihaz_id !== undefined) {
+    const c = await db
+      .prepare("SELECT id, ad, rol, anahtarli, son_gorulme, son_surum, iptal_zaman FROM cihaz WHERE id = ? AND yaghane_id = ?")
+      .bind(o.cihaz_id, o.yaghane_id)
+      .first();
+    if (!c || c.iptal_zaman !== null || Number(c.son_gorulme) <= simdi - CIHAZ_OMUR_MS) {
+      return null;
+    }
+    o.cihaz_id = Number(c.id);
+    o.cihaz_ad = c.ad;
+    o.cihaz_rol = c.rol;
+    o.cihaz_anahtarli = Number(c.anahtarli) === 1;
+    o.cihaz_son_gorulme = Number(c.son_gorulme);
+    o.cihaz_son_surum = c.son_surum || null;
+    o.kullanici_adi = "cihaz:" + c.rol;
+    o.rol = cihazSunucuRolu(c.rol);
+    o.patron = false;
+    return o;
+  }
+  o.cihaz_id = null;
   o.patron = o.rol === "ofis" && Number(o.patron) === 1;
   return o;
+}
+
+/**
+ * S2: Oturum reddedildiğinde bu çerezin iptal edilmiş ya da 60 gün görülmemiş bir cihaza ait olup olmadığını
+ * ayırır. Yalnız bu durumda 401 CIHAZ_IPTAL döner; cihaz yerel anahtarı yalnız bu açık kodla siler.
+ */
+export async function cihazOturumuIptalMi(db, request, simdi) {
+  const deger = cerezOku(request);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(deger)) {
+    return false;
+  }
+  if (!(await sutunVar(db, "oturum", "cihaz_id")) || !(await sutunVar(db, "cihaz", "iptal_zaman"))) {
+    return false;
+  }
+  const ozet = await sha256(deger);
+  const r = await db
+    .prepare("SELECT o.cihaz_id, c.iptal_zaman, c.son_gorulme FROM oturum o LEFT JOIN cihaz c ON c.id = o.cihaz_id WHERE o.ozet = ?")
+    .bind(ozet)
+    .first();
+  if (!r || r.cihaz_id === null || r.cihaz_id === undefined) {
+    return false;
+  }
+  if (r.iptal_zaman !== null && r.iptal_zaman !== undefined) {
+    return true;
+  }
+  if (r.son_gorulme === null || r.son_gorulme === undefined) {
+    return true;
+  }
+  return Number(r.son_gorulme) <= simdi - CIHAZ_OMUR_MS;
 }
 
 export async function oturumKapat(db, request) {

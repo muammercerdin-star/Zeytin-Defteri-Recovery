@@ -3,6 +3,7 @@
 import { patronItele } from "./patron_bildirim.mjs";
 import { gocIstasyonVar, sutunVar } from "./sema.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
+import { anahtarIziDenetle } from "./cihaz.mjs";
 import { SMS_SAGLAYICILAR, kopruAcikMi, kopruGonder, saglayiciGonder, saglayiciHazirMi } from "./sms_saglayici.mjs";
 import { onundekiler } from "./tahmin.mjs";
 import { DAKIKA, GUN_MS, TR_OFFSET_MS, dakikaOf, saatDakika, yaghaneGunu } from "./zaman.mjs";
@@ -599,6 +600,7 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
   }
   if (yol === "/api/yaghane/sms/kayit" && yontem === "POST") {
     const veri = await govdeOku(request, 8192);
+    anahtarIziDenetle(request, o, veri, Hata);
     const sonuc = await smsKayit(env, o, veri, simdi, Hata);
     // YD3: KAYIT_ALINDI hemen tetiklenir; köprü modunda (SMS_KOPRU_URL) Worker gönderir, yoksa ofis sekmesi yoklamada.
     if (sonuc.kayitVar && kopruAcikMi(env)) {

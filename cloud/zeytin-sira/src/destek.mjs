@@ -226,7 +226,7 @@ export function destekGovdeDenetle(o, islem, veri, Hata) {
   if (islem === "bitti" && (dolu(veri.yag_kg) || dolu(veri.asit))) {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_YASAK_MESAJ);
   }
-  if (islem === "ayar" && (veri.yonetim_patron !== undefined || veri.destek_izni !== undefined)) {
+  if (islem === "ayar" && (veri.yonetim_patron !== undefined || veri.destek_izni !== undefined || veri.ad !== undefined)) {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_YASAK_MESAJ);
   }
 }

@@ -183,6 +183,13 @@ export async function ayarYetkisiDenetle(db, o, veri, Hata) {
   }
   const kayit = await db.prepare("SELECT * FROM yaghane WHERE id = ?").bind(o.yaghane_id).first();
   const degisen = degisenKisitliAlanlar(veri, kayit);
+  if (veri.ad !== undefined) {
+    const gelenAd = alanBicimi("metin", veri.ad, false);
+    const mevcutAd = alanBicimi("metin", kayit ? kayit.ad : undefined, true);
+    if (gelenAd === GECERSIZ || gelenAd !== mevcutAd) {
+      degisen.push("ad");
+    }
+  }
   if (degisen.length > 0) {
     throw new Hata(403, "PATRON_GEREKLI", AYAR_PATRON_MESAJ, { alanlar: degisen });
   }

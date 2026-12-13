@@ -5,6 +5,7 @@
 import { gocBakimVar, gocOlayVar, sutunVar } from "./sema.mjs";
 import { DAKIKA, SAAT, TR_OFFSET_MS, dakikaOf, yaghaneGunu } from "./zaman.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
+import { anahtarIziDenetle } from "./cihaz.mjs";
 
 export const MAKINE_TURLERI = ["KIRICI", "MALAKSOR", "DEKANTOR", "SEPARATOR", "KANTAR", "DIGER"];
 export const BAKIM_TURLERI = ["PERIYODIK", "ARIZA", "PARCA"];
@@ -237,7 +238,8 @@ export async function bakimGunYaniti(request, env, simdi, gunListesi, oturumGere
   const body = await res.json();
   const ek = await bakimAyari(env.DB, o.yaghane_id, simdi, o.gun_baslangic);
   Object.assign(body.ayar, ek);
-  return json(body);
+  const cerez = res.headers.get("Set-Cookie");
+  return json(body, 200, cerez ? { "Set-Cookie": cerez } : {});
 }
 
 /** PUT /api/yaghane/ayar içinde bakim_acik ayarı; alan yoksa dokunmaz. */
@@ -520,6 +522,7 @@ async function sayacDuzelt(request, env, simdi, id, y) {
 async function kayitEkle(request, env, simdi, ctx, y) {
   const o = await bakimOturumu(request, env, simdi, true, y);
   const veri = await y.govdeOku(request);
+  anahtarIziDenetle(request, o, veri, y.Hata);
   const op = opOku(veri.op_id, y.Hata);
   const makineId = typeof veri.makine_id === "number" ? tamSayi(veri.makine_id, 1, Number.MAX_SAFE_INTEGER) : null;
   if (makineId === null) {
@@ -622,6 +625,7 @@ async function kayitEkle(request, env, simdi, ctx, y) {
 async function kayitIptal(request, env, simdi, ctx, id, y) {
   const o = await bakimOturumu(request, env, simdi, true, y);
   const veri = await y.govdeOku(request);
+  anahtarIziDenetle(request, o, veri, y.Hata);
   const sifreli = veriOku(veri.veri_sifreli, y.Hata);
   const kayit = await bakimBul(env.DB, o, id, y.Hata);
   if (Number(kayit.iptal) === 1) {

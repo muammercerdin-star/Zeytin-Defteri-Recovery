@@ -4,6 +4,7 @@
 // Sunucu şifreli içeriği okuyamaz ve hiçbir şeyi loglamaz. Telefon numarası kabul edilmez.
 import { gocOlayVar, gocStokVar, sutunVar } from "./sema.mjs";
 import { gunBasiMs, sonrakiGun, yaghaneGunu } from "./zaman.mjs";
+import { anahtarIziDenetle } from "./cihaz.mjs";
 
 export const TANK_TURLERI = ["HAK", "ALIM", "EMANET", "DIGER"];
 export const AMBALAJ_TURLERI = ["TENEKE16", "BIDON5", "DIGER"];
@@ -407,7 +408,8 @@ export async function stokGunYaniti(request, env, simdi, bakimGunYanitiFn, gunLi
     body.ayar.depo_uyari_sayisi = 0;
     body.ayar.ambalaj_uyari_sayisi = 0;
   }
-  return json(body);
+  const cerez = res.headers.get("Set-Cookie");
+  return json(body, 200, cerez ? { "Set-Cookie": cerez } : {});
 }
 
 // ---------------------------------------------------------------- Teslim ve 30 dk geri alma entegrasyonu
@@ -834,6 +836,7 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
 async function depoYaz(request, env, simdi, ctx, y) {
   const o = await stokOturumu(request, env, simdi, true, y);
   const veri = await y.govdeOku(request);
+  anahtarIziDenetle(request, o, veri, y.Hata);
   gizlilikDenetle(veri, y.Hata);
   const islem = veri.islem || "hareket";
   if (islem === "tank_ekle") {
@@ -957,6 +960,7 @@ async function ambalajHareketYaz(env, o, veri, simdi, ctx, y) {
 async function ambalajYaz(request, env, simdi, ctx, y) {
   const o = await stokOturumu(request, env, simdi, true, y);
   const veri = await y.govdeOku(request);
+  anahtarIziDenetle(request, o, veri, y.Hata);
   gizlilikDenetle(veri, y.Hata);
   const islem = veri.islem || "hareket";
   if (islem === "esik") {

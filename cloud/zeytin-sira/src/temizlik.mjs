@@ -2,6 +2,7 @@
 // satırlar 90 gün; ondan sonra yalnız isimsiz gün toplamı kalır. Loga kişisel veri yazılmaz.
 import { GUN_MS } from "./zaman.mjs";
 import { destekTemizle } from "./destek.mjs";
+import { cihazTemizle } from "./cihaz.mjs";
 
 export const AD_OMRU_MS = GUN_MS;
 export const BILDIRIM_OMRU_MS = GUN_MS;
@@ -24,6 +25,8 @@ export async function temizle(db, simdi) {
   // YD9: süresi biten destek oturumları DESTEK_KAPANDI ile oturum silinmeden ÖNCE kapanır; 14 günlük hata/ekran sürümü
   // satırları ve konsol oturumları silinir. Göç (goc-destek.sql) yoksa sessizce geçer.
   await destekTemizle(db, simdi);
+  // YD11: 60 gün görülmeyen cihazlar iptal edilir; süresi dolan davetlerin anahtar alanları silinir.
+  await cihazTemizle(db, simdi);
   await db.batch([
     db.prepare(ozet).bind(sinirSatir),
     db.prepare("UPDATE sira SET ad_sifreli = NULL, bul_tuz = NULL, bul_ozet = NULL WHERE gelis <= ? AND (ad_sifreli IS NOT NULL OR bul_ozet IS NOT NULL)").bind(sinirAd),
