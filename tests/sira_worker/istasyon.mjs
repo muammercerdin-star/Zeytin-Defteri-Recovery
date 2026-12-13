@@ -340,7 +340,8 @@ esit(await kuyrukDokumu(), kuyrukOnce, "göç sms_kuyruk satırlarını ve kimli
   const bitMesaj = webhookCagrilar[webhookCagrilar.length - 1].body.mesaj;
   esit(bitMesaj, "Örnek Yağhane: Yağınız hazır, ofise geçebilirsiniz. Kod " + m2.kod + ".", "SIKIM_BITTI metni (istasyon açık)");
   check(!/\d/.test(bitMesaj.replace(m2.kod, "")), "SIKIM_BITTI metninde koddan başka rakam (yağ miktarı) yok");
-  check(!/63|lt|litre|kg/i.test(bitMesaj), "SIKIM_BITTI metninde yağ miktarı ve birim yok");
+  // Rastgele sıra kodu "63", "kg" ya da "lt" içerebilir; birim denetimi koddan arındırılmış metinde yapılır.
+  check(!/63|lt|litre|kg/i.test(bitMesaj.replace(m2.kod, "")), "SIKIM_BITTI metninde yağ miktarı ve birim yok");
   await sira(m2.id, "yag", { yag_kg: 64 });
   await sira(m2.id, "bitti", { yag_kg: 64 });
   bek = (await istek("GET", "/api/yaghane/sms/bekleyen", undefined, O1)).body.bekleyen.filter((x) => x.sira_id === m2.id);
