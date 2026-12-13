@@ -114,10 +114,10 @@ function sahteDepo(baslangic = {}) {
   // Davet bağlantısı oluşturma ve parçalama (#d=<belirteç>.<gizli>)
   const belirtec = yeniGizliParca();
   const link = davetBaglantisi("https://sira.zeytindefteri.tr", belirtec, gizliParca);
-  esit(link, "https://sira.zeytindefteri.tr/kur#d=" + belirtec + "." + gizliParca, "S1 davet bağlantısı biçimi");
+  esit(link, "https://sira.zeytindefteri.tr/kur/#d=" + belirtec + "." + gizliParca, "S1 davet bağlantısı biçimi");
   esit(davetParcala(link), { belirtec, gizli: gizliParca }, "tam bağlantıdan belirteç ve gizli parça okunur");
   esit(davetParcala("#d=" + belirtec + "." + gizliParca), { belirtec, gizli: gizliParca }, "yalnız #d= parçasından okunur");
-  esit(davetParcala("https://sira.zeytindefteri.tr/kur#d=" + belirtec), null, "gizli parçasız tek parça davet reddedilir");
+  esit(davetParcala("https://sira.zeytindefteri.tr/kur/#d=" + belirtec), null, "gizli parçasız tek parça davet reddedilir");
   esit(davetParcala("gecersiz"), null, "bozuk metin null");
 }
 
@@ -185,14 +185,14 @@ function sahteDepo(baslangic = {}) {
     esit(d.getItem("zs_anahtar_ortahan"), "ABCD-EFGH-TEST", "S2: HTTP " + kod + " anahtarı silmez");
   }
 
-  // YALNIZ 401 + CIHAZ_IPTAL → yerel anahtar ve cihaz işaretleri silinir, /kur?iptal=1'e yönlenir
+  // YALNIZ 401 + CIHAZ_IPTAL → yerel anahtar ve cihaz işaretleri silinir, /kur/?iptal=1'e yönlenir
   d = kur();
   esit(cihazIptalCevabiMi(401, { hata: "CIHAZ_IPTAL" }), true, "S2: 401 CIHAZ_IPTAL tanınır");
   esit(apiCihazIptalDenetle(401, { hata: "CIHAZ_IPTAL" }, d, (h) => (hedef = h)), true, "S2: 401 CIHAZ_IPTAL işlenir");
   esit(d.getItem("zs_anahtar_ortahan"), null, "S2: 401 CIHAZ_IPTAL'da yerel anahtar silinir");
   esit(d.getItem("zs_cihaz_kurulu"), null, "S2: 401 CIHAZ_IPTAL'da cihaz işareti silinir");
   esit(d.getItem("zs_baska"), "kalir", "S2: ilgisiz anahtarlar korunur");
-  esit(hedef, "/kur?iptal=1", "S2: 401 CIHAZ_IPTAL'da /kur?iptal=1'e yönlenir");
+  esit(hedef, "/kur/?iptal=1", "S2: 401 CIHAZ_IPTAL'da /kur/?iptal=1'e yönlenir");
 }
 
 // ===================================================================== 4) K6 + S4: KURTARMA KARTI VE OKUTMA

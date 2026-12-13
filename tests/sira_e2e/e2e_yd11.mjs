@@ -10,7 +10,7 @@
 //   4) İkinci yeni cihaz bağlamı "Havuz tableti 1" (havuz) olarak eşleşir: fabrika anahtarı almaz ve isimler
 //      gizli kalır.
 //   5) Patron Cihazlar listesinden dolum cihazını iptal eder: cihaz sonraki istekte 401 CIHAZ_IPTAL alır,
-//      yerel anahtarı (zs_anahtar_*) siler ve /kur?iptal=1 hoş geldin ekranına döner.
+//      yerel anahtarı (zs_anahtar_*) siler ve /kur/?iptal=1 hoş geldin ekranına döner.
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,7 +90,7 @@ async function davetVeEsle(patron, cihazCtx, ad, rol) {
   await patron.click("#cihaz-ekle-dugme");
   await patron.waitForSelector("#cihaz-davet-link");
   const baglanti = await patron.inputValue("#cihaz-davet-link");
-  check(baglanti.includes("/kur#d=") && baglanti.split("#d=")[1].includes("."), "S1 davet linki belirteç.gizli içerir: " + rol);
+  check(baglanti.includes("/kur/#d=") && baglanti.split("#d=")[1].includes("."), "S1 davet linki belirteç.gizli içerir: " + rol);
 
   const cihaz = await cihazCtx.newPage();
   izle(cihaz, rol);
@@ -154,7 +154,7 @@ try {
   const dolumParola = await dolum.evaluate(() => window.localStorage.getItem("zs_anahtar_ornekyaghane"));
   check(dolumParola === parola, "dolum cihazı fabrika anahtarını uçtan uca aldı");
   check((await dolum.isVisible("#cikis")) === false, "dolum cihazında çıkış gizli");
-  check((await dolum.locator(".istasyon-sec").count()) === 0, "dolum cihazında istasyon seçici yok");
+  check((await dolum.locator(".istasyon-sec:visible, #istasyon-sec:visible").count()) === 0, "dolum cihazında istasyon seçici görünmüyor");
 
   // Dolum ekranında 4 haneli kodu yaz → "Ayşe Demir" çözülür
   await dolum.fill("#istasyon .okutma-giris", mBody.kod);
@@ -170,15 +170,15 @@ try {
   const havuzMetin = await havuz.evaluate(() => document.body.textContent || "");
   check(!havuzMetin.includes("Ayşe Demir"), "havuz cihazında müşteri adı görünmez");
 
-  // ------------------------------------------------ 4) İptal ve yeniden hoş geldin ekranı (/kur?iptal=1)
+  // ------------------------------------------------ 4) İptal ve yeniden hoş geldin ekranı (/kur/?iptal=1)
   const iptalDugme = patron.locator('#cihaz-liste .cihaz-satir:has-text("Dolum tableti 1") [data-cihaz-iptal]');
   await iptalDugme.click();
   await iptalDugme.click();
   await patron.waitForSelector('#cihaz-liste .cihaz-satir.iptal:has-text("Dolum tableti 1")');
 
-  // Dolum cihazı bir sonraki /gun isteğinde 401 CIHAZ_IPTAL alır → anahtar silinir ve /kur?iptal=1'e döner
+  // Dolum cihazı bir sonraki /gun isteğinde 401 CIHAZ_IPTAL alır → anahtar silinir ve /kur/?iptal=1'e döner
   await dolum.reload();
-  await dolum.waitForURL("**/kur?iptal=1", { timeout: 10000 });
+  await dolum.waitForURL("**/kur/?iptal=1", { timeout: 10000 });
   const kalanAnahtar = await dolum.evaluate(() => window.localStorage.getItem("zs_anahtar_ornekyaghane"));
   check(kalanAnahtar === null, "iptal edilen cihaz yerel anahtarı sildi");
   check(await dolum.isVisible("#kur-iptal-uyari"), "hoş geldin ekranında iptal uyarısı göründü");

@@ -53,7 +53,7 @@ export function cihazIptalCevabiMi(status, body) {
 
 /**
  * S2: Yalnız 401 CIHAZ_IPTAL cevabında çağrılır. Yerel fabrika anahtarlarını (zs_anahtar_*) ve cihaz
- * işaretlerini siler, hoş geldin ekranına (/kur?iptal=1) döner. Başka 401/5xx/ağ hatasında çağrılmaz.
+ * işaretlerini siler, hoş geldin ekranına (/kur/?iptal=1) döner. Başka 401/5xx/ağ hatasında çağrılmaz.
  */
 export function cihazIptalTemizle(d, yonlendir) {
   const silinecek = [];
@@ -69,15 +69,15 @@ export function cihazIptalTemizle(d, yonlendir) {
     }
   }
   if (typeof yonlendir === "function") {
-    yonlendir("/kur?iptal=1");
+    yonlendir("/kur/?iptal=1");
   } else if (typeof window !== "undefined" && window.location) {
-    window.location.replace("/kur?iptal=1");
+    window.location.replace("/kur/?iptal=1");
   }
   return silinecek;
 }
 
 /**
- * S2: Her API cevabında ortak.js çağırır. Yalnız 401 + CIHAZ_IPTAL ise anahtarı silip /kur?iptal=1'e döner;
+ * S2: Her API cevabında ortak.js çağırır. Yalnız 401 + CIHAZ_IPTAL ise anahtarı silip /kur/?iptal=1'e döner;
  * öteki 401'lerde, 5xx'lerde ve ağ hatalarında hiçbir şeye dokunmaz ve false döner.
  */
 export function apiCihazIptalDenetle(status, body, d, yonlendir) {

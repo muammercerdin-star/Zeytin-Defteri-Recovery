@@ -279,7 +279,7 @@ function kurBaslat() {
   const kutuYer = $("kur-kutu-yer");
   const kutu = okutmaKutusu({
     etiket: "Davet bağlantısı",
-    ipucu: "https://sira.zeytindefteri.tr/kur#d=…",
+    ipucu: "https://sira.zeytindefteri.tr/kur/#d=…",
     okut: (metin) => eslesmeyiBaslat(metin),
   });
   const tamam = kutu.kutu.querySelector("button[type=submit]");

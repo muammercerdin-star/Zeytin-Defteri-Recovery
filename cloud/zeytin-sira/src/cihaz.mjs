@@ -1,7 +1,7 @@
 // YD11 — Cihaz kurulumu, davetle eşleşme, cihaz listesi, kurtarma kartı işareti ve anahtar uyuşmazlığı kilidi
 // (docs/yaghane-mimari.md → "YD11 cihaz uçları").
 // - KVKK / Sıfır Bilgi: fabrika anahtarı, parola, çözülmüş ad ve davet gizli parçası sunucuya ASLA gelmez.
-// - S1: Davet bağlantısı /kur#d=<belirteç>.<gizli>; belirteç yalnız SHA-256 özetiyle saklanır, gizli parça hiç gelmez.
+// - S1: Davet bağlantısı /kur/#d=<belirteç>.<gizli>; belirteç yalnız SHA-256 özetiyle saklanır, gizli parça hiç gelmez.
 //   patron_acik_anahtar davet oluştururken zorunludur; açık anahtarlar ve şifreli anahtar tamamlanınca/reddedilince silinir.
 // - S2: İptal edilen cihazın oturumu hemen silinmez; iptal_zaman işaretli kalır (30 gün sonra temizlikte silinir) ki
 //   cihazın bir sonraki isteği kesin olarak 401 CIHAZ_IPTAL alsın ve yerel anahtarını yalnız bu açık kodla silsin.

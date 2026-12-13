@@ -493,7 +493,7 @@ Bu sözleşme hem web paneli hem de ilerideki Android patron uygulaması (**YD11
 
 - Fabrika anahtarı (`sir`, 20 bayt), parola (`parolaYaz`), çözülmüş kişisel veri ve davet gizli parçası (`gizli`, 32 bayt)
   Worker'a, D1'e, günlüklere, `olay`'a ve hata bildirimlerine **ASLA** yazılmaz.
-- **Davet bağlantısı:** `https://sira.zeytindefteri.tr/kur#d=<belirteç>.<gizli>`.
+- **Davet bağlantısı:** `https://sira.zeytindefteri.tr/kur/#d=<belirteç>.<gizli>`.
   - `<belirteç>`: sunucunun ürettiği 32 bayt rastgele değer (43 karakter b64u); D1'de yalnız `ozet = SHA-256(belirteç)` tutulur.
   - `<gizli>`: patron istemcisinin ürettiği 32 bayt rastgele değer (43 karakter b64u); yalnız URL `#` parçasında yeni cihaza geçer,
     sunucuya hiç gönderilmez.
@@ -533,7 +533,7 @@ Bu sözleşme hem web paneli hem de ilerideki Android patron uygulaması (**YD11
   - Cevap `200`: `{ "ok": true, "id": 5, "iptal_zaman": 1700005000000 }`. `olay` tablosuna `CIHAZ_IPTAL` yazılır.
   - **S2 iptal kodu:** İptal edilen cihazın oturum satırı 30 gün boyunca `iptal_zaman` bağlı kalır (hiçbir istekte kabul edilmez) ki
     cihazın bir sonraki isteği kesin olarak `401 { "hata": "CIHAZ_IPTAL", "mesaj": "Bu cihazın yetkisi iptal edildi." }` alsın.
-    Cihaz yerel anahtarını (`zs_anahtar_*`) **yalnız** bu açık `CIHAZ_IPTAL` kodunda silip `/kur?iptal=1` ekranına döner.
+    Cihaz yerel anahtarını (`zs_anahtar_*`) **yalnız** bu açık `CIHAZ_IPTAL` kodunda silip `/kur/?iptal=1` ekranına döner.
 - **`POST /api/yaghane/kurtarma-karti`**
   - İstek: `{}`. Cevap `200`: `{ "ok": true, "kurtarma_karti_zaman": 1700000100000 }`. Anahtar yenilenince (`PUT /api/yaghane/anahtar`) sıfırlanır (`NULL`).
 

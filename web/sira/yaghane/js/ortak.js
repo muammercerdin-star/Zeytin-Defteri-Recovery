@@ -135,7 +135,7 @@ export async function api(yol, yontem = "GET", govde) {
   } else if (body === null && res.ok && res.status !== 204) {
     apiHatasi(yol, res.status, true);
   }
-  // YD11 (S2): yalnız açık 401 CIHAZ_IPTAL cevabında yerel anahtar silinir ve /kur?iptal=1'e dönülür.
+  // YD11 (S2): yalnız açık 401 CIHAZ_IPTAL cevabında yerel anahtar silinir ve /kur/?iptal=1'e dönülür.
   if (apiCihazIptalDenetle(res.status, body, depo())) {
     yerelAnahtarIzi = "";
     return { status: res.status, body };

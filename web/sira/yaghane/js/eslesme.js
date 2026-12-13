@@ -15,10 +15,10 @@ export function yeniGizliParca() {
   return b64u(crypto.getRandomValues(new Uint8Array(PARCA_BAYT)));
 }
 
-/** Davet bağlantısı: <taban>/kur#d=<belirteç>.<gizli>. # parçası sunucuya gitmez. */
+/** Davet bağlantısı: <taban>/kur/#d=<belirteç>.<gizli>. # parçası sunucuya gitmez. */
 export function davetBaglantisi(taban, belirtec, gizli) {
   const kok = String(taban || "").replace(/\/+$/, "");
-  return kok + "/kur#d=" + belirtec + "." + gizli;
+  return kok + "/kur/#d=" + belirtec + "." + gizli;
 }
 
 /**
