@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Yağhane sırası · cihaz kurulumu</title>
+<link rel="stylesheet" href="/stil.css">
+<link rel="stylesheet" href="/yaghane/cihaz.css">
+<script type="module" src="/yaghane/js/kur.js"></script>
+</head>
+<body>
+<header class="marka-cubuk">
+  <div class="marka-ic">
+    <a class="marka" href="https://zeytindefteri.tr/" rel="noopener"><span class="isaret" aria-hidden="true">Z</span>Zeytin Defteri</a>
+    <span class="marka-alt">Cihaz kurulumu</span>
+  </div>
+</header>
+<main class="kur-ana">
+  <p class="fabrika">Yağhane cihaz kurulumu</p>
+  <h1 id="kur-baslik">Hoş geldiniz</h1>
+  <div id="kur-iptal-uyari" class="hata gizli" role="alert">Bu cihazın yetkisi iptal edildi. Patrondan yeni davet isteyin.</div>
+  <div id="kur-hata" class="hata gizli" role="alert"></div>
+
+  <section id="kur-okut-kart" class="kart">
+    <h2>Davet okut ya da yapıştır</h2>
+    <p class="not">Patronun ekranındaki davet QR kodunu kamerayla okutun ya da size gönderilen davet bağlantısını aşağıya yapıştırın.</p>
+    <div id="kur-kamera-yer"></div>
+    <div id="kur-kutu-yer"></div>
+  </section>
+
+  <section id="kur-adimlar" class="kart gizli" aria-live="polite">
+    <ol class="kur-adim-liste">
+      <li id="kur-adim-1" class="kur-adim">
+        <span class="kur-adim-no">1</span>
+        <div class="kur-adim-govde">
+          <p id="kur-adim-1-metin" class="kur-adim-metin"></p>
+        </div>
+      </li>
+      <li id="kur-adim-2" class="kur-adim">
+        <span class="kur-adim-no">2</span>
+        <div class="kur-adim-govde">
+          <p id="kur-adim-2-metin" class="kur-adim-metin"></p>
+          <p id="kur-kod-kutu" class="kur-kod gizli" aria-label="Eşleşme kodu"></p>
+        </div>
+      </li>
+      <li id="kur-adim-3" class="kur-adim">
+        <span class="kur-adim-no">3</span>
+        <div class="kur-adim-govde">
+          <p id="kur-adim-3-metin" class="kur-adim-metin">Kurulum tamam. Ana ekrana ekle.</p>
+          <p id="kur-ana-ekran-not" class="not gizli">Tarayıcı menüsünden "Ana ekrana ekle" seçeneğiyle bu cihazı tek dokunuşta açabilirsiniz.</p>
+          <div id="kur-son-dugmeler" class="dugmeler gizli">
+            <button id="kur-pwa-ekle" class="gizli" type="button">Ana ekrana ekle</button>
+            <a id="kur-ac-link" class="dugme ana" href="/yaghane/">Ekranımı aç</a>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

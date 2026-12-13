@@ -18,6 +18,11 @@ import { destekIzniCiz } from "./destekIzni.js";
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarVerisi } from "./kantarPanel.js";
+// YD11: cihaz kurulumu, cihaz listesi, kurtarma kartı ve ilk fabrika kurulum sihirbazı.
+import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
+import { cihazPanelCiz } from "./cihazPanel.js";
+import { kurtarmaKartiBolumuEkle, kurtarmaKartiOkutEkle } from "./kurtarma.js";
+import { sihirbazDenetle } from "./sihirbaz.js";
 
 const YENILEME_MS = 15000;
 const UCRETSIZ_SINIR = 100000;
@@ -73,6 +78,13 @@ function defter() {
 async function yukle() {
   const r = await api("/api/yaghane/gun").catch(() => null);
   if (r && r.status === 401) {
+    if (cihazIptalCevabiMi(r.status, r.body)) {
+      return;
+    }
+    if (d.getItem("zs_cihaz_kurulu") === "1") {
+      mesajGoster("Oturum yenilenemedi; bağlantı birazdan tekrar denenecek.", "uyari");
+      return;
+    }
     window.location.replace("/yaghane/");
     return;
   }
@@ -80,9 +92,16 @@ async function yukle() {
     mesajGoster("Sunucuya ulaşılamadı; liste birazdan yeniden denenecek.", "uyari");
     return;
   }
+  const cihaz = cihazOturumuUygula(r.body, "ofis", d);
+  if (cihaz && cihaz.rol !== "ofis" && cihaz.rol !== "kantar") {
+    return;
+  }
   if (r.body.ben.rol !== "ofis") {
     window.location.replace("/yaghane/havuzcu.html");
     return;
+  }
+  if (cihaz && cihaz.rol === "kantar" && window.location.hash !== "#kantar") {
+    window.location.hash = "#kantar";
   }
   const izDegisti = !durum.veri || durum.veri.ayar.anahtar_izi !== r.body.ayar.anahtar_izi;
   durum.veri = r.body;
@@ -104,6 +123,8 @@ async function yukle() {
   await kantarVerisi(r.body, durum.anahtarDurumu);
   yetkiCiz(r.body, yukle);
   destekIzniCiz(r.body, yukle);
+  cihazPanelCiz(r.body, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
+  sihirbazDenetle(r.body, d, yukle);
   if (durum.istasyon) {
     await durum.istasyon.ciz();
   }
@@ -851,6 +872,16 @@ function anahtarCiz() {
       await yukle();
     });
     kutu.append(form);
+    kurtarmaKartiOkutEkle(kutu, {
+      d,
+      kisaAd: v.yaghane.kisa_ad,
+      sunucuIzi: v.ayar.anahtar_izi,
+      onKaydedildi: async () => {
+        durum.veri = null;
+        await yukle();
+      },
+      mesajGoster,
+    });
     kutu.append(yenileDugmesi());
     return;
   }
@@ -871,6 +902,29 @@ function anahtarCiz() {
       anahtarCiz();
     }));
   }
+  if (!v.cihaz && !v.destek) {
+    kurtarmaKartiBolumuEkle(kutu, {
+      fabrikaAd: v.yaghane.ad,
+      parola: durum.parola,
+      kartAlindi: Boolean(v.kurtarma_karti_zaman),
+      gocVar: v.kurtarma_karti_zaman !== undefined,
+      onAlindi: async () => {
+        durum.veri = null;
+        await yukle();
+      },
+      mesajGoster,
+    });
+  }
+  kurtarmaKartiOkutEkle(kutu, {
+    d,
+    kisaAd: v.yaghane.kisa_ad,
+    sunucuIzi: v.ayar.anahtar_izi,
+    onKaydedildi: async () => {
+      durum.veri = null;
+      await yukle();
+    },
+    mesajGoster,
+  });
   kutu.append(yenileDugmesi());
 }
 
@@ -921,7 +975,13 @@ function patronNotunuGuncelle() {
 }
 
 async function kullanicilariYukle() {
+  if (durum.veri && durum.veri.cihaz) {
+    return;
+  }
   const r = await api("/api/yaghane/kullanicilar").catch(() => null);
+  if (r && r.status === 403) {
+    return;
+  }
   if (!r || r.status !== 200) {
     $("kullanici-liste").textContent = "Kullanıcılar yüklenemedi.";
     return;

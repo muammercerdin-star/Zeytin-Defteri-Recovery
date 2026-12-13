@@ -1,9 +1,13 @@
-import { api, qrAnahtariniAl } from "./ortak.js";
+import { api, depo, qrAnahtariniAl } from "./ortak.js";
+import { cihazHedefi } from "./cihazEkran.js";
 
 const IZINLI_DON = new Set(["/yaghane/tv.html", "/yaghane/ofis.html"]);
 
-/** Giriş sonrası güvenli hedef: TV panosundan 401 ile gelindiyse ofis kullanıcısı TV'ye döner. */
-export function girisHedefi(rol, arama = "") {
+/** Giriş sonrası güvenli hedef: cihaz oturumunda rol ekranına, normal oturumda mevcut kurallara gider. */
+export function girisHedefi(rol, arama = "", cihaz = null) {
+  if (cihaz && cihaz.rol) {
+    return cihazHedefi(cihaz.rol);
+  }
   if (rol !== "ofis") {
     return "/yaghane/havuzcu.html";
   }
@@ -23,7 +27,7 @@ async function basla() {
   const arama = window.location.search;
   const acik = await api("/api/yaghane/gun").catch(() => null);
   if (acik && acik.status === 200) {
-    window.location.replace(girisHedefi(acik.body.ben.rol, arama));
+    window.location.replace(girisHedefi(acik.body.ben.rol, arama, acik.body.cihaz));
     return;
   }
   const form = document.getElementById("form");
@@ -43,6 +47,11 @@ async function basla() {
     }
     gir.disabled = false;
     if (r.status === 200) {
+      // Manuel kullanıcı girişi: varsa eski cihaz işareti temizlenir.
+      const d = depo();
+      d.removeItem("zs_cihaz_kurulu");
+      d.removeItem("zs_cihaz_rol");
+      d.removeItem("zs_cihaz_kisa_ad");
       // Pilot ölçümü: giriş süresi (şifre özeti + ağ). Yalnız bu tarayıcıda, ofis panelinde gösterilir.
       try {
         window.localStorage.setItem("zs_giris_ms", String(Math.round(performance.now() - bas)));

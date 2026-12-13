@@ -96,7 +96,7 @@ export function istemciIzinli(yol, yontem, govde) {
   if (/\/bitti$/.test(p) && (dolu(g.yag_kg) || dolu(g.asit))) {
     return false;
   }
-  if (p === "/api/yaghane/ayar" && (g.yonetim_patron !== undefined || g.destek_izni !== undefined)) {
+  if (p === "/api/yaghane/ayar" && (g.yonetim_patron !== undefined || g.destek_izni !== undefined || g.ad !== undefined)) {
     return false;
   }
   return true;

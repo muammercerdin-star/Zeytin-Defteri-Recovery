@@ -7,6 +7,7 @@ import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
+import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
 import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
@@ -57,10 +58,22 @@ async function yukle() {
     r = null;
   }
   if (r && r.status === 401) {
+    if (cihazIptalCevabiMi(r.status, r.body)) {
+      return;
+    }
+    if (d.getItem("zs_cihaz_kurulu") === "1") {
+      durum.cevrimici = false;
+      await ciz();
+      return;
+    }
     window.location.replace("/yaghane/");
     return;
   }
   if (r && r.status === 200) {
+    const cihaz = cihazOturumuUygula(r.body, "havuzcu", d);
+    if (cihaz && cihaz.rol !== "havuz" && cihaz.rol !== "dolum") {
+      return;
+    }
     durum.cevrimici = true;
     durum.veri = r.body;
     d.setItem("zs_son_liste", JSON.stringify(r.body));
@@ -91,7 +104,7 @@ async function yukle() {
 }
 
 async function yedekTamamla() {
-  if (!durum.veri) {
+  if (!durum.veri || durum.veri.cihaz) {
     return;
   }
   const eksik = yedekler.eksik(durum.veri.gun);
@@ -110,6 +123,10 @@ function anahtarUyarisi() {
   const metin = $("anahtar-metni");
   kutu.classList.add("gizli");
   form.classList.add("gizli");
+  // Havuz cihazı (anahtarli = 0) anahtar almaz; parola uyarısı gösterilmez.
+  if (durum.veri && durum.veri.cihaz && !durum.veri.cihaz.anahtarli) {
+    return;
+  }
   if (durum.anahtarDurumu === "kurulmadi") {
     metin.textContent = "Ofis henüz fabrika anahtarını oluşturmadı. İsimsiz çalışabilirsin; isimler kod olarak görünür.";
     kutu.classList.remove("gizli");

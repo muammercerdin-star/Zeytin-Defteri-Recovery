@@ -7,7 +7,48 @@ import { apiHatasi, buSayfa } from "./hataBildir.js";
 import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
 import { DESTEK_YASAK_METNI, destekGunGeldi, destekYasakIstek, destekYasakMesaji } from "./destekGorunum.js";
 import { destekEkraniGunGeldi } from "./destekEkrani.js";
+import { ANAHTAR_UYUSMAZ_MESAJ, anahtarUyusmazGoster, anahtarUyusmazMi, apiCihazIptalDenetle } from "./cihazEkran.js";
 import { SURUM } from "./surum.js";
+
+let yerelAnahtarIzi = "";
+
+function sifreliGovdeMi(deger, derinlik = 0) {
+  if (!deger || typeof deger !== "object" || derinlik > 3) {
+    return false;
+  }
+  if (Array.isArray(deger)) {
+    return deger.some((o) => sifreliGovdeMi(o, derinlik + 1));
+  }
+  for (const [k, v] of Object.entries(deger)) {
+    if ((k === "ad_maske" || k.endsWith("_sifreli")) && typeof v === "string" && v.trim() !== "") {
+      return true;
+    }
+    if (v && typeof v === "object" && sifreliGovdeMi(v, derinlik + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** K7 + S4: Yerel depodaki fabrika anahtarının tam izini (slice olmadan) hesaplayıp önbelleğe alır. */
+export async function yerelIziGuncelle(d, kisaAd) {
+  if (!d || !kisaAd) {
+    yerelAnahtarIzi = "";
+    return "";
+  }
+  const kayitli = d.getItem(ANAHTAR_ON_EK + kisaAd);
+  if (!kayitli) {
+    yerelAnahtarIzi = "";
+    return "";
+  }
+  const sir = parolaOku(kayitli);
+  if (!sir) {
+    yerelAnahtarIzi = "";
+    return "";
+  }
+  yerelAnahtarIzi = await iz(sir, kisaAd);
+  return yerelAnahtarIzi;
+}
 
 export function depo() {
   try {
@@ -54,10 +95,18 @@ export async function api(yol, yontem = "GET", govde) {
     }
     return { status: 403, body: { hata: "DESTEK_YASAK", mesaj: DESTEK_YASAK_METNI } };
   }
+  // YD11 (K7): anahtar uyuşmazlığı tespit edildiyse şifreli yazım durdurulur.
+  if (anahtarUyusmazMi() && govde !== undefined && sifreliGovdeMi(govde)) {
+    anahtarUyusmazGoster();
+    return { status: 409, body: { hata: "ANAHTAR_UYUSMAZ", mesaj: ANAHTAR_UYUSMAZ_MESAJ } };
+  }
   const init = { method: yontem, credentials: "same-origin", headers: {} };
   if (govde !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(govde);
+    if (yerelAnahtarIzi && String(yontem).toUpperCase() !== "GET" && String(yol).startsWith("/api/yaghane/")) {
+      init.headers["X-Anahtar-Izi"] = yerelAnahtarIzi;
+    }
   }
   const gunMu = gunIstegiMi(yol, yontem);
   if (gunMu) {
@@ -86,10 +135,22 @@ export async function api(yol, yontem = "GET", govde) {
   } else if (body === null && res.ok && res.status !== 204) {
     apiHatasi(yol, res.status, true);
   }
+  // YD11 (S2): yalnız açık 401 CIHAZ_IPTAL cevabında yerel anahtar silinir ve /kur?iptal=1'e dönülür.
+  if (apiCihazIptalDenetle(res.status, body, depo())) {
+    yerelAnahtarIzi = "";
+    return { status: res.status, body };
+  }
+  // YD11 (K7): anahtar uyuşmazlığında sabit uyarı çıkar ve sonraki şifreli yazımlar durdurulur.
+  if (res.status === 409 && body && body.hata === "ANAHTAR_UYUSMAZ") {
+    anahtarUyusmazGoster(body.mesaj);
+  }
   if (gunMu && res.ok && body) {
     gunGeldi(body);
     destekGunGeldi(body);
     destekEkraniGunGeldi(body, olcum);
+    if (body.yaghane && body.yaghane.kisa_ad) {
+      await yerelIziGuncelle(depo(), body.yaghane.kisa_ad).catch(() => {});
+    }
   }
   return { status: res.status, body };
 }
@@ -529,10 +590,17 @@ export async function cihazAnahtari(d, kisaAd, sunucuIzi) {
   }
   const kayitli = d.getItem(ANAHTAR_ON_EK + kisaAd);
   if (!kayitli) {
+    yerelAnahtarIzi = "";
     return { anahtar: null, durum: sunucuIzi ? "yok" : "kurulmadi" };
   }
   const sir = parolaOku(kayitli);
-  if (!sir || !sunucuIzi || (await iz(sir, kisaAd)) !== sunucuIzi) {
+  if (!sir) {
+    yerelAnahtarIzi = "";
+    return { anahtar: null, durum: sunucuIzi ? "eski" : "kurulmadi" };
+  }
+  const hesapIz = await iz(sir, kisaAd);
+  yerelAnahtarIzi = hesapIz;
+  if (!sunucuIzi || hesapIz !== sunucuIzi) {
     return { anahtar: null, durum: sunucuIzi ? "eski" : "kurulmadi" };
   }
   return {

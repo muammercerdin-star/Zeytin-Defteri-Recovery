@@ -409,6 +409,14 @@ export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
       baglanti: { href: "#anahtar", ad: "Fabrika anahtarı", son: " sayfasından düzelt." },
     });
   }
+  if (ayar.anahtar_izi && veri.kurtarma_karti_zaman === null && !veri.cihaz) {
+    uyarilar.push({
+      tur: "kurtarma",
+      baslik: "Kurtarma kartı alınmadı",
+      metin: "Fabrika anahtarının kurtarma kartı henüz yazdırılmadı.",
+      baglanti: { href: "#anahtar", ad: "Fabrika anahtarı", son: " sayfasından yazdır." },
+    });
+  }
   const isabet = veri.isabet || {};
   if (sayi(isabet.n) >= ISABET_EN_AZ_N && sayi(isabet.ort_mutlak_dk) >= ISABET_ESIK_DK) {
     let metin = "Son 7 günde " + sayi(isabet.n) + " işlemde ortalama ±" + sayi(isabet.ort_mutlak_dk) + " dk sapma.";

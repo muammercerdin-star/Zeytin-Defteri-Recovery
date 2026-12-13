@@ -1,0 +1,85 @@
+/* YD11 — Cihaz kurulumu (/kur), Cihazlar kartı, eşleşme onayı, kurtarma kartı, K7 kilidi ve K8 sihirbaz. */
+/* CSP style-src 'self' uyumlu: satır içi stil yoktur. */
+
+/* ---------------------------------------------------------------- /kur hoş geldin ve 3 adım */
+.kur-ana { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1rem 2.5rem; }
+.kur-adim-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1rem; }
+.kur-adim { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.75rem; border: 1px solid #d7dfcf; border-radius: 0.65rem; background: #fafbf8; opacity: 0.55; }
+.kur-adim.etkin, .kur-adim.tamam { opacity: 1; }
+.kur-adim.etkin { border-color: #2f6b2f; background: #f2f8ef; }
+.kur-adim.tamam { border-color: #6a8f5b; background: #f6faf4; }
+.kur-adim-no { flex: 0 0 1.75rem; height: 1.75rem; border-radius: 999px; background: #cfd8c8; color: #1f2e1c; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.kur-adim.etkin .kur-adim-no, .kur-adim.tamam .kur-adim-no { background: #2f6b2f; color: #fff; }
+.kur-adim-govde { flex: 1; min-width: 0; }
+.kur-adim-metin { margin: 0.1rem 0 0; font-weight: 600; }
+.kur-kod { margin: 0.75rem 0 0; padding: 0.6rem 1rem; font-size: 1.9rem; font-weight: 800; letter-spacing: 0.08em; text-align: center; border: 2px solid #2f6b2f; border-radius: 0.6rem; background: #fff; color: #193819; }
+.kur-ana .dugme { display: inline-block; padding: 0.65rem 1.1rem; border-radius: 0.5rem; text-decoration: none; font-weight: 600; }
+
+/* ---------------------------------------------------------------- Cihaz oturumu gizlemeleri (K4 + S3) */
+html.cihaz-oturumu #cikis,
+html.cihaz-oturumu .cihaz-gizle,
+html.cihaz-oturumu #istasyon-sec,
+html.cihaz-oturumu .istasyon-sec,
+html.cihaz-oturumu #istasyon-secici,
+html.cihaz-oturumu #istasyon-liste-dugme,
+html.cihaz-oturumu .giris-link { display: none !important; }
+
+/* havuz ve dolum cihazlarında liste / yeni müşteri / iptal / taşı / teslim düğmeleri görünmez */
+html.cihaz-rol-havuz #yeni-kart,
+html.cihaz-rol-havuz #liste-bolum,
+html.cihaz-rol-havuz #biten-bolum,
+html.cihaz-rol-havuz #yeni-ac,
+html.cihaz-rol-dolum #yeni-kart,
+html.cihaz-rol-dolum #liste-bolum,
+html.cihaz-rol-dolum #biten-bolum,
+html.cihaz-rol-dolum #yeni-ac { display: none !important; }
+
+/* kantar cihazında yalnız kantar ekranı görünür; sol menü ve öteki sekmeler gizlenir */
+html.cihaz-rol-kantar .panel-menu,
+html.cihaz-rol-kantar .v6-sol,
+html.cihaz-rol-kantar .panel-ust-cikis,
+html.cihaz-rol-kantar .gorunum-sec,
+html.cihaz-rol-kantar #destek-ekran-dugme { display: none !important; }
+
+/* ---------------------------------------------------------------- K7 anahtar uyuşmazlığı kilidi */
+.anahtar-uyusmaz-serit { margin: 0.75rem auto; padding: 0.85rem 1rem; max-width: 68rem; border: 2px solid #b42318; border-radius: 0.65rem; background: #fef3f2; color: #7a271a; font-weight: 700; }
+
+/* ---------------------------------------------------------------- Ayarlar → Cihazlar kartı ve eşleşme onayı */
+.cihaz-onay-serit { margin: 0.75rem 0; padding: 0.9rem 1rem; border: 2px solid #2f6b2f; border-radius: 0.7rem; background: #f2f8ef; }
+.cihaz-onay-serit h3 { margin: 0 0 0.4rem; }
+.cihaz-onay-satir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 0; border-top: 1px solid #d3e4cc; }
+.cihaz-onay-satir:first-of-type { border-top: 0; }
+.cihaz-onay-kod { display: inline-block; padding: 0.25rem 0.65rem; margin: 0 0.35rem; font-size: 1.25rem; font-weight: 800; letter-spacing: 0.06em; border: 1.5px solid #2f6b2f; border-radius: 0.45rem; background: #fff; color: #193819; }
+.cihaz-davet-kutu { margin-top: 0.85rem; padding: 0.9rem; border: 1px solid #cfd8c8; border-radius: 0.65rem; background: #fafbf8; }
+.cihaz-davet-qr { display: block; margin: 0.6rem auto; max-width: 240px; height: auto; border: 1px solid #d7dfcf; border-radius: 0.4rem; background: #fff; padding: 0.4rem; }
+.cihaz-satir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.65rem 0; border-bottom: 1px solid #e4e9de; }
+.cihaz-satir:last-child { border-bottom: 0; }
+.cihaz-satir.iptal { opacity: 0.6; }
+.cihaz-satir-bilgi { display: flex; flex-direction: column; gap: 0.15rem; min-width: 12rem; flex: 1; }
+.cihaz-satir-ad { font-weight: 700; }
+.cihaz-satir-meta { font-size: 0.88rem; color: #4f5b4a; }
+.cihaz-form-satir { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
+.cihaz-form-alan { flex: 1 1 11rem; }
+
+/* ---------------------------------------------------------------- K6 kurtarma kartı baskısı */
+.kurtarma-kart-onizleme { margin-top: 0.75rem; padding: 1rem; border: 2px solid #2f3b2c; border-radius: 0.6rem; background: #fff; }
+.kurtarma-kart-parola { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.04em; word-break: break-word; padding: 0.6rem; border: 1px dashed #6a7764; border-radius: 0.4rem; background: #fafbf8; margin: 0.6rem 0; }
+.kurtarma-kart-qr { display: block; margin: 0.75rem auto; width: 200px; height: 200px; }
+.kurtarma-kart-uyari { font-weight: 700; color: #7a271a; border-left: 4px solid #b42318; padding: 0.4rem 0.7rem; background: #fef3f2; margin: 0.75rem 0; }
+.kurtarma-okut-kutu { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid #d7dfcf; border-radius: 0.6rem; background: #fafbf8; }
+
+@media print {
+  .kurtarma-baski { padding: 1.2cm; color: #000; background: #fff; font-family: system-ui, -apple-system, sans-serif; }
+  .kurtarma-baski h1 { font-size: 20pt; margin: 0 0 0.3cm; }
+  .kurtarma-baski .kurtarma-kart-parola { font-size: 13pt; border: 1.5pt solid #000; padding: 0.4cm; background: #fff; }
+  .kurtarma-baski .kurtarma-kart-qr { width: 5.5cm; height: 5.5cm; }
+  .kurtarma-baski .kurtarma-kart-uyari { border: 1.5pt solid #000; background: #fff; color: #000; padding: 0.4cm; }
+}
+
+/* ---------------------------------------------------------------- K8 ilk fabrika kurulum sihirbazı */
+.sihirbaz-kaplama { position: fixed; inset: 0; z-index: 900; background: rgba(20, 30, 18, 0.72); display: flex; align-items: center; justify-content: center; padding: 1rem; overflow-y: auto; }
+.sihirbaz-kart { width: 100%; max-width: 34rem; background: #fff; color: #1d261a; border-radius: 0.85rem; padding: 1.25rem; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28); max-height: 92vh; overflow-y: auto; }
+.sihirbaz-adimlar { display: flex; gap: 0.5rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.sihirbaz-adimlar li { flex: 1; text-align: center; padding: 0.35rem 0.5rem; border-radius: 0.45rem; background: #ecefe9; font-size: 0.85rem; font-weight: 600; }
+.sihirbaz-adimlar li.etkin { background: #2f6b2f; color: #fff; }
+.sihirbaz-adimlar li.tamam { background: #d6e7cf; color: #193819; }

@@ -204,6 +204,11 @@ export function istasyonKur(b) {
     bilgi(siraAdi(s) + " geri alındı; yeniden sırada.", "uyari");
   }
 
+  function kilitliRolBul() {
+    const v = b.veri();
+    return v && v.cihaz && (v.cihaz.rol === "havuz" || v.cihaz.rol === "dolum") ? v.cihaz.rol : null;
+  }
+
   function dolumOkut(satir) {
     const karar = dolumKarari(satir);
     if (karar.tur === "yok") {
@@ -216,6 +221,10 @@ export function istasyonKur(b) {
     }
     if (karar.tur === "teslim_edildi") {
       bilgi(siraAdi(satir) + " teslim edilmiş; yağ buradan değiştirilmez.", "uyari");
+      return;
+    }
+    if (karar.tur === "havuzsuz" && kilitliRolBul() === "dolum") {
+      bilgi(siraAdi(satir) + " henüz havuzda başlatılmamış; önce havuz istasyonunda okutulmalı.", "uyari");
       return;
     }
     d.satir = satir;
@@ -326,9 +335,11 @@ export function istasyonKur(b) {
     kap.textContent = "";
     const ust = el("div", "istasyon-ust");
     ust.append(el("h1", "istasyon-baslik", d.mod === "havuz" ? "Havuz istasyonu" : "Dolum istasyonu"));
-    const sec = el("div", "istasyon-sec");
-    seciciCiz(sec);
-    ust.append(sec);
+    if (!kilitliRolBul()) {
+      const sec = el("div", "istasyon-sec");
+      seciciCiz(sec);
+      ust.append(sec);
+    }
     const ist = istasyonAyari();
     if (d.mod === "havuz" && Number(ist.havuz_sayisi) > 1) {
       const tablet = havuzOku(b.depo, ist.havuz_sayisi);
@@ -440,7 +451,8 @@ export function istasyonKur(b) {
 
   /** Ayara ve cihaz seçimine göre seçiciyi ve modu kurar. Ayar kapalıyken hiçbir şey görünmez (bugünkü ekran). */
   function ciz() {
-    const acik = istasyonAcikMi(ayar());
+    const kilitliRol = kilitliRolBul();
+    const acik = Boolean(kilitliRol) || istasyonAcikMi(ayar());
     if (!acik && !$("istasyon")) {
       return;
     }
@@ -449,9 +461,9 @@ export function istasyonKur(b) {
     }
     const seciciKap = $("istasyon-sec");
     const ekran = $("istasyon");
-    const mod = istasyonOku(b.depo, ayar());
-    seciciKap.classList.toggle("gizli", !acik);
-    if (acik) {
+    const mod = kilitliRol || istasyonOku(b.depo, ayar());
+    seciciKap.classList.toggle("gizli", !acik || Boolean(kilitliRol));
+    if (acik && !kilitliRol) {
       d.mod = mod;
       seciciCiz(seciciKap);
     } else {

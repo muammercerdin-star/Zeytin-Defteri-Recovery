@@ -8,6 +8,7 @@ import { adCoz, kisalt } from "./anahtar.js";
 import { api, cihazAnahtari, depo, el, kg } from "./ortak.js";
 // YD5: v6 TV düzeni (yalnız ?gorunum=yeni / zd_gorunum=yeni; varsayılan TV aynen).
 import { tvV6Ciz } from "./tvV6.js";
+import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
 import { tvYerYazisi } from "./okutmaHesap.js";
 
 const YENILEME_MS = 10000;
@@ -644,6 +645,13 @@ async function ekranCiz(v) {
 async function yukleIc() {
   const r = await api("/api/yaghane/gun").catch(() => null);
   if (r && r.status === 401) {
+    if (cihazIptalCevabiMi(r.status, r.body)) {
+      return;
+    }
+    if (d.getItem("zs_cihaz_kurulu") === "1") {
+      $("baglanti").classList.remove("gizli");
+      return;
+    }
     window.location.replace("/yaghane/?don=/yaghane/tv.html");
     return;
   }
@@ -653,6 +661,10 @@ async function yukleIc() {
   }
   $("baglanti").classList.add("gizli");
   const v = r.body;
+  const cihaz = cihazOturumuUygula(v, "tv", d);
+  if (cihaz && cihaz.rol !== "tv") {
+    return;
+  }
   durum.sonVeri = v;
   if (durum.iz !== v.ayar.anahtar_izi || (!durum.anahtar && v.ayar.anahtar_izi)) {
     durum.iz = v.ayar.anahtar_izi;
