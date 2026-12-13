@@ -124,6 +124,9 @@ export const CIHAZ_IZINLI = {
     { yontem: "GET", desen: /^\/api\/yaghane\/sms\/bekleyen$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/sms\/gonder$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/sms\/temizle$/ },
+    { yontem: "GET", desen: /^\/api\/yaghane\/kabul$/ },
+    { yontem: "POST", desen: /^\/api\/yaghane\/kabul$/ },
+    { yontem: "POST", desen: new RegExp("^/api/yaghane/kabul/" + KIMLIK + "/(parca|dara|kapat|iptal)$") },
   ],
   kantar: [
     { yontem: "GET", desen: /^\/api\/yaghane\/gun$/ },
@@ -136,6 +139,9 @@ export const CIHAZ_IZINLI = {
     { yontem: "POST", desen: /^\/api\/yaghane\/uretici$/ },
     { yontem: "PUT", desen: new RegExp("^/api/yaghane/uretici/" + KIMLIK + "$") },
     { yontem: "POST", desen: /^\/api\/yaghane\/sms\/kayit$/ },
+    { yontem: "GET", desen: /^\/api\/yaghane\/kabul$/ },
+    { yontem: "POST", desen: /^\/api\/yaghane\/kabul$/ },
+    { yontem: "POST", desen: new RegExp("^/api/yaghane/kabul/" + KIMLIK + "/(parca|dara|kapat|iptal)$") },
   ],
   havuz: [
     { yontem: "GET", desen: /^\/api\/yaghane\/gun$/ },

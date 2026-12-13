@@ -1,10 +1,12 @@
 // İsteğe bağlı kantar tartımı (T8): brüt / ara / dara tartım, net kilo hesabı ve fabrika anahtarıyla şifreli plaka.
 // kantar_acik = 0 veya goc-kantar.sql uygulanmamışken mevcut elle kilo girişi ve tüm eski akışlar aynen çalışır.
 import { bulOzeti, b64u, kodBicimi, rastgele, tokenBicimi, yeniToken } from "./guvenlik.mjs";
-import { gocCariVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocKabulVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
+import { kabulAcikMi, kabulDaraGuncelle } from "./kabul.mjs";
+import { smsNetKesinlesti } from "./sms.mjs";
 
 export const GOC_KANTAR = "Kantar tartımı için veritabanı güncellemesi (goc-kantar.sql) henüz uygulanmadı.";
 const GOC_PATRON_MESAJ = "Bu özellik için veritabanı güncellemesi (goc-patron.sql) henüz uygulanmadı.";
@@ -286,7 +288,7 @@ export function kantarSatiriEkle(satir, s) {
  * POST /api/yaghane/sira/:id/tartim: 2. tartım (dara) ya da brüt/ara tamamlama.
  * Yalnız ofis, kantar_acik=1 ve göç varken; KILO_DEGISTI olayı üretmez (yalnız elle düzeltmede üretilir).
  */
-export async function kantarTartimYaz(env, o, id, veri) {
+export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
   if (o.rol !== "ofis") {
     throw new KantarHata(403, "YETKI_YOK", "Kantar tartımı yalnız ofisten yapılır.");
   }
@@ -294,12 +296,20 @@ export async function kantarTartimYaz(env, o, id, veri) {
     throw new KantarHata(503, "GOC_GEREKLI", GOC_PATRON_MESAJ);
   }
   await gocKantarGerekli(env.DB);
-  await kantarAcikGerekli(env.DB, o.yaghane_id);
+  const kantarAcik = await kantarAcikMi(env.DB, o.yaghane_id);
+  const kabulAcik = !kantarAcik && (await kabulAcikMi(env.DB, o.yaghane_id));
+  if (!kantarAcik && !kabulAcik) {
+    throw new KantarHata(409, "KANTAR_KAPALI", "Kantar tartımı bu fabrikada kapalı (Ayarlar → Kantar).");
+  }
+  const kabulSutunu = (await gocKabulVar(env.DB)) ? ", kabul_id" : "";
   const s = await env.DB.prepare(
-    "SELECT id, durum, kg, yag_kg, teslim, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak FROM sira WHERE id = ? AND yaghane_id = ?"
+    "SELECT id, durum, kg, yag_kg, teslim, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak" + kabulSutunu + " FROM sira WHERE id = ? AND yaghane_id = ?"
   ).bind(id, o.yaghane_id).first();
   if (!s) {
     throw new KantarHata(404, "YOK", "Bu müşteri bulunamadı.");
+  }
+  if (!kantarAcik && bosIse(s.kabul_id)) {
+    throw new KantarHata(409, "KANTAR_KAPALI", "Kantar tartımı bu fabrikada kapalı (Ayarlar → Kantar).");
   }
   if (s.durum === "iptal") {
     throw new KantarHata(409, "CAKISMA", "İptal edilen müşteride tartım güncellenmez.");
@@ -418,6 +428,10 @@ export async function kantarTartimYaz(env, o, id, veri) {
     await env.DB.prepare("UPDATE sira SET uretici_id = ? WHERE id = ? AND yaghane_id = ?")
       .bind(ureticiId, id, o.yaghane_id)
       .run();
+  }
+  if (dara !== null) {
+    await kabulDaraGuncelle(env.DB, o.yaghane_id, id, dara, netKg, simdi || Date.now());
+    await smsNetKesinlesti(env, ctx, o.yaghane_id, id, simdi || Date.now()).catch(() => 0);
   }
   const sonuc = { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: dara, tartim_kaynak: kaynak };
   if (ureticiDegisti) {
@@ -607,7 +621,7 @@ export async function kantarIstegi(request, env, simdi, id, tur, baglam) {
         };
         return await kantarParcaYaz(request, env, o, id, veri, simdi, yardim);
       }
-      return await kantarTartimYaz(env, o, id, veri);
+      return await kantarTartimYaz(env, o, id, veri, simdi, baglam.ctx);
     } catch (e) {
       if (e && e.kantarHata) {
         throw new baglam.Hata(e.durum, e.kod, e.mesaj, e.ek);

@@ -68,4 +68,16 @@ export async function temizle(db, simdi) {
     .bind(sinirAd)
     .run()
     .catch(() => {});
+  // YD12 (goc-kabul.sql): kabul plakası 24 saatte temizlenir, kabul satırları 90 günde silinir.
+  // sira.yer_sifreli satırla birlikte 90 gün şifreli tutulur ve DELETE FROM sira ile silinir.
+  await db
+    .prepare("UPDATE kabul SET plaka_sifreli = NULL WHERE olusturma <= ? AND plaka_sifreli IS NOT NULL")
+    .bind(sinirAd)
+    .run()
+    .catch(() => {});
+  await db
+    .prepare("DELETE FROM kabul WHERE olusturma <= ?")
+    .bind(sinirSatir)
+    .run()
+    .catch(() => {});
 }

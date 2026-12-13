@@ -31,6 +31,9 @@ export const KISITLI_AYAR_ALANLARI = [
   ["havuz_sayisi", "sayi"],
   ["goz_sayisi", "sayi"],
   ["fis_turu", "metin"],
+  // YD12 (goc-kabul.sql): mal kabul akışı ve box darası.
+  ["kabul_acik", "ikili"],
+  ["box_dara_kg", "sayi"],
 ];
 
 const GECERSIZ = "gecersiz";

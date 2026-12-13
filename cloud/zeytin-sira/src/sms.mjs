@@ -1,7 +1,7 @@
 // T11 otomatik SMS kuyruğu: şifreli geçici numara kabulü, tek-gönderim kilidi, tetikleme ve temizlik.
 // Düz telefon numarası D1'e, olay tablosuna, loglara ve hata cevaplarına ASLA yazılmaz.
 import { patronItele } from "./patron_bildirim.mjs";
-import { gocIstasyonVar, sutunVar } from "./sema.mjs";
+import { gocIstasyonVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 import { SMS_SAGLAYICILAR, kopruAcikMi, kopruGonder, saglayiciGonder, saglayiciHazirMi } from "./sms_saglayici.mjs";
@@ -60,17 +60,51 @@ function fabrikaKisalt(ad) {
   return temiz.slice(0, 31) + "…";
 }
 
+/** İsimli kayıt SMS'i için ad temizleme (yalnız RAM'de): kontrol karakteri atılır, >40 karakter kısaltılır. */
+export function smsAdTemizle(ad) {
+  const temiz = String(ad || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!temiz) {
+    return "";
+  }
+  if (temiz.length <= 40) {
+    return temiz;
+  }
+  return temiz.slice(0, 39) + "…";
+}
+
+function smsTarihBicimi(sira, simdi) {
+  const gun = sira && typeof sira.gun === "string" ? sira.gun : "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(gun)) {
+    const [yil, ay, g] = gun.split("-");
+    return g + "." + ay + "." + yil;
+  }
+  const ms = Number.isFinite(Number(simdi)) ? Number(simdi) : Date.now();
+  const tr = new Date(ms + TR_OFFSET_MS);
+  const g = String(tr.getUTCDate()).padStart(2, "0");
+  const a = String(tr.getUTCMonth() + 1).padStart(2, "0");
+  return g + "." + a + "." + tr.getUTCFullYear();
+}
+
+function smsKgBicimi(kg) {
+  const n = Math.round(Number(kg || 0) * 100) / 100;
+  return n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+}
+
 function ciftciLinki(env, token) {
   const taban = (env && env.SITE_ORIGIN) || "https://sira.zeytindefteri.tr";
   return taban + "/" + token;
 }
 
 /**
- * KVKK uyumlu sade SMS metni: isim, kg ve tutar içermez; en çok 155 karakterde kalır. Takip linki yalnız token taşır
- * (QR'daki # parçası / liste anahtarı SMS'e girmez). SIKIM_BITTI: istasyon akışı açıkken (YD3) "ofise geçin" metni,
- * kapalıyken bugünkü metin; ikisinde de yağ miktarı yok.
+ * SMS şablon metni: kabul akışı kapalıyken tüm türler KVKK uyumlu kısa metin (≤ 155 karakter).
+ * YD12 (kabul_acik = 1): KAYIT_ALINDI metni tarih, net kg ve (sağlandıysa, yalnız RAM'de) "Sayın <Ad Soyad>," içerir;
+ * köprü modunda Worker adı bilmez ve "Sayın" kısmı atlanır. Diğer türler (SIRA_YAKLASTI, ISLEME_BASLADI, SIKIM_BITTI)
+ * değişmez. Takip linki yalnız token taşır (# liste anahtarı SMS'e girmez).
  */
-export function sablonMetni(env, yaghane, sira, tur, onunde) {
+export function sablonMetni(env, yaghane, sira, tur, onunde, ek) {
   const ad = fabrikaKisalt(yaghane && yaghane.ad);
   const kod = sira && sira.kod ? String(sira.kod) : "K7";
   const link = ciftciLinki(env, (sira && sira.token) || "123456789012");
@@ -82,6 +116,26 @@ export function sablonMetni(env, yaghane, sira, tur, onunde) {
   }
   if (tur === "KAYIT_ALINDI") {
     const no = sira && sira.sira_no ? String(sira.sira_no) : "23";
+    if (yaghane && Number(yaghane.kabul_acik) === 1) {
+      const tarih = smsTarihBicimi(sira, ek && ek.simdi);
+      const kgYazi = smsKgBicimi(sira && sira.kg !== undefined && sira.kg !== null ? sira.kg : 914);
+      const musteriAd = smsAdTemizle(ek && ek.ad);
+      const hitap = musteriAd ? "Sayın " + musteriAd + ", " : "";
+      return (
+        ad +
+        ": " +
+        hitap +
+        tarih +
+        " tarihinde toplam " +
+        kgYazi +
+        " kg hammaddeniz kabul edilmiştir. Üretiminiz tamamlanınca bilgilendirme yapılacaktır. Sıra no " +
+        no +
+        ", kod " +
+        kod +
+        ". Takip: " +
+        link
+      );
+    }
     return ad + ": Sıranız alındı. Sıra no " + no + ", kod " + kod + ". Takip: " + link;
   }
   if (tur === "ISLEME_BASLADI") {
@@ -98,8 +152,9 @@ export function sablonMetni(env, yaghane, sira, tur, onunde) {
   return ad + ": Sıranıza " + kalan + " kişi kaldı. Sıra kodunuz " + kod + ". Takip: " + link;
 }
 
-export function sablonOnizlemeleri(env, yaghane) {
-  const ornek = { kod: "4821", token: "ornek-kod", sira_no: 23 };
+export function sablonOnizlemeleri(env, yaghane, simdi) {
+  const gun = yaghaneGunu(simdi || Date.now(), (yaghane && yaghane.gun_baslangic) || "05:00");
+  const ornek = { kod: "4821", token: "ornek-kod", sira_no: 23, kg: 914, gun };
   const sonuc = {
     SIRA_YAKLASTI: sablonMetni(env, yaghane, ornek, "SIRA_YAKLASTI", Number(yaghane.sms_esik_kisi || 2)),
     SIKIM_BITTI: sablonMetni(env, yaghane, ornek, "SIKIM_BITTI", 0),
@@ -107,15 +162,19 @@ export function sablonOnizlemeleri(env, yaghane) {
   };
   // YD3: istasyon türleri yalnız goc-istasyon.sql uygulanmışsa önizlenir.
   if (yaghane.sms_kayit_acik !== undefined) {
-    sonuc.KAYIT_ALINDI = sablonMetni(env, yaghane, ornek, "KAYIT_ALINDI", 0);
+    const kayitEk = Number(yaghane.kabul_acik) === 1 ? { ad: "Muammer Çerdin", simdi } : null;
+    sonuc.KAYIT_ALINDI = sablonMetni(env, yaghane, ornek, "KAYIT_ALINDI", 0, kayitEk);
     sonuc.ISLEME_BASLADI = sablonMetni(env, yaghane, ornek, "ISLEME_BASLADI", 0);
   }
   return sonuc;
 }
 
 async function yaghaneSmsOku(db, yaghaneId) {
-  // YD3: istasyon ayarları göç varsa okunur; yoksa alanlar hiç gelmez (bugünkü davranış).
-  const ek = (await gocIstasyonVar(db)) ? ", istasyon_acik, sms_kayit_acik, sms_isleme_acik" : "";
+  // YD3 ve YD12: istasyon ve kabul ayarları göç varsa okunur; yoksa alanlar hiç gelmez (bugünkü davranış).
+  let ek = (await gocIstasyonVar(db)) ? ", istasyon_acik, sms_kayit_acik, sms_isleme_acik" : "";
+  if (await gocKabulVar(db)) {
+    ek += ", kabul_acik";
+  }
   return db
     .prepare(
       "SELECT id, ad, kisa_ad, gun_baslangic, sms_acik, sms_esik_kisi, sms_saglayici, sms_gunluk_limit, sms_durdu_zaman" + ek + " " +
@@ -262,7 +321,7 @@ async function smsDurumGetir(env, o, simdi) {
     bekleyen,
     kayitli: Number((kayitliR && kayitliR.n) || 0),
     son20,
-    sablonlar: sablonOnizlemeleri(env, y),
+    sablonlar: sablonOnizlemeleri(env, y, simdi),
     istasyon_goc: y.sms_kayit_acik !== undefined,
     kayit_acik: turAcikMi(y, "KAYIT_ALINDI"),
     isleme_acik: turAcikMi(y, "ISLEME_BASLADI"),
@@ -373,7 +432,9 @@ async function smsKayit(env, o, veri, simdi, Hata) {
   if (siraId === null || !Array.isArray(veri.paketler) || veri.paketler.length === 0 || veri.paketler.length > PAKET_EN_COK) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Sıra ve şifreli SMS paketleri gerekli.");
   }
-  const s = await env.DB.prepare("SELECT id, durum, teslim FROM sira WHERE id = ? AND yaghane_id = ?")
+  const kantarVar = await gocKantarVar(env.DB);
+  const sSql = "SELECT id, durum, teslim, ad_sifreli" + (kantarVar ? ", brut_kg, dara_kg" : "") + " FROM sira WHERE id = ? AND yaghane_id = ?";
+  const s = await env.DB.prepare(sSql)
     .bind(siraId, o.yaghane_id)
     .first();
   if (!s) {
@@ -382,6 +443,13 @@ async function smsKayit(env, o, veri, simdi, Hata) {
   if ((s.durum !== "sirada" && s.durum !== "isleniyor") || s.teslim !== null) {
     throw new Hata(409, "CAKISMA", "Bu sıra SMS kaydı için uygun değil.");
   }
+  const kabulAcik = Number(y.kabul_acik) === 1;
+  const daraBekliyor =
+    kantarVar &&
+    s.brut_kg !== null &&
+    s.brut_kg !== undefined &&
+    (s.dara_kg === null || s.dara_kg === undefined);
+  const kayitTetikHazir = !kabulAcik || (!daraBekliyor && Boolean(s.ad_sifreli));
   const isler = [];
   let atlanan = 0;
   let kayitVar = false;
@@ -403,9 +471,9 @@ async function smsKayit(env, o, veri, simdi, Hata) {
       atlanan += 1;
       continue;
     }
-    // KAYIT_ALINDI kayıt anında tetiklenir; ötekiler sıra değişince (smsSiraDegisti).
-    const tetik = p.tur === "KAYIT_ALINDI" ? simdi : null;
-    if (p.tur === "KAYIT_ALINDI") {
+    // YD12: kabul akışı açıkken KAYIT_ALINDI yalnız net kg kesin ve ad varsa tetiklenir; dara bekleniyorsa NULL kalır.
+    const tetik = p.tur === "KAYIT_ALINDI" && kayitTetikHazir ? simdi : null;
+    if (tetik !== null) {
       kayitVar = true;
     }
     const opId = "sms:" + o.yaghane_id + ":" + siraId + ":" + p.tur;
@@ -432,9 +500,10 @@ async function bekleyenGetir(env, o) {
     return { bekleyen: [] };
   }
   const r = await env.DB.prepare(
-    "SELECT id, sira_id, op_id, olay_tur, tel_sifreli FROM sms_kuyruk " +
-      "WHERE yaghane_id = ? AND durum = 'BEKLIYOR' AND tetik_zaman IS NOT NULL AND gonderim_zaman IS NULL AND tel_sifreli IS NOT NULL " +
-      "ORDER BY tetik_zaman ASC, id ASC LIMIT ?"
+    "SELECT k.id, k.sira_id, k.op_id, k.olay_tur, k.tel_sifreli, s.ad_sifreli FROM sms_kuyruk k " +
+      "LEFT JOIN sira s ON s.id = k.sira_id AND s.yaghane_id = k.yaghane_id " +
+      "WHERE k.yaghane_id = ? AND k.durum = 'BEKLIYOR' AND k.tetik_zaman IS NOT NULL AND k.gonderim_zaman IS NULL AND k.tel_sifreli IS NOT NULL " +
+      "ORDER BY k.tetik_zaman ASC, k.id ASC LIMIT ?"
   )
     .bind(o.yaghane_id, BEKLEYEN_LIMIT)
     .all();
@@ -445,6 +514,7 @@ async function bekleyenGetir(env, o) {
       op_id: x.op_id,
       tur: x.olay_tur,
       tel_sifreli: x.tel_sifreli,
+      ad_sifreli: x.ad_sifreli || null,
     })),
   };
 }
@@ -460,8 +530,8 @@ async function satirOnundeHesapla(db, yaghaneId, sira) {
   return onundekiler(r.results || [], sira);
 }
 
-/** Tek bir tetiklenmiş satırı atomik kilitle ve sağlayıcı/köprü üzerinden tek kez gönder. */
-async function satirGonder(env, yaghaneId, kuyrukId, tel, simdi, ctx, Hata) {
+/** Tek bir tetiklenmiş satırı atomik kilitle ve sağlayıcı/köprü üzerinden tek kez gönder. ad yalnız RAM'de kullanılır. */
+async function satirGonder(env, yaghaneId, kuyrukId, tel, simdi, ctx, Hata, ad = "") {
   const y = await yaghaneSmsOku(env.DB, yaghaneId);
   if (!y || Number(y.sms_acik) !== 1) {
     if (Hata) {
@@ -493,7 +563,7 @@ async function satirGonder(env, yaghaneId, kuyrukId, tel, simdi, ctx, Hata) {
     }
     return { ok: false, hata_kod: "TETIKLENMEDI" };
   }
-  const s = await env.DB.prepare("SELECT id, durum, teslim, kod, token, konum, sira_no FROM sira WHERE id = ? AND yaghane_id = ?")
+  const s = await env.DB.prepare("SELECT id, durum, teslim, kod, token, konum, sira_no, gun, kg FROM sira WHERE id = ? AND yaghane_id = ?")
     .bind(k.sira_id, yaghaneId)
     .first();
   const gecersiz =
@@ -539,9 +609,10 @@ async function satirGonder(env, yaghaneId, kuyrukId, tel, simdi, ctx, Hata) {
     return { ok: false, tekrar: true };
   }
   const onunde = k.olay_tur === "SIRA_YAKLASTI" ? await satirOnundeHesapla(env.DB, yaghaneId, s) : 0;
-  const mesaj = sablonMetni(env, y, s, k.olay_tur, onunde);
+  const kopruModu = !tel && kopruAcikMi(env);
+  const mesaj = sablonMetni(env, y, s, k.olay_tur, onunde, { ad: kopruModu ? "" : ad, simdi });
   const yanit =
-    !tel && kopruAcikMi(env)
+    kopruModu
       ? await kopruGonder(env, {
           op_id: k.op_id,
           yaghane_id: yaghaneId,
@@ -620,10 +691,14 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
     const veri = await govdeOku(request);
     const id = tamSayi(veri.id, 1, 9007199254740991);
     const tel = typeof veri.tel === "string" ? veri.tel.trim() : "";
+    if (veri.ad !== undefined && veri.ad !== null && typeof veri.ad !== "string") {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Ad metin olmalı.");
+    }
+    const ad = typeof veri.ad === "string" ? veri.ad : "";
     if (id === null || (!kopruAcikMi(env) && !TEL_DESENI.test(tel)) || (tel && !TEL_DESENI.test(tel))) {
       throw new Hata(400, "GECERSIZ_ISTEK", "Geçerli kayıt ve telefon numarası gerekli.");
     }
-    return json(await satirGonder(env, o.yaghane_id, id, tel || null, simdi, ctx, Hata));
+    return json(await satirGonder(env, o.yaghane_id, id, tel || null, simdi, ctx, Hata, ad));
   }
   if (yol === "/api/yaghane/sms/temizle" && yontem === "POST") {
     await yonetimGerekli(env.DB, o, Hata);
@@ -739,6 +814,47 @@ async function kopruBekleyenleriGonder(env, yaghaneId, simdi) {
     }
   }
   return kopruGonderilen;
+}
+
+/** YD12: dara girilip net kg kesinleşince bekleyen KAYIT_ALINDI SMS'ini bir kez tetikler. */
+export async function smsNetKesinlesti(env, ctx, yaghaneId, siraId, simdi) {
+  if (!env || !env.DB || !(await gocSmsVar(env.DB))) {
+    return 0;
+  }
+  const y = await yaghaneSmsOku(env.DB, yaghaneId);
+  if (!y || Number(y.sms_acik) !== 1 || !turAcikMi(y, "KAYIT_ALINDI")) {
+    return 0;
+  }
+  const kantarVar = await gocKantarVar(env.DB);
+  const sSql = "SELECT id, durum, teslim, ad_sifreli" + (kantarVar ? ", brut_kg, dara_kg" : "") + " FROM sira WHERE id = ? AND yaghane_id = ?";
+  const s = await env.DB.prepare(sSql).bind(siraId, yaghaneId).first();
+  if (!s || s.durum === "iptal" || s.teslim !== null || !s.ad_sifreli) {
+    return 0;
+  }
+  const daraBekliyor =
+    kantarVar &&
+    s.brut_kg !== null &&
+    s.brut_kg !== undefined &&
+    (s.dara_kg === null || s.dara_kg === undefined);
+  if (daraBekliyor) {
+    return 0;
+  }
+  const r = await env.DB.prepare(
+    "UPDATE sms_kuyruk SET tetik_zaman = ? " +
+      "WHERE yaghane_id = ? AND sira_id = ? AND olay_tur = 'KAYIT_ALINDI' AND durum = 'BEKLIYOR' AND tetik_zaman IS NULL AND tel_sifreli IS NOT NULL"
+  )
+    .bind(simdi, yaghaneId, siraId)
+    .run();
+  const tetiklenen = Number((r.meta && r.meta.changes) || 0);
+  if (tetiklenen > 0 && kopruAcikMi(env) && !y.sms_durdu_zaman) {
+    const is = kopruBekleyenleriGonder(env, yaghaneId, simdi).catch(() => 0);
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(is);
+    } else {
+      await is;
+    }
+  }
+  return tetiklenen;
 }
 
 /** durumIslemi sonu kancası: hata yutulur, ctx varsa waitUntil ile cevabı bekletmez. */

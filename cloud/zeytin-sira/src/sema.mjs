@@ -161,3 +161,25 @@ export async function gocIstasyonVar(db) {
   }
   return true;
 }
+
+/** goc-kabul.sql'in eklediği sütun ve tablolar (YD12: araç kabulü, box, yer, bidon). */
+export const GOC_KABUL_SUTUNLARI = [
+  ["yaghane", "kabul_acik"],
+  ["yaghane", "box_dara_kg"],
+  ["kabul", "id"],
+  ["sira", "kabul_id"],
+  ["sira", "kap_turu"],
+  ["sira", "yer_sifreli"],
+  ["sira", "bidon_adet"],
+  ["sira", "bidon_lt"],
+];
+
+/** goc-kabul.sql tamamen uygulanmış mı. Yoksa kabul akışı kapalı sayılır, uçlar bugünkü gibi çalışır. */
+export async function gocKabulVar(db) {
+  for (const [tablo, sutun] of GOC_KABUL_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

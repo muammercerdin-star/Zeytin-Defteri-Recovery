@@ -145,6 +145,8 @@ export const AYAR_SAYISAL = {
     ["kantar_acik", "ayar_kantar"],
     ["bakim_acik", "ayar_bakim"],
     ["istasyon_acik", "ayar_istasyon"],
+    ["kabul_acik", "ayar_kabul"],
+    ["box_dara_kg", "ayar_box_dara"],
   ],
   sms_ayar: [
     ["sms_acik", "sms_ayar_acik"],
