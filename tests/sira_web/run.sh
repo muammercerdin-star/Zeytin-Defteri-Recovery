@@ -22,3 +22,5 @@ node --no-warnings tests/sira_web/destek.mjs
 node --no-warnings tests/sira_web/destek_ekrani.mjs
 # YD11: cihaz kurulumu, K3+S1 WebCrypto, hoş geldin, rol yönlendirme, S2 iptal güvenliği, K6+S4 kurtarma kartı, K7, K8, zs-40.
 node --no-warnings tests/sira_web/cihaz.mjs
+# YD12: mal kabul akışı (yer kripto, box darası, bidon uyarısı, isimli SMS + 155/149 sayfa, 58 mm etiket, geldiği yer raporu, zs-41).
+node --no-warnings tests/sira_web/kabul.mjs

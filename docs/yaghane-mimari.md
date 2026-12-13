@@ -567,3 +567,47 @@ Tüm cihaz oturumları kullanıcı yönetimi, anahtar, kurtarma kartı, destek i
   (kısaltmadan) gönderir. Sunucu `yaghane.anahtar_izi` ile sabit sürede karşılaştırır; uyuşmazsa `409 ANAHTAR_UYUSMAZ` döner.
   Başlık yoksa (eski istemci) ya da şifresiz işlemde bugünkü davranış sürer. Web sürümü `zs-40`.
 
+### Mal kabul akışı (YD12)
+
+Amaç: sahadaki traktör (dökme) ve transit (parçalı: box / çuval / kasa) mal kabulünü ofis (eski ve yeni görünüm) ile
+kantar/ofis tabletlerinde (YD11) kurmak. Varsayılan kapalıdır (`kabul_acik = 0`, hasat kuralı); kapalıyken ve göçsüz
+şemada mevcut ekranlar ve uçlar değişmez.
+
+- **Göç (`goc-kabul.sql`, `goc-kantar.sql` sonrası):** `yaghane.kabul_acik` (0/1, varsayılan 0), `yaghane.box_dara_kg` (REAL NULL);
+  yeni `kabul` tablosu (`id, yaghane_id, gun, plaka_sifreli, tur ('dokme'|'parcali'), brut_kg, dara_kg, net_kg, tartim_kaynak,
+  durum ('isim_bekliyor'|'tamam'|'iptal'), olusturma, kapanis`); `sira` tablosu yeniden kurulmadan eklenen sütunlar:
+  `kabul_id`, `kap_turu` (`CHECK (kap_turu IS NULL OR kap_turu = 'box')`), `yer_sifreli`, `bidon_adet`, `bidon_lt`.
+  Göç yoksa (`sema.mjs` → `gocKabulVar`) tüm kabul uçları `503 GOC_GEREKLI` döner; `/gun` mevcut biçimini korur.
+- **Geldiği yer şifrelemesi (`anahtar.js`):** köy/mevki adı kişisel veriyle birleşince kişiyi belirleyebildiği için
+  ayrı HKDF bilgisi (`"zeytin-sira/yer/" + kisaAd`) ve ayrı AAD (`"zeytin-sira-yer|" + kisaAd`) ile AES-GCM-256 şifrelenir
+  (`sira.yer_sifreli`, en çok 40 karakter / 80 bayt). Sunucu düz köy adı görmez. `kabul.plaka_sifreli` 24 saatte, `kabul` satırları
+  ve `sira.yer_sifreli` bağlı `sira` satırıyla birlikte 90 günde temizlenir (`temizlik.mjs`). Getirilen bidon (`bidon_adet`, `bidon_lt`)
+  kişisel veri değildir, düz sayı tutulur.
+- **Uçlar (`src/kabul.mjs`):**
+  - `GET /api/yaghane/kabul?gun=&durum=` — kabul listesi (`parca_sayisi`, `sira_idler`).
+  - `POST /api/yaghane/kabul` — araç kabulü açar (`tur: 'dokme'|'parcali'`, şifreli plaka, brüt kg).
+  - `POST /api/yaghane/kabul/:id/parca` — mal sahibi ekler ve `sira` satırı açar. Dökmede atomik iyimser kilit (`WHERE durum = 'isim_bekliyor'`):
+    eşzamanlı ikinci cihaz `409 KABUL_KAYDEDILDI` alır. Box seçiliyse fabrika `box_dara_kg` (veya parça bazlı değer) düşülüp `dara_kg`
+    ve net `kg` hesaplanır; çuval ve kasada ek dara düşülmez.
+  - `POST /api/yaghane/kabul/:id/dara` — ismi henüz girilmemiş dökme araçta ön dara kaydı.
+  - `POST /api/yaghane/kabul/:id/kapat` — parçalı kabulü kapatır (`tamam`); `POST /api/yaghane/kabul/:id/iptal` — parçasız kabulü iptal eder.
+- **Sıra adaleti:** Kabulden açılan her `sira` satırında `sira.gelis = kabul.olusturma` yazılır ve `sira.konum` mevcut `sirada`
+  kuyruğunda `kabul.olusturma` zamanına göre hesaplanır (`adilKonumHesapla`). İsmi geç girilen traktör ya da transit sıradaki
+  yerini kaybetmez; kendisinden önce gelenleri geçmez, sonra gelenlerin önüne yerleşir.
+- **Tahmini yağ ve bidon uyarısı (`kabulHesap.js`):** `/gun` → `ayar.kabul.sezon_randiman` (1 Eylül sezon başından `sira` + `gun_ozet`
+  ağırlıklı ortalaması). Getirilen bidon girilmişse ve toplam litre < `round(net_kg / sezon_randiman)` ise kayıt ekranında, 58 mm etikette
+  (`"Bidon eksik ~70 lt"`) ve dolum istasyonunda (`istasyon.js`) engelleyici olmayan uyarı gösterilir. Bidon alanları boşsa uyarı çıkmaz.
+- **İsimli kayıt SMS'i (`KAYIT_ALINDI`, `src/sms.mjs`, `js/sms.js`):** `kabul_acik = 1` ve `sms_kayit_acik = 1` iken net kg kesinleşince
+  tetiklenir (dökmede dara girilince `smsNetKesinlesti`, parçalıda parça kaydedilince). Ofis sekmesi `/sms/bekleyen` cevabındaki
+  `ad_sifreli`'yi tarayıcıda çözer ve `POST /api/yaghane/sms/gonder` isteğine `ad` alanıyla ekler; Worker metni
+  `"<Fabrika kısa adı>: Sayın <Ad Soyad>, <gg.aa.yyyy> tarihinde toplam <net kg> kg hammaddeniz kabul edilmiştir. Üretiminiz tamamlanınca bilgilendirme yapılacaktır. Sıra no <n>, kod <kod>. Takip: <link>"`
+  olarak kurar, sağlayıcıya iletir ve `ad`'ı D1'e, olay kaydına veya hata bildirimine **yazmaz**. Köprü modunda (`SMS_KOPRU_URL`) `"Sayın"` kısmı atlanır.
+  Ad > 40 karakterde kısaltılır; önizlemede TR GSM 155/149 sayfa sayısı gösterilir.
+- **Yetki (K6 + YD1 + YD9 C8):** `ofis` ve `kantar` cihazları `/api/yaghane/kabul*` uçlarını kullanabilir; `havuz`, `dolum`, `tv` → `403 CIHAZ_YASAK`;
+  `havuzcu` → `403 YETKI_YOK`; destek oturumu → `403 DESTEK_YASAK`. `kabul_acik` ve `box_dara_kg` YD1 kısıtlı ayar listesindedir (`yonetim_patron = 1` ise yalnız patron).
+- **Görünüm, 58 mm etiket ve rapor:** Canlı sıra/Bitenler/Teslim ve `/kokpit` satırlarında plaka, kap × adet, tartılan/dara/net, geldiği yer,
+  getirilen bidon ve aynı araçtaki diğer parça sayısı görünür. 58 mm etikette kap × adet · net kg ve varsa `"Bidon eksik ~N lt"` basılır;
+  geldiği yer etikete yazılmaz. Raporlar'da `"Geldiği yere göre"` tablosu tarayıcıda çözülen `yer_satirlari`'ndan hesaplanır.
+- **Testler:** `tests/sira_worker/kabul.mjs`, `tests/sira_web/kabul.mjs`, `tests/sira_e2e/e2e_yd12.mjs` (yazıldı, denetçi çalıştırır). Web sürümü `zs-41`.
+
+

@@ -51,15 +51,15 @@ const YASAK_METIN = ["Ayşe", "Yılmaz", "QK7P", "347", "125000", "1250", "90532
 // ================================================================ A1) tarama satırları (saf, gerçek değerlerden)
 {
   const depo = sahteDepo({ zs_kuyruk: JSON.stringify([{}, {}]), zs_ofis_kuyruk: JSON.stringify([{}]) });
-  const body = { simdi: 1_000_000, web_surum: "zs-41", sms: { acik: true, bekleyen: 4, saglayici_hazir: false }, destek_ekrani: { acik: true, hata_24s: 7 } };
+  const body = { simdi: 1_000_000, web_surum: "zs-99", sms: { acik: true, bekleyen: 4, saglayici_hazir: false }, destek_ekrani: { acik: true, hata_24s: 7 } };
   // Cevap 1.000.300'de geldi, istek 200 ms sürdü → sunucu anı cihazda 1.000.200; fark (1.000.000 − 1.000.200) / 1000 = −0,2 → 0.
   const o = E.olcumHesapla(body, 200.4, 1_000_300, depo);
-  esit(o, { rtt_ms: 200, web_surum: "zs-41", surum: SURUM, saat_farki_sn: -0, kuyruk: 3, sms: body.sms, hata_24s: 7 }, "ölçüm: değerler girdiden");
+  esit(o, { rtt_ms: 200, web_surum: "zs-99", surum: SURUM, saat_farki_sn: -0, kuyruk: 3, sms: body.sms, hata_24s: 7 }, "ölçüm: değerler girdiden");
   const o2 = E.olcumHesapla({ ...body, simdi: 1_005_000 }, 100, 1_000_050, depo);
   esit(o2.saat_farki_sn, 5, "saat farkı: sunucu 5 sn ileride → +5");
   esit(E.taramaSatirlari(o2), [
     "Bağlantı süresi: 100 ms",
-    "Sunucu sürümü: zs-41 · bu ekran: " + SURUM + " → güncellenecek",
+    "Sunucu sürümü: zs-99 · bu ekran: " + SURUM + " → güncellenecek",
     "Saat farkı: +5 sn",
     "Çevrimdışı bekleyen işlem: 3",
     "SMS kuyruğu: 4 bekliyor · sağlayıcı hazır değil",

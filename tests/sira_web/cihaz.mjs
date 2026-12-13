@@ -267,8 +267,8 @@ function sahteDepo(baslangic = {}) {
   // sw.js + surum.js zs-40, yeni dosyalar önbellekte, _headers /kur no-cache + noindex, CSP temiz
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-40", "sw.js SURUM zs-40");
-  esit(SURUM, "zs-40", "surum.js SURUM = zs-40");
+  check(Boolean(swSurum) && Number(swSurum.slice(3)) >= 40, "sw.js SURUM zs-40 veya üstü: " + swSurum);
+  esit(SURUM, swSurum, "surum.js SURUM = sw.js SURUM");
   for (const d of ["/yaghane/cihaz.css", "/yaghane/js/eslesme.js", "/yaghane/js/kur.js", "/yaghane/js/cihazEkran.js", "/yaghane/js/cihazPanel.js", "/yaghane/js/kurtarma.js", "/yaghane/js/sihirbaz.js", "/kur/"]) {
     check(sw.includes('"' + d + '"'), "sw.js önbellek listesinde: " + d);
   }

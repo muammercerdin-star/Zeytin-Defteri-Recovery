@@ -45,3 +45,5 @@ node --no-warnings tests/sira_worker/destek.mjs
 node --no-warnings tests/sira_worker/destek_ekrani.mjs
 # YD11: cihaz kurulumu, davetle eşleşme (S1), varsayılan ret rol kapısı (S3), iptal 401 CIHAZ_IPTAL (S2), 60 gün temizliği, kurtarma kartı, K7.
 node --no-warnings tests/sira_worker/cihaz.mjs
+# YD12: mal kabul akışı (goc-kabul.sql, sıra adaleti, dökme/parçalı, box darası, isimli KAYIT_ALINDI SMS, köprü, D1 dökümü, rol/cihaz/destek izinleri).
+node --no-warnings tests/sira_worker/kabul.mjs

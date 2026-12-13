@@ -8,3 +8,5 @@ node --no-warnings tests/sira_e2e/e2e_yd9.mjs
 node --no-warnings tests/sira_e2e/e2e_yd9_1.mjs
 # YD11: cihaz kurulumu (dolum eşleşme + isim çözümü, havuz anahtarsız + gizli, iptal + /kur dönüşü) (yazıldı; denetçi çalıştırır).
 node --no-warnings tests/sira_e2e/e2e_yd11.mjs
+# YD12: mal kabul akışı (dökme: plaka+brüt → isim → dara → KAYIT_ALINDI; transit parçalı: 3 parça + box darası + 58 mm etiket) (yazıldı; denetçi çalıştırır).
+node --no-warnings tests/sira_e2e/e2e_yd12.mjs
