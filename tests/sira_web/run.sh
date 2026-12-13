@@ -18,3 +18,5 @@ node --no-warnings tests/sira_web/v6yonetim.mjs
 node --no-warnings tests/sira_web/istasyon.mjs
 # YD9: uzaktan destek (hata temizleme ve bildirimi, boşta kararı ve yenileme, sürüm, destek görünümü, izin kartı, konsol, KVKK).
 node --no-warnings tests/sira_web/destek.mjs
+# YD9.1: destek ekranı (tarama, işlem satırları, pencere, kapanış), D1/D2 destek görünümü, konsol hatırla ve kart düzeni.
+node --no-warnings tests/sira_web/destek_ekrani.mjs

@@ -1,5 +1,6 @@
 // Yeni ofis paneli (T1, T2): menü verisi, sayfa yönlendirmesi, rozet sayıları ve klavye kısayolları.
 // DOM'a dokunmaz; tarayıcıda panel.js kullanır, Node'da tests/sira_web aynısını sınar.
+import { DESTEK_YASAK_SAYFALAR } from "./destekGorunum.js";
 
 /**
  * Görünüm seçimi bu tarayıcıda bu anahtarla saklanır ("yeni" | "eski"; yoksa eski). Kişisel veri değildir:
@@ -109,10 +110,17 @@ export function ogeAdi(o, ayar) {
   return o.ad;
 }
 
-/** Ayar koşulu sağlanan öğeler (koşulsuz öğe her zaman görünür). */
-export function gorunurOgeler(menu, ayar) {
+/**
+ * Ayar koşulu sağlanan öğeler (koşulsuz öğe her zaman görünür). YD9.1-D1: secenek.destek ise destek oturumunda yasak
+ * sayfalar da düşer; altı boş kalan grup başlığı (Para, Müşteri) menuGruplari'nda hiç oluşmaz.
+ */
+export function gorunurOgeler(menu, ayar, secenek) {
   const a = ayar || {};
+  const destek = Boolean(secenek && secenek.destek);
   return menu.filter((o) => {
+    if (destek && DESTEK_YASAK_SAYFALAR.includes(o.id)) {
+      return false;
+    }
     if (!o.kosul) {
       return true;
     }
@@ -139,8 +147,17 @@ export function menuGruplari(ogeler) {
  * "#yeni" → Canlı sıra sayfası + Yeni müşteri formu. "#teslim/12", "#uretici/7" → kimlikli sayfa (T3a).
  * ayar verilirse (panel /gun cevabını almışsa) koşulu kapalı sayfa varsayılana düşer; ayar henüz yoksa (ilk
  * açılış) sayfa açılır, veri gelince yeniden çözülür.
+ * YD9.1-D1: secenek.destek ise yasak sayfa (ve "#yeni") varsayılana düşer, cevapta destekYasak: true olur.
  */
-export function sayfaCoz(hash, ayar) {
+export function sayfaCoz(hash, ayar, secenek) {
+  const c = sayfaCozTemel(hash, ayar);
+  if (secenek && secenek.destek && (c.eylem === "yeni" || DESTEK_YASAK_SAYFALAR.includes(anaSayfa(c.sayfa)))) {
+    return { sayfa: VARSAYILAN_SAYFA, eylem: null, destekYasak: true };
+  }
+  return c;
+}
+
+function sayfaCozTemel(hash, ayar) {
   const ad = String(hash || "").replace(/^#/, "").trim().toLowerCase();
   const varsayilan = { sayfa: VARSAYILAN_SAYFA, eylem: null };
   if (ad === "yeni") {

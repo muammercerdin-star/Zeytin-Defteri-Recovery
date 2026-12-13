@@ -15,6 +15,8 @@ import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi
 import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 // YD5: v6 düzeni (yalnız yeni görünüm; kur() içinden bağlanır).
 import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
+// YD9.1-D1: destek oturumunda yasak sayfalar menüde yok, adresle de açılmaz.
+import { destekModu, destekYasakMesaji } from "./destekGorunum.js";
 
 const SAAT_MS = 15000;
 const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null };
@@ -333,7 +335,7 @@ function ogeCiz(o, ayar) {
 
 function menuCiz() {
   const ayar = panel.veri ? panel.veri.ayar : {};
-  const ogeler = gorunurOgeler(MENU, ayar);
+  const ogeler = gorunurOgeler(MENU, ayar, { destek: destekModu() });
   const iz = ogeler.map((o) => o.id + ":" + ogeAdi(o, ayar)).join(",");
   if (iz === panel.menuIzi) {
     return;
@@ -450,7 +452,11 @@ function yeniMusteri() {
 }
 
 function yonlendir(odakla) {
-  const c = sayfaCoz(window.location.hash, panel.veri ? panel.veri.ayar : null);
+  const c = sayfaCoz(window.location.hash, panel.veri ? panel.veri.ayar : null, { destek: destekModu() });
+  if (c.destekYasak) {
+    history.replaceState(null, "", "#" + c.sayfa);
+    destekYasakMesaji();
+  }
   if (c.eylem === "yeni") {
     history.replaceState(null, "", "#" + SIRA_SAYFASI);
     sayfaGoster(SIRA_SAYFASI, false);
@@ -591,7 +597,10 @@ export function panelVerisi(veri, anahtarDurumu) {
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.
-    const c = sayfaCoz(window.location.hash, veri.ayar);
+    const c = sayfaCoz(window.location.hash, veri.ayar, { destek: destekModu() });
+    if (c.destekYasak) {
+      history.replaceState(null, "", "#" + c.sayfa);
+    }
     if (c.sayfa !== panel.sayfa && c.eylem !== "yeni") {
       sayfaGoster(c.sayfa, false, c.kimlik);
     } else if (ilkVeri && !panel.ozelUst) {

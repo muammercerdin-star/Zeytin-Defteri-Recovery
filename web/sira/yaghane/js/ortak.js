@@ -5,7 +5,8 @@ import { plakaAnahtari } from "./anahtar.js";
 import { adMaskele } from "./maske.js";
 import { apiHatasi, buSayfa } from "./hataBildir.js";
 import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
-import { destekGunGeldi } from "./destekGorunum.js";
+import { DESTEK_YASAK_METNI, destekGunGeldi, destekYasakIstek, destekYasakMesaji } from "./destekGorunum.js";
+import { destekEkraniGunGeldi } from "./destekEkrani.js";
 import { SURUM } from "./surum.js";
 
 export function depo() {
@@ -41,7 +42,18 @@ function gunIstegiMi(yol, yontem) {
   return yontem === "GET" && /^\/api\/yaghane\/gun(\?|$)/.test(String(yol));
 }
 
+function anMs() {
+  return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+}
+
 export async function api(yol, yontem = "GET", govde) {
+  // YD9.1-D2: destek oturumunda yasak uca istek hiç gitmez (sunucu zaten 403 verir); yazma işlerinde uyarı çıkar.
+  if (destekYasakIstek(yol, yontem, govde)) {
+    if (String(yontem).toUpperCase() !== "GET") {
+      destekYasakMesaji();
+    }
+    return { status: 403, body: { hata: "DESTEK_YASAK", mesaj: DESTEK_YASAK_METNI } };
+  }
   const init = { method: yontem, credentials: "same-origin", headers: {} };
   if (govde !== undefined) {
     init.headers["Content-Type"] = "application/json";
@@ -54,11 +66,14 @@ export async function api(yol, yontem = "GET", govde) {
   }
   istekBasladi();
   let res;
+  const bas = anMs();
   try {
     res = await fetch(yol, init);
   } finally {
     istekBitti();
   }
+  // YD9.1-A4: destek ekranının "bağlantı süresi" ve "saat farkı" ölçümü bu isteğin kendisidir.
+  const olcum = { rtt_ms: anMs() - bas, bitis: Date.now() };
   let body = null;
   try {
     body = await res.json();
@@ -74,6 +89,7 @@ export async function api(yol, yontem = "GET", govde) {
   if (gunMu && res.ok && body) {
     gunGeldi(body);
     destekGunGeldi(body);
+    destekEkraniGunGeldi(body, olcum);
   }
   return { status: res.status, body };
 }

@@ -658,7 +658,7 @@ function teslimKarti(teslim) {
   }
   k.append(el("p", "panel-saha-alt", alt));
   const etiket = ilk.hazir ? "Teslim et" : "Yağ yaz";
-  const b = dugme(etiket, "ana panel-saha-dugme", () => teslimTik(ilk, b));
+  const b = dugme(etiket, "ana panel-saha-dugme destek-yasak", () => teslimTik(ilk, b));
   b.id = "saha-teslim-et";
   k.append(b);
   return k;
@@ -710,7 +710,7 @@ function bekleyenlerBolumu(bekleyenler) {
 
 function altDugmeler(kasaAcik) {
   const kap = el("div", "panel-saha-alt-dugmeler");
-  const yeni = dugme("+ Yeni müşteri", "ana panel-saha-dugme", () => {
+  const yeni = dugme("+ Yeni müşteri", "ana panel-saha-dugme destek-yasak", () => {
     const b = $("yeni-ac");
     if (b) {
       b.click();
@@ -719,7 +719,7 @@ function altDugmeler(kasaAcik) {
   yeni.id = "saha-yeni-musteri";
   kap.append(yeni);
   if (kasaAcik) {
-    const masraf = dugme("− Masraf gir", "panel-saha-dugme", () => {
+    const masraf = dugme("− Masraf gir", "panel-saha-dugme destek-yasak", () => {
       const b = $("ust-masraf-gir");
       if (b) {
         b.click();

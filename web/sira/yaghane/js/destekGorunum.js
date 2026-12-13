@@ -3,10 +3,24 @@
 // - üstte sabit şerit: "Uzaktan destek oturumu · bitiş SS:DD · Kapat",
 // - isimler "(gizli)" görünür (destek görevlisinde fabrika anahtarı yoktur; kişisel veri göremez).
 // Sunucu yasak işlemleri her durumda 403 ile reddeder; bu dosya yalnız görünüm kolaylığıdır.
+// YD9.1-D: destek oturumunda yasak işlemler hem görünmez hem de istek atmaz:
+// - panel-menu.js yasak sayfaları menüden ve adres çözümünden düşürür (boş kalan grup başlığı da kaybolur),
+// - stil.css yasak hedefli bağlantı ve düğmeleri gizler,
+// - tık koruması: yasak hedefe (bağlantı ya da işaretli düğme) tıklanırsa olay durdurulur, mesaj çıkar,
+// - api() koruması (ortak.js → destekYasakIstek): istemci beyaz listesinde olmayan uca fetch hiç çağrılmaz.
+//   Liste sunucudaki DESTEK_IZINLI + destekGovdeDenetle ile birebir aynıdır (tests/sira_web/destek_ekrani.mjs denetler).
+// Normal (destek olmayan) oturumda bunların hiçbiri çalışmaz.
 
 export const GIZLI_AD = "(gizli)";
+export const DESTEK_YASAK_METNI = "Destek oturumunda bu işlem yapılamaz";
 
-const durum = { destek: false, bitis: null, serit: null };
+/** Destek oturumunda açılmayan panel sayfaları (adres parçası #ad ya da #ad/kimlik). */
+export const DESTEK_YASAK_SAYFALAR = ["yeni", "kantar", "teslim", "kasa", "masraflar", "gunsonu", "ureticiler", "uretici", "cari", "anahtar", "kullanicilar"];
+
+/** Tıklanınca istek atmadan durdurulan düğmeler (görünmez olsalar da programla tıklanabilirler: F2 gibi). */
+export const DESTEK_YASAK_DUGMELER = ".destek-yasak, #yeni-ac, #ust-masraf-gir, #ust-tahsilat-al";
+
+const durum = { destek: false, bitis: null, serit: null, koruma: false };
 
 /** Bu sekme destek oturumunda mı. */
 export function destekModu() {
@@ -33,6 +47,107 @@ export function adGosterimi(ad, sifreliVar, destek = durum.destek) {
   return sifreliVar ? "(okunamadı)" : "–";
 }
 
+/** Bağlantı hedefi (href) destek oturumunda yasak bir sayfa mı: "#kasa", "#teslim/12", "#yeni". Saf. */
+export function yasakHedefMi(href) {
+  const h = String(href || "").trim();
+  if (!h.startsWith("#")) {
+    return false;
+  }
+  const ad = h.slice(1).toLowerCase().split("/")[0];
+  return DESTEK_YASAK_SAYFALAR.includes(ad);
+}
+
+const KIMLIK = "[0-9]{1,12}";
+
+// Sunucudaki DESTEK_IZINLI'nin istemci kopyası (cloud/zeytin-sira/src/destek.mjs). Listede olmayan her uç yasaktır.
+const IZINLI = [
+  ["GET", /^\/api\/yaghane\/gun$/],
+  ["GET", /^\/api\/yaghane\/rapor$/],
+  ["GET", /^\/api\/yaghane\/sms$/],
+  ["GET", /^\/api\/yaghane\/bakim$/],
+  ["GET", /^\/api\/yaghane\/(depo|ambalaj|pirina)$/],
+  ["POST", /^\/api\/yaghane\/hata$/],
+  ["PUT", /^\/api\/yaghane\/ayar$/],
+  ["POST", new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|bitti|tasi|geri)$")],
+  ["POST", /^\/api\/yaghane\/durakla$/],
+  ["PUT", /^\/api\/yaghane\/sms\/ayar$/],
+  // Çıkış her oturumda açıktır (sunucuda oturumGerekli'den önce çalışır).
+  ["POST", /^\/api\/yaghane\/cikis$/],
+];
+
+function dolu(deger) {
+  return deger !== undefined && deger !== null && String(deger).trim() !== "";
+}
+
+/**
+ * İstek destek oturumunda gönderilebilir mi (saf): yol + yöntem beyaz listede ve gövde kuralları (teslimi geri alma,
+ * bitti + yağ/asit, ayarda yönetim yetkisi ya da destek izni) ihlal edilmiyor. Sorgu parçası (?x=) yok sayılır.
+ */
+export function istemciIzinli(yol, yontem, govde) {
+  const p = String(yol || "").split("?")[0].split("#")[0];
+  const y = String(yontem || "GET").toUpperCase();
+  if (!IZINLI.some(([yy, desen]) => yy === y && desen.test(p))) {
+    return false;
+  }
+  const g = govde && typeof govde === "object" ? govde : {};
+  if (/\/geri$/.test(p) && g.beklenen === "teslim") {
+    return false;
+  }
+  if (/\/bitti$/.test(p) && (dolu(g.yag_kg) || dolu(g.asit))) {
+    return false;
+  }
+  if (p === "/api/yaghane/ayar" && (g.yonetim_patron !== undefined || g.destek_izni !== undefined)) {
+    return false;
+  }
+  return true;
+}
+
+/** ortak.js api() çağırmadan önce: destek oturumunda yasak istek mi (true ise fetch çağrılmaz). */
+export function destekYasakIstek(yol, yontem, govde) {
+  return durum.destek && !istemciIzinli(yol, yontem, govde);
+}
+
+/** Kısa uyarı: #mesajlar varsa oraya, yoksa sayfanın başına (12 sn). Node'da sessiz. */
+export function destekYasakMesaji() {
+  if (typeof document === "undefined" || !document.body) {
+    return;
+  }
+  const kutu = document.createElement("div");
+  kutu.className = "mesaj-oge uyari destek-yasak-mesaj";
+  kutu.setAttribute("role", "alert");
+  kutu.textContent = DESTEK_YASAK_METNI;
+  const yer = document.getElementById("mesajlar") || document.body;
+  yer.append(kutu);
+  setTimeout(() => kutu.remove(), 12000);
+}
+
+/** Tık koruması (yakalama evresinde): yasak hedefli bağlantı ya da işaretli düğme → olay durur, istek gitmez. */
+export function destekTikKorumasi(olay) {
+  if (!durum.destek || !olay || !olay.target || typeof olay.target.closest !== "function") {
+    return false;
+  }
+  const bag = olay.target.closest("a[href]");
+  const yasak = (bag && yasakHedefMi(bag.getAttribute("href"))) || Boolean(olay.target.closest(DESTEK_YASAK_DUGMELER));
+  if (!yasak) {
+    return false;
+  }
+  olay.preventDefault();
+  olay.stopPropagation();
+  if (typeof olay.stopImmediatePropagation === "function") {
+    olay.stopImmediatePropagation();
+  }
+  destekYasakMesaji();
+  return true;
+}
+
+function korumaKur() {
+  if (durum.koruma || typeof document === "undefined" || typeof document.addEventListener !== "function") {
+    return;
+  }
+  durum.koruma = true;
+  document.addEventListener("click", destekTikKorumasi, true);
+}
+
 /** "SS:DD" (Türkiye saati). */
 export function bitisSaati(ms) {
   if (!ms) {
@@ -47,6 +162,9 @@ function seritCiz() {
     return;
   }
   document.documentElement.classList.toggle("destek-oturumu", durum.destek);
+  if (durum.destek) {
+    korumaKur();
+  }
   if (!durum.destek) {
     if (durum.serit) {
       durum.serit.remove();

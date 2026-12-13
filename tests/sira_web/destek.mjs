@@ -197,7 +197,7 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
 // ================================================================ B2) yenileme hedefi, döngü koruması, şerit
 {
   esit(G.yenilemeHedefi({ webSurum: SURUM, kendiSurum: SURUM, yenileZaman: null, acilis: 100, swYeni: false }), null, "aynı sürüm: yenileme yok");
-  esit(G.yenilemeHedefi({ webSurum: "zs-39", kendiSurum: SURUM, yenileZaman: null, acilis: 100, swYeni: false }), "surum:zs-39", "yeni web sürümü");
+  esit(G.yenilemeHedefi({ webSurum: "zs-999", kendiSurum: SURUM, yenileZaman: null, acilis: 100, swYeni: false }), "surum:zs-999", "yeni web sürümü (bu ekrandan farklı)");
   esit(G.yenilemeHedefi({ webSurum: null, kendiSurum: SURUM, yenileZaman: null, acilis: 100, swYeni: false }), null, "web_surum yok (ASSETS yok): yenileme yok");
   esit(G.yenilemeHedefi({ webSurum: SURUM, kendiSurum: SURUM, yenileZaman: 90, acilis: 100, swYeni: false }), null, "yenile_zaman açılıştan eski: yok");
   esit(G.yenilemeHedefi({ webSurum: SURUM, kendiSurum: SURUM, yenileZaman: 150, acilis: 100, swYeni: false }), "yenile:150", "yenile_zaman açılıştan yeni: fabrika çapında yenileme");
@@ -225,7 +225,8 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
 {
   const sw = oku(yag, "sw.js");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-38", "sw.js SURUM bir arttı (zs-37 → zs-38)");
+  // YD9 sürümü zs-38'e çıkardı; sonraki fazlar (YD9.1: zs-39) artırmaya devam eder: en az zs-38 aranır.
+  check(Number(String(swSurum).slice(3)) >= 38, "sw.js SURUM en az zs-38 (YD9): " + swSurum);
   esit(SURUM, swSurum, "surum.js SURUM = sw.js SURUM");
   for (const d of ["surum.js", "hataBildir.js", "guncelle.js", "destekGorunum.js", "destekIzni.js"]) {
     check(sw.includes("\"/yaghane/js/" + d + "\""), "sw.js önbellek listesinde: " + d);

@@ -5,6 +5,7 @@
 // - Destek oturumunun kendisi bu kartı görmez ve izni değiştiremez (sunucu 403).
 import { api, el } from "./ortak.js";
 import { bitisSaati, destekModu } from "./destekGorunum.js";
+import { islemSatiri } from "./destekEkrani.js";
 
 export const LISTE_ARALIK_MS = 60 * 1000;
 
@@ -38,6 +39,13 @@ export function islemMetni(x) {
     metin = "Destek oturumu kapandı";
   } else if (x.islem && ISLEM_ADI[x.islem]) {
     metin = ISLEM_ADI[x.islem];
+    // YD9.1: birden çok alan değiştiyse sayısı ("Ayar değiştirildi (2 alan)").
+    if ((x.islem === "ayar" || x.islem === "sms_ayar") && Number(x.yeni) >= 2) {
+      metin += " (" + Number(x.yeni) + " alan)";
+    }
+  } else if (x.islem && /^(ayar|sms_ayar)_[a-z_]+$/.test(x.islem)) {
+    // YD9.1: tek sayısal alan → önce → sonra (destek ekranıyla aynı metin).
+    metin = islemSatiri(x);
   }
   if (x.sira_no) {
     metin += " · sıra " + x.sira_no;

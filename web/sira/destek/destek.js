@@ -2,6 +2,8 @@
 // tarayıcıda saklanmaz; oturum HttpOnly çerezdir, 8 saat). Fabrikaların sağlık durumu ve hata kayıtları görünür;
 // patronun izin verdiği fabrikaya 2 saatlik destek oturumu açılır ve ofis paneli yeni sekmede açılır.
 // Kişisel veri yok: ad, plaka, telefon, tutar ve kullanıcı adı sunucudan hiç gelmez. Veri yalnız textContent ile yazılır.
+// YD9.1: "Bu cihazı 30 gün hatırla" (varsayılan işaretsiz), "Bütün cihazlardan çık"; 600 px'ten dar ekranda tablolar
+// kart düzenine geçer (her hücre data-etiket taşır; stil.css → .destek-konsol).
 
 const $ = (id) => document.getElementById(id);
 const d = { secili: null };
@@ -86,8 +88,31 @@ export function surumYazi(liste) {
   return parca.length ? parca.join(", ") : "–";
 }
 
-function hucre(satir, metin) {
-  satir.append(el("td", null, metin));
+/** Fabrika tablosunun sütunları (dar ekranda kartın alan adları). Son sütun "Ayrıntı" düğmesidir. */
+export const FABRIKA_SUTUNLARI = ["Fabrika", "Son etkinlik", "Bugün sıra", "Açık modüller", "SMS", "Ekran sürümleri", "Hata (24 sa)", "Destek izni", ""];
+/** Hata kayıtları tablosunun sütunları. */
+export const HATA_SUTUNLARI = ["Son", "Sayı", "Sayfa", "Rol", "Tür", "Mesaj", "Yer", "Uç", "HTTP", "Tarayıcı", "Sürüm"];
+
+function hucre(satir, metin, etiket) {
+  const td = el("td", null, metin);
+  if (etiket) {
+    td.dataset.etiket = etiket;
+  }
+  satir.append(td);
+  return td;
+}
+
+function baslikSatiri(sutunlar) {
+  const bas = el("tr", "baslik-satir");
+  for (const b of sutunlar) {
+    bas.append(el("th", null, b));
+  }
+  return bas;
+}
+
+/** Satırın hücre metinleri sütunlarla aynı sırada; etiketler sütun adlarından gelir. */
+function satirYaz(s, sutunlar, degerler) {
+  degerler.forEach((deger, i) => hucre(s, deger, sutunlar[i]));
 }
 
 async function listeYukle() {
@@ -108,23 +133,13 @@ async function listeYukle() {
   $("liste").classList.remove("gizli");
   const kap = $("fabrikalar");
   kap.textContent = "";
-  const tablo = el("table", "tablo");
-  const bas = el("tr");
-  for (const b of ["Fabrika", "Son etkinlik", "Bugün sıra", "Açık modüller", "SMS", "Ekran sürümleri", "Hata (24 sa)", "Destek izni", ""]) {
-    bas.append(el("th", null, b));
-  }
-  tablo.append(bas);
+  const tablo = el("table", "tablo konsol-tablo");
+  tablo.append(baslikSatiri(FABRIKA_SUTUNLARI));
   for (const y of r.body.yaghaneler || []) {
     const s = el("tr");
-    hucre(s, y.kisa_ad);
-    hucre(s, zamanYaz(y.son_etkinlik));
-    hucre(s, y.bugun_sira);
-    hucre(s, modulYazi(y.moduller));
-    hucre(s, smsYazi(y.sms));
-    hucre(s, surumYazi(y.surumler));
-    hucre(s, y.hata_24s);
-    hucre(s, Number(y.destek_izni) === 1 ? (y.destek_oturum_bitis ? "açık · oturum " + zamanYaz(y.destek_oturum_bitis) + "'e dek" : "açık") : "kapalı");
-    const td = el("td");
+    const izin = Number(y.destek_izni) === 1 ? (y.destek_oturum_bitis ? "açık · oturum " + zamanYaz(y.destek_oturum_bitis) + "'e dek" : "açık") : "kapalı";
+    satirYaz(s, FABRIKA_SUTUNLARI, [y.kisa_ad, zamanYaz(y.son_etkinlik), y.bugun_sira, modulYazi(y.moduller), smsYazi(y.sms), surumYazi(y.surumler), y.hata_24s, izin]);
+    const td = el("td", "eylem");
     td.append(dugme("Ayrıntı", "kucuk", () => ayrintiYukle(y.id)));
     s.append(td);
     tablo.append(s);
@@ -165,25 +180,23 @@ async function ayrintiYukle(id) {
     kap.append(el("p", "not", "Kayıt yok."));
     return;
   }
-  const tablo = el("table", "tablo");
-  const bas = el("tr");
-  for (const b of ["Son", "Sayı", "Sayfa", "Rol", "Tür", "Mesaj", "Yer", "Uç", "HTTP", "Tarayıcı", "Sürüm"]) {
-    bas.append(el("th", null, b));
-  }
-  tablo.append(bas);
+  const tablo = el("table", "tablo konsol-tablo");
+  tablo.append(baslikSatiri(HATA_SUTUNLARI));
   for (const h of hatalar) {
     const s = el("tr");
-    hucre(s, zamanYaz(h.son_zaman));
-    hucre(s, h.sayi);
-    hucre(s, h.sayfa + (h.gorunum ? " (" + h.gorunum + ")" : ""));
-    hucre(s, h.rol || "–");
-    hucre(s, h.tur);
-    hucre(s, h.mesaj);
-    hucre(s, h.yer || "–");
-    hucre(s, h.uc || "–");
-    hucre(s, h.http === null || h.http === undefined ? "–" : h.http);
-    hucre(s, h.tarayici || "–");
-    hucre(s, h.surum || "–");
+    satirYaz(s, HATA_SUTUNLARI, [
+      zamanYaz(h.son_zaman),
+      h.sayi,
+      h.sayfa + (h.gorunum ? " (" + h.gorunum + ")" : ""),
+      h.rol || "–",
+      h.tur,
+      h.mesaj,
+      h.yer || "–",
+      h.uc || "–",
+      h.http === null || h.http === undefined ? "–" : h.http,
+      h.tarayici || "–",
+      h.surum || "–",
+    ]);
     tablo.append(s);
   }
   kap.append(tablo);
@@ -230,7 +243,8 @@ function girisGoster() {
 async function giris(olay) {
   olay.preventDefault();
   const kutu = $("anahtar");
-  const r = await api("/api/destek/giris", "POST", { anahtar: kutu.value }).catch(() => null);
+  const hatirla = Boolean($("hatirla") && $("hatirla").checked);
+  const r = await api("/api/destek/giris", "POST", { anahtar: kutu.value, hatirla }).catch(() => null);
   kutu.value = "";
   if (!r) {
     mesaj("İnternet yok.");
@@ -254,10 +268,24 @@ async function cikis() {
   mesaj("Çıkış yapıldı.");
 }
 
+async function hepsindenCik() {
+  if (!window.confirm("Bu cihaz dahil, destek konsoluna girilmiş bütün cihazlardan çıkılsın mı?")) {
+    return;
+  }
+  const r = await api("/api/destek/cikis-hepsi", "POST", {}).catch(() => null);
+  if (!r || r.status !== 200) {
+    mesaj((r && r.body && r.body.mesaj) || "Çıkış yapılamadı.");
+    return;
+  }
+  girisGoster();
+  mesaj("Bütün cihazlardan çıkış yapıldı (" + (Number(r.body.silinen) || 0) + " oturum).");
+}
+
 async function basla() {
   $("giris-form").addEventListener("submit", giris);
   $("yenile-liste").addEventListener("click", listeYukle);
   $("cikis").addEventListener("click", cikis);
+  $("cikis-hepsi").addEventListener("click", hepsindenCik);
   const r = await api("/api/destek/durum").catch(() => null);
   if (r && r.status === 404) {
     mesaj("Destek konsolu bu sunucuda kapalı.");

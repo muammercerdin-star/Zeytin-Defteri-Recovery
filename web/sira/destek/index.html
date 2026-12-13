@@ -16,10 +16,12 @@
   <form id="giris-form" class="kart gizli" novalidate>
     <label for="anahtar">Destek anahtarı</label>
     <input id="anahtar" type="password" autocomplete="off" required>
+    <label class="hatirla"><input id="hatirla" type="checkbox"> Bu cihazı 30 gün hatırla</label>
+    <p class="not">İşaretlemezseniz oturum 8 saat sürer. Anahtar değiştirilince hatırlanan bütün cihazlar düşer.</p>
     <div class="dugmeler"><button class="ana" type="submit">Gir</button></div>
   </form>
   <section id="liste" class="kart gizli" aria-labelledby="liste-baslik">
-    <div class="dugmeler"><h2 id="liste-baslik">Fabrikalar</h2><button type="button" id="yenile-liste">Listeyi yenile</button><button type="button" id="cikis">Çıkış</button></div>
+    <div class="dugmeler"><h2 id="liste-baslik">Fabrikalar</h2><button type="button" id="yenile-liste">Listeyi yenile</button><button type="button" id="cikis">Çıkış</button><button type="button" id="cikis-hepsi" class="tehlike">Bütün cihazlardan çık</button></div>
     <div id="fabrikalar"></div>
   </section>
   <section id="ayrinti" class="kart gizli" aria-labelledby="ayrinti-baslik">
