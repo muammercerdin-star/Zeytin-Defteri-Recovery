@@ -43,3 +43,5 @@ node --no-warnings tests/sira_worker/istasyon.mjs
 node --no-warnings tests/sira_worker/destek.mjs
 # YD9.1: destek ekranı (/gun destek_ekrani, ayar önce → sonra), konsol 30 gün hatırla, anahtar parmak izi, bütün cihazlardan çık.
 node --no-warnings tests/sira_worker/destek_ekrani.mjs
+# YD11: cihaz kurulumu, davetle eşleşme (S1), varsayılan ret rol kapısı (S3), iptal 401 CIHAZ_IPTAL (S2), 60 gün temizliği, kurtarma kartı, K7.
+node --no-warnings tests/sira_worker/cihaz.mjs

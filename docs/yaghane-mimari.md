@@ -482,3 +482,88 @@ Göç yok: mevcut `olay.eski` / `olay.yeni` / `olay.islem` sütunları ve `deste
   `destekGovdeDenetle`; listede olmayan uca `fetch` çağrılmaz, 403 `DESTEK_YASAK` döner). Normal oturumda hiçbiri çalışmaz.
 - **Testler:** `tests/sira_worker/destek_ekrani.mjs`, `tests/sira_web/destek_ekrani.mjs`, `tests/sira_e2e/e2e_yd9_1.mjs`
   (yazıldı, denetçi çalıştırır). Web sürümü zs-39.
+
+### YD11 cihaz uçları
+
+Fabrika cihazlarının (ofis, kantar, havuz, dolum, TV) davetle tek seferde kurulması, uçtan uca şifreli anahtar aktarımı,
+cihaz listesi/iptali, kurtarma kartı onayı ve anahtar uyuşmazlığı kilidi (`goc-cihaz.sql`, `cloud/zeytin-sira/src/cihaz.mjs`).
+Bu sözleşme hem web paneli hem de ilerideki Android patron uygulaması (**YD11-B**) tarafından kullanılır.
+
+#### Kriptografi ve kırmızı çizgi (K3 + S1)
+
+- Fabrika anahtarı (`sir`, 20 bayt), parola (`parolaYaz`), çözülmüş kişisel veri ve davet gizli parçası (`gizli`, 32 bayt)
+  Worker'a, D1'e, günlüklere, `olay`'a ve hata bildirimlerine **ASLA** yazılmaz.
+- **Davet bağlantısı:** `https://sira.zeytindefteri.tr/kur#d=<belirteç>.<gizli>`.
+  - `<belirteç>`: sunucunun ürettiği 32 bayt rastgele değer (43 karakter b64u); D1'de yalnız `ozet = SHA-256(belirteç)` tutulur.
+  - `<gizli>`: patron istemcisinin ürettiği 32 bayt rastgele değer (43 karakter b64u); yalnız URL `#` parçasında yeni cihaza geçer,
+    sunucuya hiç gönderilmez.
+- **Anahtar aktarımı (yalnız WebCrypto):**
+  1. Patron davet açarken geçici, dışa aktarılamaz ECDH P-256 `(P_priv, P_pub)` üretir; `patron_acik_anahtar` (ham 65 bayt,
+     `0x04 || X || Y`, 87 karakter b64u) davet kaydında zorunludur.
+  2. Yeni cihaz geçici `(C_priv, C_pub)` üretip `POST /api/kur/esles` ile `C_pub`'ı gönderir (ilk açık anahtar kilitlenir).
+  3. İki taraf da 4 haneli eşleşme kodunu (SAS) gösterir:
+     `SHA-256("zeytin-sira-eslesme|" + P_pub + "|" + C_pub)` ilk 4 bayt big-endian `% 10000` → `"XX · YY"`.
+  4. `ofis`, `kantar`, `dolum` (`anahtarli = 1`) için ortak sır `Z = ECDH(P_priv, C_pub)` (256 bit),
+     aktarım anahtarı `K = HKDF-SHA256(IKM = Z, salt = raw32(gizli), info = "zeytin-sira/eslesme/" + kisa_ad + "/" + davet_id + "|" + P_pub + "|" + C_pub)` → AES-GCM-256.
+     `AAD = "zeytin-sira-anahtar|" + kisa_ad + "|" + davet_id + "|" + P_pub + "|" + C_pub`.
+     `sifreli_anahtar = "1." + b64u(iv(12) || ct(20) || tag(16))`.
+  5. `havuz` ve `tv` (`anahtarli = 0`) anahtar almaz; `sifreli_anahtar` üretilmez ve sunucu tarafından kabul edilmez.
+  6. Sekme yenilenirse veya `P_priv`/`gizli` RAM'de yoksa davet onaylanamaz; reddedilip yeni davet açılır.
+  7. Tamamlanınca (`/api/kur/tamamla`), reddedilince veya 10 dakika dolunca `patron_acik_anahtar`, `cihaz_acik_anahtar`,
+     `sifreli_anahtar` ve `eslesme_ozet` sütunları `NULL` yapılır.
+
+#### Yönetim uçları (ofis/patron oturumu; `yonetim_patron = 1` ise yalnız patron; cihaz/destek oturumu `403`)
+
+- **`GET /api/yaghane/cihazlar`**
+  - Cevap `200`: `{ "cihazlar": [{ "id": 1, "ad": "Dolum tableti 1", "rol": "dolum", "anahtarli": true, "kalici_depolama": true, "olusturma": 1700000000000, "son_gorulme": 1700000900000, "son_surum": "zs-40", "iptal_zaman": null, "ekleyen": "patron1" }] }`.
+- **`POST /api/yaghane/cihazlar/davet`**
+  - İstek: `{ "ad": "Dolum tableti 1", "rol": "ofis|kantar|havuz|dolum|tv", "patron_acik_anahtar": "<87 krk b64u>" }`.
+  - Cevap `201`: `{ "id": 12, "belirtec": "<43 krk b64u>", "rol": "dolum", "ad": "Dolum tableti 1", "anahtarli": true, "bitis": 1700000600000 }`.
+  - Hatalar: `400 GECERSIZ_ISTEK` (ad/rol/açık anahtar eksik), `409 ANAHTAR_YOK` (anahtarlı rol ama fabrika anahtarı yok), `503 GOC_GEREKLI`.
+- **`GET /api/yaghane/cihazlar/davetler`**
+  - Cevap `200`: `{ "davetler": [{ "id": 12, "ad": "Dolum tableti 1", "rol": "dolum", "anahtarli": true, "durum": "bekliyor", "olusturma": 1700000000000, "bitis": 1700000600000, "patron_acik_anahtar": "…", "cihaz_acik_anahtar": "…" }] }` (yalnız süresi dolmamış etkin davetler).
+  - Not: Açık panel aynı bekleyen listeyi 15 sn `/api/yaghane/gun` cevabındaki `bekleyen_davetler` alanında da alır.
+- **`POST /api/yaghane/cihazlar/davet/:id/onayla`**
+  - İstek: `{ "patron_acik_anahtar": "<87 krk b64u>", "sifreli_anahtar": "1.<b64u>" }` (`havuz`/`tv` için `sifreli_anahtar` gönderilmez).
+  - Cevap `200`: `{ "ok": true, "id": 12, "cihaz_id": 5, "durum": "onaylandi" }`. `olay` tablosuna `CIHAZ_EKLENDI` yazılır.
+  - Hatalar: `400 GECERSIZ_ISTEK`, `404 YOK`, `409 DAVET_GECERSIZ`, `409 ANAHTAR_UYUSMAZ`.
+- **`POST /api/yaghane/cihazlar/davet/:id/reddet`**
+  - İstek: `{}`. Cevap `200`: `{ "ok": true, "id": 12, "durum": "reddedildi" }`. Anahtar alanları anında `NULL` yapılır.
+- **`DELETE /api/yaghane/cihazlar/:id`**
+  - Cevap `200`: `{ "ok": true, "id": 5, "iptal_zaman": 1700005000000 }`. `olay` tablosuna `CIHAZ_IPTAL` yazılır.
+  - **S2 iptal kodu:** İptal edilen cihazın oturum satırı 30 gün boyunca `iptal_zaman` bağlı kalır (hiçbir istekte kabul edilmez) ki
+    cihazın bir sonraki isteği kesin olarak `401 { "hata": "CIHAZ_IPTAL", "mesaj": "Bu cihazın yetkisi iptal edildi." }` alsın.
+    Cihaz yerel anahtarını (`zs_anahtar_*`) **yalnız** bu açık `CIHAZ_IPTAL` kodunda silip `/kur?iptal=1` ekranına döner.
+- **`POST /api/yaghane/kurtarma-karti`**
+  - İstek: `{}`. Cevap `200`: `{ "ok": true, "kurtarma_karti_zaman": 1700000100000 }`. Anahtar yenilenince (`PUT /api/yaghane/anahtar`) sıfırlanır (`NULL`).
+
+#### Kurulum uçları (yeni cihaz, oturumsuz)
+
+- **`POST /api/kur/esles`**
+  - İstek: `{ "belirtec": "<43 krk b64u>", "cihaz_acik_anahtar": "<87 krk b64u>" }`.
+  - Cevap `200`: `{ "davet_id": 12, "durum": "bekliyor", "fabrika_ad": "…", "kisa_ad": "…", "rol": "dolum", "cihaz_ad": "Dolum tableti 1", "anahtarli": true, "patron_acik_anahtar": "…", "eslesme_jetonu": "<43 krk b64u>", "bitis": 1700000600000 }`.
+  - İkinci cihaz aynı belirteçle istek atarsa `409 DAVET_KULLANILDI`; süresi dolmuş/reddedilmiş/tamamlanmışsa `410 DAVET_GECERSIZ`.
+- **`POST /api/kur/durum`**
+  - İstek: `{ "belirtec": "<43 krk>", "eslesme_jetonu": "<43 krk>" }`.
+  - Cevap `200`: `{ "durum": "bekliyor|onaylandi", "patron_acik_anahtar": "…", "anahtar_izi": "…|null", "sifreli_anahtar": "…|null" }`. Onay öncesi `sifreli_anahtar` her zaman `null`.
+- **`POST /api/kur/tamamla`**
+  - İstek: `{ "belirtec": "<43 krk>", "eslesme_jetonu": "<43 krk>", "kalici_depolama": true|false|null, "surum": "zs-40" }`.
+  - Cevap `200` + `Set-Cookie: zs_oturum=…`: `{ "ok": true, "cihaz_id": 5, "rol": "dolum", "kisa_ad": "…", "hedef": "/yaghane/havuzcu.html" }`.
+
+#### Cihaz oturumu yetkileri (varsayılan RET, K1 + S3)
+
+Tüm cihaz oturumları kullanıcı yönetimi, anahtar, kurtarma kartı, destek izni/işlemleri, cihaz yönetimi, patron uçları ve
+`POST /api/yaghane/cikis` için `403 CIHAZ_YASAK` alır. 60 gün görülmeyen cihaz saatlik temizlikte iptal edilir (`CIHAZ_IPTAL`, `islem = 'zaman_asimi'`).
+
+- **`ofis`:** ofis günlük iş, rapor, ayar (`yonetim_patron` geçerli), üretici, cari, kasa, gün sonu, stok, bakım, SMS.
+- **`kantar`:** `GET /gun`, `POST /hata`, `POST /sira`, `POST /yedek`, `PUT /sira/:id/maske`, `POST /sira/:id/{tartim,parca,duzelt,iptal,tasi,geri}`, `GET/POST/PUT /uretici`, `POST /sms/kayit`.
+- **`havuz` (en az yetki):** yalnız `GET /gun`, `POST /hata`, `POST /sira/:id/baslat`, `POST /sira/:id/geri` (`beklenen = 'isleniyor'`).
+- **`dolum` (en az yetki):** yalnız `GET /gun`, `POST /hata`, `PUT /sira/:id/maske`, `POST /sira/:id/bitti`, `POST /sira/:id/yag`, `POST /sira/:id/duzelt` (yalnız `yag_kg`/`asit`), `POST /sira/:id/geri` (`teslim`/`iptal` hariç).
+- **`tv`:** yalnız `GET /gun`, `POST /hata`.
+
+#### Anahtar uyuşmazlığı kilidi (K7 + S4)
+
+- Şifreli veri (`ad_maske` veya `*_sifreli`) yazan isteklerde istemci `X-Anahtar-Izi` başlığında yerel anahtarın tam `iz` değerini
+  (kısaltmadan) gönderir. Sunucu `yaghane.anahtar_izi` ile sabit sürede karşılaştırır; uyuşmazsa `409 ANAHTAR_UYUSMAZ` döner.
+  Başlık yoksa (eski istemci) ya da şifresiz işlemde bugünkü davranış sürer. Web sürümü `zs-40`.
+

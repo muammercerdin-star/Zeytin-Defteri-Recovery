@@ -529,8 +529,9 @@ const D1_LISTESI = [
 // ================================================================ E) sürüm, önbellek, CSS, patron kartı
 {
   const sw = oku(yag, "sw.js");
-  esit((/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1], "zs-39", "sw.js SURUM bir arttı (zs-38 → zs-39)");
-  esit(SURUM, "zs-39", "surum.js SURUM = sw.js SURUM");
+  const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
+  check(Number(String(swSurum).slice(3)) >= 39, "sw.js SURUM en az zs-39 (YD9.1): " + swSurum);
+  esit(SURUM, swSurum, "surum.js SURUM = sw.js SURUM");
   check(sw.includes("\"/yaghane/js/destekEkrani.js\""), "sw.js önbellek listesinde: destekEkrani.js");
   const ortak = oku(js, "ortak.js");
   check(ortak.includes("destekEkraniGunGeldi(body, olcum)") && ortak.includes("if (destekYasakIstek(yol, yontem, govde))"), "ortak.js: destek ekranı ve api koruması bağlı");

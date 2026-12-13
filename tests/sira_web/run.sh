@@ -20,3 +20,5 @@ node --no-warnings tests/sira_web/istasyon.mjs
 node --no-warnings tests/sira_web/destek.mjs
 # YD9.1: destek ekranı (tarama, işlem satırları, pencere, kapanış), D1/D2 destek görünümü, konsol hatırla ve kart düzeni.
 node --no-warnings tests/sira_web/destek_ekrani.mjs
+# YD11: cihaz kurulumu, K3+S1 WebCrypto, hoş geldin, rol yönlendirme, S2 iptal güvenliği, K6+S4 kurtarma kartı, K7, K8, zs-40.
+node --no-warnings tests/sira_web/cihaz.mjs
