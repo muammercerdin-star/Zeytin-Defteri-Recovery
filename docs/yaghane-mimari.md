@@ -447,3 +447,38 @@ fabrika davranışı değişmez (izin kapalı, konsol yalnız anahtarla); her ek
   yazma `olay`'a `DESTEK_ISLEM, destek = 1, islem` olarak; açılış patrona mevcut `patronItele` ile bildirilir. Patron
   `GET /api/yaghane/destek-islemleri` ile kartta görür.
 - **Testler:** `tests/sira_worker/destek.mjs`, `tests/sira_web/destek.mjs`, `tests/sira_e2e/e2e_yd9.mjs` (yazıldı, denetçi çalıştırır).
+
+### Uzaktan destek — destek ekranı ve konsol eklentileri (YD9.1)
+
+Göç yok: mevcut `olay.eski` / `olay.yeni` / `olay.islem` sütunları ve `destek_konsol.ozet` kullanılır.
+
+- **A. Destek ekranı (`js/destekEkrani.js`):** `/gun`, göç varken ofis rolündeki (patron dahil) **destek olmayan** oturumlara
+  `destek_ekrani` döner: açık destek oturumu yoksa `{acik: false}` (tek sorgu); varsa `{acik, bitis, hata_24s, satirlar}`.
+  `satirlar`: son `DESTEK_ACILDI`'dan bu yana `destek = 1` olaylar (en çok 100), yalnız `id, zaman, kod, islem, sira_no, eski,
+  yeni`; ad, kod, kg, tutar, telefon yok. Havuzcuda ve destek sekmesinde alan yoktur (destek sekmesi bugünkü `destek: true`).
+  Pencere yalnız `ofis.html`'de (eski/yeni/saha görünümü) açılır: koyu zemin, eş aralıklı yazı, yanıp sönen yeşil nokta,
+  küçültme (`sessionStorage zs_destek_ekrani_kucuk`), gövdeye alt boşluk. Açılış taraması pencereyi açan `/gun` isteğinden
+  ölçülür (gidiş-dönüş ms, `web_surum` / `SURUM`, `simdi` ile saat farkı, `zs_kuyruk` + `zs_ofis_kuyruk`, `sms.bekleyen` /
+  `saglayici_hazir`, `hata_24s`); ölçülemeyen değer "ölçülemedi" yazılır, uydurulmaz. Yeni olaylar 15 sn'lik yoklamayla gelir.
+  `acik` düşünce (konsoldan kapatma, süre dolumu, izin kapanması) "Destek oturumu kapatıldı. İyi çalışmalar." yazılır, pencere
+  60 sn sonra kalkar. Oturum yokken DOM'a hiçbir şey eklenmez.
+- **Ayar önce → sonra:** destek isteği başına tek `DESTEK_ISLEM`. `PUT /ayar` ve `PUT /sms/ayar`'da `destekKapisi` yazımdan önce
+  fabrika satırının kopyasını alır; `ayarDegisimi` (saf) yalnız bir sayısal alan değiştiyse `islem = ayar_kapasite`,
+  `ayar_gun_baslangic` (dakika), `ayar_hak_orani`, `ayar_havuz`, `ayar_goz`, `ayar_kasa|kantar|bakim|istasyon` (0/1),
+  `sms_ayar_esik|limit|acik` ve `eski`/`yeni` yazar; aksi hâlde `ayar` / `sms_ayar` ve `yeni` = değişen alan sayısı
+  ("Ayar güncellendi (N alan)"). Para alanlarının (`ucret_kg`, `teneke16_kurus`, `bidon5_kurus`) ve `yag_birimi`,
+  `sms_saglayici`'nın değeri hiçbir zaman yazılmaz, yalnız sayılır. `durakla`: `yeni` = 1 (duraklatıldı) / 0 (devam).
+- **B. Konsol "Bu cihazı 30 gün hatırla":** `POST /api/destek/giris {anahtar, hatirla}`; `hatirla === true` → 30 gün, değilse
+  8 saat; çerez `Max-Age` ömre eşit, `Path=/api/destek; HttpOnly; Secure; SameSite=Strict`. Parmak izi:
+  `HMAC-SHA256(DESTEK_ANAHTARI, "zs-destek-konsol")`'ün ilk 16 karakteri; `destek_konsol.ozet = sha256(iz + ":" + çerez)`.
+  Anahtar değişince hiçbir satır eşleşmez, bütün konsol oturumları 401 alır (dağıtımda o an açık konsol oturumları bir kez
+  düşer). `POST /api/destek/cikis-hepsi` (konsol oturumu gerekir) bütün konsol oturumlarını siler.
+- **C. Konsol telefonda:** 600 px altında tablolar kart düzeni (`td[data-etiket]::before`), "Ayrıntı" kartın altında,
+  `overflow-wrap: anywhere`, yatay kaydırma yok; geniş ekranda tablo aynı.
+- **D. Destek oturumunda yasak işlemler:** dört katman — `panel-menu.js` (`gorunurOgeler(…, {destek})` yasak sayfaları düşürür,
+  boş kalan grup başlıkları kaybolur; `sayfaCoz(…, {destek})` yasak adresi Gösterge paneline çevirir), `stil.css` (yasak hedefli
+  bağlantı ve düğmeler gizli), `destekGorunum.js` tık koruması (yakalama evresinde, istek atmadan "Destek oturumunda bu işlem
+  yapılamaz"), `ortak.js api()` koruması (istemci beyaz listesi `istemciIzinli` = sunucudaki `DESTEK_IZINLI` +
+  `destekGovdeDenetle`; listede olmayan uca `fetch` çağrılmaz, 403 `DESTEK_YASAK` döner). Normal oturumda hiçbiri çalışmaz.
+- **Testler:** `tests/sira_worker/destek_ekrani.mjs`, `tests/sira_web/destek_ekrani.mjs`, `tests/sira_e2e/e2e_yd9_1.mjs`
+  (yazıldı, denetçi çalıştırır). Web sürümü zs-39.

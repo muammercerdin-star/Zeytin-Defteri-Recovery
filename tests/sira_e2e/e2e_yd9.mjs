@@ -16,6 +16,8 @@ import { baslat } from "./sunucu.mjs";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const DS = await import(join(root, "cloud/zeytin-sira/src/destek.mjs"));
 const SW = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
+// Ekranların bugünkü sürümü sw.js'ten okunur (YD9: zs-38, YD9.1: zs-39); sabit sürüm aranmaz.
+const GUNCEL = DS.surumOku(SW);
 const SAHTE_ANAHTAR = "SAHTE-E2E-ANAHTARI-yalniz-yerel-deneme-0123";
 
 let chromium;
@@ -96,7 +98,7 @@ async function bekle(sayfa, ms) {
 }
 
 try {
-  yayindakiSurum("zs-38");
+  yayindakiSurum(GUNCEL);
   // ------------------------------------------------ Senaryo 1: kendiliğinden güncelleme
   const havCtx = await tarayici.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
   const hav = await havCtx.newPage();
@@ -142,7 +144,7 @@ try {
   check(await ofis.isVisible(".zs-guncelle-serit"), "30 dakika sonra 'Yeni sürüm hazır — Yenile' şeridi");
   check(await ofis.evaluate(() => window.__yenilenmedi === true), "şeritten sonra da zorla yenilenmedi");
   await ofis.screenshot({ path: cikti + "/yd9-2-ofis-serit.png" });
-  yayindakiSurum("zs-38");
+  yayindakiSurum(GUNCEL);
 
   // ------------------------------------------------ Senaryo 2: destek oturumu ile ayar değişikliği
   const api = ofisCtx.request;
@@ -188,14 +190,15 @@ try {
   const y = await db.prepare("SELECT kapasite_kg_saat FROM yaghane").first();
   check(Number(y.kapasite_kg_saat) === 1700, "destek oturumuyla ayar değişti (kapasite 1700)");
   const o = await db.prepare("SELECT kod, destek, islem FROM olay WHERE kod = 'DESTEK_ISLEM' ORDER BY id DESC LIMIT 1").first();
-  check(o && o.destek === 1 && o.islem === "ayar", "ayar değişikliği destek işareti ile olaya düştü");
+  // YD9.1: tek sayısal alan değiştiğinde işlem adı alanı da taşır (ayar_kapasite, önce → sonra).
+  check(o && o.destek === 1 && /^ayar(_[a-z_]+)?$/.test(o.islem), "ayar değişikliği destek işareti ile olaya düştü (" + (o && o.islem) + ")");
   const yasak = await dCtx.request.post(SITE + "/api/yaghane/sira", { data: { op_id: "op-e2e-yd9-0002", kasa: 1, kg: 100 }, headers: { Origin: SITE } });
   check(yasak.status() === 403, "destek oturumu yeni müşteri kaydedemez (403)");
 
   await pat.reload();
   await pat.waitForSelector("#destek-izni-kart", { timeout: 10000 }).catch(() => null);
   const kart = (await pat.textContent("#destek-izni-kart").catch(() => "")) || "";
-  check(kart.includes("Ayar değiştirildi") && kart.includes("Destek oturumu açıldı"), "patron 'Destek işlemleri'nde açılışı ve ayar değişikliğini görür");
+  check((kart.includes("Ayar değiştirildi") || kart.includes("Ayar güncellendi")) && kart.includes("Destek oturumu açıldı"), "patron 'Destek işlemleri'nde açılışı ve ayar değişikliğini görür");
   await pat.screenshot({ path: cikti + "/yd9-4-patron-destek-islemleri.png", fullPage: true });
 
   const kapat = await patCtx.request.put(SITE + "/api/yaghane/ayar", { data: { destek_izni: 0 }, headers: { Origin: SITE } });
