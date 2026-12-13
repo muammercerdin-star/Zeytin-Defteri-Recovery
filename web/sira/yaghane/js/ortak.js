@@ -3,6 +3,10 @@
 import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz, veriAnahtari } from "./anahtar.js";
 import { plakaAnahtari } from "./anahtar.js";
 import { adMaskele } from "./maske.js";
+import { apiHatasi, buSayfa } from "./hataBildir.js";
+import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
+import { destekGunGeldi } from "./destekGorunum.js";
+import { SURUM } from "./surum.js";
 
 export function depo() {
   try {
@@ -32,18 +36,44 @@ export function depo() {
   }
 }
 
+/** /gun isteği mi (YD9: sürüm başlıkları gider, cevap güncelleme ve destek görünümüne verilir). */
+function gunIstegiMi(yol, yontem) {
+  return yontem === "GET" && /^\/api\/yaghane\/gun(\?|$)/.test(String(yol));
+}
+
 export async function api(yol, yontem = "GET", govde) {
   const init = { method: yontem, credentials: "same-origin", headers: {} };
   if (govde !== undefined) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(govde);
   }
-  const res = await fetch(yol, init);
+  const gunMu = gunIstegiMi(yol, yontem);
+  if (gunMu) {
+    init.headers["X-ZS-Surum"] = SURUM;
+    init.headers["X-ZS-Sayfa"] = buSayfa().sayfa;
+  }
+  istekBasladi();
+  let res;
+  try {
+    res = await fetch(yol, init);
+  } finally {
+    istekBitti();
+  }
   let body = null;
   try {
     body = await res.json();
   } catch {
     body = null;
+  }
+  // YD9-A: 5xx ve JSON olmayan beklenmedik cevap isimsiz bildirilir (ağ reddi ve 4xx bildirilmez).
+  if (res.status >= 500) {
+    apiHatasi(yol, res.status, false);
+  } else if (body === null && res.ok && res.status !== 204) {
+    apiHatasi(yol, res.status, true);
+  }
+  if (gunMu && res.ok && body) {
+    gunGeldi(body);
+    destekGunGeldi(body);
   }
   return { status: res.status, body };
 }

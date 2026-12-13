@@ -554,7 +554,8 @@ function ofisDom() {
   const coz = hesap.slice(hesap.indexOf("export function okutulanCoz"));
   check(coz.indexOf('split("#")[0]') > 0 && coz.indexOf('split("#")[0]') < coz.indexOf("KOD_DESENI.test"), "okutulanCoz: # parçası ilk adımda atılır");
   const sw = oku(yag, "sw.js");
-  check(/const SURUM = "zs-37";/.test(sw), "sw.js SURUM zs-37 (YD3)");
+  // YD3 sürümü zs-37'ye çıkardı; sonraki fazlar (YD9: zs-38) artırmaya devam eder: en az zs-37 aranır.
+  check(Number((/const SURUM = "zs-([0-9]+)";/.exec(sw) || [])[1]) >= 37, "sw.js SURUM en az zs-37 (YD3)");
   for (const f of yeniler) {
     check(sw.includes('"/yaghane/js/' + f + '"') && existsSync(join(js, f)), "sw.js önbellek listesinde: " + f);
   }

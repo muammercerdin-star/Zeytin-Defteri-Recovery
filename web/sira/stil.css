@@ -381,3 +381,30 @@ body.istasyon-acik #mesajlar { position: fixed; top: 0; left: 0; right: 0; z-ind
 .odeme-bekliyor-liste { list-style: none; margin: 8px 0 0; padding: 0; }
 .odeme-bekliyor-liste li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #eee; }
 .sira-yer { font-weight: 700; }
+
+/* YD9 — Kendiliğinden güncelleme: 5 sn not ve "Yeni sürüm hazır — Yenile" şeridi (guncelle.js). */
+.zs-guncelle-not { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2000; background: #1F3B2C; color: #fff; padding: 8px 16px; border-radius: 8px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.zs-guncelle-serit { position: fixed; left: 0; right: 0; bottom: 0; z-index: 2000; display: flex; justify-content: center; align-items: center; gap: 6px; padding: 6px 12px; background: #FFF4D6; color: #3B2F0B; border-top: 1px solid #E8C766; font-size: 15px; }
+.zs-guncelle-serit button { border: 0; background: #1F3B2C; color: #fff; border-radius: 6px; padding: 4px 12px; font-weight: 700; cursor: pointer; }
+
+/* YD9 — Uzaktan destek oturumu: üst şerit; kayıt, iptal, teslim, kasa/cari, kullanıcı ve anahtar ekranları gizli
+   (sunucu bunları zaten 403 ile reddeder; bu yalnız görünüm). */
+.destek-serit { position: sticky; top: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; background: #5B2A86; color: #fff; font-weight: 600; }
+.destek-serit button { background: #fff; color: #5B2A86; border: 0; border-radius: 6px; padding: 4px 10px; font-weight: 700; cursor: pointer; }
+html.destek-oturumu .destek-yasak,
+html.destek-oturumu #yeni-ac,
+html.destek-oturumu #yeni-form,
+html.destek-oturumu #qr-panel,
+html.destek-oturumu #anahtar-kart,
+html.destek-oturumu #anahtar-uyari,
+html.destek-oturumu #kullanici-kart,
+html.destek-oturumu [data-oge="yeni"],
+html.destek-oturumu [data-oge="teslim"],
+html.destek-oturumu [data-oge="kasa"],
+html.destek-oturumu [data-oge="masraflar"],
+html.destek-oturumu [data-oge="gunsonu"],
+html.destek-oturumu [data-oge="ureticiler"],
+html.destek-oturumu [data-oge="cari"],
+html.destek-oturumu [data-oge="anahtar"],
+html.destek-oturumu [data-oge="kullanicilar"],
+html.destek-oturumu [data-oge="kantar"] { display: none !important; }

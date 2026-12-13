@@ -9,9 +9,11 @@ import { sahaAgHatasi, sahaBaslat } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
+import { adGosterimi } from "./destekGorunum.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
+import { destekIzniCiz } from "./destekIzni.js";
 // YD3: istasyon akışı ayar kartı, etiket okutma ve "Ödeme bekliyor" (ayar kapalıyken ekran bugünkü gibi).
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
@@ -101,6 +103,7 @@ async function yukle() {
   panelVerisi(r.body, durum.anahtarDurumu);
   await kantarVerisi(r.body, durum.anahtarDurumu);
   yetkiCiz(r.body, yukle);
+  destekIzniCiz(r.body, yukle);
   if (durum.istasyon) {
     await durum.istasyon.ciz();
   }
@@ -256,7 +259,7 @@ function teslimGeriDugmesi(s, yol) {
     return null;
   }
   const dk = teslimGeriKalanDk(s, Date.now());
-  const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk", async () => {
+  const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk destek-yasak", async () => {
     if (b.dataset.emin === "1") {
       b.disabled = true;
       const r = await islem(yol + "geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod);
@@ -342,7 +345,7 @@ function menuDugmesi(s, aciklama) {
 
 /** Satırın "Düzenle" düğmesi: kasa, kilo ve isim formu satırın içinde açılır. */
 function duzenleDugmesi(s) {
-  return dugme("Düzenle", "kucuk", () => {
+  return dugme("Düzenle", "kucuk destek-yasak", () => {
     durum.menu = null;
     durum.duzenle = s.id;
     ciz(true);
@@ -447,7 +450,7 @@ function islemHucresi(s, ilk, son, ad) {
     if (ara) {
       menu.append(ara);
     }
-    const iptal = dugme("İptal", "kucuk tehlike", () => {
+    const iptal = dugme("İptal", "kucuk tehlike destek-yasak", () => {
       if (iptal.dataset.emin === "1") {
         durum.menu = null;
         islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod);
@@ -478,10 +481,10 @@ function islemHucresi(s, ilk, son, ad) {
       return td;
     }
     if (s.yag_kg && !s.teslim) {
-      kutu.append(dugme("Teslim et", "ana kucuk", () => teslimEt(s, yol)));
+      kutu.append(dugme("Teslim et", "ana kucuk destek-yasak", () => teslimEt(s, yol)));
     }
     if (!s.teslim) {
-      kutu.append(dugme(s.yag_kg ? "Yağı düzelt" : "Yağ yaz", "kucuk", () => {
+      kutu.append(dugme(s.yag_kg ? "Yağı düzelt" : "Yağ yaz", "kucuk destek-yasak", () => {
         durum.acik = s.id;
         ciz(true);
       }));
@@ -653,7 +656,8 @@ async function ciz(zorla = false) {
 }
 
 function adHucresi(s, ad) {
-  return hucre("ad", ad || (s.ad_sifreli ? "(okunamadı)" : "–"));
+  // YD9: destek oturumunda isim "(gizli)" görünür (destek görevlisinde fabrika anahtarı yoktur).
+  return hucre("ad", adGosterimi(ad, Boolean(s.ad_sifreli)));
 }
 
 function durumHucresi(s) {

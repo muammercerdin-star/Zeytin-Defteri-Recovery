@@ -16,3 +16,5 @@ node --no-warnings tests/sira_web/telefon.mjs
 node --no-warnings tests/sira_web/v6yonetim.mjs
 # YD3: tek etiket, üç istasyon (okutma çözümü, istasyon seçici varsayılanı Liste, havuz/dolum ekranı, ofis ödeme bekliyor, 58 mm etiket).
 node --no-warnings tests/sira_web/istasyon.mjs
+# YD9: uzaktan destek (hata temizleme ve bildirimi, boşta kararı ve yenileme, sürüm, destek görünümü, izin kartı, konsol, KVKK).
+node --no-warnings tests/sira_web/destek.mjs

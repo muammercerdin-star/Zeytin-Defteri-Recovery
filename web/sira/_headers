@@ -12,3 +12,7 @@
 
 /js/*
   Cache-Control: no-cache
+
+/destek/*
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex

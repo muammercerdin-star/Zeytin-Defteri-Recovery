@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Destek konsolu · Yağhane sırası</title>
+<link rel="stylesheet" href="/stil.css">
+<script type="module" src="/destek/destek.js"></script>
+</head>
+<body class="destek-konsol">
+<main>
+  <h1>Destek konsolu</h1>
+  <p class="not">Yalnız sistem sahibi içindir. Kişisel veri (ad, plaka, telefon, tutar) burada görünmez.</p>
+  <div id="mesaj" class="not" role="status"></div>
+  <form id="giris-form" class="kart gizli" novalidate>
+    <label for="anahtar">Destek anahtarı</label>
+    <input id="anahtar" type="password" autocomplete="off" required>
+    <div class="dugmeler"><button class="ana" type="submit">Gir</button></div>
+  </form>
+  <section id="liste" class="kart gizli" aria-labelledby="liste-baslik">
+    <div class="dugmeler"><h2 id="liste-baslik">Fabrikalar</h2><button type="button" id="yenile-liste">Listeyi yenile</button><button type="button" id="cikis">Çıkış</button></div>
+    <div id="fabrikalar"></div>
+  </section>
+  <section id="ayrinti" class="kart gizli" aria-labelledby="ayrinti-baslik">
+    <h2 id="ayrinti-baslik">Fabrika</h2>
+    <div id="ayrinti-icerik"></div>
+  </section>
+</main>
+</body>
+</html>
