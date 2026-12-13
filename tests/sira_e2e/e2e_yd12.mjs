@@ -124,6 +124,7 @@ try {
   await ofis.fill("#kabul-yer", "Girelli");
   await ofis.fill("#kabul-bidon-adet", "2");
   await ofis.fill("#kabul-bidon-lt", "55");
+  await ofis.locator("#kabul-bolum").screenshot({ path: "/tmp/sira-ekran/yd12-1-dokme-form.png" }).catch(() => null);
   await ofis.click('#kabul-parca-form button[type="submit"]');
   await ofis.waitForSelector('#tablo tr:has-text("Muammer Çerdin")');
   check(true, "dökme mal sahibi canlı sıraya eklendi");
@@ -160,6 +161,9 @@ try {
     if (p.beklenenDara) {
       const ozet = await ofis.textContent("#kabul-parca-form .kabul-dara-ozet");
       check(ozet && ozet.includes(p.beklenenDara), p.ad + " için box dara satırı göründü");
+      if (p.ad === "Ali Kaya") {
+        await ofis.locator("#kabul-bolum").screenshot({ path: "/tmp/sira-ekran/yd12-2-parca-box.png" }).catch(() => null);
+      }
     }
     await ofis.click('#kabul-parca-form button[type="submit"]');
     await ofis.waitForSelector('#tablo tr:has-text("' + p.ad + '")');

@@ -469,3 +469,7 @@ html.destek-ekrani-acik.destek-ekrani-kucuk body { padding-bottom: 48px; }
   .destek-konsol .konsol-tablo td.eylem button { width: 100%; }
   .destek-konsol .dugmeler button { flex: 1 1 auto; }
 }
+
+/* Onay kutuları yazısıyla aynı satırda (genel input kuralı kutuyu tam genişlik ve 48 px yapıyordu). */
+.secim-satir, .kabul-onay-satir { display: flex; align-items: center; gap: 10px; text-align: left; margin: 8px 0 12px; }
+.secim-satir input[type="checkbox"], .kabul-onay-satir input[type="checkbox"] { flex: none; width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; accent-color: var(--yesil-dolu); }
