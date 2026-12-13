@@ -1,6 +1,7 @@
 // Yeni ofis paneli (T1, T2): menü verisi, sayfa yönlendirmesi, rozet sayıları ve klavye kısayolları.
 // DOM'a dokunmaz; tarayıcıda panel.js kullanır, Node'da tests/sira_web aynısını sınar.
 import { DESTEK_YASAK_SAYFALAR } from "./destekGorunum.js";
+import { daraBekleyenKabuller } from "./kabulHesap.js";
 
 /**
  * Görünüm seçimi bu tarayıcıda bu anahtarla saklanır ("yeni" | "eski"; yoksa eski). Kişisel veri değildir:
@@ -86,6 +87,9 @@ export function ayarKosulu(ayar, kosul) {
   const a = ayar || {};
   if (kosul === "kasa_defteri") {
     return Boolean(a.kasa_acik && a.kasa_gunu);
+  }
+  if (kosul === "kantar_acik") {
+    return Boolean(a.kantar_acik || (a.kabul && a.kabul.acik));
   }
   return Boolean(a[kosul]);
 }
@@ -235,8 +239,9 @@ export function rozetSayilari(veri, ek) {
   sayilar.bekleyen = Number((veri.ozet && veri.ozet.bekleyen) || 0);
   sayilar.teslim = sira.filter(teslimBekliyor).length;
   sayilar.bitenler = sira.filter((s) => s.durum === "bitti" || s.durum === "iptal").length;
-  if (veri.ayar && veri.ayar.kantar_acik) {
-    sayilar.kantar = sira.filter((s) => s.durum !== "iptal" && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)).length;
+  if (veri.ayar && (veri.ayar.kantar_acik || (veri.ayar.kabul && veri.ayar.kabul.acik))) {
+    const siraAcik = sira.filter((s) => s.durum !== "iptal" && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)).length;
+    sayilar.kantar = siraAcik + daraBekleyenKabuller(veri.kabuller).length;
   }
   return sayilar;
 }

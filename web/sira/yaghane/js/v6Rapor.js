@@ -60,7 +60,9 @@ function raporIsle(kap) {
   }
   const cubuk = sekmeCubugu(kap);
   arac.after(cubuk);
-  kap.append(koyKarti());
+  if (!kap.querySelector("#rapor-yer-kart")) {
+    kap.append(koyKarti());
+  }
   sekmeSec(kap, r.sekme, cubuk);
   kayitlarSekmesi(kap, cubuk);
 }

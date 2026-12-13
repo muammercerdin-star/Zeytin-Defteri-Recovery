@@ -7,7 +7,7 @@ import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
-import { smsKayitGonder } from "./sms.js";
+import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi } from "./destekGorunum.js";
 import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
@@ -18,6 +18,8 @@ import { destekIzniCiz } from "./destekIzni.js";
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarVerisi } from "./kantarPanel.js";
+// YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
+import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD11: cihaz kurulumu, cihaz listesi, kurtarma kartı ve ilk fabrika kurulum sihirbazı.
 import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
 import { cihazPanelCiz } from "./cihazPanel.js";
@@ -113,6 +115,7 @@ async function yukle() {
     // Kasa / cari kayıtlarının anahtarı (T3a; yalnız yeni görünümde kasa açıkken kullanılır).
     durum.veriAnahtar = a.veri || null;
     durum.plakaAnahtar = a.plaka || null;
+    durum.yerAnahtar = a.yer || null;
     durum.anahtarDurumu = a.durum;
     durum.parola = a.parola || null;
     durum.adlar.clear();
@@ -127,6 +130,10 @@ async function yukle() {
   sihirbazDenetle(r.body, d, yukle);
   if (durum.istasyon) {
     await durum.istasyon.ciz();
+  }
+  await kabulVerisi(r.body, durum.anahtarDurumu);
+  if (!document.documentElement.classList.contains("yeni-panel")) {
+    smsVerisi(r.body, durum.anahtarDurumu);
   }
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
@@ -234,6 +241,7 @@ function fisBas(bilgi) {
     ad: bilgi.ad,
     link: listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam),
     site: window.location.host,
+    bidonEksikLt: bilgi.bidonEksikLt !== undefined ? bilgi.bidonEksikLt : kabulBidonEksikLt(bilgi),
     ...kantarFisEkBilgi(bilgi),
   });
 }
@@ -391,7 +399,11 @@ function duzenleFormu(s, ad, yol) {
   adGiris.autocomplete = "off";
   adGiris.setAttribute("aria-label", "İsim, kod " + s.kod);
   const kapSec = el("select");
-  for (const [deger, ad] of [["kasa", "Kasa"], ["cuval", "Çuval"], ["dokme", "Dökme"]]) {
+  const kapSecenekleri = [["kasa", "Kasa"], ["cuval", "Çuval"], ["dokme", "Dökme"]];
+  if (s.kap === "box" || (durum.veri && durum.veri.ayar && durum.veri.ayar.kabul && durum.veri.ayar.kabul.acik)) {
+    kapSecenekleri.push(["box", "Box"]);
+  }
+  for (const [deger, ad] of kapSecenekleri) {
     const secenek = el("option", null, ad);
     secenek.value = deger;
     secenek.selected = (s.kap || "kasa") === deger;
@@ -464,7 +476,7 @@ function islemHucresi(s, ilk, son, ad) {
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
     kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
-    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token };
+    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
     menu.append(duzenleDugmesi(s));
     const ara = araDugmesi(s);
@@ -529,6 +541,10 @@ function islemHucresi(s, ilk, son, ad) {
   const kantarDugme = kantarSatirDugmesi(s, ad);
   if (kantarDugme) {
     kutu.append(kantarDugme);
+  }
+  const ayrintiDugme = kabulAyrintiDugmesi(s);
+  if (ayrintiDugme) {
+    kutu.append(ayrintiDugme);
   }
   if (durum.menu === s.id && menu.childNodes.length) {
     kutu.append(menu);
@@ -627,7 +643,8 @@ async function ciz(zorla = false) {
     return;
   }
   if ($("ara")) {
-    $("ara").placeholder = v.ayar.kantar_acik ? "Kod, sıra no, isim ya da plaka ara" : "Kod, sıra no ya da isim ara";
+    const plakali = Boolean(v.ayar.kantar_acik || (v.ayar.kabul && v.ayar.kabul.acik));
+    $("ara").placeholder = plakali ? "Kod, sıra no, isim ya da plaka ara" : "Kod, sıra no ya da isim ara";
   }
   const adlar = await Promise.all(v.sira.map(adOf));
   const adMap = new Map(v.sira.map((s, i) => [s.id, adlar[i]]));
@@ -728,7 +745,12 @@ function aktifTablo(aktifler, adMap, v) {
       islemHucresi(s, at === 0, at === sirada.length - 1, ad)
     );
     kantarSatirBilgisi(s, tr.querySelector("td.tartim-h"));
+    kabulSatirBilgisi(s, tr.querySelector("td.tartim-h"));
     tablo.append(tr);
+    const ayrinti = kabulAyrintiSatiri(s, 8);
+    if (ayrinti) {
+      tablo.append(ayrinti);
+    }
   }
   const takiliKutu = $("takili-uyari");
   if (takiliSayi) {
@@ -776,7 +798,12 @@ function bitenTablo(bitenler, adMap) {
       islemHucresi(s, false, false, ad)
     );
     kantarSatirBilgisi(s, tr.querySelector("td.tartim-h"));
+    kabulSatirBilgisi(s, tr.querySelector("td.tartim-h"));
     tablo.append(tr);
+    const ayrinti = kabulAyrintiSatiri(s, 9);
+    if (ayrinti) {
+      tablo.append(ayrinti);
+    }
   }
   let ozet = bitenler.length ? bitenler.length + " müşteri" : "bugün biten yok";
   if (yagsiz) {
@@ -1226,6 +1253,9 @@ function acikOlanlariKapat() {
   if (kantarSatirFormuKapat()) {
     return true;
   }
+  if (kabulKapat()) {
+    return true;
+  }
   if (!$("yeni-form").classList.contains("gizli")) {
     $("yeni-form").classList.add("gizli");
     return true;
@@ -1297,15 +1327,23 @@ function basla() {
     adOf,
     bittiYagYaz,
     // T3a (kasa ve cari): veri anahtarı, listeyi yenileme ve mesaj.
-    anahtarlar: () => ({ veri: durum.veriAnahtar }),
+    anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar }),
     yenile: yukle,
     mesaj: mesajGoster,
     kapat: acikOlanlariKapat,
   });
+  if (!document.documentElement.classList.contains("yeni-panel")) {
+    smsYardimi({
+      anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar }),
+      yenile: yukle,
+      mesaj: mesajGoster,
+    });
+  }
   if (document.documentElement.classList.contains("saha-modu")) {
     sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
   }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
+  kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
   durum.istasyon = ofisIstasyonBagla({
     veri: () => durum.veri,
     adOf,

@@ -89,6 +89,7 @@ const kp = {
   acikOdakBekliyor: false,
   sonOnay: null,
   ureticiYuklendiIzi: "",
+  kabulSlotDinleyici: null,
 };
 
 function $(id) {
@@ -97,6 +98,14 @@ function $(id) {
 
 function kantarAcikMi() {
   return Boolean(kp.veri && kp.veri.ayar && kp.veri.ayar.kantar_acik);
+}
+
+function kabulAcikMi() {
+  return Boolean(kp.veri && kp.veri.ayar && kp.veri.ayar.kabul && kp.veri.ayar.kabul.acik);
+}
+
+function tartimAcikMi() {
+  return kantarAcikMi() || kabulAcikMi();
 }
 
 function kisaAd() {
@@ -910,11 +919,11 @@ export function kantarPlakaHafizaKaydet(ureticiId, plaka, daraKg) {
 // ---------------------------------------------------------------- satır içi 2. tartım (dara / ara)
 
 export function kantarSatirFormuAcikMi(id) {
-  return kantarAcikMi() && kp.satirFormId === id;
+  return tartimAcikMi() && kp.satirFormId === id;
 }
 
 export function kantarSatirFormuVarMi() {
-  return kantarAcikMi() && kp.satirFormId !== null;
+  return tartimAcikMi() && kp.satirFormId !== null;
 }
 
 export function kantarSatirFormuKapat() {
@@ -929,7 +938,7 @@ export function kantarSatirFormuKapat() {
 }
 
 export function kantarSatirDugmesi(s) {
-  if (!kantarAcikMi() || !s || s.durum === "iptal" || s.teslim) {
+  if (!tartimAcikMi() || !s || s.durum === "iptal" || s.teslim) {
     return null;
   }
   if (s.brut_kg === null || s.brut_kg === undefined || (s.dara_kg !== null && s.dara_kg !== undefined)) {
@@ -2213,9 +2222,34 @@ function kantarSayfasiCiz(zorla = false) {
     kap.append(bant);
   }
 
+  if (kabulAcikMi() && kp.kabulSlotDinleyici) {
+    const slot = el("section", "kart kabul-bolum");
+    slot.id = "kantar-kabul-slot";
+    slot.setAttribute("aria-label", "Mal kabul");
+    kap.append(slot);
+    kp.kabulSlotDinleyici(slot);
+  }
+
   const istasyon = el("div", "panel-kantar-istasyon");
-  istasyon.append(girisTartimKarti(), acikTartimlarKarti());
+  if (kantarAcikMi()) {
+    istasyon.append(girisTartimKarti(), acikTartimlarKarti());
+  } else {
+    istasyon.append(acikTartimlarKarti());
+  }
   kap.append(istasyon);
+}
+
+/** YD12: kabulPanel Web Serial kararlı okumasını ve plaka hafızasını kantarPanel'le paylaşır. */
+export function kantarKararliOku() {
+  return kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
+}
+
+export function kantarPlakaOnerileri(yazilan) {
+  return plakaEslesmeBul(kp.indeks, yazilan);
+}
+
+export function kantarKabulSlotBagla(dinleyici) {
+  kp.kabulSlotDinleyici = typeof dinleyici === "function" ? dinleyici : null;
 }
 
 // ---------------------------------------------------------------- yaşam döngüsü bağlantıları

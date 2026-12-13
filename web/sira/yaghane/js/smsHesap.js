@@ -1,7 +1,16 @@
 // T11 otomatik SMS saf hesap modülü: şifreli kayıt gövdesi, görünürlük, şablon önizleme, durum özeti ve Dikkat uyarısı.
 // DOM, tarayıcı depolaması ve ağ yok; testler Node 22+ ve tarayıcıda aynı kodu çalıştırır.
 import { kayitSifrele } from "./anahtar.js";
+import { smsSayfaSayisi } from "./kabulHesap.js";
 import { telefonDuzelt } from "./telefon.js";
+
+export { smsSayfaSayisi };
+
+/** SMS önizlemesi altında gösterilen karakter ve TR GSM sayfa özeti ("168 karakter · 2 SMS"). */
+export function smsSayfaOzeti(metin) {
+  const s = smsSayfaSayisi(metin);
+  return s.karakter + " karakter · " + s.sayfa + " SMS";
+}
 
 export const SMS_TURLER = ["SIRA_YAKLASTI", "SIKIM_BITTI"];
 

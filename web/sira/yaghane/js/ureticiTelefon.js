@@ -99,6 +99,19 @@ async function telefonlariYaz(anahtar, kisaAd, kimlikler, donustur) {
   return { yazilan };
 }
 
+/** YD12: kabul parça formundan açık YD2 onayıyla üretici kartına şifreli telefon kaydeder. Onaysızsa istek atmaz. */
+export async function ureticiTelefonKaydet(anahtar, kisaAd, ureticiId, tel, onay) {
+  if (!onay || !anahtar || !kisaAd || !ureticiId || !String(tel || "").trim()) {
+    return { atlandi: true };
+  }
+  const simdi = Date.now();
+  const denetim = telKaydi({}, tel, true, simdi);
+  if (denetim.hata) {
+    return { hata: denetim.hata };
+  }
+  return telefonlariYaz(anahtar, kisaAd, [ureticiId], (n) => telKaydi(n, tel, true, simdi));
+}
+
 /** Kartın eski "Telefon numarası tutulmaz." notunu günceller (mevcut satır kasa.js'te değişmez; yalnız ekranda). */
 function notuGuncelle(sag) {
   for (const p of sag.querySelectorAll("p.not")) {

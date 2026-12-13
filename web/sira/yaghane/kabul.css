@@ -1,0 +1,258 @@
+/* YD12 — Mal kabul akışı (araç → mal sahipleri, box ve dara, geldiği yer, getirilen bidon).
+   Kabul akışı kapalıyken bu sınıflara sahip hiçbir öğe görünmez; mevcut ekran stilleri değişmez. */
+
+.kabul-bolum {
+  margin: 14px 0 18px;
+}
+
+.kabul-baslik-satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kabul-baslik-satir h2 {
+  margin: 0;
+}
+
+.kabul-izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.kabul-alt-kart {
+  border: 1px solid #d7dcd2;
+  border-radius: 12px;
+  padding: 14px;
+  background: #fafbf8;
+}
+
+.kabul-alt-kart h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+
+.kabul-tur-secim {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kabul-tur-dugme {
+  flex: 1 1 130px;
+  min-height: 42px;
+}
+
+.kabul-alan {
+  margin-bottom: 10px;
+}
+
+.kabul-alan label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.kabul-alan input[type="text"],
+.kabul-alan input[type="number"],
+.kabul-alan input[type="tel"],
+.kabul-alan select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.kabul-satir-iki {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.kabul-cipler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.kabul-cip {
+  font-size: 13px;
+  padding: 4px 10px;
+  min-height: 34px;
+}
+
+.kabul-bekleyen-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kabul-bekleyen-oge {
+  border: 1px solid #d7dcd2;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kabul-bekleyen-oge.secili {
+  border-color: #2f6b3c;
+  background: #f2f8f3;
+}
+
+.kabul-bekleyen-ust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kabul-plaka-rozet {
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.03em;
+}
+
+.kabul-tur-rozet {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8efe7;
+  color: #214e2a;
+}
+
+.kabul-parca-form {
+  margin-top: 14px;
+  border: 2px solid #2f6b3c;
+  border-radius: 12px;
+  padding: 14px;
+  background: #fff;
+}
+
+.kabul-parca-ust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.kabul-parca-ust h3 {
+  margin: 0;
+}
+
+.kabul-dara-ozet {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #eff5ef;
+  color: #1f4d28;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 6px 0 10px;
+}
+
+.kabul-bidon-uyari {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff4e5;
+  border: 1px solid #d97706;
+  color: #8a4b00;
+  font-weight: 700;
+  font-size: 14px;
+  margin: 8px 0 10px;
+}
+
+.kabul-onay-satir {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  margin: 6px 0;
+  cursor: pointer;
+}
+
+.kabul-sonuc-bant {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #edf7ee;
+  border: 1px solid #2f6b3c;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kabul-satir-ek {
+  font-size: 12px;
+  color: #4b5563;
+  margin-top: 2px;
+}
+
+.kabul-satir-bidon-uyari {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a4b00;
+  margin-top: 2px;
+}
+
+.kabul-ayrinti-satir td {
+  background: #f8faf7;
+  padding: 10px 12px;
+}
+
+.kabul-ayrinti-izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px 14px;
+  font-size: 13px;
+}
+
+.kabul-ayrinti-oge strong {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #5c665d;
+}
+
+.kabul-teslim-ozet {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e7df;
+}
+
+.kabul-on-dara-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.kabul-on-dara-form input {
+  width: 110px;
+}
+
+.kabul-ayar-kart .secim-satir {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+  font-weight: 600;
+}

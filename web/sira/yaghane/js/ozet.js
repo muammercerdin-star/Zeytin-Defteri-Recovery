@@ -4,6 +4,7 @@
 // ekranındaki sayıyla birebir aynı çıksın diye hiçbir hesap burada yeniden yazılmaz.
 import { teslimBekliyor } from "./panel-menu.js";
 import { acikTartimlar } from "./kantar.js";
+import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { aralikHesapla } from "./rapor.js";
 import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randiman, saat, takiliDakika, tlYazi, yagMiktar } from "./ortak.js";
 import { smsDikkatUyarilari } from "./smsHesap.js";
@@ -435,13 +436,18 @@ export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
     }
     uyarilar.push(uyari);
   }
-  if (ayar.kantar_acik) {
+  if (ayar.kantar_acik || (ayar.kabul && ayar.kabul.acik)) {
     const aciklar = acikTartimlar(satirlar(veri));
-    if (aciklar.length > 0) {
+    const kabulAcik = daraBekleyenKabuller(veri.kabuller);
+    const toplamAcik = aciklar.length + kabulAcik.length;
+    if (toplamAcik > 0) {
       const bitmisAcik = aciklar.filter((s) => s.durum === "bitti").length;
-      const enEskiMs = Math.min(...aciklar.map((s) => sayi(s.gelis) || sayi(simdi)));
+      const zamanlar = aciklar
+        .map((s) => sayi(s.gelis) || sayi(simdi))
+        .concat(kabulAcik.map((k) => sayi(k.olusturma) || sayi(simdi)));
+      const enEskiMs = Math.min(...zamanlar);
       const gecenDk = Math.max(0, Math.floor((sayi(simdi) - enEskiMs) / 60000));
-      let metin = aciklar.length + " aracın boş darası henüz alınmadı.";
+      let metin = toplamAcik + " aracın boş darası henüz alınmadı.";
       if (bitmisAcik > 0) {
         metin += " (" + bitmisAcik + " tanesinin sıkımı bitti!)";
       } else if (gecenDk >= 60) {

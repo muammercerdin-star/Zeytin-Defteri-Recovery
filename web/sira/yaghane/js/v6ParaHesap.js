@@ -5,6 +5,7 @@ import { teslimBekliyor } from "./panel-menu.js";
 import { bugunBitenler, bugunToplami, randimanEki } from "./ozet.js";
 import { kg, randiman, yagMiktar } from "./ortak.js";
 import { acikTartimlar } from "./kantar.js";
+import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { AMBALAJ_TURLERI, litreMetni, tankDurumu, tonMetni } from "./stokHesap.js";
 import { yaghaneGunu } from "./raporHesap.js";
 import { tlYaz } from "./cari.js";
@@ -98,14 +99,22 @@ export function gunSonuKartlari(veri, stok, bugunMu) {
 }
 
 function kantarOgesi(veri) {
-  const acik = veri.ayar && veri.ayar.kantar_acik;
-  const aciklar = acik ? acikTartimlar(satirlar(veri)) : [];
-  if (!aciklar.length) {
+  const acik = Boolean(veri.ayar && (veri.ayar.kantar_acik || (veri.ayar.kabul && veri.ayar.kabul.acik)));
+  const siraAcik = acik ? acikTartimlar(satirlar(veri)) : [];
+  const kabulAcik = acik ? daraBekleyenKabuller(veri.kabuller) : [];
+  const toplam = siraAcik.length + kabulAcik.length;
+  if (!toplam) {
     return { id: "kantar", uyari: false, baslik: "Açık kantar tartımı", metin: acik ? "Darası alınmamış araç yok" : "Kantar kapalı", baglanti: null };
   }
-  const ilk = aciklar[0];
-  let metin = "Darası alınmamış " + aciklar.length + " araç var (Sıra #" + (ilk.sira_no || "–") + " · Kod " + ilk.kod + " · Brüt " + kg(ilk.brut_kg) + ")";
-  metin += aciklar.length > 1 ? " · +" + (aciklar.length - 1) + " araç" : "";
+  let metin;
+  if (siraAcik.length > 0) {
+    const ilk = siraAcik[0];
+    metin = "Darası alınmamış " + toplam + " araç var (Sıra #" + (ilk.sira_no || "–") + " · Kod " + ilk.kod + " · Brüt " + kg(ilk.brut_kg) + ")";
+  } else {
+    const ilkK = kabulAcik[0];
+    metin = "Darası alınmamış " + toplam + " araç var (Kabul #" + ilkK.id + " · Brüt " + kg(ilkK.brut_kg) + ")";
+  }
+  metin += toplam > 1 ? " · +" + (toplam - 1) + " araç" : "";
   return { id: "kantar", uyari: true, baslik: "Açık kantar tartımı", metin, baglanti: { href: "#kantar", ad: "Kantar ekranına git →" } };
 }
 
@@ -250,6 +259,7 @@ const RAPOR_BOLUMLERI = [
   { onEk: "Personel", anahtar: "personel", sekmeler: ["genel", "gider"] },
   { onEk: "Stok ve pirina", anahtar: "stok", sekmeler: ["genel", "stok"] },
   { onEk: "Günlük dağılım", anahtar: "gunluk", sekmeler: ["genel", "randiman"] },
+  { onEk: "Geldiği yere göre", anahtar: "yer", sekmeler: ["genel", "randiman"] },
 ];
 
 /**

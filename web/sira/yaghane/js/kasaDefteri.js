@@ -7,6 +7,7 @@ import { kayitCoz, kayitSifrele } from "./anahtar.js";
 import { kurusOku, tutarYaz, tlYaz, uzunTarih } from "./cari.js";
 import { a4GunSonuYazdir, farkYaz, gunSonuFisiYazdir } from "./fis.js";
 import { acikTartimlar } from "./kantar.js";
+import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { kantarPlakasi } from "./kantarPanel.js";
 import {
   KASA_FILTRELERI, KASA_SEKILLERI, MASRAF_KATEGORILERI, beklenenNakit, devirBul, donemAraligi, donemMasraflari,
@@ -1174,10 +1175,12 @@ async function gunSonuCiz(kap) {
 
 /** Bugünkü gün sonunda darası alınmamış açık kantar tartımlarını döndürür (kantar kapalıysa boş). */
 function gununAcikTartimlari(gun) {
-  if (!ayar().kantar_acik || gun !== bugun() || !d.veri || !Array.isArray(d.veri.sira)) {
+  const a = ayar();
+  const acik = Boolean(a.kantar_acik || (a.kabul && a.kabul.acik));
+  if (!acik || gun !== bugun() || !d.veri || !Array.isArray(d.veri.sira)) {
     return [];
   }
-  return acikTartimlar(d.veri.sira);
+  return [...acikTartimlar(d.veri.sira), ...daraBekleyenKabuller(d.veri.kabuller)];
 }
 
 function gunSonuKantarUyarisi(aciklar) {
@@ -1192,7 +1195,11 @@ function gunSonuKantarUyarisi(aciklar) {
     if (plaka) {
       parcalar.push(plaka);
     }
-    parcalar.push("Sıra " + (s.sira_no || "–") + " · Kod " + s.kod);
+    if (s.kod) {
+      parcalar.push("Sıra " + (s.sira_no || "–") + " · Kod " + s.kod);
+    } else {
+      parcalar.push("Kabul #" + s.id + " · İsim bekliyor");
+    }
     parcalar.push("Brüt " + Number(s.brut_kg || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg");
     liste.append(el("li", null, parcalar.join(" · ")));
   }

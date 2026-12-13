@@ -4,6 +4,7 @@
 // Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
 // kuyruğundan geçer (islem). Okutulan link ya da kod sunucuya gönderilmez; eşleştirme /gun listesinde yapılır.
 import { dugme, el, onaylandiMi, yagUyarisi } from "./ortak.js";
+import { bidonOzeti, bidonUyarisi } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import {
   HER_SEFER, dolumIslemleri, dolumKarari, havuzKarari, havuzOku, havuzYaz, istasyonAcikMi, istasyonOku, istasyonYaz,
@@ -299,6 +300,23 @@ export function istasyonKur(b) {
   function tusCiz(ic) {
     const s = d.satir;
     ic.append(kartBaslik(s));
+    const bidonYazi = bidonOzeti(s.bidon_adet, s.bidon_lt);
+    if (bidonYazi) {
+      ic.append(el("p", "istasyon-not", "Getirilen bidon: " + bidonYazi));
+    }
+    const a = ayar();
+    const sezonRandiman = a && a.kabul ? a.kabul.sezon_randiman : null;
+    const bidonUyari = bidonUyarisi({
+      netKg: s.kg,
+      bidonAdet: s.bidon_adet,
+      bidonLt: s.bidon_lt,
+      sezonRandiman,
+    });
+    if (bidonUyari) {
+      const u = el("p", "istasyon-bidon-uyari", bidonUyari.metin);
+      u.setAttribute("role", "status");
+      ic.append(u);
+    }
     if (d.mevcut) {
       ic.append(el("p", "istasyon-not", "Yağı zaten yazılmış (" + sayiYaz(d.mevcut) + " " + birimYazi() + "). Düzeltebilirsin; SMS yeniden gitmez."));
     }

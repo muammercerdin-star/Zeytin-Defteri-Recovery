@@ -14,6 +14,7 @@ import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
+import { kabulTeslimOzeti } from "./kabulPanel.js";
 import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
 import { api, asitYazi, dugme, el, kg, randiman, saat, yagMiktar } from "./ortak.js";
 import { telAlanlari, telefonAyarBolumu, telefonMaskesi, telefonuKoru, ureticiTelefonKarti } from "./ureticiTelefon.js";
@@ -879,7 +880,7 @@ function sonucKarti(s) {
     }
     return d;
   };
-  const kap = s.kap === "dokme" ? "dökme" : s.kasa + (s.kap === "cuval" ? " çuval" : " kasa");
+  const kap = s.kap === "dokme" ? "dökme" : s.kasa + (s.kap === "cuval" ? " çuval" : s.kap === "box" ? " box" : " kasa");
   const ort = gununRandimani();
   izgara.append(
     sayiKutusu("Zeytin", kg(s.kg), kap),
@@ -889,6 +890,10 @@ function sonucKarti(s) {
   );
   kantarTeslimOzeti(izgara, s);
   kart.append(izgara);
+  const kabulOzeti = kabulTeslimOzeti(s);
+  if (kabulOzeti) {
+    kart.append(kabulOzeti);
+  }
   return kart;
 }
 

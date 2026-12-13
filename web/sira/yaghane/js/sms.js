@@ -1,6 +1,6 @@
 // T11 otomatik SMS ofis arayüzü ve tarayıcı köprüsü (yalnız yeni görünüm).
 // sms_acik = 0 iken yeni müşteri formuna kutu eklemez, numara şifrelenmez ve sunucuya gönderilmez.
-import { kayitCoz } from "./anahtar.js";
+import { adCoz, kayitCoz } from "./anahtar.js";
 import { api, dugme, el } from "./ortak.js";
 import { telefonDuzelt } from "./telefon.js";
 import {
@@ -13,6 +13,7 @@ import {
   smsKayitGovdesi,
   smsKayitTurleri,
   smsSablonOnizlemeleri,
+  smsSayfaOzeti,
 } from "./smsHesap.js";
 
 const s = {
@@ -35,6 +36,15 @@ function $(id) {
 function veriAnahtari() {
   const a = s.yardim.anahtarlar ? s.yardim.anahtarlar() : null;
   return a ? a.veri : null;
+}
+
+function adAnahtari() {
+  const a = s.yardim.anahtarlar ? s.yardim.anahtarlar() : null;
+  return a ? a.ad : null;
+}
+
+function kabulAcikMi(veri) {
+  return Boolean(veri && veri.ayar && veri.ayar.kabul && veri.ayar.kabul.acik);
 }
 
 function mesaj(metin, tur) {
@@ -125,16 +135,48 @@ export async function smsKayitGonder(siraYanit, tel) {
   smsDurumYukle();
 }
 
+/** YD12: kabul parça formundan açık T11 SMS onayıyla kayıt (eski ve yeni görünümde çalışır). */
+export async function smsKayitGonderKabul(siraYanit, tel, izinVerildi) {
+  if (!izinVerildi || !smsAcikMi(s.veri) || !siraYanit || !siraYanit.id) {
+    return;
+  }
+  const sonuc = await smsKayitGovdesi({
+    yaghaneId: s.veri.sms.yaghane_id,
+    siraId: siraYanit.id,
+    tel,
+    izinVerildi: true,
+    acik: true,
+    veriAnahtari: veriAnahtari(),
+    kisaAd: kisaAd(),
+    turler: smsKayitTurleri(s.veri),
+  });
+  if (!sonuc) {
+    return;
+  }
+  if (sonuc.hata) {
+    mesaj(sonuc.hata, "hata");
+    return;
+  }
+  const r = await api("/api/yaghane/sms/kayit", "POST", sonuc.govde).catch(() => null);
+  if (!r || r.status !== 201) {
+    mesaj((r && r.body && r.body.mesaj) || "SMS kaydı eklenemedi; sıra kaydedildi.", "hata");
+    return;
+  }
+  smsDurumYukle();
+  kopruCalistir();
+}
+
 // ---------------------------------------------------------------- Ofis tarayıcı köprüsü (K1-A)
 
 async function kopruCalistir() {
-  if (typeof document === "undefined" || !yeniGorunumMu()) {
+  if (typeof document === "undefined" || (!yeniGorunumMu() && !kabulAcikMi(s.veri))) {
     return;
   }
   if (!kopruCalismaliMi(s.veri, document.hidden, s.kopruMesgul)) {
     return;
   }
   const anahtar = veriAnahtari();
+  const adKey = adAnahtari();
   const fabrika = kisaAd();
   if (!anahtar || !fabrika) {
     return;
@@ -152,7 +194,15 @@ async function kopruCalistir() {
       if (!tel) {
         continue;
       }
-      const g = await api("/api/yaghane/sms/gonder", "POST", { id: satir.id, tel }).catch(() => null);
+      const govde = { id: satir.id, tel };
+      // YD12: isimli kayıt SMS'inde ad yalnız tarayıcıda çözülür ve gönderim isteğinde geçici iletilir.
+      if (satir.tur === "KAYIT_ALINDI" && satir.ad_sifreli && adKey) {
+        const ad = await adCoz(adKey, fabrika, satir.ad_sifreli);
+        if (ad) {
+          govde.ad = ad;
+        }
+      }
+      const g = await api("/api/yaghane/sms/gonder", "POST", govde).catch(() => null);
       if (!g) {
         break;
       }
@@ -231,7 +281,10 @@ async function bekleyenleriTemizle() {
 
 function sablonKutusu(d) {
   const kap = el("div", "panel-sms-bolum");
-  kap.append(el("h3", "panel-sms-alt-baslik", "Şablon önizlemeleri (isim, kg ve tutar içermez)"));
+  const baslik = kabulAcikMi(s.veri)
+    ? "Şablon önizlemeleri (kayıt SMS'i yalnız gönderimde ad ve net kg içerir)"
+    : "Şablon önizlemeleri (isim, kg ve tutar içermez)";
+  kap.append(el("h3", "panel-sms-alt-baslik", baslik));
   const liste = el("ul", "panel-sms-sablonlar");
   const ornekler = (d && d.sablonlar) || smsSablonOnizlemeleri(fabrikaAdi(), d ? d.esik_kisi : 2);
   const turler = ["SIRA_YAKLASTI", "SIKIM_BITTI", "RANDEVU_HATIRLATMA"];
@@ -242,7 +295,9 @@ function sablonKutusu(d) {
   for (const tur of turler) {
     const li = el("li", "panel-sms-sablon");
     const ek = tur === "RANDEVU_HATIRLATMA" ? " (önizleme)" : "";
-    li.append(el("strong", null, (SMS_TUR_ADLARI[tur] || tur) + ek), el("span", null, ornekler[tur] || ""));
+    const metin = ornekler[tur] || "";
+    const sayfa = metin ? " (" + smsSayfaOzeti(metin) + ")" : "";
+    li.append(el("strong", null, (SMS_TUR_ADLARI[tur] || tur) + ek + sayfa), el("span", null, metin));
     liste.append(li);
   }
   kap.append(liste);

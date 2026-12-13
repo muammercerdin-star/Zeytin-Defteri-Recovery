@@ -316,3 +316,61 @@ export async function plakaCoz(anahtar, kisaAd, metin) {
     return null;
   }
 }
+
+// ---------------------------------------------------------------- geldiği yer / köy-mevki (YD12, şifreli)
+// Geldiği yer kişisel veriyle birleşince kişiyi belirleyebilir: sunucu düz köy adı görmez.
+// Ad, veri ve plaka anahtarlarından ayrı HKDF info ("zeytin-sira/yer/...") ve ayrı AAD ("zeytin-sira-yer|...") kullanılır.
+
+export const YER_EN_COK_KARAKTER = 40;
+export const YER_EN_COK_BAYT = 80;
+export const YER_EK_VERI = "zeytin-sira-yer";
+
+/** AES-GCM 256 geldiği yer anahtarı (dışarı aktarılamaz). */
+export async function yerAnahtari(sir, kisaAd) {
+  const ham = await hkdf(sir, "zeytin-sira/yer/" + kisaAd, 256);
+  return crypto.subtle.importKey("raw", ham, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+/** Geldiği yeri temizler; en çok 40 karakter ve 80 UTF-8 bayta keser. */
+export function yerTemizle(yer) {
+  let temiz = String(yer || "").replace(/\s+/g, " ").trim();
+  const harfler = Array.from(temiz);
+  if (harfler.length > YER_EN_COK_KARAKTER) {
+    temiz = harfler.slice(0, YER_EN_COK_KARAKTER).join("").trim();
+  }
+  while (enc.encode(temiz).length > YER_EN_COK_BAYT) {
+    temiz = temiz.slice(0, -1);
+  }
+  return temiz;
+}
+
+/** Geldiği yeri şifreler: "1." + b64u(iv(12) + şifreli + etiket(16)). Boşsa null. */
+export async function yerSifrele(anahtar, kisaAd, yer) {
+  const temiz = yerTemizle(yer);
+  if (!temiz || !anahtar) {
+    return null;
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv, additionalData: enc.encode(YER_EK_VERI + "|" + kisaAd) };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, enc.encode(temiz)));
+  const birlesik = new Uint8Array(iv.length + ct.length);
+  birlesik.set(iv, 0);
+  birlesik.set(ct, iv.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Çözülemezse (yanlış anahtar, başka fabrika, bozuk) null. */
+export async function yerCoz(anahtar, kisaAd, metin) {
+  if (!anahtar || typeof metin !== "string" || !metin.startsWith(SURUM + ".")) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: enc.encode(YER_EK_VERI + "|" + kisaAd) };
+    const acik = await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12));
+    return dec.decode(acik);
+  } catch {
+    return null;
+  }
+}

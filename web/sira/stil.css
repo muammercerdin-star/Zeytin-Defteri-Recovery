@@ -337,6 +337,8 @@ body.tv.bosta { cursor: none; }
 .fis-alan.etiket .etiket-no { font-size: 24pt; font-weight: 900; line-height: 1; margin: 0; white-space: nowrap; }
 .fis-alan.etiket .etiket-kod { font-size: 13pt; font-weight: 800; letter-spacing: 0.06em; margin: 0; white-space: nowrap; }
 .fis-alan.etiket .fis-qr { width: 38mm; height: 38mm; margin: 0.5mm auto 0.7mm; }
+.fis-alan.etiket .etiket-tartim { font-size: 8.5pt; font-weight: 700; margin: 0 0 0.5mm; }
+.fis-alan.etiket .etiket-bidon { font-size: 8pt; font-weight: 800; margin: 0 0 0.5mm; border: 0.3mm solid #000; padding: 0.3mm 1mm; }
 .fis-alan.etiket .etiket-alt { font-size: 7pt; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------------------------------------------------------- YD3: istasyon (havuzcu tableti) ve okutma */
@@ -353,6 +355,7 @@ body.istasyon-acik #mesajlar { position: fixed; top: 0; left: 0; right: 0; z-ind
 .istasyon-yonerge { font-size: 22px; font-weight: 700; text-align: center; margin: 12px 0; }
 .istasyon-not { font-size: 16px; text-align: center; }
 .istasyon-uyari { font-size: 24px; font-weight: 800; text-align: center; color: #8A4B00; margin: 16px 0; }
+.istasyon-bidon-uyari { font-size: 18px; font-weight: 800; text-align: center; color: #8A4B00; background: #FFF4E5; border: 2px solid #D97706; border-radius: 12px; padding: 10px 14px; margin: 8px 0 12px; }
 .istasyon-kart { text-align: center; padding: 12px; border: 2px solid #ccc; border-radius: 14px; margin-bottom: 12px; }
 .istasyon-no { font-size: 44px; font-weight: 900; line-height: 1.1; }
 .istasyon-kod { font-size: 26px; font-weight: 800; letter-spacing: 0.08em; }

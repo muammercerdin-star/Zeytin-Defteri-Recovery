@@ -85,12 +85,12 @@ function kantarFisSatirlari(b) {
   return out;
 }
 
-/** Fişteki tartım satırı: "80 kasa · 800 kg", "12 çuval · 600 kg", "dökme · 2.400 kg". */
+/** Fişteki tartım satırı: "80 kasa · 800 kg", "2 box · 530 kg", "12 çuval · 600 kg", "dökme · 2.400 kg". */
 function tartimMetniFis(b) {
   if (b.kap === "dokme") {
     return "dökme · " + kgMetni(b.kg);
   }
-  const birim = b.kap === "cuval" ? " çuval" : " kasa";
+  const birim = b.kap === "cuval" ? " çuval" : b.kap === "box" ? " box" : " kasa";
   if (!(Number(b.kasa) > 0)) {
     return kgMetni(b.kg);
   }
@@ -130,7 +130,8 @@ export function fisSatirlari(b) {
   if (b.kap === "dokme") {
     satirlar.push({ tur: "not", metin: "Son 2 hane: telefonun (yoksa QR'ı okut)" });
   } else {
-    satirlar.push({ tur: "not", metin: "Son 2 hane: telefonun (yoksa " + (b.kap === "cuval" ? "çuval" : "kasa") + " sayın)" });
+    const kapAd = b.kap === "cuval" ? "çuval" : b.kap === "box" ? "box" : "kasa";
+    satirlar.push({ tur: "not", metin: "Son 2 hane: telefonun (yoksa " + kapAd + " sayın)" });
   }
   return satirlar;
 }
@@ -194,7 +195,7 @@ export function sonucFisSatirlari(b) {
   if (b.kap === "dokme") {
     kap = " (dökme)";
   } else if (Number(b.kasa) > 0) {
-    kap = " (" + b.kasa + (b.kap === "cuval" ? " çuval)" : " kasa)");
+    kap = " (" + b.kasa + (b.kap === "cuval" ? " çuval)" : b.kap === "box" ? " box)" : " kasa)");
   }
   satirlar.push({ tur: "satir", metin: "Zeytin: " + kgMetni(b.kg) + kap });
   satirlar.push(...kantarFisSatirlari(b));
@@ -455,8 +456,9 @@ export function etiketAdSinifi(ad) {
 /**
  * 58 mm yapışkan etiketin satırları (saf; testler bunu denetler). Malla birlikte fabrikada dolaşır ve üç yerde
  * okutulur. En üstte tam ad soyad (yalnız bu tarayıcıda çözülmüşse; sunucuya düz gitmez), çok büyük sıra no ve kod,
- * en az 38 mm QR, tarih-saat ve fabrika kısa adı. Tanıtım ve uzun not satırları yoktur.
- * b: {kisaAd, siraNo, kod, zaman, ad, link}
+ * en az 38 mm QR, isteğe bağlı kap × adet · net kg (YD12), varsa bidon eksik uyarısı, tarih-saat ve fabrika kısa adı.
+ * Geldiği yer, tanıtım ve uzun not satırları etikete yazılmaz.
+ * b: {kisaAd, siraNo, kod, zaman, ad, link, kap?, kasa?, kg?, bidonEksikLt?}
  */
 export function etiketSatirlari(b) {
   const satirlar = [];
@@ -468,6 +470,13 @@ export function etiketSatirlari(b) {
   satirlar.push({ tur: "etiket-kod", metin: "Kod " + b.kod });
   if (b.link) {
     satirlar.push({ tur: "qr", metin: b.link });
+  }
+  if (Number(b.kg) > 0) {
+    satirlar.push({ tur: "etiket-tartim", metin: tartimMetniFis(b) });
+  }
+  const eksikLt = Math.round(Number(b.bidonEksikLt || 0));
+  if (eksikLt > 0) {
+    satirlar.push({ tur: "etiket-bidon", metin: "Bidon eksik ~" + eksikLt.toLocaleString("tr-TR") + " lt" });
   }
   satirlar.push({ tur: "etiket-alt", metin: fisZamani(b.zaman) + " · " + (b.kisaAd || "") });
   return satirlar;
@@ -614,7 +623,7 @@ export function kantarCikisFisSatirlari(b) {
   out.push({ tur: "etiket", metin: "NET ZEYTİN" });
   out.push({ tur: "no", metin: kgMetni(b.kg) });
   if (b.kap && b.kap !== "dokme" && Number(b.kasa) > 0) {
-    out.push({ tur: "bilgi", metin: b.kasa + (b.kap === "cuval" ? " çuval" : " kasa") });
+    out.push({ tur: "bilgi", metin: b.kasa + (b.kap === "cuval" ? " çuval" : b.kap === "box" ? " box" : " kasa") });
   }
   const kaynak = kaynakMetni(b.tartimKaynak);
   if (kaynak) {

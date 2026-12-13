@@ -2,6 +2,7 @@
 // kuyruğa girer, ekranda hemen görünür, bağlantı gelince sırayla gönderilir.
 import { adCoz } from "./anahtar.js";
 import { etiketYazdir, fisYazdir, sonucFisiYazdir } from "./fis.js";
+import { bidonUyarisi } from "./kabulHesap.js";
 import { istasyonKur } from "./istasyon.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
@@ -369,6 +370,13 @@ function siradaSatiri(s, ad, ilk, son) {
 function fisBas(bilgi) {
   const v = durum.veri;
   const yazdir = v.ayar.istasyon && v.ayar.istasyon.fis_turu === "etiket58" ? etiketYazdir : fisYazdir;
+  const sezonRandiman = v.ayar && v.ayar.kabul ? v.ayar.kabul.sezon_randiman : null;
+  const uy = bidonUyarisi({
+    netKg: bilgi.kg,
+    bidonAdet: bilgi.bidon_adet,
+    bidonLt: bilgi.bidon_lt,
+    sezonRandiman,
+  });
   yazdir({
     fabrika: v.yaghane.ad,
     kisaAd: v.yaghane.kisa_ad,
@@ -381,12 +389,13 @@ function fisBas(bilgi) {
     ad: bilgi.ad,
     link: listeliLink(bilgi.token ? window.location.origin + "/" + bilgi.token : bilgi.link, durum.listeHam),
     site: window.location.host,
+    bidonEksikLt: uy ? uy.eksikLt : 0,
   });
 }
 
 function digerIslemler(s, ad) {
   const kutu = el("div", "dugmeler");
-  kutu.append(dugme("Fiş yazdır", "", () => fisBas({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token })));
+  kutu.append(dugme("Fiş yazdır", "", () => fisBas({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt })));
   const kayit = defter().al(s.kod);
   if (kayit) {
     const gonderKutu = el("div", "dugmeler");

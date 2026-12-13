@@ -2,9 +2,10 @@
 // Sunucu yalnız anonim günlük toplamları ve şifreli kasa/cari satırlarını verir; tutarlar ve kategoriler bu
 // bilgisayarda fabrika anahtarıyla çözülür. Hiçbir çözülmüş veri depolamaya yazılmaz; DOM'a yalnız textContent ile
 // yazılır (CSP uyumlu, satır içi stil yok, grafik kütüphanesi yok).
-import { kayitCoz } from "./anahtar.js";
+import { kayitCoz, yerCoz } from "./anahtar.js";
 import { tlYaz } from "./cari.js";
 import { a4RaporYazdir } from "./fis.js";
+import { yerRaporuHesapla } from "./kabulHesap.js";
 import { api, dugme, el } from "./ortak.js";
 import {
   DONEMLER,
@@ -63,6 +64,11 @@ function kullaniciAdi() {
 function veriAnahtari() {
   const a = r.yardim.anahtarlar ? r.yardim.anahtarlar() : null;
   return a && a.veri ? a.veri : null;
+}
+
+function yerAnahtari() {
+  const a = r.yardim.anahtarlar ? r.yardim.anahtarlar() : null;
+  return a && a.yer ? a.yer : null;
 }
 
 function anahtarHazir() {
@@ -294,12 +300,39 @@ async function donemVerisiniGetir(donem) {
     personelOdemeler: [],
   });
 
+  let yerAcik = false;
+  let yerKilitli = false;
+  let yerSatirlari = [];
+  if (Array.isArray(raporBody.yer_satirlari)) {
+    yerAcik = true;
+    const yk = yerAnahtari();
+    const ka = kisaAd();
+    if (r.anahtarDurumu === "tamam" && yk && ka) {
+      const cozulmus = [];
+      for (const s of raporBody.yer_satirlari) {
+        if (!s || !s.yer_sifreli) {
+          continue;
+        }
+        const yer = await yerCoz(yk, ka, s.yer_sifreli);
+        if (yer) {
+          cozulmus.push({ yer, kg: Number(s.kg || 0) });
+        }
+      }
+      yerSatirlari = yerRaporuHesapla(cozulmus);
+    } else {
+      yerKilitli = true;
+    }
+  }
+
   return {
     ozet,
     kasaAcik,
     paraKilitli,
     stokAcik,
     personelAcik,
+    yerAcik,
+    yerKilitli,
+    yerSatirlari,
   };
 }
 
@@ -653,6 +686,47 @@ function gunlukTabloBolumu(oz) {
   return bolum;
 }
 
+function yerBolumu(sonuc) {
+  if (!sonuc.yerAcik) {
+    return null;
+  }
+  const bolum = el("section", "kart panel-kasa-kart");
+  bolum.id = "rapor-yer-kart";
+  bolum.append(el("h3", "panel-kasa-baslik", "Geldiği yere göre"));
+  if (sonuc.yerKilitli) {
+    bolum.append(el("p", "not", "Geldiği yer dağılımı fabrika anahtarıyla çözülür; bu bilgisayarda anahtar yok."));
+    return bolum;
+  }
+  const satirlar = sonuc.yerSatirlari || [];
+  if (!satirlar.length) {
+    bolum.append(el("p", "not", "Bu dönemde geldiği yer kaydı yok."));
+    return bolum;
+  }
+  const kutu = el("div", "panel-ekstre-kutu panel-rapor-tablo-kutu");
+  const tablo = el("table", "panel-ekstre-tablo");
+  const thead = el("thead");
+  const bas = el("tr");
+  for (const ad of ["Köy / Mevki", "Müşteri", "Net zeytin"]) {
+    bas.append(el("th", null, ad));
+  }
+  thead.append(bas);
+  const tbody = el("tbody");
+  for (const y of satirlar) {
+    const tr = el("tr");
+    tr.append(
+      el("td", null, y.yer),
+      el("td", "tutar", sayiYaz(y.musteriSayisi)),
+      el("td", "tutar", kgYaz(y.netKg))
+    );
+    tbody.append(tr);
+  }
+  tablo.append(thead, tbody);
+  kutu.append(tablo);
+  bolum.append(kutu);
+  bolum.append(el("p", "not panel-rapor-dip", "Geldiği yer bilgisi yalnız bu tarayıcıda çözülüp gruplanır; sunucu düz köy adı görmez."));
+  return bolum;
+}
+
 function ciz() {
   if (!r.kap || !r.aktif) {
     return;
@@ -683,6 +757,10 @@ function ciz() {
   const personel = personelBolumu(r.ozet);
   if (personel) {
     r.kap.append(personel);
+  }
+  const yer = yerBolumu(r.ozet);
+  if (yer) {
+    r.kap.append(yer);
   }
   r.kap.append(gunlukTabloBolumu(oz));
 }

@@ -7,7 +7,7 @@ import { sonIki, telefonDuzelt } from "./telefon.js";
 
 export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kap", "kasa", "kg", "yedek"];
 IZINLI_ALANLAR.push("brut_kg", "ara_kg", "dara_kg", "tahmini_dara", "plaka_sifreli", "tartim_kaynak", "uretici_id");
-export const KAPLAR = ["kasa", "cuval", "dokme"];
+export const KAPLAR = ["kasa", "cuval", "dokme", "box"];
 
 /** Kap ve adet: dökmede adet 0 (sorulmaz); kasa/çuvalda 0-500 tam sayı (boş bırakılamaz). Dönen {kap, kasa} ya da {hata}. */
 export function kapVeAdet(form) {
@@ -16,12 +16,13 @@ export function kapVeAdet(form) {
     return { kap, kasa: 0 };
   }
   const ham = String(form.kasa ?? "").trim();
+  const hataMesaji = kap === "cuval" ? "Çuval sayısını yaz." : kap === "box" ? "Box sayısını yaz." : "Kasa sayısını yaz.";
   if (ham === "" || !/^[0-9]+$/.test(ham)) {
-    return { hata: kap === "cuval" ? "Çuval sayısını yaz." : "Kasa sayısını yaz." };
+    return { hata: hataMesaji };
   }
   const kasa = Number(ham);
   if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
-    return { hata: kap === "cuval" ? "Çuval sayısını yaz." : "Kasa sayısını yaz." };
+    return { hata: hataMesaji };
   }
   return { kap, kasa };
 }

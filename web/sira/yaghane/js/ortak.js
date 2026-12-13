@@ -1,7 +1,7 @@
 // Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
 // Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
 import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz, veriAnahtari } from "./anahtar.js";
-import { plakaAnahtari } from "./anahtar.js";
+import { plakaAnahtari, yerAnahtari } from "./anahtar.js";
 import { adMaskele } from "./maske.js";
 import { apiHatasi, buSayfa } from "./hataBildir.js";
 import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
@@ -379,7 +379,7 @@ export function geriAlMetni(s) {
 
 // ---------------------------------------------------------------- kap: kasa / çuval / dökme
 
-export const KAP_ADI = { kasa: "kasa", cuval: "çuval", dokme: "dökme" };
+export const KAP_ADI = { kasa: "kasa", cuval: "çuval", dokme: "dökme", box: "box" };
 
 /** Tartım yazısı: "80 kasa · 800 kg", "12 çuval · 600 kg", "dökme · 2.400 kg"; adet yoksa yalnız kilo. */
 export function tartimYazi(kap, adet, kgDeger) {
@@ -429,7 +429,7 @@ export function kapSecimiBagla(form) {
 export function kasaUyarisi(kasa, kgDeger, kap = "kasa") {
   const k = Number(kasa);
   const z = Number(kgDeger);
-  if (kap === "dokme" || !(k > 0) || !(z > 0)) {
+  if (kap === "dokme" || kap === "box" || !(k > 0) || !(z > 0)) {
     return "";
   }
   const birim = kap === "cuval" ? "Çuval" : "Kasa";
@@ -609,6 +609,7 @@ export async function cihazAnahtari(d, kisaAd, sunucuIzi) {
     // Kasa / cari / üretici kayıtlarının anahtarı (T3a); ad anahtarından ayrıdır.
     veri: await veriAnahtari(sir, kisaAd),
     plaka: await plakaAnahtari(sir, kisaAd),
+    yer: await yerAnahtari(sir, kisaAd),
     durum: "tamam",
     parola: kayitli,
   };

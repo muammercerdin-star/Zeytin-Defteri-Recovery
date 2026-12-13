@@ -1,0 +1,1266 @@
+// YD12 — Mal kabul akışı arayüzü: araç kabulü → isim bekleyen araçlar → mal sahibi (parça) formu,
+// box darası, geldiği yer (şifreli), getirilen bidon ve tahmini yağ uyarısı, satır/teslim ayrıntısı.
+// Kabul akışı kapalıyken (kabul_acik = 0) yalnız Ayarlar'da açma-kapama kartı görünür; göç yoksa hiçbir şey eklenmez.
+// CSP: satır içi stil ve HTML yok; ad, plaka ve geldiği yer yalnız bellekte çözülür, depoya yazılmaz.
+import { plakaCoz, plakaSifrele, yerCoz } from "./anahtar.js";
+import { ureticiAra } from "./cari.js";
+import { destekModu } from "./destekGorunum.js";
+import {
+  BIDON_LITRELERI,
+  KABUL_KAPLAR,
+  KABUL_KAP_ETIKET,
+  bidonOzeti,
+  bidonUyarisi,
+  boxDaraHesapla,
+  kabulParcaGovdesi,
+  sonYerOnerileri,
+} from "./kabulHesap.js";
+import { plakaBicimle, sayiOku, serialSupported } from "./kantar.js";
+import {
+  kantarKabulSlotBagla,
+  kantarKararliOku,
+  kantarPlakaOnerileri,
+  kantarPlakasi,
+} from "./kantarPanel.js";
+import { ureticiListesiAl, ureticilerYukle } from "./kasa.js";
+import { islemKimligi } from "./kuyruk.js";
+import { api, dugme, el, kg, saat, tartimYazi } from "./ortak.js";
+import { smsKayitGonderKabul } from "./sms.js";
+import { smsAcikMi } from "./smsHesap.js";
+import { telefonOzelligiAcik, ureticiTelefonKaydet } from "./ureticiTelefon.js";
+import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
+
+const kb = {
+  yardim: null,
+  veri: null,
+  anahtarDurumu: null,
+  yerler: new Map(),
+  plakalar: new Map(),
+  acikKabulId: null,
+  seciliTur: "dokme",
+  onDaraKabulId: null,
+  sonEklenen: null,
+  ayrintiAcik: new Set(),
+  ayarKap: null,
+  eskiAyarKap: null,
+  bolumKap: null,
+  kantarSlot: null,
+  ureticiYuklendiIzi: "",
+  formDurum: null,
+};
+
+function $(id) {
+  return document.getElementById(id);
+}
+
+function kabulAyari() {
+  return (kb.veri && kb.veri.ayar && kb.veri.ayar.kabul) || null;
+}
+
+export function kabulGocVarMi(veri = kb.veri) {
+  return Boolean(veri && veri.ayar && veri.ayar.kabul && veri.ayar.kabul.goc);
+}
+
+export function kabulAcikMi(veri = kb.veri) {
+  return Boolean(veri && veri.ayar && veri.ayar.kabul && veri.ayar.kabul.acik);
+}
+
+function kisaAd() {
+  return kb.veri && kb.veri.yaghane ? kb.veri.yaghane.kisa_ad : "";
+}
+
+function anahtarDurumuHazir() {
+  return kb.anahtarDurumu === "tamam";
+}
+
+function anahtarlarAl() {
+  const d = kb.yardim && kb.yardim.durum ? kb.yardim.durum : {};
+  return {
+    ad: d.anahtar || null,
+    liste: d.listeHam || null,
+    veri: d.veriAnahtar || null,
+    plaka: d.plakaAnahtar || null,
+    yer: d.yerAnahtar || null,
+  };
+}
+
+function mesaj(metin, tur, ek) {
+  if (kb.yardim && kb.yardim.mesajGoster) {
+    kb.yardim.mesajGoster(metin, tur, ek);
+  }
+}
+
+function sayiMetin(v) {
+  if (v === null || v === undefined || v === "") {
+    return "";
+  }
+  return Number(v).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+}
+
+function girisMetni(n) {
+  if (n === null || n === undefined || n === "") {
+    return "";
+  }
+  return String(n).replace(".", ",");
+}
+
+// ---------------------------------------------------------------- bellek önbelleği (yer ve plaka çözümü)
+
+async function yerCozSatir(s) {
+  const a = anahtarlarAl().yer;
+  if (!s || !s.yer_sifreli || !a || !kisaAd()) {
+    return "";
+  }
+  if (!kb.yerler.has(s.yer_sifreli)) {
+    const acik = await yerCoz(a, kisaAd(), s.yer_sifreli);
+    kb.yerler.set(s.yer_sifreli, acik || "");
+  }
+  return kb.yerler.get(s.yer_sifreli) || "";
+}
+
+async function plakaCozNesne(o) {
+  const a = anahtarlarAl().plaka;
+  if (!o || !o.plaka_sifreli || !a || !kisaAd()) {
+    return "";
+  }
+  if (!kb.plakalar.has(o.plaka_sifreli)) {
+    const acik = await plakaCoz(a, kisaAd(), o.plaka_sifreli);
+    kb.plakalar.set(o.plaka_sifreli, acik || "");
+  }
+  return kb.plakalar.get(o.plaka_sifreli) || "";
+}
+
+export function kabulYeri(s) {
+  if (!s || !s.yer_sifreli) {
+    return "";
+  }
+  return kb.yerler.get(s.yer_sifreli) || "";
+}
+
+export function kabulPlakasi(o) {
+  if (!o || !o.plaka_sifreli) {
+    return "";
+  }
+  return kb.plakalar.get(o.plaka_sifreli) || kantarPlakasi(o) || "";
+}
+
+export function kabulBidonEksikLt(s) {
+  const ayar = kabulAyari();
+  if (!s || !ayar || !ayar.sezon_randiman) {
+    return 0;
+  }
+  const u = bidonUyarisi({
+    netKg: s.kg,
+    bidonAdet: s.bidon_adet,
+    bidonLt: s.bidon_lt,
+    sezonRandiman: ayar.sezon_randiman,
+  });
+  return u ? u.eksikLt : 0;
+}
+
+// ---------------------------------------------------------------- Ayarlar kartı (#kabul-ayar-kart)
+
+function ayarKartiCiz(kap) {
+  if (!kap) {
+    return;
+  }
+  const goc = kabulGocVarMi();
+  kap.classList.toggle("gizli", !goc);
+  if (!goc) {
+    kap.textContent = "";
+    return;
+  }
+  const odak = typeof document !== "undefined" ? document.activeElement : null;
+  if (odak && kap.contains(odak) && (odak.tagName === "INPUT" || odak.tagName === "SELECT")) {
+    return;
+  }
+  const ayar = kabulAyari() || {};
+  const kisitli = yetkiKisitliMi(kb.veri);
+  kap.textContent = "";
+  const baslik = el("h2", null, "Mal kabul akışı");
+  baslik.id = "kabul-ayar-baslik";
+  kap.append(baslik);
+  kap.append(
+    el(
+      "p",
+      "not",
+      "Açınca ofis ve kantar tabletinde araç kabulü → isim bekleyen araçlar → mal sahibi (parça) akışı, box darası, geldiği yer ve getirilen bidon uyarısı açılır. Kapalıyken mevcut ekranlar değişmez."
+    )
+  );
+  if (kisitli) {
+    kap.append(el("p", "not yetki-not", YETKI_MESAJI));
+  }
+  const form = el("form", "kabul-ayar-form");
+  form.noValidate = true;
+  const acikKutu = el("input");
+  acikKutu.type = "checkbox";
+  acikKutu.id = kap === kb.eskiAyarKap ? "kabul-acik-eski" : "kabul-acik";
+  acikKutu.checked = Boolean(ayar.acik);
+  acikKutu.disabled = kisitli;
+  const acikEtiket = el("label", "secim-satir");
+  acikEtiket.htmlFor = acikKutu.id;
+  acikEtiket.append(acikKutu, document.createTextNode(" Kabul akışını aç"));
+
+  const daraAlan = el("div", "kabul-alan");
+  const daraEtiket = el("label", null, "Box darası (kg, boş bırakılabilir)");
+  const daraGiris = el("input");
+  daraGiris.type = "text";
+  daraGiris.inputMode = "decimal";
+  daraGiris.id = kap === kb.eskiAyarKap ? "kabul-box-dara-eski" : "kabul-box-dara";
+  daraEtiket.htmlFor = daraGiris.id;
+  daraGiris.placeholder = "örn. 35";
+  daraGiris.value = ayar.box_dara_kg === null || ayar.box_dara_kg === undefined ? "" : girisMetni(ayar.box_dara_kg);
+  daraGiris.disabled = kisitli;
+  daraAlan.append(daraEtiket, daraGiris);
+
+  const dugmeler = el("div", "dugmeler");
+  const kaydet = el("button", "ana", "Kaydet");
+  kaydet.type = "submit";
+  kaydet.disabled = kisitli;
+  if (kisitli) {
+    kaydet.setAttribute("aria-disabled", "true");
+    kaydet.title = YETKI_MESAJI;
+  }
+  dugmeler.append(kaydet);
+  form.append(acikEtiket, daraAlan, dugmeler);
+
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    if (kisitli) {
+      return;
+    }
+    const govde = {};
+    const yeniAcik = acikKutu.checked ? 1 : 0;
+    if (yeniAcik !== (ayar.acik ? 1 : 0)) {
+      govde.kabul_acik = yeniAcik;
+    }
+    const hamDara = daraGiris.value.trim();
+    let yeniDara = null;
+    if (hamDara !== "") {
+      const okunan = sayiOku(hamDara);
+      if (okunan === null || okunan < 0 || okunan > 500) {
+        mesaj("Box darası 0 ile 500 kg arasında olmalı (boş bırakılabilir).", "hata");
+        return;
+      }
+      yeniDara = Math.round(okunan * 100) / 100;
+    }
+    const eskiDara = ayar.box_dara_kg === undefined ? null : ayar.box_dara_kg;
+    if (yeniDara !== eskiDara) {
+      govde.box_dara_kg = yeniDara;
+    }
+    if (Object.keys(govde).length === 0) {
+      mesaj("Değişiklik yok.");
+      return;
+    }
+    kaydet.disabled = true;
+    try {
+      const r = await api("/api/yaghane/ayar", "PUT", govde).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj((r && r.body && r.body.mesaj) || "Kabul ayarı kaydedilemedi.", "hata");
+        return;
+      }
+      document.activeElement.blur();
+      mesaj("Kabul ayarı kaydedildi.");
+      if (kb.yardim && kb.yardim.yukle) {
+        await kb.yardim.yukle();
+      }
+      bolumleriCiz(true);
+    } finally {
+      kaydet.disabled = false;
+    }
+  });
+  kap.append(form);
+}
+
+/** panel.js Ayarlar sayfası için kabul ayar kartı. */
+export function kabulAyarKabi() {
+  const kap = el("section", "kart kabul-ayar-kart gizli");
+  kap.id = "kabul-ayar-kart";
+  kap.setAttribute("aria-labelledby", "kabul-ayar-baslik");
+  kb.ayarKap = kap;
+  ayarKartiCiz(kap);
+  return kap;
+}
+
+// ---------------------------------------------------------------- Araç kabulü açma formu
+
+function alanKur(etiketMetni, id, giris) {
+  const kap = el("div", "kabul-alan");
+  const l = el("label", null, etiketMetni);
+  l.htmlFor = id;
+  giris.id = id;
+  kap.append(l, giris);
+  return kap;
+}
+
+function aracAcKarti(onek) {
+  const kart = el("div", "kabul-alt-kart");
+  kart.append(el("h3", null, "Araç kabulü aç"));
+
+  const turKap = el("div", "kabul-tur-secim");
+  turKap.setAttribute("role", "group");
+  turKap.setAttribute("aria-label", "Araç türü");
+
+  const form = el("form");
+  form.noValidate = true;
+
+  const plakaGiris = el("input");
+  plakaGiris.type = "text";
+  plakaGiris.maxLength = 24;
+  plakaGiris.autocomplete = "off";
+  plakaGiris.placeholder = "örn. 45 ABC 123";
+
+  const oneriKap = el("div", "kabul-cipler gizli");
+  const brutGiris = el("input");
+  brutGiris.type = "text";
+  brutGiris.inputMode = "decimal";
+  brutGiris.autocomplete = "off";
+  brutGiris.placeholder = "örn. 2500";
+  let tartimKaynak = "ELLE";
+
+  const brutEtiket = el("label", null, "Brüt kg");
+  brutEtiket.htmlFor = onek + "-brut";
+  brutGiris.id = onek + "-brut";
+
+  const brutKap = el("div", "kabul-alan");
+  brutKap.append(brutEtiket, brutGiris);
+
+  const dugmeSatir = el("div", "dugmeler");
+  if (serialSupported()) {
+    dugmeSatir.append(
+      dugme("Kantardan al", "kucuk", () => {
+        const ok = kantarKararliOku();
+        if (ok.hata) {
+          mesaj(ok.hata, "uyari");
+          return;
+        }
+        brutGiris.value = girisMetni(ok.kg);
+        tartimKaynak = "KANTAR";
+      })
+    );
+  }
+  const gonderBtn = el("button", "ana", "Araç kabulünü aç");
+  gonderBtn.type = "submit";
+  dugmeSatir.append(gonderBtn);
+
+  const turGuncelle = () => {
+    const dokme = kb.seciliTur === "dokme";
+    dokmeBtn.className = "kabul-tur-dugme" + (dokme ? " ana" : "");
+    dokmeBtn.setAttribute("aria-pressed", dokme ? "true" : "false");
+    parcaliBtn.className = "kabul-tur-dugme" + (dokme ? "" : " ana");
+    parcaliBtn.setAttribute("aria-pressed", dokme ? "false" : "true");
+    brutEtiket.textContent = dokme ? "Brüt kg (zorunlu)" : "Brüt kg (isteğe bağlı)";
+    plakaGiris.placeholder = dokme ? "örn. 45 ABC 123 (önerilen)" : "örn. 45 TR 101 (zorunlu)";
+  };
+
+  const dokmeBtn = dugme("Dökme (traktör)", "kabul-tur-dugme", () => {
+    kb.seciliTur = "dokme";
+    turGuncelle();
+  });
+  const parcaliBtn = dugme("Parçalı (box / çuval)", "kabul-tur-dugme", () => {
+    kb.seciliTur = "parcali";
+    turGuncelle();
+  });
+  turKap.append(dokmeBtn, parcaliBtn);
+  turGuncelle();
+
+  const oneriCiz = () => {
+    const es = kantarPlakaOnerileri(plakaGiris.value);
+    oneriKap.textContent = "";
+    const oneriler = es && Array.isArray(es.oneriler) ? es.oneriler : [];
+    if (!oneriler.length) {
+      oneriKap.classList.add("gizli");
+      return;
+    }
+    oneriKap.classList.remove("gizli");
+    for (const o of oneriler.slice(0, 5)) {
+      oneriKap.append(
+        dugme(o.plaka, "kucuk kabul-cip", () => {
+          plakaGiris.value = o.plaka;
+          oneriKap.classList.add("gizli");
+        })
+      );
+    }
+  };
+  plakaGiris.addEventListener("input", oneriCiz);
+  brutGiris.addEventListener("input", () => {
+    tartimKaynak = "ELLE";
+  });
+
+  const plakaKap = alanKur("Plaka", onek + "-plaka", plakaGiris);
+  plakaKap.append(oneriKap);
+
+  let gonderiliyor = false;
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    if (gonderiliyor) {
+      return;
+    }
+    const tur = kb.seciliTur;
+    const plakaMetin = plakaBicimle(plakaGiris.value);
+    const a = anahtarlarAl();
+    if (tur === "parcali" && !plakaMetin) {
+      mesaj("Parçalı araç kabulünde plaka zorunlu.", "hata");
+      return;
+    }
+    if (plakaMetin && !a.plaka) {
+      mesaj("Bu cihazda fabrika anahtarı yok; plaka şifrelenemedi.", "hata");
+      return;
+    }
+    const hamBrut = brutGiris.value.trim();
+    let brut = null;
+    if (tur === "dokme" || hamBrut !== "") {
+      const okunan = sayiOku(hamBrut);
+      if (okunan === null || okunan < 1 || okunan > 200000) {
+        mesaj("Brüt kilo 1 ile 200.000 kg arasında olmalı.", "hata");
+        return;
+      }
+      brut = Math.round(okunan * 100) / 100;
+    }
+    const govde = {
+      op_id: islemKimligi(),
+      tur,
+      tartim_kaynak: tartimKaynak,
+    };
+    if (plakaMetin) {
+      govde.plaka_sifreli = await plakaSifrele(a.plaka, kisaAd(), plakaMetin);
+    }
+    if (brut !== null) {
+      govde.brut_kg = brut;
+    }
+    gonderiliyor = true;
+    gonderBtn.disabled = true;
+    try {
+      const r = await api("/api/yaghane/kabul", "POST", govde).catch(() => null);
+      if (!r || r.status !== 201) {
+        mesaj((r && r.body && r.body.mesaj) || "Araç kabulü açılamadı.", "hata");
+        return;
+      }
+      plakaGiris.value = "";
+      brutGiris.value = "";
+      tartimKaynak = "ELLE";
+      oneriKap.classList.add("gizli");
+      if (tur === "parcali" && r.body && r.body.kabul) {
+        kb.acikKabulId = r.body.kabul.id;
+      }
+      mesaj(tur === "dokme" ? "Dökme araç kabulü açıldı; isim bekliyor." : "Parçalı araç kabulü açıldı; mal sahiplerini girebilirsin.");
+      if (kb.yardim && kb.yardim.yukle) {
+        await kb.yardim.yukle();
+      }
+      bolumleriCiz(true);
+    } finally {
+      gonderiliyor = false;
+      gonderBtn.disabled = false;
+    }
+  });
+
+  form.append(turKap, plakaKap, brutKap, dugmeSatir);
+  kart.append(form);
+  return kart;
+}
+
+// ---------------------------------------------------------------- İsim bekleyen araçlar listesi
+
+function onDaraFormu(k) {
+  const form = el("form", "kabul-on-dara-form");
+  form.noValidate = true;
+  const giris = el("input");
+  giris.type = "text";
+  giris.inputMode = "decimal";
+  giris.placeholder = "Dara kg";
+  giris.setAttribute("aria-label", "Boş araç darası (kg)");
+  const kaydet = el("button", "ana kucuk", "Darayı kaydet");
+  kaydet.type = "submit";
+  const vazgec = dugme("Vazgeç", "kucuk", () => {
+    kb.onDaraKabulId = null;
+    bolumleriCiz(true);
+  });
+  form.append(giris, kaydet, vazgec);
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const d = sayiOku(giris.value);
+    if (d === null || d < 0 || d >= Number(k.brut_kg)) {
+      mesaj("Dara 0 ile brüt kilo (" + k.brut_kg + " kg) arasında olmalı.", "hata");
+      return;
+    }
+    kaydet.disabled = true;
+    try {
+      const r = await api("/api/yaghane/kabul/" + k.id + "/dara", "POST", {
+        op_id: islemKimligi(),
+        dara_kg: Math.round(d * 100) / 100,
+        tartim_kaynak: "ELLE",
+      }).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj((r && r.body && r.body.mesaj) || "Dara kaydedilemedi.", "hata");
+        return;
+      }
+      kb.onDaraKabulId = null;
+      mesaj("Ön dara kaydedildi: net " + kg(r.body.net_kg));
+      if (kb.yardim && kb.yardim.yukle) {
+        await kb.yardim.yukle();
+      }
+      bolumleriCiz(true);
+    } finally {
+      kaydet.disabled = false;
+    }
+  });
+  return form;
+}
+
+function bekleyenlerKarti() {
+  const kart = el("div", "kabul-alt-kart");
+  const kabuller = (kb.veri && Array.isArray(kb.veri.kabuller) ? kb.veri.kabuller : []).filter(
+    (k) => k && k.durum === "isim_bekliyor"
+  );
+  kart.append(el("h3", null, "İsim bekleyen araçlar (" + kabuller.length + ")"));
+  if (!kabuller.length) {
+    kart.append(el("p", "not", "Şu an isim bekleyen araç yok."));
+    return kart;
+  }
+  const ul = el("ul", "kabul-bekleyen-liste");
+  for (const k of kabuller) {
+    const secili = Number(kb.acikKabulId) === Number(k.id);
+    const li = el("li", "kabul-bekleyen-oge" + (secili ? " secili" : ""));
+    const plaka = kabulPlakasi(k) || (k.plaka_sifreli ? "(kilitli plaka)" : "Plakasız");
+    const ust = el("div", "kabul-bekleyen-ust");
+    ust.append(
+      el("span", "kabul-plaka-rozet", plaka),
+      el("span", "kabul-tur-rozet", k.tur === "dokme" ? "Dökme" : "Parçalı")
+    );
+    const detay = [];
+    if (k.tur === "dokme") {
+      detay.push("Brüt " + kg(k.brut_kg));
+      if (k.dara_kg !== null && k.dara_kg !== undefined) {
+        detay.push("Dara " + kg(k.dara_kg) + " · Net " + kg(k.net_kg));
+      } else {
+        detay.push("Dara bekleniyor");
+      }
+    } else {
+      detay.push(Number(k.parca_sayisi || 0) + " parça");
+      if (k.brut_kg !== null && k.brut_kg !== undefined) {
+        detay.push("Brüt " + kg(k.brut_kg));
+      }
+    }
+    detay.push("Geliş " + saat(k.olusturma));
+    li.append(ust, el("div", "not", detay.join(" · ")));
+
+    const dugmeler = el("div", "dugmeler");
+    dugmeler.append(
+      dugme(secili ? "Formu kapat" : "Mal sahibi gir", secili ? "kucuk" : "ana kucuk", () => {
+        kb.acikKabulId = secili ? null : k.id;
+        kb.sonEklenen = null;
+        bolumleriCiz(true);
+      })
+    );
+    if (k.tur === "dokme" && (k.dara_kg === null || k.dara_kg === undefined)) {
+      dugmeler.append(
+        dugme("Ön dara", "kucuk", () => {
+          kb.onDaraKabulId = Number(kb.onDaraKabulId) === Number(k.id) ? null : k.id;
+          bolumleriCiz(true);
+        })
+      );
+    }
+    if (k.tur === "parcali" && Number(k.parca_sayisi || 0) > 0) {
+      dugmeler.append(
+        dugme("Aracı tamamla", "kucuk", async () => {
+          const r = await api("/api/yaghane/kabul/" + k.id + "/kapat", "POST", { op_id: islemKimligi() }).catch(() => null);
+          if (!r || r.status !== 200) {
+            mesaj((r && r.body && r.body.mesaj) || "Kabul kapatılamadı.", "hata");
+            return;
+          }
+          if (Number(kb.acikKabulId) === Number(k.id)) {
+            kb.acikKabulId = null;
+          }
+          mesaj("Araç kabulü tamamlandı (" + r.body.parca_sayisi + " parça, toplam " + kg(r.body.net_kg) + ").");
+          if (kb.yardim && kb.yardim.yukle) {
+            await kb.yardim.yukle();
+          }
+        })
+      );
+    }
+    if (Number(k.parca_sayisi || 0) === 0) {
+      const iptalBtn = dugme("İptal", "kucuk tehlike", async () => {
+        if (iptalBtn.dataset.emin !== "1") {
+          iptalBtn.dataset.emin = "1";
+          iptalBtn.textContent = "Evet, iptal";
+          return;
+        }
+        const r = await api("/api/yaghane/kabul/" + k.id + "/iptal", "POST", { op_id: islemKimligi() }).catch(() => null);
+        if (!r || r.status !== 200) {
+          mesaj((r && r.body && r.body.mesaj) || "Kabul iptal edilemedi.", "hata");
+          return;
+        }
+        if (Number(kb.acikKabulId) === Number(k.id)) {
+          kb.acikKabulId = null;
+        }
+        mesaj("Araç kabulü iptal edildi.");
+        if (kb.yardim && kb.yardim.yukle) {
+          await kb.yardim.yukle();
+        }
+      });
+      dugmeler.append(iptalBtn);
+    }
+    li.append(dugmeler);
+    if (Number(kb.onDaraKabulId) === Number(k.id)) {
+      li.append(onDaraFormu(k));
+    }
+    ul.append(li);
+  }
+  kart.append(ul);
+  return kart;
+}
+
+// ---------------------------------------------------------------- Mal sahibi (parça) formu
+
+function parcaFormuKarti(kabul, onek) {
+  const ayar = kabulAyari() || {};
+  const dokme = kabul.tur === "dokme";
+  const form = el("form", "kabul-parca-form");
+  form.id = onek + "-parca-form";
+  form.noValidate = true;
+
+  const plaka = kabulPlakasi(kabul) || "Plakasız";
+  const ust = el("div", "kabul-parca-ust");
+  ust.append(
+    el("h3", null, (dokme ? "Dökme mal sahibi · " : "Parça ekle · ") + plaka + " (Geliş " + saat(kabul.olusturma) + ")"),
+    dugme("Kapat", "kucuk", () => {
+      kb.acikKabulId = null;
+      kb.sonEklenen = null;
+      bolumleriCiz(true);
+    })
+  );
+  form.append(ust);
+
+  let ureticiId = null;
+  let tartimKaynak = "ELLE";
+
+  const adGiris = el("input");
+  adGiris.type = "text";
+  adGiris.maxLength = 40;
+  adGiris.autocomplete = "off";
+  adGiris.placeholder = "Ad soyad (zorunlu)";
+  const ureticiCipler = el("div", "kabul-cipler gizli");
+  const adKap = alanKur("Ad soyad (zorunlu)", onek + "-ad", adGiris);
+  adKap.append(ureticiCipler);
+
+  const telGiris = el("input");
+  telGiris.type = "tel";
+  telGiris.inputMode = "tel";
+  telGiris.autocomplete = "off";
+  telGiris.placeholder = "05xx xxx xx xx (isteğe bağlı)";
+  const telKap = alanKur("Telefon (isteğe bağlı)", onek + "-tel", telGiris);
+
+  // YD2 (üretici kartı telefonu) ve T11 (SMS) iki ayrı açık onay kutusu.
+  let yd2Onay = null;
+  if (telefonOzelligiAcik() && kb.veri && kb.veri.ayar && kb.veri.ayar.kasa_acik) {
+    const l = el("label", "kabul-onay-satir");
+    yd2Onay = el("input");
+    yd2Onay.type = "checkbox";
+    yd2Onay.id = onek + "-yd2-onay";
+    l.append(yd2Onay, document.createTextNode(" Çiftçi telefonunun üretici kartına şifreli kaydedilmesini kabul etti"));
+    telKap.append(l);
+  }
+  let smsOnay = null;
+  if (smsAcikMi(kb.veri)) {
+    const l = el("label", "kabul-onay-satir");
+    smsOnay = el("input");
+    smsOnay.type = "checkbox";
+    smsOnay.id = onek + "-sms-onay";
+    l.append(smsOnay, document.createTextNode(" Üretici SMS almayı kabul etti (numara yalnız SMS için, şifreli ve geçici gider)"));
+    telKap.append(l);
+  }
+
+  const yerGiris = el("input");
+  yerGiris.type = "text";
+  yerGiris.maxLength = 40;
+  yerGiris.autocomplete = "off";
+  yerGiris.placeholder = "Köy / mevki (örn. Girelli)";
+  const yerKap = alanKur("Geldiği yer (isteğe bağlı, şifreli)", onek + "-yer", yerGiris);
+  const onerilenYerler = sonYerOnerileri([...kb.yerler.values()].reverse(), ureticiListesiAl(), 10);
+  if (onerilenYerler.length) {
+    const cipler = el("div", "kabul-cipler");
+    for (const y of onerilenYerler) {
+      cipler.append(
+        dugme(y, "kucuk kabul-cip", () => {
+          yerGiris.value = y;
+        })
+      );
+    }
+    yerKap.append(cipler);
+  }
+
+  const ureticiOnerileriCiz = () => {
+    const q = adGiris.value.trim();
+    const liste = ureticiListesiAl();
+    ureticiCipler.textContent = "";
+    if (!q || q.length < 2 || !liste.length) {
+      ureticiCipler.classList.add("gizli");
+      return;
+    }
+    const bulunan = ureticiAra(liste, q).slice(0, 6);
+    if (!bulunan.length) {
+      ureticiCipler.classList.add("gizli");
+      return;
+    }
+    ureticiCipler.classList.remove("gizli");
+    for (const u of bulunan) {
+      const etiket = u.ad + (u.koy ? " (" + u.koy + ")" : "");
+      ureticiCipler.append(
+        dugme(etiket, "kucuk kabul-cip", () => {
+          ureticiId = u.id;
+          adGiris.value = u.ad;
+          if (!yerGiris.value.trim() && u.koy) {
+            yerGiris.value = u.koy;
+          }
+          ureticiCipler.classList.add("gizli");
+        })
+      );
+    }
+  };
+  adGiris.addEventListener("input", () => {
+    ureticiId = null;
+    ureticiOnerileriCiz();
+  });
+
+  // Kap, adet, tartılan, box darası
+  const kapSec = el("select");
+  for (const kod of KABUL_KAPLAR) {
+    const opt = el("option", null, KABUL_KAP_ETIKET[kod]);
+    opt.value = kod;
+    kapSec.append(opt);
+  }
+  kapSec.value = dokme ? "dokme" : "box";
+
+  const adetGiris = el("input");
+  adetGiris.type = "text";
+  adetGiris.inputMode = "numeric";
+  adetGiris.placeholder = "örn. 2";
+
+  const tartilanGiris = el("input");
+  tartilanGiris.type = "text";
+  tartilanGiris.inputMode = "decimal";
+  tartilanGiris.placeholder = "örn. 600";
+
+  const boxDaraGiris = el("input");
+  boxDaraGiris.type = "text";
+  boxDaraGiris.inputMode = "decimal";
+  boxDaraGiris.placeholder = "örn. 35";
+  boxDaraGiris.value = ayar.box_dara_kg === null || ayar.box_dara_kg === undefined ? "" : girisMetni(ayar.box_dara_kg);
+
+  const daraOzet = el("div", "kabul-dara-ozet gizli");
+  daraOzet.setAttribute("aria-live", "polite");
+
+  const bidonAdetGiris = el("input");
+  bidonAdetGiris.type = "text";
+  bidonAdetGiris.inputMode = "numeric";
+  bidonAdetGiris.placeholder = "Adet (örn. 2)";
+
+  const bidonLtGiris = el("input");
+  bidonLtGiris.type = "text";
+  bidonLtGiris.inputMode = "decimal";
+  bidonLtGiris.placeholder = "Litre (örn. 55)";
+
+  const bidonUyariEl = el("div", "kabul-bidon-uyari gizli");
+  bidonUyariEl.setAttribute("role", "status");
+
+  const mevcutNetKg = () => {
+    if (dokme) {
+      return kabul.net_kg !== null && kabul.net_kg !== undefined ? Number(kabul.net_kg) : Number(kabul.brut_kg || 0);
+    }
+    const h = boxDaraHesapla({
+      kap: kapSec.value,
+      adet: Number(adetGiris.value.trim()),
+      tartilanKg: tartilanGiris.value,
+      boxDaraKg: boxDaraGiris.value,
+    });
+    return h.hata ? 0 : h.netKg;
+  };
+
+  const canliGuncelle = () => {
+    const kap = kapSec.value;
+    if (!dokme) {
+      adetKap.classList.toggle("gizli", kap === "dokme");
+      boxDaraKap.classList.toggle("gizli", kap !== "box");
+      const h = boxDaraHesapla({
+        kap,
+        adet: Number(adetGiris.value.trim()),
+        tartilanKg: tartilanGiris.value,
+        boxDaraKg: boxDaraGiris.value,
+      });
+      if (!h.hata) {
+        const parca = [];
+        if (h.daraSatiri) {
+          parca.push(h.daraSatiri);
+        }
+        parca.push("Net: " + kg(h.netKg));
+        daraOzet.textContent = parca.join(" · ");
+        daraOzet.classList.remove("gizli");
+      } else {
+        daraOzet.classList.add("gizli");
+      }
+    }
+    const uy = bidonUyarisi({
+      netKg: mevcutNetKg(),
+      bidonAdet: Number(bidonAdetGiris.value.trim()),
+      bidonLt: sayiOku(bidonLtGiris.value),
+      sezonRandiman: ayar.sezon_randiman,
+    });
+    if (uy) {
+      bidonUyariEl.textContent = uy.metin;
+      bidonUyariEl.classList.remove("gizli");
+    } else {
+      bidonUyariEl.classList.add("gizli");
+    }
+  };
+
+  const adetKap = alanKur("Adet", onek + "-adet", adetGiris);
+  const boxDaraKap = alanKur("Box darası (kg/box)", onek + "-boxdara", boxDaraGiris);
+  const tartilanKap = alanKur("Tartılan kg", onek + "-tartilan", tartilanGiris);
+  if (serialSupported() && !dokme) {
+    tartilanKap.append(
+      dugme("Kantardan al", "kucuk", () => {
+        const ok = kantarKararliOku();
+        if (ok.hata) {
+          mesaj(ok.hata, "uyari");
+          return;
+        }
+        tartilanGiris.value = girisMetni(ok.kg);
+        tartimKaynak = "KANTAR";
+        canliGuncelle();
+      })
+    );
+  }
+
+  const bidonSatir = el("div", "kabul-satir-iki");
+  bidonSatir.append(
+    alanKur("Getirilen bidon adedi", onek + "-bidon-adet", bidonAdetGiris),
+    alanKur("Bidon litresi (lt)", onek + "-bidon-lt", bidonLtGiris)
+  );
+  const bidonCipler = el("div", "kabul-cipler");
+  for (const lt of BIDON_LITRELERI) {
+    bidonCipler.append(
+      dugme(lt + " lt", "kucuk kabul-cip", () => {
+        bidonLtGiris.value = String(lt);
+        if (!bidonAdetGiris.value.trim()) {
+          bidonAdetGiris.value = "1";
+        }
+        canliGuncelle();
+      })
+    );
+  }
+
+  kapSec.addEventListener("change", canliGuncelle);
+  adetGiris.addEventListener("input", canliGuncelle);
+  tartilanGiris.addEventListener("input", () => {
+    tartimKaynak = "ELLE";
+    canliGuncelle();
+  });
+  boxDaraGiris.addEventListener("input", canliGuncelle);
+  bidonAdetGiris.addEventListener("input", canliGuncelle);
+  bidonLtGiris.addEventListener("input", canliGuncelle);
+
+  form.append(adKap, telKap, yerKap);
+  if (dokme) {
+    const bilgi =
+      kabul.dara_kg !== null && kabul.dara_kg !== undefined
+        ? "Dökme · Brüt " + kg(kabul.brut_kg) + " · Dara " + kg(kabul.dara_kg) + " · Net " + kg(kabul.net_kg)
+        : "Dökme · Brüt " + kg(kabul.brut_kg) + " (boşaltım sonrası dara girilince net kesinleşir)";
+    form.append(el("div", "kabul-dara-ozet", bilgi));
+  } else {
+    const kapSatir = el("div", "kabul-satir-iki");
+    kapSatir.append(alanKur("Kap türü", onek + "-kap", kapSec), adetKap);
+    const tartSatir = el("div", "kabul-satir-iki");
+    tartSatir.append(tartilanKap, boxDaraKap);
+    form.append(kapSatir, tartSatir, daraOzet);
+  }
+  form.append(bidonSatir, bidonCipler, bidonUyariEl);
+
+  const gonderBtn = el("button", "ana", "Kaydet ve sıraya ekle");
+  gonderBtn.type = "submit";
+  const dugmeSatir = el("div", "dugmeler");
+  dugmeSatir.append(gonderBtn);
+  form.append(dugmeSatir);
+
+  if (kb.sonEklenen && Number(kb.sonEklenen.kabulId) === Number(kabul.id)) {
+    const son = kb.sonEklenen;
+    const bant = el("div", "kabul-sonuc-bant");
+    bant.append(
+      el("span", null, "✓ Sıra " + son.siraNo + " · Kod " + son.kod + " · " + son.ad + " · " + tartimYazi(son.kap, son.kasa, son.kg)),
+      dugme("Etiket / Fiş yazdır", "ana kucuk", () => {
+        if (kb.yardim && kb.yardim.fisBas) {
+          kb.yardim.fisBas(son);
+        }
+      })
+    );
+    form.append(bant);
+  }
+
+  let gonderiliyor = false;
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    if (gonderiliyor) {
+      return;
+    }
+    const g = await kabulParcaGovdesi(
+      {
+        tur: kabul.tur,
+        ad: adGiris.value,
+        telefon: telGiris.value,
+        yer: yerGiris.value,
+        kap: kapSec.value,
+        kasa: adetGiris.value,
+        tartilanKg: tartilanGiris.value,
+        boxDaraKg: boxDaraGiris.value,
+        bidonAdet: bidonAdetGiris.value,
+        bidonLt: bidonLtGiris.value,
+        ureticiId,
+        tartimKaynak,
+      },
+      anahtarlarAl(),
+      kisaAd(),
+      islemKimligi(),
+      ayar.box_dara_kg
+    );
+    if (g.hata) {
+      mesaj(g.hata, "hata");
+      return;
+    }
+    gonderiliyor = true;
+    gonderBtn.disabled = true;
+    try {
+      const r = await api("/api/yaghane/kabul/" + kabul.id + "/parca", "POST", g.govde).catch(() => null);
+      if (r && r.status === 409 && r.body && r.body.hata === "KABUL_KAYDEDILDI") {
+        mesaj(r.body.mesaj || "Bu araç az önce kaydedildi.", "uyari");
+        kb.acikKabulId = null;
+        if (kb.yardim && kb.yardim.yukle) {
+          await kb.yardim.yukle();
+        }
+        return;
+      }
+      if (!r || r.status !== 201) {
+        mesaj((r && r.body && r.body.mesaj) || "Kayıt eklenemedi.", "hata");
+        return;
+      }
+      const yanit = r.body;
+      if (g.tel && kb.yardim && kb.yardim.defter) {
+        kb.yardim.defter().kaydet(yanit.kod, { tel: g.tel });
+      }
+      if (yd2Onay && yd2Onay.checked && g.tel && ureticiId) {
+        await ureticiTelefonKaydet(anahtarlarAl().veri, kisaAd(), ureticiId, g.tel, true);
+      }
+      if (smsOnay && smsOnay.checked && g.tel) {
+        await smsKayitGonderKabul(yanit, g.tel, true);
+      }
+      const uy = bidonUyarisi({
+        netKg: yanit.kg,
+        bidonAdet: yanit.bidon_adet,
+        bidonLt: yanit.bidon_lt,
+        sezonRandiman: ayar.sezon_randiman,
+      });
+      kb.sonEklenen = {
+        kabulId: kabul.id,
+        siraNo: yanit.sira_no,
+        kod: yanit.kod,
+        kap: yanit.kap,
+        kasa: yanit.kasa,
+        kg: yanit.kg,
+        zaman: yanit.gelis || Date.now(),
+        ad: g.ad,
+        token: yanit.token,
+        brutKg: yanit.brut_kg,
+        daraKg: yanit.dara_kg,
+        plaka: kabulPlakasi(kabul),
+        bidonEksikLt: uy ? uy.eksikLt : 0,
+      };
+      if (dokme) {
+        kb.acikKabulId = null;
+        mesaj("Sıra " + yanit.sira_no + " · Kod " + yanit.kod + " kaydedildi.");
+      } else {
+        adGiris.value = "";
+        telGiris.value = "";
+        yerGiris.value = "";
+        adetGiris.value = "";
+        tartilanGiris.value = "";
+        bidonAdetGiris.value = "";
+        bidonLtGiris.value = "";
+        ureticiId = null;
+        if (yd2Onay) {
+          yd2Onay.checked = false;
+        }
+        if (smsOnay) {
+          smsOnay.checked = false;
+        }
+        mesaj("Parça eklendi: Sıra " + yanit.sira_no + " · Kod " + yanit.kod + " · " + kg(yanit.kg));
+      }
+      if (kb.yardim && kb.yardim.yukle) {
+        await kb.yardim.yukle();
+      }
+      bolumleriCiz(true);
+    } finally {
+      gonderiliyor = false;
+      gonderBtn.disabled = false;
+    }
+  });
+
+  canliGuncelle();
+  return form;
+}
+
+// ---------------------------------------------------------------- Ana kabul bölümü çizimi
+
+function bolumKorumaliMi(kap) {
+  const odak = typeof document !== "undefined" ? document.activeElement : null;
+  return Boolean(odak && kap && kap.contains(odak) && (odak.tagName === "INPUT" || odak.tagName === "SELECT" || odak.tagName === "TEXTAREA"));
+}
+
+function bolumIcerigiCiz(kap, onek, zorla) {
+  if (!kap) {
+    return;
+  }
+  const gorunur = kabulAcikMi() && !destekModu();
+  kap.classList.toggle("gizli", !gorunur);
+  if (!gorunur) {
+    kap.textContent = "";
+    return;
+  }
+  if (!zorla && bolumKorumaliMi(kap)) {
+    return;
+  }
+  kap.textContent = "";
+  const ust = el("div", "kabul-baslik-satir");
+  ust.append(el("h2", null, "Mal kabul"));
+  const ayar = kabulAyari() || {};
+  const notParca = [];
+  if (ayar.box_dara_kg !== null && ayar.box_dara_kg !== undefined) {
+    notParca.push("Box darası: " + sayiMetin(ayar.box_dara_kg) + " kg");
+  }
+  if (ayar.sezon_randiman) {
+    notParca.push("Sezon ort. randıman: " + sayiMetin(ayar.sezon_randiman) + " kg/lt");
+  }
+  if (notParca.length) {
+    ust.append(el("span", "not", notParca.join(" · ")));
+  }
+  kap.append(ust);
+  const izgara = el("div", "kabul-izgara");
+  izgara.append(aracAcKarti(onek), bekleyenlerKarti());
+  kap.append(izgara);
+  const kabuller = kb.veri && Array.isArray(kb.veri.kabuller) ? kb.veri.kabuller : [];
+  const acikKabul = kabuller.find((k) => Number(k.id) === Number(kb.acikKabulId) && k.durum === "isim_bekliyor");
+  if (acikKabul) {
+    kap.append(parcaFormuKarti(acikKabul, onek));
+  }
+}
+
+function bolumleriCiz(zorla = false) {
+  bolumIcerigiCiz(kb.bolumKap, "kabul", zorla);
+  bolumIcerigiCiz(kb.kantarSlot, "kkabul", zorla);
+}
+
+// ---------------------------------------------------------------- Satır ve teslim ayrıntısı (K5)
+
+function satirKabulBilgisiVarMi(s) {
+  if (!s) {
+    return false;
+  }
+  return Boolean(
+    s.kabul_id ||
+      s.yer_sifreli ||
+      (s.bidon_adet && s.bidon_lt) ||
+      s.kap === "box" ||
+      Number(s.kabul_parca_sayisi || 0) > 1
+  );
+}
+
+/** Canlı sıra ve Bitenler tablosunda Tartım hücresine kısa kabul özeti ekler. */
+export function kabulSatirBilgisi(s, td) {
+  if (!td || !satirKabulBilgisiVarMi(s)) {
+    return;
+  }
+  const parcalar = [];
+  if (s.kap === "box" && s.brut_kg !== null && s.brut_kg !== undefined && Number(s.dara_kg) > 0) {
+    parcalar.push("tartılan " + sayiMetin(s.brut_kg) + " · dara " + sayiMetin(s.dara_kg));
+  }
+  const yer = kabulYeri(s);
+  if (yer) {
+    parcalar.push("Yer: " + yer);
+  }
+  const bidon = bidonOzeti(s.bidon_adet, s.bidon_lt);
+  if (bidon) {
+    parcalar.push("Bidon: " + bidon);
+  }
+  if (Number(s.kabul_parca_sayisi || 0) > 1) {
+    parcalar.push("+" + (Number(s.kabul_parca_sayisi) - 1) + " parça aynı araçta");
+  }
+  if (parcalar.length) {
+    td.append(el("div", "kabul-satir-ek", parcalar.join(" · ")));
+  }
+  const ayar = kabulAyari();
+  const uy = bidonUyarisi({
+    netKg: s.kg,
+    bidonAdet: s.bidon_adet,
+    bidonLt: s.bidon_lt,
+    sezonRandiman: ayar ? ayar.sezon_randiman : null,
+  });
+  if (uy) {
+    td.append(el("div", "kabul-satir-bidon-uyari", uy.etiketSatiri));
+  }
+}
+
+function ayrintiIzgarasiKur(s) {
+  const izgara = el("div", "kabul-ayrinti-izgara");
+  const oge = (baslik, deger) => {
+    const d = el("div", "kabul-ayrinti-oge");
+    d.append(el("strong", null, baslik), el("span", null, deger || "–"));
+    return d;
+  };
+  const plaka = kabulPlakasi(s) || (s.plaka_sifreli ? "(kilitli)" : "–");
+  const kapYazi = s.kap === "dokme" ? "Dökme" : (s.kasa || 0) + " × " + (KABUL_KAP_ETIKET[s.kap] || s.kap || "Kasa");
+  const tartimParca = [];
+  if (s.brut_kg !== null && s.brut_kg !== undefined) {
+    tartimParca.push("Tartılan " + kg(s.brut_kg));
+  }
+  if (s.dara_kg !== null && s.dara_kg !== undefined) {
+    tartimParca.push("Dara " + kg(s.dara_kg));
+  }
+  tartimParca.push("Net " + kg(s.kg));
+  const yer = kabulYeri(s) || (s.yer_sifreli ? "(kilitli)" : "–");
+  const bidon = bidonOzeti(s.bidon_adet, s.bidon_lt) || "–";
+  const digerParca = s.kabul_id ? String(Math.max(0, Number(s.kabul_parca_sayisi || 1) - 1)) : "0";
+  izgara.append(
+    oge("Plaka", plaka),
+    oge("Kap", kapYazi),
+    oge("Tartım (brüt / dara / net)", tartimParca.join(" · ")),
+    oge("Geldiği yer", yer),
+    oge("Getirilen bidon", bidon),
+    oge("Aynı araçta diğer parça", digerParca)
+  );
+  const ayar = kabulAyari();
+  const uy = bidonUyarisi({
+    netKg: s.kg,
+    bidonAdet: s.bidon_adet,
+    bidonLt: s.bidon_lt,
+    sezonRandiman: ayar ? ayar.sezon_randiman : null,
+  });
+  if (uy) {
+    izgara.append(oge("Bidon uyarısı", uy.metin));
+  }
+  return izgara;
+}
+
+/** Satır içi "Ayrıntı" düğmesi (yalnız kabul/yer/bidon/box bilgisi olan satırlarda). */
+export function kabulAyrintiDugmesi(s) {
+  if (!satirKabulBilgisiVarMi(s)) {
+    return null;
+  }
+  const acik = kb.ayrintiAcik.has(s.id);
+  const b = dugme(acik ? "Ayrıntı ▲" : "Ayrıntı", "kucuk", () => {
+    if (kb.ayrintiAcik.has(s.id)) {
+      kb.ayrintiAcik.delete(s.id);
+    } else {
+      kb.ayrintiAcik.add(s.id);
+    }
+    if (kb.yardim && kb.yardim.ciz) {
+      kb.yardim.ciz(true);
+    }
+  });
+  b.setAttribute("aria-expanded", acik ? "true" : "false");
+  return b;
+}
+
+/** Satırın hemen altına eklenen açılır kabul ayrıntı satırı (kapalıysa null). */
+export function kabulAyrintiSatiri(s, colSpan) {
+  if (!s || !kb.ayrintiAcik.has(s.id)) {
+    return null;
+  }
+  const tr = el("tr", "kabul-ayrinti-satir");
+  const td = el("td");
+  td.colSpan = colSpan;
+  td.append(ayrintiIzgarasiKur(s));
+  tr.append(td);
+  return tr;
+}
+
+/** Teslim ve tahsilat ekranında (#teslim/:id) kabul ayrıntısı (yoksa null). */
+export function kabulTeslimOzeti(s) {
+  if (!satirKabulBilgisiVarMi(s)) {
+    return null;
+  }
+  const kap = el("div", "kabul-teslim-ozet");
+  kap.append(ayrintiIzgarasiKur(s));
+  return kap;
+}
+
+/** Esc ile açık mal sahibi formunu kapatır. */
+export function kabulKapat() {
+  if (kb.acikKabulId === null && kb.onDaraKabulId === null) {
+    return false;
+  }
+  kb.acikKabulId = null;
+  kb.onDaraKabulId = null;
+  bolumleriCiz(true);
+  return true;
+}
+
+// ---------------------------------------------------------------- Yaşam döngüsü
+
+function bolumKur() {
+  if (kb.bolumKap || typeof document === "undefined") {
+    return;
+  }
+  const baslik = document.querySelector(".sira-baslik");
+  if (!baslik || !baslik.parentNode) {
+    return;
+  }
+  const bolum = el("section", "kart kabul-bolum gizli");
+  bolum.id = "kabul-bolum";
+  bolum.setAttribute("aria-label", "Mal kabul");
+  baslik.parentNode.insertBefore(bolum, baslik);
+  kb.bolumKap = bolum;
+}
+
+export function kabulBagla(yardim) {
+  kb.yardim = yardim || {};
+  bolumKur();
+  if (typeof document !== "undefined" && !document.documentElement.classList.contains("yeni-panel") && $("ayar-form") && !kb.eskiAyarKap) {
+    const kap = el("section", "kart kabul-ayar-kart gizli");
+    kap.id = "kabul-ayar-kart-eski";
+    $("ayar-form").after(kap);
+    kb.eskiAyarKap = kap;
+  }
+  kantarKabulSlotBagla((slot) => {
+    kb.kantarSlot = slot;
+    bolumIcerigiCiz(slot, "kkabul", true);
+  });
+}
+
+export async function kabulVerisi(veri, anahtarDurumu) {
+  kb.veri = veri || null;
+  kb.anahtarDurumu = anahtarDurumu || null;
+  if (!kb.bolumKap && kabulAcikMi()) {
+    bolumKur();
+  }
+  let degisti = false;
+  if (kb.veri && anahtarDurumuHazir()) {
+    const oncekiYer = kb.yerler.size;
+    const oncekiPlaka = kb.plakalar.size;
+    if (Array.isArray(kb.veri.sira)) {
+      await Promise.all(kb.veri.sira.map(yerCozSatir));
+      await Promise.all(kb.veri.sira.map(plakaCozNesne));
+    }
+    if (Array.isArray(kb.veri.kabuller)) {
+      await Promise.all(kb.veri.kabuller.map(plakaCozNesne));
+    }
+    degisti = kb.yerler.size !== oncekiYer || kb.plakalar.size !== oncekiPlaka;
+    const iz = String(kabulAcikMi()) + "|" + String(kb.veri.ayar && kb.veri.ayar.anahtar_izi);
+    if (kabulAcikMi() && anahtarlarAl().veri && kb.ureticiYuklendiIzi !== iz && kb.veri.ayar && kb.veri.ayar.kasa_acik) {
+      kb.ureticiYuklendiIzi = iz;
+      ureticilerYukle().catch(() => {});
+    }
+  }
+  ayarKartiCiz(kb.ayarKap);
+  ayarKartiCiz(kb.eskiAyarKap);
+  bolumleriCiz(false);
+  if (degisti && kb.yardim && kb.yardim.ciz) {
+    kb.yardim.ciz(false);
+  }
+}
