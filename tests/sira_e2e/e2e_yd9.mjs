@@ -121,7 +121,15 @@ try {
   });
 
   yayindakiSurum("zs-99");
-  await bekle(hav, 90 * 1000);
+  // Yenilenene kadar 5'er sn ilerlet; yenilenince dur (5 sn'lik not, saat ileri sarılırsa kapanır).
+  for (let t = 0; t < 90 * 1000; t += 5000) {
+    await hav.clock.fastForward(5000);
+    await hav.waitForTimeout(50);
+    const yenilendi = await hav.evaluate(() => window.__yenilenmedi !== true).catch(() => false);
+    if (yenilendi) {
+      break;
+    }
+  }
   await hav.waitForSelector(".zs-guncelle-not", { timeout: 10000 }).catch(() => null);
   check(await hav.evaluate(() => window.__yenilenmedi !== true), "boştaki havuzcu ekranı yeni sürümde kendiliğinden yenilendi");
   check(((await hav.textContent(".zs-guncelle-not").catch(() => "")) || "").includes("Sistem güncellendi"), "yenilenince 'Sistem güncellendi' notu");

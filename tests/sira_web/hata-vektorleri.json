@@ -5,7 +5,7 @@
   },
   {
     "girdi": "Ayşe Yılmaz için \"Ayşe Yılmaz\" adı çözülemedi",
-    "beklenen": "Ayşe Yılmaz için … adı çözülemedi"
+    "beklenen": "… için … adı çözülemedi"
   },
   {
     "girdi": "fetch https://sira.zeytindefteri.tr/yaghane/ofis.html#anahtar=ABCD-EFGH-IJKL failed",
@@ -62,5 +62,21 @@
   {
     "girdi": "kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime ",
     "beklenen": "kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kelime kel…"
+  },
+  {
+    "girdi": "Hasan Kaya kaydı bozuk",
+    "beklenen": "… kaydı bozuk"
+  },
+  {
+    "girdi": "MEHMET ÖZ adı okunamadı",
+    "beklenen": "… adı okunamadı"
+  },
+  {
+    "girdi": "NetworkError when attempting to fetch resource.",
+    "beklenen": "NetworkError when attempting to fetch resource."
+  },
+  {
+    "girdi": "Unexpected token < in JSON at position 0",
+    "beklenen": "Unexpected token < in JSON at position 0"
   }
 ]

@@ -9,6 +9,22 @@ export const MESAJ_EN_COK = 200;
 export const SAYFA_GONDERIM_EN_COK = 20;
 const YER = "…";
 
+
+// Ad soyad gibi özel adlar: tırnaksız düz ad da sızmasın diye büyük harfle başlayan ya da tamamı büyük harf olan her
+// kelime, bilinen JS / tarayıcı hata kelimeleri dışında "…" olur. Küçük harfli kelimeler (motor mesajları) kalır.
+const IZINLI_BUYUK = new Set(("Cannot Failed Unexpected Uncaught Unhandled Error TypeError ReferenceError SyntaxError " +
+  "RangeError EvalError URIError AggregateError DOMException NetworkError AbortError NotAllowedError NotFoundError " +
+  "NotReadableError NotSupportedError SecurityError QuotaExceededError InvalidStateError TimeoutError Load Script " +
+  "Maximum Invalid Illegal Assignment Object Array Promise Network Request Response The Unable Permission Service " +
+  "Worker ServiceWorker Function Property Value Fetch Document Window Navigator Undefined Null Infinity Importing " +
+  "Module Expected Missing BarcodeDetector WakeLock Notification Storage Cache Blob File Reading " +
+  "Ad Tutar Telefon Plaka Sıra Kod Sunucu Kasa Kayıt Hata Bağlantı Yağ Üretici Cari Teslim Ayar Oturum TL " +
+  "GET POST PUT DELETE PATCH JSON API URL HTTP HTTPS HTML CSS DOM SQL ID OK NaN TV SMS QR CSP CORS UTF").split(" "));
+
+function adlariAt(metin) {
+  const m = metin.replace(/\p{L}[\p{L}\p{N}_]*/gu, (k) => (/^\p{Lu}/u.test(k) && !IZINLI_BUYUK.has(k) ? YER : k));
+  return m.replace(/…(?:\s*…)+/g, YER);
+}
 function urlParcalariniAt(metin) {
   return metin.replace(/((?:[a-z][a-z0-9+.-]*:\/\/|\/)[^\s?#"'`<>]*)[?#][^\s"'`<>]*/gi, "$1");
 }
@@ -23,6 +39,7 @@ export function mesajTemizle(ham) {
   m = m.replace(/(?:\+?90[\s.-]?)?\(?0?5[0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}/g, YER);
   m = m.replace(/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{22,}(?![A-Za-z0-9_-])/g, YER);
   m = m.replace(/[0-9]{4,}/g, YER);
+  m = adlariAt(m);
   m = m.replace(/\s+/g, " ").trim();
   if (m.length > MESAJ_EN_COK) {
     m = m.slice(0, MESAJ_EN_COK - 1) + YER;
