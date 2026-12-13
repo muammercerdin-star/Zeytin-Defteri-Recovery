@@ -863,8 +863,8 @@ console.log(JSON.stringify({ hatalar, istekler, kalanYasak, istasyonAktif }));
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-42", "S8: sw.js SURUM = zs-42");
-  esit(SURUM, "zs-42", "S8: surum.js SURUM = zs-42");
+  esit(swSurum, "zs-43", "S8: sw.js SURUM = zs-43 (etiket ofiste)");
+  esit(SURUM, "zs-43", "S8: surum.js SURUM = zs-43");
   for (const dosya of ["/yaghane/kantar-istasyon.css", "/yaghane/js/kantarIstasyonHesap.js", "/yaghane/js/kantarIstasyon.js"]) {
     check(sw.includes('"' + dosya + '"'), "S8: sw.js DOSYALAR içinde " + dosya);
   }
@@ -1357,9 +1357,7 @@ const k5Metin = kok.textContent;
 bulgular.e1CokluListe = kok.dataset.kiEkran === "K5" && Boolean(kok.querySelector('[data-ki-k5-liste]')) && k5Metin.includes("Ali Kaya") && k5Metin.includes("Veli Yılmaz");
 bulgular.karar3SmsMetni = kok.querySelector('[data-ki-k5-sms]').textContent;
 bulgular.karar3GonderildiYok = !k5Metin.includes("SMS gönderildi");
-const onceBaski = yazdirmalar.length;
-kok.querySelector('[data-ki-eylem="k5-etiket"]').click();
-bulgular.e1TekrarBasSonKisi = yazdirmalar.length === onceBaski + 1 && yazdirmalar[yazdirmalar.length - 1].includes("Veli Yılmaz");
+bulgular.e1TekrarBasSonKisi = yazdirmalar.length === 0 && !kok.querySelector('[data-ki-eylem="k5-etiket"]') && Boolean(kok.querySelector("[data-ki-k5-etiket]")) && k5Metin.includes("Etiket ofiste basılacak");
 
 // 3) K1 → K4 (dara > brüt engeli + geçerli dara) → K5
 kok.querySelector('[data-ki-eylem="k5-ana"]').click();
@@ -1404,12 +1402,34 @@ console.log(JSON.stringify({ hatalar, yasakIstek, bulgular }));
   esit(b.e1CokluListe, true, "Akış (E1): K5 araçtaki bütün mal sahiplerini (Ali Kaya + Veli Yılmaz) listeledi");
   esit(b.karar3SmsMetni, "✓ SMS sıraya alındı", "Akış (Karar 3): K5 yeşil '✓ SMS sıraya alındı' gösterdi");
   esit(b.karar3GonderildiYok, true, "Akış (Karar 3): K5'te asla 'SMS gönderildi' yazmadı");
-  esit(b.e1TekrarBasSonKisi, true, "Akış (E1): 'Etiketi tekrar bas' son kaydedilenin (Veli Yılmaz) 58 mm etiketini bastı");
+  esit(b.e1TekrarBasSonKisi, true, "Akış: kantar tableti hiç etiket basmaz; K5 'Etiket ofiste basılacak' der, tekrar bas düğmesi yok");
   esit(b.k4Acildi, true, "Akış: K4 dara ekranı açıldı");
   esit(b.s6DaraEngel, true, "Akış (S6): K4 dara > brüt iken 'Darayı onayla' kapalı ve uyarı var");
   esit(b.k4Gecerli, true, "Akış: K4 geçerli darada 914 kg net hesaplandı ve onay açıldı");
   check(String(b.k4SmsMetin || "").includes("sıraya alınır") && !String(b.k4SmsMetin || "").includes("gider"), "Akış (Karar 3): K4 bilgi kutusu 'sıraya alınır' yazar");
   esit(b.k4K5Acildi, true, "Akış: K4 onay → K5 914 kg net özetiyle açıldı");
+}
+
+// ===================================================================== YD12.1 denetim: ofiste basılacak etiketler (saf)
+{
+  const EK = await import("../../web/sira/yaghane/js/etiketKuyrugu.js");
+  const depo = new Map();
+  const d = { getItem: (k) => (depo.has(k) ? depo.get(k) : null), setItem: (k, v) => depo.set(k, String(v)), removeItem: (k) => depo.delete(k) };
+  const sira = [
+    { id: 3, sira_no: 3, kod: "3333", kabul_id: 9, durum: "sirada" },
+    { id: 1, sira_no: 1, kod: "1111", kabul_id: 8, durum: "sirada" },
+    { id: 2, sira_no: 2, kod: "2222", kabul_id: null, durum: "sirada" },
+    { id: 4, sira_no: 4, kod: "4444", kabul_id: 9, durum: "isleniyor" },
+    { id: 5, sira_no: 5, kod: "5555", kabul_id: 7, durum: "sirada", brut_kg: 2500, dara_kg: null },
+    { id: 6, sira_no: 6, kod: "6666", kabul_id: 7, durum: "sirada", brut_kg: 2500, dara_kg: 1586 },
+  ];
+  esit(EK.etiketBekleyenler(sira, EK.basilanlariOku(d, "2026-12-14")).map((s) => s.kod), ["1111", "3333", "6666"], "Etiket: yalnız kabulden gelen, sırada, darası tamam olanlar, sıra no artan");
+  EK.basildiIsaretle(d, "2026-12-14", ["1111"]);
+  esit(EK.etiketBekleyenler(sira, EK.basilanlariOku(d, "2026-12-14")).map((s) => s.kod), ["3333", "6666"], "Etiket: basılan listeden düşer");
+  esit(EK.basilanlariOku(d, "2026-12-15").size, 0, "Etiket: ertesi gün basılanlar listesi boş başlar");
+  esit(EK.otomatikAcikMi(d), false, "Etiket: otomatik basma varsayılan kapalı");
+  const kaynak = readFileSync(new URL("../../web/sira/yaghane/js/kantarIstasyon.js", import.meta.url), "utf8");
+  esit(kaynak.includes("etiketYazdir"), false, "Kantar istasyonu etiketYazdir kullanmaz (tablet basmaz)");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD12.1 kantar istasyon ekranı ve S7 menü kilidi (web)");

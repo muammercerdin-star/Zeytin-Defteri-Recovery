@@ -3,7 +3,6 @@
 // Sunucu göçü veya yeni uç yoktur; YD12 kabul uçları ve mevcut 58 mm etiket şablonu kullanılır.
 // CSP uyumlu: satır içi stil ve HTML yok; ad, plaka ve köy önerileri yalnız tarayıcıda çözülmüş yerel veriden üretilir.
 import { plakaSifrele } from "./anahtar.js";
-import { etiketYazdir } from "./fis.js";
 import {
   KABUL_KAPLAR,
   KABUL_KAP_ETIKET,
@@ -292,15 +291,12 @@ export function kantarIstasyonKur(yardim = {}) {
     }
   }
 
-  function guvenliEtiketBas(bilgi) {
-    if (!bilgi) {
-      return false;
-    }
-    try {
-      return Boolean(etiketYazdir(bilgi));
-    } catch {
-      return false;
-    }
+  /**
+   * Kantar tableti etiket basmaz (kullanıcı kararı, 14.12.2026): etiket ofis bilgisayarından,
+   * ofis panelindeki "Basılacak etiketler" listesinden basılır.
+   */
+  function guvenliEtiketBas() {
+    return false;
   }
 
   function etiketBilgisiKur({ siraNo, kod, ad, kap, kasa, kgDeger, zaman, token, bidonAdet, bidonLt }) {
@@ -1922,7 +1918,9 @@ export function kantarIstasyonKur(yardim = {}) {
     if (k5.tur === "dara" && Number(k5.netKg) > 0) {
       durumlar.append(el("div", "ki-k5-durum yesil", "✓ Net kilo kesinleşti · " + kg(k5.netKg)));
     } else if (k5.etiketVeri) {
-      durumlar.append(el("div", "ki-k5-durum yesil", "✓ Etiket yazdırıldı"));
+      const etiketEl = el("div", "ki-k5-durum yesil", "✓ Etiket ofiste basılacak");
+      etiketEl.dataset.kiK5Etiket = "1";
+      durumlar.append(etiketEl);
     }
     if (k5.smsDurum && k5.smsDurum.metin) {
       const smsEl = el("div", "ki-k5-durum " + k5.smsDurum.renk, k5.smsDurum.metin);
@@ -1931,15 +1929,7 @@ export function kantarIstasyonKur(yardim = {}) {
     }
     sar.append(durumlar);
 
-    const dugmeler = el("div", "ki-k5-dugmeler" + (k5.etiketVeri ? "" : " tek"));
-    if (k5.etiketVeri) {
-      const tekrarBtn = dugme("Etiketi tekrar bas", "ki-k5-btn koyu", () => {
-        k5ZamanlayiciDurdur(true);
-        guvenliEtiketBas(k5.etiketVeri);
-      });
-      tekrarBtn.dataset.kiEylem = "k5-etiket";
-      dugmeler.append(tekrarBtn);
-    }
+    const dugmeler = el("div", "ki-k5-dugmeler tek");
     const anaBtn = dugme("Ana ekrana dön", "ki-k5-btn yesil", () => ekranaGec("K1"));
     anaBtn.dataset.kiEylem = "k5-ana";
     dugmeler.append(anaBtn);

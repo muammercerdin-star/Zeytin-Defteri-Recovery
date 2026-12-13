@@ -4,7 +4,7 @@
 //   1) S7 menü kilidi: kantar (eski/v6), havuz ve dolum cihazlarında yasak menü ve ofis düğmeleri DOM'da hiç yoktur.
 //   2) K1 → K2 (Traktör: plaka + rakam tuşları brüt → İsmi şimdi gir → K3 dökme) → K5.
 //   3) K1 → K3_PLAKA → K3 (Transit: 2 mal sahibi — 2 box 600 kg + çuval 420 kg, box darası, bidon, 58 mm etiket)
-//      → K5 (E1 çoklu mal sahibi listesi, Karar 3 "✓ SMS sıraya alındı", "Etiketi tekrar bas" son kişi).
+//      → K5 (E1 çoklu mal sahibi listesi, Karar 3 "✓ SMS sıraya alındı", tablet etiket basmaz; ofiste "Basılacak etiketler").
 //   4) K1 → K4 (dara > brüt engeli, sonra geçerli dara 1586 → net 914 kg, K4 "sıraya alınır") → K5.
 //   5) Hasat kuralı: kabul_acik=0 yapılınca kantar tableti eski kantar ekranına döner, menü kilidi sürer.
 // Ekran görüntüleri: yd12-1-K1.png … yd12-1-K5.png (/tmp/sira-ekran veya EKRAN_KLASOR).
@@ -260,13 +260,33 @@ try {
   await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K5.png"), fullPage: true });
   check(true, "yd12-1-K5.png alındı");
 
-  const onceBaski = await kantar.evaluate(() => window.__yazdirmalar.length);
-  await kantar.click('[data-ki-eylem="k5-etiket"]');
-  const sonBaski = await kantar.evaluate(() => ({
-    n: window.__yazdirmalar.length,
-    son: window.__yazdirmalar[window.__yazdirmalar.length - 1] || "",
-  }));
-  check(sonBaski.n === onceBaski + 1 && sonBaski.son.includes("Veli Yılmaz"), "E1: 'Etiketi tekrar bas' son kaydedilenin (Veli Yılmaz) 58 mm etiketini bastı");
+  const tabletBaski = await kantar.evaluate(() => window.__yazdirmalar.length);
+  check(tabletBaski === 0, "Kantar tableti hiç etiket basmadı");
+  check((await kantar.locator('[data-ki-eylem="k5-etiket"]').count()) === 0, "K5'te 'Etiketi tekrar bas' yok");
+  check((await kantar.textContent("[data-ki-k5-etiket]")).includes("Etiket ofiste basılacak"), "K5: 'Etiket ofiste basılacak'");
+
+  // Ofis bilgisayarı: Basılacak etiketler listesi ve Bas
+  const ofis = await patCtx.newPage();
+  izle(ofis, "ofis");
+  await ofis.addInitScript(() => {
+    window.__yazdirmalar = [];
+    window.print = () => {
+      const alan = document.getElementById("fis-alan");
+      window.__yazdirmalar.push(alan ? alan.textContent : "");
+    };
+  });
+  await ofis.goto(SITE + "/yaghane/ofis.html");
+  await ofis.waitForSelector("#etiket-kuyrugu:not(.gizli)", { timeout: 15000 });
+  const kuyrukMetin = await ofis.textContent("#etiket-kuyrugu");
+  check(kuyrukMetin.includes("Ali Kaya") && kuyrukMetin.includes("Veli Yılmaz"), "Ofis: Basılacak etiketler listesinde Ali Kaya ve Veli Yılmaz var");
+  await ofis.click('#etiket-kuyrugu .etiket-kuyrugu-satir:has-text("Ali Kaya") button');
+  await ofis.waitForFunction(() => window.__yazdirmalar.length === 1);
+  const ofisBaski = await ofis.evaluate(() => window.__yazdirmalar[0]);
+  check(ofisBaski.includes("Ali Kaya"), "Ofis: Bas ile Ali Kaya'nın etiketi basıldı (adıyla)");
+  await ofis.waitForFunction(() => !document.querySelector("#etiket-kuyrugu").textContent.includes("Ali Kaya"));
+  check(true, "Ofis: basılan etiket listeden düştü");
+  await ofis.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-ofis-etiket.png") });
+  await ofis.close();
 
   await kantar.click('[data-ki-eylem="k5-ana"]');
   await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K1"]');

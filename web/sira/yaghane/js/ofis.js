@@ -23,6 +23,7 @@ import { kasaVerisi, kasaYardimi } from "./kasa.js";
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD12.1: kantar rolünde kabul açıkken açılan tek işe odaklı tablet istasyon ekranı (K1–K5).
 import { kantarIstasyonKur } from "./kantarIstasyon.js";
+import { etiketKuyruguKur } from "./etiketKuyrugu.js";
 import { KANTAR_YENILEME_MS } from "./kantarIstasyonHesap.js";
 // YD11: cihaz kurulumu, cihaz listesi, kurtarma kartı ve ilk fabrika kurulum sihirbazı.
 import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
@@ -174,6 +175,9 @@ async function yukle() {
     }
   }
   await kabulVerisi(r.body, durum.anahtarDurumu);
+  if (durum.etiketKuyrugu && !durum.kantarCihazi) {
+    await durum.etiketKuyrugu.ciz(r.body);
+  }
   if (!document.documentElement.classList.contains("yeni-panel")) {
     smsVerisi(r.body, durum.anahtarDurumu);
   }
@@ -289,6 +293,9 @@ function fisBas(bilgi) {
     bidonEksikLt: bilgi.bidonEksikLt !== undefined ? bilgi.bidonEksikLt : kabulBidonEksikLt(bilgi),
     ...kantarFisEkBilgi(bilgi),
   });
+  if (durum.etiketKuyrugu && bilgi.kod) {
+    durum.etiketKuyrugu.basildi(bilgi.kod);
+  }
 }
 
 /** Sıkım fişi: yağ yazılmış biten müşteri için. Ad yalnız bu bilgisayarda çözüldüyse; telefon yazılmaz. */
@@ -1467,6 +1474,16 @@ function basla() {
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
   durum.kantarIstasyon = kantarIstasyonKur({ durum, yukle, mesajGoster, adOf, defter });
+  if (kilitliCihazRoluOku(d) !== "kantar") {
+    durum.etiketKuyrugu = etiketKuyruguKur({
+      depo: d,
+      el,
+      dugme,
+      adOf,
+      fisBas,
+      satirBilgisi: (s, ad) => ({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt }),
+    });
+  }
   if (!durum.kantarCihazi) {
     durum.istasyon = ofisIstasyonBagla({
       veri: () => durum.veri,
