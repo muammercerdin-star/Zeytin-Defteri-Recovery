@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -103,7 +104,7 @@ public final class RoleActivity extends Activity {
         String[] subs = {"Bahçe, elek kilosu ve tutarı, satış, alacak, hava durumu",
                 "Kantarda alım, alım fişi ve QR, gün sonu, kasa, tüccar cari hesabı",
                 "Hem bahçem var hem tezgâh tutuyorum. Üstte Bahçe / Tezgâh geçişi olur.",
-                "Patron Kokpiti: canlı sıra, defter, cari, kasa, yağ deposu, makine ve raporlar"};
+                "Patron kokpiti ya da fabrika cihazı"};
         for (int i = 0; i < cards.length; i++) {
             final int k = i;
             LinearLayout card = new LinearLayout(this);
@@ -118,6 +119,7 @@ public final class RoleActivity extends Activity {
             cards[i] = card;
             body.addView(card, margins(-1, -2, i == 0 ? 22 : 12));
         }
+        body.addView(kurulumBaglantisi(), margins(-1, -2, 10));
         View spacer = new View(this);
         body.addView(spacer, new LinearLayout.LayoutParams(-1, 0, 1));
         TextView go = text("Devam", 18, BG, true);
@@ -138,7 +140,30 @@ public final class RoleActivity extends Activity {
         }
     }
 
+    private LinearLayout kurulumBaglantisi() {
+        LinearLayout satir = new LinearLayout(this);
+        satir.setOrientation(LinearLayout.HORIZONTAL);
+        satir.setGravity(Gravity.CENTER);
+        satir.setMinimumHeight(dp(48));
+        satir.setPadding(dp(12), dp(10), dp(12), dp(10));
+        ImageView simge = new ImageView(this);
+        simge.setImageResource(R.drawable.ic_qr_code);
+        simge.setColorFilter(GREEN);
+        satir.addView(simge, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        TextView yazi = text("Fabrikadan kurulum kodu aldım", 14, GREEN, true);
+        LinearLayout.LayoutParams yaziLp = new LinearLayout.LayoutParams(-2, -2);
+        yaziLp.leftMargin = dp(8);
+        satir.addView(yazi, yaziLp);
+        satir.setContentDescription("Fabrikadan kurulum kodu aldım");
+        satir.setOnClickListener(v -> YaghaneSecimActivity.istasyonKurAc(this));
+        return satir;
+    }
+
     private void done() {
+        if (UserRole.MILL.equals(picked)) {
+            YaghaneSecimActivity.ac(this, firstRun, fromFeed);
+            return;
+        }
         setRole(this, picked);
         if (firstRun) {
             // İlk açılış: kimse bahçe formuna zorlanmaz. Üretici doğrudan ana ekrana gelir; bahçesini istediği an
@@ -146,17 +171,13 @@ public final class RoleActivity extends Activity {
             getSharedPreferences("ZeytinDefteriPrefs", MODE_PRIVATE).edit()
                     .putBoolean("welcome_completed", true).putBoolean("onboarding_completed", true).apply();
         }
-        boolean mill = UserRole.MILL.equals(picked);
-        if (fromFeed && !UserRole.TRADER.equals(picked) && !mill) {
+        if (fromFeed && !UserRole.TRADER.equals(picked)) {
             setLastView(this, UserRole.VIEW_GARDEN);
             finish();
             return;
         }
         Intent next;
-        if (mill) {
-            setLastView(this, UserRole.VIEW_MILL);
-            next = new Intent(this, YaghaneHomeActivity.class);
-        } else if (UserRole.TRADER.equals(picked)) {
+        if (UserRole.TRADER.equals(picked)) {
             setLastView(this, UserRole.VIEW_TEZGAH);
             next = new Intent(this, TezgahHomeActivity.class);
         } else {

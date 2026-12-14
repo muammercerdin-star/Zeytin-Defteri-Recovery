@@ -382,6 +382,7 @@
         <activity android:name=".TezgahLedgerActivity" android:exported="false" />
         <activity android:name=".TezgahHomeActivity" android:exported="false" />
         <activity android:name=".RoleActivity" android:exported="false" />
+        <activity android:name=".YaghaneSecimActivity" android:exported="false" />
         <activity android:name=".YaghaneHomeActivity" android:exported="false" />
         <activity android:name=".YaghaneLedgerActivity" android:exported="false" />
         <activity android:name=".YaghaneCariActivity" android:exported="false" />
