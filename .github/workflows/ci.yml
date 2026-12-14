@@ -57,7 +57,7 @@ jobs:
       - name: Test betiklerini doğrula
         run: |
           set -eu
-          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page sira_web sira_worker patron_app android_uyum; do
+          for suite in yaghane yaghane_ui yaghane_web tezgah role web_commands web_page sira_web sira_worker patron_app android_uyum istasyon_app; do
             test -f "tests/$suite/run.sh" || { echo "Eksik: tests/$suite/run.sh"; exit 1; }
           done
 
@@ -95,6 +95,10 @@ jobs:
       # Faz 2 Patron Kokpiti: Node 22 web/sira/yaghane/js/anahtar.js'den ortak vektör üretir, Java aynısını bulur.
       - name: tests/patron_app
         run: bash tests/patron_app/run.sh
+
+      # YD13 (APK 1.7-A): fabrika cihazı kurulum QR doğrulaması, eslesme.js eşliği, yönlendirme ve WebView güvenliği.
+      - name: tests/istasyon_app
+        run: sh tests/istasyon_app/run.sh
 
   android-debug-apk:
     name: android-debug-apk

@@ -32,6 +32,7 @@ PATRON="$PATRON $M/RaporModel.java $M/PatronRaporActivity.java"
 PATRON="$PATRON $M/UreticiTelefon.java $M/UreticiTelefonGorunum.java"
 java -m jdk.compiler/com.sun.tools.javac.Main -Xlint:all -Xlint:-serial -Werror -encoding UTF-8 --release 11 -d "$D" $STUBS \
   $M/UserRole.java $M/YaghaneQueue.java $M/YaghaneFinance.java $M/TurkishText.java $M/RoleActivity.java \
+  $M/YaghaneSecimActivity.java \
   $M/YaghaneUi.java $M/YaghaneHomeActivity.java $M/YaghaneLedgerActivity.java $M/YaghaneCariActivity.java \
   $M/YaghaneKasaActivity.java $M/TezgahWebLink.java $M/YaghaneWebBridge.java $PATRON tests/yaghane_ui/YaghaneUiTest.java
 echo "DERLENDİ: YaghaneUi, YaghaneHome (Patron Kokpiti)/Ledger/Cari/Kasa, Patron ekranları (T3b Cari + Üretici ekstresi), CariModel, istemci, depo, YaghaneWebBridge, RoleActivity (Android stub'larıyla)"

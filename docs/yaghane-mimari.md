@@ -649,5 +649,48 @@ Sunucu göçü veya yeni uç yoktur; YD12'nin mevcut `/api/yaghane/kabul*` ve `/
 - **Testler:** `tests/sira_web/kantar_istasyon.mjs` (Hasat kuralı, S7, S2, E1/E2/E3 ve K1–K5 etkileşimli akış),
   `tests/sira_e2e/e2e_yd12_1.mjs` (yazıldı, denetçide koşulacak). Web sürümü `zs-42`.
 
+### Fabrika cihazı kurulumu ve istasyon kabuğu (YD13, APK 1.7-A)
+
+Amaç: kantar, havuz, dolum ve ofis tabletlerinin Chrome yerine doğrudan Zeytin Defteri uygulamasından kurulması ve uygulama açılınca
+adres çubuğusuz kendi istasyon ekranına kilitlenmesi (`versionCode 15`, `versionName 1.7.0`). Yalnız Android kabuğudur; `web/sira/`
+ve `cloud/` değişmez, yeni Gradle bağımlılığı ve `CAMERA` izni eklenmez, yasal metin `2.8` olarak kalır.
+
+- **Hesapsız kurulum ve seçim akışı (S1–S3, S5):**
+  - `RoleActivity` (ekran A): 4 kart korunur; `"Yağhaneciyim (Fabrika)"` açıklaması `"Patron kokpiti ya da fabrika cihazı"` olur.
+    Altına ≥ 48 dp QR simgeli `"Fabrikadan kurulum kodu aldım"` bağlantısı eklenir (`IstasyonKurActivity`).
+  - Fabrika cihazı Google/Firebase girişi istemez: aynı `"Fabrikadan kurulum kodu aldım"` bağlantısı `WelcomeActivity`
+    (ilk kurulum) ve `LoginActivity` (yalnız Giriş Yap sekmesi; kayıt yükseklik bütçesi korunur) ekranlarında da yer alır.
+  - `YaghaneSecimActivity` (ekran B): `"Fabrikanın sahibiyim"` bugünkü Patron Kokpiti akışına gider (rol yalnız bu seçimde `MILL` yazılır);
+    `"Bu cihaz fabrikada çalışacak"` (Kantar/Havuz/Dolum/Ofis etiketleri yalnız bilgi, seçilemez) `IstasyonKurActivity`'yi açar.
+  - `IstasyonKurActivity` (ekran C): mevcut `play-services-code-scanner:16.1.0` (`TezgahQrUi.scan`) ile kamera izinsiz QR okutur.
+    Yalnız `https://sira.zeytindefteri.tr/kur/#d=<belirteç>.<gizli>` biçimi (her iki parça `eslesme.js` `PARCA_DESENI` ile birebir
+    `[A-Za-z0-9_-]{43}`) kabul edilir (`IstasyonQr.dogrula`); geçersiz QR WebView açmaz (`"Bu bir Zeytin Defteri kurulum kodu değil."`).
+    Gizli `#d=` parçası hiçbir log'a, dosyaya, Crashlytics'e veya `SharedPreferences`'a yazılmaz.
+- **İstasyon WebView kabuğu (`IstasyonActivity`, S4–S5, E1–E3):**
+  - Web'deki mevcut YD11 `/kur/` ekranları (D: 4 haneli SAS kodu, E: Cihaz hazır) WebView içinde çalışır. Web istasyon sayfasına
+    (`/yaghane/ofis.html`, `/yaghane/havuzcu.html`, `/yaghane/tv.html`) geçince `IstasyonDepo` yalnız `acik=true` ve temiz göreli yolu
+    (`zd_istasyon.xml`, Google yedeği ve cihaz aktarımından hariç) kaydeder; `CookieManager.flush()` çağrılır.
+  - Sonraki açılışlarda `WelcomeActivity` animasyon ve FirebaseAuth'tan önce `IstasyonQr.baslangicHedefi` ile doğrudan `IstasyonActivity` açar.
+  - Sertleştirme: JavaScript + DOM storage açık; `setAllowFileAccess(false)`, `setAllowContentAccess(false)`,
+    `MIXED_CONTENT_NEVER_ALLOW`, Safe Browsing açık, üçüncü taraf çerez kapalı, konum/popup kapalı, `addJavascriptInterface` yok,
+    `setTextZoom(100)` (E1), `User-Agent` sonuna yalnız `" ZeytinDefteriIstasyon/1.7.0"` eklenir (E3), `onRenderProcessGone` çöken
+    WebView'i yeniden kurup son yolu yükler ve `true` döner (E2).
+  - Köken kilidi: yalnız `https://sira.zeytindefteri.tr` WebView içinde kalır; güvenli dış bağlantılar (`wa.me`, `tel:`, `sms:`, `mailto:`)
+    sistem uygulamasında açılır, tehlikeli şemalar (`javascript:`, `file:`, `content:`, `intent:`, `data:`) engellenir.
+  - Kamera izni (Seçenek B): `CAMERA` izni yoktur; `WebChromeClient.onPermissionRequest` tüm istekleri `request.deny()` ile reddeder.
+  - Kiosk / geri tuşu / çıkış: tam ekran immersive, `FLAG_KEEP_SCREEN_ON`, yön kilitsiz (tablet dikey/yatay), çevrimdışı 10 sn otomatik
+    yeniden deneme (`"İnternet yok · tekrar deneniyor"`), `UpdateGate` yalnız `OPTIONAL` pencereyi bastırır (`REQUIRED` korunur).
+    Geri tuşu (`BackCompat` + `onBackPressed`) en baştayken çıkmaz (`"Çıkmak için patron onayı gerekir"`). `/kur/?iptal=1` (401 `CIHAZ_IPTAL`)
+    veya üst sağ köşeye 5 hızlı dokunuş + onay (`"Bu cihaz fabrikadan çıkarılacak. Patronun bilgisi var mı?"`) istasyon modunu kapatır,
+    WebView çerez/WebStorage/önbellek/geçmişini siler ve karşılamaya döner.
+- **YD13-B köprü taslağı (S6):**
+  - Bu pakette hiçbir JS köprüsü bağlanmaz; `IstasyonActivity.istasyonSayfasiHazir` kancası bırakılır.
+  - YD13-B'de yalnız `https://sira.zeytindefteri.tr` istasyon sayfalarına (API 23+ `WebView.createWebMessageChannel` / `postWebMessage`
+    origin-kilitli kanal ile): (1) USB-OTG/Bluetooth kantar kilosu `window.__zeytinKantar` (`kiloKaynagiBagla`) üzerinden, (2) Havuz/Dolum
+    etiket QR okutması ise `CAMERA` izni eklemeden mevcut Google Code Scanner (`TezgahQrUi.scan`) üzerinden dar bir köprüyle bağlanacaktır.
+- **Testler:** `tests/istasyon_app` (saf QR/yönlendirme/sınır testleri + manifest/güvenlik/`eslesme.js` `PARCA_DESENI` eşlik denetimi;
+  CI `host-tests` içinde).
+
+
 
 
