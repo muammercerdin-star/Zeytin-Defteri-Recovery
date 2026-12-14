@@ -8,7 +8,8 @@
 import { bulOzeti, b64u, rastgele, yeniToken } from "./guvenlik.mjs";
 import { ARAC_TURU_DESENI } from "./arac.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
-import { gocAracVar, gocCariVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
+import { izOlayiYaz, olayKimlik } from "./iz.mjs";
+import { gocAracVar, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 
@@ -630,6 +631,21 @@ async function kabulAc(request, env, o, veri, simdi, baglam) {
     .bind(o.yaghane_id, gun, plaka, tur, brut, kaynak, simdi)
     .run();
   const id = Number(r.meta.last_row_id);
+  if (await gocIzVar(env.DB)) {
+    const kim = olayKimlik(o);
+    await env.DB.prepare(
+      "UPDATE kabul SET olusturan_cihaz_id = ?, olusturan_personel_id = ? WHERE id = ? AND yaghane_id = ?"
+    )
+      .bind(kim.cihaz_id, kim.personel_id, id, o.yaghane_id)
+      .run();
+    await izOlayiYaz(env.DB, o, {
+      simdi,
+      kod: "KABUL_ACILDI",
+      kabul_id: id,
+      yeni: brut,
+      islem: tur,
+    });
+  }
   const aracGoc = await gocAracVar(env.DB);
   if (aracGoc && aracTuru) {
     await env.DB.prepare(
@@ -917,6 +933,22 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
             .bind(ureticiId, siraId, o.yaghane_id)
             .run();
         }
+        if (await gocIzVar(env.DB)) {
+          const kim = olayKimlik(o);
+          await env.DB.prepare(
+            "UPDATE sira SET olusturma = ?, olusturan_cihaz_id = ?, olusturan_personel_id = ? WHERE id = ? AND yaghane_id = ?"
+          )
+            .bind(simdi, kim.cihaz_id, kim.personel_id, siraId, o.yaghane_id)
+            .run();
+          await izOlayiYaz(env.DB, o, {
+            simdi,
+            kod: "PARCA_KAYDEDILDI",
+            sira_id: siraId,
+            kabul_id: kabulId,
+            yeni: netKg,
+            islem: k.tur === "dokme" ? "dokme" : tartimYontemi,
+          });
+        }
         let sonTartimKg = null;
         const aracGoc = k.tur === "parcali" && (await gocAracVar(env.DB));
         if (aracGoc) {
@@ -1014,7 +1046,7 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
   }
 }
 
-async function kabulDaraYaz(env, o, kabulId, veri, baglam) {
+async function kabulDaraYaz(env, o, kabulId, veri, simdi, baglam) {
   const { Hata } = baglam;
   const k = await env.DB.prepare(
     "SELECT id, tur, brut_kg, dara_kg, durum FROM kabul WHERE id = ? AND yaghane_id = ?"
@@ -1045,6 +1077,14 @@ async function kabulDaraYaz(env, o, kabulId, veri, baglam) {
   if (!r.meta || r.meta.changes !== 1) {
     throw new Hata(409, "KABUL_KAYDEDILDI", KABUL_KAYDEDILDI_MESAJ);
   }
+  await izOlayiYaz(env.DB, o, {
+    simdi,
+    kod: "DARA_ALINDI",
+    kabul_id: kabulId,
+    eski: net,
+    yeni: dara,
+    islem: "kabul",
+  });
   return { durum: 200, sonuc: { id: kabulId, brut_kg: brut, dara_kg: dara, net_kg: net } };
 }
 
@@ -1092,7 +1132,7 @@ async function kabulKapat(env, o, kabulId, veri, simdi, baglam) {
 
 async function kabulIptal(env, o, kabulId, simdi, baglam) {
   const { Hata } = baglam;
-  const k = await env.DB.prepare("SELECT id, durum FROM kabul WHERE id = ? AND yaghane_id = ?")
+  const k = await env.DB.prepare("SELECT id, tur, durum FROM kabul WHERE id = ? AND yaghane_id = ?")
     .bind(kabulId, o.yaghane_id)
     .first();
   if (!k) {
@@ -1112,6 +1152,12 @@ async function kabulIptal(env, o, kabulId, simdi, baglam) {
   await env.DB.prepare("UPDATE kabul SET durum = 'iptal', kapanis = ? WHERE id = ? AND yaghane_id = ?")
     .bind(simdi, kabulId, o.yaghane_id)
     .run();
+  await izOlayiYaz(env.DB, o, {
+    simdi,
+    kod: "KABUL_IPTAL",
+    kabul_id: kabulId,
+    islem: k.tur,
+  });
   return { durum: 200, sonuc: { id: kabulId, durum: "iptal" } };
 }
 
@@ -1152,7 +1198,7 @@ export async function kabulIstegi(yol, yontem, request, env, simdi, baglam) {
         return kabulParcaEkle(request, env, o, id, veri, simdi, baglam);
       }
       if (eylem === "dara") {
-        return kabulDaraYaz(env, o, id, veri, baglam);
+        return kabulDaraYaz(env, o, id, veri, simdi, baglam);
       }
       if (eylem === "kapat") {
         return kabulKapat(env, o, id, veri, simdi, baglam);

@@ -6,7 +6,8 @@
 import { bakimDenetle } from "./bakim.mjs";
 import { stokDenetle } from "./stok.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
-import { gocOlayVar, gocPatronVar, patronCihazVar } from "./sema.mjs";
+import { gocIzVar, gocOlayVar, gocPatronVar, patronCihazVar } from "./sema.mjs";
+import { islemEtiketi, olayKimlik } from "./iz.mjs";
 import { DAKIKA, GUN_MS, geceMi } from "./zaman.mjs";
 
 /** FCM iletisinin TEK veri alanı. Başka alan eklenmez (tests/patron_app/check_wiring.py denetler). */
@@ -81,7 +82,7 @@ export async function patronItele(env, yaghaneId, simdi, kod) {
  * gun_ozet kullanılmaz: o tablo yalnız 90 günü dolan günler için yazılır, son 7 günde hep boştur.
  * Örnek 5'ten azsa karşılaştırma yapılmaz. Aynı sıra için ikinci RANDIMAN yazılmaz (sorgu içinde NOT EXISTS).
  */
-export async function randimanDenetle(db, yaghaneId, siraId, simdi) {
+export async function randimanDenetle(db, yaghaneId, siraId, simdi, oturum = null) {
   if (!(await gocOlayVar(db))) {
     return false;
   }
@@ -102,6 +103,30 @@ export async function randimanDenetle(db, yaghaneId, siraId, simdi) {
   const deger = yuvarla2(Number(s.kg) / Number(s.yag_kg));
   if (deger < yuvarla2(ortalama * RANDIMAN_ESIK)) {
     return false;
+  }
+  if (oturum && (await gocIzVar(db))) {
+    const kim = olayKimlik(oturum);
+    const ekleIz =
+      "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id) " +
+      "SELECT ?, ?, 'RANDIMAN', ?, ?, ?, ?, 0, ?, ?, ? " +
+      "WHERE NOT EXISTS (SELECT 1 FROM olay WHERE yaghane_id = ? AND sira_id = ? AND kod = 'RANDIMAN')";
+    const r = await db
+      .prepare(ekleIz)
+      .bind(
+        yaghaneId,
+        simdi,
+        siraId,
+        kim.kullanici_id,
+        ortalama,
+        deger,
+        islemEtiketi(null, kim.nobetsiz),
+        kim.cihaz_id,
+        kim.personel_id,
+        yaghaneId,
+        siraId
+      )
+      .run();
+    return r.meta.changes === 1;
   }
   const ekle =
     "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, eski, yeni) " +

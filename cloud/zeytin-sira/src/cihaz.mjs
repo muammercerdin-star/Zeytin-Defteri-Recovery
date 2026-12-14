@@ -22,7 +22,8 @@ import {
   unb64u,
 } from "./guvenlik.mjs";
 import { SURUM_DESENI } from "./hata.mjs";
-import { gocOlayVar, sutunVar } from "./sema.mjs";
+import { GOC_IZ, cihazNobetiniKapat } from "./iz.mjs";
+import { gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
 import { yonetimGerekli, yonetimPatronMu } from "./yetki.mjs";
 import { DAKIKA, GUN_MS } from "./zaman.mjs";
 
@@ -132,6 +133,8 @@ export const CIHAZ_IZINLI = {
     { yontem: "PUT", desen: new RegExp("^/api/yaghane/arac/" + KIMLIK + "$") },
     { yontem: "POST", desen: new RegExp("^/api/yaghane/arac/" + KIMLIK + "/bos-agirlik$") },
     { yontem: "DELETE", desen: new RegExp("^/api/yaghane/arac/" + KIMLIK + "$") },
+    { yontem: "GET", desen: /^\/api\/yaghane\/nobet$/ },
+    { yontem: "POST", desen: /^\/api\/yaghane\/nobet\/(baslat|bitir)$/ },
   ],
   kantar: [
     { yontem: "GET", desen: /^\/api\/yaghane\/gun$/ },
@@ -150,17 +153,23 @@ export const CIHAZ_IZINLI = {
     { yontem: "GET", desen: /^\/api\/yaghane\/arac$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/arac$/ },
     { yontem: "POST", desen: new RegExp("^/api/yaghane/arac/" + KIMLIK + "/bos-agirlik$") },
+    { yontem: "GET", desen: /^\/api\/yaghane\/nobet$/ },
+    { yontem: "POST", desen: /^\/api\/yaghane\/nobet\/(baslat|bitir)$/ },
   ],
   havuz: [
     { yontem: "GET", desen: /^\/api\/yaghane\/gun$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/hata$/ },
     { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|geri)$") },
+    { yontem: "GET", desen: /^\/api\/yaghane\/nobet$/ },
+    { yontem: "POST", desen: /^\/api\/yaghane\/nobet\/(baslat|bitir)$/ },
   ],
   dolum: [
     { yontem: "GET", desen: /^\/api\/yaghane\/gun$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/hata$/ },
     { yontem: "PUT", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/maske$") },
     { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(bitti|yag|duzelt|geri)$") },
+    { yontem: "GET", desen: /^\/api\/yaghane\/nobet$/ },
+    { yontem: "POST", desen: /^\/api\/yaghane\/nobet\/(baslat|bitir)$/ },
   ],
   tv: [
     { yontem: "GET", desen: /^\/api\/yaghane\/gun$/ },
@@ -349,6 +358,15 @@ async function cihazOlayiYaz(db, yaghaneId, simdi, kod, kullaniciId, cihazId, is
   if (!(await gocOlayVar(db))) {
     return;
   }
+  if (await gocIzVar(db)) {
+    await db
+      .prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, kullanici_id, yeni, destek, islem, cihaz_id) VALUES (?, ?, ?, ?, ?, 0, ?, ?)"
+      )
+      .bind(yaghaneId, simdi, kod, kullaniciId, cihazId, islem || null, cihazId)
+      .run();
+    return;
+  }
   const destekSutunu = await sutunVar(db, "olay", "destek");
   if (destekSutunu) {
     await db
@@ -371,25 +389,35 @@ async function cihazListesi(request, env, simdi, y) {
   const o = await y.oturumGerekli(request, env, simdi);
   await cihazYonetimGerekli(env.DB, o, y.Hata);
   await gocCihazGerekli(env.DB, y.Hata);
+  const izVar = await gocIzVar(env.DB);
+  const ortakAlan = izVar ? ", c.ortak" : "";
   const r = await env.DB.prepare(
-    "SELECT c.id, c.ad, c.rol, c.anahtarli, c.kalici_depolama, c.olusturma, c.son_gorulme, c.son_surum, c.iptal_zaman, k.kullanici_adi AS ekleyen " +
+    "SELECT c.id, c.ad, c.rol, c.anahtarli, c.kalici_depolama, c.olusturma, c.son_gorulme, c.son_surum, c.iptal_zaman" +
+      ortakAlan +
+      ", k.kullanici_adi AS ekleyen " +
       "FROM cihaz c LEFT JOIN kullanici k ON k.id = c.ekleyen_kullanici_id AND k.yaghane_id = c.yaghane_id " +
       "WHERE c.yaghane_id = ? ORDER BY (c.iptal_zaman IS NOT NULL) ASC, c.id DESC"
   )
     .bind(o.yaghane_id)
     .all();
-  const cihazlar = (r.results || []).map((c) => ({
-    id: Number(c.id),
-    ad: c.ad,
-    rol: c.rol,
-    anahtarli: Number(c.anahtarli) === 1,
-    kalici_depolama: c.kalici_depolama === null || c.kalici_depolama === undefined ? null : Number(c.kalici_depolama) === 1,
-    olusturma: Number(c.olusturma),
-    son_gorulme: Number(c.son_gorulme),
-    son_surum: c.son_surum || null,
-    iptal_zaman: c.iptal_zaman === null || c.iptal_zaman === undefined ? null : Number(c.iptal_zaman),
-    ekleyen: c.ekleyen && !String(c.ekleyen).startsWith("~") ? c.ekleyen : null,
-  }));
+  const cihazlar = (r.results || []).map((c) => {
+    const satir = {
+      id: Number(c.id),
+      ad: c.ad,
+      rol: c.rol,
+      anahtarli: Number(c.anahtarli) === 1,
+      kalici_depolama: c.kalici_depolama === null || c.kalici_depolama === undefined ? null : Number(c.kalici_depolama) === 1,
+      olusturma: Number(c.olusturma),
+      son_gorulme: Number(c.son_gorulme),
+      son_surum: c.son_surum || null,
+      iptal_zaman: c.iptal_zaman === null || c.iptal_zaman === undefined ? null : Number(c.iptal_zaman),
+      ekleyen: c.ekleyen && !String(c.ekleyen).startsWith("~") ? c.ekleyen : null,
+    };
+    if (izVar) {
+      satir.ortak = Number(c.ortak) === 1;
+    }
+    return satir;
+  });
   return y.json({ cihazlar });
 }
 
@@ -534,8 +562,41 @@ async function cihazIptal(request, env, simdi, id, y) {
         "WHERE cihaz_id = ? AND yaghane_id = ? AND durum = 'onaylandi'"
     ).bind(id, o.yaghane_id),
   ]);
+  await cihazNobetiniKapat(env.DB, o.yaghane_id, id, simdi, "cihaz_iptal");
   await cihazOlayiYaz(env.DB, o.yaghane_id, simdi, "CIHAZ_IPTAL", o.kullanici_id, id, c.rol);
   return y.json({ ok: true, id, iptal_zaman: simdi });
+}
+
+/** PUT /api/yaghane/cihazlar/:id/ortak { ortak: 0|1|boolean } — YD15: ortak cihaz anahtarı (yonetimGerekli). */
+async function cihazOrtakDegistir(request, env, simdi, id, y) {
+  const o = await y.oturumGerekli(request, env, simdi);
+  await cihazYonetimGerekli(env.DB, o, y.Hata);
+  await gocCihazGerekli(env.DB, y.Hata);
+  if (!(await gocIzVar(env.DB))) {
+    throw new y.Hata(503, "GOC_GEREKLI", GOC_IZ);
+  }
+  const veri = await y.govdeOku(request);
+  const val = kaliciDegerOku(veri.ortak);
+  if (val === null) {
+    throw new y.Hata(400, "GECERSIZ_ISTEK", "ortak 0 ya da 1 olmalı.");
+  }
+  const c = await env.DB.prepare("SELECT id, rol, iptal_zaman, ortak FROM cihaz WHERE id = ? AND yaghane_id = ?")
+    .bind(id, o.yaghane_id)
+    .first();
+  if (!c) {
+    throw new y.Hata(404, "YOK", "Cihaz bulunamadı.");
+  }
+  if (c.iptal_zaman !== null && c.iptal_zaman !== undefined) {
+    throw new y.Hata(409, "CAKISMA", "İptal edilmiş cihaz değiştirilemez.");
+  }
+  if (c.rol === "tv" && val === 1) {
+    throw new y.Hata(400, "GECERSIZ_ISTEK", "TV ekranı ortak cihaz yapılamaz.");
+  }
+  await env.DB.prepare("UPDATE cihaz SET ortak = ? WHERE id = ? AND yaghane_id = ?").bind(val, id, o.yaghane_id).run();
+  if (val === 0 && Number(c.ortak) === 1) {
+    await cihazNobetiniKapat(env.DB, o.yaghane_id, id, simdi, "elle");
+  }
+  return y.json({ ok: true, id, ortak: val === 1 });
 }
 
 /** POST /api/yaghane/kurtarma-karti — K6: yalnız zaman işareti saklanır, parola/anahtar gelmez. */
@@ -746,6 +807,10 @@ export async function cihazIstegi(yol, yontem, request, env, simdi, y) {
   if (red && yontem === "POST") {
     return await davetReddet(request, env, simdi, Number(red[1]), y);
   }
+  const ortakYol = new RegExp("^/api/yaghane/cihazlar/" + KIMLIK + "/ortak$").exec(yol);
+  if (ortakYol && yontem === "PUT") {
+    return await cihazOrtakDegistir(request, env, simdi, Number(ortakYol[1]), y);
+  }
   const sil = new RegExp("^/api/yaghane/cihazlar/" + KIMLIK + "$").exec(yol);
   if (sil && yontem === "DELETE") {
     return await cihazIptal(request, env, simdi, Number(sil[1]), y);
@@ -780,6 +845,10 @@ export async function cihazGunAlani(db, o, request, simdi) {
       rol: o.cihaz_rol,
       anahtarli: Boolean(o.cihaz_anahtarli),
     };
+    if (await gocIzVar(db)) {
+      ek.cihaz.ortak = Boolean(o.cihaz_ortak);
+      ek.cihaz.nobet = o.nobet || null;
+    }
     const gelenSurum = surumDegerOku(request ? request.headers.get("X-ZS-Surum") : null);
     const sureDoldu = simdi - Number(o.cihaz_son_gorulme || 0) >= CIHAZ_GORULME_ARALIK_MS;
     const surumDegisti = Boolean(gelenSurum && gelenSurum !== o.cihaz_son_surum);
@@ -851,6 +920,7 @@ export async function cihazTemizle(db, simdi) {
       .bind(simdi, c.id)
       .run();
     if (r.meta.changes === 1) {
+      await cihazNobetiniKapat(db, c.yaghane_id, Number(c.id), simdi, "cihaz_iptal");
       await cihazOlayiYaz(db, c.yaghane_id, simdi, "CIHAZ_IPTAL", null, Number(c.id), "zaman_asimi");
     }
   }

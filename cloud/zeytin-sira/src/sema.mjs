@@ -200,3 +200,31 @@ export async function gocAracVar(db) {
   }
   return true;
 }
+
+/** goc-iz.sql'in eklediği sütun ve tablolar (YD15: iz kaydı, personel, kart özeti, nöbet, 10 dk düzeltme). */
+export const GOC_IZ_SUTUNLARI = [
+  ["cihaz", "ortak"],
+  ["sira", "olusturma"],
+  ["sira", "olusturan_cihaz_id"],
+  ["sira", "olusturan_personel_id"],
+  ["sira", "duzeltme_no"],
+  ["kabul", "olusturan_cihaz_id"],
+  ["kabul", "olusturan_personel_id"],
+  ["olay", "cihaz_id"],
+  ["olay", "personel_id"],
+  ["olay", "kabul_id"],
+  ["personel", "ad_sifreli"],
+  ["personel_kart", "kart_ozet"],
+  ["personel_kart", "kisa_kod"],
+  ["nobet", "bitis_plan"],
+];
+
+/** goc-iz.sql tamamen uygulanmış mı. Yoksa iz/personel/nöbet uçları 503 GOC_GEREKLI döner, eski sistem değişmez. */
+export async function gocIzVar(db) {
+  for (const [tablo, sutun] of GOC_IZ_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

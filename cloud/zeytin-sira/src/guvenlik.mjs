@@ -236,8 +236,10 @@ export async function oturumBul(db, request, simdi) {
     return o;
   }
   if (cihazVar && o.cihaz_id !== null && o.cihaz_id !== undefined) {
+    const ortakVar = await sutunVar(db, "cihaz", "ortak");
+    const ortakAlan = ortakVar ? ", ortak" : "";
     const c = await db
-      .prepare("SELECT id, ad, rol, anahtarli, son_gorulme, son_surum, iptal_zaman FROM cihaz WHERE id = ? AND yaghane_id = ?")
+      .prepare("SELECT id, ad, rol, anahtarli, son_gorulme, son_surum, iptal_zaman" + ortakAlan + " FROM cihaz WHERE id = ? AND yaghane_id = ?")
       .bind(o.cihaz_id, o.yaghane_id)
       .first();
     if (!c || c.iptal_zaman !== null || Number(c.son_gorulme) <= simdi - CIHAZ_OMUR_MS) {
@@ -247,14 +249,20 @@ export async function oturumBul(db, request, simdi) {
     o.cihaz_ad = c.ad;
     o.cihaz_rol = c.rol;
     o.cihaz_anahtarli = Number(c.anahtarli) === 1;
+    o.cihaz_ortak = ortakVar && Number(c.ortak) === 1;
     o.cihaz_son_gorulme = Number(c.son_gorulme);
     o.cihaz_son_surum = c.son_surum || null;
+    o.nobet = null;
+    o.personel_id = null;
     o.kullanici_adi = "cihaz:" + c.rol;
     o.rol = cihazSunucuRolu(c.rol);
     o.patron = false;
     return o;
   }
   o.cihaz_id = null;
+  o.cihaz_ortak = false;
+  o.nobet = null;
+  o.personel_id = null;
   o.patron = o.rol === "ofis" && Number(o.patron) === 1;
   return o;
 }

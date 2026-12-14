@@ -3,6 +3,7 @@
 import { GUN_MS } from "./zaman.mjs";
 import { destekTemizle } from "./destek.mjs";
 import { cihazTemizle } from "./cihaz.mjs";
+import { izTemizle } from "./iz.mjs";
 
 export const AD_OMRU_MS = GUN_MS;
 export const BILDIRIM_OMRU_MS = GUN_MS;
@@ -27,6 +28,8 @@ export async function temizle(db, simdi) {
   await destekTemizle(db, simdi);
   // YD11: 60 gün görülmeyen cihazlar iptal edilir; süresi dolan davetlerin anahtar alanları silinir.
   await cihazTemizle(db, simdi);
+  // YD15: süresi dolan açık nöbetler kapatılır (NOBET_BITTI); 90 günü dolan nöbet ve iptal kartları silinir.
+  await izTemizle(db, simdi);
   await db.batch([
     db.prepare(ozet).bind(sinirSatir),
     db.prepare("UPDATE sira SET ad_sifreli = NULL, bul_tuz = NULL, bul_ozet = NULL WHERE gelis <= ? AND (ad_sifreli IS NOT NULL OR bul_ozet IS NOT NULL)").bind(sinirAd),

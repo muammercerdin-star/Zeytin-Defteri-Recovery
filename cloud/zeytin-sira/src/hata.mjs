@@ -50,6 +50,7 @@ export function mesajTemizle(ham) {
   m = m.replace(/[^\s@"'`<>]+@[^\s@"'`<>]+\.[a-z]{2,}/gi, YER);
   m = m.replace(/"[^"]*"|'[^']*'|`[^`]*`|“[^”]*”|‘[^’]*’|«[^»]*»/g, YER);
   m = m.replace(/(?:\+?90[\s.-]?)?\(?0?5[0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}/g, YER);
+  m = m.replace(/zd-kart:[0-9]+:[A-Za-z0-9_-]+/gi, YER);
   m = m.replace(/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{22,}(?![A-Za-z0-9_-])/g, YER);
   m = m.replace(/[0-9]{4,}/g, YER);
   m = adlariAt(m);

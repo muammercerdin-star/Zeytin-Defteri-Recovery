@@ -2,7 +2,8 @@
 // Çalışma saati her sıkımda yazılmaz; sayac_baz_saat + (sayac_baz_zaman'dan sonra biten sıraların süresi -
 // duraklama) ile hesaplanır. Bakım kaydının yapılan iş, değişen parça, usta adı, tutar ve not alanları tarayıcıda
 // fabrika anahtarıyla şifrelenir (veri_sifreli); sunucu okumaz ve loga yazmaz.
-import { gocBakimVar, gocOlayVar, sutunVar } from "./sema.mjs";
+import { gocBakimVar, gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
+import { islemEtiketi, olayEkleSorgusu, olayKimlik } from "./iz.mjs";
 import { DAKIKA, SAAT, TR_OFFSET_MS, dakikaOf, yaghaneGunu } from "./zaman.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
@@ -595,9 +596,13 @@ async function kayitEkle(request, env, simdi, ctx, y) {
   const arizaOlayi = tur === "ARIZA" && olayVar;
   if (arizaOlayi) {
     sorgular.push(
-      env.DB.prepare(
-        "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id, eski, yeni) VALUES (?, ?, 'ARIZA_KAYDI', ?, ?, ?, ?)"
-      ).bind(o.yaghane_id, simdi, makineId, o.kullanici_id, durus > 0 ? durus : null, calismaSaati)
+      await olayEkleSorgusu(env.DB, o, {
+        simdi,
+        kod: "ARIZA_KAYDI",
+        kasa_id: makineId,
+        eski: durus > 0 ? durus : null,
+        yeni: calismaSaati,
+      })
     );
   }
   try {
@@ -667,12 +672,22 @@ async function kayitIptal(request, env, simdi, ctx, id, y) {
   let kasaSilindi = false;
   if (kasaSatir) {
     if (olayVar) {
-      sorgular.push(
-        env.DB.prepare(
-          "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id) " +
-            "SELECT yaghane_id, ?, 'KASA_SILINDI', id, ? FROM kasa_hareket WHERE id = ? AND yaghane_id = ? AND iptal = 0"
-        ).bind(simdi, o.kullanici_id, kasaSatir.id, o.yaghane_id)
-      );
+      if (await gocIzVar(env.DB)) {
+        const kim = olayKimlik(o);
+        sorgular.push(
+          env.DB.prepare(
+            "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id, destek, islem, cihaz_id, personel_id) " +
+              "SELECT yaghane_id, ?, 'KASA_SILINDI', id, ?, 0, ?, ?, ? FROM kasa_hareket WHERE id = ? AND yaghane_id = ? AND iptal = 0"
+          ).bind(simdi, kim.kullanici_id, islemEtiketi(null, kim.nobetsiz), kim.cihaz_id, kim.personel_id, kasaSatir.id, o.yaghane_id)
+        );
+      } else {
+        sorgular.push(
+          env.DB.prepare(
+            "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id) " +
+              "SELECT yaghane_id, ?, 'KASA_SILINDI', id, ? FROM kasa_hareket WHERE id = ? AND yaghane_id = ? AND iptal = 0"
+          ).bind(simdi, o.kullanici_id, kasaSatir.id, o.yaghane_id)
+        );
+      }
       kasaSilindi = true;
     }
     sorgular.push(

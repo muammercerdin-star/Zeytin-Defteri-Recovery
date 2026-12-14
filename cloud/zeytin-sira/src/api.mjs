@@ -36,17 +36,31 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { kabulAcikMi, kabulAyari, kabulAyariYaz, kabulBilgisiEkle, kabulGunAlani, kabulIstegi, kabulRaporYerSatirlari, kabulSatiriEkle, kokpitKabulEkle } from "./kabul.mjs";
 import { aracAyari, aracIstegi } from "./arac.mjs";
-import { smsGunAlani, smsIstegi, smsNetKesinlesti, smsSiraDegistiGuvenli } from "./sms.mjs";
+import { smsBekleyenIptal, smsGonderildiMi, smsGunAlani, smsIstegi, smsNetKesinlesti, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { hataBildirimi } from "./hata.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
+import {
+  DUZELTME_SURESI_MESAJ,
+  DUZELTME_SURESI_MS,
+  UYARI_OLAY_KOSULU,
+  UYARI_OLAY_KOSULU_YALIN,
+  islemEtiketi,
+  izAyari,
+  izBilgisiEkle,
+  izIstegi,
+  nobetKapisi,
+  nobetYukle,
+  olayEkleSorgusu,
+  olayKimlik,
+} from "./iz.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
 const GOVDE_SINIRI = 4096;
@@ -54,6 +68,7 @@ const AKTIF = "('sirada', 'isleniyor')";
 const TOKEN_OMRU_MS = GUN_MS;
 const YEDEK_EN_COK = 10;
 const AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
+const YER_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 // Sıra listesindeki maske ("Al* Özd**") liste anahtarıyla tarayıcıda şifrelenir; sunucu yalnız bu biçimi kabul eder.
 // En kısa maske ("A*") 12+2+16 = 30 bayt → 40 karakter; en uzunu ~ 12+22+16 bayt → 67 karakter.
 const MASKE_DESENI = /^1\.[A-Za-z0-9_-]{36,96}$/;
@@ -237,6 +252,9 @@ async function oturumGerekli(request, env, simdi) {
   await destekKapisi(o, request, Hata, env.DB);
   // YD11: cihaz oturumu yalnız rolünün beyaz listesindeki uçlara girer; ötekilerde iş çalışmadan 403.
   cihazKapisi(o, request, Hata);
+  // YD15: ortak cihazda aktif nöbeti yükler; ortak kantar/ofis cihazında nöbetsiz yazma 409 NOBET_GEREKLI alır.
+  await nobetYukle(env.DB, o, simdi);
+  nobetKapisi(o, request, Hata);
   return o;
 }
 
@@ -341,6 +359,7 @@ async function gunListesi(request, env, simdi) {
   const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
   await kantarBilgisiEkle(env.DB, h.sira);
   await kabulBilgisiEkle(env.DB, h.sira);
+  await izBilgisiEkle(env.DB, h.sira, o);
   const duraklama = h.duraklama;
   const sayac = await env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first();
   const isabet = await isabetOzeti(env.DB, o.yaghane_id, gun);
@@ -352,7 +371,7 @@ async function gunListesi(request, env, simdi) {
       saat: saatDakika(simdi),
       ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
       yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
-      ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), ...(await kantarAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi), istasyon: await istasyonAyari(env.DB, o.yaghane_id), kabul: await kabulAyari(env.DB, o.yaghane_id, gun), arac: await aracAyari(env.DB) },
+      ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), ...(await kantarAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi), istasyon: await istasyonAyari(env.DB, o.yaghane_id), kabul: await kabulAyari(env.DB, o.yaghane_id, gun), arac: await aracAyari(env.DB), iz: await izAyari(env.DB) },
       ozet: {
         bekleyen: h.t.bekleyen,
         bekleyen_kg: h.t.bekleyenKg,
@@ -467,8 +486,9 @@ async function olayDurumu(db, o) {
   }
   const k = await db.prepare("SELECT olay_son_okunan FROM kullanici WHERE id = ?").bind(o.kullanici_id).first();
   const okunan = Number(k && k.olay_son_okunan) || 0;
+  const kosul = (await gocIzVar(db)) ? " AND " + UYARI_OLAY_KOSULU_YALIN : "";
   const r = await db.prepare(
-    "SELECT COALESCE(MAX(id), 0) AS son, COALESCE(SUM(CASE WHEN id > ? THEN 1 ELSE 0 END), 0) AS n FROM olay WHERE yaghane_id = ?"
+    "SELECT COALESCE(MAX(id), 0) AS son, COALESCE(SUM(CASE WHEN id > ? THEN 1 ELSE 0 END), 0) AS n FROM olay WHERE yaghane_id = ?" + kosul
   ).bind(okunan, o.yaghane_id).first();
   return { okunmamis: Number(r && r.n) || 0, son_id: Number(r && r.son) || 0 };
 }
@@ -530,25 +550,44 @@ async function olaylar(request, env, simdi) {
   const url = new URL(request.url);
   const sonra = sorguSayisi(url, "sonra", 0, 0, Number.MAX_SAFE_INTEGER);
   const limit = sorguSayisi(url, "limit", OLAY_LIMIT_VARSAYILAN, 1, OLAY_LIMIT_EN_COK);
+  const izVar = await gocIzVar(env.DB);
+  const cihazSelect = izVar ? ", c.ad AS cihaz_ad" : "";
+  const cihazJoin = izVar ? "LEFT JOIN cihaz c ON c.id = ol.cihaz_id AND c.yaghane_id = ol.yaghane_id " : "";
+  const uyariKosul = izVar ? " AND " + UYARI_OLAY_KOSULU : "";
   const sql =
-    "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, s.ad_sifreli, ol.eski, ol.yeni, k.kullanici_adi " +
+    "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, s.ad_sifreli, ol.eski, ol.yeni, k.kullanici_adi" +
+    cihazSelect +
+    " " +
     "FROM olay ol " +
     "LEFT JOIN sira s ON s.id = ol.sira_id AND s.yaghane_id = ol.yaghane_id " +
     "LEFT JOIN kullanici k ON k.id = ol.kullanici_id AND k.yaghane_id = ol.yaghane_id " +
-    "WHERE ol.yaghane_id = ? AND ol.id > ? ORDER BY ol.id LIMIT ?";
+    cihazJoin +
+    "WHERE ol.yaghane_id = ? AND ol.id > ?" +
+    uyariKosul +
+    " ORDER BY ol.id LIMIT ?";
   const r = await env.DB.prepare(sql).bind(o.yaghane_id, sonra, limit).all();
-  const liste = (r.results || []).map((x) => ({
-    id: x.id,
-    zaman: x.zaman,
-    kod: x.kod,
-    sira_id: bosIse(x.sira_id) ? null : x.sira_id,
-    sira_no: bosIse(x.sira_no) ? null : x.sira_no,
-    // Sıranın adı fabrika anahtarıyla şifreli gelir; sunucu okuyamaz, patron telefonu çözer. Olay tablosuna yazılmaz.
-    ad_sifreli: x.ad_sifreli || null,
-    eski: bosIse(x.eski) ? null : x.eski,
-    yeni: bosIse(x.yeni) ? null : x.yeni,
-    kullanici_adi: destekKullanicisiMi(x.kullanici_adi) ? "Destek" : x.kullanici_adi || null,
-  }));
+  const liste = (r.results || []).map((x) => {
+    let kullaniciAdi = null;
+    if (destekKullanicisiMi(x.kullanici_adi)) {
+      kullaniciAdi = "Destek";
+    } else if (izVar && x.cihaz_ad) {
+      kullaniciAdi = x.cihaz_ad;
+    } else if (x.kullanici_adi && !String(x.kullanici_adi).startsWith("~")) {
+      kullaniciAdi = x.kullanici_adi;
+    }
+    return {
+      id: x.id,
+      zaman: x.zaman,
+      kod: x.kod,
+      sira_id: bosIse(x.sira_id) ? null : x.sira_id,
+      sira_no: bosIse(x.sira_no) ? null : x.sira_no,
+      // Sıranın adı fabrika anahtarıyla şifreli gelir; sunucu okuyamaz, patron telefonu çözer. Olay tablosuna yazılmaz.
+      ad_sifreli: x.ad_sifreli || null,
+      eski: bosIse(x.eski) ? null : x.eski,
+      yeni: bosIse(x.yeni) ? null : x.yeni,
+      kullanici_adi: kullaniciAdi,
+    };
+  });
   const durum = await olayDurumu(env.DB, o);
   await bakimOlayAdlariEkle(env.DB, o, liste);
   await stokOlayBilgisiEkle(env.DB, o, liste);
@@ -900,6 +939,14 @@ async function yeniMusteri(request, env, simdi) {
         if (ureticiId !== null) {
           await env.DB.prepare("UPDATE sira SET uretici_id = ? WHERE id = ? AND yaghane_id = ?")
             .bind(ureticiId, r.meta.last_row_id, o.yaghane_id)
+            .run();
+        }
+        if (await gocIzVar(env.DB)) {
+          const kim = olayKimlik(o);
+          await env.DB.prepare(
+            "UPDATE sira SET olusturma = ?, olusturan_cihaz_id = ?, olusturan_personel_id = ? WHERE id = ? AND yaghane_id = ?"
+          )
+            .bind(simdi, kim.cihaz_id, kim.personel_id, r.meta.last_row_id, o.yaghane_id)
             .run();
         }
         const sonuc = {
@@ -1315,6 +1362,31 @@ async function tarifeAltiSorgusu(db, o, siraId, uygulanan, simdi, teslimAni) {
   if (tarife === null || !(yuvarla2(uygulanan) < yuvarla2(tarife))) {
     return null;
   }
+  if (await gocIzVar(db)) {
+    const kim = olayKimlik(o);
+    let sql =
+      "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id) " +
+      "SELECT ?, ?, 'TARIFE_ALTI', ?, ?, ?, ?, 0, ?, ?, ? " +
+      "WHERE NOT EXISTS (SELECT 1 FROM olay WHERE yaghane_id = ? AND sira_id = ? AND kod = 'TARIFE_ALTI')";
+    const bag = [
+      o.yaghane_id,
+      simdi,
+      siraId,
+      kim.kullanici_id,
+      yuvarla2(tarife),
+      yuvarla2(uygulanan),
+      islemEtiketi(null, kim.nobetsiz),
+      kim.cihaz_id,
+      kim.personel_id,
+      o.yaghane_id,
+      siraId,
+    ];
+    if (teslimAni !== null) {
+      sql += " AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
+      bag.push(siraId, o.yaghane_id, teslimAni);
+    }
+    return db.prepare(sql).bind(...bag);
+  }
   let sql =
     "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, yeni) " +
     "SELECT ?, ?, 'TARIFE_ALTI', ?, ?, ?, ? " +
@@ -1441,11 +1513,14 @@ async function cariEkle(request, env, simdi, ctx) {
   const olayVar = await gocOlayVar(db);
   let duzeltmeYeri = -1;
   if (hedef && olayVar) {
-    // Olayda tutar ya da isim yok: yalnız kod, (varsa) düzeltilen kaydın sırası ve işlemi yapan kullanıcı.
+    // Olayda tutar ya da isim yok: yalnız kod, (varsa) düzeltilen kaydın sırası ve işlemi yapan kimlik.
     duzeltmeYeri = sorgular.length;
     sorgular.push(
-      db.prepare("INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id) VALUES (?, ?, 'CARI_DUZELTME', ?, ?)")
-        .bind(o.yaghane_id, simdi, bosIse(hedef.sira_id) ? null : hedef.sira_id, o.kullanici_id)
+      await olayEkleSorgusu(db, o, {
+        simdi,
+        kod: "CARI_DUZELTME",
+        sira_id: bosIse(hedef.sira_id) ? null : hedef.sira_id,
+      })
     );
   }
   let tarifeYeri = -1;
@@ -1941,13 +2016,23 @@ async function kasaDuzelt(request, env, simdi, ctx, id) {
   const sorgular = [];
   const olayVar = await gocOlayVar(db);
   if (olayVar) {
-    // Olayda tutar yok: yalnız kod, kasa satırının kimliği, iki sürüm numarası ve işlemi yapan kullanıcı.
-    sorgular.push(
-      db.prepare(
-        "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id, eski, yeni) " +
-          "SELECT yaghane_id, ?, 'KASA_EZILDI', id, ?, ?, surum + 1 FROM kasa_hareket" + kosul + " AND surum <> ?"
-      ).bind(simdi, o.kullanici_id, surum, id, o.yaghane_id, surum)
-    );
+    // Olayda tutar yok: yalnız kod, kasa satırının kimliği, iki sürüm numarası ve işlemi yapan kimlik.
+    if (await gocIzVar(db)) {
+      const kim = olayKimlik(o);
+      sorgular.push(
+        db.prepare(
+          "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id) " +
+            "SELECT yaghane_id, ?, 'KASA_EZILDI', id, ?, ?, surum + 1, 0, ?, ?, ? FROM kasa_hareket" + kosul + " AND surum <> ?"
+        ).bind(simdi, kim.kullanici_id, surum, islemEtiketi(null, kim.nobetsiz), kim.cihaz_id, kim.personel_id, id, o.yaghane_id, surum)
+      );
+    } else {
+      sorgular.push(
+        db.prepare(
+          "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id, eski, yeni) " +
+            "SELECT yaghane_id, ?, 'KASA_EZILDI', id, ?, ?, surum + 1 FROM kasa_hareket" + kosul + " AND surum <> ?"
+        ).bind(simdi, o.kullanici_id, surum, id, o.yaghane_id, surum)
+      );
+    }
   }
   sorgular.push(db.prepare("UPDATE kasa_hareket SET veri_sifreli = ?, surum = surum + 1" + kosul).bind(sifreli, id, o.yaghane_id));
   const sonuclar = await db.batch(sorgular);
@@ -1974,9 +2059,16 @@ async function kasaIptal(request, env, simdi, ctx, id) {
   const db = env.DB;
   elleDegisirMi(await kasaBul(db, o, id));
   const kosul = " WHERE id = ? AND yaghane_id = ? AND iptal = 0 AND kaynak IN ('MASRAF', 'GIRIS')";
-  const olay = db.prepare(
-    "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id) SELECT yaghane_id, ?, 'KASA_SILINDI', id, ? FROM kasa_hareket" + kosul
-  ).bind(simdi, o.kullanici_id, id, o.yaghane_id);
+  const izVar = await gocIzVar(db);
+  const kim = olayKimlik(o);
+  const olay = izVar
+    ? db.prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id, destek, islem, cihaz_id, personel_id) " +
+          "SELECT yaghane_id, ?, 'KASA_SILINDI', id, ?, 0, ?, ?, ? FROM kasa_hareket" + kosul
+      ).bind(simdi, kim.kullanici_id, islemEtiketi(null, kim.nobetsiz), kim.cihaz_id, kim.personel_id, id, o.yaghane_id)
+    : db.prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, kasa_id, kullanici_id) SELECT yaghane_id, ?, 'KASA_SILINDI', id, ? FROM kasa_hareket" + kosul
+      ).bind(simdi, o.kullanici_id, id, o.yaghane_id);
   const guncelle = db.prepare("UPDATE kasa_hareket SET iptal = 1, veri_sifreli = ?, surum = surum + 1" + kosul).bind(sifreli, id, o.yaghane_id);
   const olayVar = await gocOlayVar(db);
   const r = await olayliYaz(db, [olay], guncelle);
@@ -2072,10 +2164,17 @@ async function kapanisYaz(request, env, simdi, ctx) {
     throw new Hata(409, "KAPANIS_VAR", "Bu gün zaten kapatılmış; yeniden kapatmak onay ister.", { surum: Number(mevcut.surum) });
   }
   const kosul = " WHERE yaghane_id = ? AND gun = ?";
-  const olay = db.prepare(
-    "INSERT INTO olay (yaghane_id, zaman, kod, kullanici_id, eski, yeni) " +
-      "SELECT yaghane_id, ?, 'KAPANIS_DEGISTI', ?, ?, surum + 1 FROM gun_kapanis" + kosul
-  ).bind(simdi, o.kullanici_id, kapanisGunSayisi(gun), o.yaghane_id, gun);
+  const izVar = await gocIzVar(db);
+  const kim = olayKimlik(o);
+  const olay = izVar
+    ? db.prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id) " +
+          "SELECT yaghane_id, ?, 'KAPANIS_DEGISTI', ?, ?, surum + 1, 0, ?, ?, ? FROM gun_kapanis" + kosul
+      ).bind(simdi, kim.kullanici_id, kapanisGunSayisi(gun), islemEtiketi(null, kim.nobetsiz), kim.cihaz_id, kim.personel_id, o.yaghane_id, gun)
+    : db.prepare(
+        "INSERT INTO olay (yaghane_id, zaman, kod, kullanici_id, eski, yeni) " +
+          "SELECT yaghane_id, ?, 'KAPANIS_DEGISTI', ?, ?, surum + 1 FROM gun_kapanis" + kosul
+      ).bind(simdi, o.kullanici_id, kapanisGunSayisi(gun), o.yaghane_id, gun);
   const guncelle = db.prepare(
     "UPDATE gun_kapanis SET veri_sifreli = ?, kullanici_id = ?, zaman = ?, surum = surum + 1" + kosul
   ).bind(sifreli, o.kullanici_id, simdi, o.yaghane_id, gun);
@@ -2284,7 +2383,7 @@ async function cakisma(db, o, id) {
 async function randimanYaz(env, o, id, simdi, yazilanOlaylar) {
   let yazildi = false;
   try {
-    yazildi = await randimanDenetle(env.DB, o.yaghane_id, id, simdi);
+    yazildi = await randimanDenetle(env.DB, o.yaghane_id, id, simdi, o);
   } catch {
     yazildi = false;
   }
@@ -2377,10 +2476,17 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       }
       // Denetim olayı (goc-olay.sql): güncellemeden ÖNCE, aynı batch'te ve AYNI koşulla yazılır; işlem içinde ikisi
       // aynı durumu görür, iptal uygulanmazsa olay da yazılmaz.
-      const olay = env.DB.prepare(
-        "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski) " +
-          "SELECT yaghane_id, ?, 'IPTAL', id, ?, kg FROM sira WHERE id = ? AND yaghane_id = ? AND " + kosul
-      ).bind(simdi, o.kullanici_id, id, o.yaghane_id);
+      const izVar = await gocIzVar(env.DB);
+      const kim = olayKimlik(o);
+      const olay = izVar
+        ? env.DB.prepare(
+            "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, destek, islem, cihaz_id, personel_id) " +
+              "SELECT yaghane_id, ?, 'IPTAL', id, ?, kg, 0, ?, ?, ? FROM sira WHERE id = ? AND yaghane_id = ? AND " + kosul
+          ).bind(simdi, kim.kullanici_id, islemEtiketi(null, kim.nobetsiz), kim.cihaz_id, kim.personel_id, id, o.yaghane_id)
+        : env.DB.prepare(
+            "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski) " +
+              "SELECT yaghane_id, ?, 'IPTAL', id, ?, kg FROM sira WHERE id = ? AND yaghane_id = ? AND " + kosul
+          ).bind(simdi, o.kullanici_id, id, o.yaghane_id);
       const guncelle = env.DB.prepare(
         "UPDATE sira SET durum = 'iptal', bitis = ? WHERE id = ? AND yaghane_id = ? AND " + kosul
       ).bind(simdi, id, o.yaghane_id);
@@ -2428,11 +2534,220 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
   return cevap;
 }
 
+/** Kantar cihazının kendi kaydını 10 dk içinde düzeltme kapısı (YD15). */
+function kantarDuzeltmeDenetle(o, s, simdi) {
+  if (o.cihaz_rol !== "kantar") {
+    return;
+  }
+  if (s.durum !== "sirada") {
+    throw new Hata(409, "CAKISMA", "Bu kayıt artık sırada değil; düzeltmeyi ofis yapar.");
+  }
+  if (bosIse(s.olusturan_cihaz_id) || Number(s.olusturan_cihaz_id) !== Number(o.cihaz_id)) {
+    throw new Hata(403, "BASKA_CIHAZ", "Bu kaydı başka bir cihaz oluşturdu; düzeltmeyi ofis yapar.");
+  }
+  if (o.cihaz_ortak) {
+    if (!o.personel_id) {
+      throw new Hata(409, "NOBET_GEREKLI", "Önce nöbet başlatın (kartınızı okutun).");
+    }
+    if (bosIse(s.olusturan_personel_id) || Number(s.olusturan_personel_id) !== Number(o.personel_id)) {
+      throw new Hata(403, "BASKA_PERSONEL", "Bu kayıt başka nöbete ait; düzeltmeyi ofis yapar.");
+    }
+  }
+  const olusturmaMs = !bosIse(s.olusturma) ? Number(s.olusturma) : Number(s.gelis);
+  if (!(olusturmaMs + DUZELTME_SURESI_MS > simdi)) {
+    throw new Hata(403, "DUZELTME_SURESI_DOLDU", DUZELTME_SURESI_MESAJ);
+  }
+}
+
+/** KAYIT_DUZELTILDI olayının islem bayrakları (yalnız küçük harf ve alt çizgi, ≤ 24 krk). */
+function duzeltmeBayraklari(b) {
+  const parcalar = [];
+  if (b.kiloDegisti) {
+    parcalar.push("kilo");
+  }
+  if (b.adDegisti) {
+    parcalar.push("ad");
+  }
+  if (b.detayDegisti) {
+    parcalar.push("detay");
+  }
+  if (b.smsGonderilmisti) {
+    parcalar.push("sms");
+  }
+  if (parcalar.length === 0) {
+    parcalar.push("diger");
+  }
+  return parcalar.join("_");
+}
+
+/** Düzeltme isteğindeki kap ve kasa sayısını okur ('box' desteği dahil). */
+function duzeltmeKapOku(veri, kabulVar) {
+  if (veri.kap === "box") {
+    if (!kabulVar) {
+      throw new Hata(503, "GOC_GEREKLI", "Box kap türü için veritabanı güncellemesi (goc-kabul.sql) henüz uygulanmadı.");
+    }
+    const kasa = tamSayi(veri.kasa, 1, 500);
+    if (kasa === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Box adedi 1 ile 500 arasında olmalı.");
+    }
+    return { kap: "box", kasa };
+  }
+  const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
+  if (kasaGelen === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
+  }
+  return kapOku(veri, kasaGelen);
+}
+
+/** Düzeltme isteğindeki brüt/dara ve net kiloyu doğrular. */
+function duzeltmeTartimOku(veri, s, kap, kasa, kantarVar) {
+  const brutGeldi = Object.prototype.hasOwnProperty.call(veri, "brut_kg");
+  const daraGeldi = Object.prototype.hasOwnProperty.call(veri, "dara_kg");
+  if (!brutGeldi && !daraGeldi) {
+    const kg = sayi(veri.kg, 1, 100000);
+    if (kg === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
+    }
+    return { kg, tartimDegisti: false, brut: null, dara: null };
+  }
+  if (!kantarVar) {
+    throw new Hata(503, "GOC_GEREKLI", "Kantar sütunları (goc-kantar.sql) henüz uygulanmadı.");
+  }
+  let brut = !bosIse(s.brut_kg) ? Number(s.brut_kg) : null;
+  if (brutGeldi) {
+    if (veri.brut_kg === null || veri.brut_kg === "") {
+      brut = null;
+    } else {
+      brut = sayi(veri.brut_kg, 1, 200000);
+      if (brut === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Brüt kilo 1 ile 200.000 kg arasında olmalı.");
+      }
+    }
+  }
+  let dara = !bosIse(s.dara_kg) ? Number(s.dara_kg) : null;
+  if (daraGeldi) {
+    if (veri.dara_kg === null || veri.dara_kg === "") {
+      dara = null;
+    } else {
+      const ust = brut !== null ? brut : 200000;
+      dara = sayi(veri.dara_kg, 0, ust);
+      if (dara === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Dara 0 ile brüt kilo arasında olmalı.");
+      }
+    }
+  }
+  let hesapKg = null;
+  if (brut !== null && dara !== null) {
+    if (dara >= brut) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Dara brüt kilodan küçük olmalı.");
+    }
+    hesapKg = yuvarla2(brut - dara);
+  } else if (kap === "dokme" && brut !== null && dara === null) {
+    hesapKg = brut;
+  }
+  let kg;
+  if (veri.kg !== undefined && veri.kg !== null && veri.kg !== "") {
+    kg = sayi(veri.kg, 1, 100000);
+    if (kg === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Net zeytin kilosu 1 ile 100.000 kg arasında olmalı.");
+    }
+    if (hesapKg !== null && Math.abs(kg - hesapKg) > 0.05) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Net kilo brüt ve dara ile uyuşmuyor.");
+    }
+  } else {
+    kg = sayi(hesapKg, 1, 100000);
+    if (kg === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Net zeytin kilosu 1 ile 100.000 kg arasında olmalı.");
+    }
+  }
+  return { kg, tartimDegisti: true, brut, dara };
+}
+
+/** Düzeltme isteğindeki geldiği yer, bidon, son2 ve üretici alanlarını doğrular. */
+async function duzeltmeEkAlanlarOku(env, o, veri, s, kabulVar) {
+  const out = {
+    yerDegisti: false,
+    yerSifreli: null,
+    bidonDegisti: false,
+    bidonAdet: null,
+    bidonLt: null,
+    son2Degisti: false,
+    bulTuz: null,
+    bulOz: null,
+    ureticiDegisti: false,
+    ureticiId: null,
+  };
+  if (veri.yer_degisti === true || Object.prototype.hasOwnProperty.call(veri, "yer_sifreli")) {
+    if (!kabulVar) {
+      throw new Hata(503, "GOC_GEREKLI", "Geldiği yer için veritabanı güncellemesi (goc-kabul.sql) henüz uygulanmadı.");
+    }
+    out.yerDegisti = true;
+    if (!bosIse(veri.yer_sifreli) && veri.yer_sifreli !== "") {
+      if (typeof veri.yer_sifreli !== "string" || !YER_DESENI.test(veri.yer_sifreli)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Geldiği yer şifreli gelmeli.");
+      }
+      out.yerSifreli = veri.yer_sifreli;
+    }
+  }
+  const bidonGeldi =
+    veri.bidon_degisti === true ||
+    Object.prototype.hasOwnProperty.call(veri, "bidon_adet") ||
+    Object.prototype.hasOwnProperty.call(veri, "bidon_lt");
+  if (bidonGeldi) {
+    if (!kabulVar) {
+      throw new Hata(503, "GOC_GEREKLI", "Bidon bilgisi için veritabanı güncellemesi (goc-kabul.sql) henüz uygulanmadı.");
+    }
+    out.bidonDegisti = true;
+    const adetBos = bosIse(veri.bidon_adet) || veri.bidon_adet === "";
+    const ltBos = bosIse(veri.bidon_lt) || veri.bidon_lt === "";
+    if (!adetBos || !ltBos) {
+      if (adetBos !== ltBos) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Getirilen bidon için adet ve litre birlikte girilmeli.");
+      }
+      const adet = tamSayi(veri.bidon_adet, 1, 200);
+      const lt = sayi(veri.bidon_lt, 0.5, 1000);
+      if (adet === null || lt === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Bidon adedi ya da litresi geçersiz.");
+      }
+      out.bidonAdet = adet;
+      out.bidonLt = lt;
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(veri, "son2")) {
+    out.son2Degisti = true;
+    if (!bosIse(veri.son2) && veri.son2 !== "") {
+      if (typeof veri.son2 !== "string" || !/^[0-9]{2}$/.test(veri.son2)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Telefonun son iki hanesi geçersiz.");
+      }
+      out.bulTuz = b64u(rastgele(16));
+      out.bulOz = await bulOzeti(gizliTuz(env), out.bulTuz, s.kod, veri.son2);
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(veri, "uretici_id")) {
+    out.ureticiDegisti = true;
+    if (!bosIse(veri.uretici_id) && veri.uretici_id !== "") {
+      const uid = kimlikOku(veri.uretici_id, "Üretici");
+      if (!(await sutunVar(env.DB, "sira", "uretici_id")) || !(await gocCariVar(env.DB))) {
+        throw new Hata(503, "GOC_GEREKLI", GOC_CARI);
+      }
+      if (!(await ureticiVarMi(env.DB, o, uid))) {
+        throw new Hata(404, "YOK", "Üretici bulunamadı.");
+      }
+      out.ureticiId = uid;
+    }
+  }
+  return out;
+}
+
 /**
- * Kayıt düzeltme: kasa, kilo ve (istenirse) isim. İsim yalnız şifreli gelir; ad_degisti=true ise ad_sifreli ve
- * ad_maske birlikte yazılır (null = isim silindi). Biten satırda kilo yağdan az olamaz. İptal satırı düzeltilmez.
+ * Kayıt düzeltme: kasa/kap, kilo, (dökmede) brüt/dara, köy, bidon, telefon özeti ve (istenirse) isim.
+ * İsim yalnız şifreli gelir; ad_degisti=true ise ad_sifreli ve ad_maske birlikte yazılır (null = isim silindi).
+ * Biten satırda kilo yağdan az olamaz. İptal satırı düzeltilmez.
+ * YD15: kantar cihazı yalnız kendi oluşturduğu, sırada bekleyen ve 10 dk dolmamış kayıtları düzeltebilir;
+ * ofis süresizdir. Her düzeltmede duzeltme_no +1 artar ve KAYIT_DUZELTILDI olayı yazılır.
  */
 async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
+  const izVar = await gocIzVar(env.DB);
   // S3: dolum cihazı /duzelt ile yalnız bitmiş satırın yağ/asit alanlarını düzeltebilir.
   if (o.cihaz_rol === "dolum") {
     const s = await satirGetir(env.DB, o, id);
@@ -2460,15 +2775,37 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
         .bind(asit, id, o.yaghane_id)
         .run();
     }
+    if (izVar) {
+      await env.DB.prepare("UPDATE sira SET duzeltme_no = duzeltme_no + 1 WHERE id = ? AND yaghane_id = ?")
+        .bind(id, o.yaghane_id)
+        .run();
+      const olaySorgu = await olayEkleSorgusu(env.DB, o, {
+        simdi,
+        kod: "KAYIT_DUZELTILDI",
+        sira_id: id,
+        eski: bosIse(s.yag_kg) ? null : Number(s.yag_kg),
+        yeni: yag,
+        islem: "yag",
+      });
+      await olaySorgu.run();
+    }
     return { durum: 200, sonuc: { id, durum: "bitti", yag_kg: yag, asit } };
   }
-  const kasaGelen = tamSayi(veri.kasa === undefined && veri.kap === "dokme" ? 0 : veri.kasa, 0, 500);
-  const kg = sayi(veri.kg, 1, 100000);
-  if (kasaGelen === null || kg === null) {
-    throw new Hata(400, "GECERSIZ_ISTEK", "Kasa ve kilo gerekli.");
-  }
-  const { kap, kasa } = kapOku(veri, kasaGelen);
-  const s = await env.DB.prepare("SELECT id, durum, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?")
+
+  const kabulVar = await gocKabulVar(env.DB);
+  const kantarVar = await gocKantarVar(env.DB);
+  const kapSutunu = (await kapVarMi(env.DB)) ? ", kap" : "";
+  const kantarSutunlari = kantarVar ? ", brut_kg, dara_kg" : "";
+  const kabulSutunlari = kabulVar ? ", kabul_id, kap_turu, yer_sifreli, bidon_adet, bidon_lt" : "";
+  const izSutunlari = izVar ? ", olusturma, olusturan_cihaz_id, olusturan_personel_id, duzeltme_no" : "";
+  const s = await env.DB.prepare(
+    "SELECT id, kod, durum, kasa, kg, gelis, yag_kg" +
+      kapSutunu +
+      kantarSutunlari +
+      kabulSutunlari +
+      izSutunlari +
+      " FROM sira WHERE id = ? AND yaghane_id = ?"
+  )
     .bind(id, o.yaghane_id)
     .first();
   if (!s) {
@@ -2477,23 +2814,88 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
   if (s.durum === "iptal") {
     throw new Hata(409, "CAKISMA", "İptal edilen müşteri düzeltilmez; önce iptali geri al.");
   }
+  if (izVar) {
+    kantarDuzeltmeDenetle(o, s, simdi);
+  }
+
+  const { kap, kasa } = duzeltmeKapOku(veri, kabulVar);
+  const tartim = duzeltmeTartimOku(veri, s, kap, kasa, kantarVar);
+  const kg = tartim.kg;
   if (s.yag_kg !== null && s.yag_kg !== undefined && Number(s.yag_kg) > kg) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Zeytin kilosu yazılan yağdan az olamaz.");
   }
-  // Denetim olayı (goc-olay.sql): güncellemeden ÖNCE, aynı batch'te, eski kilo satırdan okunur; kilo değişmiyorsa
-  // ya da satır iptalse olay yazılmaz.
-  const kiloOlayi = env.DB.prepare(
-    "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, yeni) " +
-      "SELECT yaghane_id, ?, 'KILO_DEGISTI', id, ?, kg, ? FROM sira WHERE id = ? AND yaghane_id = ? AND durum != 'iptal' AND kg != ?"
-  ).bind(simdi, o.kullanici_id, kg, id, o.yaghane_id, kg);
+  const ek = await duzeltmeEkAlanlarOku(env, o, veri, s, kabulVar);
+
+  const eskiKg = Number(s.kg);
+  const kiloDegisti = Math.abs(eskiKg - kg) > 0.0001;
+  const eskiKap = s.kap_turu || s.kap || "kasa";
+  const detayDegisti =
+    eskiKap !== kap ||
+    Number(s.kasa) !== kasa ||
+    tartim.tartimDegisti ||
+    ek.yerDegisti ||
+    ek.bidonDegisti ||
+    ek.son2Degisti ||
+    ek.ureticiDegisti ||
+    veri.sms_iptal === true;
+  const smsGonderilmisti = await smsGonderildiMi(env.DB, o.yaghane_id, id);
+
   const sorgular = [];
   const olayVar = await gocOlayVar(env.DB);
+  let kiloYeri = -1;
   if (olayVar) {
-    sorgular.push(kiloOlayi);
+    kiloYeri = sorgular.length;
+    if (izVar) {
+      const kim = olayKimlik(o);
+      const kabulDegeri = kabulVar ? "kabul_id" : "NULL";
+      sorgular.push(
+        env.DB.prepare(
+          "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id, kabul_id) " +
+            "SELECT yaghane_id, ?, 'KILO_DEGISTI', id, ?, kg, ?, 0, ?, ?, ?, " +
+            kabulDegeri +
+            " FROM sira WHERE id = ? AND yaghane_id = ? AND durum != 'iptal' AND kg != ?"
+        ).bind(simdi, kim.kullanici_id, kg, islemEtiketi(null, kim.nobetsiz), kim.cihaz_id, kim.personel_id, id, o.yaghane_id, kg)
+      );
+    } else {
+      sorgular.push(
+        env.DB.prepare(
+          "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kullanici_id, eski, yeni) " +
+            "SELECT yaghane_id, ?, 'KILO_DEGISTI', id, ?, kg, ? FROM sira WHERE id = ? AND yaghane_id = ? AND durum != 'iptal' AND kg != ?"
+        ).bind(simdi, o.kullanici_id, kg, id, o.yaghane_id, kg)
+      );
+    }
   }
-  sorgular.push(
-    env.DB.prepare("UPDATE sira SET kasa = ?, kg = ? WHERE id = ? AND yaghane_id = ? AND durum != 'iptal'").bind(kasa, kg, id, o.yaghane_id)
-  );
+  if (izVar) {
+    const bayraklar = duzeltmeBayraklari({
+      kiloDegisti,
+      adDegisti: veri.ad_degisti === true,
+      detayDegisti,
+      smsGonderilmisti,
+    });
+    sorgular.push(
+      await olayEkleSorgusu(env.DB, o, {
+        simdi,
+        kod: "KAYIT_DUZELTILDI",
+        sira_id: id,
+        kabul_id: kabulVar && !bosIse(s.kabul_id) ? Number(s.kabul_id) : null,
+        eski: eskiKg,
+        yeni: kg,
+        islem: bayraklar,
+      })
+    );
+  }
+  if (izVar) {
+    sorgular.push(
+      env.DB.prepare(
+        "UPDATE sira SET kasa = ?, kg = ?, duzeltme_no = duzeltme_no + 1 WHERE id = ? AND yaghane_id = ? AND durum != 'iptal'"
+      ).bind(kasa, kg, id, o.yaghane_id)
+    );
+  } else {
+    sorgular.push(
+      env.DB.prepare("UPDATE sira SET kasa = ?, kg = ? WHERE id = ? AND yaghane_id = ? AND durum != 'iptal'").bind(kasa, kg, id, o.yaghane_id)
+    );
+  }
+
   let maskeVar = false;
   let adMaske = null;
   if (veri.ad_degisti === true) {
@@ -2513,22 +2915,104 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
     maskeVar = true;
     sorgular.push(env.DB.prepare("UPDATE sira SET ad_sifreli = ? WHERE id = ? AND yaghane_id = ?").bind(adSifreli, id, o.yaghane_id));
   }
+  if (tartim.tartimDegisti) {
+    sorgular.push(
+      env.DB.prepare("UPDATE sira SET brut_kg = ?, dara_kg = ? WHERE id = ? AND yaghane_id = ?")
+        .bind(tartim.brut, tartim.dara, id, o.yaghane_id)
+    );
+  }
+  if (ek.yerDegisti) {
+    sorgular.push(
+      env.DB.prepare("UPDATE sira SET yer_sifreli = ? WHERE id = ? AND yaghane_id = ?")
+        .bind(ek.yerSifreli, id, o.yaghane_id)
+    );
+  }
+  if (ek.bidonDegisti) {
+    sorgular.push(
+      env.DB.prepare("UPDATE sira SET bidon_adet = ?, bidon_lt = ? WHERE id = ? AND yaghane_id = ?")
+        .bind(ek.bidonAdet, ek.bidonLt, id, o.yaghane_id)
+    );
+  }
+  if (ek.son2Degisti) {
+    sorgular.push(
+      env.DB.prepare("UPDATE sira SET bul_tuz = ?, bul_ozet = ? WHERE id = ? AND yaghane_id = ?")
+        .bind(ek.bulTuz, ek.bulOz, id, o.yaghane_id)
+    );
+  }
+  if (ek.ureticiDegisti) {
+    sorgular.push(
+      env.DB.prepare("UPDATE sira SET uretici_id = ? WHERE id = ? AND yaghane_id = ?")
+        .bind(ek.ureticiId, id, o.yaghane_id)
+    );
+  }
+
   const sonuclar = await env.DB.batch(sorgular);
-  if (olayVar && sonuclar[0].meta.changes === 1 && yazilanOlaylar) {
+  if (!smsGonderilmisti && veri.sms_iptal === true) {
+    await smsBekleyenIptal(env.DB, o.yaghane_id, id);
+  }
+  if (kiloYeri >= 0 && sonuclar[kiloYeri].meta.changes === 1 && yazilanOlaylar) {
     yazilanOlaylar.push("KILO_DEGISTI");
   }
-  await kapYaz(env.DB, o.yaghane_id, id, kap);
+  if (izVar && smsGonderilmisti && yazilanOlaylar) {
+    yazilanOlaylar.push("KAYIT_DUZELTILDI");
+  }
+
+  if (kap === "box") {
+    await env.DB.prepare("UPDATE sira SET kap_turu = 'box' WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
+    await kapYaz(env.DB, o.yaghane_id, id, "kasa");
+  } else {
+    if (kabulVar) {
+      await env.DB.prepare("UPDATE sira SET kap_turu = NULL WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
+    }
+    await kapYaz(env.DB, o.yaghane_id, id, kap);
+  }
+
+  if (kabulVar && !bosIse(s.kabul_id)) {
+    const k = await env.DB.prepare("SELECT id, tur, durum FROM kabul WHERE id = ? AND yaghane_id = ?")
+      .bind(Number(s.kabul_id), o.yaghane_id)
+      .first();
+    if (k && k.tur === "dokme") {
+      if (tartim.tartimDegisti) {
+        await env.DB.prepare("UPDATE kabul SET brut_kg = ?, dara_kg = ?, net_kg = ? WHERE id = ? AND yaghane_id = ?")
+          .bind(tartim.brut, tartim.dara, tartim.dara !== null ? kg : null, k.id, o.yaghane_id)
+          .run();
+      } else if (kiloDegisti) {
+        await env.DB.prepare("UPDATE kabul SET net_kg = ? WHERE id = ? AND yaghane_id = ?")
+          .bind(kg, k.id, o.yaghane_id)
+          .run();
+      }
+    } else if (k && k.tur === "parcali" && k.durum === "tamam" && kiloDegisti) {
+      const oz = await env.DB.prepare(
+        "SELECT COALESCE(SUM(kg), 0) AS net FROM sira WHERE yaghane_id = ? AND kabul_id = ? AND durum != 'iptal'"
+      )
+        .bind(o.yaghane_id, k.id)
+        .first();
+      await env.DB.prepare("UPDATE kabul SET net_kg = ? WHERE id = ? AND yaghane_id = ?")
+        .bind(yuvarla2(Number((oz && oz.net) || 0)), k.id, o.yaghane_id)
+        .run();
+    }
+  }
+
   if (maskeVar) {
     // Maske sütunu (goc-liste.sql) yoksa sessizce geçilir; isim yine düzelir.
     await env.DB.prepare("UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ?")
       .bind(adMaske, id, o.yaghane_id)
       .run()
       .catch(() => {});
-    if (veri.ad_sifreli) {
+    if (veri.ad_sifreli && !smsGonderilmisti) {
       await smsNetKesinlesti(env, null, o.yaghane_id, id, simdi).catch(() => 0);
     }
   }
-  return { durum: 200, sonuc: { id, kap, kasa, kg } };
+  const sonuc = { id, kap, kasa, kg };
+  if (izVar) {
+    sonuc.duzeltme_no = Number(s.duzeltme_no || 0) + 1;
+    sonuc.sms_gonderilmisti = smsGonderilmisti;
+  }
+  if (tartim.tartimDegisti) {
+    sonuc.brut_kg = tartim.brut;
+    sonuc.dara_kg = tartim.dara;
+  }
+  return { durum: 200, sonuc };
 }
 
 // ===================================================================== KULLANICILAR (yalnız ofis)
@@ -3648,6 +4132,12 @@ async function apiYonlendir(request, env, ctx, simdi) {
     });
     if (cihazCevap) {
       return cihazCevap;
+    }
+    const izCevap = await izIstegi(yol, yontem, request, env, simdi, {
+      Hata, json, govdeOku, oturumGerekli, anahtarIziDenetle,
+    });
+    if (izCevap) {
+      return izCevap;
     }
     if (yol === "/api/yaghane/kokpit" && yontem === "GET") {
       return await kokpit(request, env, simdi);

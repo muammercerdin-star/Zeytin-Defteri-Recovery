@@ -1,7 +1,8 @@
 // İsteğe bağlı kantar tartımı (T8): brüt / ara / dara tartım, net kilo hesabı ve fabrika anahtarıyla şifreli plaka.
 // kantar_acik = 0 veya goc-kantar.sql uygulanmamışken mevcut elle kilo girişi ve tüm eski akışlar aynen çalışır.
 import { bulOzeti, b64u, kodBicimi, rastgele, tokenBicimi, yeniToken } from "./guvenlik.mjs";
-import { gocCariVar, gocKabulVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
+import { izOlayiYaz, olayKimlik } from "./iz.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
@@ -430,8 +431,18 @@ export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
       .run();
   }
   if (dara !== null) {
-    await kabulDaraGuncelle(env.DB, o.yaghane_id, id, dara, netKg, simdi || Date.now());
-    await smsNetKesinlesti(env, ctx, o.yaghane_id, id, simdi || Date.now()).catch(() => 0);
+    const an = simdi || Date.now();
+    await kabulDaraGuncelle(env.DB, o.yaghane_id, id, dara, netKg, an);
+    await izOlayiYaz(env.DB, o, {
+      simdi: an,
+      kod: "DARA_ALINDI",
+      sira_id: id,
+      kabul_id: bosIse(s.kabul_id) ? null : Number(s.kabul_id),
+      eski: netKg,
+      yeni: dara,
+      islem: "sira",
+    });
+    await smsNetKesinlesti(env, ctx, o.yaghane_id, id, an).catch(() => 0);
   }
   const sonuc = { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: dara, tartim_kaynak: kaynak };
   if (ureticiDegisti) {
@@ -511,6 +522,14 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
   const sonraki = veri.sonraki;
   if (!sonraki || typeof sonraki !== "object" || Array.isArray(sonraki)) {
     await ilkGuncelle.run();
+    await izOlayiYaz(env.DB, o, {
+      simdi,
+      kod: "DARA_ALINDI",
+      sira_id: id,
+      eski: netKg,
+      yeni: ara,
+      islem: "parca",
+    });
     return { durum: 200, sonuc: { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: ara, kalan_brut_kg: ara } };
   }
   const kasaGelen = tamSayi(sonraki.kasa === undefined && sonraki.kap === "dokme" ? 0 : sonraki.kasa, 0, 500);
@@ -592,6 +611,29 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
   await env.DB.prepare(
     "UPDATE sira SET brut_kg = ?, ara_kg = NULL, dara_kg = NULL, plaka_sifreli = ?, tartim_kaynak = ? WHERE id = ? AND yaghane_id = ?"
   ).bind(ara, sonrakiPlaka, kaynak, yeniId, o.yaghane_id).run();
+  if (await gocIzVar(env.DB)) {
+    const kim = olayKimlik(o);
+    await env.DB.prepare(
+      "UPDATE sira SET olusturma = ?, olusturan_cihaz_id = ?, olusturan_personel_id = ? WHERE id = ? AND yaghane_id = ?"
+    )
+      .bind(simdi, kim.cihaz_id, kim.personel_id, yeniId, o.yaghane_id)
+      .run();
+    await izOlayiYaz(env.DB, o, {
+      simdi,
+      kod: "DARA_ALINDI",
+      sira_id: id,
+      eski: netKg,
+      yeni: ara,
+      islem: "parca",
+    });
+    await izOlayiYaz(env.DB, o, {
+      simdi,
+      kod: "PARCA_KAYDEDILDI",
+      sira_id: yeniId,
+      yeni: sonrakiKg,
+      islem: "parca",
+    });
+  }
   return {
     durum: 200,
     sonuc: {

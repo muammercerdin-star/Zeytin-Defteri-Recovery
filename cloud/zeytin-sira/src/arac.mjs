@@ -12,6 +12,7 @@
 //   - yonetim_patron = 1 iken de ofis kullanıcısı kayıtlı araç yönetebilir (günlük iş, üretici kartı gibi).
 // - Göç (goc-arac.sql) yoksa tüm /api/yaghane/arac* uçları 503 GOC_GEREKLI döner.
 import { anahtarIziDenetle } from "./cihaz.mjs";
+import { izOlayiYaz } from "./iz.mjs";
 import { gocAracVar } from "./sema.mjs";
 
 export const GOC_ARAC = "Kayıtlı araçlar için veritabanı güncellemesi (goc-arac.sql) henüz uygulanmadı.";
@@ -77,6 +78,7 @@ async function aracEkle(env, o, veri, simdi, Hata) {
     .bind(o.yaghane_id, veriSifreli, o.anahtar_izi, simdi, simdi)
     .run();
   const id = Number(r.meta.last_row_id);
+  await izOlayiYaz(env.DB, o, { simdi, kod: "ARAC_EKLENDI", yeni: id });
   const arac = {
     id,
     veri_sifreli: veriSifreli,
@@ -111,13 +113,14 @@ async function aracGuncelleIc(env, o, id, veri, simdi, Hata) {
   return { durum: 200, sonuc: { arac } };
 }
 
-async function aracSil(env, o, id, Hata, json) {
+async function aracSil(env, o, id, simdi, Hata, json) {
   const r = await env.DB.prepare("DELETE FROM arac WHERE id = ? AND yaghane_id = ?")
     .bind(id, o.yaghane_id)
     .run();
   if (!r.meta || r.meta.changes !== 1) {
     throw new Hata(404, "YOK", "Kayıtlı araç bulunamadı.");
   }
+  await izOlayiYaz(env.DB, o, { simdi, kod: "ARAC_SILINDI", eski: id });
   return json({ ok: true, id });
 }
 
@@ -155,7 +158,7 @@ export async function aracIstegi(yol, yontem, request, env, simdi, baglam) {
   }
   if (idMatch && yontem === "DELETE") {
     const id = Number(idMatch[1]);
-    return aracSil(env, o, id, Hata, json);
+    return aracSil(env, o, id, simdi, Hata, json);
   }
   throw new Hata(404, "YOK", "Bulunamadı.");
 }

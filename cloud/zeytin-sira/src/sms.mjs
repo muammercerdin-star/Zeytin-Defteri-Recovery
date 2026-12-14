@@ -443,6 +443,9 @@ async function smsKayit(env, o, veri, simdi, Hata) {
   if ((s.durum !== "sirada" && s.durum !== "isleniyor") || s.teslim !== null) {
     throw new Hata(409, "CAKISMA", "Bu sıra SMS kaydı için uygun değil.");
   }
+  if (veri.guncelle === true && (await smsGonderildiMi(env.DB, o.yaghane_id, siraId))) {
+    return { ok: true, eklenen: 0, atlanan: veri.paketler.length, kayitVar: false, gonderilmisti: true };
+  }
   const kabulAcik = Number(y.kabul_acik) === 1;
   const daraBekliyor =
     kantarVar &&
@@ -477,12 +480,24 @@ async function smsKayit(env, o, veri, simdi, Hata) {
       kayitVar = true;
     }
     const opId = "sms:" + o.yaghane_id + ":" + siraId + ":" + p.tur;
-    isler.push(
-      env.DB.prepare(
-        "INSERT OR IGNORE INTO sms_kuyruk (yaghane_id, sira_id, olay_tur, tel_sifreli, durum, deneme, op_id, olusturma_zaman, tetik_zaman) " +
-          "VALUES (?, ?, ?, ?, 'BEKLIYOR', 0, ?, ?, ?)"
-      ).bind(o.yaghane_id, siraId, p.tur, p.tel_sifreli, opId, simdi, tetik)
-    );
+    if (veri.guncelle === true) {
+      isler.push(
+        env.DB.prepare(
+          "INSERT INTO sms_kuyruk (yaghane_id, sira_id, olay_tur, tel_sifreli, durum, deneme, op_id, olusturma_zaman, tetik_zaman) " +
+            "VALUES (?, ?, ?, ?, 'BEKLIYOR', 0, ?, ?, ?) " +
+            "ON CONFLICT(op_id) DO UPDATE SET tel_sifreli = excluded.tel_sifreli, durum = 'BEKLIYOR', " +
+            "tetik_zaman = COALESCE(sms_kuyruk.tetik_zaman, excluded.tetik_zaman) " +
+            "WHERE sms_kuyruk.durum IN ('BEKLIYOR', 'IPTAL') AND sms_kuyruk.gonderim_zaman IS NULL"
+        ).bind(o.yaghane_id, siraId, p.tur, p.tel_sifreli, opId, simdi, tetik)
+      );
+    } else {
+      isler.push(
+        env.DB.prepare(
+          "INSERT OR IGNORE INTO sms_kuyruk (yaghane_id, sira_id, olay_tur, tel_sifreli, durum, deneme, op_id, olusturma_zaman, tetik_zaman) " +
+            "VALUES (?, ?, ?, ?, 'BEKLIYOR', 0, ?, ?, ?)"
+        ).bind(o.yaghane_id, siraId, p.tur, p.tel_sifreli, opId, simdi, tetik)
+      );
+    }
   }
   let eklenen = 0;
   if (isler.length > 0) {
@@ -492,6 +507,33 @@ async function smsKayit(env, o, veri, simdi, Hata) {
     }
   }
   return { ok: true, eklenen, atlanan, kayitVar };
+}
+
+/** YD15: Bu sıra için daha önce gönderilmiş (GONDERILDI) herhangi bir SMS var mı. Göç yoksa false. */
+export async function smsGonderildiMi(db, yaghaneId, siraId) {
+  if (!(await gocSmsVar(db))) {
+    return false;
+  }
+  const r = await db
+    .prepare("SELECT 1 AS x FROM sms_kuyruk WHERE yaghane_id = ? AND sira_id = ? AND durum = 'GONDERILDI' LIMIT 1")
+    .bind(yaghaneId, siraId)
+    .first();
+  return Boolean(r);
+}
+
+/** YD15: Bu sıranın henüz gönderilmemiş (BEKLIYOR) SMS kayıtlarını iptal edip şifreli numarayı siler. */
+export async function smsBekleyenIptal(db, yaghaneId, siraId) {
+  if (!(await gocSmsVar(db))) {
+    return 0;
+  }
+  const r = await db
+    .prepare(
+      "UPDATE sms_kuyruk SET durum = 'IPTAL', tel_sifreli = NULL " +
+        "WHERE yaghane_id = ? AND sira_id = ? AND durum = 'BEKLIYOR' AND gonderim_zaman IS NULL"
+    )
+    .bind(yaghaneId, siraId)
+    .run();
+  return Number((r.meta && r.meta.changes) || 0);
 }
 
 async function bekleyenGetir(env, o) {
