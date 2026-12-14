@@ -234,10 +234,23 @@ try {
   await kantar.click('[data-ki-eylem="k3-adet-arti"]');
   await kantar.fill("#ki-k3-kg", "600");
   await kantar.click('[data-ki-bidon="55"]');
+  await kantar.click('[data-ki-bidon="55"]');
+  await kantar.click('[data-ki-bidon="25"]');
+  const bidonCip = await kantar.evaluate(() => ({
+    b55: document.querySelector('[data-ki-bidon="55"]').textContent,
+    b25: document.querySelector('[data-ki-bidon="25"]').textContent,
+    toplam: (document.querySelector(".ki-bidon-toplam") || {}).textContent || "",
+  }));
+  check(bidonCip.b55.includes("×2") && bidonCip.b25.includes("×1") && bidonCip.toplam.includes("3 bidon") && bidonCip.toplam.includes("135 lt"), "K3 karışık bidon: 55 lt ×2 + 25 lt ×1 = 3 bidon · 135 lt");
   const daraYazi = await kantar.textContent("[data-ki-box-dara]");
   check(daraYazi && daraYazi.includes("2 box × 32 kg") && daraYazi.includes("536"), "K3 box darası satırı net 536 kg gösterdi");
   await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K3.png"), fullPage: true });
   check(true, "yd12-1-K3.png alındı");
+  await kantar.setViewportSize({ width: 390, height: 844 });
+  const tasma = await kantar.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K3-telefon.png"), fullPage: true });
+  check(tasma <= 1, "K3 telefon genişliğinde (390 px) yana taşmıyor (" + tasma + " px)");
+  await kantar.setViewportSize({ width: 800, height: 1280 });
 
   await kantar.click('[data-ki-eylem="k3-sonraki"]');
   await kantar.waitForSelector('[data-ki-kaydedilenler]:has-text("Ali Kaya")');

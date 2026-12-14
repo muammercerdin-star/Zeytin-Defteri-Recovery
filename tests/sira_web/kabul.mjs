@@ -87,7 +87,8 @@ const yerKey = await A.yerAnahtari(SIR, KISA);
   esit(K.bidonUyarisi({ netKg: 900, bidonAdet: 4, bidonLt: 55, sezonRandiman: 5 }), null, "getirilen bidon yeterli olunca uyarı yok");
   esit(K.bidonUyarisi({ netKg: 900, bidonAdet: null, bidonLt: null, sezonRandiman: 5 }), null, "bidon alanları boşsa uyarı yok (Soru 3)");
   esit(K.bidonUyarisi({ netKg: 900, bidonAdet: 2, bidonLt: 55, sezonRandiman: null }), null, "randıman yoksa uyarı yok");
-  esit(K.bidonOzeti(2, 55), "2 × 55 lt (110 lt)", "bidonOzeti biçimi");
+  esit(K.bidonOzeti(2, 55), "2 bidon · 110 lt", "bidonOzeti biçimi");
+  esit(K.bidonOzeti(3, 45), "3 bidon · 135 lt", "bidonOzeti: karışık bidon (2×55 + 25) toplamı");
 }
 
 // ---------------------------------------------------------------- 4) Parça formu gövdesi (kripto + doğrulama)

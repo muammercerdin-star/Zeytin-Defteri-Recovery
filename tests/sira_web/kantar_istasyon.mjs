@@ -746,12 +746,21 @@ console.log(JSON.stringify({ hatalar, istekler, kalanYasak, istasyonAktif }));
   esit(H.kiloTusEkle("250", "Temizle"), "", "Tuş takımı: temizle");
   esit(H.kiloTusEkle("123456", "7"), "123456", "Tuş takımı: en çok 6 hane");
 
-  const bi1 = H.bidonSecimGuncelle({ lt: null, adet: 0 }, 55);
-  esit(bi1, { lt: 55, adet: 1 }, "Bidon çipi: ilk dokunuş 55 lt ×1");
+  const bi1 = H.bidonSecimGuncelle(null, 55);
+  esit([bi1.adet, bi1.lt, bi1.secim], [1, 55, { 55: 1 }], "Bidon çipi: ilk dokunuş 55 lt ×1");
   const bi2 = H.bidonSecimGuncelle(bi1, 55);
-  esit(bi2, { lt: 55, adet: 2 }, "Bidon çipi: ikinci dokunuş 55 lt ×2");
-  const bi3 = H.bidonSecimGuncelle(bi2, 20);
-  esit(bi3, { lt: 20, adet: 1 }, "Bidon çipi: farklı litre yeni ×1 başlatır");
+  esit([bi2.adet, bi2.lt, bi2.toplamLt], [2, 55, 110], "Bidon çipi: ikinci dokunuş 55 lt ×2");
+  const bi3 = H.bidonSecimGuncelle(bi2, 25);
+  esit([bi3.adet, bi3.toplamLt, bi3.secim], [3, 135, { 55: 2, 25: 1 }], "Bidon çipi: farklı litre öncekini silmez (2×55 + 1×25)");
+  esit(bi3.lt, 45, "Bidon: sunucuya ortalama litre gider (adet × lt = toplam)");
+  const bi4 = H.bidonSecimGuncelle(H.bidonSecimGuncelle(bi3, 30), 30);
+  esit([bi4.adet, bi4.toplamLt], [5, 195], "Bidon: 2×55 + 1×25 + 2×30 = 195 lt");
+  esit(Math.round(bi4.adet * bi4.lt), 195, "Bidon: ortalama × adet toplamı korur");
+  const bi5 = H.bidonSecimGuncelle(bi4, 55, -1);
+  esit([bi5.secim["55"], bi5.adet], [1, 4], "Bidon: − düğmesi bir azaltır");
+  const bi6 = H.bidonSecimGuncelle(H.bidonSecimGuncelle(null, 25), 25, -1);
+  esit([bi6.adet, bi6.lt], [0, null], "Bidon: sıfıra inen seçim boşalır");
+  esit(H.ISTASYON_BIDON_LT.includes(25), true, "Bidon çipleri 25 lt içerir");
 }
 
 // ===================================================================== 7) S3 YEREL ÖNERİ ÇİPLERİ (≤ 3, SON KULLANILAN ÖNCE)
@@ -863,8 +872,8 @@ console.log(JSON.stringify({ hatalar, istekler, kalanYasak, istasyonAktif }));
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-43", "S8: sw.js SURUM = zs-43 (etiket ofiste)");
-  esit(SURUM, "zs-43", "S8: surum.js SURUM = zs-43");
+  esit(swSurum, "zs-44", "S8: sw.js SURUM = zs-44 (karışık bidon)");
+  esit(SURUM, "zs-44", "S8: surum.js SURUM = zs-44");
   for (const dosya of ["/yaghane/kantar-istasyon.css", "/yaghane/js/kantarIstasyonHesap.js", "/yaghane/js/kantarIstasyon.js"]) {
     check(sw.includes('"' + dosya + '"'), "S8: sw.js DOSYALAR içinde " + dosya);
   }

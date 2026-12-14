@@ -11,7 +11,7 @@ import { acikTartimlar, plakaAnahtar, plakaBicimle, plakaEslesmeBul, sayiOku } f
 import { telefonDuzelt } from "./telefon.js";
 import { sonIslemZamani } from "./telefonHesap.js";
 
-export const ISTASYON_BIDON_LT = [16, 20, 30, 55];
+export const ISTASYON_BIDON_LT = [16, 20, 25, 30, 55];
 export const ONERI_EN_COK = 3;
 export const K5_DONUS_SN = 5;
 export const KANTAR_YENILEME_MS = 10000;
@@ -340,19 +340,50 @@ export function aracKaydedilenler(sira, kabulId, adCozum) {
   });
 }
 
-/** K3 bidon çipi dokunuş güncellemesi: ilk dokunuş ×1, aynı çipe tekrar dokunulursa adet +1. */
-export function bidonSecimGuncelle(mevcut, lt) {
+/**
+ * K3 karışık bidon seçimi: her çip kendi adedini tutar (ör. 55 lt ×2 + 25 lt ×1).
+ * Sunucuya göç olmadan gider: bidon_adet = toplam adet, bidon_lt = ortalama litre
+ * (adet × lt = toplam litre; eksik bidon hesabı aynen doğru kalır).
+ * fark: +1 ekler, -1 azaltır. lt null ise seçim temizlenir.
+ */
+export function bidonSecimGuncelle(mevcut, lt, fark = 1) {
+  const secim = {};
+  const onceki = mevcut && mevcut.secim ? mevcut.secim : {};
+  for (const [k, v] of Object.entries(onceki)) {
+    if (Number(v) > 0) {
+      secim[k] = Number(v);
+    }
+  }
   if (lt === null || lt === undefined) {
-    return { lt: null, adet: 0 };
+    return bidonToplami({});
   }
   const hedefLt = Number(lt);
   if (!Number.isFinite(hedefLt) || hedefLt <= 0) {
-    return { lt: null, adet: 0 };
+    return bidonToplami(secim);
   }
-  if (mevcut && Number(mevcut.lt) === hedefLt) {
-    return { lt: hedefLt, adet: Math.min(200, Number(mevcut.adet || 0) + 1) };
+  const anahtar = String(hedefLt);
+  const yeni = Math.max(0, Math.min(200, Number(secim[anahtar] || 0) + Number(fark)));
+  if (yeni > 0) {
+    secim[anahtar] = yeni;
+  } else {
+    delete secim[anahtar];
   }
-  return { lt: hedefLt, adet: 1 };
+  return bidonToplami(secim);
+}
+
+/** Seçimden toplam adet, toplam litre ve sunucuya gidecek ortalama litre. */
+export function bidonToplami(secim) {
+  let adet = 0;
+  let toplamLt = 0;
+  for (const [k, v] of Object.entries(secim || {})) {
+    adet += Number(v);
+    toplamLt += Number(k) * Number(v);
+  }
+  if (!(adet > 0)) {
+    return { secim: {}, adet: 0, lt: null, toplamLt: 0 };
+  }
+  const ortalama = Math.round((toplamLt / adet) * 100) / 100;
+  return { secim: { ...secim }, adet: Math.min(200, adet), lt: ortalama, toplamLt };
 }
 
 /** S6: K4 dara doğrulaması (dara > brüt veya dara >= brüt ise onay kapalı ve uyarı). */

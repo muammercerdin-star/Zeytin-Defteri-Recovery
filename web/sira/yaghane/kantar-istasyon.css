@@ -997,3 +997,15 @@ html.kantar-istasyon-acik #panel-kabuk {
     display: none !important;
   }
 }
+
+/* Karışık bidon: seçili çipin yanında − ve toplam. */
+.ki-cip.ki-cip-eksi { min-width: 56px; padding-left: 0; padding-right: 0; font-weight: 700; }
+.ki-bidon-toplam { align-self: center; font-weight: 600; color: var(--metin-ikincil, #4b5a52); margin-left: 4px; }
+.ki-bidon-grup { display: inline-flex; align-items: stretch; gap: 4px; flex-wrap: nowrap; }
+.ki-bidon-grup .ki-cip-eksi { min-width: 48px; }
+
+/* Telefon genişliği: yatay kilo kutusu taşmasın (düğme alta iner). */
+@media (max-width: 480px) {
+  .ki-kilo-kutu.yatay { flex-wrap: wrap; }
+  .ki-kilo-kutu.yatay > * { min-width: 0; }
+}

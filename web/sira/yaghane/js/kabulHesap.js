@@ -130,7 +130,7 @@ export function bidonUyarisi({ netKg, bidonAdet, bidonLt, sezonRandiman }) {
   };
 }
 
-/** "2 × 55 lt (110 lt)" biçimi; boşsa "". */
+/** "2 bidon · 110 lt" biçimi (karışık bidonda lt ortalamadır, toplam doğrudur); boşsa "". */
 export function bidonOzeti(bidonAdet, bidonLt) {
   const adet = Number(bidonAdet);
   const lt = Number(bidonLt);
@@ -138,7 +138,7 @@ export function bidonOzeti(bidonAdet, bidonLt) {
     return "";
   }
   const toplam = Math.round(adet * lt * 10) / 10;
-  return Math.round(adet) + " × " + sayiYazi(lt) + " lt (" + sayiYazi(toplam) + " lt)";
+  return Math.round(adet) + " bidon · " + sayiYazi(Math.round(toplam)) + " lt";
 }
 
 /** Fabrika kısa adını mevcut SMS şablonlarıyla aynı kuralda kısaltır (≤ 32 karakter). */

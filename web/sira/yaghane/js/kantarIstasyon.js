@@ -84,7 +84,7 @@ function bosK3(kabul, plaka, onDoldur = null) {
     adet: 1,
     tartilan: "",
     tartimKaynak: "ELLE",
-    bidon: { lt: null, adet: 0 },
+    bidon: { secim: {}, lt: null, adet: 0, toplamLt: 0 },
     tusAcik: !kiloOku().bagli,
     kaydedilenler: [],
     kuyruklananSms: 0,
@@ -1508,21 +1508,40 @@ export function kantarIstasyonKur(yardim = {}) {
     const bidonCipler = el("div", "ki-cipler");
     const bidonCipleriCiz = () => {
       bidonCipler.textContent = "";
+      const secim = (k3.bidon && k3.bidon.secim) || {};
       for (const lt of ISTASYON_BIDON_LT) {
-        const secili = k3.bidon.lt === lt && k3.bidon.adet > 0;
-        const etiket = secili ? lt + " lt ×" + k3.bidon.adet : lt + " lt";
+        const adet = Number(secim[String(lt)] || 0);
+        const secili = adet > 0;
+        const etiket = secili ? lt + " lt ×" + adet : lt + " lt";
         const b = dugme(etiket, "ki-cip" + (secili ? " secili" : ""), () => {
-          k3.bidon = bidonSecimGuncelle(k3.bidon, lt);
+          k3.bidon = bidonSecimGuncelle(k3.bidon, lt, 1);
           bidonCipleriCiz();
           hesapGuncelle();
         });
         b.dataset.kiBidon = String(lt);
-        bidonCipler.append(b);
+        if (!secili) {
+          bidonCipler.append(b);
+        }
+        if (secili) {
+          const eksi = dugme("−", "ki-cip ki-cip-eksi", () => {
+            k3.bidon = bidonSecimGuncelle(k3.bidon, lt, -1);
+            bidonCipleriCiz();
+            hesapGuncelle();
+          });
+          eksi.dataset.kiBidonEksi = String(lt);
+          eksi.setAttribute("aria-label", lt + " litrelik bidonu bir azalt");
+          const grup = el("span", "ki-bidon-grup");
+          grup.append(eksi, b);
+          bidonCipler.append(grup);
+        }
       }
       if (k3.bidon.adet > 0) {
         bidonCipler.append(
+          el("span", "ki-bidon-toplam", "Toplam " + k3.bidon.adet + " bidon · " + Math.round(k3.bidon.toplamLt) + " lt")
+        );
+        bidonCipler.append(
           dugme("Temizle", "ki-cip", () => {
-            k3.bidon = { lt: null, adet: 0 };
+            k3.bidon = bidonSecimGuncelle(null, null);
             bidonCipleriCiz();
             hesapGuncelle();
           })
