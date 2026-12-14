@@ -73,6 +73,15 @@ public class WelcomeActivity extends Activity {
         getWindow().setNavigationBarColor(GreenTheme.color(R.color.zd_bg));
         getWindow().getDecorView().setSystemUiVisibility(0);
 
+        String baslangic = IstasyonQr.baslangicHedefi(
+                IstasyonDepo.acikMi(this),
+                IstasyonDepo.sonYol(this)
+        );
+        if (IstasyonQr.HEDEF_ISTASYON.equals(baslangic)) {
+            IstasyonActivity.ac(this);
+            finish();
+            return;
+        }
 
         // Açılış animasyonu (obilet tarzı, ~1,6 sn, dokununca geçer); bitince her zamanki yönlendirme.
         if (savedInstanceState == null && SplashIntroView.enabled(this)) {

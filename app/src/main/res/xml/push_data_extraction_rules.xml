@@ -16,6 +16,8 @@
         <!-- Patron Kokpiti: Keystore ile şifreli oturum çerezi / fabrika sırrı ve ham önbellek yalnız bu telefonda (Faz 2). -->
         <exclude domain="sharedpref" path="patron_kokpit.xml" />
         <exclude domain="sharedpref" path="patron_onbellek.xml" />
+        <!-- Fabrika istasyon modu kilidi yalnız bu cihazda kalır (YD13). -->
+        <exclude domain="sharedpref" path="zd_istasyon.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="zeytin_push.xml" />
@@ -33,5 +35,7 @@
         <!-- Patron Kokpiti: Keystore ile şifreli oturum çerezi / fabrika sırrı ve ham önbellek yalnız bu telefonda (Faz 2). -->
         <exclude domain="sharedpref" path="patron_kokpit.xml" />
         <exclude domain="sharedpref" path="patron_onbellek.xml" />
+        <!-- Fabrika istasyon modu kilidi yalnız bu cihazda kalır (YD13). -->
+        <exclude domain="sharedpref" path="zd_istasyon.xml" />
     </device-transfer>
 </data-extraction-rules>

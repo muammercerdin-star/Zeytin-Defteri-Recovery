@@ -29,9 +29,7 @@ public final class YaghaneSecimActivity extends Activity {
 
     /** Kurulum QR okutma ekranına (C) geçer; hesap girişi gerektirmez. */
     static void istasyonKurAc(Context from) {
-        Intent i = new Intent();
-        i.setClassName(from, "com.zeytindefteri.app.IstasyonKurActivity");
-        from.startActivity(i);
+        IstasyonKurActivity.ac(from);
     }
 
     @Override
