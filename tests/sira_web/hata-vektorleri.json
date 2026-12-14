@@ -78,5 +78,9 @@
   {
     "girdi": "Unexpected token < in JSON at position 0",
     "beklenen": "Unexpected token < in JSON at position 0"
+  },
+  {
+    "girdi": "kart zd-kart:1:AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE gecersiz",
+    "beklenen": "kart … gecersiz"
   }
 ]

@@ -724,7 +724,11 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
         await is;
       }
     }
-    return json({ ok: sonuc.ok, eklenen: sonuc.eklenen, atlanan: sonuc.atlanan }, 201);
+    const yanit = { ok: sonuc.ok, eklenen: sonuc.eklenen, atlanan: sonuc.atlanan };
+    if (sonuc.gonderilmisti) {
+      yanit.gonderilmisti = true;
+    }
+    return json(yanit, 201);
   }
   if (yol === "/api/yaghane/sms/bekleyen" && yontem === "GET") {
     return json(await bekleyenGetir(env, o));

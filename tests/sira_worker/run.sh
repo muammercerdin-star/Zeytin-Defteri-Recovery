@@ -50,3 +50,6 @@ node --no-warnings tests/sira_worker/kabul.mjs
 # YD14: kayıtlı araçlar, fark tartımı, göç, yetki tablosu ve D1 gizlilik dökümü.
 node --no-warnings tests/sira_worker/arac.mjs
 node --no-warnings tests/sira_worker/arac_dokum.mjs
+# YD15: iz kaydı, personel kartları, ortak cihaz nöbeti, 10 dk düzeltme ve D1 gizlilik dökümü.
+node --no-warnings tests/sira_worker/iz.mjs
+node --no-warnings tests/sira_worker/iz_dokum.mjs

@@ -319,7 +319,7 @@ const ACIK = (satir) => ({ simdi: T0, web_surum: SURUM, destek_ekrani: { acik: t
 
 // ================================================================ C1) D1: menü süzgeci ve adres çözümü
 {
-  const ayar = { kasa_acik: true, kasa_gunu: "2026-12-13", kantar_acik: true, stok_acik: true, bakim_acik: true };
+  const ayar = { kasa_acik: true, kasa_gunu: "2026-12-13", kantar_acik: true, stok_acik: true, bakim_acik: true, iz: { goc: true } };
   const normal = M.gorunurOgeler(M.MENU, ayar);
   esit(M.gorunurOgeler(M.MENU, ayar, { destek: false }).map((o) => o.id), normal.map((o) => o.id), "D3: destek: false iki parametreli çağrıyla aynı");
   esit(M.gorunurOgeler(M.MENU, ayar, undefined).length, normal.length, "D3: secenek yoksa aynı");
@@ -334,7 +334,7 @@ const ACIK = (satir) => ({ simdi: T0, web_surum: SURUM, destek_ekrani: { acik: t
   check(gruplar.includes("Günlük iş") && gruplar.includes("Yönetim") && gruplar.includes("Stok"), "izinli gruplar kalır");
   esit(destek.filter((o) => o.grup === "Günlük iş").map((o) => o.id), ["ozet", "sira", "bitenler"], "Günlük iş: gösterge, canlı sıra, bitenler");
   esit(destek.filter((o) => o.grup === "Yönetim").map((o) => o.id), ["ayarlar", "tv", "kullanim"], "Yönetim: ayarlar, TV, kullanım");
-  for (const hash of ["#kasa", "#teslim", "#teslim/12", "#uretici/7", "#cari", "#ureticiler", "#gunsonu", "#masraflar", "#kantar", "#anahtar", "#kullanicilar", "#yeni"]) {
+  for (const hash of ["#kasa", "#teslim", "#teslim/12", "#uretici/7", "#cari", "#ureticiler", "#gunsonu", "#masraflar", "#kantar", "#anahtar", "#kullanicilar", "#yeni", "#iz"]) {
     esit(M.sayfaCoz(hash, ayar, { destek: true }), { sayfa: M.VARSAYILAN_SAYFA, eylem: null, destekYasak: true }, "destek adres: " + hash);
     check(!M.sayfaCoz(hash, ayar).destekYasak, "normal adres yasak değil: " + hash);
   }

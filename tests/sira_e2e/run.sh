@@ -17,3 +17,6 @@ KANTAR_EKRAN=390x760 EKRAN_ONEK=yd12-2-tel node --no-warnings tests/sira_e2e/e2e
 # YD14: kayıtlı araçlar, tek "Araç geldi", 3 parça fark tartımı, kayıtsız kamyon kaydetme ve D1 iptal (800×1280 ve 390×760).
 node --no-warnings tests/sira_e2e/e2e_yd14.mjs
 KANTAR_EKRAN=390x760 EKRAN_ONEK=yd14-tel node --no-warnings tests/sira_e2e/e2e_yd14.mjs
+# YD15: iz kaydı, 10 dk düzeltme, etiket kuyruğu ve ortak cihaz nöbeti (800×1280 ve 390×760).
+node --no-warnings tests/sira_e2e/e2e_yd15.mjs
+KANTAR_EKRAN=390x760 EKRAN_ONEK=yd15-tel node --no-warnings tests/sira_e2e/e2e_yd15.mjs

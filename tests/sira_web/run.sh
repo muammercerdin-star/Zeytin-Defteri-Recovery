@@ -28,3 +28,5 @@ node --no-warnings tests/sira_web/kabul.mjs
 node --no-warnings tests/sira_web/kantar_istasyon.mjs
 # YD14: kayıtlı araçlar, fark tartımı, D1–D3 düzeltmeleri, ofis kartı ve zs-46.
 node --no-warnings tests/sira_web/arac.mjs
+# YD15: personel kripto, QR kartı, ortak cihaz nöbeti, 10 dk düzeltme, etiket kuyruğu ve İz kaydı (zs-47).
+node --no-warnings tests/sira_web/iz.mjs

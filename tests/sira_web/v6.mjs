@@ -72,7 +72,7 @@ function ornek() {
     ["Para", ["kasa", "masraflar", "gunsonu"]],
     ["Müşteri", ["ureticiler", "cari"]],
     ["Stok", ["depo", "ambalaj", "pirina"]],
-    ["Rapor ve işletme", ["rapor", "kayitlar", "bakim"]],
+    ["Rapor ve işletme", ["rapor", "kayitlar", "bakim", "iz"]],
     ["Yönetim", ["ayarlar", "anahtar", "kullanicilar", "tv", "kullanim"]],
   ];
   const gruplar = PM.menuGruplari(PM.MENU).map((g) => [g.grup, g.ogeler.map((o) => o.id)]);

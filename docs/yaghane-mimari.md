@@ -694,6 +694,66 @@ küçük kantarla birlikte desteklemek.
 - **Testler:** `tests/sira_worker/arac.mjs`, `tests/sira_worker/arac_dokum.mjs`, `tests/sira_web/arac.mjs`, `tests/sira_web/kantar_istasyon.mjs`,
   `tests/sira_e2e/e2e_yd14.mjs`. Web sürümü `zs-46`.
 
+### İz kaydı, ortak cihaz nöbeti ve 10 dk kendi kaydını düzeltme (YD15)
+
+Amaç: her kritik işlemde "kim yaptı" bilgisini cihaz (`cihaz_id`) ve ortak cihazda aktif personel nöbetiyle
+(`personel_id`) kaydetmek; kantar görevlisinin kendi kaydını 10 dakika içinde düzeltebilmesini sağlamak; ortak
+tabletlerde QR kart / 4 haneli kart koduyla hızlı nöbet akışı sunmak ve patron / yetkili ofis için "İz kaydı"
+ekranını açmak.
+
+- **Göç (`cloud/zeytin-sira/goc-iz.sql`):** D1 hepsi-ya-hiç kurallarına uyar:
+  - Yeni sütunlar: `cihaz.ortak`, `sira.olusturma` (`gelis` geliş sırasıdır, 10 dk penceresi `olusturma`'ya bakar),
+    `sira.olusturan_cihaz_id`, `sira.olusturan_personel_id`, `sira.duzeltme_no` (`INTEGER NOT NULL DEFAULT 0`),
+    `kabul.olusturan_cihaz_id`, `kabul.olusturan_personel_id`.
+  - Yeni tablolar: `personel` (kalıcı; yalnız `ad_sifreli`, `gorev_sifreli`, `anahtar_izi`, `aktif`),
+    `personel_kart` (`kart_ozet` SHA-256 + fabrika içi benzersiz 4 haneli `kisa_kod`, iptal edilenler 90 günde silinir),
+    `nobet` (cihaz + personel nöbet oturumları, 90 günde silinir).
+  - `olay` tablosu güvenli `olay_yeni` + satır sayısı denetimi (`goc_iz_denetim` — önce/sonra sayılar eşleşmezse
+    hata verir) deseniyle 14 sütuna (`cihaz_id`, `personel_id`, `kabul_id`) ve 28 koda çıkarılır. Yeni 9 kod:
+    `KABUL_ACILDI`, `PARCA_KAYDEDILDI`, `DARA_ALINDI`, `KABUL_IPTAL`, `KAYIT_DUZELTILDI`, `ARAC_EKLENDI`,
+    `ARAC_SILINDI`, `NOBET_BASLADI`, `NOBET_BITTI`.
+  - Göç yoksa (`sema.mjs` → `gocIzVar`): `/gun` → `ayar.iz = { goc: false }`, yeni uçlar `503 GOC_GEREKLI` döner,
+    eski uçlar bozulmadan çalışır.
+- **Şifreleme ve gizlilik (KVKK / Sıfır Bilgi):**
+  - Personel anahtarı: `HKDF-SHA256(sır, "zeytin-sira", "zeytin-sira/personel/" + kısa ad)` → AES-GCM-256 (`anahtar.js`).
+  - `personel.ad_sifreli` (AAD `"zeytin-sira-personel-ad|" + kısa ad`, ≤ 40 karakter / 60 bayt) ve
+    `personel.gorev_sifreli` (AAD `"zeytin-sira-personel-gorev|" + kısa ad`, ≤ 80 karakter / 120 bayt).
+  - QR kart içeriği yalnız `"zd-kart:1:<43krk belirtec>"` taşır; kart QR'ında ad, telefon veya fabrika anahtarı yoktur.
+    Belirteç sunucuda saklanmaz (yalnız SHA-256 `kart_ozet`), loga/URL'ye/hata bildirimine (`hata.mjs` + `hataBildir.js`)
+    yazılmaz.
+  - **Cihaz adı gizlilik notu (`cihaz.ad`):** `cihaz.ad` alanı YD11'den beri sunucuda düz metindir. Fabrika kısa kodlar
+    ("Kantar 1", "Havuz 2") yerine çalışan adı ("İbrahim") yazarsa bu ad sunucuda düz görünür; arayüzde kısa cihaz adı
+    önerilir ve kişisel bilgi taşımaması beklenir.
+- **Yetki ve nöbet kuralları (`src/iz.mjs`, `src/cihaz.mjs`, `src/api.mjs`):**
+  - `GET/POST/PUT/DELETE /api/yaghane/personel*`, `POST /api/yaghane/personel/:id/kart-yenile`,
+    `PUT /api/yaghane/cihazlar/:id/ortak`, `GET /api/yaghane/iz`: ofis + patron (`yonetimGerekli` — `yonetim_patron = 1`
+    iken yalnız patron); tüm cihazlar `403 CIHAZ_YASAK`, havuzcu `403 YETKI_YOK`, destek `403 DESTEK_YASAK`.
+  - `GET /api/yaghane/nobet`, `POST /api/yaghane/nobet/(baslat|bitir)`: yalnız ortak işaretli cihaz
+    (`ofis`/`kantar`/`havuz`/`dolum`); kişisel cihaz `409 ORTAK_CIHAZ_DEGIL`, TV `403 CIHAZ_YASAK`.
+  - Anahtarsız ortak `havuz` cihazı isim listesi almaz (`personeller: []`), yalnız QR ya da kart üstündeki 4 haneli
+    `kisa_kod` ile (10 dk'da 15 deneme hız sınırı) nöbet açar; üst çubukta `"Nöbet açık · Bitir"` gösterir.
+  - **Nöbetsiz yazma kuralı (Karar 5):** Ortak işaretli `kantar`/`ofis` cihazında aktif nöbet yokken çevrimiçi yazmalar
+    `409 NOBET_GEREKLI` döner. Ortak `havuz`/`dolum` cihazında çevrimdışı kuyruktan nöbet bittikten sonra ulaşan istekler
+    iş kaybını önlemek için reddedilmez; yalnız `cihaz_id` (`personel_id = NULL`) ile kabul edilir ve olayın `islem`
+    alanına `'nobetsiz'` yazılır.
+  - Nöbet süresi: 12 saat ya da yağhane gün başı (varsayılan `05:00`) — hangisi önce gelirse o an kendiliğinden kapanır.
+  - Pasif (`aktif = 0`) yeni nöbeti engeller ve mevcut nöbeti kapatır ama geçmiş izlerde personel adını korur; Sil
+    (`DELETE`) `personel` ve `personel_kart` satırlarını kalıcı siler, geçmiş izlerde `"Silinmiş personel"` görünür.
+- **10 dakikalık kendi kaydını düzeltme ve ofis etiket kuyruğu (`src/api.mjs`, `kantarIstasyon.js`, `etiketKuyrugu.js`):**
+  - Kantar cihazı yalnız kendi oluşturduğu (`olusturan_cihaz_id`, ortak cihazda ayrıca `olusturan_personel_id`),
+    `durum = 'sirada'` ve `olusturma + 10 dk > şimdi` olan kayıtları düzeltebilir; süresi dolunca `403 DUZELTME_SURESI_DOLDU`,
+    başka cihaz `403 BASKA_CIHAZ`, başka nöbet `403 BASKA_PERSONEL`, sıradan çıkmışsa `409 CAKISMA`. Ofis/patron süresizdir.
+  - Her düzeltmede `sira.duzeltme_no` `+1` artar ve `/gun` satırında döner. Kantar tableti etiket basmaz (YD12.1);
+    `K_DUZELT` sonrası K5'te `"Etiket ofiste yeniden basılacak"` yazar. Ofisteki `etiketKuyrugu.js` basım anahtarını
+    `kod + ":" + duzeltme_no` tuttuğundan düzeltilen kayıt ofisin `"Basılacak etiketler"` listesine kendiliğinden geri düşer.
+  - SMS daha önce `GONDERILDI` durumundaysa telefon/SMS değiştirilmez, yeni SMS atılmaz ve `KAYIT_DUZELTILDI` olayı
+    `islem`'de `'sms'` bayrağıyla yazılır.
+- **Android uyumu (Karar 1):** `/api/yaghane/olaylar` ve `okunmamis` yalnız kritik uyarıları ve SMS gönderilmişken
+  yapılan `KAYIT_DUZELTILDI` olaylarını döner (9 sütunlu JSON şeması birebir korunur); 28 kodun tamamı yalnız ofis
+  panelindeki `GET /api/yaghane/iz` ekranında görünür. Android uygulaması değişmedi.
+- **Testler:** `tests/sira_worker/iz.mjs`, `tests/sira_worker/iz_dokum.mjs`, `tests/sira_worker/destek.mjs` (C8),
+  `tests/sira_web/iz.mjs`, `tests/sira_e2e/e2e_yd15.mjs`. Web sürümü `zs-47`.
+
 
 
 
