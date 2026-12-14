@@ -374,3 +374,98 @@ export async function yerCoz(anahtar, kisaAd, metin) {
     return null;
   }
 }
+
+// ---------------------------------------------------------------- kayıtlı araçlar ve araç türü (YD14, şifreli)
+// Plaka kişisel veridir: kayıtlı araç nesnesinin tamamı ve kayıtsız aracın serbest yazılabilen araç türü
+// ayrı HKDF info ("zeytin-sira/arac/...") ve ayrı AAD'lerle AES-GCM-256 şifrelenir.
+
+export const ARAC_EK_VERI = "zeytin-sira-arac";
+export const ARAC_TUR_EK_VERI = "zeytin-sira-arac-tur";
+export const ARAC_EN_COK_BAYT = 1000;
+export const ARAC_TUR_EN_COK_KARAKTER = 30;
+export const ARAC_TUR_EN_COK_BAYT = 60;
+
+/** AES-GCM 256 araç anahtarı (dışarı aktarılamaz). */
+export async function aracAnahtari(sir, kisaAd) {
+  const ham = await hkdf(sir, "zeytin-sira/arac/" + kisaAd, 256);
+  return crypto.subtle.importKey("raw", ham, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+/** Kayıtlı araç nesnesini şifreler: "1." + b64u(iv(12) + şifreli + etiket(16)). Çok uzunsa hata fırlatır. */
+export async function aracSifrele(anahtar, kisaAd, nesne, iv) {
+  if (!anahtar) {
+    throw new Error("Araç anahtarı hazır değil.");
+  }
+  const duz = enc.encode(JSON.stringify(nesne));
+  if (duz.length > ARAC_EN_COK_BAYT) {
+    throw new Error("Araç kaydı çok uzun (en çok " + ARAC_EN_COK_BAYT + " bayt).");
+  }
+  const ivBayt = iv || crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv: ivBayt, additionalData: enc.encode(ARAC_EK_VERI + "|" + kisaAd) };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, duz));
+  const birlesik = new Uint8Array(ivBayt.length + ct.length);
+  birlesik.set(ivBayt, 0);
+  birlesik.set(ct, ivBayt.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Kayıtlı araç nesnesini çözer; çözülemezse (yanlış anahtar, başka fabrika, bozuk) null. */
+export async function aracCoz(anahtar, kisaAd, metin) {
+  if (!anahtar || typeof metin !== "string" || !metin.startsWith(SURUM + ".")) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: enc.encode(ARAC_EK_VERI + "|" + kisaAd) };
+    const acik = await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12));
+    const nesne = JSON.parse(dec.decode(acik));
+    return nesne && typeof nesne === "object" && !Array.isArray(nesne) ? nesne : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Araç türünü temizler; en çok 30 karakter ve 60 UTF-8 bayta keser. */
+export function aracTuruTemizle(tur) {
+  let temiz = String(tur || "").replace(/\s+/g, " ").trim();
+  const harfler = Array.from(temiz);
+  if (harfler.length > ARAC_TUR_EN_COK_KARAKTER) {
+    temiz = harfler.slice(0, ARAC_TUR_EN_COK_KARAKTER).join("").trim();
+  }
+  while (enc.encode(temiz).length > ARAC_TUR_EN_COK_BAYT) {
+    temiz = temiz.slice(0, -1);
+  }
+  return temiz;
+}
+
+/** Kayıtsız aracın tür etiketini şifreler (kabul_meta.arac_turu_sifreli). Boşsa null. */
+export async function aracTuruSifrele(anahtar, kisaAd, tur) {
+  const temiz = aracTuruTemizle(tur);
+  if (!temiz || !anahtar) {
+    return null;
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv, additionalData: enc.encode(ARAC_TUR_EK_VERI + "|" + kisaAd) };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, enc.encode(temiz)));
+  const birlesik = new Uint8Array(iv.length + ct.length);
+  birlesik.set(iv, 0);
+  birlesik.set(ct, iv.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Kayıtsız aracın tür etiketini çözer; çözülemezse null. */
+export async function aracTuruCoz(anahtar, kisaAd, metin) {
+  if (!anahtar || typeof metin !== "string" || !metin.startsWith(SURUM + ".")) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: enc.encode(ARAC_TUR_EK_VERI + "|" + kisaAd) };
+    const acik = await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12));
+    return dec.decode(acik);
+  } catch {
+    return null;
+  }
+}

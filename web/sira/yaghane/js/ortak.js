@@ -1,7 +1,7 @@
 // Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
 // Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
 import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz, veriAnahtari } from "./anahtar.js";
-import { plakaAnahtari, yerAnahtari } from "./anahtar.js";
+import { aracAnahtari, plakaAnahtari, yerAnahtari } from "./anahtar.js";
 import { adMaskele } from "./maske.js";
 import { apiHatasi, buSayfa } from "./hataBildir.js";
 import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
@@ -610,6 +610,7 @@ export async function cihazAnahtari(d, kisaAd, sunucuIzi) {
     veri: await veriAnahtari(sir, kisaAd),
     plaka: await plakaAnahtari(sir, kisaAd),
     yer: await yerAnahtari(sir, kisaAd),
+    arac: await aracAnahtari(sir, kisaAd),
     durum: "tamam",
     parola: kayitli,
   };

@@ -21,6 +21,8 @@ import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarF
 import { kasaVerisi, kasaYardimi } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
+// YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
+import { aracBagla, aracVerisi } from "./aracPanel.js";
 // YD12.1: kantar rolünde kabul açıkken açılan tek işe odaklı tablet istasyon ekranı (K1–K5).
 import { kantarIstasyonKur } from "./kantarIstasyon.js";
 import { etiketKuyruguKur } from "./etiketKuyrugu.js";
@@ -154,6 +156,7 @@ async function yukle() {
     durum.veriAnahtar = a.veri || null;
     durum.plakaAnahtar = a.plaka || null;
     durum.yerAnahtar = a.yer || null;
+    durum.aracAnahtar = a.arac || null;
     durum.anahtarDurumu = a.durum;
     durum.parola = a.parola || null;
     durum.adlar.clear();
@@ -175,6 +178,7 @@ async function yukle() {
     }
   }
   await kabulVerisi(r.body, durum.anahtarDurumu);
+  await aracVerisi(r.body, durum.anahtarDurumu);
   if (durum.etiketKuyrugu && !durum.kantarCihazi) {
     await durum.etiketKuyrugu.ciz(r.body);
   }
@@ -1473,6 +1477,7 @@ function basla() {
   }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
+  aracBagla({ d, durum, yukle, mesajGoster });
   durum.kantarIstasyon = kantarIstasyonKur({ durum, yukle, mesajGoster, adOf, defter });
   if (kilitliCihazRoluOku(d) !== "kantar") {
     durum.etiketKuyrugu = etiketKuyruguKur({

@@ -266,3 +266,143 @@
 .etiket-kuyrugu-satir { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(127, 127, 127, 0.25); }
 .etiket-sira { font-weight: 700; }
 .etiket-kg { font-variant-numeric: tabular-nums; }
+
+/* YD14: Ofis › Ayarlar ve tarife › Kayıtlı araçlar kartı */
+.arac-ayar-kart .arac-alt-baslik {
+  margin: 14px 0 8px;
+  font-size: 15px;
+}
+
+.arac-form {
+  border: 1px solid #d7dcd2;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fafbf8;
+  margin-top: 8px;
+}
+
+.arac-tur-cipler {
+  margin-top: 4px;
+}
+
+.arac-cip {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+.arac-tur-elle {
+  margin-top: 8px;
+}
+
+.arac-gelis-btn {
+  min-height: 44px;
+}
+
+.arac-fabrika-satir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 6px 0 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arac-fabrika-satir input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  margin: 0;
+  flex: 0 0 22px;
+}
+
+.arac-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+.arac-btn.tehlike {
+  background: var(--kirmizi, #b02a2a);
+  border-color: var(--kirmizi, #b02a2a);
+  color: #ffffff;
+}
+
+.arac-liste {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arac-satir {
+  border: 1px solid #d7dcd2;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #ffffff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arac-satir.secili {
+  border-color: #2f6b3c;
+  background: #f2f8f3;
+}
+
+.arac-satir-bilgi {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.arac-satir-ust {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.arac-satir-baslik {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.arac-satir-ozet {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.arac-satir-not {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.arac-satir-islemler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .arac-ayar-kart .kabul-satir-iki {
+    grid-template-columns: 1fr;
+  }
+
+  .arac-satir {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .arac-satir-islemler {
+    width: 100%;
+  }
+
+  .arac-satir-islemler .arac-btn {
+    flex: 1 1 0;
+  }
+}

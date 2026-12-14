@@ -13,6 +13,7 @@ import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
+import { aracAyarKabi } from "./aracPanel.js";
 import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 // YD5: v6 düzeni (yalnız yeni görünüm; kur() içinden bağlanır).
 import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
@@ -252,6 +253,7 @@ function sayfalariKur(main, p) {
   ];
   panel.kaplar.get("ayarlar").append(kantarAyarKabi());
   panel.kaplar.get("ayarlar").append(kabulAyarKabi());
+  panel.kaplar.get("ayarlar").append(aracAyarKabi());
   panel.kaplar.get("ayarlar").append(bakimAyarKabi());
   panel.kaplar.get("ozet").append(stokGostergeKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
