@@ -1,0 +1,623 @@
+/* YD16 — Yağcı istasyonu ekranı (dolum rolü + kabul açık).
+   800×1280 tablet ve @media (max-width: 600px) telefon düzeni; yatay taşma yok, satır içi stil yok (CSP). */
+
+html.yagci-istasyon-acik body {
+  overflow-x: hidden;
+  background: #F4F6F4;
+}
+
+html.yagci-istasyon-acik #mesajlar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 850;
+}
+
+.yi-ekran {
+  position: fixed;
+  inset: 0;
+  z-index: 750;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #F4F6F4;
+  color: #16241B;
+  display: flex;
+  flex-direction: column;
+}
+
+html.nobet-cubuk-acik .yi-ekran {
+  top: 62px;
+}
+
+.yi-ust {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #0F281A;
+  color: #F4F8F4;
+  border-bottom: 2px solid #2A633C;
+}
+
+.yi-ust-sol {
+  min-width: 0;
+}
+
+.yi-fabrika {
+  margin: 0;
+  font-size: 13px;
+  color: #B4D1BC;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.yi-baslik {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.yi-durum-hap {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #1C4A2B;
+  color: #DDF7E3;
+  white-space: nowrap;
+}
+
+.yi-durum-hap.cevrimdisi {
+  background: #7A4B00;
+  color: #FFF4DE;
+}
+
+.yi-govde {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 16px 16px 96px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.yi-kart {
+  background: #FFFFFF;
+  border: 1px solid #D3DDD5;
+  border-radius: 14px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.yi-kart-baslik {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #16241B;
+}
+
+.yi-kuyruk-hata {
+  background: #FFF2F0;
+  border: 2px solid #C62828;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.yi-kuyruk-hata-metin {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #8E1B1B;
+}
+
+.yi-kuyruk-hata-dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.yi-okut-ana {
+  min-height: 60px;
+  font-size: 20px;
+  font-weight: 800;
+  width: 100%;
+  border-radius: 14px;
+}
+
+.yi-okut-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.yi-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.yi-satir {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  min-height: 64px;
+  border-radius: 14px;
+  border: 2px solid #C8D6CC;
+  background: #FFFFFF;
+  color: #16241B;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.yi-satir.makinede {
+  border-color: #2E7D32;
+  background: #F4FBF5;
+}
+
+.yi-satir.sirada {
+  border-color: #D9DFE0;
+  background: #F8FAF8;
+  color: #3D4E42;
+}
+
+.yi-satir-sol {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.yi-sira-no {
+  flex: 0 0 auto;
+  min-width: 48px;
+  height: 48px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: #1B4D2B;
+  color: #FFFFFF;
+  font-size: 22px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.yi-satir.sirada .yi-sira-no {
+  background: #6E7D73;
+}
+
+.yi-satir-bilgi {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.yi-satir-ad {
+  font-size: 18px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.yi-satir-alt {
+  font-size: 14px;
+  color: #46594C;
+  margin-top: 2px;
+}
+
+.yi-rozet {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.yi-rozet.makinede {
+  background: #DCFCE7;
+  color: #14532D;
+}
+
+.yi-rozet.sirada {
+  background: #E7ECE8;
+  color: #46594C;
+}
+
+.yi-rozet.duzelt {
+  background: #FEF3C7;
+  color: #78350F;
+}
+
+.yi-ozet-cubuk {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.yi-ozet-kutu {
+  background: #FFFFFF;
+  border: 1px solid #D3DDD5;
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+
+.yi-ozet-etiket {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4F6356;
+  text-transform: uppercase;
+}
+
+.yi-ozet-deger {
+  font-size: 22px;
+  font-weight: 900;
+  color: #132A1C;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Y2: iki sütunlu tablet düzeni (telefonda tek sütun) */
+.yi-y2-izgara {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.yi-musteri-kart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #EDF5EE;
+  border: 2px solid #9FC4A8;
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+
+.yi-musteri-ad {
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.yi-musteri-detay {
+  font-size: 15px;
+  color: #324A39;
+  font-weight: 600;
+}
+
+.yi-tank-gosterge {
+  font-size: 46px;
+  font-weight: 900;
+  text-align: center;
+  padding: 12px;
+  border: 2px solid #1E4D2B;
+  border-radius: 14px;
+  background: #F9FCF9;
+  margin-bottom: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.yi-randiman-satir {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 800;
+  color: #1C5A2E;
+  min-height: 22px;
+  margin-bottom: 10px;
+}
+
+.yi-tuslar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.yi-tus {
+  min-height: 60px;
+  font-size: 26px;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.yi-satir-sayac {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #E5ECE6;
+}
+
+.yi-satir-sayac:last-child {
+  border-bottom: none;
+}
+
+.yi-sayac-etiket {
+  font-size: 16px;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.yi-sayac-alt {
+  font-size: 13px;
+  color: #4F6356;
+  margin-top: 2px;
+}
+
+.yi-sayac-kontrol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.yi-arti-eksi {
+  min-width: 48px;
+  min-height: 48px;
+  font-size: 24px;
+  font-weight: 900;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.yi-sayac-deger {
+  min-width: 36px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.yi-yarim-giris {
+  width: 96px;
+  min-height: 48px;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  border-radius: 10px;
+}
+
+.yi-fabrika-dugme {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 12px;
+}
+
+.yi-kutu-durum {
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 800;
+  margin-top: 10px;
+}
+
+.yi-kutu-durum.tutar {
+  background: #E8F8EC;
+  border: 2px solid #2E7D32;
+  color: #14532D;
+}
+
+.yi-kutu-durum.uyari {
+  background: #FFF6E0;
+  border: 2px solid #D97706;
+  color: #7C4400;
+}
+
+.yi-kilit-kutu {
+  background: #F1F5F2;
+  border: 1px dashed #6B8071;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #324A39;
+}
+
+.yi-sms-kutu {
+  background: #F4F9F5;
+  border: 1px solid #B5CEBA;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.yi-sms-metin {
+  margin: 6px 0 4px;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.yi-sms-kapali {
+  background: #F7F7F5;
+  border: 1px solid #D2D6D3;
+  border-radius: 12px;
+  padding: 12px 14px;
+  color: #4D5E52;
+  font-weight: 700;
+}
+
+.yi-ozet-liste {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.yi-ozet-liste li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid #E9EFEA;
+  padding-bottom: 6px;
+  font-size: 15px;
+}
+
+.yi-ozet-liste li:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.yi-y5-basari {
+  background: #1B5E20;
+  color: #FFFFFF;
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+}
+
+.yi-y5-basari h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+}
+
+.yi-y5-basari p {
+  margin: 6px 0 0;
+  font-size: 17px;
+  color: #DDF7E3;
+}
+
+.yi-uyari-bant {
+  background: #FFF4E5;
+  border: 2px solid #D97706;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #7A4200;
+}
+
+.yi-alt-cubuk {
+  position: sticky;
+  bottom: 0;
+  z-index: 15;
+  background: #FFFFFF;
+  border-top: 2px solid #D3DDD5;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: center;
+}
+
+.yi-alt-ic {
+  width: 100%;
+  max-width: 820px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.yi-alt-ic.tek {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.yi-alt-dugme {
+  min-height: 54px;
+  font-size: 17px;
+  font-weight: 800;
+  border-radius: 12px;
+  width: 100%;
+}
+
+/* YD12.2 deseni: telefon düzeni (<= 600px, 390×760 taşma yok) */
+@media (max-width: 600px) {
+  .yi-ust {
+    padding: 10px 12px;
+  }
+
+  .yi-baslik {
+    font-size: 18px;
+  }
+
+  .yi-govde {
+    padding: 12px 10px 92px;
+    gap: 10px;
+  }
+
+  .yi-kart {
+    padding: 12px;
+  }
+
+  .yi-y2-izgara {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .yi-ozet-cubuk {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .yi-ozet-kutu {
+    padding: 8px 6px;
+  }
+
+  .yi-ozet-deger {
+    font-size: 18px;
+  }
+
+  .yi-satir {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .yi-rozet {
+    align-self: flex-start;
+  }
+
+  .yi-tank-gosterge {
+    font-size: 38px;
+    padding: 10px;
+  }
+
+  .yi-tus {
+    min-height: 54px;
+    font-size: 24px;
+  }
+
+  .yi-alt-cubuk {
+    padding: 10px;
+  }
+
+  .yi-alt-ic {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .yi-alt-dugme {
+    min-height: 50px;
+    font-size: 16px;
+  }
+}

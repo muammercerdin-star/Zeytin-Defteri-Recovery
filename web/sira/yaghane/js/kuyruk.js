@@ -149,10 +149,16 @@ export function yerelGorunum(sira, islemler, simdi) {
       s.durum = "bitti";
       s.bitis = simdi;
       s.yag_kg = is.govde.yag_kg ?? null;
+      if (is.govde.dolum && typeof is.govde.dolum === "object") {
+        s.dolum = { ...is.govde.dolum };
+      }
     } else if (is.tur === "yag" && s.durum === "bitti" && !s.teslim) {
       s.yag_kg = is.govde.yag_kg;
       if (is.govde.asit !== undefined) {
         s.asit = is.govde.asit;
+      }
+      if (is.govde.dolum && typeof is.govde.dolum === "object") {
+        s.dolum = { ...(s.dolum || {}), ...is.govde.dolum };
       }
     } else if (is.tur === "teslim" && s.durum === "bitti" && s.yag_kg && !s.teslim) {
       s.teslim = simdi;
@@ -168,6 +174,7 @@ export function yerelGorunum(sira, islemler, simdi) {
         s.durum = "isleniyor";
         s.bitis = null;
         s.yag_kg = null;
+        s.dolum = null;
       } else if (s.durum === "iptal") {
         s.durum = s.baslama ? "isleniyor" : "sirada";
         s.bitis = null;

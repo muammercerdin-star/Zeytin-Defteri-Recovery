@@ -14,6 +14,7 @@ import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sah
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
 import { aracAyarKabi } from "./aracPanel.js";
+import { dolumAyarKabi } from "./dolumAyar.js";
 import { personelAyarKabi } from "./personelPanel.js";
 import { izPanelKabi, izPanelSayfa, izPanelVerisi, izPanelYardimi } from "./izPanel.js";
 import { yetkiKisitliMi } from "./yetki.js";
@@ -255,6 +256,7 @@ function sayfalariKur(main, p) {
     sayfaKabi("pirina", stokKabi("pirina")),
     sayfaKabi("iz", izPanelKabi()),
   ];
+  panel.kaplar.get("ayarlar").append(dolumAyarKabi());
   panel.kaplar.get("ayarlar").append(kantarAyarKabi());
   panel.kaplar.get("ayarlar").append(kabulAyarKabi());
   panel.kaplar.get("ayarlar").append(aracAyarKabi());

@@ -131,19 +131,21 @@ export function dolumKarari(satir) {
 /**
  * Dolum onayının mevcut uçlara çevrilmesi (sırası korunarak çevrimdışı kuyruğa girer):
  * sırada → başlat + bitti(yağ), işleniyor → bitti(yağ) (tek işlem), bitti → yag (düzeltme).
+ * YD16: isteğe bağlı dolum kırılım nesnesi varsa bitti/yag gövdesine eklenir.
  */
-export function dolumIslemleri(satir, yag) {
+export function dolumIslemleri(satir, yag, dolum) {
   const yol = "/api/yaghane/sira/" + satir.id + "/";
+  const yagGovde = dolum && typeof dolum === "object" ? { yag_kg: yag, dolum } : { yag_kg: yag };
   if (satir.durum === "sirada") {
     return [
       { tur: "baslat", yol: yol + "baslat", govde: {} },
-      { tur: "bitti", yol: yol + "bitti", govde: { yag_kg: yag } },
+      { tur: "bitti", yol: yol + "bitti", govde: yagGovde },
     ];
   }
   if (satir.durum === "isleniyor") {
-    return [{ tur: "bitti", yol: yol + "bitti", govde: { yag_kg: yag } }];
+    return [{ tur: "bitti", yol: yol + "bitti", govde: yagGovde }];
   }
-  return [{ tur: "yag", yol: yol + "yag", govde: { yag_kg: yag } }];
+  return [{ tur: "yag", yol: yol + "yag", govde: yagGovde }];
 }
 
 /** Rakam tuş takımı: "0"–"9", "," ve "⌫". En çok bir virgül, virgülden sonra en çok 2 hane, en çok 7 karakter. */

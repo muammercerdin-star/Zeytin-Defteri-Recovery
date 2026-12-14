@@ -8,7 +8,7 @@ import {
   FILTRELER, ODEME_SEKILLERI, TENEKE_LT, BIDON_LT, ambalajHesabi, aracHafizaGuncelle, araclariTemizle, bakiye,
   bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz, borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku,
   odemeSekliYazi, tahsilatKaydi, tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra,
-  ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, yagDagitimi, yuvarla2,
+  ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, varsayilanDagitim, yagDagitimi, yuvarla2,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
@@ -788,7 +788,7 @@ function teslimHesabi(s) {
     yagLt: sayiOku(t.yagLt),
     indirimKurus,
   });
-  const dag = t.dagitimDokunuldu ? t.dagitim : { teneke: 0, bidon: 0, kendi: ucret.teslimYag, emanet: 0 };
+  const dag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, ucret.teslimYag);
   const ambalaj = ambalajHesabi(dag.teneke, dag.bidon, a.teneke16_kurus, a.bidon5_kurus);
   const dagitim = yagDagitimi(dag, ucret.teslimYag);
   const once = t.ureticiId ? ureticiBakiyesi(t.ureticiId) : 0;
@@ -910,6 +910,26 @@ function sonucKarti(s) {
   const kabulOzeti = kabulTeslimOzeti(s);
   if (kabulOzeti) {
     kart.append(kabulOzeti);
+  }
+  if (s.dolum && typeof s.dolum === "object") {
+    const d = s.dolum;
+    const parca = [];
+    if (Number(d.dolu_adet) > 0) {
+      parca.push(d.dolu_adet + " × " + (d.bidon_lt || 55) + " lt yeşil bidon");
+    }
+    if (Number(d.yarim_lt) > 0) {
+      parca.push(litreYaz(d.yarim_lt) + " yarım");
+    }
+    if (Number(d.teneke16_adet) > 0) {
+      parca.push(d.teneke16_adet + " × 16 lt teneke");
+    }
+    if (Number(d.bidon5_adet) > 0) {
+      parca.push(d.bidon5_adet + " × 5 lt bidon");
+    }
+    if (parca.length > 0) {
+      const ek = d.fark_onaylandi ? " (tank farkı onaylı)" : "";
+      kart.append(el("p", "not", "Dolum kırılımı: " + parca.join(" · ") + ek));
+    }
   }
   return kart;
 }
@@ -1399,7 +1419,7 @@ function kayitliHesapCiz(s) {
   const kap = t.el.hesap;
   const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
   const teslimYag = sikim ? yuvarla2(Number(s.yag_kg) - Number(sikim.hak_lt || 0)) : Number(s.yag_kg);
-  const dag = t.dagitimDokunuldu ? t.dagitim : { teneke: 0, bidon: 0, kendi: teslimYag, emanet: 0 };
+  const dag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, teslimYag);
   const dagitim = yagDagitimi(dag, teslimYag);
   dagitimYaz(dag, dagitim);
   kap.textContent = "";
@@ -1617,7 +1637,7 @@ async function kayitliTeslim(s, teslimYag) {
     if (kasaDefteriVar()) {
       govde.kasa = [];
     }
-    const kayitDag = t.dagitimDokunuldu ? t.dagitim : { teneke: 0, bidon: 0, kendi: teslimYag, emanet: 0 };
+    const kayitDag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, teslimYag);
     const kayitHak = yuvarla2(Math.max(0, Number(s.yag_kg) - teslimYag));
     const fisEk = { ureticiId: t.ureticiId, dagitim: fisDagitimBilgisi(kayitDag) };
     teslimStokEkle(govde, { teslimOp: t.teslimOp, hakLt: kayitHak, emanetLt: sayiOku(kayitDag.emanet), teneke16: Math.floor(sayiOku(kayitDag.teneke)), bidon5: Math.floor(sayiOku(kayitDag.bidon)) });

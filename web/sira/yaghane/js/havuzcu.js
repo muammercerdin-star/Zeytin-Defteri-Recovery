@@ -4,6 +4,7 @@ import { adCoz } from "./anahtar.js";
 import { etiketYazdir, fisYazdir, sonucFisiYazdir } from "./fis.js";
 import { bidonUyarisi } from "./kabulHesap.js";
 import { istasyonKur } from "./istasyon.js";
+import { yagciIstasyonKur } from "./yagciIstasyon.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { yerYazisi } from "./okutmaHesap.js";
@@ -30,6 +31,7 @@ const durum = {
   onay: {},
   personelAnahtar: null,
   nobetEkran: null,
+  yagciIstasyon: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -163,11 +165,11 @@ async function adOf(s) {
   return durum.adlar.get(s.ad_sifreli) || "";
 }
 
-function islem(tur, id, yol, govde, ozet) {
+function islem(tur, id, yol, govde, ozet, secenek) {
   const anahtar = tur + ":" + id + ":" + (govde.yon || "");
   const simdi = Date.now();
   const bekleMs = tur === "tasi" ? 400 : 1500;
-  if (simdi - (durum.sonIslem.get(anahtar) || 0) < bekleMs) {
+  if (!(secenek && secenek.zorla) && simdi - (durum.sonIslem.get(anahtar) || 0) < bekleMs) {
     return;
   }
   durum.sonIslem.set(anahtar, simdi);
@@ -197,6 +199,9 @@ async function gonder() {
   if (sonuc.gonderilen > 0) {
     for (const s of sonuc.sonuclar) {
       eklendiGuncelle(s);
+    }
+    if (durum.yagciIstasyon) {
+      durum.yagciIstasyon.kuyrukSonucu(sonuc.sonuclar);
     }
     await yukle();
   } else {
@@ -661,6 +666,10 @@ async function ciz(zorla = false) {
   if (durum.istasyon) {
     durum.istasyon.ciz();
   }
+  // YD16: dolum cihazı + kabul açıkken Yağcı istasyonu ekranı.
+  if (durum.yagciIstasyon) {
+    durum.yagciIstasyon.ciz();
+  }
   const isleniyor = $("isleniyor");
   const sirada = $("sirada");
   const biten = $("biten");
@@ -737,6 +746,15 @@ function basla() {
     adOf,
     islem,
     yagBirimi,
+    mesaj: mesajGoster,
+  });
+  durum.yagciIstasyon = yagciIstasyonKur({
+    veri: () => durum.veri,
+    liste: () => (durum.veri ? yerelGorunum(durum.veri.sira, kuyruk.liste(), Date.now()) : []),
+    adOf,
+    islem,
+    kuyrukSayisi: () => kuyruk.sayi(),
+    cevrimici: () => durum.cevrimici,
     mesaj: mesajGoster,
   });
   durum.nobetEkran = nobetEkranKur({ durum, yukle, mesajGoster });

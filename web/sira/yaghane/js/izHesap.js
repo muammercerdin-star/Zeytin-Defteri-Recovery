@@ -17,7 +17,7 @@ export const CIHAZ_ROL_ETIKET = {
 };
 
 export const OLAY_ADLARI = {
-  // Sunucudaki olay.kod CHECK listesiyle birebir (goc-iz.sql, 28 kod).
+  // Sunucudaki olay.kod CHECK listesiyle birebir (goc-dolum.sql, 30 kod).
   IPTAL: "Kayıt iptal edildi",
   KILO_DEGISTI: "Kilo değişti",
   TARIFE_ALTI: "Tarife altı ücret",
@@ -46,6 +46,8 @@ export const OLAY_ADLARI = {
   ARAC_SILINDI: "Araç silindi",
   NOBET_BASLADI: "Nöbet başladı",
   NOBET_BITTI: "Nöbet bitti",
+  YAG_GIRILDI: "Yağ girildi",
+  YAG_DUZELTILDI: "Yağ düzeltildi",
 };
 
 /** Cihaz ekleme/iptal olayında cihaz_id işlemi YAPANI değil hedef cihazı gösterir; yapan kullanıcıdır. */
@@ -343,6 +345,23 @@ export function izAyrintiMetni(kayit) {
   } else if (kod === "RANDIMAN_SAPMA") {
     if (yeniVar) {
       parcalar.push(sayiYazi(kayit.yeni) + " kg/lt");
+    }
+  } else if (kod === "YAG_GIRILDI") {
+    if (yeniVar) {
+      parcalar.push(sayiYazi(kayit.yeni) + " lt");
+    }
+    if (eskiVar && Math.abs(Number(kayit.eski)) > 0) {
+      const ek = islem.includes("fark_onay") ? " (onaylandı)" : "";
+      parcalar.push("tank farkı " + sayiYazi(Math.abs(Number(kayit.eski))) + " lt" + ek);
+    }
+  } else if (kod === "YAG_DUZELTILDI") {
+    if (eskiVar && yeniVar) {
+      parcalar.push(sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni) + " lt");
+    } else if (yeniVar) {
+      parcalar.push(sayiYazi(kayit.yeni) + " lt");
+    }
+    if (islem.includes("fark_onay")) {
+      parcalar.push("tank farkı onaylandı");
     }
   } else if (kod === "IPTAL_EDILDI" || kod === "GERI_ALINDI") {
     if (kayit.sira_no) {

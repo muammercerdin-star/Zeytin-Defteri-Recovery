@@ -912,3 +912,87 @@ export function personelKartA4Yazdir(b) {
   window.print();
   return true;
 }
+
+// ---------------------------------------------------------------- YD16: yağ bidon etiketi (58 mm ve A4 kesilebilir)
+
+/**
+ * Tek yağ bidon etiketinin satırları (saf; testler bunu denetler).
+ * Müşteri adı, telefon, URL ya da takip belirteci ASLA basılmaz.
+ * QR yalnız parti kodunu ("ZD:P-GGAAYY-sira_no") taşır.
+ */
+export function yagEtiketSatirlari(etiket) {
+  if (!etiket || !etiket.partiNo) {
+    return [];
+  }
+  const qr = etiket.qrMetni || "ZD:" + String(etiket.partiNo);
+  return [
+    { tur: "yag-etiket-fabrika", metin: String(etiket.fabrika || "Yağhane") },
+    { tur: "yag-etiket-baslik", metin: "YAĞ ETİKETİ" },
+    { tur: "yag-etiket-kap", metin: "Sıra " + String(etiket.siraKapMetni || "") },
+    { tur: "yag-etiket-parti", metin: "Parti: " + String(etiket.partiNo) },
+    { tur: "qr", metin: qr },
+    { tur: "yag-etiket-net", metin: "Net: " + String(etiket.netMetni || "") },
+    { tur: "yag-etiket-tarih", metin: "Üretim: " + String(etiket.uretimTarihi || "") },
+    { tur: "yag-etiket-tarih", metin: "SKT: " + String(etiket.sktTarihi || "") },
+  ];
+}
+
+function yagEtiketKartOlustur(etiket, sinif) {
+  const kart = document.createElement("div");
+  kart.className = sinif;
+  for (const s of yagEtiketSatirlari(etiket)) {
+    if (s.tur === "qr") {
+      const qr = qrTuvali(s.metin);
+      qr.className = "yag-etiket-qr";
+      qr.setAttribute("aria-label", "Parti QR kodu");
+      kart.append(qr);
+      continue;
+    }
+    const p = document.createElement("p");
+    p.className = s.tur;
+    p.textContent = s.metin;
+    kart.append(p);
+  }
+  return kart;
+}
+
+/** 58 mm termal yağ bidon etiketi (tek veya çoklu; her kap ayrı 58 × 60 mm sayfa). */
+export function yagEtiketi58Yazdir(etiketler) {
+  const liste = Array.isArray(etiketler) ? etiketler : etiketler ? [etiketler] : [];
+  const alan = document.getElementById("fis-alan");
+  if (!alan || liste.length === 0) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.remove("a4", "rapor-a4", "personel-kart-58", "yag-etiket-a4");
+  alan.classList.add("etiket", "yag-etiket-58");
+  for (const e of liste) {
+    alan.append(yagEtiketKartOlustur(e, "yag-etiket-sayfa"));
+  }
+  baskiSayfasi(ETIKET_SAYFASI);
+  window.addEventListener("afterprint", () => alan.classList.remove("etiket", "yag-etiket-58"), { once: true });
+  window.print();
+  return true;
+}
+
+/** A4 kesilebilir yağ bidon etiketleri (çoklu kart ızgarası; müşteri adı yok). */
+export function yagEtiketiA4Yazdir(etiketler) {
+  const liste = Array.isArray(etiketler) ? etiketler : etiketler ? [etiketler] : [];
+  const alan = document.getElementById("fis-alan");
+  if (!alan || liste.length === 0) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.remove("rapor-a4", "etiket", "personel-kart-58", "yag-etiket-58");
+  alan.classList.add("a4", "yag-etiket-a4");
+  const izgara = document.createElement("div");
+  izgara.className = "yag-etiket-a4-izgara";
+  for (const e of liste) {
+    izgara.append(yagEtiketKartOlustur(e, "yag-etiket-a4-kart"));
+  }
+  alan.append(izgara);
+  baskiSayfasi("@media print { @page { size: A4; margin: 10mm; } }");
+  window.addEventListener("afterprint", () => alan.classList.remove("a4", "yag-etiket-a4"), { once: true });
+  window.print();
+  return true;
+}

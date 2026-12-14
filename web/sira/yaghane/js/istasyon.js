@@ -10,6 +10,7 @@ import {
   HER_SEFER, dolumIslemleri, dolumKarari, havuzKarari, havuzOku, havuzYaz, istasyonAcikMi, istasyonOku, istasyonYaz,
   okutulanCoz, onundeUyarisi, satirBul, tusEkle, yagOku, yerAdimlari, yerYazisi,
 } from "./okutmaHesap.js";
+import { yagciIstasyonAcikMi } from "./yagciHesap.js";
 
 const GERI_AL_SN = 5;
 const BILGI_MS = 4000;
@@ -474,6 +475,24 @@ export function istasyonKur(b) {
 
   /** Ayara ve cihaz seçimine göre seçiciyi ve modu kurar. Ayar kapalıyken hiçbir şey görünmez (bugünkü ekran). */
   function ciz() {
+    if (yagciIstasyonAcikMi(b.veri())) {
+      const ekran = $("istasyon");
+      if (ekran) {
+        ekran.classList.add("gizli");
+        ekran.textContent = "";
+      }
+      document.body.classList.remove("istasyon-acik");
+      if (d.aktif) {
+        d.aktif = null;
+        zamanlayiciSil();
+        if (d.kamera) {
+          d.kamera.kapat();
+          d.kamera = null;
+        }
+        uyanik.birak();
+      }
+      return;
+    }
     const kilitliRol = kilitliRolBul();
     const acik = Boolean(kilitliRol) || istasyonAcikMi(ayar());
     if (!acik && !$("istasyon")) {

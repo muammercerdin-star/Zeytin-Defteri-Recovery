@@ -86,3 +86,5 @@ html.tv-v6 .tv6-bilgi-deger { margin: .4vh 0 0; color: #F2F6FA; font-size: clamp
 
 /* Alt şerit: yeşil bant */
 html.tv-v6 .tv2-serit { background: #1E7A35; }
+/* YD16: v6 60 sn çağrı kutusu */
+html.tv-v6 .tv2-cagri { border-color: var(--tv6-yesil); background: #0E3B23; }

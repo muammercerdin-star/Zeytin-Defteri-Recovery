@@ -10,6 +10,7 @@ import { api, cihazAnahtari, depo, el, kg } from "./ortak.js";
 import { tvV6Ciz } from "./tvV6.js";
 import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
 import { tvYerYazisi } from "./okutmaHesap.js";
+import { tvCagriHesapla } from "./yagciHesap.js";
 
 const YENILEME_MS = 10000;
 const SAAT_MS = 5000;
@@ -49,6 +50,8 @@ const durum = {
   hazirListe: [],
   hazirSayfa: 0,
   ekranKilidi: null,
+  saatFarki: 0,
+  cagriZamanlayici: null,
 };
 const adBellek = new Map();
 const kayma = { imza: null, y: 0, tur: 0, bekleyen: 0, sayfa: 0, son: 0, aktif: false };
@@ -614,6 +617,42 @@ async function yukle() {
   }
 }
 
+/** YD16: Biten sırayı 60 sn büyük çağrı kutusunda gösterir (ad YOK, yalnız sıra no; çakışanlar art arda). */
+function cagriCiz(v) {
+  if (durum.cagriZamanlayici) {
+    clearTimeout(durum.cagriZamanlayici);
+    durum.cagriZamanlayici = null;
+  }
+  if (typeof document === "undefined" || !document.body) {
+    return;
+  }
+  const simdi = Date.now() + durum.saatFarki;
+  const aktif = v && Array.isArray(v.sira) ? tvCagriHesapla(v.sira, simdi) : null;
+  let kutu = $("tv-cagri");
+  if (!aktif) {
+    if (kutu) {
+      kutu.classList.add("gizli");
+      kutu.textContent = "";
+    }
+    return;
+  }
+  if (!kutu) {
+    kutu = el("div", "tv2-cagri gizli");
+    kutu.id = "tv-cagri";
+    kutu.setAttribute("role", "status");
+    kutu.setAttribute("aria-live", "polite");
+    document.body.append(kutu);
+  }
+  kutu.textContent = aktif.metin;
+  kutu.classList.remove("gizli");
+  const bekle = Math.max(250, Math.min(aktif.kalanMs + 100, 61000));
+  durum.cagriZamanlayici = setTimeout(() => {
+    if (durum.sonVeri) {
+      cagriCiz(durum.sonVeri);
+    }
+  }, bekle);
+}
+
 async function ekranCiz(v) {
   $("baslik").textContent = v.yaghane.ad;
   document.title = v.yaghane.ad + " · sıra ekranı";
@@ -638,6 +677,7 @@ async function ekranCiz(v) {
   durum.duyurulan = new Set(hazir.map((s) => s.id));
   siradakiAnons();
   listeCiz(satirlar, ustDegisti);
+  cagriCiz(v);
   $("sayac").textContent = "Sırada bekleyen: " + satirlar.length + (v.ozet && v.ozet.biter ? " · Sıra biter ~" + v.ozet.biter : "");
   tvV6Ciz(v);
 }
@@ -666,6 +706,9 @@ async function yukleIc() {
     return;
   }
   durum.sonVeri = v;
+  if (Number.isFinite(Number(v.simdi))) {
+    durum.saatFarki = Number(v.simdi) - Date.now();
+  }
   if (durum.iz !== v.ayar.anahtar_izi || (!durum.anahtar && v.ayar.anahtar_izi)) {
     durum.iz = v.ayar.anahtar_izi;
     durum.anahtar = (await cihazAnahtari(d, v.yaghane.kisa_ad, v.ayar.anahtar_izi)).anahtar;

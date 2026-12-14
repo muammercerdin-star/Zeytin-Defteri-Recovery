@@ -223,8 +223,9 @@ async function kopruCalistir() {
         continue;
       }
       const govde = { id: satir.id, tel };
-      // YD12: isimli kayıt SMS'inde ad yalnız tarayıcıda çözülür ve gönderim isteğinde geçici iletilir.
-      if (satir.tur === "KAYIT_ALINDI" && satir.ad_sifreli && adKey) {
+      // YD12 + YD16: kayıt ve kabul açık sıkım bitti SMS'inde ad yalnız tarayıcıda çözülür ve gönderim isteğinde geçici iletilir.
+      const adGerekli = satir.tur === "KAYIT_ALINDI" || (satir.tur === "SIKIM_BITTI" && kabulAcikMi(s.veri));
+      if (adGerekli && satir.ad_sifreli && adKey) {
         const ad = await adCoz(adKey, fabrika, satir.ad_sifreli);
         if (ad) {
           govde.ad = ad;
@@ -310,7 +311,7 @@ async function bekleyenleriTemizle() {
 function sablonKutusu(d) {
   const kap = el("div", "panel-sms-bolum");
   const baslik = kabulAcikMi(s.veri)
-    ? "Şablon önizlemeleri (kayıt SMS'i yalnız gönderimde ad ve net kg içerir)"
+    ? "Şablon önizlemeleri (kayıt ve sıkım bitti SMS'leri yalnız gönderimde ad ve kg/lt içerir)"
     : "Şablon önizlemeleri (isim, kg ve tutar içermez)";
   kap.append(el("h3", "panel-sms-alt-baslik", baslik));
   const liste = el("ul", "panel-sms-sablonlar");

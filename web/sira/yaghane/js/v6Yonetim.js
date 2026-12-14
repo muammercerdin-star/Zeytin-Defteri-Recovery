@@ -130,7 +130,7 @@ function bakimIsle(kap) {
 
 // ---------------------------------------------------------------- Ayarlar ve tarife (v6-16)
 
-const SOL_KARTLAR = ["ayar-form", "kasa-ayar-kart", "kantar-ayar-kart", "kabul-ayar-kart", "arac-ayar-kart", "bakim-ayar-kart"];
+const SOL_KARTLAR = ["ayar-form", "kasa-ayar-kart", "dolum-ayar-kart", "kantar-ayar-kart", "kabul-ayar-kart", "arac-ayar-kart", "bakim-ayar-kart"];
 const SAG_KARTLAR = ["v6-moduller", "yetki-kart", "personel-kart", "sms-ayar-kart", "v6-yd4"];
 
 function sutun(id) {

@@ -1,0 +1,561 @@
+// YD16 — Yağcı istasyonu saf hesap modülü: randıman eki (0–9), kırılım ve tank farkı eşiği,
+// litreli SIKIM_BITTI SMS önizlemesi (sunucu sablonMetni ile birebir), bidon etiketi listesi ve parti/SKT,
+// TV 60 sn sıralı çağrı hesabı, 10 dk düzeltme penceresi ve çevrimdışı kuyruk hata kararı.
+// DOM, ağ ve depolama yok; tarayıcı ve Node testleri aynı kodu çalıştırır.
+import { fabrikaKisalt, smsAdTemizle, smsKgBicimi, smsSayfaSayisi } from "./kabulHesap.js";
+
+export const TENEKE16_LT = 16;
+export const BIDON5_LT = 5;
+export const VARSAYILAN_YESIL_BIDON_LT = 55;
+export const VARSAYILAN_SKT_AY = 12;
+export const TV_CAGRI_MS = 60 * 1000;
+export const DUZELTME_SURESI_MS = 10 * 60 * 1000;
+const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
+
+const RANDIMAN_EKLERI = {
+  "0": "'dan",
+  "1": "'den",
+  "2": "'den",
+  "3": "'ten",
+  "4": "'ten",
+  "5": "'ten",
+  "6": "'dan",
+  "7": "'den",
+  "8": "'den",
+  "9": "'dan",
+};
+
+function yuvarla2(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+function sayiYazi(n, enCokOndalik = 1) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: enCokOndalik });
+}
+
+function ikiHane(n) {
+  return String(n).padStart(2, "0");
+}
+
+function trSaat(ms) {
+  if (!ms) {
+    return "";
+  }
+  const t = new Date(Number(ms) + TR_OFFSET_MS);
+  return ikiHane(t.getUTCHours()) + ":" + ikiHane(t.getUTCMinutes());
+}
+
+/** Hasat kuralı: yalnız cihaz rolü dolum ve kabul akışı açıkken Yağcı istasyonu açılır. */
+export function yagciIstasyonAcikMi(veri) {
+  return Boolean(
+    veri &&
+      veri.cihaz &&
+      veri.cihaz.rol === "dolum" &&
+      veri.ayar &&
+      veri.ayar.kabul &&
+      veri.ayar.kabul.acik
+  );
+}
+
+/** Randıman değerinin son okunan rakamına (0–9) göre Türkçe ayrılma eki. */
+export function randimanEki(sonRakam) {
+  const anahtar = String(sonRakam || "").slice(-1);
+  return RANDIMAN_EKLERI[anahtar] || "'dan";
+}
+
+/**
+ * Randıman yazısı: zeytin kg / yağ lt, her zaman 1 ondalık ("5,0'dan çıktı", "5,3'ten çıktı").
+ * Geçersiz değerde "" döner.
+ */
+export function randimanYazisi(zeytinKg, yagLt) {
+  const z = Number(zeytinKg);
+  const y = Number(yagLt);
+  if (!Number.isFinite(z) || !Number.isFinite(y) || !(z > 0) || !(y > 0)) {
+    return "";
+  }
+  const oran = Math.round((z / y) * 10) / 10;
+  const deger = oran.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const son = deger.slice(-1);
+  return deger + randimanEki(son) + " çıktı";
+}
+
+/** Tutmama eşiği: max(2 lt, tankın %1'i). */
+export function dolumEsigi(tankLt) {
+  return Math.max(2, Number(tankLt || 0) * 0.01);
+}
+
+/**
+ * Bidon/teneke kırılım hesabı ve tank karşılaştırması.
+ * Hepsi 0 ise kırılım girilmemiştir: uyarı çıkmaz, yalnız tank yazılır.
+ */
+export function kirilimHesapla(g) {
+  const tank = Number(g && g.tankLt) || 0;
+  const bidonLt = Number(g && g.bidonLt) || VARSAYILAN_YESIL_BIDON_LT;
+  const dolu = Math.max(0, Math.floor(Number(g && g.doluAdet) || 0));
+  const yarim = Math.max(0, yuvarla2(Number(g && g.yarimLt) || 0));
+  const teneke16 = Math.max(0, Math.floor(Number(g && g.teneke16Adet) || 0));
+  const bidon5 = Math.max(0, Math.floor(Number(g && g.bidon5Adet) || 0));
+  const zeytinKg = Number(g && g.zeytinKg) || 0;
+
+  const doluLt = yuvarla2(dolu * bidonLt);
+  const teneke16Lt = teneke16 * TENEKE16_LT;
+  const bidon5Lt = bidon5 * BIDON5_LT;
+  const fabrikaLt = teneke16Lt + bidon5Lt;
+  const kirilimGirildi = dolu > 0 || yarim > 0 || teneke16 > 0 || bidon5 > 0;
+  const toplamLt = yuvarla2(doluLt + yarim + fabrikaLt);
+  const farkLt = kirilimGirildi ? yuvarla2(tank - toplamLt) : 0;
+  const esik = dolumEsigi(tank);
+  const esikAsildi = kirilimGirildi && Math.abs(farkLt) > esik;
+  const tutar = kirilimGirildi && !esikAsildi;
+  const kapSayisi = dolu + (yarim > 0 ? 1 : 0) + teneke16 + bidon5;
+
+  const terimler = [];
+  if (dolu > 0) {
+    terimler.push(dolu + " × " + sayiYazi(bidonLt));
+  }
+  if (yarim > 0) {
+    terimler.push(sayiYazi(yarim));
+  }
+  if (fabrikaLt > 0) {
+    terimler.push(sayiYazi(fabrikaLt));
+  }
+  const ifade = terimler.length > 0 ? terimler.join(" + ") + " = " + sayiYazi(toplamLt) + " lt" : "";
+  const randYazi = randimanYazisi(zeytinKg, tank);
+  let ozetMetni = "";
+  if (tutar) {
+    ozetMetni = ifade + " · tank ile tutuyor" + (randYazi ? " · " + randYazi : "");
+  } else if (esikAsildi) {
+    ozetMetni = ifade + " · tank ile " + sayiYazi(Math.abs(farkLt)) + " lt fark var";
+  }
+  return {
+    tankLt: yuvarla2(tank),
+    bidonLt,
+    doluAdet: dolu,
+    yarimLt: yarim,
+    teneke16Adet: teneke16,
+    bidon5Adet: bidon5,
+    doluLt,
+    teneke16Lt,
+    bidon5Lt,
+    fabrikaLt,
+    toplamLt,
+    farkLt,
+    esik,
+    kirilimGirildi,
+    esikAsildi,
+    tutar,
+    kapSayisi,
+    ifade,
+    randimanMetni: randYazi,
+    ozetMetni,
+  };
+}
+
+/** Y3'te gösterilecek ambalaj seçenekleri (yalnız fiyatı ayarlı olanlar; fiyatın kendisi hiç kullanılmaz). */
+export function fabrikaAmbalajSecenekleri(ayar) {
+  const dolum = ayar && ayar.dolum ? ayar.dolum : null;
+  let teneke16 = false;
+  let bidon5 = false;
+  if (dolum && (dolum.teneke16_var !== undefined || dolum.bidon5_var !== undefined)) {
+    teneke16 = Boolean(dolum.teneke16_var);
+    bidon5 = Boolean(dolum.bidon5_var);
+  } else if (ayar) {
+    teneke16 = ayar.teneke16_kurus !== null && ayar.teneke16_kurus !== undefined;
+    bidon5 = ayar.bidon5_kurus !== null && ayar.bidon5_kurus !== undefined;
+  }
+  return {
+    teneke16,
+    bidon5,
+    herhangiBiri: teneke16 || bidon5,
+  };
+}
+
+/**
+ * SIKIM_BITTI SMS önizleme metni — Worker'daki sms.mjs sablonMetni ile birebir aynıdır.
+ * 2 SMS sayfasını (smsSayfaSayisi) aşarsa ad kısaltılır. Köprü modunda hitap atlanır.
+ */
+export function sikimBittiSmsMetni({
+  fabrika,
+  ad = "",
+  kg = 0,
+  yagLt = 0,
+  kod = "",
+  kabulAcik = true,
+  istasyonAcik = false,
+  kopru = false,
+}) {
+  const f = fabrikaKisalt(fabrika);
+  const k = kod ? String(kod) : "K7";
+  const lt = yagLt !== undefined && yagLt !== null ? Number(yagLt) : null;
+  if (kabulAcik && lt !== null && Number.isFinite(lt) && lt > 0) {
+    const kgYazi = smsKgBicimi(kg);
+    const ltYazi = smsKgBicimi(lt);
+    const govde = kgYazi + " kg zeytininizden " + ltYazi + " lt yağ çıktı. Ofise geçebilirsiniz. Kod " + k + ".";
+    let musteriAd = kopru ? "" : smsAdTemizle(ad);
+    const kur = (isim) => f + ": " + (isim ? "Sayın " + isim + ", " : "") + govde;
+    let metin = kur(musteriAd);
+    while (musteriAd && smsSayfaSayisi(metin).sayfa > 2) {
+      const saf = musteriAd.endsWith("…") ? musteriAd.slice(0, -1) : musteriAd;
+      if (saf.length <= 1) {
+        musteriAd = "";
+      } else {
+        musteriAd = saf.slice(0, -1).trimEnd() + "…";
+      }
+      metin = kur(musteriAd);
+    }
+    return metin;
+  }
+  if (istasyonAcik) {
+    return f + ": Yağınız hazır, ofise geçebilirsiniz. Kod " + k + ".";
+  }
+  return f + ": Zeytininiz sıkıldı, teslime hazır. Sıra kodunuz " + k + ".";
+}
+
+function tarihParcalari(bitisMs, gun) {
+  if (Number.isFinite(Number(bitisMs)) && Number(bitisMs) > 0) {
+    const tr = new Date(Number(bitisMs) + TR_OFFSET_MS);
+    return {
+      yil: tr.getUTCFullYear(),
+      ay: tr.getUTCMonth() + 1,
+      gun: tr.getUTCDate(),
+    };
+  }
+  if (typeof gun === "string" && /^\d{4}-\d{2}-\d{2}$/.test(gun)) {
+    const [y, a, g] = gun.split("-").map(Number);
+    return { yil: y, ay: a, gun: g };
+  }
+  const tr = new Date(Date.now() + TR_OFFSET_MS);
+  return {
+    yil: tr.getUTCFullYear(),
+    ay: tr.getUTCMonth() + 1,
+    gun: tr.getUTCDate(),
+  };
+}
+
+/** Parti no: P-<GGAAYY>-<sira_no> (örn. P-141226-14). */
+export function partiNoOlustur(bitisMs, siraNo, gun) {
+  const t = tarihParcalari(bitisMs, gun);
+  const ggaayy = ikiHane(t.gun) + ikiHane(t.ay) + String(t.yil).slice(-2);
+  return "P-" + ggaayy + "-" + String(siraNo || 0);
+}
+
+/** Üretim tarihine sktAy kadar ay ekler; ay sonu taşmasını korur (31.01 + 1 ay → 28.02). */
+export function sktTarihiHesapla(bitisMs, sktAy = VARSAYILAN_SKT_AY, gun) {
+  const t = tarihParcalari(bitisMs, gun);
+  const ek = Math.max(1, Math.min(36, Math.floor(Number(sktAy) || VARSAYILAN_SKT_AY)));
+  const toplamAy = t.yil * 12 + (t.ay - 1) + ek;
+  const yeniYil = Math.floor(toplamAy / 12);
+  const yeniAy = (toplamAy % 12) + 1;
+  const sonGun = new Date(Date.UTC(yeniYil, yeniAy, 0)).getUTCDate();
+  const yeniGun = Math.min(t.gun, sonGun);
+  return ikiHane(yeniGun) + "." + ikiHane(yeniAy) + "." + yeniYil;
+}
+
+/** Üretim tarihi: GG.AA.YYYY (Türkiye saati). */
+export function uretimTarihiYaz(bitisMs, gun) {
+  const t = tarihParcalari(bitisMs, gun);
+  return ikiHane(t.gun) + "." + ikiHane(t.ay) + "." + t.yil;
+}
+
+/**
+ * Bir biten sıranın yağ bidon etiket listesini üretir (ofis kuyruğu ve basım için).
+ * Kırılım boşsa [] döner. Etiketlerde müşteri adı, URL ya da takip belirteci YOKTUR.
+ */
+export function yagEtiketleriOlustur(satir, ayar, fabrikaAdi) {
+  const d = satir && satir.dolum;
+  if (!satir || !d) {
+    return [];
+  }
+  const bidonLt = Number(d.bidon_lt) || (ayar && ayar.dolum && Number(ayar.dolum.yesil_bidon_lt)) || VARSAYILAN_YESIL_BIDON_LT;
+  const dolu = Math.max(0, Math.floor(Number(d.dolu_adet) || 0));
+  const yarim = Math.max(0, yuvarla2(Number(d.yarim_lt) || 0));
+  const teneke16 = Math.max(0, Math.floor(Number(d.teneke16_adet) || 0));
+  const bidon5 = Math.max(0, Math.floor(Number(d.bidon5_adet) || 0));
+
+  const kaplar = [];
+  for (let i = 0; i < dolu; i += 1) {
+    kaplar.push({ kapTur: "dolu", kapAd: "Yeşil bidon", netLt: bidonLt });
+  }
+  if (yarim > 0) {
+    kaplar.push({ kapTur: "yarim", kapAd: "Yarım bidon", netLt: yarim });
+  }
+  for (let i = 0; i < teneke16; i += 1) {
+    kaplar.push({ kapTur: "teneke16", kapAd: "16 lt teneke", netLt: TENEKE16_LT });
+  }
+  for (let i = 0; i < bidon5; i += 1) {
+    kaplar.push({ kapTur: "bidon5", kapAd: "5 lt bidon", netLt: BIDON5_LT });
+  }
+  if (kaplar.length === 0) {
+    return [];
+  }
+  const sktAy = (ayar && ayar.dolum && Number(ayar.dolum.skt_ay)) || VARSAYILAN_SKT_AY;
+  const partiNo = partiNoOlustur(satir.bitis, satir.sira_no, satir.gun);
+  const qrMetni = "ZD:" + partiNo;
+  const uretimTarihi = uretimTarihiYaz(satir.bitis, satir.gun);
+  const sktTarihi = sktTarihiHesapla(satir.bitis, sktAy, satir.gun);
+  const fabrika = String(fabrikaAdi || "Yağhane").trim() || "Yağhane";
+  const toplamKap = kaplar.length;
+
+  return kaplar.map((k, idx) => {
+    const kapNo = idx + 1;
+    return {
+      tur: "yag",
+      anahtar: String(satir.kod) + ":yag:" + kapNo,
+      siraId: satir.id,
+      siraNo: satir.sira_no,
+      kod: satir.kod,
+      fabrika,
+      partiNo,
+      qrMetni,
+      kapNo,
+      toplamKap,
+      siraKapMetni: String(satir.sira_no || "–") + " · " + kapNo + " / " + toplamKap,
+      kapTur: k.kapTur,
+      kapAd: k.kapAd,
+      uretimTarihi,
+      sktTarihi,
+      netLt: k.netLt,
+      netMetni: sayiYazi(k.netLt) + " lt",
+    };
+  });
+}
+
+/**
+ * Y1 listesi: tüm işleniyor satırları en eski başlayan en üstte ("Makinede · SS:DD'ten beri", hepsi açılabilir),
+ * ardından sırada bekleyenler ("Sırada", açılmaz — havuzsuz uyarısı).
+ */
+export function yagciBekleyenListesi(sira) {
+  if (!Array.isArray(sira)) {
+    return [];
+  }
+  const isleniyor = sira
+    .filter((s) => s && s.durum === "isleniyor")
+    .sort((a, b) => Number(a.baslama || 0) - Number(b.baslama || 0) || Number(a.id || 0) - Number(b.id || 0))
+    .map((s) => {
+      const saatYazi = trSaat(s.baslama);
+      return {
+        satir: s,
+        acilabilir: true,
+        rozetSinif: "makinede",
+        rozet: saatYazi ? "Makinede · " + saatYazi + "'ten beri" : "Makinede",
+      };
+    });
+  const sirada = sira
+    .filter((s) => s && s.durum === "sirada")
+    .sort((a, b) => Number(a.konum || 0) - Number(b.konum || 0) || Number(a.id || 0) - Number(b.id || 0))
+    .map((s) => ({
+      satir: s,
+      acilabilir: false,
+      rozetSinif: "sirada",
+      rozet: "Sırada",
+    }));
+  return [...isleniyor, ...sirada];
+}
+
+/** Y1 alt özet şeridi: bugünün toplam yağı (lt), ağırlıklı ortalama randımanı ve teslim sayısı. */
+export function yagciGunOzeti(sira, gun) {
+  if (!Array.isArray(sira)) {
+    return { toplamYagLt: 0, ortalamaRandiman: null, ortalamaRandimanMetni: "–", bitenSayisi: 0, teslimSayisi: 0 };
+  }
+  let toplamYagLt = 0;
+  let toplamKg = 0;
+  let bitenSayisi = 0;
+  let teslimSayisi = 0;
+  for (const s of sira) {
+    if (!s || s.durum !== "bitti") {
+      continue;
+    }
+    if (gun && s.gun && s.gun !== gun) {
+      continue;
+    }
+    if (Number(s.yag_kg) > 0) {
+      toplamYagLt += Number(s.yag_kg);
+      toplamKg += Number(s.kg || 0);
+      bitenSayisi += 1;
+    }
+    if (s.teslim) {
+      teslimSayisi += 1;
+    }
+  }
+  const yagYuvarli = yuvarla2(toplamYagLt);
+  const ortalamaRandiman = yagYuvarli > 0 ? Math.round((toplamKg / yagYuvarli) * 10) / 10 : null;
+  const ortalamaRandimanMetni =
+    ortalamaRandiman !== null
+      ? ortalamaRandiman.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+      : "–";
+  return {
+    toplamYagLt: yagYuvarli,
+    ortalamaRandiman,
+    ortalamaRandimanMetni,
+    bitenSayisi,
+    teslimSayisi,
+  };
+}
+
+/**
+ * Dolum cihazı bu kaydı 10 dk içinde düzeltebilir mi (YD15 + YD16).
+ * Aynı cihaz (+ ortak cihazda aynı nöbet) ve bitis + 10 dk > simdi.
+ */
+export function dolumDuzeltilebilirMi(satir, cihaz, simdi) {
+  if (!satir || satir.durum !== "bitti" || satir.teslim) {
+    return { ok: false, kalanDk: 0, neden: "teslim_veya_durum" };
+  }
+  if (!cihaz || cihaz.rol !== "dolum") {
+    return { ok: false, kalanDk: 0, neden: "rol" };
+  }
+  const d = satir.dolum;
+  if (!d || d.cihaz_id === null || d.cihaz_id === undefined || Number(d.cihaz_id) !== Number(cihaz.id)) {
+    return { ok: false, kalanDk: 0, neden: "baska_cihaz" };
+  }
+  if (cihaz.ortak) {
+    const pid = cihaz.nobet && cihaz.nobet.personel_id ? Number(cihaz.nobet.personel_id) : null;
+    if (!pid) {
+      return { ok: false, kalanDk: 0, neden: "nobet_yok" };
+    }
+    if (d.personel_id === null || d.personel_id === undefined || Number(d.personel_id) !== pid) {
+      return { ok: false, kalanDk: 0, neden: "baska_personel" };
+    }
+  }
+  const basMs = Number(satir.bitis || d.zaman || 0);
+  const kalanMs = basMs + DUZELTME_SURESI_MS - Number(simdi || 0);
+  if (!(kalanMs > 0)) {
+    return { ok: false, kalanDk: 0, neden: "sure_doldu" };
+  }
+  return {
+    ok: true,
+    kalanMs,
+    kalanDk: Math.max(1, Math.ceil(kalanMs / 60000)),
+    neden: null,
+  };
+}
+
+/** Y1 "Son girdiklerim (10 dk)" listesi (en yeni üstte). */
+export function yagciSonKayitlarim(sira, cihaz, simdi) {
+  if (!Array.isArray(sira)) {
+    return [];
+  }
+  const out = [];
+  for (const s of sira) {
+    const k = dolumDuzeltilebilirMi(s, cihaz, simdi);
+    if (k.ok) {
+      out.push({ satir: s, kalanDk: k.kalanDk, bitis: Number(s.bitis || 0) });
+    }
+  }
+  out.sort((a, b) => b.bitis - a.bitis || Number(b.satir.id) - Number(a.satir.id));
+  return out;
+}
+
+/**
+ * TV 60 sn çağrı zaman pencereleri: biten ve teslim edilmemiş sıralar bitis sırasıyla
+ * çakışmadan art arda 60'ar sn gösterilir. Yalnız sıra no taşır; ad YOKTUR.
+ */
+export function tvCagriPencereleri(sira, sureMs = TV_CAGRI_MS) {
+  if (!Array.isArray(sira)) {
+    return [];
+  }
+  const sure = Math.max(1000, Number(sureMs) || TV_CAGRI_MS);
+  const adaylar = sira
+    .filter((s) => s && s.durum === "bitti" && Number(s.bitis) > 0 && !s.teslim)
+    .sort((a, b) => Number(a.bitis) - Number(b.bitis) || Number(a.id || 0) - Number(b.id || 0));
+  const pencereler = [];
+  let oncekiSon = 0;
+  for (const s of adaylar) {
+    const bitis = Number(s.bitis);
+    const basla = Math.max(bitis, oncekiSon);
+    const son = basla + sure;
+    oncekiSon = son;
+    pencereler.push({
+      id: s.id,
+      sira_no: s.sira_no,
+      basla,
+      son,
+      metin: "Yağınız çıktı · " + String(s.sira_no || "–") + " · Ofise geçebilirsiniz",
+    });
+  }
+  return pencereler;
+}
+
+/** TV ekranında simdi anında gösterilecek aktif çağrı kutusu (yoksa null). */
+export function tvCagriHesapla(sira, simdi, sureMs = TV_CAGRI_MS) {
+  const t = Number(simdi);
+  if (!Number.isFinite(t)) {
+    return null;
+  }
+  const pencereler = tvCagriPencereleri(sira, sureMs);
+  for (const p of pencereler) {
+    if (p.basla <= t && t < p.son) {
+      return {
+        ...p,
+        kalanMs: p.son - t,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Çevrimdışı kuyruktan dönen bitti/yag reddi: 400 FARK_ONAY_GEREKLI ve 403 DUZELTME_SURESI_DOLDU
+ * sessizce kaybolmaz; ekranda hata + uygun eylemle (yeniden deneme / ofis bilgisi) gösterilir.
+ */
+export function kuyrukHataKarari(sonuc) {
+  if (!sonuc || Number(sonuc.status) < 400 || !sonuc.islem) {
+    return null;
+  }
+  const tur = sonuc.islem.tur;
+  if (tur !== "bitti" && tur !== "yag") {
+    return null;
+  }
+  const kod = sonuc.body && sonuc.body.hata ? String(sonuc.body.hata) : "";
+  const mesaj =
+    (sonuc.body && sonuc.body.mesaj) ||
+    (kod === "FARK_ONAY_GEREKLI"
+      ? "Tank ile kırılım arasında fark var; \"Tank doğru\" onayı gerekli."
+      : kod === "DUZELTME_SURESI_DOLDU"
+        ? "10 dakika geçti; düzeltmeyi ofis yapar."
+        : "İşlem sunucu tarafından kabul edilmedi.");
+  if (Number(sonuc.status) === 400 && kod === "FARK_ONAY_GEREKLI") {
+    return {
+      tur: "fark_onay",
+      hataKod: kod,
+      siraId: sonuc.islem.id,
+      islem: sonuc.islem,
+      mesaj,
+      yenidenDeneMetni: "Tank doğru · yeniden gönder",
+      yenidenDenebilir: true,
+    };
+  }
+  if (Number(sonuc.status) === 403 && kod === "DUZELTME_SURESI_DOLDU") {
+    return {
+      tur: "sure_doldu",
+      hataKod: kod,
+      siraId: sonuc.islem.id,
+      islem: sonuc.islem,
+      mesaj,
+      yenidenDeneMetni: "Yeniden dene",
+      yenidenDenebilir: true,
+    };
+  }
+  return {
+    tur: "hata",
+    hataKod: kod || "HATA",
+    siraId: sonuc.islem.id,
+    islem: sonuc.islem,
+    mesaj,
+    yenidenDeneMetni: "Yeniden dene",
+    yenidenDenebilir: true,
+  };
+}
+
+/** FARK_ONAY_GEREKLI sonrası yeniden gönderim gövdesi: fark_onaylandi = 1 ve taze op_id ile. */
+export function farkOnayliTekrarGovde(eskiGovde, yeniOpId) {
+  const kopya = { ...(eskiGovde || {}) };
+  if (yeniOpId) {
+    kopya.op_id = yeniOpId;
+  } else {
+    delete kopya.op_id;
+  }
+  if (kopya.dolum && typeof kopya.dolum === "object") {
+    kopya.dolum = { ...kopya.dolum, fark_onaylandi: 1 };
+  }
+  return kopya;
+}

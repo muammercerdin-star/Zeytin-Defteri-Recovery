@@ -1,6 +1,6 @@
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
 import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
-import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali } from "./fis.js";
+import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { panelBagla, panelVerisi } from "./panel.js";
@@ -30,6 +30,7 @@ import { nobetEkranKur } from "./nobetEkran.js";
 // YD12.1: kantar rolünde kabul açıkken açılan tek işe odaklı tablet istasyon ekranı (K1–K5).
 import { kantarIstasyonKur } from "./kantarIstasyon.js";
 import { etiketKuyruguKur } from "./etiketKuyrugu.js";
+import { dolumAyarBagla, dolumAyarVerisi } from "./dolumAyar.js";
 import { KANTAR_YENILEME_MS } from "./kantarIstasyonHesap.js";
 // YD11: cihaz kurulumu, cihaz listesi, kurtarma kartı ve ilk fabrika kurulum sihirbazı.
 import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
@@ -190,6 +191,7 @@ async function yukle() {
   }
   await kabulVerisi(r.body, durum.anahtarDurumu);
   await aracVerisi(r.body, durum.anahtarDurumu);
+  dolumAyarVerisi(r.body);
   if (durum.etiketKuyrugu && !durum.kantarCihazi) {
     await durum.etiketKuyrugu.ciz(r.body);
   }
@@ -1492,6 +1494,7 @@ function basla() {
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
   aracBagla({ d, durum, yukle, mesajGoster });
+  dolumAyarBagla({ yukle, mesajGoster });
   personelBagla({ d, durum, yukle, mesajGoster });
   izPanelBaglaEski({ durum });
   durum.nobetEkran = nobetEkranKur({ durum, yukle, mesajGoster });
@@ -1503,6 +1506,8 @@ function basla() {
       dugme,
       adOf,
       fisBas,
+      yagEtiketi58Yazdir,
+      yagEtiketiA4Yazdir,
       satirBilgisi: (s, ad) => ({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) }),
     });
   }

@@ -93,10 +93,17 @@ export function istemciIzinli(yol, yontem, govde) {
   if (/\/geri$/.test(p) && g.beklenen === "teslim") {
     return false;
   }
-  if (/\/bitti$/.test(p) && (dolu(g.yag_kg) || dolu(g.asit))) {
+  if (/\/bitti$/.test(p) && (dolu(g.yag_kg) || dolu(g.asit) || (g.dolum !== undefined && g.dolum !== null))) {
     return false;
   }
-  if (p === "/api/yaghane/ayar" && (g.yonetim_patron !== undefined || g.destek_izni !== undefined || g.ad !== undefined)) {
+  if (
+    p === "/api/yaghane/ayar" &&
+    (g.yonetim_patron !== undefined ||
+      g.destek_izni !== undefined ||
+      g.ad !== undefined ||
+      g.yesil_bidon_lt !== undefined ||
+      g.skt_ay !== undefined)
+  ) {
     return false;
   }
   return true;

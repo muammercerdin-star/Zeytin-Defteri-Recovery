@@ -464,6 +464,19 @@ export function yagDagitimi(d, teslimYag) {
 }
 
 /**
+ * YD16: Teslim ekranının varsayılan yağ dağıtımı. Yağcı fabrikadan teneke/bidon girdiyse
+ * (satir.dolum.teneke16_adet / bidon5_adet) hazır doldurulur; kalanı kendi kabına yazılır.
+ */
+export function varsayilanDagitim(satir, teslimYag) {
+  const yag = Math.max(0, yuvarla2(Number(teslimYag) || 0));
+  const d = satir && satir.dolum && typeof satir.dolum === "object" ? satir.dolum : null;
+  const teneke = d ? Math.max(0, Math.floor(Number(d.teneke16_adet) || 0)) : 0;
+  const bidon = d ? Math.max(0, Math.floor(Number(d.bidon5_adet) || 0)) : 0;
+  const kendi = Math.max(0, yuvarla2(yag - teneke * TENEKE_LT - bidon * BIDON_LT));
+  return { teneke, bidon, kendi, emanet: 0 };
+}
+
+/**
  * Hesap özeti: toplam = sıkım (para) + kaplar + önceki bakiye (işaretli). Ödenenler + veresiye = toplam olmalı.
  * odeme: { nakit, kart, havale, veresiye } kuruş. Toplam eksiyse (fabrika borçlu) ödeme alınmaz, fark cariye kalır.
  */

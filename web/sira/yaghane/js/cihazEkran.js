@@ -38,6 +38,8 @@ export const KANTAR_YASAK_SECICILER = [
   "#anahtar-kart",
   "#kullanici-kart",
   "#kasa-ayar-kart",
+  "#dolum-ayar-kart",
+  "#dolum-ayar-kart-eski",
   "#kantar-ayar-kart",
   "#kantar-ayar-kart-eski",
   "#kabul-ayar-kart",

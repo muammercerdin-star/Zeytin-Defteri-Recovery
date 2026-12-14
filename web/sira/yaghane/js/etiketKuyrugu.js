@@ -1,12 +1,15 @@
 /**
- * Ofiste basılacak etiketler (YD12.1 + YD15).
+ * Ofiste basılacak etiketler (YD12.1 + YD15 + YD16).
  *
  * Kantar tableti etiket basmaz; kabul akışıyla sıraya giren her mal sahibinin etiketi
  * ofis bilgisayarından basılır. Hangi etiketin basıldığı yalnız bu tarayıcıda, o günün
  * listesinde tutulur (kod + ":" + duzeltme_no → basıldı). Kayıt düzeltilince duzeltme_no
  * artar ve satır ofisin "Basılacak etiketler" listesine kendiliğinden geri düşer.
- * Sunucuya hiçbir şey gitmez; ad tarayıcıda çözülür.
+ * YD16: Yağcı dolum kırılımı girince her kap ayrı bir "Yağ etiketi" satırı olarak kuyruğa
+ * düşer (anahtar: kod + ":yag:" + kap_no; kantar anahtarıyla çakışmaz).
+ * Sunucuya hiçbir şey gitmez; ad tarayıcıda çözülür (yağ etiketinde ad basılmaz).
  */
+import { yagEtiketleriOlustur } from "./yagciHesap.js";
 
 const DEPO_ANAHTARI = "zs_etiket_basildi";
 const OTOMATIK_ANAHTARI = "zs_etiket_otomatik";
@@ -74,6 +77,35 @@ export function etiketBekleyenler(sira, basilanlar) {
     .sort((a, b) => Number(a.sira_no) - Number(b.sira_no));
 }
 
+/** YD16: Yağ bidon etiketi basım anahtarı (kantar <kod>:<duzeltme_no> anahtarıyla çakışmaz). */
+export function yagEtiketAnahtari(kod, kapNo) {
+  return String(kod) + ":yag:" + Number(kapNo || 0);
+}
+
+/**
+ * YD16: Dolum kırılımı girilmiş biten sıraların her kabı için basılmamış "Yağ etiketi" listesi.
+ * Sıra no artan, aynı sırada kap no artan. Müşteri adı taşımaz.
+ */
+export function yagEtiketBekleyenler(sira, basilanlar, ayar, fabrikaAdi) {
+  if (!Array.isArray(sira)) {
+    return [];
+  }
+  const set = basilanlar || new Set();
+  const bitenler = sira
+    .filter((s) => s && s.durum === "bitti" && s.dolum)
+    .sort((a, b) => Number(a.sira_no || 0) - Number(b.sira_no || 0) || Number(a.id || 0) - Number(b.id || 0));
+  const out = [];
+  for (const s of bitenler) {
+    const etiketler = yagEtiketleriOlustur(s, ayar, fabrikaAdi);
+    for (const e of etiketler) {
+      if (!set.has(e.anahtar)) {
+        out.push(e);
+      }
+    }
+  }
+  return out;
+}
+
 export function otomatikAcikMi(depo) {
   try {
     return depo.getItem(OTOMATIK_ANAHTARI) === "1";
@@ -135,15 +167,19 @@ export function etiketKuyruguKur(yardim) {
       return;
     }
     const kabulAcik = Boolean(st.veri.ayar && st.veri.ayar.kabul && st.veri.ayar.kabul.acik);
-    const liste = kabulAcik ? etiketBekleyenler(st.veri.sira, basilanlariOku(y.depo, gun())) : [];
+    const basilanlar = basilanlariOku(y.depo, gun());
+    const liste = kabulAcik ? etiketBekleyenler(st.veri.sira, basilanlar) : [];
+    const fabrikaAdi = st.veri.yaghane && st.veri.yaghane.ad ? st.veri.yaghane.ad : "Yağhane";
+    const yagListe = kabulAcik ? yagEtiketBekleyenler(st.veri.sira, basilanlar, st.veri.ayar, fabrikaAdi) : [];
+    const toplamAdet = liste.length + yagListe.length;
     kap.replaceChildren();
-    if (!liste.length) {
+    if (!toplamAdet) {
       kap.classList.add("gizli");
       return;
     }
     kap.classList.remove("gizli");
     const ust = y.el("div", "etiket-kuyrugu-ust");
-    ust.append(y.el("h2", null, "Basılacak etiketler (" + liste.length + ")"));
+    ust.append(y.el("h2", null, "Basılacak etiketler (" + toplamAdet + ")"));
     const otoEtiket = y.el("label", "etiket-oto");
     const otoKutu = document.createElement("input");
     otoKutu.type = "checkbox";
@@ -168,16 +204,59 @@ export function etiketKuyruguKur(yardim) {
       );
       kap.append(satir);
     }
-    kap.append(
+    for (const e of yagListe) {
+      const satir = y.el("div", "etiket-kuyrugu-satir etiket-kuyrugu-yag");
+      satir.dataset.yagEtiket = e.anahtar;
+      const islemler = y.el("div", "etiket-yag-dugmeler");
+      islemler.append(
+        y.dugme("Bas (58 mm)", "ana kucuk", async () => {
+          if (y.yagEtiketi58Yazdir) {
+            y.yagEtiketi58Yazdir([e]);
+          }
+          basildiIsaretle(y.depo, gun(), [e.anahtar]);
+          await ciz(st.veri);
+        }),
+        y.dugme("A4", "kucuk", async () => {
+          if (y.yagEtiketiA4Yazdir) {
+            y.yagEtiketiA4Yazdir([e]);
+          }
+          basildiIsaretle(y.depo, gun(), [e.anahtar]);
+          await ciz(st.veri);
+        })
+      );
+      satir.append(
+        y.el("span", "etiket-sira", "Sıra " + e.siraKapMetni),
+        y.el("span", "etiket-ad", "Yağ etiketi · " + e.partiNo + " (" + e.kapAd + ")"),
+        y.el("span", "etiket-kg", e.netMetni),
+        islemler
+      );
+      kap.append(satir);
+    }
+    const altDugmeler = y.el("div", "dugmeler");
+    if (yagListe.length > 1 && y.yagEtiketiA4Yazdir) {
+      altDugmeler.append(
+        y.dugme("Tüm yağ etiketlerini A4 bas (" + yagListe.length + ")", "ana kucuk", async () => {
+          y.yagEtiketiA4Yazdir(yagListe);
+          basildiIsaretle(
+            y.depo,
+            gun(),
+            yagListe.map((e) => e.anahtar)
+          );
+          await ciz(st.veri);
+        })
+      );
+    }
+    altDugmeler.append(
       y.dugme("Hepsini basıldı say", "kucuk", async () => {
-        basildiIsaretle(
-          y.depo,
-          gun(),
-          liste.map((s) => etiketAnahtari(s))
-        );
+        const tumAnahtarlar = [
+          ...liste.map((s) => etiketAnahtari(s)),
+          ...yagListe.map((e) => e.anahtar),
+        ];
+        basildiIsaretle(y.depo, gun(), tumAnahtarlar);
         await ciz(st.veri);
       })
     );
+    kap.append(altDugmeler);
     // Otomatik: her yenilemede en çok bir etiket (yazdırma penceresi üst üste açılmasın).
     if (otomatikAcikMi(y.depo)) {
       const ilk = liste.find((s) => !st.otomatikBasilan.has(etiketAnahtari(s)));
