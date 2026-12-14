@@ -1,13 +1,35 @@
 /**
- * Ofiste basılacak etiketler (YD12.1 denetim ek).
+ * Ofiste basılacak etiketler (YD12.1 + YD15).
  *
  * Kantar tableti etiket basmaz; kabul akışıyla sıraya giren her mal sahibinin etiketi
  * ofis bilgisayarından basılır. Hangi etiketin basıldığı yalnız bu tarayıcıda, o günün
- * listesinde tutulur (kod → basıldı). Sunucuya hiçbir şey gitmez; ad tarayıcıda çözülür.
+ * listesinde tutulur (kod + ":" + duzeltme_no → basıldı). Kayıt düzeltilince duzeltme_no
+ * artar ve satır ofisin "Basılacak etiketler" listesine kendiliğinden geri düşer.
+ * Sunucuya hiçbir şey gitmez; ad tarayıcıda çözülür.
  */
 
 const DEPO_ANAHTARI = "zs_etiket_basildi";
 const OTOMATIK_ANAHTARI = "zs_etiket_otomatik";
+
+/** Bir sıra satırının etiket basım anahtarı: kod + ":" + duzeltme_no (YD15). */
+export function etiketAnahtari(s) {
+  if (!s || typeof s !== "object") {
+    return String(s || "");
+  }
+  const no = Number(s.duzeltme_no || 0);
+  return String(s.kod) + ":" + no;
+}
+
+function basildiMi(s, basilanlar) {
+  if (!s || !basilanlar) {
+    return false;
+  }
+  if (basilanlar.has(etiketAnahtari(s))) {
+    return true;
+  }
+  const no = Number(s.duzeltme_no || 0);
+  return no === 0 && basilanlar.has(String(s.kod));
+}
 
 /** Günün basılan kodları. Gün değiştiyse liste boşalır. */
 export function basilanlariOku(depo, gun) {
@@ -47,7 +69,7 @@ export function etiketBekleyenler(sira, basilanlar) {
     return [];
   }
   return sira
-    .filter((s) => s && s.kabul_id !== null && s.kabul_id !== undefined && s.durum === "sirada" && !basilanlar.has(String(s.kod)))
+    .filter((s) => s && s.kabul_id !== null && s.kabul_id !== undefined && s.durum === "sirada" && !basildiMi(s, basilanlar))
     .filter((s) => !daraBekliyor(s))
     .sort((a, b) => Number(a.sira_no) - Number(b.sira_no));
 }
@@ -103,7 +125,7 @@ export function etiketKuyruguKur(yardim) {
   async function bas(s) {
     const ad = await y.adOf(s);
     y.fisBas(y.satirBilgisi(s, ad));
-    basildiIsaretle(y.depo, gun(), [s.kod]);
+    basildiIsaretle(y.depo, gun(), [etiketAnahtari(s)]);
   }
 
   async function ciz(veri) {
@@ -133,9 +155,11 @@ export function etiketKuyruguKur(yardim) {
     for (const s of liste) {
       const ad = await y.adOf(s);
       const satir = y.el("div", "etiket-kuyrugu-satir");
+      const duzeltildi = Number(s.duzeltme_no || 0) > 0;
+      const adYazi = (ad || "Kod " + s.kod) + (duzeltildi ? " · düzeltildi" : "");
       satir.append(
         y.el("span", "etiket-sira", "Sıra " + s.sira_no),
-        y.el("span", "etiket-ad", ad || "Kod " + s.kod),
+        y.el("span", "etiket-ad", adYazi),
         y.el("span", "etiket-kg", Number(s.kg || 0).toLocaleString("tr-TR") + " kg"),
         y.dugme("Bas", "ana kucuk", async () => {
           await bas(s);
@@ -149,16 +173,16 @@ export function etiketKuyruguKur(yardim) {
         basildiIsaretle(
           y.depo,
           gun(),
-          liste.map((s) => s.kod)
+          liste.map((s) => etiketAnahtari(s))
         );
         await ciz(st.veri);
       })
     );
     // Otomatik: her yenilemede en çok bir etiket (yazdırma penceresi üst üste açılmasın).
     if (otomatikAcikMi(y.depo)) {
-      const ilk = liste.find((s) => !st.otomatikBasilan.has(String(s.kod)));
+      const ilk = liste.find((s) => !st.otomatikBasilan.has(etiketAnahtari(s)));
       if (ilk) {
-        st.otomatikBasilan.add(String(ilk.kod));
+        st.otomatikBasilan.add(etiketAnahtari(ilk));
         await bas(ilk);
         await ciz(st.veri);
       }
@@ -167,8 +191,12 @@ export function etiketKuyruguKur(yardim) {
 
   return {
     ciz,
-    basildi(kod) {
-      basildiIsaretle(y.depo, gun(), [kod]);
+    basildi(kod, duzeltmeNo) {
+      const anahtar =
+        duzeltmeNo !== undefined && duzeltmeNo !== null
+          ? String(kod) + ":" + Number(duzeltmeNo || 0)
+          : String(kod);
+      basildiIsaretle(y.depo, gun(), [anahtar]);
     },
   };
 }

@@ -14,6 +14,9 @@ import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sah
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
 import { aracAyarKabi } from "./aracPanel.js";
+import { personelAyarKabi } from "./personelPanel.js";
+import { izPanelKabi, izPanelSayfa, izPanelVerisi, izPanelYardimi } from "./izPanel.js";
+import { yetkiKisitliMi } from "./yetki.js";
 import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 // YD5: v6 düzeni (yalnız yeni görünüm; kur() içinden bağlanır).
 import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
@@ -250,10 +253,12 @@ function sayfalariKur(main, p) {
     sayfaKabi("depo", stokKabi("depo")),
     sayfaKabi("ambalaj", stokKabi("ambalaj")),
     sayfaKabi("pirina", stokKabi("pirina")),
+    sayfaKabi("iz", izPanelKabi()),
   ];
   panel.kaplar.get("ayarlar").append(kantarAyarKabi());
   panel.kaplar.get("ayarlar").append(kabulAyarKabi());
   panel.kaplar.get("ayarlar").append(aracAyarKabi());
+  panel.kaplar.get("ayarlar").append(personelAyarKabi());
   panel.kaplar.get("ayarlar").append(bakimAyarKabi());
   panel.kaplar.get("ozet").append(stokGostergeKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
@@ -394,7 +399,8 @@ function menuCiz() {
     return;
   }
   const ayar = panel.veri ? panel.veri.ayar : {};
-  const ogeler = gorunurOgeler(MENU, ayar, { destek: destekModu() });
+  const ogelerHam = gorunurOgeler(MENU, ayar, { destek: destekModu() });
+  const ogeler = yetkiKisitliMi(panel.veri) ? ogelerHam.filter((o) => o.id !== "iz") : ogelerHam;
   const iz = ogeler.map((o) => o.id + ":" + ogeAdi(o, ayar)).join(",");
   if (iz === panel.menuIzi) {
     return;
@@ -496,6 +502,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   kantarSayfa(panel.sayfa);
   bakimSayfa(panel.sayfa);
   stokSayfa(panel.sayfa);
+  izPanelSayfa(panel.sayfa);
   raporPanelSayfa(panel.sayfa);
   v6Sayfa(panel.sayfa);
   if (odakla) {
@@ -699,6 +706,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   smsVerisi(veri, anahtarDurumu);
   bakimVerisi(veri, anahtarDurumu);
   stokVerisi(veri, anahtarDurumu);
+  izPanelVerisi(veri, anahtarDurumu);
   raporPanelVerisi(veri, anahtarDurumu);
   v6Verisi(veri, anahtarDurumu);
   if (veri) {
@@ -747,6 +755,7 @@ export function panelBagla(yardim) {
   smsYardimi(yardim);
   bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
   stokYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
+  izPanelYardimi({ ...yardim, baslik: ustBaslik });
   raporPanelYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
   return {
     teslimGeri() {

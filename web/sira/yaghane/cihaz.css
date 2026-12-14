@@ -97,3 +97,68 @@ html.cihaz-rol-kantar .panel-kabuk { display: block; }
 .sihirbaz-adimlar li { flex: 1; text-align: center; padding: 0.35rem 0.5rem; border-radius: 0.45rem; background: #ecefe9; font-size: 0.85rem; font-weight: 600; }
 .sihirbaz-adimlar li.etkin { background: #2f6b2f; color: #fff; }
 .sihirbaz-adimlar li.tamam { background: #d6e7cf; color: #193819; }
+
+/* ---------------------------------------------------------------- YD15: Ortak cihaz, Personel, Nöbet ve İz kaydı */
+.cihaz-satir-islemler { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem; }
+.cihaz-ortak-secim { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.9rem; font-weight: 600; color: #243320; cursor: pointer; }
+
+.personel-form { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; margin-bottom: 0.75rem; }
+.personel-liste { display: flex; flex-direction: column; gap: 0.25rem; }
+.personel-satir { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.65rem 0; border-bottom: 1px solid #e4e9de; }
+.personel-satir:last-child { border-bottom: 0; }
+.personel-satir.pasif { opacity: 0.65; }
+.personel-satir-bilgi { display: flex; flex-direction: column; gap: 0.15rem; min-width: 10rem; flex: 1; }
+.personel-satir-ad { font-weight: 700; }
+.personel-satir-meta { font-size: 0.88rem; color: #4f5b4a; }
+.personel-satir-islemler { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.personel-duzenle-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; width: 100%; }
+.personel-duzenle-form input { flex: 1 1 9rem; min-width: 0; }
+
+.personel-kart-onizleme { margin: 0.85rem 0; padding: 1rem; border: 2px solid #2f6b2f; border-radius: 0.65rem; background: #fafbf8; text-align: center; }
+.personel-kart-onizleme h3 { margin: 0 0 0.35rem; }
+.personel-kart-qr { display: block; margin: 0.6rem auto; max-width: 210px; height: auto; border: 1px solid #d7dfcf; border-radius: 0.4rem; background: #fff; padding: 0.4rem; }
+.personel-kart-kisa-kod { font-size: 1.2rem; font-weight: 800; letter-spacing: 0.08em; margin: 0.4rem 0 0.75rem; }
+
+@media print {
+  .personel-kart-a4-cerceve { width: 85mm; min-height: 54mm; border: 1.5pt dashed #000; padding: 5mm; margin: 0; text-align: center; color: #000; background: #fff; box-sizing: border-box; }
+  .personel-kart-a4-cerceve .personel-kart-qr { width: 32mm; height: 32mm; border: 0; padding: 0; margin: 3mm auto; }
+}
+
+/* Ortak cihaz üst nöbet çubuğu */
+.nobet-cubuk { position: sticky; top: 0; z-index: 800; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 1rem; background: #193819; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22); }
+.nobet-cubuk-metin { font-size: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.nobet-bitir-btn { min-height: 44px; min-width: 72px; background: #fff; color: #193819; border: 0; font-weight: 700; }
+
+/* Ortak cihaz tam ekran nöbet açılış ekranı */
+.nobet-ekran { position: fixed; inset: 0; z-index: 950; background: rgba(15, 26, 36, 0.92); display: flex; align-items: center; justify-content: center; padding: 1rem; overflow-y: auto; box-sizing: border-box; }
+.nobet-kart { width: 100%; max-width: 30rem; background: #fff; color: #15221a; border-radius: 1rem; padding: 1.4rem 1.25rem; box-shadow: 0 20px 56px rgba(0, 0, 0, 0.35); display: flex; flex-direction: column; gap: 0.9rem; box-sizing: border-box; }
+.nobet-baslik { margin: 0; font-size: 1.5rem; line-height: 1.2; color: #143614; }
+.nobet-alt { margin: 0; color: #46544a; font-size: 0.98rem; }
+.nobet-hata { padding: 0.7rem 0.85rem; border-radius: 0.55rem; background: #fef3f2; border: 1.5px solid #b42318; color: #7a271a; font-weight: 700; }
+.nobet-giris-form { display: flex; flex-direction: column; gap: 0.6rem; }
+.nobet-etiket { font-size: 0.92rem; font-weight: 600; color: #2b3a2e; }
+.nobet-giris { min-height: 56px; font-size: 1.15rem; padding: 0.65rem 0.85rem; border: 2px solid #2f6b2f; border-radius: 0.65rem; width: 100%; box-sizing: border-box; }
+.nobet-baslat-btn { min-height: 56px; font-size: 1.1rem; font-weight: 700; width: 100%; }
+.nobet-yedek { display: flex; flex-direction: column; gap: 0.65rem; padding-top: 0.4rem; border-top: 1px solid #e1e7dd; }
+.nobet-secim-btn { min-height: 52px; width: 100%; font-weight: 600; }
+.nobet-personel-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.55rem; max-height: 38vh; overflow-y: auto; }
+.nobet-personel-btn { min-height: 56px; font-size: 1.05rem; font-weight: 700; padding: 0.5rem 0.75rem; border: 2px solid #cfd8c8; border-radius: 0.65rem; background: #f6faf4; color: #173017; }
+.nobet-anahtarsiz-not { margin: 0; font-size: 0.92rem; }
+
+/* Patron / Ofis İz kaydı sayfası */
+.iz-sayfa, .iz-eski-kap { width: 100%; max-width: 100%; box-sizing: border-box; }
+.iz-arac { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; margin: 0.85rem 0 1rem; }
+.iz-gun-grup, .iz-suz-grup { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.iz-tarih, .iz-sec { min-height: 40px; padding: 0.35rem 0.6rem; border: 1px solid #c9d3c3; border-radius: 0.45rem; background: #fff; font-size: 0.95rem; max-width: 100%; box-sizing: border-box; }
+.iz-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.iz-satir { padding: 0.65rem 0.25rem; border-bottom: 1px solid #e6ece2; font-size: 0.96rem; line-height: 1.4; overflow-wrap: anywhere; }
+.iz-satir:last-child { border-bottom: 0; }
+
+@media (max-width: 480px) {
+  .nobet-kart { padding: 1.1rem 0.9rem; }
+  .nobet-baslik { font-size: 1.25rem; }
+  .nobet-personel-liste { grid-template-columns: 1fr; }
+  .iz-arac { flex-direction: column; align-items: stretch; }
+  .iz-gun-grup, .iz-suz-grup { width: 100%; }
+  .iz-sec, .iz-tarih { flex: 1 1 auto; min-width: 0; }
+}

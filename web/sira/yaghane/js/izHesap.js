@@ -1,0 +1,400 @@
+// YD15 — İz kaydı, personel QR kartı, 10 dakikalık kendi kaydını düzeltme ve patron iz listesi saf hesapları.
+// DOM'a dokunmaz: tarayıcıda personelPanel.js, nobetEkran.js, kantarIstasyon.js ve izPanel.js kullanır;
+// Node'da tests/sira_web/iz.mjs aynısını doğrudan sınar.
+
+export const DUZELTME_SURESI_MS = 10 * 60 * 1000;
+export const KART_ONEK = "zd-kart:1:";
+
+const BELIRTEC_DESENI = /^[A-Za-z0-9_-]{43}$/;
+const KISA_KOD_DESENI = /^[0-9]{4}$/;
+
+export const CIHAZ_ROL_ETIKET = {
+  ofis: "Ofis",
+  kantar: "Kantar",
+  havuz: "Havuz",
+  dolum: "Dolum",
+  tv: "TV",
+};
+
+export const OLAY_ADLARI = {
+  KABUL_ACILDI: "Kabul açıldı",
+  PARCA_KAYDEDILDI: "Kayıt açıldı",
+  DARA_ALINDI: "Dara alındı",
+  KABUL_IPTAL: "Kabul iptal edildi",
+  KAYIT_DUZELTILDI: "Kayıt düzeltildi",
+  ARAC_EKLENDI: "Araç eklendi",
+  ARAC_SILINDI: "Araç silindi",
+  NOBET_BASLADI: "Nöbet başladı",
+  NOBET_BITTI: "Nöbet bitti",
+  KILO_DEGISTI: "Kilo değişti",
+  IPTAL_EDILDI: "Kayıt iptal edildi",
+  GERI_ALINDI: "İşlem geri alındı",
+  TARIFE_ALTI: "Tarife altı ücret",
+  RANDIMAN_SAPMA: "Randıman sapması",
+  CARI_DUZELTME: "Cari düzeltildi",
+  KASA_ACILDI: "Kasa açıldı",
+  KASA_KAPANDI: "Gün sonu kapandı",
+  KASA_DUZELTILDI: "Gün sonu düzeltildi",
+  KASA_SILINDI: "Kasa kaydı silindi",
+  KASA_EZILDI: "Kasa çakışması",
+  ARIZA_KAYDI: "Arıza kaydı",
+  STOK_DUZELTME: "Stok düzeltildi",
+  DESTEK_ACILDI: "Destek açıldı",
+  DESTEK_ISLEM: "Destek işlemi",
+  DESTEK_KAPANDI: "Destek kapandı",
+  CIHAZ_ESLESTI: "Cihaz eşleşti",
+  CIHAZ_IPTAL: "Cihaz iptal edildi",
+  ANAHTAR_YENI: "Fabrika anahtarı yenilendi",
+};
+
+function sayiYazi(n) {
+  return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+}
+
+function kgYazi(n) {
+  return sayiYazi(n) + " kg";
+}
+
+/** Personel QR metni: yalnız belirteç taşır; kartta/QR içeriğinde ad, telefon ya da fabrika anahtarı YOKTUR. */
+export function kartQrMetni(belirtec) {
+  return KART_ONEK + String(belirtec || "").trim();
+}
+
+/**
+ * Okutulan ya da yazılan kart girdisini çözer:
+ * - "zd-kart:1:<43krk>" veya çıplak 43 karakterlik belirteç → { tur: "qr", belirtec }
+ * - 4 haneli kart numarası → { tur: "kod", kisaKod }
+ * - Geçersizse null.
+ */
+export function kartQrCoz(ham) {
+  if (typeof ham !== "string") {
+    return null;
+  }
+  const temiz = ham.trim();
+  if (!temiz) {
+    return null;
+  }
+  const qr = /^zd-kart:1:([A-Za-z0-9_-]{43})$/.exec(temiz);
+  if (qr) {
+    return { tur: "qr", belirtec: qr[1] };
+  }
+  if (KISA_KOD_DESENI.test(temiz)) {
+    return { tur: "kod", kisaKod: temiz };
+  }
+  if (BELIRTEC_DESENI.test(temiz)) {
+    return { tur: "qr", belirtec: temiz };
+  }
+  return null;
+}
+
+/**
+ * 58 mm ve A4 personel kartı basım satırları (saf; QR satırı yalnız "zd-kart:1:<belirtec>" içerir, ad içermez).
+ * b: { fabrika, kisaAd, ad, gorev?, belirtec, kisaKod }
+ */
+export function personelKartSatirlari(b) {
+  const out = [{ tur: "fabrika", metin: (b && b.fabrika) || "Yağhane" }];
+  out.push({ tur: "etiket", metin: "PERSONEL KARTI" });
+  if (b && b.ad) {
+    out.push({ tur: "ad", metin: String(b.ad) });
+  }
+  if (b && b.gorev) {
+    out.push({ tur: "bilgi", metin: String(b.gorev) });
+  }
+  if (b && b.belirtec) {
+    out.push({ tur: "qr", metin: kartQrMetni(b.belirtec) });
+  }
+  if (b && b.kisaKod) {
+    out.push({ tur: "kod", metin: "Kart no: " + String(b.kisaKod) });
+  }
+  out.push({ tur: "not", metin: "Ortak cihazda nöbete başlamak için okutun" });
+  if (b && b.kisaAd) {
+    out.push({ tur: "not", metin: "Yağhane: " + String(b.kisaAd) });
+  }
+  return out;
+}
+
+/**
+ * Kantar K1 "Son kayıtlarım (10 dk)" listesi (saf).
+ * Yalnız bu cihazın (ortak cihazda ayrıca bu nöbetin) açtığı, sırada bekleyen ve 10 dk dolmamış kayıtlar döner.
+ * Yeni kayıtlar üsttedir.
+ */
+export function k1SonKayitlarim(sira, secenek = {}) {
+  if (!Array.isArray(sira)) {
+    return [];
+  }
+  const cihazId = secenek.cihazId !== undefined && secenek.cihazId !== null ? Number(secenek.cihazId) : null;
+  if (!cihazId) {
+    return [];
+  }
+  const ortak = Boolean(secenek.ortak);
+  const personelId = secenek.personelId !== undefined && secenek.personelId !== null ? Number(secenek.personelId) : null;
+  if (ortak && !personelId) {
+    return [];
+  }
+  const simdi = Number(secenek.simdi || Date.now());
+  const out = [];
+  for (const s of sira) {
+    if (!s || s.durum !== "sirada") {
+      continue;
+    }
+    if (s.olusturan_cihaz_id === null || s.olusturan_cihaz_id === undefined) {
+      continue;
+    }
+    if (Number(s.olusturan_cihaz_id) !== cihazId) {
+      continue;
+    }
+    if (ortak) {
+      if (s.olusturan_personel_id === null || s.olusturan_personel_id === undefined) {
+        continue;
+      }
+      if (Number(s.olusturan_personel_id) !== personelId) {
+        continue;
+      }
+    }
+    const olusturma =
+      s.olusturma !== null && s.olusturma !== undefined
+        ? Number(s.olusturma)
+        : Number(s.gelis || 0);
+    const kalanMs = olusturma + DUZELTME_SURESI_MS - simdi;
+    if (!(kalanMs > 0)) {
+      continue;
+    }
+    out.push({
+      satir: s,
+      id: Number(s.id),
+      sira_no: s.sira_no,
+      kod: s.kod,
+      kg: Number(s.kg || 0),
+      olusturma,
+      kalanMs,
+      kalanDk: Math.max(1, Math.ceil(kalanMs / 60000)),
+    });
+  }
+  out.sort((a, b) => b.olusturma - a.olusturma || b.id - a.id);
+  return out;
+}
+
+/** Ortak cihaz nöbet çubuğundaki etiket (anahtarlıda çözülmüş personel adı, anahtarsız havuzda "Nöbet açık"). */
+export function nobetCubukMetni(cihaz, cozulmusAd) {
+  if (!cihaz || !cihaz.ortak || !cihaz.nobet) {
+    return "";
+  }
+  if (cihaz.anahtarli && cozulmusAd) {
+    return "Nöbet: " + cozulmusAd;
+  }
+  return "Nöbet açık";
+}
+
+/** İz satırında işlemi yapan aktör metni (çözülmüş personel adlarıyla). */
+export function izAktorMetni(kayit, personelHarita) {
+  if (!kayit) {
+    return "Sistem";
+  }
+  if (kayit.destek) {
+    return "Destek";
+  }
+  if (kayit.personel_id !== null && kayit.personel_id !== undefined) {
+    const pId = Number(kayit.personel_id);
+    let ad = "";
+    if (kayit.personel_silindi) {
+      ad = "Silinmiş personel";
+    } else if (personelHarita && personelHarita.get(pId)) {
+      ad = personelHarita.get(pId);
+    } else {
+      ad = "Personel #" + pId;
+    }
+    const cihazAd = kayit.cihaz_ad || (kayit.cihaz_rol ? CIHAZ_ROL_ETIKET[kayit.cihaz_rol] : "");
+    return cihazAd ? ad + " (nöbet, " + cihazAd + ")" : ad + " (nöbet)";
+  }
+  if (kayit.cihaz_id !== null && kayit.cihaz_id !== undefined) {
+    const temel = kayit.cihaz_ad || (kayit.cihaz_rol ? CIHAZ_ROL_ETIKET[kayit.cihaz_rol] : "Cihaz #" + kayit.cihaz_id);
+    if (kayit.islem && String(kayit.islem).includes("nobetsiz")) {
+      return temel + " (nöbetsiz)";
+    }
+    return temel;
+  }
+  if (kayit.kullanici_adi) {
+    return String(kayit.kullanici_adi);
+  }
+  return "Sistem";
+}
+
+function nobetBaslamaYontemMetni(islem) {
+  if (islem === "secim") {
+    return "(seçimle)";
+  }
+  if (islem === "kod") {
+    return "(kısa kodla)";
+  }
+  if (islem === "qr") {
+    return "(kartla)";
+  }
+  return "";
+}
+
+function nobetBitisSebepMetni(islem) {
+  if (islem === "elle") {
+    return "elle bitirildi";
+  }
+  if (islem === "sure") {
+    return "12 saat doldu";
+  }
+  if (islem === "gun_basi") {
+    return "gün başı";
+  }
+  if (islem === "yeni_nobet") {
+    return "nöbet devri";
+  }
+  if (islem === "cihaz_iptal") {
+    return "cihaz iptali";
+  }
+  if (islem === "personel_pasif") {
+    return "personel pasif";
+  }
+  return "";
+}
+
+/** İz satırının sayısal/durumsal ayrıntısı (kişisel veri — ad, telefon, plaka — içermez). */
+export function izAyrintiMetni(kayit) {
+  if (!kayit) {
+    return "";
+  }
+  const kod = kayit.kod;
+  const islem = String(kayit.islem || "");
+  const eskiVar = kayit.eski !== null && kayit.eski !== undefined;
+  const yeniVar = kayit.yeni !== null && kayit.yeni !== undefined;
+  const parcalar = [];
+
+  if (kod === "DARA_ALINDI" || kod === "PARCA_KAYDEDILDI") {
+    if (yeniVar) {
+      parcalar.push(kgYazi(kayit.yeni));
+    }
+  } else if (kod === "KABUL_ACILDI") {
+    if (yeniVar) {
+      parcalar.push("Brüt " + kgYazi(kayit.yeni));
+    }
+  } else if (kod === "KILO_DEGISTI") {
+    if (eskiVar && yeniVar) {
+      parcalar.push(sayiYazi(kayit.eski) + " → " + kgYazi(kayit.yeni));
+    }
+  } else if (kod === "KAYIT_DUZELTILDI") {
+    if (islem.includes("yag")) {
+      if (eskiVar && yeniVar) {
+        parcalar.push("Yağ " + sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni));
+      } else if (yeniVar) {
+        parcalar.push("Yağ " + sayiYazi(kayit.yeni));
+      }
+    } else if (eskiVar && yeniVar && Number(kayit.eski) !== Number(kayit.yeni)) {
+      parcalar.push(sayiYazi(kayit.eski) + " → " + kgYazi(kayit.yeni));
+    }
+    if (islem.includes("ad")) {
+      parcalar.push("isim değişti");
+    }
+    if (islem.includes("detay")) {
+      parcalar.push("bilgi değişti");
+    }
+    if (islem.includes("sms")) {
+      parcalar.push("SMS gönderilmişti");
+    }
+  } else if (kod === "NOBET_BASLADI") {
+    const yontem = nobetBaslamaYontemMetni(islem);
+    if (yontem) {
+      parcalar.push(yontem);
+    }
+  } else if (kod === "NOBET_BITTI") {
+    const sebep = nobetBitisSebepMetni(islem);
+    if (sebep) {
+      parcalar.push(sebep);
+    }
+  } else if (kod === "TARIFE_ALTI") {
+    if (eskiVar && yeniVar) {
+      parcalar.push(sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni) + " TL/kg");
+    }
+  } else if (kod === "RANDIMAN_SAPMA") {
+    if (yeniVar) {
+      parcalar.push(sayiYazi(kayit.yeni) + " kg/lt");
+    }
+  } else if (kod === "IPTAL_EDILDI" || kod === "GERI_ALINDI") {
+    if (kayit.sira_no) {
+      parcalar.push("Sıra " + kayit.sira_no);
+    }
+  }
+
+  return parcalar.join(" · ");
+}
+
+function varsayilanSaat(ms) {
+  if (!ms) {
+    return "–";
+  }
+  const d = new Date(Number(ms) + 3 * 60 * 60 * 1000);
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const mm = String(d.getUTCMinutes()).padStart(2, "0");
+  return hh + ":" + mm;
+}
+
+/**
+ * Tek satırlık okunabilir iz metni:
+ * - "14:32 · İbrahim · Kantar · Dara alındı · 1.586 kg"
+ * - "14:40 · Ahmet (nöbet, Ortak kantar tableti) · Kayıt düzeltildi · 2.500 → 2.350 kg"
+ */
+export function izSatirMetni(kayit, personelHarita, saatFn) {
+  if (!kayit) {
+    return "";
+  }
+  const saatStr = typeof saatFn === "function" ? saatFn(kayit.zaman) : varsayilanSaat(kayit.zaman);
+  const aktor = izAktorMetni(kayit, personelHarita);
+  const parcalar = [saatStr, aktor];
+
+  const rolAd = kayit.cihaz_rol ? CIHAZ_ROL_ETIKET[kayit.cihaz_rol] : "";
+  const nobetsizCihaz =
+    !kayit.destek &&
+    (kayit.personel_id === null || kayit.personel_id === undefined) &&
+    kayit.cihaz_id !== null &&
+    kayit.cihaz_id !== undefined;
+  if (nobetsizCihaz && rolAd) {
+    const adKucuk = String(kayit.cihaz_ad || "").toLocaleLowerCase("tr-TR");
+    const rolKucuk = rolAd.toLocaleLowerCase("tr-TR");
+    if (!adKucuk.includes(rolKucuk)) {
+      parcalar.push(rolAd);
+    }
+  }
+
+  const olayAd = OLAY_ADLARI[kayit.kod] || kayit.kod || "Olay";
+  parcalar.push(olayAd);
+
+  const ayrinti = izAyrintiMetni(kayit);
+  if (ayrinti) {
+    parcalar.push(ayrinti);
+  }
+  return parcalar.join(" · ");
+}
+
+/**
+ * İz kayıtlarını istemci tarafında kişi/kullanıcı ya da cihaza göre süzer (saf).
+ * suz: { kisi: "" | "p:<id>" | "u:<id>", cihazId: "" | number }
+ */
+export function izSatirSuz(kayitlar, suz = {}) {
+  if (!Array.isArray(kayitlar)) {
+    return [];
+  }
+  const kisi = String(suz.kisi || "");
+  const cihazId = suz.cihazId !== undefined && suz.cihazId !== null && suz.cihazId !== "" ? Number(suz.cihazId) : null;
+  return kayitlar.filter((k) => {
+    if (!k) {
+      return false;
+    }
+    if (cihazId !== null && Number(k.cihaz_id) !== cihazId) {
+      return false;
+    }
+    if (kisi.startsWith("p:")) {
+      const pid = Number(kisi.slice(2));
+      return Number(k.personel_id) === pid;
+    }
+    if (kisi.startsWith("u:")) {
+      const uid = Number(kisi.slice(2));
+      return Number(k.kullanici_id) === uid;
+    }
+    return true;
+  });
+}

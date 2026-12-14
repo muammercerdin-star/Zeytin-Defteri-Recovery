@@ -34,6 +34,7 @@ export function mesajTemizle(ham) {
   let m = typeof ham === "string" ? ham : String(ham === undefined || ham === null ? "" : ham);
   m = m.slice(0, 2000);
   m = urlParcalariniAt(m);
+  m = m.replace(/zd-kart:[0-9]+:[A-Za-z0-9_-]+/gi, YER);
   m = m.replace(/[^\s@"'`<>]+@[^\s@"'`<>]+\.[a-z]{2,}/gi, YER);
   m = m.replace(/"[^"]*"|'[^']*'|`[^`]*`|“[^”]*”|‘[^’]*’|«[^»]*»/g, YER);
   m = m.replace(/(?:\+?90[\s.-]?)?\(?0?5[0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}/g, YER);

@@ -15,7 +15,7 @@ export const GIZLI_AD = "(gizli)";
 export const DESTEK_YASAK_METNI = "Destek oturumunda bu işlem yapılamaz";
 
 /** Destek oturumunda açılmayan panel sayfaları (adres parçası #ad ya da #ad/kimlik). */
-export const DESTEK_YASAK_SAYFALAR = ["yeni", "kantar", "teslim", "kasa", "masraflar", "gunsonu", "ureticiler", "uretici", "cari", "anahtar", "kullanicilar"];
+export const DESTEK_YASAK_SAYFALAR = ["yeni", "kantar", "teslim", "kasa", "masraflar", "gunsonu", "ureticiler", "uretici", "cari", "anahtar", "kullanicilar", "iz"];
 
 /** Tıklanınca istek atmadan durdurulan düğmeler (görünmez olsalar da programla tıklanabilirler: F2 gibi). */
 export const DESTEK_YASAK_DUGMELER = ".destek-yasak, #yeni-ac, #ust-masraf-gir, #ust-tahsilat-al";

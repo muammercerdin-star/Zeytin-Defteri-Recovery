@@ -46,6 +46,7 @@ export const MENU = [
   { id: "rapor", grup: "Rapor ve işletme", ad: "Raporlar" },
   { id: "kayitlar", grup: "Rapor ve işletme", ad: "Kayıtlar" },
   { id: "bakim", grup: "Rapor ve işletme", ad: "Makine ve bakım", rozet: "bakim", rozetRenk: "sari", kosul: "bakim_acik" },
+  { id: "iz", grup: "Rapor ve işletme", ad: "İz kaydı", kosul: "iz_acik" },
   { id: "ayarlar", grup: "Yönetim", ad: "Ayarlar ve tarife" },
   { id: "anahtar", grup: "Yönetim", ad: "Fabrika anahtarı", nokta: "anahtar" },
   { id: "kullanicilar", grup: "Yönetim", ad: "Kullanıcılar" },
@@ -55,7 +56,7 @@ export const MENU = [
 
 /** Yeni görünümün sayfaları (ofis.html'deki mevcut bölümler bunların içine taşınır; T3a sayfaları kasa.js'te). */
 export const SAYFALAR = ["ozet", "sira", "teslim", "bitenler", "kayitlar", "ayarlar", "anahtar", "kullanicilar", "kullanim", "ureticiler", "cari", "kasa", "masraflar", "gunsonu", "kantar", "bakim"];
-SAYFALAR.push("depo", "ambalaj", "pirina", "rapor");
+SAYFALAR.push("depo", "ambalaj", "pirina", "rapor", "iz");
 
 /**
  * Kimlikli sayfalar (T3a): "#teslim/12" → teslim ekranı (sıra 12), "#uretici/7" → üretici kartı (üretici 7).
@@ -77,6 +78,7 @@ export const KOSULLU_SAYFALAR = {
   depo: "stok_acik",
   ambalaj: "stok_acik",
   pirina: "stok_acik",
+  iz: "iz_acik",
 };
 
 /**
@@ -90,6 +92,9 @@ export function ayarKosulu(ayar, kosul) {
   }
   if (kosul === "kantar_acik") {
     return Boolean(a.kantar_acik || (a.kabul && a.kabul.acik));
+  }
+  if (kosul === "iz_acik") {
+    return Boolean(a.iz && a.iz.goc);
   }
   return Boolean(a[kosul]);
 }

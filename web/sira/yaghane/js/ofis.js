@@ -23,6 +23,10 @@ import { kasaVerisi, kasaYardimi } from "./kasa.js";
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
 import { aracBagla, aracVerisi } from "./aracPanel.js";
+// YD15: personel yönetimi, ortak cihaz nöbeti ve Patron İz kaydı ekranı.
+import { personelBagla, personelVerisi } from "./personelPanel.js";
+import { izPanelBaglaEski, izPanelVerisi } from "./izPanel.js";
+import { nobetEkranKur } from "./nobetEkran.js";
 // YD12.1: kantar rolünde kabul açıkken açılan tek işe odaklı tablet istasyon ekranı (K1–K5).
 import { kantarIstasyonKur } from "./kantarIstasyon.js";
 import { etiketKuyruguKur } from "./etiketKuyrugu.js";
@@ -57,6 +61,8 @@ const durum = {
   kantarCihazi: false,
   eskiKasaBagli: false,
   kantarIstasyon: null,
+  personelAnahtar: null,
+  nobetEkran: null,
 };
 const $ = (id) => document.getElementById(id);
 
@@ -157,6 +163,7 @@ async function yukle() {
     durum.plakaAnahtar = a.plaka || null;
     durum.yerAnahtar = a.yer || null;
     durum.aracAnahtar = a.arac || null;
+    durum.personelAnahtar = a.personel || null;
     durum.anahtarDurumu = a.durum;
     durum.parola = a.parola || null;
     durum.adlar.clear();
@@ -172,6 +179,10 @@ async function yukle() {
   if (!durum.kantarCihazi) {
     destekIzniCiz(r.body, yukle);
     cihazPanelCiz(r.body, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
+    await personelVerisi(r.body, durum.anahtarDurumu);
+    if (!document.documentElement.classList.contains("yeni-panel")) {
+      izPanelVerisi(r.body, durum.anahtarDurumu);
+    }
     sihirbazDenetle(r.body, d, yukle);
     if (durum.istasyon) {
       await durum.istasyon.ciz();
@@ -187,6 +198,9 @@ async function yukle() {
   }
   if (durum.kantarIstasyon) {
     await durum.kantarIstasyon.verisi(r.body, durum.anahtarDurumu);
+  }
+  if (durum.nobetEkran) {
+    await durum.nobetEkran.verisi(r.body, durum.anahtarDurumu);
   }
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
@@ -298,7 +312,7 @@ function fisBas(bilgi) {
     ...kantarFisEkBilgi(bilgi),
   });
   if (durum.etiketKuyrugu && bilgi.kod) {
-    durum.etiketKuyrugu.basildi(bilgi.kod);
+    durum.etiketKuyrugu.basildi(bilgi.kod, bilgi.duzeltme_no);
   }
 }
 
@@ -532,7 +546,7 @@ function islemHucresi(s, ilk, son, ad) {
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
     kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
-    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt };
+    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
     menu.append(duzenleDugmesi(s));
     const ara = araDugmesi(s);
@@ -1460,7 +1474,7 @@ function basla() {
     adOf,
     bittiYagYaz,
     // T3a (kasa ve cari): veri anahtarı, listeyi yenileme ve mesaj.
-    anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar }),
+    anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar, personel: durum.personelAnahtar }),
     yenile: yukle,
     mesaj: mesajGoster,
     kapat: acikOlanlariKapat,
@@ -1478,6 +1492,9 @@ function basla() {
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
   aracBagla({ d, durum, yukle, mesajGoster });
+  personelBagla({ d, durum, yukle, mesajGoster });
+  izPanelBaglaEski({ durum });
+  durum.nobetEkran = nobetEkranKur({ durum, yukle, mesajGoster });
   durum.kantarIstasyon = kantarIstasyonKur({ durum, yukle, mesajGoster, adOf, defter });
   if (kilitliCihazRoluOku(d) !== "kantar") {
     durum.etiketKuyrugu = etiketKuyruguKur({
@@ -1486,7 +1503,7 @@ function basla() {
       dugme,
       adOf,
       fisBas,
-      satirBilgisi: (s, ad) => ({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt }),
+      satirBilgisi: (s, ad) => ({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) }),
     });
   }
   if (!durum.kantarCihazi) {

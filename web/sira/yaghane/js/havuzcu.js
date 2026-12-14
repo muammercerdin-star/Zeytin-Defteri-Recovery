@@ -9,6 +9,7 @@ import { yeniMusteriGovdesi } from "./musteri.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
 import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
+import { nobetEkranKur } from "./nobetEkran.js";
 import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
@@ -27,6 +28,8 @@ const durum = {
   cikisZamanlayici: null,
   acik: null,
   onay: {},
+  personelAnahtar: null,
+  nobetEkran: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -88,6 +91,7 @@ async function yukle() {
       const a = await cihazAnahtari(d, r.body.yaghane.kisa_ad, r.body.ayar.anahtar_izi);
       durum.anahtar = a.anahtar;
       durum.listeHam = a.liste || null;
+      durum.personelAnahtar = a.personel || null;
       durum.anahtarDurumu = a.durum;
       anahtarUyarisi();
     }
@@ -95,6 +99,9 @@ async function yukle() {
     // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
     durum.maskeDenenen = durum.maskeDenenen || new Set();
     maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
+    if (durum.nobetEkran) {
+      await durum.nobetEkran.verisi(r.body, durum.anahtarDurumu);
+    }
   } else {
     durum.cevrimici = false;
     if (!durum.veri) {
@@ -732,6 +739,7 @@ function basla() {
     yagBirimi,
     mesaj: mesajGoster,
   });
+  durum.nobetEkran = nobetEkranKur({ durum, yukle, mesajGoster });
   if ($("yeni-ac")) {
     $("yeni-ac").addEventListener("click", () => formAc(true));
   }

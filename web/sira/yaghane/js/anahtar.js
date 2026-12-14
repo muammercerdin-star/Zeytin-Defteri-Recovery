@@ -469,3 +469,105 @@ export async function aracTuruCoz(anahtar, kisaAd, metin) {
     return null;
   }
 }
+
+// ---------------------------------------------------------------- personel adı ve görev notu (YD15, şifreli)
+// Personel adı ve görev notu kişisel veridir: sunucu düz personel adı görmez. Ayrı HKDF info
+// ("zeytin-sira/personel/...") ve ayrı AAD'lerle ("zeytin-sira-personel-ad|...", "zeytin-sira-personel-gorev|...")
+// AES-GCM-256 şifrelenir.
+
+export const PERSONEL_AD_EK_VERI = "zeytin-sira-personel-ad";
+export const PERSONEL_GOREV_EK_VERI = "zeytin-sira-personel-gorev";
+export const PERSONEL_AD_EN_COK_KARAKTER = 40;
+export const PERSONEL_AD_EN_COK_BAYT = 60;
+export const PERSONEL_GOREV_EN_COK_KARAKTER = 80;
+export const PERSONEL_GOREV_EN_COK_BAYT = 120;
+
+/** AES-GCM 256 personel anahtarı (dışarı aktarılamaz). */
+export async function personelAnahtari(sir, kisaAd) {
+  const ham = await hkdf(sir, "zeytin-sira/personel/" + kisaAd, 256);
+  return crypto.subtle.importKey("raw", ham, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+function personelMetinTemizle(deger, maxKrk, maxBayt) {
+  let temiz = String(deger || "").replace(/\s+/g, " ").trim();
+  const harfler = Array.from(temiz);
+  if (harfler.length > maxKrk) {
+    temiz = harfler.slice(0, maxKrk).join("").trim();
+  }
+  while (enc.encode(temiz).length > maxBayt) {
+    temiz = temiz.slice(0, -1);
+  }
+  return temiz;
+}
+
+/** Personel adını temizler; en çok 40 karakter ve 60 UTF-8 bayta keser. */
+export function personelAdTemizle(ad) {
+  return personelMetinTemizle(ad, PERSONEL_AD_EN_COK_KARAKTER, PERSONEL_AD_EN_COK_BAYT);
+}
+
+/** Personel görev notunu temizler; en çok 80 karakter ve 120 UTF-8 bayta keser. */
+export function personelGorevTemizle(gorev) {
+  return personelMetinTemizle(gorev, PERSONEL_GOREV_EN_COK_KARAKTER, PERSONEL_GOREV_EN_COK_BAYT);
+}
+
+/** Personel adını şifreler: "1." + b64u(iv(12) + şifreli + etiket(16)). Boşsa null. */
+export async function personelAdSifrele(anahtar, kisaAd, ad) {
+  const temiz = personelAdTemizle(ad);
+  if (!temiz || !anahtar) {
+    return null;
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv, additionalData: enc.encode(PERSONEL_AD_EK_VERI + "|" + kisaAd) };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, enc.encode(temiz)));
+  const birlesik = new Uint8Array(iv.length + ct.length);
+  birlesik.set(iv, 0);
+  birlesik.set(ct, iv.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Personel adını çözer; çözülemezse (yanlış anahtar, başka fabrika, bozuk) null. */
+export async function personelAdCoz(anahtar, kisaAd, metin) {
+  if (!anahtar || typeof metin !== "string" || !metin.startsWith(SURUM + ".")) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: enc.encode(PERSONEL_AD_EK_VERI + "|" + kisaAd) };
+    const acik = await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12));
+    return dec.decode(acik);
+  } catch {
+    return null;
+  }
+}
+
+/** Personel görev notunu şifreler. Boşsa null. */
+export async function personelGorevSifrele(anahtar, kisaAd, gorev) {
+  const temiz = personelGorevTemizle(gorev);
+  if (!temiz || !anahtar) {
+    return null;
+  }
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const params = { name: "AES-GCM", iv, additionalData: enc.encode(PERSONEL_GOREV_EK_VERI + "|" + kisaAd) };
+  const ct = new Uint8Array(await crypto.subtle.encrypt(params, anahtar, enc.encode(temiz)));
+  const birlesik = new Uint8Array(iv.length + ct.length);
+  birlesik.set(iv, 0);
+  birlesik.set(ct, iv.length);
+  return SURUM + "." + b64u(birlesik);
+}
+
+/** Personel görev notunu çözer; çözülemezse null. */
+export async function personelGorevCoz(anahtar, kisaAd, metin) {
+  if (!anahtar || typeof metin !== "string" || !metin.startsWith(SURUM + ".")) {
+    return null;
+  }
+  try {
+    const birlesik = unb64u(metin.slice(2));
+    const iv = birlesik.slice(0, 12);
+    const params = { name: "AES-GCM", iv, additionalData: enc.encode(PERSONEL_GOREV_EK_VERI + "|" + kisaAd) };
+    const acik = await crypto.subtle.decrypt(params, anahtar, birlesik.slice(12));
+    return dec.decode(acik);
+  } catch {
+    return null;
+  }
+}

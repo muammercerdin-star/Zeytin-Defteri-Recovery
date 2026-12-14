@@ -139,8 +139,8 @@ export async function smsKayitGonder(siraYanit, tel) {
   smsDurumYukle();
 }
 
-/** YD12: kabul parça formundan açık T11 SMS onayıyla kayıt (eski ve yeni görünümde çalışır). */
-export async function smsKayitGonderKabul(siraYanit, tel, izinVerildi) {
+/** YD12 + YD15: kabul parça ve düzeltme formundan açık T11 SMS onayıyla kayıt (eski ve yeni görünümde çalışır). */
+export async function smsKayitGonderKabul(siraYanit, tel, izinVerildi, secenek = {}) {
   if (!smsAcikMi(s.veri)) {
     return { ok: false, durum: "kapali" };
   }
@@ -170,11 +170,15 @@ export async function smsKayitGonderKabul(siraYanit, tel, izinVerildi) {
     mesaj(sonuc.hata, "hata");
     return { ok: false, durum: "hata", mesaj: sonuc.hata };
   }
-  const r = await api("/api/yaghane/sms/kayit", "POST", sonuc.govde).catch(() => null);
-  if (!r || r.status !== 201) {
+  const govde = secenek && secenek.guncelle ? { ...sonuc.govde, guncelle: true } : sonuc.govde;
+  const r = await api("/api/yaghane/sms/kayit", "POST", govde).catch(() => null);
+  if (!r || (r.status !== 201 && r.status !== 200)) {
     const hata = (r && r.body && r.body.mesaj) || "SMS kaydı eklenemedi; sıra kaydedildi.";
     mesaj(hata, "hata");
     return { ok: false, durum: "hata", mesaj: hata };
+  }
+  if (r.body && r.body.gonderilmisti) {
+    return { ok: true, durum: "gonderilmisti" };
   }
   if (!kantarCihaziMi(s.veri)) {
     smsDurumYukle();

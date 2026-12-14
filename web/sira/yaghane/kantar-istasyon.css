@@ -1402,3 +1402,91 @@ html.kantar-istasyon-acik #panel-kabuk {
     padding: 6px 8px;
   }
 }
+
+/* ---------------------------------------------------------------- YD15: Son kayıtlarım (10 dk) ve K_DUZELT */
+.ki-son-kart {
+  border-left: 5px solid var(--ki-yesil);
+}
+
+.ki-duzelt-govde {
+  padding-bottom: 32px;
+}
+
+.ki-duzelt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ki-duzelt-alan {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ki-duzelt-etiket {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ki-yazi);
+}
+
+.ki-duzelt-giris {
+  min-height: 56px;
+  padding: 10px 14px;
+  font-size: 18px;
+  border: 2px solid var(--ki-cizgi);
+  border-radius: 14px;
+  background: var(--ki-kart);
+  color: var(--ki-yazi);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ki-duzelt-ikili {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ki-duzelt-onay {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ki-yazi);
+}
+
+.ki-duzelt-sms-not {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ki-turuncu-zemin);
+  border: 1.5px solid var(--ki-turuncu);
+  color: var(--ki-turuncu-koyu);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ki-duzelt-etiket-not {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #edf7e8;
+  border: 1.5px solid #96cb83;
+  color: #1c4d10;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+@media (max-width: 480px) {
+  .ki-duzelt-ikili {
+    grid-template-columns: 1fr;
+  }
+
+  .ki-duzelt-giris {
+    min-height: 52px;
+    font-size: 16px;
+  }
+}

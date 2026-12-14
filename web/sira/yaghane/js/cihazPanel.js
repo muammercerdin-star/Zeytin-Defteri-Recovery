@@ -266,6 +266,22 @@ async function cihazIptalEt(cihaz) {
   await cihazlariYukle(true);
 }
 
+async function cihazOrtakDegistir(cihaz, ortak) {
+  const r = await api("/api/yaghane/cihazlar/" + cihaz.id + "/ortak", "PUT", { ortak: ortak ? 1 : 0 }).catch(() => null);
+  if (!r || r.status !== 200) {
+    bildir((r && r.body && r.body.mesaj) || "Ortak cihaz ayarı güncellenemedi.", "hata");
+    await cihazlariYukle(true);
+    return;
+  }
+  cihaz.ortak = Boolean(ortak);
+  bildir(
+    ortak
+      ? cihaz.ad + " ortak cihaz yapıldı; kullanımdan önce personel kartı istenecek."
+      : cihaz.ad + " kişisel cihaz yapıldı."
+  );
+  kartCiz();
+}
+
 function davetKutusuCiz(kart) {
   if (!p.sonDavetId) {
     return;
@@ -372,6 +388,13 @@ function kartCiz() {
     }
   });
   kart.append(form);
+  kart.append(
+    el(
+      "p",
+      "not",
+      "Cihaz adı sunucuda düz saklanır; zorunlu olmadıkça tam ad soyad yerine kısa ad (örn. Kantar 1) yazın."
+    )
+  );
   davetKutusuCiz(kart);
 
   const liste = el("div", "cihaz-liste");
@@ -392,6 +415,9 @@ function kartCiz() {
         "eklenme: " + tarihSaat(c.olusturma),
         "son görülme: " + tarihSaat(c.son_gorulme),
       ];
+      if (c.ortak) {
+        parcalar.push("ortak cihaz (nöbetli)");
+      }
       if (c.son_surum) {
         parcalar.push("sürüm: " + c.son_surum);
       }
@@ -401,6 +427,19 @@ function kartCiz() {
       bilgi.append(el("span", "cihaz-satir-meta", parcalar.join(" · ")));
       satir.append(bilgi);
       if (!c.iptal_zaman) {
+        const islem = el("div", "cihaz-satir-islemler");
+        const izGoc = Boolean(p.veri && p.veri.ayar && p.veri.ayar.iz && p.veri.ayar.iz.goc);
+        if (izGoc && c.rol !== "tv") {
+          const ortakEtiket = el("label", "cihaz-ortak-secim");
+          const ortakKutu = el("input");
+          ortakKutu.type = "checkbox";
+          ortakKutu.checked = Boolean(c.ortak);
+          ortakKutu.disabled = kisitli;
+          ortakKutu.dataset.cihazOrtak = String(c.id);
+          ortakKutu.addEventListener("change", () => cihazOrtakDegistir(c, ortakKutu.checked));
+          ortakEtiket.append(ortakKutu, document.createTextNode(" Ortak cihaz (nöbetle kullanılır)"));
+          islem.append(ortakEtiket);
+        }
         const iptalBtn = dugme("İptal et", "tehlike kucuk", () => {
           if (iptalBtn.dataset.emin === "1") {
             cihazIptalEt(c);
@@ -411,7 +450,8 @@ function kartCiz() {
         });
         iptalBtn.disabled = kisitli;
         iptalBtn.dataset.cihazIptal = String(c.id);
-        satir.append(iptalBtn);
+        islem.append(iptalBtn);
+        satir.append(islem);
       }
       liste.append(satir);
     }

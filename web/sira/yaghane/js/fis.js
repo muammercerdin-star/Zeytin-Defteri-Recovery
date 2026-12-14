@@ -3,6 +3,7 @@
 // Çiftçinin adı yalnız bu cihazda çözülmüşse yazılır; fiş sunucuya hiçbir şey göndermez.
 import { qrcode } from "./vendor/qrcode.js";
 import { bakiyeYaz, tlYaz, tutarYaz } from "./cari.js";
+import { personelKartSatirlari } from "./izHesap.js";
 
 /** Türkiye saatiyle "22.11.2026 21:14". */
 /**
@@ -851,6 +852,63 @@ export function a4RaporYazdir(b) {
   alan.append(yeni("p", "Şifreli kayıtlar bu bilgisayarda fabrika anahtarıyla çözüldü; sunucu tutar ve ayrıntıları göremez."));
   baskiSayfasi("@media print { @page { size: A4; margin: 15mm; } }");
   window.addEventListener("afterprint", () => alan.classList.remove("a4", "rapor-a4"), { once: true });
+  window.print();
+  return true;
+}
+
+// ---------------------------------------------------------------- personel QR kartı (YD15, 58 mm ve A4)
+
+/** 58 mm termal personel kartı: QR içeriğinde yalnız "zd-kart:1:<belirtec>" vardır, ad yoktur. */
+export function personelKart58Yazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan || !b || !b.belirtec) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.remove("a4", "rapor-a4", "etiket");
+  alan.classList.add("personel-kart-58");
+  for (const s of personelKartSatirlari(b)) {
+    if (s.tur === "qr") {
+      alan.append(qrTuvali(s.metin));
+      continue;
+    }
+    const p = document.createElement("p");
+    p.className = fisSatirSinifi(s);
+    p.textContent = s.metin;
+    alan.append(p);
+  }
+  fisSayfasiKur(alan);
+  window.addEventListener("afterprint", () => alan.classList.remove("personel-kart-58"), { once: true });
+  window.print();
+  return true;
+}
+
+/** A4 kesilebilir personel kartı (85 × 54 mm çerçeve): QR içeriğinde yalnız "zd-kart:1:<belirtec>" vardır. */
+export function personelKartA4Yazdir(b) {
+  const alan = document.getElementById("fis-alan");
+  if (!alan || !b || !b.belirtec) {
+    return false;
+  }
+  alan.textContent = "";
+  alan.classList.remove("rapor-a4", "etiket", "personel-kart-58");
+  alan.classList.add("a4");
+  const cerceve = document.createElement("div");
+  cerceve.className = "personel-kart-a4-cerceve";
+  for (const s of personelKartSatirlari(b)) {
+    if (s.tur === "qr") {
+      const qr = qrTuvali(s.metin);
+      qr.className = "personel-kart-qr";
+      cerceve.append(qr);
+      continue;
+    }
+    const p = document.createElement("p");
+    p.className = fisSatirSinifi(s);
+    p.textContent = s.metin;
+    cerceve.append(p);
+  }
+  alan.append(cerceve);
+  baskiSayfasi("@media print { @page { size: A4; margin: 15mm; } }");
+  window.addEventListener("afterprint", () => alan.classList.remove("a4"), { once: true });
   window.print();
   return true;
 }
