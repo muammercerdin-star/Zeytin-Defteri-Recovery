@@ -225,10 +225,17 @@ export function destekGovdeDenetle(o, islem, veri, Hata) {
   if (islem === "geri" && veri.beklenen === "teslim") {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_YASAK_MESAJ);
   }
-  if (islem === "bitti" && (dolu(veri.yag_kg) || dolu(veri.asit))) {
+  if (islem === "bitti" && (dolu(veri.yag_kg) || dolu(veri.asit) || (veri.dolum !== undefined && veri.dolum !== null))) {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_YASAK_MESAJ);
   }
-  if (islem === "ayar" && (veri.yonetim_patron !== undefined || veri.destek_izni !== undefined || veri.ad !== undefined)) {
+  if (
+    islem === "ayar" &&
+    (veri.yonetim_patron !== undefined ||
+      veri.destek_izni !== undefined ||
+      veri.ad !== undefined ||
+      veri.yesil_bidon_lt !== undefined ||
+      veri.skt_ay !== undefined)
+  ) {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_YASAK_MESAJ);
   }
 }

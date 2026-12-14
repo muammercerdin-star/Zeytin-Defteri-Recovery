@@ -34,6 +34,9 @@ export const KISITLI_AYAR_ALANLARI = [
   // YD12 (goc-kabul.sql): mal kabul akışı ve box darası.
   ["kabul_acik", "ikili"],
   ["box_dara_kg", "sayi"],
+  // YD16 (goc-dolum.sql): yeşil bidon litresi ve etiket SKT ay sayısı.
+  ["yesil_bidon_lt", "sayi"],
+  ["skt_ay", "sayi"],
 ];
 
 const GECERSIZ = "gecersiz";

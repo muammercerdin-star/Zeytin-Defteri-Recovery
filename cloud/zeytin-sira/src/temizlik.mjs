@@ -100,4 +100,10 @@ export async function temizle(db, simdi) {
     .bind(sinirSatir)
     .run()
     .catch(() => {});
+  // YD16 (goc-dolum.sql): sira_dolum satırları FK CASCADE ile silinir; göç varsa 90 gün üstü artıklar da temizlenir.
+  await db
+    .prepare("DELETE FROM sira_dolum WHERE zaman <= ?")
+    .bind(sinirSatir)
+    .run()
+    .catch(() => {});
 }

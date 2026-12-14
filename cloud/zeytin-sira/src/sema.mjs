@@ -228,3 +228,21 @@ export async function gocIzVar(db) {
   }
   return true;
 }
+
+/** goc-dolum.sql'in eklediği sütun ve tablo (YD16: tank sayacı, kırılım, yeşil bidon litresi, SKT ay). */
+export const GOC_DOLUM_SUTUNLARI = [
+  ["yaghane", "yesil_bidon_lt"],
+  ["yaghane", "skt_ay"],
+  ["sira_dolum", "sira_id"],
+  ["sira_dolum", "fark_onaylandi"],
+];
+
+/** goc-dolum.sql tamamen uygulanmış mı. Yoksa dolum nesnesi yok sayılır ve eski uçlar bozulmaz. */
+export async function gocDolumVar(db) {
+  for (const [tablo, sutun] of GOC_DOLUM_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

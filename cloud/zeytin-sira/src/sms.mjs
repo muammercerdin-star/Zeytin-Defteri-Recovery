@@ -88,9 +88,47 @@ function smsTarihBicimi(sira, simdi) {
   return g + "." + a + "." + tr.getUTCFullYear();
 }
 
+const SMS_TEK_SINIR = 155;
+const SMS_COKLU_SINIR = 149;
+
+/** TR GSM SMS sayfa sayısı: tek SMS 155 karakter, çok parçalıda parça başı 149 karakter. */
+export function smsSayfaSayisi(metin) {
+  const karakter = String(metin || "").length;
+  if (karakter === 0) {
+    return { karakter: 0, sayfa: 0, sinir: SMS_TEK_SINIR };
+  }
+  if (karakter <= SMS_TEK_SINIR) {
+    return { karakter, sayfa: 1, sinir: SMS_TEK_SINIR };
+  }
+  return {
+    karakter,
+    sayfa: Math.ceil(karakter / SMS_COKLU_SINIR),
+    sinir: SMS_COKLU_SINIR,
+  };
+}
+
 function smsKgBicimi(kg) {
   const n = Math.round(Number(kg || 0) * 100) / 100;
   return n.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+}
+
+function sikimBittiLitreliMetin(fabrikaAd, kg, yagLt, kod, hamAd) {
+  const kgYazi = smsKgBicimi(kg);
+  const ltYazi = smsKgBicimi(yagLt);
+  const govde = kgYazi + " kg zeytininizden " + ltYazi + " lt yağ çıktı. Ofise geçebilirsiniz. Kod " + kod + ".";
+  let musteriAd = smsAdTemizle(hamAd);
+  const kur = (isim) => fabrikaAd + ": " + (isim ? "Sayın " + isim + ", " : "") + govde;
+  let metin = kur(musteriAd);
+  while (musteriAd && smsSayfaSayisi(metin).sayfa > 2) {
+    const saf = musteriAd.endsWith("…") ? musteriAd.slice(0, -1) : musteriAd;
+    if (saf.length <= 1) {
+      musteriAd = "";
+    } else {
+      musteriAd = saf.slice(0, -1).trimEnd() + "…";
+    }
+    metin = kur(musteriAd);
+  }
+  return metin;
 }
 
 function ciftciLinki(env, token) {
@@ -109,6 +147,10 @@ export function sablonMetni(env, yaghane, sira, tur, onunde, ek) {
   const kod = sira && sira.kod ? String(sira.kod) : "K7";
   const link = ciftciLinki(env, (sira && sira.token) || "123456789012");
   if (tur === "SIKIM_BITTI") {
+    const yagLt = sira && sira.yag_kg !== undefined && sira.yag_kg !== null ? Number(sira.yag_kg) : null;
+    if (yaghane && Number(yaghane.kabul_acik) === 1 && yagLt !== null && Number.isFinite(yagLt) && yagLt > 0) {
+      return sikimBittiLitreliMetin(ad, sira.kg, yagLt, kod, ek && ek.ad);
+    }
     if (yaghane && Number(yaghane.istasyon_acik) === 1) {
       return ad + ": Yağınız hazır, ofise geçebilirsiniz. Kod " + kod + ".";
     }
@@ -155,14 +197,17 @@ export function sablonMetni(env, yaghane, sira, tur, onunde, ek) {
 export function sablonOnizlemeleri(env, yaghane, simdi) {
   const gun = yaghaneGunu(simdi || Date.now(), (yaghane && yaghane.gun_baslangic) || "05:00");
   const ornek = { kod: "4821", token: "ornek-kod", sira_no: 23, kg: 914, gun };
+  const kabulAcik = Boolean(yaghane && Number(yaghane.kabul_acik) === 1);
+  const bittiOrnek = kabulAcik ? { ...ornek, kg: 1400, yag_kg: 280 } : ornek;
+  const bittiEk = kabulAcik ? { ad: "Ahmet Yılmaz", simdi } : null;
   const sonuc = {
     SIRA_YAKLASTI: sablonMetni(env, yaghane, ornek, "SIRA_YAKLASTI", Number(yaghane.sms_esik_kisi || 2)),
-    SIKIM_BITTI: sablonMetni(env, yaghane, ornek, "SIKIM_BITTI", 0),
+    SIKIM_BITTI: sablonMetni(env, yaghane, bittiOrnek, "SIKIM_BITTI", 0, bittiEk),
     RANDEVU_HATIRLATMA: sablonMetni(env, yaghane, ornek, "RANDEVU_HATIRLATMA", 0),
   };
   // YD3: istasyon türleri yalnız goc-istasyon.sql uygulanmışsa önizlenir.
   if (yaghane.sms_kayit_acik !== undefined) {
-    const kayitEk = Number(yaghane.kabul_acik) === 1 ? { ad: "Muammer Çerdin", simdi } : null;
+    const kayitEk = kabulAcik ? { ad: "Muammer Çerdin", simdi } : null;
     sonuc.KAYIT_ALINDI = sablonMetni(env, yaghane, ornek, "KAYIT_ALINDI", 0, kayitEk);
     sonuc.ISLEME_BASLADI = sablonMetni(env, yaghane, ornek, "ISLEME_BASLADI", 0);
   }
@@ -232,6 +277,37 @@ async function smsDurdur(env, yaghane, simdi, ctx) {
     } else {
       await is;
     }
+  }
+}
+
+/** /gun satırlarına (yalnız SMS açıkken) bekleyen SIKIM_BITTI kaydı var mı (boolean, telefon yok) ekler. */
+export async function smsHazirBilgisiEkle(db, yaghaneId, satirlar) {
+  if (!Array.isArray(satirlar) || satirlar.length === 0) {
+    return;
+  }
+  if (!(await gocSmsVar(db))) {
+    return;
+  }
+  const y = await db.prepare("SELECT sms_acik FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  if (!y || Number(y.sms_acik) !== 1) {
+    return;
+  }
+  const ids = satirlar.map((s) => Number(s.id)).filter((id) => Number.isInteger(id) && id > 0);
+  if (ids.length === 0) {
+    return;
+  }
+  const yerler = ids.map(() => "?").join(", ");
+  const r = await db
+    .prepare(
+      "SELECT DISTINCT sira_id FROM sms_kuyruk " +
+        "WHERE yaghane_id = ? AND olay_tur = 'SIKIM_BITTI' AND durum = 'BEKLIYOR' AND tel_sifreli IS NOT NULL " +
+        "AND sira_id IN (" + yerler + ")"
+    )
+    .bind(yaghaneId, ...ids)
+    .all();
+  const hazir = new Set((r.results || []).map((x) => Number(x.sira_id)));
+  for (const s of satirlar) {
+    s.sms_hazir = hazir.has(Number(s.id));
   }
 }
 
@@ -605,7 +681,9 @@ async function satirGonder(env, yaghaneId, kuyrukId, tel, simdi, ctx, Hata, ad =
     }
     return { ok: false, hata_kod: "TETIKLENMEDI" };
   }
-  const s = await env.DB.prepare("SELECT id, durum, teslim, kod, token, konum, sira_no, gun, kg FROM sira WHERE id = ? AND yaghane_id = ?")
+  const s = await env.DB.prepare(
+    "SELECT id, durum, teslim, kod, token, konum, sira_no, gun, kg, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?"
+  )
     .bind(k.sira_id, yaghaneId)
     .first();
   const gecersiz =
