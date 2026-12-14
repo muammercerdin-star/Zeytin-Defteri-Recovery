@@ -143,8 +143,15 @@ for metin in ["Bu telefonu ya da tableti kim kullanacak?", "Fabrikanın sahibiyi
     check(metin in secim, "S2 YaghaneSecimActivity metni: " + metin)
 
 kur = read_app("IstasyonKurActivity.java")
-check("TezgahQrUi.scan(" in kur and "Kokpit › Cihazlar › Cihaz ekle" in kur and "IstasyonQr.dogrula(" in kur,
+check("TezgahQrUi.scan(" in kur and "Ofis paneli › Cihazlar › Cihaz ekle" in kur and "IstasyonQr.dogrula(" in kur,
       "S3 IstasyonKurActivity: Google Code Scanner, yardım metni ve doğrulama")
+resim = read_app("IstasyonQrResim.java")
+check("ACTION_GET_CONTENT" in kur and "IstasyonQrResim.oku(" in kur,
+      "Galeriden seç: sistem seçicisi (izin yok) ve zxing ile okuma")
+check("galeriSonucu" in kur and kur.index("IstasyonQrResim.oku(") < kur.index("qrOkundu(ham)"),
+      "Galeriden okunan QR da aynı IstasyonQr.dogrula yolundan geçer")
+check("QRCodeReader" in resim and "Log." not in resim and "SharedPreferences" not in resim,
+      "IstasyonQrResim: yalnız zxing; log/tercih yazımı yok")
 
 upd = read_app("UpdateGate.java")
 check("activity instanceof IstasyonActivity" in upd

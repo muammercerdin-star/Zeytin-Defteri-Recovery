@@ -3,7 +3,10 @@ package com.zeytindefteri.app;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -20,6 +23,8 @@ public final class IstasyonKurActivity extends Activity {
     private LinearLayout hataKart;
     private TextView hataMetin;
     private TextView okutDugme;
+    private TextView galeriDugme;
+    private static final int GALERI_ISTEK = 4107;
 
     static void ac(Context from) {
         Intent i = new Intent(from, IstasyonKurActivity.class);
@@ -54,7 +59,7 @@ public final class IstasyonKurActivity extends Activity {
         LinearLayout bilgi = PatronEkran.bilgiKarti(
                 this,
                 "QR yok mu?",
-                "Patron açsın: Kokpit › Cihazlar › Cihaz ekle"
+                "Patron açsın: Ofis paneli › Cihazlar › Cihaz ekle. QR aynı telefondaysa ekran görüntüsünü al, \"Galeriden seç\" ile okut; kurulumdan sonra görüntüyü sil."
         );
         body.addView(bilgi, YaghaneUi.margins(this, -1, -2, 14));
 
@@ -66,6 +71,53 @@ public final class IstasyonKurActivity extends Activity {
         okutDugme.setMinHeight(YaghaneUi.dp(this, 56));
         okutDugme.setOnClickListener(v -> taramayiBaslat());
         body.addView(okutDugme, YaghaneUi.margins(this, -1, -2, 20));
+
+        galeriDugme = YaghaneUi.button(this, "Galeriden seç (ekran görüntüsü)", false, YaghaneUi.GREEN);
+        galeriDugme.setMinHeight(YaghaneUi.dp(this, 52));
+        galeriDugme.setOnClickListener(v -> galeridenSec());
+        body.addView(galeriDugme, YaghaneUi.margins(this, -1, -2, 10));
+    }
+
+    /** Sistem seçicisi: depolama izni gerekmez, yalnız seçilen tek resme geçici erişim verilir. */
+    private void galeridenSec() {
+        hataKart.setVisibility(View.GONE);
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("image/*");
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(Intent.createChooser(i, "QR ekran görüntüsünü seç"), GALERI_ISTEK);
+        } catch (RuntimeException e) {
+            hataGoster("Galeri açılamadı.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int istek, int sonuc, Intent veri) {
+        super.onActivityResult(istek, sonuc, veri);
+        if (istek != GALERI_ISTEK || sonuc != RESULT_OK || veri == null || veri.getData() == null) {
+            return;
+        }
+        Uri resim = veri.getData();
+        galeriDugme.setEnabled(false);
+        galeriDugme.setText("Okunuyor…");
+        Handler ana = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            String ham = IstasyonQrResim.oku(getContentResolver(), resim);
+            ana.post(() -> galeriSonucu(ham));
+        }, "istasyon-qr-resim").start();
+    }
+
+    private void galeriSonucu(String ham) {
+        if (isFinishing()) {
+            return;
+        }
+        galeriDugme.setEnabled(true);
+        galeriDugme.setText("Galeriden seç (ekran görüntüsü)");
+        if (ham == null) {
+            hataGoster("Resimde QR bulunamadı. QR'ın tamamı görünen bir ekran görüntüsü seç.");
+            return;
+        }
+        qrOkundu(ham);
     }
 
     private LinearLayout qrCerceveKarti() {
