@@ -23,10 +23,17 @@ final class IstasyonQr {
     static final String HEDEF_NORMAL = "NORMAL";
 
     private static final Pattern PARCA_REGEX = Pattern.compile("^" + PARCA_DESENI + "$");
+    /**
+     * Cloudflare statik dosyaları ".html" olmadan sunar (/yaghane/ofis.html → 307 → /yaghane/ofis);
+     * WebView'in vardığı son adres uzantısız olur. İki biçim de istasyon sayfasıdır.
+     */
     private static final String[] ISTASYON_YOLLARI = {
         "/yaghane/ofis.html",
+        "/yaghane/ofis",
         "/yaghane/havuzcu.html",
-        "/yaghane/tv.html"
+        "/yaghane/havuzcu",
+        "/yaghane/tv.html",
+        "/yaghane/tv"
     };
     private static final String[] GUVENLI_DIS_SEMALAR = {
         "https://",

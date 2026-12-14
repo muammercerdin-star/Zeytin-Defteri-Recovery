@@ -254,6 +254,24 @@ public final class IstasyonQrTest {
                 "havuzcu istasyon yolu çıkarılır"
         );
         kontrol(
+                "/yaghane/ofis?gorunum=yeni#kantar".equals(
+                        IstasyonQr.istasyonYoluCikar("https://sira.zeytindefteri.tr/yaghane/ofis?gorunum=yeni#kantar")
+                ),
+                "Cloudflare uzantısız kantar adresi (/yaghane/ofis) istasyon yoludur"
+        );
+        kontrol(
+                "/yaghane/havuzcu".equals(IstasyonQr.istasyonYoluCikar("https://sira.zeytindefteri.tr/yaghane/havuzcu")),
+                "Cloudflare uzantısız havuzcu adresi istasyon yoludur"
+        );
+        kontrol(
+                IstasyonQr.HEDEF_ISTASYON.equals(IstasyonQr.baslangicHedefi(true, "/yaghane/ofis?gorunum=yeni#kantar")),
+                "uzantısız kayıtlı yolla açılışta istasyon açılır"
+        );
+        kontrol(
+                IstasyonQr.istasyonYoluCikar("https://sira.zeytindefteri.tr/yaghane/ofisx") == null,
+                "benzer ama farklı yol istasyon yolu değildir"
+        );
+        kontrol(
                 IstasyonQr.istasyonYoluCikar("https://sira.zeytindefteri.tr/kur/") == null,
                 "/kur/ istasyon yolu değildir"
         );
