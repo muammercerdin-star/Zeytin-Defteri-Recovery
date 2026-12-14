@@ -3003,6 +3003,13 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
       await smsNetKesinlesti(env, null, o.yaghane_id, id, simdi).catch(() => 0);
     }
   }
+  // YD15 denetim: dara bekleyen dökme kaydın darası düzeltmeyle girildiyse net bu anda kesinleşir;
+  // "Boş araç · dara al" yolundaki gibi KAYIT_ALINDI SMS'i (gönderilmemişse) kuyruğa alınır.
+  const daraIlkKezGirildi =
+    tartim.tartimDegisti && tartim.dara !== null && tartim.dara !== undefined && (s.dara_kg === null || s.dara_kg === undefined);
+  if (daraIlkKezGirildi && !smsGonderilmisti && !(maskeVar && veri.ad_sifreli)) {
+    await smsNetKesinlesti(env, null, o.yaghane_id, id, simdi).catch(() => 0);
+  }
   const sonuc = { id, kap, kasa, kg };
   if (izVar) {
     sonuc.duzeltme_no = Number(s.duzeltme_no || 0) + 1;

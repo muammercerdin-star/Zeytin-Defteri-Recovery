@@ -165,6 +165,15 @@ try {
   izle(patron, "ofis");
   await girisYap(patron, "ofis1", "ofis-sifresi-1");
   await patron.waitForSelector("#anahtar-icerik button");
+  // Anahtarsız fabrikada ilk kurulum sihirbazı (YD11 K8) yarışla açılıp tıklamayı örtebilir; bu testte anahtar
+  // doğrudan kartından oluşturulur, sihirbaz kaplaması kaldırılır.
+  await patron.waitForTimeout(500);
+  await patron.evaluate(() => {
+    const k = document.getElementById("ilk-kurulum-sihirbazi");
+    if (k) {
+      k.remove();
+    }
+  });
   await patron.click("#anahtar-icerik button");
   await patron.waitForFunction(() => Boolean(window.localStorage.getItem("zs_anahtar_ornekyaghane")));
 

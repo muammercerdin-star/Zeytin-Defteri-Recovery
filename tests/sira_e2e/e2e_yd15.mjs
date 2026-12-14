@@ -144,6 +144,15 @@ try {
   izle(patron, "patron");
   await girisYap(patron, "ofis1", "ofis-sifresi-1");
   await patron.waitForSelector("#anahtar-icerik button");
+  // Anahtarsız fabrikada ilk kurulum sihirbazı (YD11 K8) yarışla açılıp tıklamayı örtebilir; bu testte anahtar
+  // doğrudan kartından oluşturulur, sihirbaz kaplaması kaldırılır.
+  await patron.waitForTimeout(500);
+  await patron.evaluate(() => {
+    const k = document.getElementById("ilk-kurulum-sihirbazi");
+    if (k) {
+      k.remove();
+    }
+  });
   await patron.click("#anahtar-icerik button");
   await patron.waitForFunction(() => Boolean(window.localStorage.getItem("zs_anahtar_ornekyaghane")));
 
@@ -172,7 +181,7 @@ try {
   await k1.click('[data-ki-eylem="plaka-devam"]');
   await k1.waitForSelector('#kantar-istasyon[data-ki-ekran="K2"]');
   await k1.fill("#ki-k2-brut", "3000");
-  await k1.click('[data-ki-eylem="k2-dokme-kaydet"]');
+  await k1.click('[data-ki-eylem="k2-simdi"]');
   await k1.waitForSelector('#kantar-istasyon[data-ki-ekran="K3"]');
   await k1.fill("#ki-k3-ad", "Ali Çiftçi");
   await k1.click('[data-ki-eylem="k3-dokme-kaydet"]');
@@ -245,7 +254,7 @@ try {
   await k2.click('[data-ki-eylem="plaka-devam"]');
   await k2.waitForSelector('#kantar-istasyon[data-ki-ekran="K2"]');
   await k2.fill("#ki-k2-brut", "2500");
-  await k2.click('[data-ki-eylem="k2-dokme-kaydet"]');
+  await k2.click('[data-ki-eylem="k2-simdi"]');
   await k2.waitForSelector('#kantar-istasyon[data-ki-ekran="K3"]');
   await k2.fill("#ki-k3-ad", "Mehmet Öz");
   await k2.click('[data-ki-eylem="k3-dokme-kaydet"]');

@@ -17,35 +17,62 @@ export const CIHAZ_ROL_ETIKET = {
 };
 
 export const OLAY_ADLARI = {
-  KABUL_ACILDI: "Kabul açıldı",
+  // Sunucudaki olay.kod CHECK listesiyle birebir (goc-iz.sql, 28 kod).
+  IPTAL: "Kayıt iptal edildi",
+  KILO_DEGISTI: "Kilo değişti",
+  TARIFE_ALTI: "Tarife altı ücret",
+  KASA_SILINDI: "Kasa kaydı silindi",
+  HAT_DURDU: "Hat durdu",
+  RANDIMAN: "Randıman sapması",
+  CARI_DUZELTME: "Cari düzeltildi",
+  KASA_EZILDI: "Kasa çakışması",
+  KAPANIS_DEGISTI: "Gün sonu değişti",
+  STOK_UYARI: "Stok uyarısı",
+  TARTIM_DEGISTI: "Tartım değişti",
+  SMS_DURDU: "SMS durdu",
+  BAKIM_UYARI: "Bakım uyarısı",
+  ARIZA_KAYDI: "Arıza kaydı",
+  DESTEK_ACILDI: "Destek açıldı",
+  DESTEK_KAPANDI: "Destek kapandı",
+  DESTEK_ISLEM: "Destek işlemi",
+  CIHAZ_EKLENDI: "Cihaz eklendi",
+  CIHAZ_IPTAL: "Cihaz iptal edildi",
+  KABUL_ACILDI: "Araç geldi",
   PARCA_KAYDEDILDI: "Kayıt açıldı",
   DARA_ALINDI: "Dara alındı",
-  KABUL_IPTAL: "Kabul iptal edildi",
+  KABUL_IPTAL: "Araç iptal edildi",
   KAYIT_DUZELTILDI: "Kayıt düzeltildi",
   ARAC_EKLENDI: "Araç eklendi",
   ARAC_SILINDI: "Araç silindi",
   NOBET_BASLADI: "Nöbet başladı",
   NOBET_BITTI: "Nöbet bitti",
-  KILO_DEGISTI: "Kilo değişti",
-  IPTAL_EDILDI: "Kayıt iptal edildi",
-  GERI_ALINDI: "İşlem geri alındı",
-  TARIFE_ALTI: "Tarife altı ücret",
-  RANDIMAN_SAPMA: "Randıman sapması",
-  CARI_DUZELTME: "Cari düzeltildi",
-  KASA_ACILDI: "Kasa açıldı",
-  KASA_KAPANDI: "Gün sonu kapandı",
-  KASA_DUZELTILDI: "Gün sonu düzeltildi",
-  KASA_SILINDI: "Kasa kaydı silindi",
-  KASA_EZILDI: "Kasa çakışması",
-  ARIZA_KAYDI: "Arıza kaydı",
-  STOK_DUZELTME: "Stok düzeltildi",
-  DESTEK_ACILDI: "Destek açıldı",
-  DESTEK_ISLEM: "Destek işlemi",
-  DESTEK_KAPANDI: "Destek kapandı",
-  CIHAZ_ESLESTI: "Cihaz eşleşti",
-  CIHAZ_IPTAL: "Cihaz iptal edildi",
-  ANAHTAR_YENI: "Fabrika anahtarı yenilendi",
 };
+
+/** Cihaz ekleme/iptal olayında cihaz_id işlemi YAPANI değil hedef cihazı gösterir; yapan kullanıcıdır. */
+const HEDEF_CIHAZLI_KODLAR = new Set(["CIHAZ_EKLENDI", "CIHAZ_IPTAL"]);
+
+/**
+ * Aynı dökme araç için "Araç geldi" (KABUL_ACILDI) ve hemen ardından "Kayıt açıldı" (PARCA_KAYDEDILDI)
+ * iki satır olmasın: dökmede mal sahibi kaydı varsa KABUL_ACILDI satırı listeden düşer (saf).
+ * Parçalı araçta ilk tartım ayrı bilgi olduğu için iki satır da kalır. "İsim sonra" kabulü tek başına görünür.
+ */
+export function izSatirlariBirlestir(kayitlar) {
+  if (!Array.isArray(kayitlar)) {
+    return [];
+  }
+  const parcaliKabul = new Set();
+  for (const k of kayitlar) {
+    if (k && k.kod === "PARCA_KAYDEDILDI" && k.kabul_id !== null && k.kabul_id !== undefined && k.islem === "dokme") {
+      parcaliKabul.add(Number(k.kabul_id));
+    }
+  }
+  return kayitlar.filter((k) => {
+    if (!k || k.kod !== "KABUL_ACILDI" || k.islem !== "dokme") {
+      return true;
+    }
+    return !parcaliKabul.has(Number(k.kabul_id));
+  });
+}
 
 function sayiYazi(n) {
   return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
@@ -192,6 +219,9 @@ export function izAktorMetni(kayit, personelHarita) {
   }
   if (kayit.destek) {
     return "Destek";
+  }
+  if (HEDEF_CIHAZLI_KODLAR.has(kayit.kod) && kayit.kullanici_adi) {
+    return String(kayit.kullanici_adi);
   }
   if (kayit.personel_id !== null && kayit.personel_id !== undefined) {
     const pId = Number(kayit.personel_id);
@@ -348,6 +378,7 @@ export function izSatirMetni(kayit, personelHarita, saatFn) {
 
   const rolAd = kayit.cihaz_rol ? CIHAZ_ROL_ETIKET[kayit.cihaz_rol] : "";
   const nobetsizCihaz =
+    !(HEDEF_CIHAZLI_KODLAR.has(kayit.kod) && kayit.kullanici_adi) &&
     !kayit.destek &&
     (kayit.personel_id === null || kayit.personel_id === undefined) &&
     kayit.cihaz_id !== null &&
@@ -361,7 +392,11 @@ export function izSatirMetni(kayit, personelHarita, saatFn) {
   }
 
   const olayAd = OLAY_ADLARI[kayit.kod] || kayit.kod || "Olay";
-  parcalar.push(olayAd);
+  if (HEDEF_CIHAZLI_KODLAR.has(kayit.kod) && kayit.kullanici_adi && kayit.cihaz_ad) {
+    parcalar.push(olayAd + ": " + kayit.cihaz_ad);
+  } else {
+    parcalar.push(olayAd);
+  }
 
   const ayrinti = izAyrintiMetni(kayit);
   if (ayrinti) {

@@ -564,6 +564,35 @@ function esit(a, b, m) {
   }
 }
 
+// YD15 denetim düzeltmeleri: olay adları sunucu kodlarıyla aynı, cihaz ekleme yapanı, dökme satır birleştirme.
+{
+  const IHd = await import("../../web/sira/yaghane/js/izHesap.js");
+  const sunucuKodlari = [
+    "IPTAL", "KILO_DEGISTI", "TARIFE_ALTI", "KASA_SILINDI", "HAT_DURDU", "RANDIMAN", "CARI_DUZELTME", "KASA_EZILDI",
+    "KAPANIS_DEGISTI", "STOK_UYARI", "TARTIM_DEGISTI", "SMS_DURDU", "BAKIM_UYARI", "ARIZA_KAYDI", "DESTEK_ACILDI",
+    "DESTEK_KAPANDI", "DESTEK_ISLEM", "CIHAZ_EKLENDI", "CIHAZ_IPTAL", "KABUL_ACILDI", "PARCA_KAYDEDILDI", "DARA_ALINDI",
+    "KABUL_IPTAL", "KAYIT_DUZELTILDI", "ARAC_EKLENDI", "ARAC_SILINDI", "NOBET_BASLADI", "NOBET_BITTI",
+  ];
+  const goc = readFileSync(new URL("../../cloud/zeytin-sira/goc-iz.sql", import.meta.url), "utf8");
+  for (const k of sunucuKodlari) {
+    check(goc.includes("'" + k + "'"), "goc-iz.sql olay CHECK listesinde " + k);
+    check(typeof IHd.OLAY_ADLARI[k] === "string" && !/^[A-Z_]+$/.test(IHd.OLAY_ADLARI[k]), "İz kaydında " + k + " Türkçe adla görünür");
+  }
+  const cihazSatir = IHd.izSatirMetni(
+    { zaman: Date.parse("2026-12-14T17:49:00Z"), kod: "CIHAZ_EKLENDI", cihaz_id: 3, cihaz_ad: "İbrahim", cihaz_rol: "kantar", kullanici_id: 1, kullanici_adi: "ofis1" },
+    new Map()
+  );
+  esit(cihazSatir, "20:49 · ofis1 · Cihaz eklendi: İbrahim", "Cihaz eklendi satırında yapan kullanıcı, hedef cihaz adı yazılır");
+  const birlesik = IHd.izSatirlariBirlestir([
+    { id: 3, kod: "PARCA_KAYDEDILDI", kabul_id: 9, islem: "dokme" },
+    { id: 2, kod: "KABUL_ACILDI", kabul_id: 9, islem: "dokme" },
+    { id: 5, kod: "KABUL_ACILDI", kabul_id: 10, islem: "dokme" },
+    { id: 7, kod: "KABUL_ACILDI", kabul_id: 11, islem: "parcali" },
+    { id: 8, kod: "PARCA_KAYDEDILDI", kabul_id: 11, islem: "fark" },
+  ]);
+  esit(birlesik.map((k) => k.id), [3, 5, 7, 8], "dökmede Araç geldi + Kayıt açıldı tek satır; İsim sonra ve parçalı ilk tartım kalır");
+}
+
 if (bad) {
   console.log("FAIL " + (n - bad) + "/" + n + " YD15 iz kaydı, personel, nöbet ve 10 dk düzeltme (web)");
   process.exit(1);

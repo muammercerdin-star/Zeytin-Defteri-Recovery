@@ -6,7 +6,7 @@
 // - CSP uyumlu: satır içi stil ve HTML yoktur.
 import { personelAdCoz } from "./anahtar.js";
 import { destekModu } from "./destekGorunum.js";
-import { CIHAZ_ROL_ETIKET, izSatirMetni } from "./izHesap.js";
+import { CIHAZ_ROL_ETIKET, izSatirlariBirlestir, izSatirMetni } from "./izHesap.js";
 import { api, dugme, el, saat } from "./ortak.js";
 import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
 
@@ -232,7 +232,7 @@ function icerikCiz(kap, sonek) {
   } else {
     const liste = el("ul", "iz-liste");
     liste.id = "iz-liste" + sonek;
-    for (const k of iz.kayitlar) {
+    for (const k of izSatirlariBirlestir(iz.kayitlar)) {
       const li = el("li", "iz-satir");
       li.dataset.izId = String(k.id);
       li.dataset.izKod = String(k.kod || "");

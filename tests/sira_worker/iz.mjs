@@ -620,6 +620,46 @@ async function ortamKur(gocIz = true) {
   check(izCihaz.body.kayitlar.length >= 4 && izCihaz.body.kayitlar.every((x) => x.cihaz_id === k1.cihazId), "GET /iz cihaz_id süzgeci doğru");
 }
 
+// ================================================================ 6) Denetim: dara düzeltmeyle girilince KAYIT_ALINDI SMS'i tetiklenir
+{
+  const { db, istek, zaman, anahtarlar, cihazEsle } = await ortamKur(true);
+  const izBaslik = { "X-Anahtar-Izi": anahtarlar.parmakIzi };
+  const k1 = await cihazEsle("Kantar 1", "kantar");
+  zaman(T0);
+  const plakaSif = await A.plakaSifrele(anahtarlar.plaka, "ortahan", "45 DRA 1");
+  const kb = await istek("POST", "/api/yaghane/kabul", { op_id: op(), tur: "dokme", plaka_sifreli: plakaSif, brut_kg: 3000 }, k1.cerez, izBaslik);
+  const ad1 = await A.adSifrele(anahtarlar.ad, "ortahan", "Ali Çiftçi");
+  const prc = await istek(
+    "POST",
+    "/api/yaghane/kabul/" + kb.body.kabul.id + "/parca",
+    { op_id: op(), kap: "dokme", kasa: 0, kg: 3000, ad_sifreli: ad1 },
+    k1.cerez,
+    izBaslik
+  );
+  esit(prc.status, 201, "denetim: dara bekleyen dökme kayıt açıldı");
+  const siraId = prc.body.id;
+  await db
+    .prepare(
+      "INSERT INTO sms_kuyruk (yaghane_id, sira_id, olay_tur, tel_sifreli, durum, deneme, op_id, olusturma_zaman, tetik_zaman, gonderim_zaman) " +
+        "VALUES (1, ?, 'KAYIT_ALINDI', '1.dummyTelSifreliAAAAAAAAAAAAAAAAAAAA', 'BEKLIYOR', 0, ?, ?, NULL, NULL)"
+    )
+    .bind(siraId, "sms:1:" + siraId + ":KAYIT_ALINDI", T0)
+    .run();
+  const once = await db.prepare("SELECT tetik_zaman FROM sms_kuyruk WHERE sira_id = ?").bind(siraId).first();
+  esit(once.tetik_zaman, null, "denetim: dara yokken SMS tetiklenmemiş");
+  zaman(T0 + 3 * DK);
+  const r = await istek(
+    "POST",
+    "/api/yaghane/sira/" + siraId + "/duzelt",
+    { op_id: op(), kap: "dokme", kasa: 0, brut_kg: 3000, dara_kg: 1200, kg: 1800 },
+    k1.cerez,
+    izBaslik
+  );
+  esit(r.status, 200, "denetim: kantarcı darayı düzeltmeyle girdi");
+  const sonra = await db.prepare("SELECT tetik_zaman FROM sms_kuyruk WHERE sira_id = ?").bind(siraId).first();
+  esit(sonra.tetik_zaman, T0 + 3 * DK, "denetim: dara düzeltmeyle girilince KAYIT_ALINDI SMS'i tetiklendi");
+}
+
 if (bad) {
   console.log("FAIL " + (n - bad) + "/" + n + " YD15 iz kaydı, personel, nöbet ve 10 dk düzeltme (sunucu)");
   process.exit(1);
