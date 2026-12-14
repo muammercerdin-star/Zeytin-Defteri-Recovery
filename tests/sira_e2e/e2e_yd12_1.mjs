@@ -16,6 +16,10 @@ import { baslat } from "./sunucu.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const EKRAN_KLASOR = process.env.EKRAN_KLASOR || "/tmp/sira-ekran";
+// Telefon denetimi: KANTAR_EKRAN=390x760 EKRAN_ONEK=tel390 ile aynı akış telefon boyunda koşar.
+const [KW, KH] = (process.env.KANTAR_EKRAN || "800x1280").split("x").map(Number);
+const ONEK = process.env.EKRAN_ONEK || "yd12-1";
+const TELEFON = KW < 600;
 
 let chromium;
 try {
@@ -48,6 +52,21 @@ function check(ok, m) {
 }
 
 mkdirSync(EKRAN_KLASOR, { recursive: true });
+
+const OLCULER = [];
+async function ekranAl(sayfa, ad) {
+  await sayfa.screenshot({ path: join(EKRAN_KLASOR, ONEK + "-" + ad + ".png"), fullPage: true });
+  if (TELEFON) {
+    await sayfa.evaluate(() => window.scrollTo(0, 0));
+    await sayfa.screenshot({ path: join(EKRAN_KLASOR, ONEK + "-" + ad + "-gorunen.png") });
+  }
+  const o = await sayfa.evaluate(() => ({ h: document.documentElement.scrollHeight, w: document.documentElement.scrollWidth, ih: window.innerHeight, iw: window.innerWidth }));
+  OLCULER.push(ad + " " + o.w + "x" + o.h + " / ekran " + o.iw + "x" + o.ih);
+  check(o.w <= o.iw + 1, ad + ": yana taşma yok (" + o.w + " > " + o.iw + ")");
+  if (TELEFON && KH >= 740 && ["K1", "K2", "K5"].includes(ad)) {
+    check(o.h <= o.ih + 1, ad + ": telefon ekranına kaydırmadan sığıyor (" + o.h + " > " + o.ih + ")");
+  }
+}
 
 const { sunucu, db } = await baslat(0, {
   gocler: ["goc-sms.sql", "goc-istasyon.sql", "goc-yetki.sql", "goc-stok.sql", "goc-destek.sql", "goc-cihaz.sql", "goc-kabul.sql"],
@@ -163,7 +182,7 @@ try {
   await patron.waitForSelector("#cihazlar-kart");
 
   // ------------------------------------------------ 2) Kantar, Havuz ve Dolum tabletlerini eşle
-  const kantarCtx = await tarayici.newContext({ viewport: { width: 800, height: 1280 }, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
+  const kantarCtx = await tarayici.newContext({ viewport: { width: KW, height: KH }, isMobile: TELEFON, hasTouch: TELEFON, deviceScaleFactor: TELEFON ? 2 : 1, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
   const kantar = await davetVeEsle(patron, kantarCtx, "Kantar tableti 1", "kantar", "**/yaghane/ofis.html*");
   await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K1"]', { timeout: 15000 });
 
@@ -187,7 +206,7 @@ try {
   check(dolumKalan.length === 0, "S7 dolum: DOM'da yasak öğe yok: " + dolumKalan.join(", "));
 
   // K1 ekran görüntüsü
-  await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K1.png"), fullPage: true });
+  await ekranAl(kantar, "K1");
   check(true, "yd12-1-K1.png alındı");
 
   // ------------------------------------------------ 3) Zincir 1: K1 → K2 (Traktör) → K3 (İsmi şimdi gir) → K5
@@ -199,7 +218,7 @@ try {
   }
   const k2Brut = await kantar.inputValue("#ki-k2-brut");
   check(k2Brut === "2500", "S2 K2 rakam tuşları brüt kiloyu 2500 yazdı");
-  await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K2.png"), fullPage: true });
+  await ekranAl(kantar, "K2");
   check(true, "yd12-1-K2.png alındı");
 
   await kantar.click('[data-ki-eylem="k2-simdi"]');
@@ -244,13 +263,13 @@ try {
   check(bidonCip.b55.includes("×2") && bidonCip.b25.includes("×1") && bidonCip.toplam.includes("3 bidon") && bidonCip.toplam.includes("135 lt"), "K3 karışık bidon: 55 lt ×2 + 25 lt ×1 = 3 bidon · 135 lt");
   const daraYazi = await kantar.textContent("[data-ki-box-dara]");
   check(daraYazi && daraYazi.includes("2 box × 32 kg") && daraYazi.includes("536"), "K3 box darası satırı net 536 kg gösterdi");
-  await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K3.png"), fullPage: true });
+  await ekranAl(kantar, "K3");
   check(true, "yd12-1-K3.png alındı");
   await kantar.setViewportSize({ width: 390, height: 844 });
   const tasma = await kantar.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K3-telefon.png"), fullPage: true });
   check(tasma <= 1, "K3 telefon genişliğinde (390 px) yana taşmıyor (" + tasma + " px)");
-  await kantar.setViewportSize({ width: 800, height: 1280 });
+  await kantar.setViewportSize({ width: KW, height: KH });
 
   await kantar.click('[data-ki-eylem="k3-sonraki"]');
   await kantar.waitForSelector('[data-ki-kaydedilenler]:has-text("Ali Kaya")');
@@ -270,7 +289,7 @@ try {
   );
   const k5Sms = await kantar.textContent("[data-ki-k5-sms]");
   check(k5Sms && k5Sms.includes("SMS sıraya alındı") && !k5Sms.includes("SMS gönderildi"), "Karar 3: K5 '✓ SMS sıraya alındı' gösterdi");
-  await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K5.png"), fullPage: true });
+  await ekranAl(kantar, "K5");
   check(true, "yd12-1-K5.png alındı");
 
   const tabletBaski = await kantar.evaluate(() => window.__yazdirmalar.length);
@@ -315,7 +334,7 @@ try {
   check(!(await kantar.isDisabled('[data-ki-eylem="k4-onayla"]')), "K4: geçerli dara (1586) ile 'Darayı onayla' açıldı");
   const k4Sms = await kantar.textContent("[data-ki-k4-sms]");
   check(k4Sms && k4Sms.includes("sıraya alınır") && !k4Sms.includes("gider"), "Karar 3 K4: SMS bilgisi 'sıraya alınır' yazar");
-  await kantar.screenshot({ path: join(EKRAN_KLASOR, "yd12-1-K4.png"), fullPage: true });
+  await ekranAl(kantar, "K4");
   check(true, "yd12-1-K4.png alındı");
 
   await kantar.click('[data-ki-eylem="k4-onayla"]');
@@ -353,5 +372,8 @@ try {
   sunucu.close();
 }
 
+if (process.env.OLCU_YAZ) {
+  console.log(OLCULER.join("\n"));
+}
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD12.1 kantar istasyon ekranı ve S7 menü kilidi (e2e)");
 process.exit(bad ? 1 : 0);

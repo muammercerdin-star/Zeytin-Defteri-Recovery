@@ -12,3 +12,5 @@ node --no-warnings tests/sira_e2e/e2e_yd11.mjs
 node --no-warnings tests/sira_e2e/e2e_yd12.mjs
 # YD12.1: kantar istasyon ekranı (K1–K5, S7 menü kilidi, 5 ekran görüntüsü) (yazıldı; denetçi çalıştırır).
 node --no-warnings tests/sira_e2e/e2e_yd12_1.mjs
+# YD12.2: aynı akış telefon boyunda (390×760): yana taşma yok, K1/K2/K5 kaydırmadan sığar.
+KANTAR_EKRAN=390x760 EKRAN_ONEK=yd12-2-tel node --no-warnings tests/sira_e2e/e2e_yd12_1.mjs

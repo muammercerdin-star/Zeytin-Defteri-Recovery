@@ -333,6 +333,10 @@ export function kantarIstasyonKur(yardim = {}) {
     if (degerEl) {
       degerEl.textContent = d.bagli && d.kg !== null ? kgSayi(d.kg) + " kg" : "—";
     }
+    const bantEl = st.kok.querySelector(".ki-canli-bant");
+    if (bantEl) {
+      bantEl.classList.toggle("kapali", !d.bagli);
+    }
     const altEl = st.kok.querySelector("[data-ki-canli-alt]");
     if (altEl) {
       if (!d.bagli) {
@@ -487,7 +491,8 @@ export function kantarIstasyonKur(yardim = {}) {
     bagBtn.dataset.kiBaglanti = "1";
     ust.append(sol, bagBtn);
 
-    const bant = el("section", "ki-canli-bant");
+    // Kantar bağlı değilken büyük "—" bandı yer kaplamasın; durum üst şeritteki düğmede yazar.
+    const bant = el("section", "ki-canli-bant" + (d.bagli ? "" : " kapali"));
     bant.setAttribute("aria-label", "Canlı kantar göstergesi");
     const sayi = el("div", "ki-canli-sayi", d.bagli && d.kg !== null ? kgSayi(d.kg) + " kg" : "—");
     sayi.dataset.kiCanliDeger = "1";

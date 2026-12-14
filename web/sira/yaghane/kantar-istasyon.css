@@ -1009,3 +1009,106 @@ html.kantar-istasyon-acik #panel-kabuk {
   .ki-kilo-kutu.yatay { flex-wrap: wrap; }
   .ki-kilo-kutu.yatay > * { min-width: 0; }
 }
+
+.ki-canli-bant.kapali { display: none; }
+
+/* ---------------------------------------------------------------- YD12.2: telefon (≤ 600 px) — her ekran telefona sığsın.
+   Dokunma hedefleri ≥ 44 px kalır; yazılar ve boşluklar küçülür; alt düğmeler ekranın altına yapışır. */
+@media (max-width: 600px) {
+  .ki-ust { padding: 10px 14px; gap: 8px; flex-wrap: nowrap; }
+  .ki-ust-sol { flex: 1 1 auto; gap: 10px; }
+  .ki-ust-sol > div { min-width: 0; }
+  .ki-ust-baslik { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ki-ust-alt, .ki-ust-etiket { font-size: 12px; }
+  .ki-marka-rozet { width: 30px; height: 30px; font-size: 17px; border-radius: 8px; }
+  .ki-baglanti { min-height: 44px; padding: 6px 10px; font-size: 12px; max-width: 46%; line-height: 1.2; text-align: left; flex: 0 1 auto; }
+  .ki-vazgec { min-height: 44px; padding: 6px 12px; font-size: 15px; border-radius: 12px; flex: 0 0 auto; }
+
+  .ki-canli-bant { padding: 8px 14px 12px; }
+  .ki-canli-sayi { font-size: 52px; }
+  .ki-canli-alt { font-size: 13px; margin-top: 2px; }
+
+  .ki-govde { padding: 12px 14px 14px; gap: 10px; }
+  .ki-mesaj { padding: 10px 12px; font-size: 14px; }
+
+  .ki-iki-dugme { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .ki-buyuk-dugme { min-height: 84px; padding: 10px 8px; border-radius: 14px; gap: 2px; }
+  .ki-buyuk-dugme strong { font-size: 18px; }
+  .ki-buyuk-dugme span { font-size: 12px; }
+  .ki-dara-dugme { min-height: 52px; font-size: 16px; border-radius: 14px; }
+  .ki-rozet { min-width: 26px; height: 26px; font-size: 13px; }
+
+  .ki-bolum-baslik { font-size: 12px; }
+  .ki-bekleyen-liste { gap: 8px; }
+  .ki-bekleyen-kart { padding: 10px 12px; gap: 10px; border-radius: 14px; }
+  .ki-bekleyen-baslik { font-size: 16px; }
+  .ki-bekleyen-meta { font-size: 13px; }
+  .ki-kart-aksiyon { min-height: 44px; min-width: 0; padding: 8px 12px; font-size: 15px; border-radius: 12px; }
+
+  .ki-alt-ozet { gap: 8px; padding-top: 8px; }
+  .ki-ozet-kutu { padding: 8px 10px; border-radius: 12px; }
+  .ki-ozet-etiket { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ki-ozet-deger { font-size: 17px; margin-top: 2px; white-space: nowrap; }
+
+  .ki-ilerleme { gap: 4px; }
+  .ki-ilerleme-yazi { font-size: 12px; }
+  .ki-kart { padding: 10px 12px; gap: 8px; border-radius: 14px; }
+  .ki-etiket { font-size: 12px; }
+  .ki-giris { min-height: 48px; padding: 8px 12px; font-size: 18px; border-radius: 12px; }
+  .ki-plaka-buyuk { font-size: 22px; }
+  .ki-gecen-sefer { font-size: 13px; }
+  .ki-cipler { gap: 6px; }
+  .ki-cip { min-height: 44px; padding: 6px 12px; font-size: 15px; border-radius: 12px; }
+  .ki-cip.kaydedilen { min-height: 36px; font-size: 13px; }
+
+  .ki-kilo-kutu { padding: 10px 12px; gap: 4px; border-radius: 14px; }
+  .ki-kilo-baslik { font-size: 12px; }
+  .ki-kilo-deger { font-size: 44px; }
+  .ki-kilo-kutu.yatay .ki-kilo-deger { font-size: 34px; }
+  .ki-kilo-giris-koyu { min-height: 48px; width: 170px; font-size: 28px; padding: 4px 10px; }
+  .ki-kilo-kutu .ki-ust-alt { display: none; }
+  .ki-onay-dugme { min-height: 52px; font-size: 17px; border-radius: 14px; }
+  .ki-tuslar { gap: 6px; }
+  .ki-tus { min-height: 48px; font-size: 22px; border-radius: 12px; }
+  .ki-tus.eylem { font-size: 15px; }
+
+  .ki-tel-satir { gap: 8px; }
+  .ki-tel-satir .ki-giris { flex: 1 1 160px; }
+  .ki-sms-onay { min-height: 44px; font-size: 14px; gap: 8px; }
+  .ki-sms-onay input[type="checkbox"] { width: 26px; height: 26px; min-height: 26px; flex-basis: 26px; }
+  .ki-kap-satir { gap: 8px; }
+  .ki-sayac { gap: 6px; }
+  .ki-sayac-btn { min-width: 48px; min-height: 48px; font-size: 22px; border-radius: 12px; }
+  .ki-sayac-deger { min-width: 36px; font-size: 20px; }
+  .ki-dara-satir { padding: 8px 12px; font-size: 14px; }
+  .ki-bidon-uyari { font-size: 14px; padding: 8px 12px; }
+
+  /* Alt düğmeler: yan yana ve ekranın altına yapışık; uzun formda kaydırmadan basılır. */
+  .ki-alt-dugmeler { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; position: sticky; bottom: 0; z-index: 5; margin: auto -14px -14px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--ki-zemin); border-top: 1px solid var(--ki-cizgi); }
+  .ki-alt-dugmeler.tek { grid-template-columns: 1fr; }
+  .ki-alt-btn { min-height: 52px; padding: 8px 10px; font-size: 15px; border-radius: 14px; line-height: 1.2; }
+
+  .ki-arac-kart { min-height: 56px; padding: 10px 12px; gap: 10px; border-radius: 14px; }
+  .ki-uclu { padding: 10px; gap: 6px; border-radius: 14px; }
+  .ki-uclu-etiket { font-size: 12px; }
+  .ki-uclu-deger { font-size: 19px; }
+  .ki-sms-bilgi { padding: 10px 12px; font-size: 14px; border-radius: 12px; }
+
+  .ki-k5 { padding: 20px 16px; gap: 12px; }
+  .ki-k5-tik { width: 64px; height: 64px; font-size: 34px; }
+  .ki-k5-baslik { font-size: 26px; }
+  .ki-k5-kart { padding: 14px; border-radius: 16px; }
+  .ki-k5-no { font-size: 60px; }
+  .ki-k5-no.metin { font-size: 26px; }
+  .ki-k5-ad { font-size: 20px; }
+  .ki-k5-alt { font-size: 14px; }
+  .ki-k5-dugmeler { grid-template-columns: 1fr; gap: 8px; }
+}
+
+/* Kısa telefonlar (≤ 700 px yükseklik): tuş takımı biraz daha sıkı. */
+@media (max-width: 600px) and (max-height: 700px) {
+  .ki-tuslar { gap: 5px; }
+  .ki-tus { min-height: 44px; font-size: 20px; }
+  .ki-kilo-giris-koyu { min-height: 44px; font-size: 24px; }
+  .ki-ilerleme-yazi { display: none; }
+}
