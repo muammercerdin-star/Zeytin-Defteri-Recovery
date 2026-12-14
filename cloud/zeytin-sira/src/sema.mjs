@@ -183,3 +183,20 @@ export async function gocKabulVar(db) {
   }
   return true;
 }
+
+/** goc-arac.sql'in eklediği tablolar (YD14: kayıtlı araçlar, ara tartım geçmişi ve araç türü metası). */
+export const GOC_ARAC_SUTUNLARI = [
+  ["arac", "id"],
+  ["kabul_tartim", "id"],
+  ["kabul_meta", "kabul_id"],
+];
+
+/** goc-arac.sql tamamen uygulanmış mı. Yoksa araç uçları 503 GOC_GEREKLI döner, eski sistem değişmez. */
+export async function gocAracVar(db) {
+  for (const [tablo, sutun] of GOC_ARAC_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

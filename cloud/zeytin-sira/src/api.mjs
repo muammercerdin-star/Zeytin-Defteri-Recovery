@@ -39,6 +39,7 @@ import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.m
 import { gocCariVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { kabulAcikMi, kabulAyari, kabulAyariYaz, kabulBilgisiEkle, kabulGunAlani, kabulIstegi, kabulRaporYerSatirlari, kabulSatiriEkle, kokpitKabulEkle } from "./kabul.mjs";
+import { aracAyari, aracIstegi } from "./arac.mjs";
 import { smsGunAlani, smsIstegi, smsNetKesinlesti, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
@@ -351,7 +352,7 @@ async function gunListesi(request, env, simdi) {
       saat: saatDakika(simdi),
       ben: { kullanici_adi: o.kullanici_adi, rol: o.rol },
       yaghane: { ad: o.ad, kisa_ad: o.kisa_ad },
-      ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), ...(await kantarAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi), istasyon: await istasyonAyari(env.DB, o.yaghane_id), kabul: await kabulAyari(env.DB, o.yaghane_id, gun) },
+      ayar: { kapasite_kg_saat: o.kapasite_kg_saat, gun_baslangic: o.gun_baslangic, anahtar_izi: o.anahtar_izi, duraklama, ...(await sonucAyari(env.DB, o.yaghane_id)), ...(await kasaAyari(env.DB, o.yaghane_id)), ...(await kantarAyari(env.DB, o.yaghane_id)), kasa_gunu: await kasaGunuAyari(env.DB, o, simdi), istasyon: await istasyonAyari(env.DB, o.yaghane_id), kabul: await kabulAyari(env.DB, o.yaghane_id, gun), arac: await aracAyari(env.DB) },
       ozet: {
         bekleyen: h.t.bekleyen,
         bekleyen_kg: h.t.bekleyenKg,
@@ -3748,6 +3749,17 @@ async function apiYonlendir(request, env, ctx, simdi) {
     });
     if (kabulCevap) {
       return kabulCevap;
+    }
+    const aracCevap = await aracIstegi(yol, yontem, request, env, simdi, {
+      Hata,
+      govdeOku,
+      json,
+      ofisGerekli,
+      oturumGerekli,
+      tekSefer,
+    });
+    if (aracCevap) {
+      return aracCevap;
     }
     if (yol === "/api/yaghane/anahtar" && yontem === "PUT") {
       return await anahtarIzi(request, env, simdi);

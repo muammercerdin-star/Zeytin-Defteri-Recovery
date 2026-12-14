@@ -80,4 +80,21 @@ export async function temizle(db, simdi) {
     .bind(sinirSatir)
     .run()
     .catch(() => {});
+  // YD14 (goc-arac.sql): kabul_meta.arac_turu_sifreli 24 saatte NULL, kabul_meta ve kabul_tartim 90 günde silinir.
+  // Kayıtlı arac tablosu kalıcıdır; saatlik temizlik silmez.
+  await db
+    .prepare("UPDATE kabul_meta SET arac_turu_sifreli = NULL WHERE olusturma <= ? AND arac_turu_sifreli IS NOT NULL")
+    .bind(sinirAd)
+    .run()
+    .catch(() => {});
+  await db
+    .prepare("DELETE FROM kabul_meta WHERE olusturma <= ?")
+    .bind(sinirSatir)
+    .run()
+    .catch(() => {});
+  await db
+    .prepare("DELETE FROM kabul_tartim WHERE zaman <= ?")
+    .bind(sinirSatir)
+    .run()
+    .catch(() => {});
 }

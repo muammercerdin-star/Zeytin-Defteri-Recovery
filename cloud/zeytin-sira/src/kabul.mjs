@@ -6,8 +6,9 @@
 // - KVKK / Sıfır Bilgi: ad, plaka, telefon ve geldiği yer (yer_sifreli) sunucuda düz tutulmaz.
 // - Göç (goc-kabul.sql) yoksa ya da kabul_acik = 0 iken mevcut sistem birebir bugünkü gibi çalışır.
 import { bulOzeti, b64u, rastgele, yeniToken } from "./guvenlik.mjs";
+import { ARAC_TURU_DESENI } from "./arac.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
-import { gocCariVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
+import { gocAracVar, gocCariVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 
@@ -16,6 +17,7 @@ export const KABUL_KAPALI_MESAJ = "Mal kabul akışı bu fabrikada kapalı (Ayar
 export const KABUL_KAYDEDILDI_MESAJ = "Bu araç az önce kaydedildi.";
 export const KABUL_TURLERI = ["dokme", "parcali"];
 export const KABUL_KAPLAR = ["kasa", "cuval", "dokme", "box"];
+export const TARTIM_YONTEMLERI = ["fark", "kucuk_kantar", "kayitli_bos"];
 
 const PLAKA_DESENI = /^1\.[A-Za-z0-9_-]{24,110}$/;
 const AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
@@ -92,6 +94,16 @@ function yerOku(deger, Hata) {
   }
   if (typeof deger !== "string" || !YER_DESENI.test(deger)) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Geldiği yer şifreli gelmeli.");
+  }
+  return deger;
+}
+
+function aracTuruOku(deger, Hata) {
+  if (bosIse(deger) || deger === "") {
+    return null;
+  }
+  if (typeof deger !== "string" || !ARAC_TURU_DESENI.test(deger)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Araç türü şifreli gelmeli.");
   }
   return deger;
 }
@@ -346,10 +358,22 @@ export async function kabulDaraGuncelle(db, yaghaneId, siraId, daraKg, netKg, si
     .run();
 }
 
-function kabulSatiri(k, parcaHarita) {
-  const siraIdler = parcaHarita.get(Number(k.id)) || [];
-  return {
-    id: Number(k.id),
+function sonTartimBul(brutKg, tartimlar) {
+  if (Array.isArray(tartimlar)) {
+    for (let i = tartimlar.length - 1; i >= 0; i--) {
+      if (!bosIse(tartimlar[i].yeni_kg)) {
+        return Number(tartimlar[i].yeni_kg);
+      }
+    }
+  }
+  return bosIse(brutKg) ? null : Number(brutKg);
+}
+
+function kabulSatiri(k, parcaHarita, aracGoc, metaHarita, tartimHarita) {
+  const kid = Number(k.id);
+  const siraIdler = parcaHarita.get(kid) || [];
+  const satir = {
+    id: kid,
     gun: k.gun,
     plaka_sifreli: k.plaka_sifreli || null,
     tur: k.tur,
@@ -363,6 +387,13 @@ function kabulSatiri(k, parcaHarita) {
     parca_sayisi: siraIdler.length,
     sira_idler: siraIdler,
   };
+  if (aracGoc) {
+    const tartimlar = tartimHarita.get(kid) || [];
+    satir.arac_turu_sifreli = metaHarita.get(kid) || null;
+    satir.tartimlar = tartimlar;
+    satir.son_tartim_kg = sonTartimBul(satir.brut_kg, tartimlar);
+  }
+  return satir;
 }
 
 async function kabulleriOku(db, yaghaneId, gun, durumFiltre) {
@@ -385,6 +416,9 @@ async function kabulleriOku(db, yaghaneId, gun, durumFiltre) {
   const r = await db.prepare(sql).bind(...bag).all();
   const liste = r.results || [];
   const parcaHarita = new Map();
+  const metaHarita = new Map();
+  const tartimHarita = new Map();
+  const aracGoc = await gocAracVar(db);
   if (liste.length > 0) {
     const kIds = liste.map((x) => Number(x.id));
     const yerler = kIds.map(() => "?").join(", ");
@@ -399,8 +433,43 @@ async function kabulleriOku(db, yaghaneId, gun, durumFiltre) {
       }
       parcaHarita.get(kid).push(Number(s.id));
     }
+    if (aracGoc) {
+      const mr = await db
+        .prepare("SELECT kabul_id, arac_turu_sifreli FROM kabul_meta WHERE yaghane_id = ? AND kabul_id IN (" + yerler + ")")
+        .bind(yaghaneId, ...kIds)
+        .all();
+      for (const m of mr.results || []) {
+        if (m.arac_turu_sifreli) {
+          metaHarita.set(Number(m.kabul_id), m.arac_turu_sifreli);
+        }
+      }
+      const tr = await db
+        .prepare(
+          "SELECT id, kabul_id, sira_id, sira_no, onceki_kg, yeni_kg, fark_kg, yontem, tartim_kaynak, zaman " +
+            "FROM kabul_tartim WHERE yaghane_id = ? AND kabul_id IN (" + yerler + ") ORDER BY kabul_id ASC, sira_no ASC, id ASC"
+        )
+        .bind(yaghaneId, ...kIds)
+        .all();
+      for (const t of tr.results || []) {
+        const kid = Number(t.kabul_id);
+        if (!tartimHarita.has(kid)) {
+          tartimHarita.set(kid, []);
+        }
+        tartimHarita.get(kid).push({
+          id: Number(t.id),
+          sira_id: bosIse(t.sira_id) ? null : Number(t.sira_id),
+          sira_no: Number(t.sira_no),
+          onceki_kg: bosIse(t.onceki_kg) ? null : Number(t.onceki_kg),
+          yeni_kg: bosIse(t.yeni_kg) ? null : Number(t.yeni_kg),
+          fark_kg: Number(t.fark_kg),
+          yontem: t.yontem,
+          tartim_kaynak: t.tartim_kaynak,
+          zaman: Number(t.zaman),
+        });
+      }
+    }
   }
-  return liste.map((k) => kabulSatiri(k, parcaHarita));
+  return liste.map((k) => kabulSatiri(k, parcaHarita, aracGoc, metaHarita, tartimHarita));
 }
 
 /**
@@ -539,6 +608,7 @@ async function kabulAc(request, env, o, veri, simdi, baglam) {
   }
   const tur = veri.tur;
   const plaka = plakaOku(veri.plaka_sifreli, tur === "parcali", Hata);
+  const aracTuru = aracTuruOku(veri.arac_turu_sifreli, Hata);
   const kaynak = kaynakOku(veri.tartim_kaynak, Hata);
   let brut = null;
   if (tur === "dokme") {
@@ -560,6 +630,14 @@ async function kabulAc(request, env, o, veri, simdi, baglam) {
     .bind(o.yaghane_id, gun, plaka, tur, brut, kaynak, simdi)
     .run();
   const id = Number(r.meta.last_row_id);
+  const aracGoc = await gocAracVar(env.DB);
+  if (aracGoc && aracTuru) {
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO kabul_meta (kabul_id, yaghane_id, arac_turu_sifreli, olusturma) VALUES (?, ?, ?, ?)"
+    )
+      .bind(id, o.yaghane_id, aracTuru, simdi)
+      .run();
+  }
   const kayit = {
     id,
     gun,
@@ -575,6 +653,11 @@ async function kabulAc(request, env, o, veri, simdi, baglam) {
     parca_sayisi: 0,
     sira_idler: [],
   };
+  if (aracGoc) {
+    kayit.arac_turu_sifreli = aracTuru;
+    kayit.tartimlar = [];
+    kayit.son_tartim_kg = brut;
+  }
   return { durum: 201, sonuc: { kabul: kayit } };
 }
 
@@ -635,6 +718,9 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
   let daraKg;
   let netKg;
   let boxDaraBirim = null;
+  let tartimYontemi = null;
+  let tartimOncekiKg = null;
+  let tartimYeniKg = null;
   if (k.tur === "dokme") {
     kap = "dokme";
     kasa = 0;
@@ -658,9 +744,62 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
         throw new Hata(400, "GECERSIZ_ISTEK", "Kap adedi geçersiz.");
       }
     }
-    const tartilan = sayi(veri.tartilan_kg, 1, 200000);
-    if (tartilan === null) {
-      throw new Hata(400, "GECERSIZ_ISTEK", "Tartılan kilo 1 ile 200.000 kg arasında olmalı.");
+    if (!bosIse(veri.tartim_yontemi) && veri.tartim_yontemi !== "") {
+      if (!TARTIM_YONTEMLERI.includes(veri.tartim_yontemi)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Tartım yöntemi fark, kucuk_kantar ya da kayitli_bos olmalı.");
+      }
+      tartimYontemi = veri.tartim_yontemi;
+    } else {
+      tartimYontemi = "kucuk_kantar";
+    }
+    let tartilan = null;
+    if (tartimYontemi === "fark" || tartimYontemi === "kayitli_bos") {
+      tartimOncekiKg = sayi(veri.onceki_kg, 0.01, 200000);
+      if (tartimOncekiKg === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Önceki araç ağırlığı 0'dan büyük olmalı.");
+      }
+      tartimYeniKg = sayi(veri.yeni_kg, 0, 200000);
+      if (tartimYeniKg === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yeni araç ağırlığı geçersiz.");
+      }
+      if (tartimYeniKg >= tartimOncekiKg) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yeni tartım önceki tartımdan küçük olmalı.");
+      }
+      const fark = yuvarla2(tartimOncekiKg - tartimYeniKg);
+      if (!(fark > 0)) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Fark 0 ya da eksi olamaz.");
+      }
+      if (!bosIse(veri.tartilan_kg) && veri.tartilan_kg !== "") {
+        tartilan = sayi(veri.tartilan_kg, 1, 200000);
+        if (tartilan === null) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Tartılan kilo 1 ile 200.000 kg arasında olmalı.");
+        }
+        if (Math.abs(tartilan - fark) > 0.05) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Tartılan kilo, önceki ve yeni tartım farkıyla uyuşmuyor.");
+        }
+      } else {
+        tartilan = sayi(fark, 1, 200000);
+        if (tartilan === null) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Tartılan kilo 1 ile 200.000 kg arasında olmalı.");
+        }
+      }
+    } else {
+      tartilan = sayi(veri.tartilan_kg, 1, 200000);
+      if (tartilan === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Tartılan kilo 1 ile 200.000 kg arasında olmalı.");
+      }
+      if (!bosIse(veri.onceki_kg) && veri.onceki_kg !== "") {
+        tartimOncekiKg = sayi(veri.onceki_kg, 0.01, 200000);
+        if (tartimOncekiKg === null) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Önceki araç ağırlığı geçersiz.");
+        }
+      }
+      if (!bosIse(veri.yeni_kg) && veri.yeni_kg !== "") {
+        tartimYeniKg = sayi(veri.yeni_kg, 0, 200000);
+        if (tartimYeniKg === null) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Yeni araç ağırlığı geçersiz.");
+        }
+      }
     }
     brutKg = tartilan;
     if (kap === "box") {
@@ -778,30 +917,77 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
             .bind(ureticiId, siraId, o.yaghane_id)
             .run();
         }
+        let sonTartimKg = null;
+        const aracGoc = k.tur === "parcali" && (await gocAracVar(env.DB));
+        if (aracGoc) {
+          const sonSatir = await env.DB.prepare(
+            "SELECT sira_no, yeni_kg FROM kabul_tartim WHERE yaghane_id = ? AND kabul_id = ? ORDER BY sira_no DESC, id DESC LIMIT 1"
+          )
+            .bind(o.yaghane_id, kabulId)
+            .first();
+          const tartimSiraNo = sonSatir ? Number(sonSatir.sira_no) + 1 : 1;
+          let kayitOnceki = tartimOncekiKg;
+          let kayitYeni = tartimYeniKg;
+          if (tartimYontemi === "kucuk_kantar" && kayitOnceki === null) {
+            const mevcutKg =
+              sonSatir && !bosIse(sonSatir.yeni_kg)
+                ? Number(sonSatir.yeni_kg)
+                : !bosIse(k.brut_kg)
+                  ? Number(k.brut_kg)
+                  : null;
+            if (mevcutKg !== null && mevcutKg > 0) {
+              kayitOnceki = mevcutKg;
+              kayitYeni = Math.max(0, yuvarla2(mevcutKg - brutKg));
+            }
+          }
+          await env.DB.prepare(
+            "INSERT INTO kabul_tartim (yaghane_id, kabul_id, sira_id, sira_no, onceki_kg, yeni_kg, fark_kg, yontem, tartim_kaynak, zaman) " +
+              "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          )
+            .bind(
+              o.yaghane_id,
+              kabulId,
+              siraId,
+              tartimSiraNo,
+              kayitOnceki,
+              kayitYeni,
+              brutKg,
+              tartimYontemi,
+              kaynak,
+              simdi
+            )
+            .run();
+          sonTartimKg = kayitYeni;
+        }
         const netKesin = k.tur === "parcali" || daraKg !== null;
+        const parcaSonuc = {
+          id: siraId,
+          sira_no: Number(ust.no),
+          konum,
+          gelis: gelisMs,
+          kod,
+          token,
+          link: baglam.origin + "/" + token,
+          gun,
+          kabul_id: kabulId,
+          kap,
+          kasa,
+          kg: netKg,
+          brut_kg: brutKg,
+          dara_kg: daraKg,
+          box_dara_kg: boxDaraBirim,
+          bidon_adet: bidon.adet,
+          bidon_lt: bidon.lt,
+          uretici_id: ureticiId,
+          net_kesin: netKesin,
+        };
+        if (aracGoc) {
+          parcaSonuc.tartim_yontemi = tartimYontemi;
+          parcaSonuc.son_tartim_kg = sonTartimKg;
+        }
         return {
           durum: 201,
-          sonuc: {
-            id: siraId,
-            sira_no: Number(ust.no),
-            konum,
-            gelis: gelisMs,
-            kod,
-            token,
-            link: baglam.origin + "/" + token,
-            gun,
-            kabul_id: kabulId,
-            kap,
-            kasa,
-            kg: netKg,
-            brut_kg: brutKg,
-            dara_kg: daraKg,
-            box_dara_kg: boxDaraBirim,
-            bidon_adet: bidon.adet,
-            bidon_lt: bidon.lt,
-            uretici_id: ureticiId,
-            net_kesin: netKesin,
-          },
+          sonuc: parcaSonuc,
         };
       } catch (e) {
         if (!/UNIQUE/i.test(String(e && e.message))) {
@@ -862,9 +1048,9 @@ async function kabulDaraYaz(env, o, kabulId, veri, baglam) {
   return { durum: 200, sonuc: { id: kabulId, brut_kg: brut, dara_kg: dara, net_kg: net } };
 }
 
-async function kabulKapat(env, o, kabulId, simdi, baglam) {
+async function kabulKapat(env, o, kabulId, veri, simdi, baglam) {
   const { Hata } = baglam;
-  const k = await env.DB.prepare("SELECT id, tur, durum FROM kabul WHERE id = ? AND yaghane_id = ?")
+  const k = await env.DB.prepare("SELECT id, tur, durum, brut_kg, dara_kg FROM kabul WHERE id = ? AND yaghane_id = ?")
     .bind(kabulId, o.yaghane_id)
     .first();
   if (!k) {
@@ -872,6 +1058,16 @@ async function kabulKapat(env, o, kabulId, simdi, baglam) {
   }
   if (k.durum !== "isim_bekliyor" || k.tur !== "parcali") {
     throw new Hata(409, "CAKISMA", "Bu kabul kapatılamaz.");
+  }
+  let dara = null;
+  if (veri && !bosIse(veri.dara_kg) && veri.dara_kg !== "") {
+    dara = sayi(veri.dara_kg, 0, 200000);
+    if (dara === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Boş araç ağırlığı 0 ile 200.000 kg arasında olmalı.");
+    }
+    if (!bosIse(k.brut_kg) && dara >= Number(k.brut_kg)) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Boş araç ağırlığı ilk dolu tartımdan küçük olmalı.");
+    }
   }
   const oz = await env.DB.prepare(
     "SELECT COUNT(*) AS n, COALESCE(SUM(kg), 0) AS net FROM sira WHERE yaghane_id = ? AND kabul_id = ? AND durum != 'iptal'"
@@ -882,10 +1078,16 @@ async function kabulKapat(env, o, kabulId, simdi, baglam) {
     throw new Hata(409, "CAKISMA", "En az bir parça eklenmeden araç kapatılamaz; gerekirse iptal et.");
   }
   const net = yuvarla2(Number(oz.net));
-  await env.DB.prepare("UPDATE kabul SET durum = 'tamam', net_kg = ?, kapanis = ? WHERE id = ? AND yaghane_id = ?")
-    .bind(net, simdi, kabulId, o.yaghane_id)
+  await env.DB.prepare(
+    "UPDATE kabul SET durum = 'tamam', net_kg = ?, dara_kg = COALESCE(?, dara_kg), kapanis = ? WHERE id = ? AND yaghane_id = ?"
+  )
+    .bind(net, dara, simdi, kabulId, o.yaghane_id)
     .run();
-  return { durum: 200, sonuc: { id: kabulId, durum: "tamam", net_kg: net, parca_sayisi: Number(oz.n) } };
+  const sonuc = { id: kabulId, durum: "tamam", net_kg: net, parca_sayisi: Number(oz.n) };
+  if (dara !== null) {
+    sonuc.dara_kg = dara;
+  }
+  return { durum: 200, sonuc };
 }
 
 async function kabulIptal(env, o, kabulId, simdi, baglam) {
@@ -953,7 +1155,7 @@ export async function kabulIstegi(yol, yontem, request, env, simdi, baglam) {
         return kabulDaraYaz(env, o, id, veri, baglam);
       }
       if (eylem === "kapat") {
-        return kabulKapat(env, o, id, simdi, baglam);
+        return kabulKapat(env, o, id, veri, simdi, baglam);
       }
       return kabulIptal(env, o, id, simdi, baglam);
     });
