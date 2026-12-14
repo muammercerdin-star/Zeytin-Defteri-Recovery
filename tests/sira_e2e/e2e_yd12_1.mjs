@@ -69,7 +69,7 @@ async function ekranAl(sayfa, ad) {
 }
 
 const { sunucu, db } = await baslat(0, {
-  gocler: ["goc-sms.sql", "goc-istasyon.sql", "goc-yetki.sql", "goc-stok.sql", "goc-destek.sql", "goc-cihaz.sql", "goc-kabul.sql"],
+  gocler: ["goc-sms.sql", "goc-istasyon.sql", "goc-yetki.sql", "goc-stok.sql", "goc-destek.sql", "goc-cihaz.sql", "goc-kabul.sql", "goc-arac.sql"],
   env: { SMS_WEBHOOK_URL: "https://ornek.invalid/sms" },
 });
 const SITE = "http://localhost:" + sunucu.address().port;
@@ -209,10 +209,13 @@ try {
   await ekranAl(kantar, "K1");
   check(true, "yd12-1-K1.png alındı");
 
-  // ------------------------------------------------ 3) Zincir 1: K1 → K2 (Traktör) → K3 (İsmi şimdi gir) → K5
-  await kantar.click('[data-ki-eylem="traktor"]');
+  // ------------------------------------------------ 3) Zincir 1: K1 → K_PLAKA → K2 (Dökme) → K3 → K5
+  await kantar.click('[data-ki-eylem="arac-geldi"]');
+  await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K_PLAKA"]');
+  await kantar.fill("#ki-plaka", "45 TR 101");
+  await kantar.click('[data-ki-akis="dokme"]');
+  await kantar.click('[data-ki-eylem="plaka-devam"]');
   await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K2"]');
-  await kantar.fill("#ki-k2-plaka", "45 TR 101");
   for (const t of ["2", "5", "0", "0"]) {
     await kantar.click('[data-ki-tus="' + t + '"]');
   }
@@ -238,11 +241,14 @@ try {
   const k1Bekleyen = await kantar.textContent("#kantar-istasyon");
   check(k1Bekleyen.includes("Muammer Çerdin") && k1Bekleyen.includes("Dara bekliyor"), "K1 Bekleyenler'de Muammer Çerdin dara bekliyor");
 
-  // ------------------------------------------------ 4) Zincir 2: K1 → K3_PLAKA → K3 (2 mal sahibi) → K5 (E1)
-  await kantar.click('[data-ki-eylem="transit"]');
-  await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K3_PLAKA"]');
-  await kantar.fill("#ki-transit-plaka", "45 TR 202");
-  await kantar.click('[data-ki-eylem="transit-devam"]');
+  // ------------------------------------------------ 4) Zincir 2: K1 → K_PLAKA → K2 (tartımsız küçük kantar) → K3 (2 mal sahibi) → K5 (E1)
+  await kantar.click('[data-ki-eylem="arac-geldi"]');
+  await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K_PLAKA"]');
+  await kantar.fill("#ki-plaka", "45 TR 202");
+  await kantar.click('[data-ki-akis="parcali"]');
+  await kantar.click('[data-ki-eylem="plaka-devam"]');
+  await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K2"]');
+  await kantar.click('[data-ki-eylem="k2-kucuk-kantarsiz"]');
   await kantar.waitForSelector('#kantar-istasyon[data-ki-ekran="K3"]');
 
   // 1. mal sahibi: Ali Kaya, 2 box, 600 kg → 536 kg net, Girelli çipi + SMS onaylı

@@ -649,5 +649,51 @@ Sunucu göçü veya yeni uç yoktur; YD12'nin mevcut `/api/yaghane/kabul*` ve `/
 - **Testler:** `tests/sira_web/kantar_istasyon.mjs` (Hasat kuralı, S7, S2, E1/E2/E3 ve K1–K5 etkileşimli akış),
   `tests/sira_e2e/e2e_yd12_1.mjs` (yazıldı, denetçide koşulacak). Web sürümü `zs-42`.
 
+### Kayıtlı araçlar, tek "Araç geldi" ve parçalı fark tartımı (YD14)
+
+Amaç: sık gelen araçları (ve fabrikanın kendi toplama araçlarını) şifreli olarak kaydetmek, kantar istasyonunda tek büyük
+`"Araç geldi"` girişine geçmek ve parçalı malda art arda iki araç tartımının farkıyla (**fark tartımı**) kilo hesaplamayı
+küçük kantarla birlikte desteklemek.
+
+- **Göç (`cloud/zeytin-sira/goc-arac.sql`):** salt eklemeli ve %100 tekrar çalıştırmaya dayanıklıdır (yalnız
+  `CREATE TABLE/INDEX IF NOT EXISTS`; `ALTER TABLE` yok; yalnız `yaghane(id)` yabancı anahtarı — D1 hepsi-ya-hiç):
+  - `arac(id, yaghane_id, veri_sifreli, anahtar_izi, olusturma, guncelleme)` — kalıcıdır; saatlik temizlik silmez, yalnız ofis/patron siler.
+  - `kabul_tartim(id, yaghane_id, kabul_id, sira_id, sira_no, onceki_kg, yeni_kg, fark_kg, yontem, tartim_kaynak, zaman)` — yalnız isimsiz
+    kilolar ve yöntem (`fark | kucuk_kantar | kayitli_bos`); 90 günde temizlikte silinir.
+  - `kabul_meta(kabul_id, yaghane_id, arac_turu_sifreli, olusturma)` — kayıtsız aracın şifreli türü; 24 saatte `NULL`, 90 günde silinir.
+  - Göç yoksa (`sema.mjs` → `gocAracVar`): `/gun` → `ayar.arac = { goc: false }`, tüm `/api/yaghane/arac*` uçları `503 GOC_GEREKLI` döner.
+- **Şifreleme (`anahtar.js`):**
+  - Araç anahtarı: `HKDF-SHA256(sır, "zeytin-sira", "zeytin-sira/arac/" + kısa ad)` → AES-GCM-256 (dışarı aktarılamaz).
+  - Kayıtlı araç (`arac.veri_sifreli`): AAD `"zeytin-sira-arac|" + kısa ad`, tek JSON nesnesi
+    `{ v: 1, plaka, tur, gelis_sekli, fabrika_araci, bos_kg, not }` (≤ 1000 bayt düz / ≤ 1500 karakter şifreli, taze 12 bayt IV).
+  - Kayıtsız araç türü (`kabul_meta.arac_turu_sifreli`): ayrı AAD `"zeytin-sira-arac-tur|" + kısa ad` (≤ 30 karakter / 60 bayt).
+  - Plaka eşleştirme yalnız tarayıcıda çözülmüş listeden yapılır; sunucuya plaka araması gitmez.
+- **Uçlar ve yetki (`src/arac.mjs`, `src/cihaz.mjs`, `src/kabul.mjs`):**
+  - `GET /api/yaghane/arac`, `POST /api/yaghane/arac`: ofis, patron (`yonetim_patron = 1` iken de günlük iş), `ofis` cihazı ve `kantar` cihazı (`"Bu aracı kaydet"`).
+  - `PUT /api/yaghane/arac/:id`, `DELETE /api/yaghane/arac/:id`: yalnız ofis, patron ve `ofis` cihazı; `kantar` cihazı `403 CIHAZ_YASAK`.
+  - `POST /api/yaghane/arac/:id/bos-agirlik`: ofis, patron, `ofis` ve `kantar` cihazı (kantarın yalnız boş ağırlığı ±%3 onayından sonra güncellemesi için dar uç; K7 `X-Anahtar-Izi` + `op_id`).
+  - `havuz` / `dolum` / `tv` → `403 CIHAZ_YASAK`; `havuzcu` → `403 YETKI_YOK`; destek oturumu (YD9 C8) → `403 DESTEK_YASAK`.
+  - Mevcut kabul uçları geriye dönük uyumlu genişletildi: `POST /kabul` (`arac_turu_sifreli`), `POST /kabul/:id/parca` (`tartim_yontemi`, `onceki_kg`, `yeni_kg` + `kabul_tartim`), `POST /kabul/:id/kapat` (`dara_kg`).
+- **Ofis kartı (`js/aracPanel.js`):** Ayarlar ve tarife sayfasında `#arac-ayar-kart` (eski görünümde `#arac-ayar-kart-eski`). Göç uygulandıysa
+  kabul akışı kapalıyken de görünür (sezon öncesi giriş). Anahtar yoksa `"Fabrika anahtarı gerekli"` gösterir; destek oturumunda gizli ve
+  `/arac` isteği atılmaz; kantar cihazında S7 kilidiyle DOM'dan kaldırılır.
+- **Kantar istasyonu (`js/kantarIstasyon.js`, `js/aracHesap.js`, `kantar-istasyon.css`):**
+  - **K1:** Tek büyük `"Araç geldi"` düğmesi; Bekleyenler'de gerçek araç türü (`"Fabrika transiti · 45 ABC 467"`, `"Kamyon · 09 KMY 88"`);
+    0 parçalı açık araçlarda satır içi onaylı `"Aracı iptal et"` (D1).
+  - **K_PLAKA:** Plaka önerileri (kayıtlı araçlar önce; D3 yazılan plaka öneride tekrarlanmaz). D2: açık kabul/dara bekleyen plaka yeni
+    kabul açmadan mevcut kabule/K4'e yönlenir. Kayıtlı araçta kart + otomatik akış (`"Değiştir"` ile bu seferlik değiştirilebilir);
+    kayıtsızda Dökme/Parçalı + tür çipleri (`Elle yaz` dahil) + `"☐ Bu aracı kaydet"`. Dökmede plaka isteğe bağlı, parçalıda zorunlu.
+  - **K2:** Ortak ilk tartım (dökme brüt veya parçalı ilk dolu tartım). Parçalıda ikincil `"Aracı tartmadan küçük kantara geç"` bağlantısı
+    (büyük kantarı olmayan fabrikalar için).
+  - **K3:** Parçalıda üst şerit (`"Araç şu an X kg · Araçta kalan mal ~Y kg"`), iki yöntem (`"Aracı tart"` varsayılan / `"Küçük kantar"`),
+    kayıtlı boş ağırlık varsa son kişi için `"Kayıtlı boş ağırlığı kullan"` (varsayılan kapalı), 0 parçada `"Aracı iptal et"` (D1).
+    Doğrulamalar: yeni > önceki engel, fark ≤ 0 engel, box darası ≥ fark engel; tutarsızlık uyarısı eşiği `max(20 kg, araç farkının %1'i)`
+    (engellemez, onay ister).
+  - **K4 & K5:** Kayıtlı araç boş tartıldığında (parçalı son parça gerçek tartım veya K4 dökme dara) ölçülen boş ağırlık kayıtlıdan
+    ±%3'ten fazla farklıysa K5'te `"Boş ağırlığı güncelle?"` sorulur (`POST /arac/:id/bos-agirlik`); soru açıkken 5 sn otomatik dönüş bekler.
+- **Testler:** `tests/sira_worker/arac.mjs`, `tests/sira_worker/arac_dokum.mjs`, `tests/sira_web/arac.mjs`, `tests/sira_web/kantar_istasyon.mjs`,
+  `tests/sira_e2e/e2e_yd14.mjs`. Web sürümü `zs-46`.
+
+
 
 

@@ -47,3 +47,6 @@ node --no-warnings tests/sira_worker/destek_ekrani.mjs
 node --no-warnings tests/sira_worker/cihaz.mjs
 # YD12: mal kabul akışı (goc-kabul.sql, sıra adaleti, dökme/parçalı, box darası, isimli KAYIT_ALINDI SMS, köprü, D1 dökümü, rol/cihaz/destek izinleri).
 node --no-warnings tests/sira_worker/kabul.mjs
+# YD14: kayıtlı araçlar, fark tartımı, göç, yetki tablosu ve D1 gizlilik dökümü.
+node --no-warnings tests/sira_worker/arac.mjs
+node --no-warnings tests/sira_worker/arac_dokum.mjs

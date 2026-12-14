@@ -14,3 +14,6 @@ node --no-warnings tests/sira_e2e/e2e_yd12.mjs
 node --no-warnings tests/sira_e2e/e2e_yd12_1.mjs
 # YD12.2: aynı akış telefon boyunda (390×760): yana taşma yok, K1/K2/K5 kaydırmadan sığar.
 KANTAR_EKRAN=390x760 EKRAN_ONEK=yd12-2-tel node --no-warnings tests/sira_e2e/e2e_yd12_1.mjs
+# YD14: kayıtlı araçlar, tek "Araç geldi", 3 parça fark tartımı, kayıtsız kamyon kaydetme ve D1 iptal (800×1280 ve 390×760).
+node --no-warnings tests/sira_e2e/e2e_yd14.mjs
+KANTAR_EKRAN=390x760 EKRAN_ONEK=yd14-tel node --no-warnings tests/sira_e2e/e2e_yd14.mjs

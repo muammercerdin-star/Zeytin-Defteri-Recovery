@@ -26,3 +26,5 @@ node --no-warnings tests/sira_web/cihaz.mjs
 node --no-warnings tests/sira_web/kabul.mjs
 # YD12.1: kantar istasyon ekranı (K1–K5), S7 menü kilidi (eski/v6/havuz/dolum), S2 kilo soyutlaması, E1/E2/E3 ve zs-42.
 node --no-warnings tests/sira_web/kantar_istasyon.mjs
+# YD14: kayıtlı araçlar, fark tartımı, D1–D3 düzeltmeleri, ofis kartı ve zs-46.
+node --no-warnings tests/sira_web/arac.mjs

@@ -872,8 +872,8 @@ console.log(JSON.stringify({ hatalar, istekler, kalanYasak, istasyonAktif }));
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-45", "S8: sw.js SURUM = zs-45 (telefon düzeni)");
-  esit(SURUM, "zs-45", "S8: surum.js SURUM = zs-45");
+  esit(swSurum, "zs-46", "S8: sw.js SURUM = zs-46 (YD14 kayıtlı araçlar + fark tartımı)");
+  esit(SURUM, "zs-46", "S8: surum.js SURUM = zs-46");
   for (const dosya of ["/yaghane/kantar-istasyon.css", "/yaghane/js/kantarIstasyonHesap.js", "/yaghane/js/kantarIstasyon.js"]) {
     check(sw.includes('"' + dosya + '"'), "S8: sw.js DOSYALAR içinde " + dosya);
   }
@@ -1158,9 +1158,27 @@ const yazdirmalar = [];
 const istekler = [];
 const kabuller = [];
 const sira = [];
+const araclar = [];
 let sonKabulId = 100;
 let sonSiraId = 200;
 let sonSiraNo = 0;
+let sonAracId = 50;
+const aracKey = await AN.aracAnahtari(sir, "ornekyaghane");
+araclar.push({
+  id: ++sonAracId,
+  veri_sifreli: await AN.aracSifrele(aracKey, "ornekyaghane", {
+    v: 1,
+    plaka: "45 ABC 467",
+    tur: "Transit",
+    gelis_sekli: "parcali",
+    fabrika_araci: true,
+    bos_kg: 1850,
+    not: "Köy toplama aracı",
+  }),
+  anahtar_izi: anahtarIzi,
+  olusturma: Date.now(),
+  guncelleme: Date.now(),
+});
 
 const loc = {
   origin: "https://sira.zeytindefteri.tr",
@@ -1222,6 +1240,7 @@ globalThis.fetch = async (url, init) => {
         kasa_acik: true,
         kantar_acik: true,
         kabul: { goc: true, acik: true, box_dara_kg: 32, sezon_randiman: 5 },
+        arac: { goc: true },
         istasyon: { acik: true, fis_turu: "etiket58" },
       },
       sms: { yaghane_id: 1, acik: true, kayit_acik: true, saglayici_hazir: true, kopru: false, durdu: false, bekleyen: 0 },
@@ -1233,13 +1252,31 @@ globalThis.fetch = async (url, init) => {
   if (yol.startsWith("/api/yaghane/uretici")) {
     return yanit(200, { ureticiler: [] });
   }
+  if (yol === "/api/yaghane/arac" && yontem === "GET") {
+    return yanit(200, { araclar: araclar.slice() });
+  }
+  if (yol === "/api/yaghane/arac" && yontem === "POST") {
+    const kayit = { id: ++sonAracId, veri_sifreli: govde.veri_sifreli, anahtar_izi: anahtarIzi, olusturma: Date.now(), guncelleme: Date.now() };
+    araclar.push(kayit);
+    return yanit(201, { arac: kayit });
+  }
+  const mBos = /^\\/api\\/yaghane\\/arac\\/(\\d+)\\/bos-agirlik$/.exec(yol);
+  if (mBos && yontem === "POST") {
+    const a = araclar.find((x) => x.id === Number(mBos[1]));
+    a.veri_sifreli = govde.veri_sifreli;
+    a.guncelleme = Date.now();
+    return yanit(200, { arac: a });
+  }
   if (yol === "/api/yaghane/kabul" && yontem === "POST") {
     const k = {
       id: ++sonKabulId,
       gun: "2026-12-14",
       plaka_sifreli: govde.plaka_sifreli || null,
+      arac_turu_sifreli: govde.arac_turu_sifreli || null,
       tur: govde.tur,
       brut_kg: govde.brut_kg ?? null,
+      son_tartim_kg: govde.brut_kg ?? null,
+      tartimlar: [],
       dara_kg: null,
       net_kg: null,
       durum: "isim_bekliyor",
@@ -1256,6 +1293,7 @@ globalThis.fetch = async (url, init) => {
     const k = kabuller.find((x) => x.id === kid);
     const id = ++sonSiraId;
     const no = ++sonSiraNo;
+    const sonTartim = govde.yeni_kg !== undefined ? govde.yeni_kg : k.son_tartim_kg;
     const satir = {
       id, sira_no: no, kod: String(1000 + no), token: "tok" + id, gun: "2026-12-14",
       kabul_id: kid, durum: "sirada", gelis: k.olusturma,
@@ -1267,10 +1305,13 @@ globalThis.fetch = async (url, init) => {
       dara_kg: k.tur === "dokme" ? k.dara_kg : (govde.tartilan_kg - govde.kg),
       bidon_adet: govde.bidon_adet ?? null, bidon_lt: govde.bidon_lt ?? null,
       net_kesin: k.tur === "parcali" || k.dara_kg !== null,
+      tartim_yontemi: govde.tartim_yontemi || "kucuk_kantar",
+      son_tartim_kg: k.tur === "parcali" ? sonTartim : null,
     };
     sira.push(satir);
     k.parca_sayisi += 1;
     k.sira_idler.push(id);
+    if (k.tur === "parcali") k.son_tartim_kg = sonTartim;
     if (k.tur === "dokme") k.durum = "tamam";
     return yanit(201, satir);
   }
@@ -1278,7 +1319,14 @@ globalThis.fetch = async (url, init) => {
   if (mKapat && yontem === "POST") {
     const k = kabuller.find((x) => x.id === Number(mKapat[1]));
     k.durum = "tamam";
-    return yanit(200, { id: k.id, durum: "tamam", parca_sayisi: k.parca_sayisi, net_kg: 956 });
+    if (govde && govde.dara_kg !== undefined) k.dara_kg = govde.dara_kg;
+    return yanit(200, { id: k.id, durum: "tamam", parca_sayisi: k.parca_sayisi, net_kg: 956, dara_kg: k.dara_kg });
+  }
+  const mIptal = /^\\/api\\/yaghane\\/kabul\\/(\\d+)\\/iptal$/.exec(yol);
+  if (mIptal && yontem === "POST") {
+    const k = kabuller.find((x) => x.id === Number(mIptal[1]));
+    k.durum = "iptal";
+    return yanit(200, { id: k.id, durum: "iptal" });
   }
   const mDara = /^\\/api\\/yaghane\\/kabul\\/(\\d+)\\/dara$/.exec(yol);
   if (mDara && yontem === "POST") {
@@ -1320,22 +1368,36 @@ const bulgular = {};
 bulgular.k1Acildi = kok && kok.dataset.kiEkran === "K1";
 bulgular.k1KantarKapali = kok.textContent.includes("Kantar bağlı değil · elle giriş");
 
-// 1) K1 → K2 (rakam tuşları) → İsim sonra → K5 (Karar 4)
-kok.querySelector('[data-ki-eylem="traktor"]').click();
+// 1) K1 "Araç geldi" → K_PLAKA (kayıtsız kamyon dökme + "Bu aracı kaydet") → K2 (rakam tuşları) → İsim sonra → K5
+kok.querySelector('[data-ki-eylem="arac-geldi"]').click();
+bulgular.kPlakaAcildi = kok.dataset.kiEkran === "K_PLAKA" && kok.getAttribute("data-form-acik") === "1";
+yaz(document.getElementById("ki-plaka"), "45 TR 101");
+kok.querySelector('[data-ki-akis="dokme"]').click();
+kok.querySelector('[data-ki-arac-tur="Kamyon"]').click();
+const kaydetKutu = document.getElementById("ki-arac-kaydet");
+kaydetKutu.checked = true;
+kaydetKutu.dispatch("change");
+kok.querySelector('[data-ki-eylem="plaka-devam"]').click();
+await bekle(() => kok.dataset.kiEkran === "K2");
 bulgular.k2Acildi = kok.dataset.kiEkran === "K2" && kok.getAttribute("data-form-acik") === "1";
+bulgular.aracKaydedildi = istekler.includes("POST /api/yaghane/arac");
 for (const t of ["2", "5", "0", "0"]) kok.querySelector('[data-ki-tus="' + t + '"]').click();
 bulgular.k2TusDeger = document.getElementById("ki-k2-brut").value;
-yaz(document.getElementById("ki-k2-plaka"), "45 TR 101");
 kok.querySelector('[data-ki-eylem="k2-sonra"]').click();
 await bekle(() => kok.dataset.kiEkran === "K5");
 bulgular.k5IsimBekliyor = kok.dataset.kiEkran === "K5" && kok.textContent.includes("İsim bekliyor") && !kok.querySelector('[data-ki-eylem="k5-etiket"]');
 kok.querySelector('[data-ki-eylem="k5-ana"]').click();
 await bekle(() => kok.dataset.kiEkran === "K1");
+bulgular.k1GercekTur = kok.textContent.includes("Kamyon · 45 TR 101");
 
-// 2) K1 → K3_PLAKA → K3 (2 mal sahibi: box darası engeli + 2 box 600 kg + çuval 420 kg) → K5 (E1 + Karar 3)
-kok.querySelector('[data-ki-eylem="transit"]').click();
-yaz(document.getElementById("ki-transit-plaka"), "45 TR 202");
-kok.querySelector('[data-ki-eylem="transit-devam"]').click();
+// 2) K1 → K_PLAKA (Kayıtlı Fabrika transiti 45 ABC 467 + D3 kontrolü) → K2 (tartımsız küçük kantar) → K3 (2 mal sahibi) → K5 (E1 + Karar 3)
+kok.querySelector('[data-ki-eylem="arac-geldi"]').click();
+yaz(document.getElementById("ki-plaka"), "45 ABC 467");
+bulgular.kayitliKart = Boolean(kok.querySelector('[data-ki-kayitli-kart]')) && kok.textContent.includes("Fabrika transiti · Parçalı · boş 1.850 kg");
+bulgular.d3CipYok = !kok.querySelector('[data-ki-plaka-cip="45 ABC 467"]');
+kok.querySelector('[data-ki-eylem="plaka-devam"]').click();
+await bekle(() => kok.dataset.kiEkran === "K2");
+kok.querySelector('[data-ki-eylem="k2-kucuk-kantarsiz"]').click();
 await bekle(() => kok.dataset.kiEkran === "K3");
 bulgular.k3Acildi = kok.dataset.kiEkran === "K3";
 
@@ -1381,6 +1443,47 @@ kok.querySelector('[data-ki-eylem="k4-onayla"]').click();
 await bekle(() => kok.dataset.kiEkran === "K5");
 bulgular.k4K5Acildi = kok.dataset.kiEkran === "K5" && kok.textContent.includes("914 kg");
 
+// 4) YD14: Kayıtlı Fabrika transiti 3 parça fark tartımı (3450 → 2780 → 2250 → 1920 [±%3 sorusu!]) + boş ağırlık güncelle
+kok.querySelector('[data-ki-eylem="k5-ana"]').click();
+await bekle(() => kok.dataset.kiEkran === "K1");
+kok.querySelector('[data-ki-eylem="arac-geldi"]').click();
+yaz(document.getElementById("ki-plaka"), "45 ABC 467");
+kok.querySelector('[data-ki-eylem="plaka-devam"]').click();
+await bekle(() => kok.dataset.kiEkran === "K2");
+yaz(document.getElementById("ki-k2-brut"), "3450");
+kok.querySelector('[data-ki-eylem="k2-parcali-kaydet"]').click();
+await bekle(() => kok.dataset.kiEkran === "K3");
+bulgular.farkBasSerit = kok.querySelector('[data-ki-arac-durum]').textContent;
+// 1. parça: 3450 → 2780 (2 box)
+kok.querySelector('[data-ki-eylem="k3-adet-arti"]').click();
+yaz(document.getElementById("ki-k3-ad"), "Mehmet Can");
+yaz(document.getElementById("ki-k3-kg"), "2780");
+kok.querySelector('[data-ki-eylem="k3-sonraki"]').click();
+await bekle(() => kok.querySelector('[data-ki-arac-durum]').textContent.includes("2.780"));
+bulgular.farkIkinciSerit = kok.querySelector('[data-ki-arac-durum]').textContent;
+// 2. parça (son): 2780 → 1920 (kayıtlı 1850'den %3,8 farklı → K5'te ±%3 güncelleme sorusu!)
+kok.querySelector('[data-ki-kap="cuval"]').click();
+yaz(document.getElementById("ki-k3-ad"), "Fatma Ak");
+yaz(document.getElementById("ki-k3-kg"), "1920");
+kok.querySelector('[data-ki-eylem="k3-bitir"]').click();
+await bekle(() => kok.dataset.kiEkran === "K5");
+bulgular.k5BosSoru = Boolean(kok.querySelector('[data-ki-bos-guncelle]')) && kok.textContent.includes("Boş ağırlığı güncelle?");
+kok.querySelector('[data-ki-eylem="k5-bos-evet"]').click();
+await bekle(() => kok.textContent.includes("Kayıtlı boş ağırlık 1.920 kg yapıldı"));
+bulgular.k5BosGuncellendi = istekler.some((x) => x.includes("/bos-agirlik")) && kok.textContent.includes("1.920 kg yapıldı");
+
+// 5) D1: K1 Bekleyenler'de 0 parçalı açık kamyonu iptal et
+kok.querySelector('[data-ki-eylem="k5-ana"]').click();
+await bekle(() => kok.dataset.kiEkran === "K1");
+const iptalBtn = kok.querySelector('[data-ki-arac-iptal]');
+bulgular.d1IptalVar = Boolean(iptalBtn);
+if (iptalBtn) {
+  iptalBtn.click();
+  kok.querySelector('[data-ki-arac-iptal-onay]').click();
+  await bekle(() => istekler.some((x) => x.includes("/iptal")));
+}
+bulgular.d1IptalEdildi = istekler.some((x) => x.includes("/iptal"));
+
 const yasakIstek = istekler.filter((i) => i.includes("/api/yaghane/cari") || i.includes("/api/yaghane/sms/bekleyen") || i.endsWith(" /api/yaghane/sms"));
 console.log(JSON.stringify({ hatalar, yasakIstek, bulgular }));
 `;
@@ -1401,10 +1504,15 @@ console.log(JSON.stringify({ hatalar, yasakIstek, bulgular }));
   const b = sonuc.bulgular || {};
   esit(b.k1Acildi, true, "Akış: K1 ana ekranı açıldı");
   esit(b.k1KantarKapali, true, "Akış (S2): kantar bağlı değil uyarısı K1'de göründü");
+  esit(b.kPlakaAcildi, true, "Akış (YD14): K1 'Araç geldi' → K_PLAKA açıldı");
+  esit(b.aracKaydedildi, true, "Akış (YD14): kayıtsız kamyon 'Bu aracı kaydet' ile POST /arac çağrıldı");
   esit(b.k2Acildi, true, "Akış: K2 açıldı ve data-form-acik='1' konuldu");
   esit(b.k2TusDeger, "2500", "Akış (S2): K2 rakam tuşları brüt kiloyu 2500 yaptı");
   esit(b.k5IsimBekliyor, true, "Akış (Karar 4): İsim sonra → K5 'İsim bekliyor' özeti ve etiketsiz");
-  esit(b.k3Acildi, true, "Akış (Karar 2): Transit plaka → K3 açıldı");
+  esit(b.k1GercekTur, true, "Akış (YD14): K1 Bekleyenler'de gerçek tür 'Kamyon · 45 TR 101' göründü");
+  esit(b.kayitliKart, true, "Akış (YD14): kayıtlı Fabrika transiti kartı K_PLAKA'da otomatik göründü");
+  esit(b.d3CipYok, true, "Akış (D3): yazılan plakanın kendisi öneri çipinde tekrar çıkmadı");
+  esit(b.k3Acildi, true, "Akış (YD14): K2 'Aracı tartmadan küçük kantara geç' → K3 açıldı");
   esit(b.s6BoxEngel, true, "Akış (S6): box darası ≥ tartılan iken kayıt düğmesi kapalı ve uyarı var");
   check(String(b.k3DaraSatir || "").includes("2 box × 32 kg") && String(b.k3DaraSatir || "").includes("536"), "Akış: K3 box dara satırı net 536 kg gösterdi");
   esit(b.k3CipGorundu, true, "Akış: Kaydedilen 1. mal sahibi üstte çip olarak göründü");
@@ -1417,6 +1525,12 @@ console.log(JSON.stringify({ hatalar, yasakIstek, bulgular }));
   esit(b.k4Gecerli, true, "Akış: K4 geçerli darada 914 kg net hesaplandı ve onay açıldı");
   check(String(b.k4SmsMetin || "").includes("sıraya alınır") && !String(b.k4SmsMetin || "").includes("gider"), "Akış (Karar 3): K4 bilgi kutusu 'sıraya alınır' yazar");
   esit(b.k4K5Acildi, true, "Akış: K4 onay → K5 914 kg net özetiyle açıldı");
+  check(String(b.farkBasSerit || "").includes("3.450") && String(b.farkBasSerit || "").includes("1.600"), "Akış (YD14): fark tartımı üst şeridi 3.450 kg ve kalan ~1.600 kg gösterdi");
+  check(String(b.farkIkinciSerit || "").includes("2.780") && String(b.farkIkinciSerit || "").includes("930"), "Akış (YD14): 1. parça sonrası üst şerit 2.780 kg ve kalan ~930 kg gösterdi");
+  esit(b.k5BosSoru, true, "Akış (YD14): ±%3 boş ağırlık farkında K5 onay sorusu çıktı");
+  esit(b.k5BosGuncellendi, true, "Akış (YD14): 'Evet, 1.920 kg yap' POST /arac/:id/bos-agirlik ile güncelledi");
+  esit(b.d1IptalVar, true, "Akış (D1): 0 parçalı bekleyen araçta 'Aracı iptal et' düğmesi göründü");
+  esit(b.d1IptalEdildi, true, "Akış (D1): onaylı araç iptali POST /kabul/:id/iptal çağırdı");
 }
 
 // ===================================================================== YD12.1 denetim: ofiste basılacak etiketler (saf)
