@@ -769,15 +769,16 @@ export function yagciIstasyonKur(b) {
     altIc.append(geri, ileri);
     altCubuk.append(altIc);
 
-    durumKutusunuGuncelle(s);
+    // Yeni çizilen öğeler henüz d.ekran'a takılmadığı için doğrudan verilir (yoksa her yeniden çizimde kutu gizli kalıyordu).
+    durumKutusunuGuncelle(s, durumKutu, ileri);
   }
 
-  function durumKutusunuGuncelle(s) {
-    if (!d.ekran) {
+  function durumKutusunuGuncelle(s, kutuOge, ileriOge) {
+    const kutu = kutuOge || (d.ekran ? d.ekran.querySelector("#yi-durum-kutu") : null);
+    const ileri = ileriOge || (d.ekran ? d.ekran.querySelector("#yi-y2-devam") : null);
+    if (!kutu && !ileri) {
       return;
     }
-    const kutu = d.ekran.querySelector("#yi-durum-kutu");
-    const ileri = d.ekran.querySelector("#yi-y2-devam");
     const hesap = mevcutHesap(s);
     if (kutu) {
       if (!hesap.kirilimGirildi) {

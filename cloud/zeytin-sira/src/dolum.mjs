@@ -275,6 +275,24 @@ export async function dolumOkuSatir(db, yaghaneId, siraId) {
     .first();
 }
 
+/**
+ * Yağ litresi kırılımsız düzeltildiğinde (/yag dolum'suz ya da ofis /duzelt) sira_dolum'daki tank_lt ve
+ * fark_lt güncel litreyle eşitlenir; kırılım ve onay olduğu gibi kalır. Kayıt ya da göç yoksa sessiz.
+ */
+export async function dolumTankEsitle(db, yaghaneId, siraId, yeniLt) {
+  const d = await dolumOkuSatir(db, yaghaneId, siraId);
+  if (!d) {
+    return false;
+  }
+  const tank = yuvarla2(Number(yeniLt));
+  const h = dolumFarkHesapla({ ...d, tank_lt: tank });
+  await db
+    .prepare("UPDATE sira_dolum SET tank_lt = ?, fark_lt = ? WHERE sira_id = ? AND yaghane_id = ?")
+    .bind(tank, h.fark_lt, siraId, yaghaneId)
+    .run();
+  return true;
+}
+
 /** Bitti geri alınınca sira_dolum kaydı da silinir (göç yoksa sessiz). */
 export async function dolumSil(db, yaghaneId, siraId) {
   if (!(await gocDolumVar(db))) {

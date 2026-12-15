@@ -503,6 +503,9 @@ const p2 = await istek("POST", "/api/yaghane/personel", { ad_sifreli: await A.pe
   const bekSonra = await istek("GET", "/api/yaghane/sms/bekleyen", undefined, P);
   check(!bekSonra.body.bekleyen.some((x) => x.sira_id === mF.body.id), "GONDERILDI sonrası /yag düzeltmesi yeni SMS tetiklemez");
   esit(gonderilenSmsler.length, smsSayiOnce, "tekrar SMS gönderilmedi");
+  // Denetim: kırılımsız ofis düzeltmesi sira_dolum.tank_lt ve fark_lt'yi güncel litreyle eşitler (kırılım aynen kalır)
+  const sdOfis = await db.prepare("SELECT tank_lt, fark_lt, dolu_adet, yarim_lt FROM sira_dolum WHERE sira_id = ?").bind(mF.body.id).first();
+  esit([Number(sdOfis.tank_lt), Number(sdOfis.fark_lt), Number(sdOfis.dolu_adet), Number(sdOfis.yarim_lt)], [275, -1, 4, 24], "ofis /yag 275: tank_lt 275, fark -1 (4×55+24+32=276), kırılım korunur");
 
   // Köprü modu (SMS_KOPRU_URL) uçtan uca: hitap ("Sayın") atlanır, kg ve lt gider
   const mKopru = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 15, kg: 750, ad_sifreli: await A.adSifrele(adAnahtar, "egeyag", "Fatma Demir") }, P);

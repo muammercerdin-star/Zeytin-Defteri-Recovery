@@ -48,6 +48,7 @@ import {
   dolumOkuSatir,
   dolumOlayiYaz,
   dolumSil,
+  dolumTankEsitle,
   yesilBidonLtOku,
 } from "./dolum.mjs";
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
@@ -2543,6 +2544,8 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       await sonucEkYaz(env, o, id, yag, asit);
       if (dolumVeri) {
         await dolumKaydet(env.DB, o, id, dolumVeri, simdi);
+      } else if (dolumVar) {
+        await dolumTankEsitle(env.DB, o.yaghane_id, id, yag);
       }
       if (dolumVar) {
         if (eskiYag === null) {
@@ -2880,6 +2883,9 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
         .bind(yag, id, o.yaghane_id)
         .run();
       await sonucEkYaz(env, o, id, yag, asit);
+      if (dolumVar) {
+        await dolumTankEsitle(env.DB, o.yaghane_id, id, yag);
+      }
       await randimanYaz(env, o, id, simdi, yazilanOlaylar);
     } else if (await sutunVar(env.DB, "sira", "asit")) {
       await env.DB.prepare("UPDATE sira SET asit = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'")
