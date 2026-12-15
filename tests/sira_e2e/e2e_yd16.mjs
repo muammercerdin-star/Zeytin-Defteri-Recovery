@@ -327,7 +327,7 @@ try {
   await dolum.click('[data-yi-satir="' + s4.id + '"]');
   await dolum.waitForSelector("#yi-tank-gosterge");
   const y2Baslangic = await dolum.textContent("#yagci-istasyon");
-  check(y2Baslangic.includes("Getirilen bidon: 6 × 55 lt"), "YD16.1 Y2: getirilen bidon 6 × 55 lt görünür");
+  check(y2Baslangic.includes("Getirilen bidon: 6 bidon · 330 lt"), "YD16.1 Y2: getirilen bidon 6 bidon · 330 lt görünür");
   await dolum.click('[data-yi-tus="3"]');
   await dolum.click('[data-yi-tus="8"]');
   await dolum.click('[data-yi-tus="5"]');
