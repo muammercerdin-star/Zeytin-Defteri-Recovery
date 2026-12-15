@@ -297,20 +297,35 @@ function patronGerekli(o) {
 
 // ===================================================================== GÜN LİSTESİ
 
+/** "YYYY-MM-DD" gününden n gün önceki gün (takvim hesabı, saat dilimsiz). */
+function gunEksi(gun, n) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(gun || ""));
+  if (!m) {
+    return String(gun || "");
+  }
+  const t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) - n));
+  return t.toISOString().slice(0, 10);
+}
+
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
 async function gorunenSatirlar(db, o, gun) {
   const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db)) + (await istasyonSutunlari(db, ""));
-  const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + ")";
+  // Önceki günden devreden ve gün içinde biten (teslim edilmemiş) satır da listede kalır; yoksa gece yarısını /
+  // gün başını geçen sıkım bitince ofisin Teslim ve tahsilat ekranından kayboluyordu. Pencere son 7 gün.
+  const devirVar = await sutunVar(db, "sira", "teslim");
+  const devir = devirVar ? " OR (durum = 'bitti' AND teslim IS NULL AND gun >= ?)" : "";
+  const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + devir + ")";
+  const bag = devirVar ? [o.yaghane_id, gun, gunEksi(gun, 7)] : [o.yaghane_id, gun];
   // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
   // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
   try {
-    const r = await db.prepare("SELECT " + alanlar + ", (ad_maske IS NOT NULL) AS maske_var" + kosul).bind(o.yaghane_id, gun).all();
+    const r = await db.prepare("SELECT " + alanlar + ", (ad_maske IS NOT NULL) AS maske_var" + kosul).bind(...bag).all();
     return (r.results || []).map((s) => ({ ...s, maske_var: Boolean(s.maske_var) }));
   } catch (e) {
     if (!/no such column|has no column/i.test(String(e && e.message))) {
       throw e;
     }
-    const r = await db.prepare("SELECT " + alanlar + kosul).bind(o.yaghane_id, gun).all();
+    const r = await db.prepare("SELECT " + alanlar + kosul).bind(...bag).all();
     return r.results || [];
   }
 }

@@ -506,6 +506,19 @@ const p2 = await istek("POST", "/api/yaghane/personel", { ad_sifreli: await A.pe
   // Denetim: kırılımsız ofis düzeltmesi sira_dolum.tank_lt ve fark_lt'yi güncel litreyle eşitler (kırılım aynen kalır)
   const sdOfis = await db.prepare("SELECT tank_lt, fark_lt, dolu_adet, yarim_lt FROM sira_dolum WHERE sira_id = ?").bind(mF.body.id).first();
   esit([Number(sdOfis.tank_lt), Number(sdOfis.fark_lt), Number(sdOfis.dolu_adet), Number(sdOfis.yarim_lt)], [275, -1, 4, 24], "ofis /yag 275: tank_lt 275, fark -1 (4×55+24+32=276), kırılım korunur");
+  // Saha denetimi: önceki günden devreden ve bugün biten (teslim edilmemiş) satır ofisin /gun listesinde kalır
+  const gunSatir = await db.prepare("SELECT gun FROM sira WHERE id = ?").bind(mF.body.id).first();
+  const gunTarih = new Date(gunSatir.gun + "T00:00:00Z");
+  const gunOnce = (n) => new Date(gunTarih.getTime() - n * 86400000).toISOString().slice(0, 10);
+  await db.prepare("UPDATE sira SET gun = ? WHERE id = ?").bind(gunOnce(1), mF.body.id).run();
+  const gunDevir = await istek("GET", "/api/yaghane/gun", undefined, P);
+  const devirSatir = gunDevir.body.sira.find((x) => x.id === mF.body.id);
+  check(Boolean(devirSatir) && devirSatir.durum === "bitti", "dünden devreden biten satır (teslim bekliyor) /gun listesinde");
+  check(Number(gunDevir.body.ozet.yag_kg) === 0, "devreden satırın yağı bugünün özetine eklenmez");
+  await db.prepare("UPDATE sira SET gun = ? WHERE id = ?").bind(gunOnce(8), mF.body.id).run();
+  const gunEski = await istek("GET", "/api/yaghane/gun", undefined, P);
+  check(!gunEski.body.sira.some((x) => x.id === mF.body.id), "7 günden eski biten satır listeye girmez");
+  await db.prepare("UPDATE sira SET gun = ? WHERE id = ?").bind(gunSatir.gun, mF.body.id).run();
 
   // Köprü modu (SMS_KOPRU_URL) uçtan uca: hitap ("Sayın") atlanır, kg ve lt gider
   const mKopru = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 15, kg: 750, ad_sifreli: await A.adSifrele(adAnahtar, "egeyag", "Fatma Demir") }, P);
