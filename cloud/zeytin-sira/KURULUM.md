@@ -132,6 +132,15 @@ veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bi
    destek oturumu hemen düşer.
 4. Konsol: `https://sira.zeytindefteri.tr/destek/`.
 
+## 4g. Yağcı istasyonu göçü (YD16; isteğe bağlı)
+
+1. **Göç sırası:** `goc-sms.sql` → `goc-istasyon.sql` → `goc-yetki.sql` → `goc-stok.sql` → `goc-destek.sql` →
+   `goc-cihaz.sql` → `goc-kabul.sql` → `goc-arac.sql` → `goc-iz.sql` → **`goc-dolum.sql`**.
+2. Göçten önce D1 → `zeytin-sira` → **Time Travel** geri dönüş noktasını not et (`olay` tablosu satır sayısı bekçisi
+   `goc_dolum_denetim` ile 28 → 30 koda genişletilir; mevcut satırlar ve kimlikler korunur).
+3. Göç uygulanmadan da sistem bozulmadan çalışır (`ayar.dolum.goc = false`); göç sonrası `yaghane.yesil_bidon_lt` (55)
+   ve `yaghane.skt_ay` (12) ofis Ayarlar › **Dolum ve yağ etiketi** kartından ayarlanır.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

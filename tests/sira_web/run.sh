@@ -30,3 +30,5 @@ node --no-warnings tests/sira_web/kantar_istasyon.mjs
 node --no-warnings tests/sira_web/arac.mjs
 # YD15: personel kripto, QR kartı, ortak cihaz nöbeti, 10 dk düzeltme, etiket kuyruğu ve İz kaydı (zs-47).
 node --no-warnings tests/sira_web/iz.mjs
+# YD16: yağcı istasyonu (Y1–Y5), randıman ekleri, kırılım, litreli SMS eşliği, bidon etiketi, TV çağrısı, ofis ön doldurma, çevrimdışı kuyruk 400/403 hatası (zs-48).
+node --no-warnings tests/sira_web/yagci.mjs

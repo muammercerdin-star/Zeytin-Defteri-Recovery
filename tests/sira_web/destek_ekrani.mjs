@@ -440,6 +440,7 @@ const D1_LISTESI = [
     ["/api/yaghane/sira/5/teslim", "POST", {}],
     ["/api/yaghane/sira/5/geri", "POST", { beklenen: "teslim" }],
     ["/api/yaghane/sira/5/bitti", "POST", { yag_kg: 40 }],
+    ["/api/yaghane/sira/5/bitti", "POST", { dolum: { tank_lt: 40, dolu_adet: 1 } }],
     ["/api/yaghane/sira/5/yag", "POST", { yag_kg: 40 }],
     ["/api/yaghane/kasa", "POST", {}],
     ["/api/yaghane/kasa", "GET", undefined],
@@ -451,6 +452,8 @@ const D1_LISTESI = [
     ["/api/yaghane/sms/gonder", "POST", {}],
     ["/api/yaghane/ayar", "PUT", { destek_izni: 0 }],
     ["/api/yaghane/ayar", "PUT", { yonetim_patron: 0 }],
+    ["/api/yaghane/ayar", "PUT", { yesil_bidon_lt: 60 }],
+    ["/api/yaghane/ayar", "PUT", { skt_ay: 18 }],
   ];
   for (const [yol, yontem, govde] of yasaklar) {
     const once = cagrilar.length;

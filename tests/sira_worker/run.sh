@@ -53,3 +53,5 @@ node --no-warnings tests/sira_worker/arac_dokum.mjs
 # YD15: iz kaydı, personel kartları, ortak cihaz nöbeti, 10 dk düzeltme ve D1 gizlilik dökümü.
 node --no-warnings tests/sira_worker/iz.mjs
 node --no-warnings tests/sira_worker/iz_dokum.mjs
+# YD16: yağcı istasyonu, sira_dolum göçü, kırılım/fark, 10 dk dolum düzeltme, litreli SMS, fiyat gizleme ve D1 dökümü.
+node --no-warnings tests/sira_worker/dolum.mjs

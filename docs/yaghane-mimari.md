@@ -754,6 +754,58 @@ ekranını açmak.
 - **Testler:** `tests/sira_worker/iz.mjs`, `tests/sira_worker/iz_dokum.mjs`, `tests/sira_worker/destek.mjs` (C8),
   `tests/sira_web/iz.mjs`, `tests/sira_e2e/e2e_yd15.mjs`. Web sürümü `zs-47`.
 
+## Yağcı istasyonu (YD16)
+
+**Amaç:** Dolum cihazında (`cihaz.rol === "dolum"`) kabul akışı açıkken (`kabul_acik = 1`) yağcının tank sayacını,
+bidon kırılımını ve fabrikadan verdiği teneke/bidon adedini tek odaklı Y1–Y5 ekranında girmesi; ofis etiket kuyruğuna
+kap başına adsız yağ etiketi düşmesi; teslim ekranında teneke/bidon adedinin hazır gelmesi; TV'de 60 saniyelik adsız
+çağrı kutusu ve kabul açıkken litreli `SIKIM_BITTI` SMS'i.
+
+- **Hasat kuralı:** `kabul_acik = 0` iken veya normal havuzcu / havuz cihazında hiçbir şey değişmez; mevcut YD3 Dolum
+  ekranı (`istasyon.js`) olduğu gibi çalışır. `havuzcu.html`, `ofis.html` gövdesi ve `tv.html` değiştirilmez.
+- **Göç (`cloud/zeytin-sira/goc-dolum.sql`):**
+  - Yeni sütunlar: `yaghane.yesil_bidon_lt` (`INTEGER NOT NULL DEFAULT 55 CHECK (BETWEEN 1 AND 250)`),
+    `yaghane.skt_ay` (`INTEGER NOT NULL DEFAULT 12 CHECK (BETWEEN 1 AND 36)`).
+  - Yeni tablo: `sira_dolum` (`sira_id PRIMARY KEY REFERENCES sira(id) ON DELETE CASCADE`, `yaghane_id`, `tank_lt`,
+    `bidon_lt`, `dolu_adet`, `yarim_lt`, `teneke16_adet`, `bidon5_adet`, `fark_lt`, `fark_onaylandi`, `cihaz_id`,
+    `personel_id`, `zaman`). Kişisel veri yoktur; 90 gün temizliğinde (`temizlik.mjs`) `sira` ile birlikte silinir.
+  - `olay` tablosu güvenli `olay_yeni` + satır sayısı bekçisi (`goc_dolum_denetim`) ile 28'den 30 koda çıkarılır:
+    `+YAG_GIRILDI`, `+YAG_DUZELTILDI`. Android `/api/yaghane/olaylar` uyumu korunur (`UYARI_OLAY_KOSULU` bu iki kodu
+    uyarı saymaz; ofisteki `GET /api/yaghane/iz` tamamını gösterir).
+  - Göçsüz uyum (`sema.mjs` → `gocDolumVar`): göç uygulanmadan `/gun` → `ayar.dolum.goc = false`, `bitti`/`yag`
+    isteklerindeki `dolum` alanı yok sayılır, `PUT /ayar` ile `yesil_bidon_lt`/`skt_ay` `503 GOC_GEREKLI` döner.
+- **Kırılım, tank farkı ve 10 dk düzeltme (`src/dolum.mjs`, `src/api.mjs`):**
+  - `tank_lt = yag_kg <= sira.kg`, `dolu_adet` / `teneke16_adet` / `bidon5_adet` 0–200, `yarim_lt` 0–1000, `bidon_lt` 1–250.
+  - Sunucu `fark_lt = tank_lt - (dolu_adet × bidon_lt + yarim_lt + teneke16_adet × 16 + bidon5_adet × 5)` değerini kendisi
+    hesaplar (istemcinin gönderdiği `fark_lt` yok sayılır). Kırılımın tamamı 0 ise yalnız tank yazılır (`fark_lt = 0`).
+  - Eşik `max(2 lt, tank × %1)` aşılırsa `fark_onaylandi: 1` zorunludur; yoksa `400 FARK_ONAY_GEREKLI` döner.
+  - Dolum cihazı kendi girdiği (ortak cihazda kendi nöbetinin girdiği) kaydı `bitis + 10 dk` içinde `/yag` ile
+    düzeltebilir; süre dolunca `403 DUZELTME_SURESI_DOLDU`, başka cihaz `403 BASKA_CIHAZ`, başka personel
+    `403 BASKA_PERSONEL`. Ofis/patron süresizdir.
+  - Çevrimdışı kuyrukta `bitti`/`yag` isteği `400 FARK_ONAY_GEREKLI` veya `403 DUZELTME_SURESI_DOLDU` alırsa sessizce
+    düşmez; `#yagci-istasyon` üstünde görünür hata kartı ve yeniden deneme eylemi (`Tank doğru · yeniden gönder` /
+    `Yeniden dene`) gösterilir.
+- **Sıfır fiyat ilkesi ve yetkiler (`src/dolum.mjs`, `src/yetki.mjs`, `src/destek.mjs`):**
+  - Dolum cihazına giden hiçbir JSON yanıtında (`GET /gun`, `POST /bitti`, `POST /yag`, `GET /nobet`) `teneke16_kurus`,
+    `bidon5_kurus` veya `ucret_kg` alanları bulunmaz (`dolumFiyatTemizle`). Y3 yalnız `ayar.dolum.teneke16_var` ve
+    `bidon5_var` bayraklarını kullanır.
+  - `yesil_bidon_lt` ve `skt_ay` alanları `KISITLI_AYAR_ALANLARI` içindedir (`yonetim_patron = 1` iken yalnız patron);
+    cihazlar `403 CIHAZ_YASAK`, havuzcu `403 YETKI_YOK`, destek oturumu `403 DESTEK_YASAK`. Destek oturumunun gövdesiz
+    `bitti` yetkisi değişmez; `dolum` nesneli `bitti` ve `yag` yasaktır.
+- **Litreli `SIKIM_BITTI` SMS (`src/sms.mjs`, `sms.js`, `yagciHesap.js`):**
+  - `kabul_acik = 1` iken: `<Fabrika>: Sayın <Ad Soyad>, <zeytin kg> kg zeytininizden <yağ lt> lt yağ çıktı. Ofise geçebilirsiniz. Kod <kod>.`
+  - Ad yalnız ofis sekmesinden gönderim anında bellekte (RAM) iletilir, D1'e yazılmaz; `SMS_KOPRU_URL` köprü modunda
+    hitap atlanır. 2 SMS sayfası sınırı `smsSayfaSayisi(metin).sayfa <= 2` ile denetlenir; aşarsa ad kısaltılır.
+  - `GONDERILDI` sonrası `/yag` düzeltmesi ikinci SMS atmaz; gönderilmeden düzeltildiyse yeni litre ile gider.
+- **TV çağrısı, bidon etiketi ve ofis ön doldurma:**
+  - `tv.js` (varsayılan TV ve v6): biten sıraları `bitis` zamanına göre 60 sn büyük `#tv-cagri` kutusunda
+    (`"Yağınız çıktı · <sira_no> · Ofise geçebilirsiniz"`, adsız) art arda gösterir.
+  - `etiketKuyrugu.js` + `fis.js`: her kap ofis kuyruğunda ayrı `"Yağ etiketi"` satırı (`<kod>:yag:<kap_no>`, kantar
+    anahtarıyla çakışmaz); 58 mm termal ve A4 kesilebilir baskı; QR yalnız `ZD:P-<GGAAYY>-<sira_no>`, müşteri adı asla
+    basılmaz.
+  - `cari.js` (`varsayilanDagitim`) + `kasa.js`: ofis teslim ekranında `teneke16_adet` ve `bidon5_adet` hazır gelir.
+- **Testler:** `tests/sira_worker/dolum.mjs`, `tests/sira_web/yagci.mjs`, `tests/sira_e2e/e2e_yd16.mjs`. Web sürümü `zs-48`.
+
 
 
 
