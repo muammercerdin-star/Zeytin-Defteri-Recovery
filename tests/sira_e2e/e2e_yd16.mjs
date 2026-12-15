@@ -210,6 +210,10 @@ try {
     headers: { Origin: SITE },
   });
   const s4 = await s4Res.json();
+  check(
+    s4Res.status() === 201 && s4.bidon_adet === 6 && s4.bidon_lt === 55,
+    "YD16.1 s4 kaydı bidon_adet = 6 ve bidon_lt = 55 ile oluştu"
+  );
   await patCtx.request.post(SITE + "/api/yaghane/sira/" + s4.id + "/baslat", {
     data: { op_id: "e2e-yd16-b4" },
     headers: { Origin: SITE },
@@ -322,6 +326,8 @@ try {
   // 2b) YD16.1: 6 bidon getirilen kayıt → tank 385 → 6 dolu + 55 yarım → "Evet, fabrikadan" → onay
   await dolum.click('[data-yi-satir="' + s4.id + '"]');
   await dolum.waitForSelector("#yi-tank-gosterge");
+  const y2Baslangic = await dolum.textContent("#yagci-istasyon");
+  check(y2Baslangic.includes("Getirilen bidon: 6 × 55 lt"), "YD16.1 Y2: getirilen bidon 6 × 55 lt görünür");
   await dolum.click('[data-yi-tus="3"]');
   await dolum.click('[data-yi-tus="8"]');
   await dolum.click('[data-yi-tus="5"]');

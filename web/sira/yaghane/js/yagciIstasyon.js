@@ -746,6 +746,11 @@ export function yagciIstasyonKur(b) {
     doluSatir.append(doluBilgi, doluKontrol);
     kirilimKart.append(doluSatir);
 
+    let durumKutu = null;
+    let ileri = null;
+    let soruKutu = null;
+    let fabOzet = null;
+
     const yarimSatir = el("div", "yi-satir-sayac");
     const yarimEtiket = el("label", "yi-sayac-etiket");
     yarimEtiket.htmlFor = "yi-yarim";
@@ -763,7 +768,8 @@ export function yagciIstasyonKur(b) {
       d.farkOnay = false;
       d.onay = {};
       d.hata = "";
-      durumKutusunuGuncelle(s);
+      const guncelSatir = satirGetir(d.satirId) || s;
+      durumKutusunuGuncelle(guncelSatir, durumKutu, ileri, soruKutu, fabOzet);
     });
     yarimSatir.append(yarimEtiket, yarimGiris);
     kirilimKart.append(yarimSatir);
@@ -776,7 +782,7 @@ export function yagciIstasyonKur(b) {
         cizEkran();
       });
       fabBtn.id = "yi-fabrika-ac";
-      const fabOzet = el(
+      fabOzet = el(
         "span",
         null,
         fabrikaAmbalajOzetMetni(d.teneke16Adet, d.bidon5Adet, d.yesilFabrikaAdet, bidonLt) + " ›"
@@ -786,7 +792,7 @@ export function yagciIstasyonKur(b) {
       kirilimKart.append(fabBtn);
     }
 
-    const durumKutu = el("div", "yi-kutu-durum gizli");
+    durumKutu = el("div", "yi-kutu-durum gizli");
     durumKutu.id = "yi-durum-kutu";
     durumKutu.setAttribute("role", "status");
     kirilimKart.append(durumKutu);
@@ -794,7 +800,7 @@ export function yagciIstasyonKur(b) {
     izgara.append(tankKart, kirilimKart);
     govde.append(izgara);
 
-    const soruKutu = el("div", "yi-yesil-soru gizli");
+    soruKutu = el("div", "yi-yesil-soru gizli");
     soruKutu.id = "yi-yesil-soru";
     soruKutu.setAttribute("role", "status");
     govde.append(soruKutu);
@@ -809,13 +815,13 @@ export function yagciIstasyonKur(b) {
     const altIc = el("div", "yi-alt-ic");
     const geri = dugme("← Geri", "yi-alt-dugme", () => y1eDon());
     geri.id = "yi-y2-geri";
-    const ileri = dugme("Devam →", "ana yi-alt-dugme", y2Ilerle);
+    ileri = dugme("Devam →", "ana yi-alt-dugme", y2Ilerle);
     ileri.id = "yi-y2-devam";
     altIc.append(geri, ileri);
     altCubuk.append(altIc);
 
     // Yeni çizilen öğeler henüz d.ekran'a takılmadığı için doğrudan verilir (yoksa her yeniden çizimde kutu gizli kalıyordu).
-    durumKutusunuGuncelle(s, durumKutu, ileri, soruKutu);
+    durumKutusunuGuncelle(s, durumKutu, ileri, soruKutu, fabOzet);
   }
 
   function yesilSoruKutusunuGuncelle(s, soruOge) {
@@ -860,10 +866,10 @@ export function yagciIstasyonKur(b) {
     kutu.append(dugmeler);
   }
 
-  function durumKutusunuGuncelle(s, kutuOge, ileriOge, soruOge) {
+  function durumKutusunuGuncelle(s, kutuOge, ileriOge, soruOge, fabOzetOge) {
     const kutu = kutuOge || (d.ekran ? d.ekran.querySelector("#yi-durum-kutu") : null);
     const ileri = ileriOge || (d.ekran ? d.ekran.querySelector("#yi-y2-devam") : null);
-    const fabOzet = d.ekran ? d.ekran.querySelector("#yi-fabrika-ozet") : null;
+    const fabOzet = fabOzetOge || (d.ekran ? d.ekran.querySelector("#yi-fabrika-ozet") : null);
     if (fabOzet) {
       fabOzet.textContent =
         fabrikaAmbalajOzetMetni(d.teneke16Adet, d.bidon5Adet, d.yesilFabrikaAdet, yesilBidonLt()) + " ›";

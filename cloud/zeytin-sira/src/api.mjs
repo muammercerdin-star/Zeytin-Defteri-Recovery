@@ -933,6 +933,30 @@ async function yeniMusteri(request, env, simdi) {
         throw new Hata(404, "YOK", "Üretici bulunamadı.");
       }
     }
+    let bidonAdet = null;
+    let bidonLt = null;
+    const bidonGeldi =
+      Object.prototype.hasOwnProperty.call(veri, "bidon_adet") ||
+      Object.prototype.hasOwnProperty.call(veri, "bidon_lt");
+    if (bidonGeldi) {
+      const adetBos = bosIse(veri.bidon_adet) || veri.bidon_adet === "";
+      const ltBos = bosIse(veri.bidon_lt) || veri.bidon_lt === "";
+      if (!adetBos || !ltBos) {
+        if (adetBos !== ltBos) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Getirilen bidon için adet ve litre birlikte girilmeli.");
+        }
+        const adet = tamSayi(veri.bidon_adet, 1, 200);
+        const lt = sayi(veri.bidon_lt, 0.5, 1000);
+        if (adet === null || lt === null) {
+          throw new Hata(400, "GECERSIZ_ISTEK", "Bidon adedi ya da litresi geçersiz.");
+        }
+        if (!(await gocKabulVar(env.DB))) {
+          throw new Hata(503, "GOC_GEREKLI", "Bidon bilgisi için veritabanı güncellemesi (goc-kabul.sql) henüz uygulanmadı.");
+        }
+        bidonAdet = adet;
+        bidonLt = lt;
+      }
+    }
     const gun = yaghaneGunu(simdi, o.gun_baslangic);
     // Çiftçiye söylenen tahmini başlama: kuyruğun o anki sonu (bu müşteri eklenmeden önce). İsabet ölçümü için saklanır.
     const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
@@ -995,6 +1019,11 @@ async function yeniMusteri(request, env, simdi) {
             .bind(ureticiId, r.meta.last_row_id, o.yaghane_id)
             .run();
         }
+        if (bidonAdet !== null) {
+          await env.DB.prepare("UPDATE sira SET bidon_adet = ?, bidon_lt = ? WHERE id = ? AND yaghane_id = ?")
+            .bind(bidonAdet, bidonLt, r.meta.last_row_id, o.yaghane_id)
+            .run();
+        }
         if (await gocIzVar(env.DB)) {
           const kim = olayKimlik(o);
           await env.DB.prepare(
@@ -1013,6 +1042,10 @@ async function yeniMusteri(request, env, simdi) {
         };
         if (ureticiId !== null) {
           sonuc.uretici_id = ureticiId;
+        }
+        if (bidonAdet !== null) {
+          sonuc.bidon_adet = bidonAdet;
+          sonuc.bidon_lt = bidonLt;
         }
         if (kodDegisti) {
           sonuc.kod_degisti = true;

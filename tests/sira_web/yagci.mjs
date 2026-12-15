@@ -681,6 +681,124 @@ function esit(a, b, m) {
     check(globalThis.document.querySelector("#yi-yesil-soru").classList.contains("gizli"), "Hayır sonrası soru kutusu kapandı");
     globalThis.document.querySelector("[data-yi-dolu-arti]").click();
     check(globalThis.document.querySelector("#yi-yesil-soru").classList.contains("gizli"), "Hayır sonrası aynı kayıtta soru tekrar açılmaz");
+    globalThis.document.querySelector("#yi-y2-geri").click();
+
+    // 10d) YD16.1 denetim: gerçek Worker POST /sira + dolum /gun yanıtıyla sahte DOM E2E yeniden üretimi
+    // + arka planda bidon_adet güncellendikten sonra #yi-yarim input'unda soru kutusunun anında açılması
+    {
+      const { D1 } = await import(pathToFileURL(join(root, "tests/sira_worker/d1.mjs")).href);
+      const { handle } = await import(pathToFileURL(join(workerDir, "worker.js")).href);
+      const Sema = await import(pathToFileURL(join(workerDir, "src/sema.mjs")).href);
+      const tohumMod = await import(pathToFileURL(join(workerDir, "tohum.mjs")).href);
+      const Esleme = await import(pathToFileURL(join(root, "web/sira/yaghane/js/eslesme.js")).href);
+      const Anahtar = await import(pathToFileURL(join(root, "web/sira/yaghane/js/anahtar.js")).href);
+      Sema.sutunOnbellegiSifirla();
+      const tDb = new D1();
+      tDb.exec(readFileSync(join(workerDir, "schema.sql"), "utf8"));
+      for (const g of [
+        "goc-sms.sql",
+        "goc-istasyon.sql",
+        "goc-yetki.sql",
+        "goc-stok.sql",
+        "goc-destek.sql",
+        "goc-cihaz.sql",
+        "goc-kabul.sql",
+        "goc-arac.sql",
+        "goc-iz.sql",
+        "goc-dolum.sql",
+        "goc-dolum-2.sql",
+      ]) {
+        tDb.exec(readFileSync(join(workerDir, g), "utf8"));
+      }
+      const T0 = Date.parse("2026-12-14T09:00:00Z");
+      const arg = tohumMod.argumanlar(["--fabrika", "Ege Yağ", "--kisa", "egeyag", "--ofis", "ofis1", "--havuzcu", "havuz1", "--tekrar", "2000"]);
+      tDb.exec(await tohumMod.tohumSql(arg, { ofis: "ofis-sifresi-1", havuzcu: "havuz-sifresi-1" }, T0));
+      tDb.exec("UPDATE kullanici SET patron = 1 WHERE kullanici_adi = 'ofis1'");
+      const tEnv = { DB: tDb, GIZLI_TUZ: "yd16-1b-web-test-tuz-0123456789abcdef0123456789", SITE_ORIGIN: "https://sira.zeytindefteri.tr" };
+      const req = async (m, p, b, c) => {
+        const headers = { "CF-Connecting-IP": "198.51.100.19", Origin: tEnv.SITE_ORIGIN, ...(c || {}) };
+        const init = { method: m, headers };
+        if (b !== undefined) {
+          headers["Content-Type"] = "application/json";
+          init.body = JSON.stringify(b);
+        }
+        const r = await handle(new Request(tEnv.SITE_ORIGIN + p, init), tEnv, { waitUntil() {} }, T0);
+        const txt = await r.text();
+        return { status: r.status, body: txt ? JSON.parse(txt) : null, cerez: r.headers.get("set-cookie") || "" };
+      };
+      const gir = await req("POST", "/api/yaghane/giris", { kullanici_adi: "ofis1", sifre: "ofis-sifresi-1" });
+      const P = { Cookie: gir.cerez.split(";")[0] };
+      const tSir = Uint8Array.from({ length: 20 }, (_, i) => i + 11);
+      await req("PUT", "/api/yaghane/anahtar", { iz: await Anahtar.iz(tSir, "egeyag") }, P);
+      await req("PUT", "/api/yaghane/ayar", { kabul_acik: 1, istasyon_acik: 1, bidon_yesil_kurus: 25000 }, P);
+
+      // Gerçek dolum cihazı eşleştirip /gun yanıtını dolum rolüyle çek (Chrome E2E ile birebir)
+      const pCift = await Esleme.ecdhAnahtarUret();
+      const dCift = await Esleme.ecdhAnahtarUret();
+      const gParca = Esleme.yeniGizliParca();
+      const dav = await req("POST", "/api/yaghane/cihazlar/davet", { ad: "Dolum E2E", rol: "dolum", patron_acik_anahtar: pCift.acik }, P);
+      const es = await req("POST", "/api/kur/esles", { belirtec: dav.body.belirtec, cihaz_acik_anahtar: dCift.acik });
+      const sAnahtar = await Esleme.anahtarPaketle(pCift.gizli, dCift.acik, tSir, {
+        gizliParca: gParca,
+        kisaAd: "egeyag",
+        davetId: dav.body.id,
+        patronAcik: pCift.acik,
+      });
+      await req("POST", "/api/yaghane/cihazlar/davet/" + dav.body.id + "/onayla", { patron_acik_anahtar: pCift.acik, sifreli_anahtar: sAnahtar }, P);
+      const tam = await req("POST", "/api/kur/tamamla", { belirtec: dav.body.belirtec, eslesme_jetonu: es.body.eslesme_jetonu, kalici_depolama: true, surum: "zs-50" });
+      const D = { Cookie: tam.cerez.split(";")[0] };
+
+      const sYeni = await req("POST", "/api/yaghane/sira", { op_id: "yd16-1b-s4", kasa: 40, kg: 1925, bidon_adet: 6, bidon_lt: 55 }, P);
+      await req("POST", "/api/yaghane/sira/" + sYeni.body.id + "/baslat", { op_id: "yd16-1b-b4" }, P);
+      const gunYanit = await req("GET", "/api/yaghane/gun", undefined, D);
+      const gunSatir = gunYanit.body.sira.find((x) => x.id === sYeni.body.id);
+      esit(gunSatir && gunSatir.bidon_adet, 6, "denetim yeniden üretim: POST /sira + dolum /gun satırında bidon_adet = 6");
+
+      // Gerçek dolum /gun yanıtını sahte DOM'lu Yağcı istasyonuna besle (tank 385, 6 dolu, #yi-yarim = "55")
+      veri.ayar = gunYanit.body.ayar;
+      veri.sira = gunYanit.body.sira;
+      yi.ciz();
+      globalThis.document.querySelector('[data-yi-satir="' + sYeni.body.id + '"]').click();
+      for (const t of ["3", "8", "5"]) {
+        globalThis.document.querySelector('[data-yi-tus="' + t + '"]').click();
+      }
+      for (let i = 0; i < 6; i++) {
+        globalThis.document.querySelector("[data-yi-dolu-arti]").click();
+      }
+      const yarim2 = globalThis.document.querySelector("#yi-yarim");
+      yarim2.value = "55";
+      yarim2.trigger("input");
+      const soru2 = globalThis.document.querySelector("#yi-yesil-soru");
+      check(
+        Boolean(soru2) &&
+          !soru2.classList.contains("gizli") &&
+          soru2.textContent.includes("Çiftçi 6 bidon getirmiş, 7 kap doldu. 1 bidon fabrikadan mı verildi?"),
+        "denetim yeniden üretim (sahte DOM): gerçek POST /sira → dolum /gun → 385 lt / 6 dolu / 55 yarım sonrası soru görünür"
+      );
+      globalThis.document.querySelector("#yi-y2-geri").click();
+
+      // Arka planda bidon_adet güncellenince #yi-yarim input olayında güncel satır okunur
+      veri.sira = [
+        { id: 33, sira_no: 25, kod: "7788", durum: "isleniyor", baslama: T0, kg: 1925, kap: "kasa", kasa: 40, bidon_adet: null, bidon_lt: null },
+      ];
+      yi.ciz();
+      globalThis.document.querySelector('[data-yi-satir="33"]').click();
+      for (let i = 0; i < 6; i++) {
+        globalThis.document.querySelector("[data-yi-dolu-arti]").click();
+      }
+      // Y2 açıkken arka plan yoklaması bidon_adet = 6 getirdi
+      veri.sira = [
+        { id: 33, sira_no: 25, kod: "7788", durum: "isleniyor", baslama: T0, kg: 1925, kap: "kasa", kasa: 40, bidon_adet: 6, bidon_lt: 55 },
+      ];
+      const yarim3 = globalThis.document.querySelector("#yi-yarim");
+      yarim3.value = "55";
+      yarim3.trigger("input");
+      const soru3 = globalThis.document.querySelector("#yi-yesil-soru");
+      check(
+        Boolean(soru3) && !soru3.classList.contains("gizli"),
+        "denetim: Y2 açıkken arka planda gelen bidon_adet #yi-yarim input olayında soru kutusunu açar"
+      );
+    }
   } finally {
     globalThis.document = eskiDoc;
     globalThis.window = eskiWin;

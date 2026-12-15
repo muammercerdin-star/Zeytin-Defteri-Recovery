@@ -783,13 +783,38 @@ const p2 = await istek("POST", "/api/yaghane/personel", { ad_sifreli: await A.pe
   esit(anahtarlardaYasakVarMi(gDolumYesil.body, /kurus|fiyat|ucret/i), [], "fiyat doluyken dolum /gun JSON'unda bidon_yesil_kurus DAHİL hiçbir kuruş/fiyat yok");
 
   // 6 bidon getirilen kayıt → 385 lt yağ, 6 dolu + 55 yarım = 7 kap, 1 fabrika yeşil bidonu
+  const eksikBidon = await istek(
+    "POST",
+    "/api/yaghane/sira",
+    { op_id: op(), kasa: 40, kg: 1925, bidon_adet: 6 },
+    P
+  );
+  esit(
+    [eksikBidon.status, eksikBidon.body && eksikBidon.body.hata],
+    [400, "GECERSIZ_ISTEK"],
+    "POST /sira yalnız bidon_adet (bidon_lt olmadan) → 400 GECERSIZ_ISTEK"
+  );
   const mY = await istek(
     "POST",
     "/api/yaghane/sira",
     { op_id: op(), kasa: 40, kg: 1925, ad_sifreli: await A.adSifrele(adAnahtar, "egeyag", "Veli Kaya"), bidon_adet: 6, bidon_lt: 55 },
     P
   );
+  esit(
+    [mY.status, mY.body.bidon_adet, mY.body.bidon_lt],
+    [201, 6, 55],
+    "POST /sira bidon_adet = 6 ve bidon_lt = 55 ile oluşur"
+  );
   await istek("POST", "/api/yaghane/sira/" + mY.body.id + "/baslat", { op_id: op() }, havuzCihaz.cerez);
+
+  // YD16.1 denetim: dolum cihazının /gun satırında bidon_adet = 6 ve bidon_lt = 55 görünür olmalı
+  const gDolumBidon = await istek("GET", "/api/yaghane/gun", undefined, dolum1.cerez);
+  const sDolumBidon = gDolumBidon.body.sira.find((x) => x.id === mY.body.id);
+  esit(
+    [sDolumBidon && sDolumBidon.bidon_adet, sDolumBidon && sDolumBidon.bidon_lt],
+    [6, 55],
+    "dolum cihazının /gun satırında bidon_adet = 6 ve bidon_lt = 55 var"
+  );
 
   // Fazla yesil_fabrika_adet (8 > 7 kap) → 400 GECERSIZ_ISTEK
   const fazla = await istek(
