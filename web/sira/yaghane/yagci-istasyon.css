@@ -519,6 +519,37 @@ html.nobet-cubuk-acik .yi-ekran {
   color: #7A4200;
 }
 
+.yi-yesil-soru {
+  background: #EDF7F0;
+  border: 2px solid #2E7D32;
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.yi-yesil-soru-metin {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #144322;
+}
+
+.yi-yesil-soru-dugmeler {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.yi-yesil-soru-dugme {
+  min-height: 52px;
+  font-size: 16px;
+  font-weight: 800;
+  border-radius: 12px;
+  width: 100%;
+}
+
 .yi-alt-cubuk {
   position: sticky;
   bottom: 0;
@@ -619,5 +650,9 @@ html.nobet-cubuk-acik .yi-ekran {
   .yi-alt-dugme {
     min-height: 50px;
     font-size: 16px;
+  }
+
+  .yi-yesil-soru-dugmeler {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

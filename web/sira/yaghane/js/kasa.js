@@ -741,6 +741,11 @@ function teslimDurumu(s, ad) {
   const kayitli = siraHareketleri(s.id);
   const oneri = ureticiOner(k.ureticiler, ad, s.uretici_id || (kayitli[0] ? kayitli[0].uretici_id : null));
   const temizAd = String(ad || "").trim();
+  const a = ayar();
+  const basDag = varsayilanDagitim(s, s.yag_kg, a.bidon_yesil_kurus);
+  const basYesil = basDag.yesilBidon;
+  const basYesilTutar =
+    basYesil > 0 && basDag.yesilBidonTutarKurus !== null ? tlKutusu(basDag.yesilBidonTutarKurus) : "";
   return {
     siraId: s.id,
     ad,
@@ -755,6 +760,8 @@ function teslimDurumu(s, ad) {
     dagitim: { teneke: "", bidon: "", kendi: "", emanet: "" },
     dagitimDokunuldu: false,
     kendiDokunuldu: false,
+    yesilBidon: basYesil > 0 ? String(basYesil) : "0",
+    yesilBidonTutar: basYesilTutar,
     odeme: { nakit: "", kart: "", havale: "", veresiye: "" },
     secimAcik: !oneri,
     ara: oneri ? "" : temizAd,
@@ -788,8 +795,23 @@ function teslimHesabi(s) {
     yagLt: sayiOku(t.yagLt),
     indirimKurus,
   });
-  const dag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, ucret.teslimYag);
-  const ambalaj = ambalajHesabi(dag.teneke, dag.bidon, a.teneke16_kurus, a.bidon5_kurus);
+  const dag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, ucret.teslimYag, a.bidon_yesil_kurus);
+  const yesilAdet = Math.max(0, Math.floor(sayiOku(t.yesilBidon)));
+  const yesilTutarHam = String(t.yesilBidonTutar === undefined || t.yesilBidonTutar === null ? "" : t.yesilBidonTutar).trim();
+  const yesilTutarOkunan = yesilTutarHam === "" ? null : kurusOku(yesilTutarHam);
+  const yesilTutarBos = yesilAdet > 0 && yesilTutarHam === "";
+  const yesilTutarGecersiz = yesilAdet > 0 && yesilTutarHam !== "" && yesilTutarOkunan === null;
+  const yesilTutarHatasi = yesilTutarBos || yesilTutarGecersiz;
+  const yesilOzelKurus = yesilAdet > 0 && !yesilTutarHatasi ? yesilTutarOkunan : null;
+  const ambalaj = ambalajHesabi(
+    dag.teneke,
+    dag.bidon,
+    a.teneke16_kurus,
+    a.bidon5_kurus,
+    yesilAdet,
+    a.bidon_yesil_kurus,
+    yesilOzelKurus
+  );
   const dagitim = yagDagitimi(dag, ucret.teslimYag);
   const once = t.ureticiId ? ureticiBakiyesi(t.ureticiId) : 0;
   const odeme = {};
@@ -811,6 +833,11 @@ function teslimHesabi(s) {
   if (ambalaj.fiyatYok) {
     engel.push("Teneke / bidon fiyatı Ayarlar'da girilmemiş.");
   }
+  if (yesilTutarBos) {
+    engel.push("Yeşil bidon tutarını TL olarak yaz (ücretsizse 0 yaz ya da adedi 0 yap).");
+  } else if (yesilTutarGecersiz) {
+    engel.push("Yeşil bidon tutarını geçerli TL olarak yaz (örn. 250 ya da 250,50).");
+  }
   if (indirimHatasi) {
     engel.push("İndirim tutarını TL olarak yaz (örn. 250 ya da 250,50).");
   }
@@ -826,7 +853,7 @@ function teslimHesabi(s) {
   if (!dagitim.tamam) {
     teslimEngel.push("Yağ dağıtımı çıkan yağı tutmuyor (fark " + litreYaz(dagitim.fark) + ").");
   }
-  return { ucretKg, ucret, dag, ambalaj, dagitim, once, odeme, ozet, engel, teslimEngel, indirimHatasi };
+  return { ucretKg, ucret, dag, ambalaj, dagitim, once, odeme, ozet, engel, teslimEngel, indirimHatasi, yesilTutarHatasi };
 }
 
 async function teslimCiz(kap, siraId) {
@@ -929,6 +956,12 @@ function sonucKarti(s) {
     if (parca.length > 0) {
       const ek = d.fark_onaylandi ? " (tank farkı onaylı)" : "";
       kart.append(el("p", "not", "Dolum kırılımı: " + parca.join(" · ") + ek));
+    }
+    if (Number(d.yesil_fabrika_adet) > 0) {
+      const lt = Number(d.bidon_lt) || 55;
+      const fabNot = el("p", "not", "Fabrikadan: " + d.yesil_fabrika_adet + " × " + lt + " lt yeşil bidon");
+      fabNot.id = "teslim-fabrika-yesil-not";
+      kart.append(fabNot);
     }
   }
   return kart;
@@ -1167,6 +1200,45 @@ function dagitimKarti(s) {
     ? "Depoda emanet yazılan litre yağ deposuna emanet girişi olarak işlenir."
     : "Depoda emanet seçilirse teslim notuna ve fişe işlenir.";
   kart.append(satir, ozet, el("p", "not", emanetNot));
+  const a = ayar();
+  const yesilFiyatVar = a.bidon_yesil_kurus !== null && a.bidon_yesil_kurus !== undefined;
+  const yesilFabrikaVar = Boolean(s.dolum && Number(s.dolum.yesil_fabrika_adet) > 0);
+  if (!t.kayitli && (yesilFiyatVar || yesilFabrikaVar)) {
+    const yesilSatir = el("div", "panel-kasa-fiyat");
+    yesilSatir.id = "teslim-yesil-bidon-satir";
+    const yesilAdet = etiketliGiris("Yeşil bidon (fabrikadan, adet)", "teslim-yesil-bidon", t.yesilBidon, {
+      mod: "numeric",
+      yer: "0",
+    });
+    const yesilTutar = etiketliGiris("Yeşil bidon tutarı (TL)", "teslim-yesil-bidon-tutar", t.yesilBidonTutar, {
+      mod: "decimal",
+      yer: yesilFiyatVar ? "0" : "elle girin",
+    });
+    yesilAdet.giris.addEventListener("input", () => {
+      t.yesilBidon = yesilAdet.giris.value;
+      const yeniAdet = Math.max(0, Math.floor(sayiOku(t.yesilBidon)));
+      if (yesilFiyatVar) {
+        t.yesilBidonTutar = yeniAdet > 0 ? tlKutusu(yeniAdet * Number(a.bidon_yesil_kurus)) : "";
+        yesilTutar.giris.value = t.yesilBidonTutar;
+      } else if (yeniAdet === 0) {
+        t.yesilBidonTutar = "";
+        yesilTutar.giris.value = "";
+      }
+      teslimGuncelle();
+    });
+    yesilTutar.giris.addEventListener("input", () => {
+      t.yesilBidonTutar = yesilTutar.giris.value;
+      teslimGuncelle();
+    });
+    yesilSatir.append(yesilAdet.kutu, yesilTutar.kutu);
+    const yesilOzet = el("p", "not", "");
+    yesilOzet.id = "teslim-yesil-ozet";
+    yesilOzet.setAttribute("aria-live", "polite");
+    t.el.yesilOzet = yesilOzet;
+    kart.append(yesilSatir, yesilOzet);
+  } else {
+    t.el.yesilOzet = null;
+  }
   return kart;
 }
 
@@ -1317,6 +1389,20 @@ function teslimGuncelle() {
     }
   }
   dagitimYaz(hSon.dag, hSon.dagitim);
+  if (t.el.yesilOzet) {
+    const a = ayar();
+    const yesilFiyatVar = a.bidon_yesil_kurus !== null && a.bidon_yesil_kurus !== undefined;
+    if (hSon.ambalaj.yesilBidon > 0) {
+      const ek = yesilFiyatVar
+        ? " · " + tlYaz(a.bidon_yesil_kurus) + "/adet (Ayarlar)"
+        : " · fiyat ayarlı değil, tutarı elle yaz (ücretsizse 0)";
+      t.el.yesilOzet.textContent = "Yeşil bidon · " + hSon.ambalaj.yesilBidon + " adet" + ek;
+    } else {
+      t.el.yesilOzet.textContent = yesilFiyatVar
+        ? "Yeşil bidon " + tlYaz(a.bidon_yesil_kurus) + "/adet (Ayarlar) · yalnız ambalaj/ücret satırıdır."
+        : "Fabrikadan yeşil bidon seçilmedi.";
+    }
+  }
   hesapCiz(s, hSon);
 }
 
@@ -1384,6 +1470,13 @@ function hesapCiz(s, h) {
   }
   if (h.ambalaj.bidon) {
     hesapSatiri(liste, "Bidon (" + h.ambalaj.bidon + " adet)", tlYaz(h.ambalaj.bidonKurus));
+  }
+  if (h.ambalaj.yesilBidon) {
+    hesapSatiri(
+      liste,
+      "Yeşil bidon · " + h.ambalaj.yesilBidon + " adet",
+      h.yesilTutarHatasi ? "tutar girilmedi" : tlYaz(h.ambalaj.yesilBidonKurus)
+    );
   }
   hesapSatiri(liste, "Önceki bakiye", h.once ? bakiyeYaz(h.once) : "0 TL");
   hesapSatiri(liste, "Toplam", tlYaz(h.ozet.toplam), "toplam");
@@ -1459,6 +1552,9 @@ function teslimIcerigi(s, h) {
   }
   if (h.ambalaj.bidon) {
     ambalaj.push({ ad: "Bidon (" + h.ambalaj.bidon + " adet)", kurus: h.ambalaj.bidonKurus });
+  }
+  if (h.ambalaj.yesilBidon) {
+    ambalaj.push({ ad: "Yeşil bidon · " + h.ambalaj.yesilBidon + " adet", kurus: h.ambalaj.yesilBidonKurus });
   }
   const odemeler = Object.entries(ODEME_SEKILLERI).filter(([ad]) => h.ozet[ad] > 0).map(([ad, adi]) => ({ ad: adi.replace(" (POS)", ""), kurus: h.ozet[ad] }));
   const hesap = {

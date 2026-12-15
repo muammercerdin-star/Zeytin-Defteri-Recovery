@@ -151,22 +151,72 @@ export function kirilimHesapla(g) {
   };
 }
 
+/** Doldurulan yeşil kap sayısı: dolu yeşil bidon + yarım bidon varsa 1. */
+export function yesilKapSayisi(doluAdet, yarimLt) {
+  const dolu = Math.max(0, Math.floor(Number(doluAdet) || 0));
+  const yarim = Math.max(0, Number(yarimLt) || 0);
+  return dolu + (yarim > 0 ? 1 : 0);
+}
+
+/** Fabrikadan verilen yeşil bidon adedini doldurulan yeşil kap üst sınırına kırpar. */
+export function yesilFabrikaSinirla(adet, doluAdet, yarimLt) {
+  const ust = yesilKapSayisi(doluAdet, yarimLt);
+  const n = Math.max(0, Math.floor(Number(adet) || 0));
+  return Math.min(n, ust);
+}
+
+/**
+ * Y2 otomatik soru (YD16.1): getirilen bidon sayısı varsa ve doldurulan yeşil kap sayısı ondan fazlaysa,
+ * henüz işaretlenmediyse ve kullanıcı bu kayıt için "Hayır" demediyse soru metni ve farkı döner.
+ */
+export function yesilBidonSorusu(g) {
+  const getirilen = Math.floor(Number(g && g.getirilenAdet) || 0);
+  const dolanKap = yesilKapSayisi(g && g.doluAdet, g && g.yarimLt);
+  const reddedildi = Boolean(g && g.reddedildi);
+  const fabrikaAdet = Math.max(0, Math.floor(Number(g && g.fabrikaAdet) || 0));
+  if (!(getirilen > 0) || dolanKap <= getirilen) {
+    return { goster: false, getirilen: Math.max(0, getirilen), dolanKap, fark: 0, metin: "" };
+  }
+  const fark = dolanKap - getirilen;
+  if (reddedildi || fabrikaAdet > 0) {
+    return { goster: false, getirilen, dolanKap, fark, metin: "" };
+  }
+  const metin =
+    "Çiftçi " +
+    getirilen +
+    " bidon getirmiş, " +
+    dolanKap +
+    " kap doldu. " +
+    fark +
+    " bidon fabrikadan mı verildi?";
+  return { goster: true, getirilen, dolanKap, fark, metin };
+}
+
 /** Y3'te gösterilecek ambalaj seçenekleri (yalnız fiyatı ayarlı olanlar; fiyatın kendisi hiç kullanılmaz). */
 export function fabrikaAmbalajSecenekleri(ayar) {
   const dolum = ayar && ayar.dolum ? ayar.dolum : null;
   let teneke16 = false;
   let bidon5 = false;
-  if (dolum && (dolum.teneke16_var !== undefined || dolum.bidon5_var !== undefined)) {
+  let bidonYesil = false;
+  if (
+    dolum &&
+    (dolum.teneke16_var !== undefined ||
+      dolum.bidon5_var !== undefined ||
+      dolum.bidon_yesil_var !== undefined)
+  ) {
     teneke16 = Boolean(dolum.teneke16_var);
     bidon5 = Boolean(dolum.bidon5_var);
+    bidonYesil = Boolean(dolum.bidon_yesil_var);
   } else if (ayar) {
     teneke16 = ayar.teneke16_kurus !== null && ayar.teneke16_kurus !== undefined;
     bidon5 = ayar.bidon5_kurus !== null && ayar.bidon5_kurus !== undefined;
+    bidonYesil = ayar.bidon_yesil_kurus !== null && ayar.bidon_yesil_kurus !== undefined;
   }
   return {
     teneke16,
     bidon5,
-    herhangiBiri: teneke16 || bidon5,
+    bidonYesil,
+    herhangiBiri: teneke16 || bidon5 || bidonYesil,
   };
 }
 

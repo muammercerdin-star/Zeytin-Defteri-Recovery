@@ -102,7 +102,8 @@ export function istemciIzinli(yol, yontem, govde) {
       g.destek_izni !== undefined ||
       g.ad !== undefined ||
       g.yesil_bidon_lt !== undefined ||
-      g.skt_ay !== undefined)
+      g.skt_ay !== undefined ||
+      g.bidon_yesil_kurus !== undefined)
   ) {
     return false;
   }

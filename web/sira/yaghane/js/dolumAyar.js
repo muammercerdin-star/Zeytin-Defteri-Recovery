@@ -2,9 +2,12 @@
 // ofis.html gövdesine dokunmaz; yeni görünümde panel.js (#dolum-ayar-kart, Kasa ve cari kartının hemen yanında),
 // eski görünümde ofis.js (#dolum-ayar-kart-eski) kurar. Göç yoksa ya da destek oturumunda gizlidir.
 // CSP uyumlu: satır içi stil ve HTML yok.
+import { kurusOku, tutarYaz } from "./cari.js";
 import { destekModu } from "./destekGorunum.js";
 import { api, el } from "./ortak.js";
 import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
+
+const KURUS_EN_COK = 10000000;
 
 const da = {
   veri: null,
@@ -105,13 +108,38 @@ function kartCiz(kap) {
   sktGiris.disabled = kisitli;
   sktKutu.append(sktEtiket, sktGiris);
 
+  const goc2 = Boolean(ayar.goc2);
+  let yesilFiyatKutu = null;
+  let yesilFiyatGiris = null;
+  if (goc2) {
+    yesilFiyatKutu = el("div", "panel-kasa-alan");
+    const fiyatId = eski ? "dolum-bidon-yesil-fiyat-eski" : "dolum-bidon-yesil-fiyat";
+    const fiyatEtiket = el("label", null, "Yeşil bidon fiyatı (TL; boş = verilmiyor)");
+    fiyatEtiket.htmlFor = fiyatId;
+    yesilFiyatGiris = el("input");
+    yesilFiyatGiris.id = fiyatId;
+    yesilFiyatGiris.type = "text";
+    yesilFiyatGiris.inputMode = "decimal";
+    yesilFiyatGiris.autocomplete = "off";
+    yesilFiyatGiris.placeholder = "örn. 250";
+    const mevcutKurus = da.veri && da.veri.ayar ? da.veri.ayar.bidon_yesil_kurus : null;
+    yesilFiyatGiris.value =
+      mevcutKurus === null || mevcutKurus === undefined ? "" : tutarYaz(mevcutKurus).replace("−", "-");
+    yesilFiyatGiris.disabled = kisitli;
+    yesilFiyatKutu.append(fiyatEtiket, yesilFiyatGiris);
+  }
+
   const kaydet = el("button", "", "Dolum ayarlarını kaydet");
   kaydet.type = "submit";
   kaydet.id = eski ? "dolum-ayar-kaydet-eski" : "dolum-ayar-kaydet";
   kaydet.disabled = kisitli;
   const dugmeler = el("div", "dugmeler");
   dugmeler.append(kaydet);
-  form.append(bidonKutu, sktKutu, dugmeler);
+  if (yesilFiyatKutu) {
+    form.append(bidonKutu, sktKutu, yesilFiyatKutu, dugmeler);
+  } else {
+    form.append(bidonKutu, sktKutu, dugmeler);
+  }
 
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
@@ -128,14 +156,24 @@ function kartCiz(kap) {
       mesaj("SKT süresi 1 ile 36 ay arasında tam sayı olmalı.", "hata");
       return;
     }
+    const govde = {
+      yesil_bidon_lt: Math.round(lt * 100) / 100,
+      skt_ay: ay,
+    };
+    if (yesilFiyatGiris) {
+      const hamFiyat = yesilFiyatGiris.value.trim();
+      const okunanKurus = hamFiyat === "" ? null : kurusOku(hamFiyat);
+      if (hamFiyat !== "" && (okunanKurus === null || okunanKurus < 0 || okunanKurus > KURUS_EN_COK)) {
+        mesaj("Yeşil bidon fiyatını 0 ile 100.000 TL arasında yaz (örn. 250 ya da 250,50).", "hata");
+        return;
+      }
+      govde.bidon_yesil_kurus = okunanKurus;
+    }
     if (typeof document !== "undefined" && document.activeElement && typeof document.activeElement.blur === "function") {
       document.activeElement.blur();
     }
     kaydet.disabled = true;
-    const r = await api("/api/yaghane/ayar", "PUT", {
-      yesil_bidon_lt: Math.round(lt * 100) / 100,
-      skt_ay: ay,
-    }).catch(() => null);
+    const r = await api("/api/yaghane/ayar", "PUT", govde).catch(() => null);
     kaydet.disabled = false;
     if (!r || r.status !== 200) {
       mesaj((r && r.body && r.body.mesaj) || "Dolum ayarları kaydedilemedi.", "hata");

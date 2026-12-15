@@ -436,19 +436,34 @@ export function ucretHesabi(g) {
   return sonuc;
 }
 
-/** Fabrikadan verilen kapların ücreti (kuruş). Fiyat tanımsızsa 0 ve fiyatYok = true. */
-export function ambalajHesabi(teneke, bidon, tenekeKurus, bidonKurus) {
+/** Fabrikadan verilen kapların ücreti (kuruş). Fiyat tanımsızsa 0 ve fiyatYok / yesilFiyatYok = true. */
+export function ambalajHesabi(
+  teneke,
+  bidon,
+  tenekeKurus,
+  bidonKurus,
+  yesilBidon = 0,
+  yesilBidonKurus = null,
+  yesilOzelTutarKurus = null
+) {
   const t = Math.max(0, Math.floor(Number(teneke) || 0));
   const b = Math.max(0, Math.floor(Number(bidon) || 0));
+  const y = Math.max(0, Math.floor(Number(yesilBidon) || 0));
   const tf = tenekeKurus === null || tenekeKurus === undefined ? null : Number(tenekeKurus);
   const bf = bidonKurus === null || bidonKurus === undefined ? null : Number(bidonKurus);
+  const yf = yesilBidonKurus === null || yesilBidonKurus === undefined ? null : Number(yesilBidonKurus);
+  const ozelVar = yesilOzelTutarKurus !== null && yesilOzelTutarKurus !== undefined;
+  const yesilTutar = y === 0 ? 0 : ozelVar ? Math.max(0, Math.round(Number(yesilOzelTutarKurus) || 0)) : y * (yf || 0);
   return {
     teneke: t,
     bidon: b,
+    yesilBidon: y,
     tenekeKurus: t * (tf || 0),
     bidonKurus: b * (bf || 0),
-    toplamKurus: t * (tf || 0) + b * (bf || 0),
+    yesilBidonKurus: yesilTutar,
+    toplamKurus: t * (tf || 0) + b * (bf || 0) + yesilTutar,
     fiyatYok: (t > 0 && tf === null) || (b > 0 && bf === null),
+    yesilFiyatYok: y > 0 && !ozelVar && yf === null,
   };
 }
 
@@ -464,16 +479,22 @@ export function yagDagitimi(d, teslimYag) {
 }
 
 /**
- * YD16: Teslim ekranının varsayılan yağ dağıtımı. Yağcı fabrikadan teneke/bidon girdiyse
- * (satir.dolum.teneke16_adet / bidon5_adet) hazır doldurulur; kalanı kendi kabına yazılır.
+ * YD16 + YD16.1: Teslim ekranının varsayılan yağ dağıtımı ve fabrikadan yeşil bidon ön doldurması.
+ * Yağcı fabrikadan teneke/bidon girdiyse hazır doldurulur; kalanı kendi kabına yazılır.
+ * Yeşil bidon yalnız ambalaj/ücret satırıdır; teslim edilecek yağ litresinden düşülmez.
+ * bidonYesilKurus tanımlıysa yesilBidonTutarKurus = yesilBidon × bidonYesilKurus, değilse null (ofis elle yazar).
  */
-export function varsayilanDagitim(satir, teslimYag) {
+export function varsayilanDagitim(satir, teslimYag, bidonYesilKurus = null) {
   const yag = Math.max(0, yuvarla2(Number(teslimYag) || 0));
   const d = satir && satir.dolum && typeof satir.dolum === "object" ? satir.dolum : null;
   const teneke = d ? Math.max(0, Math.floor(Number(d.teneke16_adet) || 0)) : 0;
   const bidon = d ? Math.max(0, Math.floor(Number(d.bidon5_adet) || 0)) : 0;
+  const yesilBidon = d ? Math.max(0, Math.floor(Number(d.yesil_fabrika_adet) || 0)) : 0;
   const kendi = Math.max(0, yuvarla2(yag - teneke * TENEKE_LT - bidon * BIDON_LT));
-  return { teneke, bidon, kendi, emanet: 0 };
+  const fiyatVar =
+    bidonYesilKurus !== null && bidonYesilKurus !== undefined && Number.isFinite(Number(bidonYesilKurus));
+  const yesilBidonTutarKurus = yesilBidon > 0 ? (fiyatVar ? yesilBidon * Number(bidonYesilKurus) : null) : 0;
+  return { teneke, bidon, yesilBidon, yesilBidonTutarKurus, kendi, emanet: 0 };
 }
 
 /**
@@ -552,6 +573,17 @@ export function teslimHareketleri(g) {
   }
   if (a && a.bidon > 0) {
     liste.push({ tur: "TENEKE", tutar_kurus: a.bidonKurus, yon: "B", sekil: null, aciklama: "Bidon · " + a.bidon + " adet", kap: "bidon5", adet: a.bidon });
+  }
+  if (a && a.yesilBidon > 0) {
+    liste.push({
+      tur: "TENEKE",
+      tutar_kurus: a.yesilBidonKurus,
+      yon: "B",
+      sekil: null,
+      aciklama: "Yeşil bidon · " + a.yesilBidon + " adet",
+      kap: "bidon_yesil",
+      adet: a.yesilBidon,
+    });
   }
   for (const sekil of Object.keys(ODEME_SEKILLERI)) {
     const tutar = g.odeme ? g.odeme[sekil] : 0;
