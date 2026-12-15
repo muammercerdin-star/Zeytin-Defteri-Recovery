@@ -3,9 +3,10 @@
 // ve dolum cihazına giden cevaplardan fiyat/ücret alanlarının temizlenmesi.
 // Kişisel veri yoktur; tüm alanlar sayıdır. Göç (goc-dolum.sql) yoksa dolum nesnesi yok sayılır ve eski akış sürer.
 import { DUZELTME_SURESI_MESAJ, DUZELTME_SURESI_MS, NOBET_GEREKLI_MESAJ, olayEkleSorgusu, olayKimlik } from "./iz.mjs";
-import { gocDolumVar, gocOlayVar } from "./sema.mjs";
+import { gocDolum2Var, gocDolumVar, gocOlayVar } from "./sema.mjs";
 
 export const GOC_DOLUM = "Yağcı istasyonu için veritabanı güncellemesi (goc-dolum.sql) henüz uygulanmadı.";
+export const GOC_DOLUM_2 = "Fabrikadan yeşil bidon için veritabanı güncellemesi (goc-dolum-2.sql) henüz uygulanmadı.";
 export const VARSAYILAN_YESIL_BIDON_LT = 55;
 export const VARSAYILAN_SKT_AY = 12;
 export const YESIL_BIDON_ALT = 1;
@@ -14,6 +15,7 @@ export const SKT_AY_ALT = 1;
 export const SKT_AY_UST = 36;
 export const ADET_UST = 200;
 export const YARIM_LT_UST = 1000;
+export const KURUS_EN_COK = 10000000;
 export const TENEKE16_LT = 16;
 export const BIDON5_LT = 5;
 
@@ -88,8 +90,9 @@ export function dolumFarkHesapla(d) {
 /**
  * bitti/yag isteğindeki isteğe bağlı dolum nesnesini doğrular ve fark_lt'yi sunucuda hesaplar.
  * dolum gönderilmediyse null döner (eski davranış korunur).
+ * secenek.goc2 === false ise (goc-dolum-2.sql yok) yesil_fabrika_adet sessizce yok sayılır.
  */
-export function dolumOku(veri, yagLt, varsayilanBidonLt, Hata) {
+export function dolumOku(veri, yagLt, varsayilanBidonLt, Hata, secenek) {
   if (!veri || veri.dolum === undefined || veri.dolum === null) {
     return null;
   }
@@ -99,6 +102,7 @@ export function dolumOku(veri, yagLt, varsayilanBidonLt, Hata) {
   if (yagLt === null || yagLt === undefined || !(Number(yagLt) > 0)) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Dolum kırılımı için tank yağ litresi (yag_kg) gerekli.");
   }
+  const goc2 = !(secenek && secenek.goc2 === false);
   const ham = veri.dolum;
   const tankLt = yuvarla2(Number(yagLt));
   if (!bosIse(ham.tank_lt)) {
@@ -128,6 +132,22 @@ export function dolumOku(veri, yagLt, varsayilanBidonLt, Hata) {
   if (bidon5Adet === null) {
     throw new Hata(400, "GECERSIZ_ISTEK", "5 lt bidon adedi 0 ile 200 arasında tam sayı olmalı.");
   }
+  let yesilFabrikaAdet = 0;
+  if (goc2) {
+    const okunan = bosIse(ham.yesil_fabrika_adet) ? 0 : tamSayiOku(ham.yesil_fabrika_adet, 0, ADET_UST);
+    if (okunan === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Fabrikadan yeşil bidon adedi 0 ile 200 arasında tam sayı olmalı.");
+    }
+    const yesilKapSayisi = doluAdet + (yarimLt > 0 ? 1 : 0);
+    if (okunan > yesilKapSayisi) {
+      throw new Hata(
+        400,
+        "GECERSIZ_ISTEK",
+        "Fabrikadan yeşil bidon adedi doldurulan yeşil kap sayısını (" + yesilKapSayisi + ") aşamaz."
+      );
+    }
+    yesilFabrikaAdet = okunan;
+  }
   let farkOnaylandi = 0;
   if (!bosIse(ham.fark_onaylandi)) {
     const ok = ikiliOku(ham.fark_onaylandi);
@@ -148,7 +168,7 @@ export function dolumOku(veri, yagLt, varsayilanBidonLt, Hata) {
     const farkYazi = Math.abs(hesap.fark_lt).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
     throw new Hata(400, "FARK_ONAY_GEREKLI", "Tank ile bidon kırılımı arasında " + farkYazi + " lt fark var; \"Tank doğru\" onayı gerekli.");
   }
-  return {
+  const sonuc = {
     tank_lt: tankLt,
     bidon_lt: bidonLt,
     dolu_adet: doluAdet,
@@ -158,28 +178,48 @@ export function dolumOku(veri, yagLt, varsayilanBidonLt, Hata) {
     fark_lt: hesap.fark_lt,
     fark_onaylandi: hesap.kirilimGirildi ? farkOnaylandi : 0,
   };
+  if (goc2) {
+    sonuc.yesil_fabrika_adet = yesilFabrikaAdet;
+  }
+  return sonuc;
 }
 
-/** /gun → ayar.dolum: { goc, yesil_bidon_lt, skt_ay, teneke16_var, bidon5_var }. Fiyat içermez. */
-export async function dolumAyari(db, yaghaneId, kasaAyar) {
+/** Fabrikanın yeşil bidon fiyatı (kuruş; göç yoksa ya da boşsa null). */
+export async function bidonYesilKurusOku(db, yaghaneId) {
+  if (!(await gocDolum2Var(db))) {
+    return null;
+  }
+  const r = await db.prepare("SELECT bidon_yesil_kurus FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  return r && !bosIse(r.bidon_yesil_kurus) ? Number(r.bidon_yesil_kurus) : null;
+}
+
+/** /gun → ayar.dolum: { goc, goc2, yesil_bidon_lt, skt_ay, teneke16_var, bidon5_var, bidon_yesil_var }. Fiyat içermez. */
+export async function dolumAyari(db, yaghaneId, kasaAyar, bidonYesilKurus) {
   const teneke16Var = Boolean(kasaAyar && !bosIse(kasaAyar.teneke16_kurus));
   const bidon5Var = Boolean(kasaAyar && !bosIse(kasaAyar.bidon5_kurus));
   if (!(await gocDolumVar(db))) {
     return {
       goc: false,
+      goc2: false,
       yesil_bidon_lt: VARSAYILAN_YESIL_BIDON_LT,
       skt_ay: VARSAYILAN_SKT_AY,
       teneke16_var: teneke16Var,
       bidon5_var: bidon5Var,
+      bidon_yesil_var: false,
     };
   }
+  const goc2 = await gocDolum2Var(db);
   const r = await db.prepare("SELECT yesil_bidon_lt, skt_ay FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const yesilKurus =
+    bidonYesilKurus !== undefined ? bidonYesilKurus : goc2 ? await bidonYesilKurusOku(db, yaghaneId) : null;
   return {
     goc: true,
+    goc2,
     yesil_bidon_lt: r && !bosIse(r.yesil_bidon_lt) ? Number(r.yesil_bidon_lt) : VARSAYILAN_YESIL_BIDON_LT,
     skt_ay: r && !bosIse(r.skt_ay) ? Number(r.skt_ay) : VARSAYILAN_SKT_AY,
     teneke16_var: teneke16Var,
     bidon5_var: bidon5Var,
+    bidon_yesil_var: Boolean(goc2 && !bosIse(yesilKurus)),
   };
 }
 
@@ -192,40 +232,61 @@ export async function yesilBidonLtOku(db, yaghaneId) {
   return r && !bosIse(r.yesil_bidon_lt) ? Number(r.yesil_bidon_lt) : VARSAYILAN_YESIL_BIDON_LT;
 }
 
-/** PUT /api/yaghane/ayar: yesil_bidon_lt (1–250) ve skt_ay (1–36). Göç yoksa 503 GOC_GEREKLI. */
+/** PUT /api/yaghane/ayar: yesil_bidon_lt (1–250), skt_ay (1–36) ve bidon_yesil_kurus (null | 0–10.000.000). */
 export async function dolumAyariYaz(db, o, veri, sonuc, Hata) {
-  if (veri.yesil_bidon_lt === undefined && veri.skt_ay === undefined) {
+  const ltVar = veri.yesil_bidon_lt !== undefined;
+  const sktVar = veri.skt_ay !== undefined;
+  const fiyatVar = veri.bidon_yesil_kurus !== undefined;
+  if (!ltVar && !sktVar && !fiyatVar) {
     return;
   }
   const yeni = {};
-  if (veri.yesil_bidon_lt !== undefined) {
+  if (ltVar) {
     const v = tamSayiOku(veri.yesil_bidon_lt, YESIL_BIDON_ALT, YESIL_BIDON_UST);
     if (v === null) {
       throw new Hata(400, "GECERSIZ_ISTEK", "Yeşil bidon litresi 1 ile 250 arasında tam sayı olmalı.");
     }
     yeni.yesil_bidon_lt = v;
   }
-  if (veri.skt_ay !== undefined) {
+  if (sktVar) {
     const v = tamSayiOku(veri.skt_ay, SKT_AY_ALT, SKT_AY_UST);
     if (v === null) {
       throw new Hata(400, "GECERSIZ_ISTEK", "Son kullanma süresi 1 ile 36 ay arasında tam sayı olmalı.");
     }
     yeni.skt_ay = v;
   }
-  if (!(await gocDolumVar(db))) {
+  if (fiyatVar) {
+    let deger = null;
+    if (veri.bidon_yesil_kurus !== null) {
+      deger = tamSayiOku(veri.bidon_yesil_kurus, 0, KURUS_EN_COK);
+      if (deger === null) {
+        throw new Hata(400, "GECERSIZ_ISTEK", "Yeşil bidon fiyatı 0 ile 100.000 TL arasında (kuruş, tam sayı) olmalı.");
+      }
+    }
+    yeni.bidon_yesil_kurus = deger;
+  }
+  if ((ltVar || sktVar) && !(await gocDolumVar(db))) {
     throw new Hata(503, "GOC_GEREKLI", GOC_DOLUM);
+  }
+  if (fiyatVar && !(await gocDolum2Var(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_DOLUM_2);
   }
   const setler = [];
   const bag = [];
-  if (yeni.yesil_bidon_lt !== undefined) {
+  if (ltVar) {
     setler.push("yesil_bidon_lt = ?");
     bag.push(yeni.yesil_bidon_lt);
     sonuc.yesil_bidon_lt = yeni.yesil_bidon_lt;
   }
-  if (yeni.skt_ay !== undefined) {
+  if (sktVar) {
     setler.push("skt_ay = ?");
     bag.push(yeni.skt_ay);
     sonuc.skt_ay = yeni.skt_ay;
+  }
+  if (fiyatVar) {
+    setler.push("bidon_yesil_kurus = ?");
+    bag.push(yeni.bidon_yesil_kurus);
+    sonuc.bidon_yesil_kurus = yeni.bidon_yesil_kurus;
   }
   bag.push(o.yaghane_id);
   await db.prepare("UPDATE yaghane SET " + setler.join(", ") + " WHERE id = ?").bind(...bag).run();
@@ -237,6 +298,36 @@ export async function dolumKaydet(db, o, siraId, dolum, simdi) {
     return;
   }
   const kim = olayKimlik(o);
+  const goc2 = await gocDolum2Var(db);
+  if (goc2) {
+    await db
+      .prepare(
+        "INSERT INTO sira_dolum (sira_id, yaghane_id, tank_lt, bidon_lt, dolu_adet, yarim_lt, teneke16_adet, bidon5_adet, yesil_fabrika_adet, fark_lt, fark_onaylandi, cihaz_id, personel_id, zaman) " +
+          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+          "ON CONFLICT(sira_id) DO UPDATE SET " +
+          "tank_lt = excluded.tank_lt, bidon_lt = excluded.bidon_lt, dolu_adet = excluded.dolu_adet, " +
+          "yarim_lt = excluded.yarim_lt, teneke16_adet = excluded.teneke16_adet, bidon5_adet = excluded.bidon5_adet, " +
+          "yesil_fabrika_adet = excluded.yesil_fabrika_adet, fark_lt = excluded.fark_lt, fark_onaylandi = excluded.fark_onaylandi"
+      )
+      .bind(
+        siraId,
+        o.yaghane_id,
+        dolum.tank_lt,
+        dolum.bidon_lt,
+        dolum.dolu_adet,
+        dolum.yarim_lt,
+        dolum.teneke16_adet,
+        dolum.bidon5_adet,
+        Number(dolum.yesil_fabrika_adet || 0),
+        dolum.fark_lt,
+        dolum.fark_onaylandi,
+        kim.cihaz_id,
+        kim.personel_id,
+        simdi
+      )
+      .run();
+    return;
+  }
   await db
     .prepare(
       "INSERT INTO sira_dolum (sira_id, yaghane_id, tank_lt, bidon_lt, dolu_adet, yarim_lt, teneke16_adet, bidon5_adet, fark_lt, fark_onaylandi, cihaz_id, personel_id, zaman) " +
@@ -313,12 +404,14 @@ export async function dolumBilgisiEkle(db, satirlar, yaghaneId) {
   if (ids.length === 0) {
     return;
   }
+  const goc2 = await gocDolum2Var(db);
   const yerler = ids.map(() => "?").join(", ");
+  const sutunlar =
+    "sira_id, tank_lt, bidon_lt, dolu_adet, yarim_lt, teneke16_adet, bidon5_adet" +
+    (goc2 ? ", yesil_fabrika_adet" : "") +
+    ", fark_lt, fark_onaylandi, cihaz_id, personel_id, zaman";
   const r = await db
-    .prepare(
-      "SELECT sira_id, tank_lt, bidon_lt, dolu_adet, yarim_lt, teneke16_adet, bidon5_adet, fark_lt, fark_onaylandi, cihaz_id, personel_id, zaman " +
-        "FROM sira_dolum WHERE yaghane_id = ? AND sira_id IN (" + yerler + ")"
-    )
+    .prepare("SELECT " + sutunlar + " FROM sira_dolum WHERE yaghane_id = ? AND sira_id IN (" + yerler + ")")
     .bind(yaghaneId, ...ids)
     .all();
   const harita = new Map((r.results || []).map((x) => [Number(x.sira_id), x]));
@@ -327,7 +420,7 @@ export async function dolumBilgisiEkle(db, satirlar, yaghaneId) {
     if (!d) {
       continue;
     }
-    s.dolum = {
+    const dolum = {
       tank_lt: Number(d.tank_lt),
       bidon_lt: Number(d.bidon_lt),
       dolu_adet: Number(d.dolu_adet),
@@ -340,6 +433,10 @@ export async function dolumBilgisiEkle(db, satirlar, yaghaneId) {
       personel_id: bosIse(d.personel_id) ? null : Number(d.personel_id),
       zaman: Number(d.zaman),
     };
+    if (goc2) {
+      dolum.yesil_fabrika_adet = Number(d.yesil_fabrika_adet || 0);
+    }
+    s.dolum = dolum;
   }
 }
 
@@ -396,7 +493,7 @@ export async function dolumOlayiYaz(db, o, a) {
 
 /**
  * Dolum cihazına giden /gun cevabından bütün fiyat ve ücret alanlarını siler.
- * Yalnız teneke16_var / bidon5_var boolean bayrakları ayar.dolum içinde kalır.
+ * Yalnız teneke16_var / bidon5_var / bidon_yesil_var boolean bayrakları ayar.dolum içinde kalır.
  */
 export function dolumCevabindanFiyatSil(govde) {
   if (!govde || typeof govde !== "object") {
@@ -405,6 +502,7 @@ export function dolumCevabindanFiyatSil(govde) {
   if (govde.ayar && typeof govde.ayar === "object") {
     delete govde.ayar.teneke16_kurus;
     delete govde.ayar.bidon5_kurus;
+    delete govde.ayar.bidon_yesil_kurus;
     delete govde.ayar.ucret_kg;
     for (const anahtar of Object.keys(govde.ayar)) {
       if (anahtar.endsWith("_kurus") || anahtar.includes("ucret") || anahtar.includes("fiyat")) {

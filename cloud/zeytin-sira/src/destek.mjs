@@ -157,7 +157,7 @@ export const AYAR_SAYISAL = {
 
 /** Değeri sayılmakla birlikte hiçbir zaman yazılmayan alanlar (para / tutar ya da sayısal olmayan). */
 export const AYAR_DIGER = {
-  ayar: ["ucret_kg", "teneke16_kurus", "bidon5_kurus", "yag_birimi", "fis_turu"],
+  ayar: ["ucret_kg", "teneke16_kurus", "bidon5_kurus", "bidon_yesil_kurus", "yag_birimi", "fis_turu"],
   sms_ayar: ["sms_saglayici", "sms_kayit_acik", "sms_isleme_acik"],
 };
 
@@ -234,7 +234,8 @@ export function destekGovdeDenetle(o, islem, veri, Hata) {
       veri.destek_izni !== undefined ||
       veri.ad !== undefined ||
       veri.yesil_bidon_lt !== undefined ||
-      veri.skt_ay !== undefined)
+      veri.skt_ay !== undefined ||
+      veri.bidon_yesil_kurus !== undefined)
   ) {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_YASAK_MESAJ);
   }

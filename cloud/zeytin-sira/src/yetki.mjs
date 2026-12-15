@@ -37,6 +37,8 @@ export const KISITLI_AYAR_ALANLARI = [
   // YD16 (goc-dolum.sql): yeşil bidon litresi ve etiket SKT ay sayısı.
   ["yesil_bidon_lt", "sayi"],
   ["skt_ay", "sayi"],
+  // YD16.1 (goc-dolum-2.sql): fabrikadan verilen yeşil bidon fiyatı.
+  ["bidon_yesil_kurus", "sayi"],
 ];
 
 const GECERSIZ = "gecersiz";

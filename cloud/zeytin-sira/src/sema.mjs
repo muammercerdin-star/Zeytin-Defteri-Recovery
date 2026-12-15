@@ -246,3 +246,19 @@ export async function gocDolumVar(db) {
   }
   return true;
 }
+
+/** goc-dolum-2.sql'in eklediği sütunlar (YD16.1: fabrikadan verilen yeşil bidon fiyatı ve adedi). */
+export const GOC_DOLUM_2_SUTUNLARI = [
+  ["yaghane", "bidon_yesil_kurus"],
+  ["sira_dolum", "yesil_fabrika_adet"],
+];
+
+/** goc-dolum-2.sql tamamen uygulanmış mı. Yoksa yesil_fabrika_adet yok sayılır ve YD16 davranışı aynen kalır. */
+export async function gocDolum2Var(db) {
+  for (const [tablo, sutun] of GOC_DOLUM_2_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

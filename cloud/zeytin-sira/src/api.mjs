@@ -36,8 +36,9 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { gocCariVar, gocDolumVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocDolum2Var, gocDolumVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
+  bidonYesilKurusOku,
   dolumAyari,
   dolumAyariYaz,
   dolumBilgisiEkle,
@@ -396,7 +397,8 @@ async function gunListesi(request, env, simdi) {
   const isabet = await isabetOzeti(env.DB, o.yaghane_id, gun);
   const cihazGun = await cihazGunAlani(env.DB, o, request, simdi);
   const kasaAyar = await kasaAyari(env.DB, o.yaghane_id);
-  const dolumAyar = await dolumAyari(env.DB, o.yaghane_id, kasaAyar);
+  const bidonYesilKurus = await bidonYesilKurusOku(env.DB, o.yaghane_id);
+  const dolumAyar = await dolumAyari(env.DB, o.yaghane_id, kasaAyar, bidonYesilKurus);
   const govde = {
     gun,
     simdi,
@@ -410,6 +412,7 @@ async function gunListesi(request, env, simdi) {
       duraklama,
       ...(await sonucAyari(env.DB, o.yaghane_id)),
       ...kasaAyar,
+      bidon_yesil_kurus: bidonYesilKurus,
       ...(await kantarAyari(env.DB, o.yaghane_id)),
       kasa_gunu: await kasaGunuAyari(env.DB, o, simdi),
       istasyon: await istasyonAyari(env.DB, o.yaghane_id),
@@ -2493,10 +2496,11 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       }
       const asit = asitOku(veri);
       const dolumVar = await gocDolumVar(env.DB);
+      const dolum2Var = dolumVar ? await gocDolum2Var(env.DB) : false;
       let dolumVeri = null;
       if (s && s.durum === "isleniyor" && dolumVar && veri.dolum !== undefined && veri.dolum !== null) {
         const bidonLt = await yesilBidonLtOku(env.DB, o.yaghane_id);
-        dolumVeri = dolumOku(veri, yag, bidonLt, Hata);
+        dolumVeri = dolumOku(veri, yag, bidonLt, Hata, { goc2: dolum2Var });
       }
       const r = await env.DB.prepare(
         "UPDATE sira SET durum = 'bitti', bitis = ?, yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'"
@@ -2544,10 +2548,11 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         throw new Hata(400, "GECERSIZ_ISTEK", "Yağ miktarı 0 ile zeytin kilosu arasında olmalı.");
       }
       const asit = asitOku(veri);
+      const dolum2Var = dolumVar ? await gocDolum2Var(env.DB) : false;
       let dolumVeri = null;
       if (dolumVar && veri.dolum !== undefined && veri.dolum !== null) {
         const bidonLt = await yesilBidonLtOku(env.DB, o.yaghane_id);
-        dolumVeri = dolumOku(veri, yag, bidonLt, Hata);
+        dolumVeri = dolumOku(veri, yag, bidonLt, Hata, { goc2: dolum2Var });
       }
       const eskiYag = bosIse(s.yag_kg) ? null : Number(s.yag_kg);
       const r = await env.DB.prepare(
