@@ -472,6 +472,7 @@ const siralar = {};
     ["yönetim yetkisi değiştir", "PUT", "/api/yaghane/ayar", { yonetim_patron: 0 }],
     ["yeşil bidon hacmi (YD16)", "PUT", "/api/yaghane/ayar", { yesil_bidon_lt: 60 }],
     ["yağ etiketi SKT (YD16)", "PUT", "/api/yaghane/ayar", { skt_ay: 18 }],
+    ["yeşil bidon fiyatı (YD16.1)", "PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }],
     ["bitti dolum kırılımı (YD16)", "POST", "/api/yaghane/sira/" + siralar.b + "/bitti", { op_id: op(), dolum: { tank_lt: 100, dolu_adet: 1 } }],
     ["yağ + dolum kırılımı (YD16)", "POST", "/api/yaghane/sira/" + siralar.b + "/yag", { op_id: op(), yag_kg: 100, dolum: { tank_lt: 100, dolu_adet: 1 } }],
     ["destek işlemleri listesi", "GET", "/api/yaghane/destek-islemleri", undefined],

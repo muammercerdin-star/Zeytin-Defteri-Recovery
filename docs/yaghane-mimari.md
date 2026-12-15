@@ -804,7 +804,42 @@ kap başına adsız yağ etiketi düşmesi; teslim ekranında teneke/bidon adedi
     anahtarıyla çakışmaz); 58 mm termal ve A4 kesilebilir baskı; QR yalnız `ZD:P-<GGAAYY>-<sira_no>`, müşteri adı asla
     basılmaz.
   - `cari.js` (`varsayilanDagitim`) + `kasa.js`: ofis teslim ekranında `teneke16_adet` ve `bidon5_adet` hazır gelir.
-- **Testler:** `tests/sira_worker/dolum.mjs`, `tests/sira_web/yagci.mjs`, `tests/sira_e2e/e2e_yd16.mjs`. Web sürümü `zs-48`.
+- **Testler:** `tests/sira_worker/dolum.mjs`, `tests/sira_web/yagci.mjs`, `tests/sira_e2e/e2e_yd16.mjs`. Web sürümü `zs-48` (`zs-49` düzeltme).
+
+### Fabrikadan verilen yeşil bidon (YD16.1)
+
+**Amaç:** Üreticinin getirdiğinden fazla yeşil bidon dolduğunda (örn. 6 getirilen, 7 kap doldu) yağcının fabrikanın
+verdiği yeşil bidon adedini tek dokunuşla işaretlemesi ve ofis teslim ekranında bunun `"Yeşil bidon · N adet"`
+ambalaj/ücret satırı olarak hazır gelmesi.
+
+- **Göç (`cloud/zeytin-sira/goc-dolum-2.sql`, `goc-dolum.sql` sonrası):** tablo kopyalama yok; yalnız iki `ALTER TABLE`:
+  - `yaghane.bidon_yesil_kurus` (`INTEGER CHECK (IS NULL OR BETWEEN 0 AND 10000000)` — boş = verilmiyor, 0–100.000 TL).
+  - `sira_dolum.yesil_fabrika_adet` (`INTEGER NOT NULL DEFAULT 0 CHECK (BETWEEN 0 AND 200)`).
+  - Göçsüz uyum (`sema.mjs` → `gocDolum2Var`): göç uygulanmadan `yesil_fabrika_adet` yok sayılır, `PUT /ayar` ile
+    `bidon_yesil_kurus` `503 GOC_GEREKLI` döner, YD16 davranışı aynen kalır.
+- **Sunucu kuralı ve yetki (`src/dolum.mjs`, `src/yetki.mjs`, `src/destek.mjs`):**
+  - `yesil_fabrika_adet <= dolu_adet + (yarim_lt > 0 ? 1 : 0)` (aşarsa `400 GECERSIZ_ISTEK`). Kırılım toplamı ve tank
+    farkı (`fark_lt`) değişmez çünkü fabrika yeşil bidonları zaten dolu/yarım kaplar içinde sayılır.
+  - Sıfır fiyat ilkesi: `dolumCevabindanFiyatSil` `bidon_yesil_kurus` alanını da siler; dolum cihazı `/gun` içinde
+    yalnız `ayar.dolum.bidon_yesil_var` (boolean) görür.
+  - `bidon_yesil_kurus` `KISITLI_AYAR_ALANLARI` içindedir (`yonetim_patron = 1` iken yalnız patron); destek oturumu
+    hem sunucuda (`destekGovdeDenetle`) hem istemcide (`destekGorunum.js`) `403 DESTEK_YASAK` alır.
+- **Yağcı ekranı (`yagciHesap.js`, `yagciIstasyon.js`):**
+  - Y2 otomatik soru: `bidon_adet > 0` ve `dolu_adet + (yarım > 0 ? 1 : 0) > bidon_adet` ise kırılım kartının altında
+    `"Çiftçi <G> bidon getirmiş, <K> kap doldu. <F> bidon fabrikadan mı verildi?"` `[Evet, fabrikadan]` `[Hayır, çiftçinin]`
+    çıkar (fiyat ayarı boşken de çıkar; o durumda Y4'te `"fiyat ayarlı değil, ofis elle girer"` notu görünür).
+  - Y3: `"55 lt yeşil bidon (fabrikadan)"` − / + (üst sınır `dolu + (yarım > 0 ? 1 : 0)`); yalnız `bidon_yesil_var`
+    ya da otomatik soru `"Evet"` ise görünür. Y4/Y5 özetlerine aktarılır; bidon etiketi sayısı değişmez.
+- **Ofis teslim (`cari.js`, `kasa.js`, `dolumAyar.js`):**
+  - Ayarlar › `#dolum-ayar-kart` içinde `"Yeşil bidon fiyatı (TL; boş = verilmiyor)"` kutusu (`goc2` varken).
+  - Sıkım sonucu kartında (`sonucKarti`) `"Fabrikadan: N × <lt> lt yeşil bidon"` notu görünür.
+  - Teslim ekranında yeşil bidon yalnız ambalaj/ücret satırıdır (teslim edilecek yağ litresinden düşülmez); `cari_hareket`
+    içinde şifreli `{ tur: "TENEKE", kap: "bidon_yesil", adet: N, tutar_kurus, aciklama: "Yeşil bidon · N adet" }` olarak
+    yazılır (`cari_hareket` tablosunda `kap` sütunu / CHECK kısıtı yoktur). Fiyat boşsa tutar kutusu boş gelir, ofis
+    geçerli bir tutar (ücretsizse `0`) yazana ya da adedi `0` yapana kadar teslim kaydedilmez.
+  - **Sonraya bırakılan:** `ambalaj_hareket.tur CHECK (tur IN ('TENEKE16', 'BIDON5', 'DIGER'))` kısıtı tablo kopyalamalı
+    göç gerektirdiğinden yeşil bidon stok düşümü bu iş emrinde yapılmadı, sonraya bırakıldı.
+- **Hasat kuralı & sürüm:** Fiyat boş, getirilen bilgisi yok ve işaretlenmemişse tüm ekranlar YD16 ile aynıdır. Web sürümü `zs-50`.
 
 
 

@@ -135,11 +135,11 @@ veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bi
 ## 4g. Yağcı istasyonu göçü (YD16; isteğe bağlı)
 
 1. **Göç sırası:** `goc-sms.sql` → `goc-istasyon.sql` → `goc-yetki.sql` → `goc-stok.sql` → `goc-destek.sql` →
-   `goc-cihaz.sql` → `goc-kabul.sql` → `goc-arac.sql` → `goc-iz.sql` → **`goc-dolum.sql`**.
-2. Göçten önce D1 → `zeytin-sira` → **Time Travel** geri dönüş noktasını not et (`olay` tablosu satır sayısı bekçisi
-   `goc_dolum_denetim` ile 28 → 30 koda genişletilir; mevcut satırlar ve kimlikler korunur).
-3. Göç uygulanmadan da sistem bozulmadan çalışır (`ayar.dolum.goc = false`); göç sonrası `yaghane.yesil_bidon_lt` (55)
-   ve `yaghane.skt_ay` (12) ofis Ayarlar › **Dolum ve yağ etiketi** kartından ayarlanır.
+   `goc-cihaz.sql` → `goc-kabul.sql` → `goc-arac.sql` → `goc-iz.sql` → **`goc-dolum.sql`** → **`goc-dolum-2.sql`** (YD16.1).
+2. Göçten önce D1 → `zeytin-sira` → **Time Travel** geri dönüş noktasını not et (`goc-dolum.sql` içinde `olay` tablosu satır sayısı bekçisi
+   `goc_dolum_denetim` ile 28 → 30 koda genişletilir; mevcut satırlar ve kimlikler korunur; `goc-dolum-2.sql` tablo kopyalamaz, yalnız iki `ALTER TABLE` içerir).
+3. Göç uygulanmadan da sistem bozulmadan çalışır (`ayar.dolum.goc = false` / `goc2 = false`); göç sonrası `yaghane.yesil_bidon_lt` (55),
+   `yaghane.skt_ay` (12) ve `yaghane.bidon_yesil_kurus` (boş = verilmiyor) ofis Ayarlar › **Dolum ve yağ etiketi** kartından ayarlanır.
 
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 

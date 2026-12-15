@@ -10,7 +10,9 @@
 //   3) Ofiste etiket kuyruğunda 7 yağ etiketi (adsız), teslim ekranında 2 teneke hazır, İz kaydında
 //      "Yağ girildi" / "Yağ düzeltildi", Ayarlar'da #dolum-ayar-kart.
 //   4) TV ekranında 60 sn büyük çağrı kutusu ("Yağınız çıktı · <sira_no> · Ofise geçebilirsiniz", adsız).
-//   5) Her ekranda yana taşma yok (scrollWidth <= innerWidth + 1), 800×1280 ve 390×760, 0 JS/CSP/403 hatası.
+//   5) YD16.1: 6 bidon getirilen kayıt → tank 385 → 6 dolu + 55 yarım → "Evet, fabrikadan" → onay →
+//      ofiste teslim ekranında "Yeşil bidon · 1 adet" (tutar 250 TL) ve "Fabrikadan: 1 × 55 lt yeşil bidon" hazır.
+//   6) Her ekranda yana taşma yok (scrollWidth <= innerWidth + 1), 800×1280 ve 390×760, 0 JS/CSP/403 hatası.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -74,6 +76,7 @@ const { sunucu, db } = await baslat(0, {
     "goc-arac.sql",
     "goc-iz.sql",
     "goc-dolum.sql",
+    "goc-dolum-2.sql",
   ],
 });
 db.exec("UPDATE kullanici SET patron = 1 WHERE kullanici_adi = 'ofis1'");
@@ -166,6 +169,7 @@ try {
       ucret_kg: 5,
       teneke16_kurus: 10000,
       bidon5_kurus: 4000,
+      bidon_yesil_kurus: 25000,
       yesil_bidon_lt: 55,
       skt_ay: 12,
     },
@@ -199,6 +203,17 @@ try {
     headers: { Origin: SITE },
   });
   const s3 = await s3Res.json();
+
+  // YD16.1 müşterisi: 6 yeşil bidon getirmiş, 1925 kg zeytin (385 lt = 6×55 + 55 yarım → 7 kap)
+  const s4Res = await patCtx.request.post(SITE + "/api/yaghane/sira", {
+    data: { op_id: "e2e-yd16-s4", kasa: 40, kg: 1925, bidon_adet: 6, bidon_lt: 55 },
+    headers: { Origin: SITE },
+  });
+  const s4 = await s4Res.json();
+  await patCtx.request.post(SITE + "/api/yaghane/sira/" + s4.id + "/baslat", {
+    data: { op_id: "e2e-yd16-b4" },
+    headers: { Origin: SITE },
+  });
 
   // 1) Dolum cihazı eşleştirme ve Y1–Y5 akışı
   const dolumCtx = await tarayici.newContext({
@@ -301,6 +316,38 @@ try {
   check(y4Fark.includes("Tank doğru onaylandı"), "Y4: tank farkı onayı özetlenir");
   await dolum.click("#yi-onayla-gonder");
   await dolum.waitForSelector("#yi-y5-siradaki");
+  await dolum.click("#yi-y5-siradaki");
+  await dolum.waitForSelector('[data-yi-satir="' + s4.id + '"]');
+
+  // 2b) YD16.1: 6 bidon getirilen kayıt → tank 385 → 6 dolu + 55 yarım → "Evet, fabrikadan" → onay
+  await dolum.click('[data-yi-satir="' + s4.id + '"]');
+  await dolum.waitForSelector("#yi-tank-gosterge");
+  await dolum.click('[data-yi-tus="3"]');
+  await dolum.click('[data-yi-tus="8"]');
+  await dolum.click('[data-yi-tus="5"]');
+  for (let i = 0; i < 6; i++) {
+    await dolum.click("[data-yi-dolu-arti]");
+  }
+  await dolum.fill("#yi-yarim", "55");
+  await dolum.waitForSelector("#yi-yesil-soru:not(.gizli)");
+  const soruMetin = await dolum.textContent("#yi-yesil-soru");
+  check(
+    soruMetin.includes("Çiftçi 6 bidon getirmiş, 7 kap doldu. 1 bidon fabrikadan mı verildi?"),
+    "YD16.1 Y2: otomatik yeşil bidon sorusu çıktı"
+  );
+  await ekranDenetle(dolum, "Y2-yesil-soru");
+  await dolum.click("[data-yi-yesil-evet]");
+  const fabOzet = await dolum.textContent("#yi-fabrika-ozet");
+  check(fabOzet.includes("1 × 55 lt yeşil bidon"), "YD16.1 Y2: Evet sonrası 1 × 55 lt yeşil bidon seçili");
+  await dolum.click("#yi-y2-devam");
+  await dolum.waitForSelector("#yi-onayla-gonder");
+  const y4Yesil = await dolum.textContent("#yagci-istasyon");
+  check(y4Yesil.includes("1'i fabrikadan") && y4Yesil.includes("7 adet etiket"), "YD16.1 Y4: '1'i fabrikadan' ve 7 etiket");
+  await dolum.click("#yi-onayla-gonder");
+  await dolum.waitForSelector("#yi-y5-siradaki");
+  const y5Yesil = await dolum.textContent("#yagci-istasyon");
+  check(y5Yesil.includes("1 × 55 lt yeşil bidon → ofise aktarıldı"), "YD16.1 Y5: ofise aktarıldı satırı");
+  await ekranDenetle(dolum, "Y5-yesil");
   await dolum.waitForTimeout(500);
   await dolumCtx.close();
 
@@ -315,6 +362,19 @@ try {
   const hazirTeneke = await patron.inputValue("#teslim-teneke");
   check(hazirTeneke === "2", "Ofis teslim ekranında 2 teneke ön doldurulmuş (" + hazirTeneke + ")");
 
+  // YD16.1: ofis teslim ekranında 1 yeşil bidon hazır (tutar 250 TL) ve sonuç kartında not
+  await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#teslim/" + s4.id);
+  await patron.waitForSelector("#teslim-yesil-bidon");
+  const hazirYesilAdet = await patron.inputValue("#teslim-yesil-bidon");
+  const hazirYesilTutar = await patron.inputValue("#teslim-yesil-bidon-tutar");
+  const hesapMetin = await patron.textContent(".panel-hesap");
+  const fabNotMetin = await patron.textContent("#teslim-fabrika-yesil-not");
+  check(hazirYesilAdet === "1", "YD16.1 Ofis teslimde yeşil bidon adedi 1 hazır (" + hazirYesilAdet + ")");
+  check(hazirYesilTutar === "250", "YD16.1 Ofis teslimde yeşil bidon tutarı 250 TL hazır (" + hazirYesilTutar + ")");
+  check(hesapMetin.includes("Yeşil bidon · 1 adet"), "YD16.1 Ofis hesap özetinde 'Yeşil bidon · 1 adet' görünür");
+  check(fabNotMetin.includes("Fabrikadan: 1 × 55 lt yeşil bidon"), "YD16.1 Sıkım sonucu kartında fabrika yeşil bidon notu görünür");
+  await ekranDenetle(patron, "ofis-teslim-yesil");
+
   await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#iz");
   await patron.waitForSelector("#iz-liste .iz-satir", { timeout: 15000 });
   const izMetin = await patron.textContent("#iz-liste");
@@ -324,6 +384,7 @@ try {
   await patron.waitForSelector("#dolum-ayar-kart:not(.gizli)");
   check((await patron.inputValue("#dolum-yesil-bidon-lt")) === "55", "Ayarlar'da yeşil bidon hacmi 55");
   check((await patron.inputValue("#dolum-skt-ay")) === "12", "Ayarlar'da SKT süresi 12 ay");
+  check((await patron.inputValue("#dolum-bidon-yesil-fiyat")) === "250", "Ayarlar'da yeşil bidon fiyatı 250 TL");
 
   // 4) TV 60 sn büyük çağrı kutusu (adsız)
   const tvSayfa = await patCtx.newPage();

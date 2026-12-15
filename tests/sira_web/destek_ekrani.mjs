@@ -454,6 +454,7 @@ const D1_LISTESI = [
     ["/api/yaghane/ayar", "PUT", { yonetim_patron: 0 }],
     ["/api/yaghane/ayar", "PUT", { yesil_bidon_lt: 60 }],
     ["/api/yaghane/ayar", "PUT", { skt_ay: 18 }],
+    ["/api/yaghane/ayar", "PUT", { bidon_yesil_kurus: 25000 }],
   ];
   for (const [yol, yontem, govde] of yasaklar) {
     const once = cagrilar.length;

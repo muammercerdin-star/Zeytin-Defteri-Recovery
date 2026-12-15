@@ -146,9 +146,71 @@ function esit(a, b, m) {
   );
   esit([ozet.toplamYagLt, ozet.ortalamaRandimanMetni, ozet.teslimSayisi], [320, "5,0", 1], "Y1 gün özeti: toplam lt, ort. randıman, teslim");
 
-  esit(YH.fabrikaAmbalajSecenekleri({ dolum: { teneke16_var: false, bidon5_var: false } }), { teneke16: false, bidon5: false, herhangiBiri: false }, "Y3: fiyat yoksa görünmez");
-  esit(YH.fabrikaAmbalajSecenekleri({ dolum: { teneke16_var: true, bidon5_var: false } }), { teneke16: true, bidon5: false, herhangiBiri: true }, "Y3: yalnız teneke16 ayarlı");
-  esit(YH.fabrikaAmbalajSecenekleri({ dolum: { teneke16_var: true, bidon5_var: true } }), { teneke16: true, bidon5: true, herhangiBiri: true }, "Y3: ikisi de ayarlı");
+  esit(
+    YH.fabrikaAmbalajSecenekleri({ dolum: { teneke16_var: false, bidon5_var: false, bidon_yesil_var: false } }),
+    { teneke16: false, bidon5: false, bidonYesil: false, herhangiBiri: false },
+    "Y3: fiyat yoksa görünmez"
+  );
+  esit(
+    YH.fabrikaAmbalajSecenekleri({ dolum: { teneke16_var: true, bidon5_var: false, bidon_yesil_var: false } }),
+    { teneke16: true, bidon5: false, bidonYesil: false, herhangiBiri: true },
+    "Y3: yalnız teneke16 ayarlı"
+  );
+  esit(
+    YH.fabrikaAmbalajSecenekleri({ dolum: { teneke16_var: true, bidon5_var: true, bidon_yesil_var: true } }),
+    { teneke16: true, bidon5: true, bidonYesil: true, herhangiBiri: true },
+    "Y3: üçü de ayarlı"
+  );
+
+  // YD16.1: Y2 otomatik yeşil bidon sorusu (saf hesaplar)
+  const s7 = YH.yesilBidonSorusu({ getirilenAdet: 6, doluAdet: 6, yarimLt: 55, reddedildi: false, fabrikaAdet: 0 });
+  esit(
+    s7,
+    {
+      goster: true,
+      getirilen: 6,
+      dolanKap: 7,
+      fark: 1,
+      metin: "Çiftçi 6 bidon getirmiş, 7 kap doldu. 1 bidon fabrikadan mı verildi?",
+    },
+    "otomatik soru: 6 getirildi, 6 dolu + 55 yarım = 7 kap → 1 bidon sorusu"
+  );
+  const s8 = YH.yesilBidonSorusu({ getirilenAdet: 6, doluAdet: 7, yarimLt: 20, reddedildi: false, fabrikaAdet: 0 });
+  esit([s8.goster, s8.fark, s8.dolanKap], [true, 2, 8], "otomatik soru: 6 getirildi, 8 kap → 2 bidon sorusu");
+  esit(
+    YH.yesilBidonSorusu({ getirilenAdet: 6, doluAdet: 6, yarimLt: 0, reddedildi: false, fabrikaAdet: 0 }).goster,
+    false,
+    "eşit kapta (6 getirildi, 6 kap) soru yok"
+  );
+  esit(
+    YH.yesilBidonSorusu({ getirilenAdet: 6, doluAdet: 5, yarimLt: 0, reddedildi: false, fabrikaAdet: 0 }).goster,
+    false,
+    "az kapta (6 getirildi, 5 kap) soru yok"
+  );
+  esit(
+    YH.yesilBidonSorusu({ getirilenAdet: null, doluAdet: 7, yarimLt: 55, reddedildi: false, fabrikaAdet: 0 }).goster,
+    false,
+    "getirilen bilgisi yoksa (null) soru yok"
+  );
+  esit(
+    YH.yesilBidonSorusu({ getirilenAdet: 0, doluAdet: 7, yarimLt: 55, reddedildi: false, fabrikaAdet: 0 }).goster,
+    false,
+    "getirilen bilgisi 0 ise soru yok"
+  );
+  esit(
+    YH.yesilBidonSorusu({ getirilenAdet: 6, doluAdet: 6, yarimLt: 55, reddedildi: true, fabrikaAdet: 0 }).goster,
+    false,
+    "Hayır denince o kayıt için soru kapanır"
+  );
+  esit(
+    YH.yesilBidonSorusu({ getirilenAdet: 6, doluAdet: 6, yarimLt: 55, reddedildi: false, fabrikaAdet: 1 }).goster,
+    false,
+    "Evet denince soru kapanır"
+  );
+  esit(YH.yesilKapSayisi(6, 55), 7, "yesilKapSayisi: 6 dolu + 55 yarım = 7");
+  esit(YH.yesilKapSayisi(6, 0), 6, "yesilKapSayisi: 6 dolu + 0 yarım = 6");
+  esit(YH.yesilFabrikaSinirla(9, 6, 55), 7, "yesilFabrikaSinirla üst sınırda kırpar (9 → 7)");
+  esit(YH.yesilFabrikaSinirla(-2, 6, 55), 0, "yesilFabrikaSinirla alt sınır 0");
 }
 
 // ================================================================ 5) SMS önizlemesi === sunucu sablonMetni (2 sayfa smsSayfaSayisi)
@@ -238,17 +300,55 @@ function esit(a, b, m) {
   esit(bSon, null, "120 sn sonunda çağrı kapanır");
 }
 
-// ================================================================ 8) Ofis teslim ön doldurma (cari.js varsayilanDagitim)
+// ================================================================ 8) Ofis teslim ön doldurma (cari.js varsayilanDagitim, ambalajHesabi ve teslimHareketleri)
 {
   esit(
     CR.varsayilanDagitim({ dolum: { teneke16_adet: 2, bidon5_adet: 1 } }, 280),
-    { teneke: 2, bidon: 1, kendi: 243, emanet: 0 },
+    { teneke: 2, bidon: 1, yesilBidon: 0, yesilBidonTutarKurus: 0, kendi: 243, emanet: 0 },
     "teslim ön doldurma: 2 teneke (32) + 1 bidon (5) + 243 kendi = 280 lt"
   );
   esit(
     CR.varsayilanDagitim({ dolum: null }, 280),
-    { teneke: 0, bidon: 0, kendi: 280, emanet: 0 },
+    { teneke: 0, bidon: 0, yesilBidon: 0, yesilBidonTutarKurus: 0, kendi: 280, emanet: 0 },
     "dolum yokken teslim dağıtımı bugünkü gibi (tamamı kendi)"
+  );
+  // YD16.1: yeşil bidon fiyatlı ve fiyatsız ön doldurma (teslim yağ litresinden düşülmez)
+  esit(
+    CR.varsayilanDagitim({ dolum: { teneke16_adet: 0, bidon5_adet: 0, yesil_fabrika_adet: 1 } }, 385, 25000),
+    { teneke: 0, bidon: 0, yesilBidon: 1, yesilBidonTutarKurus: 25000, kendi: 385, emanet: 0 },
+    "YD16.1 fiyatlı varsayilanDagitim: 1 yeşil bidon, 25000 kuruş, kendi 385 lt korunur"
+  );
+  esit(
+    CR.varsayilanDagitim({ dolum: { teneke16_adet: 0, bidon5_adet: 0, yesil_fabrika_adet: 2 } }, 385, null),
+    { teneke: 0, bidon: 0, yesilBidon: 2, yesilBidonTutarKurus: null, kendi: 385, emanet: 0 },
+    "YD16.1 fiyatsız varsayilanDagitim: 2 yeşil bidon, tutar null (ofis elle yazar)"
+  );
+  // ambalajHesabi ve teslimHareketleri (kap: "bidon_yesil")
+  const ambFiyatli = CR.ambalajHesabi(0, 0, 10000, 4000, 1, 25000);
+  esit([ambFiyatli.yesilBidon, ambFiyatli.yesilBidonKurus, ambFiyatli.toplamKurus, ambFiyatli.yesilFiyatYok], [1, 25000, 25000, false], "ambalajHesabi yeşil bidon fiyatlı");
+  const ambFiyatsiz = CR.ambalajHesabi(0, 0, 10000, 4000, 1, null);
+  esit([ambFiyatsiz.yesilBidon, ambFiyatsiz.yesilBidonKurus, ambFiyatsiz.yesilFiyatYok], [1, 0, true], "ambalajHesabi yeşil bidon fiyatsız → yesilFiyatYok=true");
+  const ambElle = CR.ambalajHesabi(0, 0, 10000, 4000, 1, null, 30000);
+  esit([ambElle.yesilBidonKurus, ambElle.toplamKurus, ambElle.yesilFiyatYok], [30000, 30000, false], "ambalajHesabi yeşil bidon elle tutar 300 TL");
+  const ambUcretsiz = CR.ambalajHesabi(0, 0, 10000, 4000, 1, null, 0);
+  esit([ambUcretsiz.yesilBidonKurus, ambUcretsiz.yesilFiyatYok], [0, false], "ambalajHesabi yeşil bidon ücretsiz (0 TL) kabul");
+  const ucretOrnek = CR.ucretHesabi({ kg: 1925, ucretKg: 5, yag: 385, sekil: "para" });
+  const ozOrnek = CR.hesapOzeti(ucretOrnek.paraKurus, ambFiyatli.toplamKurus, 0, CR.tamamiOdeme(ucretOrnek.paraKurus + ambFiyatli.toplamKurus, "nakit"));
+  const cariSatirlar = CR.teslimHareketleri({
+    siraNo: 14,
+    kg: 1925,
+    ucretKg: 5,
+    yag: 385,
+    ucret: ucretOrnek,
+    ambalaj: ambFiyatli,
+    dagitim: { kendi: 385, emanet: 0 },
+    odeme: ozOrnek,
+  });
+  const yesilSatir = cariSatirlar.find((x) => x.kap === "bidon_yesil");
+  esit(
+    yesilSatir,
+    { tur: "TENEKE", tutar_kurus: 25000, yon: "B", sekil: null, aciklama: "Yeşil bidon · 1 adet", kap: "bidon_yesil", adet: 1 },
+    "teslimHareketleri: kap='bidon_yesil', tur='TENEKE', aciklama='Yeşil bidon · 1 adet'"
   );
   esit(
     OH.dolumIslemleri({ id: 9, durum: "isleniyor" }, 280, { tank_lt: 280, dolu_adet: 4 }),
@@ -367,7 +467,8 @@ function esit(a, b, m) {
         },
         querySelector(sel) { return o.querySelectorAll(sel)[0] || null; },
         addEventListener(ad, fn) { if (!listeners.has(ad)) listeners.set(ad, []); listeners.get(ad).push(fn); },
-        click() { for (const fn of listeners.get("click") || []) fn({ preventDefault() {}, target: o }); },
+        click() { if (o.disabled) return; for (const fn of listeners.get("click") || []) fn({ preventDefault() {}, target: o }); },
+        trigger(ad) { for (const fn of listeners.get(ad) || []) fn({ preventDefault() {}, target: o }); },
         focus() {},
       };
       o.classList = sinifKur(o);
@@ -473,18 +574,125 @@ function esit(a, b, m) {
     sureTekrarBtn.click();
     esit(gonderilenler.length, 2, "403 yeniden dene tıklandı ve işlem tekrar gönderildi");
     esit(gonderilenler[1].tur, "yag", "403 yeniden dene doğru işlem türünü gönderdi");
+
+    // 10c) YD16.1: Sahte DOM ile Y2 otomatik soru (Evet / Hayır), Y3 sınırı, Y4 fiyatsız notu ve Y5 aktarımı
+    veri.ayar.dolum = {
+      goc: true,
+      goc2: true,
+      yesil_bidon_lt: 55,
+      skt_ay: 12,
+      teneke16_var: false,
+      bidon5_var: false,
+      bidon_yesil_var: false,
+    };
+    veri.sira = [
+      {
+        id: 21,
+        sira_no: 18,
+        kod: "6611",
+        durum: "isleniyor",
+        baslama: Date.parse("2026-12-14T09:10:00Z"),
+        kg: 1925,
+        kap: "kasa",
+        kasa: 40,
+        bidon_adet: 6,
+        bidon_lt: 55,
+      },
+      {
+        id: 22,
+        sira_no: 19,
+        kod: "6612",
+        durum: "isleniyor",
+        baslama: Date.parse("2026-12-14T09:20:00Z"),
+        kg: 1925,
+        kap: "kasa",
+        kasa: 40,
+        bidon_adet: 6,
+        bidon_lt: 55,
+      },
+    ];
+    yi.ciz();
+    globalThis.document.querySelector('[data-yi-satir="21"]').click();
+    // Tank 385, 6 dolu → 6 kap: soru gizli
+    for (const t of ["3", "8", "5"]) {
+      globalThis.document.querySelector('[data-yi-tus="' + t + '"]').click();
+    }
+    for (let i = 0; i < 6; i++) {
+      globalThis.document.querySelector("[data-yi-dolu-arti]").click();
+    }
+    const soruOnce = globalThis.document.querySelector("#yi-yesil-soru");
+    check(Boolean(soruOnce) && soruOnce.classList.contains("gizli"), "6 getirildi + 6 kap: soru kutusu gizli");
+    // #yi-yarim kutusuna 55 yaz → 7 kap: soru kutusu anında açılır (fiyat ayarı boş olsa da!)
+    const yarimEl = globalThis.document.querySelector("#yi-yarim");
+    yarimEl.value = "55";
+    yarimEl.trigger("input");
+    const soruAcik = globalThis.document.querySelector("#yi-yesil-soru");
+    check(
+      Boolean(soruAcik) &&
+        !soruAcik.classList.contains("gizli") &&
+        soruAcik.textContent.includes("Çiftçi 6 bidon getirmiş, 7 kap doldu. 1 bidon fabrikadan mı verildi?"),
+      "6 getirildi + 6 dolu + 55 yarım = 7 kap: otomatik soru metni çıktı"
+    );
+    // "Evet, fabrikadan" tıkla → yesilFabrikaAdet = 1, soru kapanır, Y3 düğmesi açılır
+    globalThis.document.querySelector("[data-yi-yesil-evet]").click();
+    esit(yi.durumAl().yesilFabrikaAdet, 1, "Evet tıklanınca yesilFabrikaAdet = 1");
+    check(globalThis.document.querySelector("#yi-yesil-soru").classList.contains("gizli"), "Evet sonrası soru kutusu kapandı");
+    const fabAc = globalThis.document.querySelector("#yi-fabrika-ac");
+    check(Boolean(fabAc) && fabAc.textContent.includes("1 × 55 lt yeşil bidon"), "fiyat ayarı boşken Evet sonrası Y3 düğmesi açıldı");
+
+    // Y3'e gir ve üst sınırı (7) test et
+    fabAc.click();
+    esit(globalThis.document.querySelector("#yi-yesil-adet").textContent, "1", "Y3 açılışta yeşil bidon adedi 1");
+    for (let i = 0; i < 10; i++) {
+      globalThis.document.querySelector("[data-yi-yesil-arti]").click();
+    }
+    esit(yi.durumAl().yesilFabrikaAdet, 7, "Y3 yeşil bidon üst sınırı 7 (dolu 6 + yarım 1); 8 olamaz");
+    check(globalThis.document.querySelector("[data-yi-yesil-arti]").disabled, "üst sınırda + düğmesi pasif");
+    for (let i = 0; i < 6; i++) {
+      globalThis.document.querySelector("[data-yi-yesil-eksi]").click();
+    }
+    esit(yi.durumAl().yesilFabrikaAdet, 1, "Y3 azaltma ile tekrar 1");
+    globalThis.document.querySelector("#yi-y3-don").click();
+
+    // Y4'te kırılım ve fiyatsız notu görünür, etiket sayısı 7
+    globalThis.document.querySelector("#yi-y2-devam").click();
+    const y4Metin = globalThis.document.querySelector("#yagci-istasyon").textContent;
+    check(y4Metin.includes("1'i fabrikadan"), "Y4 kırılım satırında \"1'i fabrikadan\" görünür");
+    check(y4Metin.includes("fiyat ayarlı değil, ofis elle girer"), "Y4'te fiyat ayarı boş notu görünür");
+    check(y4Metin.includes("7 adet etiket"), "bidon etiketi sayısı değişmez (7)");
+
+    // Onayla ve Y5 doğrulaması
+    const gonderOnce = gonderilenler.length;
+    globalThis.document.querySelector("#yi-onayla-gonder").click();
+    esit(gonderilenler.length, gonderOnce + 1, "onayla bitti isteğini gönderdi");
+    esit(gonderilenler[gonderOnce].govde.dolum.yesil_fabrika_adet, 1, "bitti gövdesinde yesil_fabrika_adet = 1");
+    const y5Metin = globalThis.document.querySelector("#yagci-istasyon").textContent;
+    check(y5Metin.includes("1 × 55 lt yeşil bidon → ofise aktarıldı"), "Y5: 1 × 55 lt yeşil bidon → ofise aktarıldı");
+    globalThis.document.querySelector("#yi-y5-siradaki").click();
+
+    // "Hayır, çiftçinin" davranışı: 0 bırakır ve kutuyu o kayıt için kapatır
+    globalThis.document.querySelector('[data-yi-satir="22"]').click();
+    for (let i = 0; i < 7; i++) {
+      globalThis.document.querySelector("[data-yi-dolu-arti]").click();
+    }
+    check(!globalThis.document.querySelector("#yi-yesil-soru").classList.contains("gizli"), "2. kayıtta 7 dolu ile soru çıktı");
+    globalThis.document.querySelector("[data-yi-yesil-hayir]").click();
+    esit([yi.durumAl().yesilFabrikaAdet, yi.durumAl().yesilSoruRed], [0, true], "Hayır: yesilFabrikaAdet=0 ve yesilSoruRed=true");
+    check(globalThis.document.querySelector("#yi-yesil-soru").classList.contains("gizli"), "Hayır sonrası soru kutusu kapandı");
+    globalThis.document.querySelector("[data-yi-dolu-arti]").click();
+    check(globalThis.document.querySelector("#yi-yesil-soru").classList.contains("gizli"), "Hayır sonrası aynı kayıtta soru tekrar açılmaz");
   } finally {
     globalThis.document = eskiDoc;
     globalThis.window = eskiWin;
   }
 }
 
-// ================================================================ 11) Sürüm zs-49, sw.js önbellek ve CSP / sıfır fiyat kaynak denetimi
+// ================================================================ 11) Sürüm zs-50, sw.js önbellek ve CSP / sıfır fiyat kaynak denetimi
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(SURUM, "zs-49", "surum.js SURUM = zs-49");
-  esit(swSurum, "zs-49", "sw.js SURUM = zs-49");
+  esit(SURUM, "zs-50", "surum.js SURUM = zs-50");
+  esit(swSurum, "zs-50", "sw.js SURUM = zs-50");
   for (const dosya of [
     "/yaghane/yagci-istasyon.css",
     "/yaghane/js/yagciHesap.js",
@@ -499,7 +707,7 @@ function esit(a, b, m) {
   for (const [ad, src] of [["yagciIstasyon.js", yiKaynak], ["yagciHesap.js", yhKaynak], ["dolumAyar.js", daKaynak]]) {
     check(!/innerHTML|insertAdjacentHTML|style\s*=/.test(src), "CSP temiz (innerHTML / inline style yok): " + ad);
   }
-  check(!/teneke16_kurus|bidon5_kurus|ucret_kg/.test(yiKaynak), "yagciIstasyon.js içinde hiçbir fiyat/ücret alanı kullanılmaz");
+  check(!/teneke16_kurus|bidon5_kurus|bidon_yesil_kurus|ucret_kg/.test(yiKaynak), "yagciIstasyon.js içinde hiçbir fiyat/ücret alanı kullanılmaz");
 }
 
 console.log((bad === 0 ? "PASS " : "FAIL ") + (n - bad) + "/" + n + " YD16 yağcı istasyonu (web)");

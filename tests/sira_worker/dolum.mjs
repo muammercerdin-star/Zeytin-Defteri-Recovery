@@ -15,7 +15,9 @@ const DL = await import(join(dir, "src/dolum.mjs"));
 const SM = await import(join(dir, "src/sms.mjs"));
 const { temizle } = await import(join(dir, "src/temizlik.mjs"));
 const A = await import(join(root, "web/sira/yaghane/js/anahtar.js"));
+const CR = await import(join(root, "web/sira/yaghane/js/cari.js"));
 const E = await import(join(root, "web/sira/yaghane/js/eslesme.js"));
+const KH = await import(join(root, "web/sira/yaghane/js/kasaHesap.js"));
 const SH = await import(join(root, "web/sira/yaghane/js/smsHesap.js"));
 const tohum = await import(join(dir, "tohum.mjs"));
 
@@ -137,7 +139,7 @@ async function cihazEkleVeEsle(patronB, rol, ad, sir) {
     belirtec: dav.body.belirtec,
     eslesme_jetonu: es.body.eslesme_jetonu,
     kalici_depolama: true,
-    surum: "zs-49",
+    surum: "zs-50",
   });
   check(tamam.status === 200 && tamam.cerez.includes("zs_oturum="), "cihaz oturumu açıldı (" + ad + ")");
   return { id: tamam.body.cihaz_id, cerez: { Cookie: tamam.cerez.split(";")[0] } };
@@ -214,10 +216,62 @@ function anahtarlardaYasakVarMi(nesne, desen) {
     ["teneke16 > 200", { tank_lt: 100, teneke16_adet: 201 }, 100],
     ["bidon5 > 200", { tank_lt: 100, bidon5_adet: 201 }, 100],
     ["bidon_lt > 250", { tank_lt: 100, bidon_lt: 251 }, 100],
+    ["yesil_fabrika negatif", { tank_lt: 110, dolu_adet: 2, yesil_fabrika_adet: -1 }, 110],
+    ["yesil_fabrika > 200", { tank_lt: 110, dolu_adet: 2, yesil_fabrika_adet: 201 }, 110],
+    ["yesil_fabrika ondalıklı", { tank_lt: 110, dolu_adet: 2, yesil_fabrika_adet: 1.5 }, 110],
+    ["yesil_fabrika > dolu + yarım (6+1=7 < 8)", { tank_lt: 385, dolu_adet: 6, yarim_lt: 55, yesil_fabrika_adet: 8 }, 385],
+    ["yesil_fabrika > dolu (yarım yok: 6 < 7)", { tank_lt: 330, dolu_adet: 6, yarim_lt: 0, yesil_fabrika_adet: 7 }, 330],
+    ["yesil_fabrika > 0 ama yeşil kap 0 (yalnız teneke)", { tank_lt: 32, dolu_adet: 0, yarim_lt: 0, teneke16_adet: 2, yesil_fabrika_adet: 1 }, 32],
   ]) {
     const r = dene(g, yag);
     esit([r.ok, r.kod], [false, "GECERSIZ_ISTEK"], "geçersiz kırılım: " + ad);
   }
+
+  // YD16.1: yesil_fabrika_adet geçerli sınırlar ve kırılım/fark değişmezliği (6 dolu + 55 yarım = 385 lt)
+  const yesilOk1 = dene(
+    { tank_lt: 385, bidon_lt: 55, dolu_adet: 6, yarim_lt: 55, teneke16_adet: 0, bidon5_adet: 0, yesil_fabrika_adet: 1 },
+    385
+  );
+  check(
+    yesilOk1.ok && yesilOk1.dolum.fark_lt === 0 && yesilOk1.dolum.yesil_fabrika_adet === 1,
+    "YD16.1: 6×55 + 55 yarım = 385 lt ve 1 yeşil fabrika bidonunda fark_lt=0 (kırılım toplamı değişmez)"
+  );
+  const yesilSinir = dene(
+    { tank_lt: 385, bidon_lt: 55, dolu_adet: 6, yarim_lt: 55, yesil_fabrika_adet: 7 },
+    385
+  );
+  check(
+    yesilSinir.ok && yesilSinir.dolum.yesil_fabrika_adet === 7 && yesilSinir.dolum.fark_lt === 0,
+    "YD16.1: yesil_fabrika_adet tam üst sınırda (6+1=7) kabul ve fark_lt=0"
+  );
+  // Göç2 yokken (goc2: false) yesil_fabrika_adet sessizce yok sayılır
+  const goc2Yok = DL.dolumOku(
+    { dolum: { tank_lt: 385, dolu_adet: 6, yarim_lt: 55, yesil_fabrika_adet: 99 } },
+    385,
+    55,
+    TestHata,
+    { goc2: false }
+  );
+  check(goc2Yok.yesil_fabrika_adet === undefined && goc2Yok.fark_lt === 0, "goc2=false iken yesil_fabrika_adet yok sayılır");
+  // YD16.1 fiyat temizleyici (dolumCevabindanFiyatSil): bidon_yesil_kurus silinir, bidon_yesil_var kalır
+  const temiz = DL.dolumCevabindanFiyatSil({
+    ayar: {
+      teneke16_kurus: 10000,
+      bidon5_kurus: 4000,
+      bidon_yesil_kurus: 25000,
+      ucret_kg: 5.5,
+      dolum: { teneke16_var: true, bidon5_var: true, bidon_yesil_var: true },
+    },
+    sira: [{ id: 1, ucret_kg: 5.5 }],
+  });
+  check(
+    !("bidon_yesil_kurus" in temiz.ayar) &&
+      !("teneke16_kurus" in temiz.ayar) &&
+      !("bidon5_kurus" in temiz.ayar) &&
+      !("ucret_kg" in temiz.ayar) &&
+      temiz.ayar.dolum.bidon_yesil_var === true,
+    "dolumCevabindanFiyatSil bidon_yesil_kurus'u siler, bidon_yesil_var bayrağını korur"
+  );
 
   // Litreli SMS ve smsSayfaSayisi <= 2 sınırı
   const envOrnek = { SITE_ORIGIN: SITE };
@@ -274,6 +328,9 @@ function anahtarlardaYasakVarMi(nesne, desen) {
   esit([ay.status, ay.body.hata], [503, "GOC_GEREKLI"], "göçsüz PUT /ayar yesil_bidon_lt → 503 GOC_GEREKLI");
   const skt = await istek("PUT", "/api/yaghane/ayar", { skt_ay: 18 }, O);
   esit([skt.status, skt.body.hata], [503, "GOC_GEREKLI"], "göçsüz PUT /ayar skt_ay → 503 GOC_GEREKLI");
+  const ybf = await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }, O);
+  esit([ybf.status, ybf.body.hata], [503, "GOC_GEREKLI"], "göçsüz PUT /ayar bidon_yesil_kurus → 503 GOC_GEREKLI");
+  esit([gun.body.ayar.dolum.goc2, gun.body.ayar.dolum.bidon_yesil_var], [false, false], "göçsüz /gun goc2=false, bidon_yesil_var=false");
   const m = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 10, kg: 500 }, O);
   await istek("POST", "/api/yaghane/sira/" + m.body.id + "/baslat", { op_id: op() }, O);
   const b = await istek(
@@ -324,6 +381,61 @@ const olaySonraSayi = (await db.prepare("SELECT COUNT(*) AS n FROM olay").first(
   }
   check(/duplicate column/i.test(tekrarHata), "goc-dolum.sql ikinci çalıştırmada ilk ALTER'da durur");
   esit((await db.prepare("SELECT COUNT(*) AS n FROM olay").first()).n, 2, "ikinci çalıştırma olaya dokunmadı");
+}
+
+// ================================================================ 3b) goc-dolum-2.sql göç öncesi uyum ve göç doğrulaması (YD16.1)
+{
+  env = { DB: db, GIZLI_TUZ: TUZ, SITE_ORIGIN: SITE };
+  check(!(await S.gocDolum2Var(db)), "goc-dolum-2.sql yokken gocDolum2Var false");
+  const P0 = await giris("ofis1", "ofis-sifresi-1");
+  const ay2Red = await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }, P0);
+  esit([ay2Red.status, ay2Red.body.hata], [503, "GOC_GEREKLI"], "goc-dolum-2 yokken PUT bidon_yesil_kurus → 503 GOC_GEREKLI");
+  // goc-dolum var, goc-dolum-2 yokken yesil_fabrika_adet sessizce yok sayılır (YD16 davranışı korunur)
+  const mGocsuz2 = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 10, kg: 500 }, P0);
+  await istek("POST", "/api/yaghane/sira/" + mGocsuz2.body.id + "/baslat", { op_id: op() }, P0);
+  const bGocsuz2 = await istek(
+    "POST",
+    "/api/yaghane/sira/" + mGocsuz2.body.id + "/bitti",
+    { op_id: op(), yag_kg: 110, dolum: { tank_lt: 110, dolu_adet: 2, yesil_fabrika_adet: 99 } },
+    P0
+  );
+  esit(bGocsuz2.status, 200, "goc-dolum-2 yokken yesil_fabrika_adet yok sayılır → 200");
+  check(bGocsuz2.body.dolum.yesil_fabrika_adet === undefined, "goc-dolum-2 yokken cevapta yesil_fabrika_adet yok");
+
+  // goc-dolum-2.sql göçünü uygula
+  const goc2Sql = readFileSync(join(dir, "goc-dolum-2.sql"), "utf8");
+  db.exec(goc2Sql);
+  S.sutunOnbellegiSifirla();
+  check(await S.gocDolum2Var(db), "goc-dolum-2.sql sonrası gocDolum2Var true");
+  const y2 = await db.prepare("SELECT bidon_yesil_kurus FROM yaghane WHERE id = 1").first();
+  esit(y2.bidon_yesil_kurus, null, "yaghane.bidon_yesil_kurus varsayılanı NULL");
+  const sd2 = await db.prepare("SELECT yesil_fabrika_adet FROM sira_dolum WHERE sira_id = ?").bind(mGocsuz2.body.id).first();
+  esit(Number(sd2.yesil_fabrika_adet), 0, "mevcut sira_dolum satırında yesil_fabrika_adet varsayılanı 0");
+  // Tekrar çalıştırma ilk ALTER'da duplicate column ile durur
+  let tekrar2 = "";
+  try {
+    db.exec(goc2Sql);
+  } catch (e) {
+    tekrar2 = String(e.message);
+  }
+  check(/duplicate column/i.test(tekrar2), "goc-dolum-2.sql ikinci çalıştırmada duplicate column ile durur");
+  // CHECK kısıtları
+  let chk1 = "";
+  try {
+    db.exec("UPDATE yaghane SET bidon_yesil_kurus = -1 WHERE id = 1");
+  } catch (e) {
+    chk1 = String(e.message);
+  }
+  check(/CHECK/i.test(chk1), "yaghane.bidon_yesil_kurus negatif CHECK reddeder");
+  let chk2 = "";
+  try {
+    db.exec("UPDATE sira_dolum SET yesil_fabrika_adet = 201 WHERE sira_id = " + mGocsuz2.body.id);
+  } catch (e) {
+    chk2 = String(e.message);
+  }
+  check(/CHECK/i.test(chk2), "sira_dolum.yesil_fabrika_adet > 200 CHECK reddeder");
+  // Test kaydını temizle ki sonraki adımların gün özeti temiz kalsın
+  await db.prepare("DELETE FROM sira WHERE id = ?").bind(mGocsuz2.body.id).run();
 }
 
 // ================================================================ 4) kurulum: fiyatlar, kabul, SMS, cihazlar, personel
@@ -633,8 +745,140 @@ const p2 = await istek("POST", "/api/yaghane/personel", { ad_sifreli: await A.pe
   esit([dkAyar1.status, dkAyar1.body.hata], [403, "DESTEK_YASAK"], "destek yesil_bidon_lt → 403 DESTEK_YASAK");
   const dkAyar2 = await istek("PUT", "/api/yaghane/ayar", { skt_ay: 24 }, DK);
   esit([dkAyar2.status, dkAyar2.body.hata], [403, "DESTEK_YASAK"], "destek skt_ay → 403 DESTEK_YASAK");
+  const dkAyar3 = await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }, DK);
+  esit([dkAyar3.status, dkAyar3.body.hata], [403, "DESTEK_YASAK"], "destek bidon_yesil_kurus → 403 DESTEK_YASAK");
   const dkSadeBitti = await istek("POST", "/api/yaghane/sira/" + m3.body.id + "/bitti", { op_id: op() }, DK);
   esit(dkSadeBitti.status, 200, "destek gövdesiz bitti (bugünkü yetki korunur) → 200");
+}
+
+// ================================================================ 8b) YD16.1: bidon_yesil_kurus ayar/yetki/gizleme, yesil_fabrika_adet ve teslimde cari kap: bidon_yesil
+{
+  // Fiyat boşken dolum /gun: bidon_yesil_var = false ve bidon_yesil_kurus yok
+  const gBos = await istek("GET", "/api/yaghane/gun", undefined, dolum1.cerez);
+  esit(gBos.body.ayar.dolum.bidon_yesil_var, false, "fiyat boşken dolum /gun bidon_yesil_var = false");
+  esit(anahtarlardaYasakVarMi(gBos.body, /kurus|fiyat|ucret/i), [], "fiyat boşken dolum /gun kuruş/fiyat yok");
+
+  // Yetki: cihazlar CIHAZ_YASAK, havuzcu YETKI_YOK, yonetim_patron=1 iken ofis PATRON_GEREKLI
+  for (const [ad, c] of [["dolum", dolum1], ["havuz", havuzCihaz], ["kantar", kantarCihaz], ["tv", tvCihaz]]) {
+    const r = await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }, c.cerez);
+    esit([r.status, r.body.hata], [403, "CIHAZ_YASAK"], ad + " cihazı bidon_yesil_kurus yazamaz → 403 CIHAZ_YASAK");
+  }
+  esit((await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }, H)).status, 403, "havuzcu bidon_yesil_kurus → 403");
+  await istek("PUT", "/api/yaghane/ayar", { yonetim_patron: 1 }, P);
+  const o2YesilRed = await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }, O2);
+  esit([o2YesilRed.status, o2YesilRed.body.hata], [403, "PATRON_GEREKLI"], "yonetim_patron=1: ofis bidon_yesil_kurus değiştiremez");
+  const pYesilOk = await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: 25000 }, P);
+  esit([pYesilOk.status, pYesilOk.body.bidon_yesil_kurus], [200, 25000], "yonetim_patron=1: patron bidon_yesil_kurus yazar");
+  await istek("PUT", "/api/yaghane/ayar", { yonetim_patron: 0 }, P);
+  // Geçersiz değer aralıkları → 400
+  for (const bozuk of [-1, 10000001, 250.5, "25000"]) {
+    esit((await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: bozuk }, P)).status, 400, "geçersiz bidon_yesil_kurus → 400: " + JSON.stringify(bozuk));
+  }
+
+  // Fiyat doluyken: ofis kuruşu görür, dolum yalnız bidon_yesil_var = true görür (kuruş YOK!)
+  const gOfisYesil = await istek("GET", "/api/yaghane/gun", undefined, P);
+  esit([gOfisYesil.body.ayar.bidon_yesil_kurus, gOfisYesil.body.ayar.dolum.bidon_yesil_var], [25000, true], "ofis /gun bidon_yesil_kurus=25000 ve bidon_yesil_var=true");
+  const gDolumYesil = await istek("GET", "/api/yaghane/gun", undefined, dolum1.cerez);
+  esit(gDolumYesil.body.ayar.dolum.bidon_yesil_var, true, "dolum /gun bidon_yesil_var=true");
+  esit(anahtarlardaYasakVarMi(gDolumYesil.body, /kurus|fiyat|ucret/i), [], "fiyat doluyken dolum /gun JSON'unda bidon_yesil_kurus DAHİL hiçbir kuruş/fiyat yok");
+
+  // 6 bidon getirilen kayıt → 385 lt yağ, 6 dolu + 55 yarım = 7 kap, 1 fabrika yeşil bidonu
+  const mY = await istek(
+    "POST",
+    "/api/yaghane/sira",
+    { op_id: op(), kasa: 40, kg: 1925, ad_sifreli: await A.adSifrele(adAnahtar, "egeyag", "Veli Kaya"), bidon_adet: 6, bidon_lt: 55 },
+    P
+  );
+  await istek("POST", "/api/yaghane/sira/" + mY.body.id + "/baslat", { op_id: op() }, havuzCihaz.cerez);
+
+  // Fazla yesil_fabrika_adet (8 > 7 kap) → 400 GECERSIZ_ISTEK
+  const fazla = await istek(
+    "POST",
+    "/api/yaghane/sira/" + mY.body.id + "/bitti",
+    {
+      op_id: op(),
+      yag_kg: 385,
+      dolum: { tank_lt: 385, bidon_lt: 55, dolu_adet: 6, yarim_lt: 55, teneke16_adet: 0, bidon5_adet: 0, yesil_fabrika_adet: 8 },
+    },
+    dolum1.cerez
+  );
+  esit([fazla.status, fazla.body.hata], [400, "GECERSIZ_ISTEK"], "yesil_fabrika_adet > dolu+yarım → 400 GECERSIZ_ISTEK");
+
+  // Geçerli: 6 dolu + 55 yarım = 385 lt, yesil_fabrika_adet = 1 → 200, fark_lt = 0
+  const okY = await istek(
+    "POST",
+    "/api/yaghane/sira/" + mY.body.id + "/bitti",
+    {
+      op_id: op(),
+      yag_kg: 385,
+      dolum: { tank_lt: 385, bidon_lt: 55, dolu_adet: 6, yarim_lt: 55, teneke16_adet: 0, bidon5_adet: 0, yesil_fabrika_adet: 1 },
+    },
+    dolum1.cerez
+  );
+  esit([okY.status, okY.body.dolum.fark_lt, okY.body.dolum.yesil_fabrika_adet], [200, 0, 1], "bitti: yesil_fabrika_adet=1, fark_lt=0");
+  const gY = await istek("GET", "/api/yaghane/gun", undefined, P);
+  const sY = gY.body.sira.find((x) => x.id === mY.body.id);
+  esit(sY.dolum.yesil_fabrika_adet, 1, "ofis /gun satırında dolum.yesil_fabrika_adet = 1");
+
+  // Teslimde cari satırı kap: "bidon_yesil" ve doğru tutar (25000 kuruş) ile yazılır
+  const uOp = op();
+  const uVeri = await A.kayitSifrele(veriAnahtar, "egeyag", "uretici", uOp, { ad: "Veli Kaya", koy: "Akpınar", not: "" });
+  const uRes = await istek("POST", "/api/yaghane/uretici", { op_id: uOp, veri_sifreli: uVeri }, P);
+  esit(uRes.status, 201, "YD16.1 üretici açıldı");
+  const ureticiId = uRes.body.uretici.id;
+
+  const ucret = CR.ucretHesabi({ kg: 1925, ucretKg: 5.5, yag: 385, sekil: "para" });
+  const amb = CR.ambalajHesabi(0, 0, 10000, 4000, sY.dolum.yesil_fabrika_adet, gY.body.ayar.bidon_yesil_kurus);
+  const oz = CR.hesapOzeti(ucret.paraKurus, amb.toplamKurus, 0, CR.tamamiOdeme(ucret.paraKurus + amb.toplamKurus, "nakit"));
+  const nesneler = CR.teslimHareketleri({
+    siraNo: sY.sira_no,
+    kg: 1925,
+    ucretKg: 5.5,
+    yag: 385,
+    ucret,
+    ambalaj: amb,
+    dagitim: { kendi: 385, emanet: 0 },
+    odeme: oz,
+  });
+  const hareketler = [];
+  const kasa = [];
+  for (const nsn of nesneler) {
+    const hOp = op();
+    const sifreli = await A.kayitSifrele(veriAnahtar, "egeyag", "cari_hareket", hOp, nsn);
+    const tahsilat = KH.kasaliTahsilatMi(nsn);
+    hareketler.push({ op_id: hOp, veri_sifreli: sifreli, tahsilat });
+    if (tahsilat) {
+      const kOp = KH.kasaOpu(hOp);
+      const kn = KH.cariKasaNesnesi(nsn, "teslim");
+      kasa.push({ op_id: kOp, cari_op: hOp, veri_sifreli: await A.kayitSifrele(veriAnahtar, "egeyag", "kasa_hareket", kOp, kn) });
+    }
+  }
+  const teslimRes = await istek(
+    "POST",
+    "/api/yaghane/sira/" + mY.body.id + "/teslim",
+    { op_id: op(), uretici_id: ureticiId, hareketler, kasa, uygulanan_kg_ucret: ucret.uygulananKgUcret },
+    P
+  );
+  esit(teslimRes.status, 200, "YD16.1 yeşil bidonlu teslim 200");
+  const cariRes = await istek("GET", "/api/yaghane/cari", undefined, P);
+  const siraSatirlari = cariRes.body.hareketler.filter((x) => Number(x.sira_id) === Number(mY.body.id));
+  const cozulenler = await Promise.all(
+    siraSatirlari.map((x) => A.kayitCoz(veriAnahtar, "egeyag", "cari_hareket", x.op_id, x.veri_sifreli))
+  );
+  const yesilCari = cozulenler.find((x) => x && x.tur === "TENEKE" && x.kap === "bidon_yesil");
+  check(
+    Boolean(yesilCari) &&
+      yesilCari.adet === 1 &&
+      yesilCari.tutar_kurus === 25000 &&
+      yesilCari.yon === "B" &&
+      yesilCari.aciklama === "Yeşil bidon · 1 adet",
+    "teslimde cari satırı kap: bidon_yesil, adet=1 ve tutar_kurus=25000 ile yazıldı"
+  );
+  // Fiyatı null yaparak boşaltma da 200 döner ve bidon_yesil_var=false olur
+  const bosalt = await istek("PUT", "/api/yaghane/ayar", { bidon_yesil_kurus: null }, P);
+  esit([bosalt.status, bosalt.body.bidon_yesil_kurus], [200, null], "bidon_yesil_kurus null ile boşaltılabilir");
+  const gTekrarBos = await istek("GET", "/api/yaghane/gun", undefined, dolum1.cerez);
+  esit(gTekrarBos.body.ayar.dolum.bidon_yesil_var, false, "boşaltma sonrası dolum /gun bidon_yesil_var = false");
 }
 
 // ================================================================ 9) D1 gizlilik dökümü ve 90 gün temizliği
@@ -645,8 +889,12 @@ const p2 = await istek("POST", "/api/yaghane/personel", { ad_sifreli: await A.pe
     dokum[t] = (await db.prepare("SELECT * FROM " + t).all()).results;
   }
   const metin = JSON.stringify(dokum);
-  for (const yasak of ["Fatma Demir", "Fatma", "Demir", "905331112233", "05331112233", "zeytininizden", "Mehmet", "Hasan"]) {
-    check(!metin.includes(yasak), "D1 dökümünde kişisel/SMS verisi düz yok: " + yasak);
+  for (const yasak of ["Fatma Demir", "Fatma", "Demir", "Veli Kaya", "Akpınar", "Yeşil bidon", "905331112233", "05331112233", "zeytininizden", "Mehmet", "Hasan"]) {
+    check(!metin.includes(yasak), "D1 dökümünde kişisel/SMS/cari verisi düz yok: " + yasak);
+  }
+  const cariKasaMetin = JSON.stringify({ cari: dokum.cari_hareket, kasa: dokum.kasa_hareket });
+  for (const yasak of ["bidon_yesil", "Yeşil bidon", "25000", "Veli Kaya"]) {
+    check(!cariKasaMetin.includes(yasak), "cari_hareket / kasa_hareket D1 dökümünde düz veri yok: " + yasak);
   }
   check(dokum.sira_dolum.length >= 1, "sira_dolum tablosunda kayıt var");
 
