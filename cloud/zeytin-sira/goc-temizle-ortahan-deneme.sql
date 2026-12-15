@@ -1,52 +1,219 @@
--- Not: bildirim_abone canlıda yok (goc-bildirim hiç uygulanmadı); bu yüzden dosyada yer almaz.
--- Pilot öncesi DENEME VERİSİ TEMİZLİĞİ — yalnız kisa_ad = 'ortahan' olan fabrika.
--- Çalıştırma: GitHub → Actions → sira-goc → goc_dosyasi: goc-temizle-ortahan-deneme.sql, onay: ONAYLIYORUM.
+-- Pilot öncesi DENEME VERİSİ TEMİZLİĞİ — Ortahan Zeytin Yağı Fabrikası.
+-- Bu dosya şema göçü değil, tek seferlik temizlik dosyasıdır; canlı D1'de yalnız pilot sabahı
+-- kullanıcının açık onayıyla GitHub → Actions → "sira-goc" akışıyla çalıştırılır:
+--   goc_dosyasi: goc-temizle-ortahan-deneme.sql   onay: ONAYLIYORUM
 --
--- SİLİNENLER (yalnız bu fabrikanın): sıra satırları, üreticiler, cari, kasa, gün kapanışları, stok/ambalaj/pirina
--- hareketleri, bakım kayıtları, SMS kuyruğu, olay günlüğü, işlem kaydı, tahmin isabeti, gün özetleri, çevrimdışı kod
--- yedekleri, çiftçi bildirim abonelikleri.
--- KALANLAR: fabrika ve ayarları (kapasite, tarife, modüller, yönetim yetkisi), fabrika anahtarının parmak izi,
--- kullanıcılar ve oturumları, tank ve makine TANIMLARI (seviyeler sıfırlanır), patron telefonu bildirim kaydı.
---
--- Güvenlik: Fabrika kısa adı yanlışsa hiçbir satır silinmez (bütün silmeler bu ada bağlı). Önce ve sonra sayılar
--- yazdırılır; günlükte "once" ve "sonra" satırlarına bak. Tablo yeniden kurulmaz, şema değişmez.
--- Bir kez çalıştırmak yeterli; ikinci kez çalışırsa silecek bir şey bulamaz (zararsız).
+-- Onaylanan kapsam (ortahan-temizlik-plan.md — Kararlar: 1A, 2A, 3A, 4A, 5A, 6B, 7B):
+-- * HEDEF VE BEKÇİ: Ortahan yaghane tablosundan adıyla bulunur (kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%').
+--   Eşleşen fabrika sayısı tam 1 değilse (0 veya 2+) CHECK bekçi tablosu TEK SATIR SİLMEDEN hata verip durur.
+--   Veritabanındaki başka fabrikaların tek bir satırına bile dokunulmaz.
+-- * SİLİNENLER (21 tablo, FK çocuk → ebeveyn sırasıyla, yalnız Ortahan):
+--   sira_dolum, kabul_tartim, kabul_meta, sms_kuyruk, olay, kasa_hareket, gun_kapanis, cari_hareket,
+--   stok_hareket, ambalaj_hareket, pirina, bakim_kayit, nobet, kod_yedegi, islem_kaydi, isabet,
+--   gun_ozet, hata_kaydi, sira, kabul, uretici.
+-- * SIFIRLANANLAR (Karar 7B, yalnız Ortahan): yaghane.duraklama = NULL, kullanici.olay_son_okunan = 0.
+--   Başka hiçbir yaghane veya kullanici sütununa dokunulmaz.
+-- * KALANLAR (tek satır silinmez): yaghane (tüm ayarlar, anahtar_izi, tarife/fiyatlar, SMS), kullanici, oturum,
+--   patron_cihaz, cihaz, davet, arac, personel, personel_kart, makine, tank, ekran_surum ve global sistem tabloları
+--   (destek_konsol, giris_deneme, sayac).
+-- * CANLI UYUM NOTU (Karar 6B): bildirim_abone (goc-bildirim) canlıda yok (f8dc614); fcm_abone (goc-fcm)
+--   canlıda uygulanmamış olabileceği için dosyaya eklenmemiştir (satırları zaten 24 saatte otomatik silinir).
+--   kantar adlı ayrı bir tablo şemada yoktur (kantar sütunları sira tablosundadır).
 
-SELECT 'fabrika' AS asama, id, ad, kisa_ad FROM yaghane WHERE kisa_ad = 'ortahan';
+-- 1) Günlükte eşleşen hedef fabrikayı göster
+SELECT 'hedef_fabrika' AS asama, id, ad, kisa_ad
+FROM yaghane
+WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%';
 
-SELECT 'once' AS asama,
-  (SELECT COUNT(*) FROM sira WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS sira,
-  (SELECT COUNT(*) FROM uretici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS uretici,
-  (SELECT COUNT(*) FROM cari_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS cari,
-  (SELECT COUNT(*) FROM kasa_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS kasa,
-  (SELECT COUNT(*) FROM stok_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS stok,
-  (SELECT COUNT(*) FROM olay WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS olay,
-  (SELECT COUNT(*) FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS kullanici_kalir,
-  (SELECT COUNT(*) FROM yaghane) AS fabrika_toplam_kalir;
+-- 2) CHECK bekçisi: eşleşen fabrika sayısı tam 1 değilse (0 veya 2+) hiçbir satır silmeden durur
+DROP TABLE IF EXISTS goc_temizle_ortahan_bekci;
+CREATE TABLE goc_temizle_ortahan_bekci (
+  eslesen INTEGER NOT NULL CHECK (eslesen = 1)
+);
+INSERT INTO goc_temizle_ortahan_bekci (eslesen)
+  SELECT COUNT(*)
+  FROM yaghane
+  WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%';
+DROP TABLE goc_temizle_ortahan_bekci;
 
-DELETE FROM sms_kuyruk WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM olay WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM islem_kaydi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM isabet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM gun_ozet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM kod_yedegi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM cari_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM kasa_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM gun_kapanis WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM bakim_kayit WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM stok_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM ambalaj_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM pirina WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM sira WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-DELETE FROM uretici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
-UPDATE yaghane SET duraklama = NULL WHERE kisa_ad = 'ortahan';
+-- 3) SİLMEDEN ÖNCE — tablo tablo satır sayıları (sira-goc günlüğü için)
+SELECT 'once_silinecek' AS asama, 'sira_dolum' AS tablo, COUNT(*) AS satir FROM sira_dolum WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'kabul_tartim', COUNT(*) FROM kabul_tartim WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'kabul_meta', COUNT(*) FROM kabul_meta WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'sms_kuyruk', COUNT(*) FROM sms_kuyruk WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'olay', COUNT(*) FROM olay WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'kasa_hareket', COUNT(*) FROM kasa_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'gun_kapanis', COUNT(*) FROM gun_kapanis WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'cari_hareket', COUNT(*) FROM cari_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'stok_hareket', COUNT(*) FROM stok_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'ambalaj_hareket', COUNT(*) FROM ambalaj_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'pirina', COUNT(*) FROM pirina WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'bakim_kayit', COUNT(*) FROM bakim_kayit WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'nobet', COUNT(*) FROM nobet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'kod_yedegi', COUNT(*) FROM kod_yedegi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'islem_kaydi', COUNT(*) FROM islem_kaydi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'isabet', COUNT(*) FROM isabet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'gun_ozet', COUNT(*) FROM gun_ozet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'hata_kaydi', COUNT(*) FROM hata_kaydi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'sira', COUNT(*) FROM sira WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'kabul', COUNT(*) FROM kabul WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_silinecek', 'uretici', COUNT(*) FROM uretici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%');
 
-SELECT 'sonra' AS asama,
-  (SELECT COUNT(*) FROM sira WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS sira,
-  (SELECT COUNT(*) FROM uretici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS uretici,
-  (SELECT COUNT(*) FROM cari_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS cari,
-  (SELECT COUNT(*) FROM kasa_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS kasa,
-  (SELECT COUNT(*) FROM stok_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS stok,
-  (SELECT COUNT(*) FROM olay WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS olay,
-  (SELECT COUNT(*) FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan')) AS kullanici_kalir,
-  (SELECT COUNT(*) FROM yaghane) AS fabrika_toplam_kalir;
+SELECT 'once_kalacak' AS asama, 'yaghane_toplam' AS tablo, COUNT(*) AS satir FROM yaghane
+UNION ALL SELECT 'once_kalacak', 'kullanici', COUNT(*) FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'oturum', COUNT(*) FROM oturum WHERE kullanici_id IN (SELECT id FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%'))
+UNION ALL SELECT 'once_kalacak', 'patron_cihaz', COUNT(*) FROM patron_cihaz WHERE kullanici_id IN (SELECT id FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%'))
+UNION ALL SELECT 'once_kalacak', 'cihaz', COUNT(*) FROM cihaz WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'davet', COUNT(*) FROM davet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'arac', COUNT(*) FROM arac WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'personel', COUNT(*) FROM personel WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'personel_kart', COUNT(*) FROM personel_kart WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'makine', COUNT(*) FROM makine WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'tank', COUNT(*) FROM tank WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'ekran_surum', COUNT(*) FROM ekran_surum WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'once_kalacak', 'destek_konsol_global', COUNT(*) FROM destek_konsol
+UNION ALL SELECT 'once_kalacak', 'giris_deneme_global', COUNT(*) FROM giris_deneme
+UNION ALL SELECT 'once_kalacak', 'sayac_global', COUNT(*) FROM sayac;
+
+SELECT 'once_durum' AS asama,
+  (SELECT duraklama FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') AS duraklama,
+  (SELECT COALESCE(MAX(olay_son_okunan), 0) FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')) AS en_yuksek_olay_son_okunan;
+
+-- 4) SİLME İŞLEMLERİ — FK çocuk → ebeveyn sırasıyla, yalnız Ortahan (çift emniyet: COUNT(*) = 1)
+DELETE FROM sira_dolum
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM kabul_tartim
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM kabul_meta
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM sms_kuyruk
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM olay
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM kasa_hareket
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM gun_kapanis
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM cari_hareket
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM stok_hareket
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM ambalaj_hareket
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM pirina
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM bakim_kayit
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM nobet
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM kod_yedegi
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM islem_kaydi
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM isabet
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM gun_ozet
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM hata_kaydi
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM sira
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM kabul
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+DELETE FROM uretici
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+-- 5) Karar 7B: yalnız Ortahan'da duraklama = NULL ve olay_son_okunan = 0 sıfırlanır (diğer tüm alanlar korunur)
+UPDATE yaghane
+SET duraklama = NULL
+WHERE (kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+UPDATE kullanici
+SET olay_son_okunan = 0
+WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+  AND (SELECT COUNT(*) FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') = 1;
+
+-- 6) SİLDİKTEN SONRA — tablo tablo satır sayıları (tüm silinecekler 0, tüm kalacaklar değişmemiş olmalı)
+SELECT 'sonra_silinecek' AS asama, 'sira_dolum' AS tablo, COUNT(*) AS satir FROM sira_dolum WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'kabul_tartim', COUNT(*) FROM kabul_tartim WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'kabul_meta', COUNT(*) FROM kabul_meta WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'sms_kuyruk', COUNT(*) FROM sms_kuyruk WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'olay', COUNT(*) FROM olay WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'kasa_hareket', COUNT(*) FROM kasa_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'gun_kapanis', COUNT(*) FROM gun_kapanis WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'cari_hareket', COUNT(*) FROM cari_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'stok_hareket', COUNT(*) FROM stok_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'ambalaj_hareket', COUNT(*) FROM ambalaj_hareket WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'pirina', COUNT(*) FROM pirina WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'bakim_kayit', COUNT(*) FROM bakim_kayit WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'nobet', COUNT(*) FROM nobet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'kod_yedegi', COUNT(*) FROM kod_yedegi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'islem_kaydi', COUNT(*) FROM islem_kaydi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'isabet', COUNT(*) FROM isabet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'gun_ozet', COUNT(*) FROM gun_ozet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'hata_kaydi', COUNT(*) FROM hata_kaydi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'sira', COUNT(*) FROM sira WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'kabul', COUNT(*) FROM kabul WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_silinecek', 'uretici', COUNT(*) FROM uretici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%');
+
+SELECT 'sonra_kalacak' AS asama, 'yaghane_toplam' AS tablo, COUNT(*) AS satir FROM yaghane
+UNION ALL SELECT 'sonra_kalacak', 'kullanici', COUNT(*) FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'oturum', COUNT(*) FROM oturum WHERE kullanici_id IN (SELECT id FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%'))
+UNION ALL SELECT 'sonra_kalacak', 'patron_cihaz', COUNT(*) FROM patron_cihaz WHERE kullanici_id IN (SELECT id FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%'))
+UNION ALL SELECT 'sonra_kalacak', 'cihaz', COUNT(*) FROM cihaz WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'davet', COUNT(*) FROM davet WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'arac', COUNT(*) FROM arac WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'personel', COUNT(*) FROM personel WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'personel_kart', COUNT(*) FROM personel_kart WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'makine', COUNT(*) FROM makine WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'tank', COUNT(*) FROM tank WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'ekran_surum', COUNT(*) FROM ekran_surum WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')
+UNION ALL SELECT 'sonra_kalacak', 'destek_konsol_global', COUNT(*) FROM destek_konsol
+UNION ALL SELECT 'sonra_kalacak', 'giris_deneme_global', COUNT(*) FROM giris_deneme
+UNION ALL SELECT 'sonra_kalacak', 'sayac_global', COUNT(*) FROM sayac;
+
+SELECT 'sonra_durum' AS asama,
+  (SELECT duraklama FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%') AS duraklama,
+  (SELECT COALESCE(MAX(olay_son_okunan), 0) FROM kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan' OR lower(ad) LIKE '%ortahan%')) AS en_yuksek_olay_son_okunan;
