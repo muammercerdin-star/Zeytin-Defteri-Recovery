@@ -137,7 +137,7 @@ async function cihazEkleVeEsle(patronB, rol, ad, sir) {
     belirtec: dav.body.belirtec,
     eslesme_jetonu: es.body.eslesme_jetonu,
     kalici_depolama: true,
-    surum: "zs-48",
+    surum: "zs-49",
   });
   check(tamam.status === 200 && tamam.cerez.includes("zs_oturum="), "cihaz oturumu açıldı (" + ad + ")");
   return { id: tamam.body.cihaz_id, cerez: { Cookie: tamam.cerez.split(";")[0] } };

@@ -1009,12 +1009,21 @@ export function yagciIstasyonKur(b) {
 
     const canliSatir = satirGetir(k.satirId);
     const izin = canliSatir ? dolumDuzeltilebilirMi(canliSatir, v ? v.cihaz : null, simdiMs()) : { ok: false, neden: "teslim_veya_durum" };
-    const yerelBekleyen = Boolean(canliSatir && canliSatir.bekliyor && Date.now() < k.bitisMs + 10 * 60 * 1000);
-    const duzeltAcik = izin.ok || yerelBekleyen;
+    // Kayıt gönderildikten sonra sunucunun dolum kaydı (cihaz_id) bir sonraki yenilemede gelir; o ana kadar
+    // yerel kopyada cihaz_id yoktur. Bu arada da kendi 10 dakikası içinde düzeltme açık kalır (sunucu yine denetler).
+    const sunucuDolumYok = Boolean(canliSatir && (!canliSatir.dolum || canliSatir.dolum.cihaz_id === null || canliSatir.dolum.cihaz_id === undefined));
+    const yerelPencere = Boolean(
+      canliSatir &&
+        !canliSatir.teslim &&
+        Date.now() < k.bitisMs + 10 * 60 * 1000 &&
+        (canliSatir.bekliyor || sunucuDolumYok)
+    );
+    const duzeltAcik = izin.ok || yerelPencere;
+    const kapaliYazi = izin.neden === "sure_doldu" ? "Düzelt (süre doldu)" : "Düzeltmeyi ofis yapar";
 
     const altIc = el("div", "yi-alt-ic");
     const duzeltBtn = dugme(
-      duzeltAcik ? "Düzelt" + (izin.ok ? " (" + izin.kalanDk + " dk)" : "") : "Düzelt (süre doldu)",
+      duzeltAcik ? "Düzelt" + (izin.ok ? " (" + izin.kalanDk + " dk)" : "") : kapaliYazi,
       "yi-alt-dugme",
       () => {
         if (!canliSatir || !duzeltAcik) {

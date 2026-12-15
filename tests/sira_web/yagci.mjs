@@ -2,7 +2,7 @@
 // Y1 sıralama ve rozetler ("Yağ hazır" yok), Y3 görünürlüğü, SMS önizlemesi = sunucu sablonMetni,
 // 7 kap bidon etiketi ve adsız/URL'siz QR, etiket kuyruğu anahtar çakışmasızlığı, TV 60 sn sıralı çağrı,
 // ofis teslim ön doldurma, izHesap 30 olay kodu, çevrimdışı kuyrukta 400 FARK_ONAY_GEREKLI ve
-// 403 DUZELTME_SURESI_DOLDU görünür hata + yeniden deneme (sahte DOM), zs-48 ve CSP.
+// 403 DUZELTME_SURESI_DOLDU görünür hata + yeniden deneme (sahte DOM), zs-49 ve CSP.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -479,12 +479,12 @@ function esit(a, b, m) {
   }
 }
 
-// ================================================================ 11) Sürüm zs-48, sw.js önbellek ve CSP / sıfır fiyat kaynak denetimi
+// ================================================================ 11) Sürüm zs-49, sw.js önbellek ve CSP / sıfır fiyat kaynak denetimi
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(SURUM, "zs-48", "surum.js SURUM = zs-48");
-  esit(swSurum, "zs-48", "sw.js SURUM = zs-48");
+  esit(SURUM, "zs-49", "surum.js SURUM = zs-49");
+  esit(swSurum, "zs-49", "sw.js SURUM = zs-49");
   for (const dosya of [
     "/yaghane/yagci-istasyon.css",
     "/yaghane/js/yagciHesap.js",
