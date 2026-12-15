@@ -192,7 +192,8 @@ try {
 
   const dolumCtx = await tarayici.newContext({ viewport: { width: 412, height: 915 }, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
   const dolum = await davetVeEsle(patron, dolumCtx, "Dolum tableti 1", "dolum", "**/yaghane/havuzcu.html");
-  await dolum.waitForSelector("#istasyon:not(.gizli)", { timeout: 10000 });
+  // YD16: dolum cihazı + kabul açıkken eski Dolum ekranı yerine Yağcı istasyonu açılır.
+  await dolum.waitForSelector("#yagci-istasyon", { timeout: 15000 });
 
   // Patron sekmesini kapat ki arka plan SMS köprüsü sahte webhook'a çıkmasın (patCtx.request açık kalır)
   await patron.close();
