@@ -91,8 +91,16 @@ def clean_url(filename):
     return '/' + filename
 
 
-def render():
-    config = json.loads((TOOLS / 'config.json').read_text(encoding='utf-8'))
+def format_phone_display(digits):
+    if digits.startswith('90') and len(digits) == 12:
+        return f'+90 {digits[2:5]} {digits[5:8]} {digits[8:10]} {digits[10:12]}'
+    return '+' + digits
+
+
+def render(config_override=None):
+    config = dict(json.loads((TOOLS / 'config.json').read_text(encoding='utf-8')))
+    if config_override:
+        config.update(config_override)
     values = constants()
     if config['CONTACT_EMAIL'] != values['CONTACT_EMAIL']:
         raise ValueError('config CONTACT_EMAIL uygulamanın CONTACT_EMAIL değeriyle aynı olmalı')
@@ -143,6 +151,15 @@ def render():
         kurulum_nav = 'WhatsApp Kurulum'
         kurulum_hero = 'WhatsApp ile Kurulum İste'
         kurulum_alt = "WhatsApp'tan Yaz →"
+        vitrin_wa_msg = quote('Merhaba, Zeytin Defteri yağhane yönetim sistemi için 15 dk canlı demo talep ediyorum.', safe='')
+        vitrin_wa_url = esc(f'https://wa.me/{wa_phone}?text={vitrin_wa_msg}')
+        vitrin_wa_attrs = ' target="_blank" rel="noopener"'
+        phone_display = esc(format_phone_display(wa_phone))
+        vitrin_contact_links = (
+            f'<a href="tel:+{esc(wa_phone)}">{phone_display}</a>'
+            f'<a href="{vitrin_wa_url}" target="_blank" rel="noopener">WhatsApp Demo Hattı</a>'
+            f'<a href="mailto:{email}">{email}</a>'
+        )
     else:
         kurulum_url = mailto('Yağhane kurulum ve deneme talebi',
                              'Merhaba,\nYağhanem için Zeytin Defteri kurulumu ve ücretsiz deneme hakkında bilgi almak istiyorum.\n\n'
@@ -150,9 +167,21 @@ def render():
         kurulum_nav = 'Kurulum İste'
         kurulum_hero = 'E-posta ile Kurulum İste'
         kurulum_alt = 'Kurulum Talebi Yaz →'
+        vitrin_wa_url = mailto('Zeytin Defteri 15 Dk Canlı Demo Talebi',
+                               'Merhaba,\nZeytin Defteri yağhane yönetim sistemi için 15 dk canlı demo talep ediyorum.\n\n'
+                               'Ad Soyad:\nFabrika Adı / İlçe:\nCep Telefonu:\n')
+        vitrin_wa_attrs = ''
+        vitrin_contact_links = (
+            f'<a href="mailto:{email}">{email}</a>'
+            '<a href="#demo-form">15 Dk Canlı Demo Talep Et</a>'
+        )
     css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
     site_css_href = f'/site.css?v={css_hash}'
-    head_shared = (
+    vitrin_css_hash = hashlib.sha256((SITE / 'vitrin.css').read_bytes()).hexdigest()[:8]
+    vitrin_css_href = f'/vitrin.css?v={vitrin_css_hash}'
+    vitrin_js_hash = hashlib.sha256((SITE / 'vitrin.js').read_bytes()).hexdigest()[:8]
+    vitrin_js_href = f'/vitrin.js?v={vitrin_js_hash}'
+    head_meta = (
         '<meta property="og:type" content="website">\n'
         '<meta property="og:locale" content="tr_TR">\n'
         f'<meta property="og:image" content="{esc(base)}/og.png">\n'
@@ -160,10 +189,11 @@ def render():
         '<meta property="og:image:height" content="630">\n'
         '<meta name="twitter:card" content="summary_large_image">\n'
         '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
-        f'<link rel="stylesheet" href="{site_css_href}">'
     )
+    head_shared = head_meta + f'<link rel="stylesheet" href="{site_css_href}">'
+    head_vitrin = head_meta + f'<link rel="stylesheet" href="{vitrin_css_href}">'
 
-    def build_nav(active_href, security_href, cta_href=None, cta_label=None, mobile_cta_label=None, mobile_web=False):
+    def build_nav(active_href, security_href, cta_href=None, cta_label=None, mobile_cta_label=None):
         items = [
             ('/', 'Ana Sayfa'),
             ('/yaghane/', 'Yağ Fabrikası'),
@@ -175,10 +205,10 @@ def render():
             for href, label in items
         )
         cta_html = f'<a class="nav-cta" href="{cta_href}">{esc(cta_label)}</a>' if cta_href else ''
-        mobile_extra = f'<a class="mobile-web" href="{esc(web)}">Zeytin Defteri Web ›</a>' if mobile_web else ''
+        mobile_extra = ''
         if cta_href:
             m_label = mobile_cta_label or cta_label
-            mobile_extra += f'<a class="mobile-cta" href="{cta_href}">{esc(m_label)}</a>'
+            mobile_extra = f'<a class="mobile-cta" href="{cta_href}">{esc(m_label)}</a>'
         return (
             '<header class="site-nav"><div class="nav-inner">'
             '<a class="brand" href="/" aria-label="Zeytin Defteri ana sayfa">'
@@ -204,6 +234,13 @@ def render():
         '{{SITE_BASE}}': esc(base),
         '{{SITE_CSS}}': site_css_href,
         '{{HEAD_SHARED}}': head_shared,
+        '{{HEAD_VITRIN}}': head_vitrin,
+        '{{VITRIN_JS}}': vitrin_js_href,
+        '{{VITRIN_WA_URL}}': vitrin_wa_url,
+        '{{VITRIN_WA_ATTRS}}': vitrin_wa_attrs,
+        '{{VITRIN_CONTACT_LINKS}}': vitrin_contact_links,
+        '{{WHATSAPP_PHONE}}': esc(wa_phone),
+        '{{CONTACT_EMAIL}}': email,
         '{{TEZGAH_ADIMLAR}}': tezgah_steps,
         '{{WEB_URL}}': esc(web),
         '{{PLAY_URL}}': esc(play),
@@ -221,7 +258,6 @@ def render():
         '{{ISLETME_MAILTO}}': mailto('Zeytin Defteri işletme ön kaydı',
                                      'Merhaba,\nİşletmem için Zeytin Defteri hakkında bilgi almak istiyorum.\n\n'
                                      'İşletme türü (tüccar / yağhane):\nAdım:\nİlçem:\nTelefonum:\n'),
-        '{{NAV_HOME}}': build_nav('/', '#guvenlik', esc(play), "Google Play'den İndir", mobile_web=True),
         '{{NAV_YAGHANE}}': build_nav('/yaghane/', '/#guvenlik', kurulum_url, kurulum_nav),
         '{{NAV_TEZGAH}}': build_nav('/tezgah/', '/#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
         '{{NAV_ISLETMELER}}': build_nav('#guvenlik', '#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
@@ -276,57 +312,8 @@ def render():
         lines = text.splitlines()
         body = '<article class="document"><h1>' + esc(lines[0]) + '</h1>\n' + blocks('\n'.join(lines[1:])) + '</article>'
         output[file] = page(file, lines[0], f'Zeytin Defteri {lines[0]}; sürüm {values["VERSION"]}, {values["DATE"]}.', body)
-    # Pazarlama sayfası özgün şablondan üretilir; yasal içeriklerin yeniden
-    # derlenmesi yeni ana sayfayı eskiye döndürmez.
-    homepage_template = marketing('home.template')
-    # Gerçek ekran fotoğrafları yalnız tam ve doğrulanmış üçlü set varsa yayına girer.
-    # Eksik dosya -> kırık img değil; yanlış WebP -> üretim durur.
-    gallery_marker = '<!-- GERCEK_EKRANLAR -->'
-    if homepage_template.count(gallery_marker) != 1:
-        raise ValueError('Ana sayfa ekran galerisi işareti eksik veya tekrar ediyor')
-    photo_dir = SITE / 'assets/screenshots'
-    photo_data = [
-        ('ana-sayfa.webp', 'Ana Sayfa', 'Bahçenin hava durumu ve yapılacak işler'),
-        ('bahcelerim.webp', 'Bahçelerim', 'Zeytinlikler ve kayıtlı bahçeler'),
-        ('elek-kaydi.webp', 'Elek Kaydı', 'Elek sınıfı, kilo ve fiyat kaydı'),
-    ]
-    present = [photo_dir / name for name, _, _ in photo_data if (photo_dir / name).is_file()]
-    if present and len(present) != len(photo_data):
-        raise ValueError('Gerçek ekran görsellerinin üçü de eklenmeli; eksik set yayınlanamaz')
-    screen_gallery = ''
-    if present:
-        for image_path in present:
-            content = image_path.read_bytes()
-            if not (content[:4] == b'RIFF' and content[8:12] == b'WEBP'):
-                raise ValueError('Görsel WebP formatında değil: ' + str(image_path))
-            if not 4_000 <= len(content) <= 70_000:
-                raise ValueError('Ekran görseli boyutu aralık dışında: ' + str(image_path))
-        photo_items = ''.join(
-            f'<figure class="screen-gallery-item"><img loading="lazy" decoding="async" '
-            f'width="360" height="731" src="/assets/screenshots/{name}" alt="{esc(title)}: '
-            f'{esc(description)} ekran görüntüsü"><figcaption>{esc(title)}</figcaption></figure>'
-            for name, title, description in photo_data)
-        screen_gallery = (
-            '<section id="gercek-ekranlar" class="real-screen-gallery" '
-            'aria-labelledby="real-screen-title">'
-            '<div class="real-screen-heading"><p class="eyebrow">UYGULAMANIN İÇİNDEN</p>'
-            '<h2 id="real-screen-title">Bir bakışta Zeytin Defteri.</h2>'
-            '<p>Uygulamanın Kasım 2026 sürümünden alınmış gerçek ekran görüntüleri. '
-            'Kişisel alanlar gizlenmiştir; görünüm güncel sürümde farklı olabilir.</p></div>'
-            '<div class="real-screen-grid">' + photo_items + '</div></section>'
-        )
-    # Gerçek ekranlar varsa ve şablon HERO_GORSEL işareti içeriyorsa gerçek ana sayfa görüntüsü yerleştirilir.
-    hero = re.search(r'<!-- HERO_GORSEL_BASLA -->.*?<!-- HERO_GORSEL_BITIR -->', homepage_template, re.S)
-    rendered_home = homepage_template.replace(gallery_marker, screen_gallery)
-    if hero:
-        hero_html = hero[0]
-        if present:
-            hero_html = ('<figure class="hero-shot"><img width="360" height="731" fetchpriority="high" '
-                         'src="/assets/screenshots/ana-sayfa.webp" alt="Zeytin Defteri ana sayfa ekranı: '
-                         'zeytin takvimi ve hava durumu"><figcaption>Uygulamadan gerçek ekran görüntüsü. '
-                         'Kişisel alanlar gizlenmiştir.</figcaption></figure>')
-        rendered_home = rendered_home.replace(hero[0], hero_html)
-    output['index.html'] = rendered_home
+    # B2B ana sayfa vitrini doğrudan home.template şablonundan üretilir.
+    output['index.html'] = marketing('home.template')
     output['isletmeler.html'] = marketing('isletmeler.template')
     output['yaghane/index.html'] = marketing('yaghane.template')
     output['tezgah/index.html'] = marketing('tezgah.template')

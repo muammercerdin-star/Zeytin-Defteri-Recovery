@@ -287,46 +287,6 @@ a.nav-cta:visited {
   margin-top: 4px;
 }
 
-.mobile-menu nav a.mobile-web {
-  border-top: 1px solid var(--line-dark);
-  border-radius: 0;
-  margin-top: 4px;
-  padding-top: 12px;
-  color: var(--green);
-}
-
-/* ---------------------------------------------------------------- Tezgâh Web üst şeridi */
-.ribbon {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 10px 16px;
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--line);
-  color: var(--ink);
-  text-align: center;
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.ribbon span {
-  color: var(--green-ink);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.ribbon:hover {
-  background: var(--paper);
-  color: var(--ink);
-}
-
-.ribbon:hover span {
-  text-decoration: underline;
-}
-
 /* ---------------------------------------------------------------- Düğmeler */
 .btn {
   display: inline-flex;
@@ -483,52 +443,10 @@ a.btn-outline:visited {
   text-decoration: underline;
 }
 
-/* ---------------------------------------------------------------- Üretici vitrini (4'lü kartlar) */
-.producer-section {
-  padding: 44px 0 36px;
-}
-
 .section-title {
   font-size: clamp(22px, 2.8vw, 28px);
   font-weight: 800;
   color: var(--ink);
-}
-
-.producer-grid {
-  margin-top: 18px;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.feature-card {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.feature-kicker {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--green-ink);
-}
-
-.feature-card h3 {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.feature-card p {
-  font-size: 14px;
-  color: var(--muted);
 }
 
 /* ---------------------------------------------------------------- Sıfır-Bilgi Güven Şeridi */
@@ -561,18 +479,6 @@ a.btn-outline:visited {
   flex-shrink: 0;
 }
 
-/* ---------------------------------------------------------------- Gerçek ekran galerisi */
-.real-screen-gallery {
-  padding: 44px 0 52px;
-  border-top: 1px solid var(--line);
-}
-
-.real-screen-heading {
-  max-width: var(--max);
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
 .eyebrow {
   font-size: 12px;
   font-weight: 700;
@@ -580,52 +486,6 @@ a.btn-outline:visited {
   text-transform: uppercase;
   color: var(--green-ink);
   margin-bottom: 8px;
-}
-
-.real-screen-heading h2 {
-  font-size: clamp(22px, 2.8vw, 28px);
-  font-weight: 800;
-}
-
-.real-screen-heading p:last-child {
-  margin-top: 8px;
-  max-width: 640px;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.real-screen-grid {
-  max-width: var(--max);
-  margin: 24px auto 0;
-  padding: 0 20px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.screen-gallery-item {
-  margin: 0;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 14px;
-  text-align: center;
-}
-
-.screen-gallery-item img {
-  width: 100%;
-  max-width: 280px;
-  height: auto;
-  border-radius: var(--radius-md);
-  display: block;
-  margin: 0 auto;
-}
-
-.screen-gallery-item figcaption {
-  margin-top: 12px;
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--ink);
 }
 
 /* ---------------------------------------------------------------- Alt bilgi (footer) */
@@ -778,14 +638,6 @@ a.btn-outline:visited {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .producer-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .real-screen-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .trust-strip {
     flex-direction: column;
     align-items: flex-start;
@@ -806,8 +658,6 @@ a.btn-outline:visited {
 @media (max-width: 600px) {
   .container,
   .nav-inner,
-  .real-screen-heading,
-  .real-screen-grid,
   .footer-inner {
     padding-left: 16px;
     padding-right: 16px;
@@ -818,14 +668,8 @@ a.btn-outline:visited {
   }
 
   .role-card,
-  .feature-card,
   .trust-strip {
     padding: 18px;
-  }
-
-  .producer-grid,
-  .real-screen-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .trust-strip .btn,
@@ -850,7 +694,6 @@ a.btn-outline:visited {
 }
 
 /* ---------------------------------------------------------------- W2-W3: Ürün & İşletme Sayfaları (/yaghane, /tezgah, /isletmeler) */
-.home .hero-gate,
 .yaghane-page .hero-gate,
 .tezgah-page .hero-gate,
 .business-page .hero-gate {

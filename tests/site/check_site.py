@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Statik sitenin sözleşmesi; Java kaynak davranışı bağımsız JVM oracle ile karşılaştırılır."""
 import hashlib
-import html
 from html.parser import HTMLParser
 import importlib.util
 import json
@@ -19,16 +18,21 @@ spec = importlib.util.spec_from_file_location('build_legal', TOOLS / 'build_lega
 build = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(build)
 
+
 class Document(HTMLParser):
     def __init__(self, text):
         super().__init__(convert_charrefs=True)
-        self.tags, self.text = [], []
+        self.tags = []
+        self.text = []
         self.feed(text)
+
     def handle_starttag(self, tag, attrs):
         self.tags.append((tag, dict(attrs)))
         self.text.append(' ')
+
     def handle_endtag(self, tag):
         self.text.append(' ')
+
     def handle_data(self, data):
         self.text.append(data)
 
@@ -52,20 +56,109 @@ def resolve_site_file(path_str):
     return candidate
 
 
+def extract_css_classes(css_text):
+    no_comments = re.sub(r'/\*.*?\*/', '', css_text, flags=re.S)
+    selectors = re.sub(r'\{[^{}]*\}', ' ', no_comments)
+    return set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', selectors))
+
+
+def check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected_vitrin_js):
+    assert any(t == 'link' and a.get('href') == expected_vitrin_css for t, a in home_doc.tags), 'güncel /vitrin.css bağlı olmalı'
+    scripts = [a for t, a in home_doc.tags if t == 'script']
+    assert len(scripts) == 1, scripts
+    assert scripts[0].get('src') == expected_vitrin_js, scripts
+    assert 'defer' in scripts[0], 'vitrin.js defer ile yüklenmeli'
+    assert not re.search(r'<script[^>]*>[^<]+</script>', home_html), 'satır içi script olmamalı'
+
+    h1_count = sum(1 for t, _ in home_doc.tags if t == 'h1')
+    assert h1_count == 1, f'Tek h1 bekleniyordu, bulunan: {h1_count}'
+
+    for section_id in ('nasil-calisir', 'karsilastirma', 'guvenlik', 'sss', 'demo-form'):
+        assert any(a.get('id') == section_id for _, a in home_doc.tags), ('eksik bölüm kimliği', section_id)
+
+    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'device-card' in a.get('class', '').split()) == 3
+    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'pillar-card' in a.get('class', '').split()) == 3
+    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
+    assert sum(1 for t, a in home_doc.tags if t == 'details' and 'faq-item' in a.get('class', '').split()) == 6
+
+    form_inputs = [a for t, a in home_doc.tags if t == 'input']
+    assert len(form_inputs) == 3, ('demo formunda yalnız 3 alan olmalı', form_inputs)
+    assert [a.get('name') for a in form_inputs] == ['ad', 'fabrika', 'telefon']
+
+    visible = normal(''.join(home_doc.text))
+    required_phrases = [
+        'ZEYTİN DEFTERİ',
+        'Yağhane Yönetim Sistemi',
+        'SAHADA CANLI · ORTAHAN ZEYTİNYAĞI FABRİKASI',
+        'Yağhanenizi Tek Ekrandan Yönetin',
+        '15 Dk Canlı Demo',
+        'Sistemi İncele',
+        '890 kg · 15 çuval | Tartım Tamamlandı',
+        '5 büyük tuşla yağlı elle bile hızlı giriş',
+        'Sesli anons ve canlı bekleme süresi',
+        'Sıradaki sensin',
+        'Tahmini işlenme 14:10',
+        'Canlı sesli takip açık',
+        'Sıran yaklaşınca kilitli ekranda sesli uyarı',
+        'Ek Donanım Yatırımı Gerektirmez',
+        'Müşteri ve Kasa Veriniz Yalnız Sizde',
+        'Kapıda Bekleme ve Telefon Trafiği Biter',
+        '01 · Hızlı Kantar Kabulü',
+        '02 · Malaksör ve Havuz Yönetimi',
+        '03 · Yağcı İstasyonu ve Yetki Sınırı',
+        '04 · Şifreli Kasa ve Patron Kokpiti',
+        'Neden Zeytin Defteri?',
+        'Geleneksel masaüstü muhasebe yazılımları ile modern bulut mimarisinin farkı',
+        'Donanım Maliyeti',
+        'Çiftçi Canlı Sıra Takibi',
+        'iPhone ve iPad Desteği',
+        'Veri Güvenliği (KVKK)',
+        'Kurulum ve Başlangıç',
+        'Çevrimdışı Dayanıklılık',
+        'Fiyat ve Paket Yapısı',
+        'Mevcut kantar ve yazıcımızla çalışır mı?',
+        'İnternet kesilirse sahadaki iş durur mu?',
+        'Yağcının eli yağlıyken tableti kullanması zor olur mu?',
+        'Müşteri ve kasa bilgilerimiz nasıl korunuyor?',
+        'iPhone veya iPad ile kullanabilir miyiz?',
+        'Fiyatlandırma nasıl işliyor?',
+        'Yağhanenizde 15 Dakikada Canlı Görelim',
+        'Demo Talebi Gönder',
+        "WhatsApp'tan Hemen Yaz",
+        'Bilgileriniz yalnızca demo planlaması için kullanılır; üçüncü taraflarla paylaşılmaz.',
+        'Zeytin Defteri · Alaşehir / Manisa',
+    ]
+    for phrase in required_phrases:
+        assert phrase in visible, ('index.html eksik metin', phrase)
+
+    # Kişisel veri yasağı: gerçek telefon, 11 haneli TCKN veya gerçek plaka olmamalı.
+    assert not re.search(r'(?<!\d)(?:\+?90|0)?5\d{9}(?!\d)', visible), 'index.html içinde gerçek cep telefonu bulunmamalı'
+    assert not re.search(r'(?<!\d)[1-9]\d{10}(?!\d)', visible), 'index.html içinde TCKN benzeri 11 haneli sayı bulunmamalı'
+
+    # WHATSAPP_PHONE dinamik bağlama denetimi (boş ve dolu iki mod).
+    assert 'mailto:' + config['CONTACT_EMAIL'] in home_html
+    rendered_wa = build.render({'WHATSAPP_PHONE': '905551234567'})['index.html']
+    assert 'https://wa.me/905551234567?text=' in rendered_wa
+    assert 'href="tel:+905551234567"' in rendered_wa
+    assert '+90 555 123 45 67' in rendered_wa
+    assert 'data-whatsapp-phone="905551234567"' in rendered_wa
+
+
 def test_site():
     subprocess.run(['python3', '-B', str(TOOLS / 'build_legal.py'), '--check'], check=True)
-    config = json.loads((TOOLS / 'config.json').read_text())
+    config = json.loads((TOOLS / 'config.json').read_text(encoding='utf-8'))
     forbidden_ext = ('.py', '.pyc', '.template', '.sh', '.md')
     for path in SITE.rglob('*'):
         assert '__pycache__' not in path.parts, path
         if path.is_file():
             assert path.suffix not in forbidden_ext, ('site/ içinde üretim dışı dosya', path)
             assert path.name != 'config.json', ('site/ içinde config.json olmamalı', path)
+
     # Execute the real Android-free Java class, rather than trusting the generator's parser.
     source = ROOT / 'app/src/main/java/com/zeytindefteri/app/LegalDocuments.java'
     with tempfile.TemporaryDirectory() as tmp:
-        tmp = Path(tmp)
-        oracle = tmp / 'SiteLegalOracle.java'
+        tmp_path = Path(tmp)
+        oracle = tmp_path / 'SiteLegalOracle.java'
         oracle.write_text('''package com.zeytindefteri.app;
 import java.nio.file.*;
 public class SiteLegalOracle {
@@ -75,33 +168,39 @@ public class SiteLegalOracle {
   else if (args[0].equals("body")) System.out.print(LegalDocuments.deletionBody());
   else System.out.print(LegalDocuments.fill(Files.readString(Path.of(args[0]))));
  }
-}''')
-        subprocess.run(['java', '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-encoding', 'UTF-8', '-d', str(tmp), str(source), str(oracle)], check=True)
+}''', encoding='utf-8')
+        subprocess.run(
+            ['java', '-m', 'jdk.compiler/com.sun.tools.javac.Main', '-encoding', 'UTF-8', '-d', str(tmp_path), str(source), str(oracle)],
+            check=True,
+        )
+
         def java(arg):
-            return subprocess.check_output(['java', '-cp', str(tmp), 'com.zeytindefteri.app.SiteLegalOracle', str(arg)]).decode()
+            return subprocess.check_output(['java', '-cp', str(tmp_path), 'com.zeytindefteri.app.SiteLegalOracle', str(arg)]).decode()
+
         assert config['CONTACT_EMAIL'] == java('email'), 'E-posta uygulamayla farklı'
         for filename, raw in [('gizlilik.html', 'legal_privacy.txt'), ('kvkk.html', 'legal_kvkk.txt'), ('kosullar.html', 'legal_terms.txt')]:
             filled = java(build.RAW / raw)
-            assert filled == build.fill((build.RAW / raw).read_text(), build.constants()), 'fill() Java ile farklı'
-            doc = Document((SITE / filename).read_text())
+            assert filled == build.fill((build.RAW / raw).read_text(encoding='utf-8'), build.constants()), 'fill() Java ile farklı'
+            doc = Document((SITE / filename).read_text(encoding='utf-8'))
             visible = normal(''.join(doc.text))
-            # Each whole paragraph must remain contiguous; remove only Markdown presentation markers.
             for paragraph in filled.strip().split('\n\n'):
                 clean = re.sub(r'(?m)^(# |- )', '', paragraph)
                 assert normal(clean) in visible, (filename, clean)
             assert '{{' not in visible
-        deletion = Document((SITE / 'hesap-silme.html').read_text())
+
+        deletion = Document((SITE / 'hesap-silme.html').read_text(encoding='utf-8'))
         mailtos = [a['href'] for tag, a in deletion.tags if tag == 'a' and a.get('href', '').startswith('mailto:') and '?' in a['href']]
         assert len(mailtos) == 1
         url = urlsplit(mailtos[0])
         query = parse_qs(url.query, keep_blank_values=True)
         assert unquote(url.path) == java('email')
         assert query == {'subject': [java('subject')], 'body': [java('body')]}, 'Silme mailto Java ile farklı'
-        # Saklama bölümü başlığına göre bulunur (numarası metin büyüdükçe değişebilir).
         retention = re.search(r'(?ms)^# \d+\. Saklama ve silme\n(.*?)(?=^# \d+\.)', java(build.RAW / 'legal_privacy.txt'))[1]
         assert normal(re.sub(r'(?m)^- ', '', retention)) in normal(''.join(deletion.text))
+
     docs = {p.relative_to(SITE).as_posix(): Document(p.read_text(encoding='utf-8')) for p in SITE.rglob('*.html')}
     assert len(docs) == 10, sorted(docs)
+
     redirects = {}
     redirects_path = SITE / '_redirects'
     if redirects_path.is_file():
@@ -115,13 +214,15 @@ public class SiteLegalOracle {
     assert '/tezgah' not in redirects and '/tezgah/' not in redirects, 'W3 /tezgah geçici 302 yönlendirmesi kaldırılmalı'
     assert redirects.get('/style.css') == '/site.css', 'Eski /style.css yolu /site.css hedefine yönlenmeli'
     assert not (SITE / 'style.css').exists(), 'Kullanılmayan eski style.css kaldırılmalı'
-    # İzinli dış adresler: Zeytin Defteri Web (Tezgâh), Yağhane Sırası (ofis/giriş/bul), Google Play ve (varsa) WhatsApp.
+
     base = config['SITE_URL'].rstrip('/')
     web = config['WEB_URL'].rstrip('/')
     wa_phone = str(config.get('WHATSAPP_PHONE', '')).strip()
     play_allowed = ('index.html', 'isletmeler.html', 'tezgah/index.html')
     web_allowed = ('index.html', 'isletmeler.html', 'tezgah/index.html')
+
     for filename, doc in docs.items():
+        raw_html = (SITE / filename).read_text(encoding='utf-8')
         assert any(t == 'html' and a.get('lang') == 'tr' for t, a in doc.tags), filename
         assert any(t == 'title' for t, a in doc.tags), filename
         assert any(
@@ -140,8 +241,11 @@ public class SiteLegalOracle {
         else:
             expected_canonical = base + build.clean_url(filename)
             assert any(t == 'link' and a.get('rel') == 'canonical' and a.get('href') == expected_canonical for t, a in doc.tags), (filename, expected_canonical)
-        assert re.search(r'<title>[^<]+</title>', (SITE / filename).read_text(encoding='utf-8'))
-        assert not any(t in ('script', 'iframe', 'form', 'style') for t, a in doc.tags), filename
+        assert re.search(r'<title>[^<]+</title>', raw_html)
+        if filename == 'index.html':
+            assert not any(t in ('iframe', 'style') for t, _ in doc.tags), filename
+        else:
+            assert not any(t in ('script', 'iframe', 'form', 'style') for t, _ in doc.tags), filename
         for tag, attrs in doc.tags:
             assert 'style' not in attrs and not any(k.startswith('on') for k in attrs)
             if tag == 'img':
@@ -154,7 +258,7 @@ public class SiteLegalOracle {
                     assert address.startswith(base + '/'), (filename, address)
                     continue
                 parsed = urlsplit(address)
-                if parsed.scheme == 'mailto':
+                if parsed.scheme in ('mailto', 'tel'):
                     continue
                 if address == web:
                     assert filename in web_allowed, (filename, address)
@@ -166,7 +270,7 @@ public class SiteLegalOracle {
                     assert filename == 'yaghane/index.html', (filename, address)
                     continue
                 if wa_phone and address.startswith('https://wa.me/' + wa_phone + '?text='):
-                    assert filename == 'yaghane/index.html', (filename, address)
+                    assert filename in ('index.html', 'yaghane/index.html'), (filename, address)
                     continue
                 if address == config['PLAY_URL']:
                     assert filename in play_allowed, (filename, address)
@@ -183,7 +287,9 @@ public class SiteLegalOracle {
                     target_doc = docs.get(target_rel)
                     assert target_doc and any(a.get('id') == fragment for _, a in target_doc.tags), (address, resolved)
         if filename not in play_allowed:
-            assert not re.search(r"play\.google\.com", (SITE / filename).read_text(encoding='utf-8'), re.I), filename
+            assert not re.search(r"play\.google\.com", raw_html, re.I), filename
+
+    # site.css denetimi (alt sayfalar ve yasal sayfalar)
     site_css = (SITE / 'site.css').read_text(encoding='utf-8')
     assert '@import' not in site_css and not re.search(r'url\s*\(', site_css, re.I), 'site.css'
     assert ':focus-visible' in site_css and '@media' in site_css, 'site.css'
@@ -191,9 +297,36 @@ public class SiteLegalOracle {
     expected_site_css = f'/site.css?v={css_hash}'
     for token in ('#0F1F2A', '#6CC04A', '#EEF2EC', 'min-height: 44px', 'z-index: 40', 'overflow-wrap: break-word'):
         assert token in site_css, token
-    css_no_comments = re.sub(r'/\*.*?\*/', '', site_css, flags=re.S)
-    css_selectors = re.sub(r'\{[^{}]*\}', ' ', css_no_comments)
-    defined_classes = set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', css_selectors))
+    site_defined = extract_css_classes(site_css)
+
+    # vitrin.css ve vitrin.js denetimi (ana sayfa B2B vitrin)
+    vitrin_css = (SITE / 'vitrin.css').read_text(encoding='utf-8')
+    assert '@import' not in vitrin_css and not re.search(r'url\s*\(', vitrin_css, re.I), 'vitrin.css'
+    assert ':focus-visible' in vitrin_css and '@media' in vitrin_css, 'vitrin.css'
+    required_vars = (
+        '--color-forest: #12261E',
+        '--color-emerald: #2E8B57',
+        '--color-emerald-dark: #246E44',
+        '--color-cream: #FAF8F2',
+        '--color-surface: #FFFFFF',
+        '--color-border: #E2E6DF',
+        '--color-gold: #D4A017',
+        '--color-text-body: #374151',
+        '--color-text-muted: #6B7280',
+        '--color-danger-soft: #B91C1C',
+    )
+    for token in required_vars:
+        assert token in vitrin_css, ('vitrin.css eksik değişken', token)
+    vitrin_css_hash = hashlib.sha256((SITE / 'vitrin.css').read_bytes()).hexdigest()[:8]
+    expected_vitrin_css = f'/vitrin.css?v={vitrin_css_hash}'
+    vitrin_js_hash = hashlib.sha256((SITE / 'vitrin.js').read_bytes()).hexdigest()[:8]
+    expected_vitrin_js = f'/vitrin.js?v={vitrin_js_hash}'
+    vitrin_defined = extract_css_classes(vitrin_css)
+    vitrin_js_src = (SITE / 'vitrin.js').read_text(encoding='utf-8')
+    vitrin_js_classes = {'form-feedback-ok', 'form-feedback-err', 'feedback-actions', 'btn-sm'}
+    for cls in vitrin_js_classes:
+        assert cls in vitrin_js_src, ('vitrin.js sınıfı eksik', cls)
+
     common_hrefs = (
         '/',
         '/yaghane/',
@@ -206,30 +339,30 @@ public class SiteLegalOracle {
         '/hesap-silme',
         '/iletisim',
     )
-    used_classes = set()
+    site_used = set()
     for filename, doc in docs.items():
-        assert any(t == 'link' and a.get('href') == expected_site_css for t, a in doc.tags), (filename, 'güncel /site.css bağlı olmalı')
         page_hrefs = {a.get('href') for t, a in doc.tags if t == 'a' and a.get('href')}
         for req_href in common_hrefs:
             assert req_href in page_hrefs, (filename, 'ortak bağlantı eksik', req_href)
-        page_classes = {
-            cls
-            for _, attrs in doc.tags
-            for cls in attrs.get('class', '').split()
-        }
-        used_classes |= page_classes
-        missing_classes = sorted(page_classes - defined_classes)
-        assert not missing_classes, (filename, 'tanımsız CSS sınıfı', missing_classes)
-    unused_classes = sorted(defined_classes - used_classes)
-    assert not unused_classes, ('kullanılmayan ölü CSS sınıfı', unused_classes)
+        page_classes = {cls for _, attrs in doc.tags for cls in attrs.get('class', '').split()}
+        if filename == 'index.html':
+            missing_home = sorted(page_classes - vitrin_defined)
+            assert not missing_home, ('index.html tanımsız CSS sınıfı', missing_home)
+            unused_home = sorted(vitrin_defined - (page_classes | vitrin_js_classes))
+            assert not unused_home, ('vitrin.css kullanılmayan sınıf', unused_home)
+        else:
+            assert any(t == 'link' and a.get('href') == expected_site_css for t, a in doc.tags), (filename, 'güncel /site.css bağlı olmalı')
+            site_used |= page_classes
+            missing_classes = sorted(page_classes - site_defined)
+            assert not missing_classes, (filename, 'tanımsız CSS sınıfı', missing_classes)
+
+    unused_site = sorted(site_defined - site_used)
+    assert not unused_site, ('site.css kullanılmayan ölü sınıf', unused_site)
+
     home_doc = docs['index.html']
-    home_hrefs = {a.get('href') for t, a in home_doc.tags if t == 'a' and a.get('href')}
-    for req_href in ('#guvenlik', '/isletmeler#guvenlik', web, config['PLAY_URL']):
-        assert req_href in home_hrefs, ('index.html eksik bağlantı', req_href)
-    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'role-card' in a.get('class', '').split()) == 3
-    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'feature-card' in a.get('class', '').split()) == 4
-    assert any(a.get('id') == 'guvenlik' for _, a in home_doc.tags)
-    assert 'Zeytin Defteri Web ›' in (SITE / 'index.html').read_text(encoding='utf-8')
+    home_html = (SITE / 'index.html').read_text(encoding='utf-8')
+    check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected_vitrin_js)
+
     # W2: /yaghane Yağ Fabrikası alt sayfası ve katalog PDF doğrulaması
     yag_doc = docs['yaghane/index.html']
     yag_hrefs = {a.get('href') for t, a in yag_doc.tags if t == 'a' and a.get('href')}
@@ -241,13 +374,13 @@ public class SiteLegalOracle {
     assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'diff-num' in a.get('class', '').split()) == 4
+
     # W3: /tezgah Tüccar & Alım alt sayfası doğrulaması
     tez_doc = docs['tezgah/index.html']
     tez_hrefs = {a.get('href') for t, a in tez_doc.tags if t == 'a' and a.get('href')}
     for req_href in ('/#guvenlik', web, config['PLAY_URL']):
         assert req_href in tez_hrefs, ('tezgah/index.html eksik bağlantı', req_href)
     assert any(t == 'a' and a.get('href') == '/tezgah/' and a.get('aria-current') == 'page' for t, a in tez_doc.tags)
-    assert not any('ribbon' in a.get('class', '').split() for _, a in tez_doc.tags), 'tezgah/index.html .ribbon olmamalı'
     assert sum(1 for t, a in tez_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
     assert sum(1 for t, a in tez_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in tez_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
@@ -257,6 +390,7 @@ public class SiteLegalOracle {
     assert sum(1 for t, a in tez_doc.tags if t == 'span' and 'diff-num' in a.get('class', '').split()) == 4
     assert any(a.get('id') == 'nasil' for _, a in tez_doc.tags)
     assert any(a.get('id') == 'guvenlik' for _, a in tez_doc.tags)
+
     # İşletmeler ve Güvenlik Mimarisi sayfası doğrulaması
     biz_doc = docs['isletmeler.html']
     biz_hrefs = {a.get('href') for t, a in biz_doc.tags if t == 'a' and a.get('href')}
@@ -267,32 +401,38 @@ public class SiteLegalOracle {
     assert sum(1 for t, a in biz_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
     assert sum(1 for t, a in biz_doc.tags if t == 'li' and 'step-card' in a.get('class', '').split()) == 3
     assert sum(1 for t, a in biz_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
+
     katalog = SITE / 'katalog/yaghane-katalog.pdf'
     assert katalog.is_file() and katalog.read_bytes().startswith(b'%PDF-'), 'katalog PDF eksik veya geçersiz'
     assert katalog.stat().st_size <= 1_500_000, katalog.stat().st_size
-    headers = (SITE / '_headers').read_text()
-    for policy in ["Content-Security-Policy: default-src 'self'", "img-src 'self' data:", "style-src 'self'", "frame-ancestors 'none'", 'Referrer-Policy: no-referrer', 'X-Content-Type-Options: nosniff', 'camera=()', 'microphone=()', 'geolocation=()', '/site.css', 'Cache-Control: public, max-age=0, must-revalidate']:
+
+    headers = (SITE / '_headers').read_text(encoding='utf-8')
+    required_headers = (
+        "Content-Security-Policy: default-src 'self'",
+        "script-src 'self'",
+        "img-src 'self' data:",
+        "style-src 'self'",
+        "frame-ancestors 'none'",
+        'Referrer-Policy: no-referrer',
+        'X-Content-Type-Options: nosniff',
+        'camera=()',
+        'microphone=()',
+        'geolocation=()',
+        '/site.css',
+        '/vitrin.css',
+        '/vitrin.js',
+        'Cache-Control: public, max-age=0, must-revalidate',
+    )
+    for policy in required_headers:
         assert policy in headers, policy
-    size = sum(p.stat().st_size for p in SITE.rglob('*')
-               if p.is_file() and '__pycache__' not in p.parts and 'katalog' not in p.parts)
-    # Katalog PDF hariç web sayfaları + CSS + ekran görselleri 280 KB bütçesinde kalır.
-    assert size < 280_000, size
-    photo_dir = SITE / 'assets/screenshots'
-    photos = [photo_dir / name for name in ('ana-sayfa.webp', 'bahcelerim.webp', 'elek-kaydi.webp')]
-    exists = [p.is_file() for p in photos]
-    homepage = (SITE / 'index.html').read_text(encoding='utf-8')
-    if any(exists):
-        assert all(exists), 'Gerçek ekran galerisi yalnız eksiksiz üçlü setle yayınlanmalı'
-        assert sum(p.stat().st_size for p in photos) <= 100_000
-        for p in photos:
-            b = p.read_bytes()
-            assert b[:4] == b'RIFF' and b[8:12] == b'WEBP', p
-        assert 'id="gercek-ekranlar"' in homepage
-        for p in photos:
-            assert ('/assets/screenshots/' + p.name) in homepage
-    else:
-        assert 'id="gercek-ekranlar"' not in homepage
-        assert '/assets/screenshots/' not in homepage
+
+    size = sum(
+        p.stat().st_size
+        for p in SITE.rglob('*')
+        if p.is_file() and '__pycache__' not in p.parts and 'katalog' not in p.parts
+    )
+    assert size < 320_000, size
+
     sitemap = ET.parse(SITE / 'sitemap.xml')
     sitemap_locs = [loc.text for loc in sitemap.findall('.//{*}loc')]
     assert len(sitemap_locs) == 9, sitemap_locs
@@ -311,12 +451,14 @@ public class SiteLegalOracle {
     for loc_text in sitemap_locs:
         assert not loc_text.endswith('.html'), loc_text
         assert resolve_site_file(urlsplit(loc_text).path).is_file(), loc_text
-    assert 'Sitemap: ' + config['SITE_URL'].rstrip('/') + '/sitemap.xml' in (SITE / 'robots.txt').read_text()
+    assert 'Sitemap: ' + config['SITE_URL'].rstrip('/') + '/sitemap.xml' in (SITE / 'robots.txt').read_text(encoding='utf-8')
+
     vector = ET.parse(ROOT / 'app/src/main/res/drawable/ic_olive_logo.xml').getroot()
     svg = ET.parse(SITE / 'favicon.svg').getroot()
     ns = '{http://schemas.android.com/apk/res/android}'
-    assert [(p.get(ns+'pathData'), p.get(ns+'fillColor')) for p in vector] == [(p.get('d'), p.get('fill')) for p in svg]
-    print(f'PASS: {len(docs)} HTML, Java fill/paragraflar/mailto, bağlantılar, metadata, CSP, SVG, PDF; site {size:,} bayt (+ katalog {katalog.stat().st_size:,} bayt)')
+    assert [(p.get(ns + 'pathData'), p.get(ns + 'fillColor')) for p in vector] == [(p.get('d'), p.get('fill')) for p in svg]
+    print(f'PASS: {len(docs)} HTML, B2B vitrin + dinamik WHATSAPP_PHONE, Java fill/mailto, CSP, SVG, PDF; site {size:,} bayt (+ katalog {katalog.stat().st_size:,} bayt)')
+
 
 if __name__ == '__main__':
     test_site()
