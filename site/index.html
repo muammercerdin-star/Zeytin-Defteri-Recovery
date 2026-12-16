@@ -17,8 +17,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/vitrin.css?v=775a911d">
-<script src="/vitrin.js?v=7b113c09" defer></script>
+<link rel="stylesheet" href="/vitrin.css?v=3986fd2a">
+<script src="/vitrin.js?v=05d92626" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#icerik">İçeriğe geç</a>
@@ -71,18 +71,25 @@
    </div>
   </div>
 
-  <div class="tele" aria-labelledby="tele-baslik">
+  <div class="tele" id="tele-kokpit" aria-labelledby="tele-baslik">
    <h2 id="tele-baslik" class="tele-title">Canlı Telemetri Akışı</h2>
    <div class="tele-map">
-    <svg class="tele-lines" viewBox="0 0 84 372" preserveAspectRatio="none" fill="none" aria-hidden="true">
-     <path class="flow-path" d="M0 75 C40 75 44 114 80 114" stroke="#78D64B" stroke-width="2" vector-effect="non-scaling-stroke"></path>
-     <path class="flow-path" d="M0 236 C40 236 44 295 80 295" stroke="#78D64B" stroke-width="2" vector-effect="non-scaling-stroke"></path>
-     <path d="M41 98 V262" stroke="#D4A017" stroke-width="2" vector-effect="non-scaling-stroke"></path>
-     <circle cx="41" cy="180" r="3.5" fill="#D4A017"></circle>
-     <path d="M73 108 L80 114 L73 120 M73 289 L80 295 L73 301" stroke="#78D64B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>
+    <svg class="tele-lines" viewBox="0 0 60 372" fill="none" aria-hidden="true">
+     <path id="tele-path-1" class="flow-path" d="M0 75 C26 75 30 114 56 114" stroke="#78D64B" stroke-width="2"></path>
+     <path id="tele-path-2" class="flow-path flow-path-gold" d="M56 122 C34 122 30 136 30 160 V206 C30 222 24 231 4 231" stroke="#D4A017" stroke-width="2"></path>
+     <path id="tele-path-3" class="flow-path" d="M0 242 C26 242 30 295 56 295" stroke="#78D64B" stroke-width="2"></path>
+     <path d="M50 109 L56 114 L50 119 M50 290 L56 295 L50 300" stroke="#78D64B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+     <path d="M10 226 L4 231 L10 236" stroke="#D4A017" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+     <circle class="tele-hub" cx="30" cy="182" r="3.5" fill="#D4A017"></circle>
+     <circle id="tele-glow-1" class="tele-pulse-glow tele-pulse-lime" cx="0" cy="75" r="7.5"></circle>
+     <circle id="tele-dot-1" class="tele-pulse tele-pulse-lime" cx="0" cy="75" r="3.2"></circle>
+     <circle id="tele-glow-2" class="tele-pulse-glow tele-pulse-gold" cx="30" cy="182" r="7.5"></circle>
+     <circle id="tele-dot-2" class="tele-pulse tele-pulse-gold" cx="30" cy="182" r="3.2"></circle>
+     <circle id="tele-glow-3" class="tele-pulse-glow tele-pulse-lime" cx="0" cy="242" r="7.5"></circle>
+     <circle id="tele-dot-3" class="tele-pulse tele-pulse-lime" cx="0" cy="242" r="3.2"></circle>
     </svg>
     <div class="tele-col">
-     <article class="tele-node tele-node-kantar">
+     <article class="tele-node tele-node-kantar" data-tele-node="01">
       <h3 class="node-head"><span class="node-num">01</span>KANTAR</h3>
       <p class="node-meta">890 kg · 15 Çuval | Fiş #1</p>
       <div class="mini-tablet" aria-hidden="true">
@@ -91,33 +98,32 @@
        <span class="mt-cell mt-cell-wide"></span><span class="mt-cell mt-cell-go"></span>
       </div>
      </article>
-     <article class="tele-node tele-node-yagci">
+     <article class="tele-node tele-node-yagci" data-tele-node="03">
       <h3 class="node-head"><span class="node-num">03</span>YAĞCI</h3>
       <p class="node-meta">184 Litre · Sıkım Tamamlandı</p>
       <div class="progress" aria-hidden="true"><span class="progress-fill"></span></div>
      </article>
     </div>
     <div class="tele-col tele-col-offset">
-     <article class="tele-node tele-node-havuz">
+     <article class="tele-node tele-node-havuz" data-tele-node="02">
       <h3 class="node-head"><span class="node-num">02</span>HAVUZ &amp; MALAKSÖR</h3>
       <p class="node-meta">Sıra: Me* Ka***</p>
       <svg class="node-art" viewBox="0 0 120 50" fill="none" stroke="#7FA39E" stroke-width="2" stroke-linecap="round" aria-hidden="true">
        <circle cx="36" cy="25" r="20"></circle>
        <circle cx="88" cy="25" r="20"></circle>
-       <path d="M27 21a10 10 0 0 1 17-3M45 29a10 10 0 0 1-17 3M44 13v5h-5M28 37v-5h5" stroke="#78D64B"></path>
-       <path d="M79 21a10 10 0 0 1 17-3M97 29a10 10 0 0 1-17 3M96 13v5h-5M80 37v-5h5" stroke="#78D64B"></path>
+       <g class="rotor-l">
+        <path d="M27 21a10 10 0 0 1 17-3M45 29a10 10 0 0 1-17 3M44 13v5h-5M28 37v-5h5" stroke="#78D64B"></path>
+       </g>
+       <g class="rotor-r">
+        <path d="M79 21a10 10 0 0 1 17-3M97 29a10 10 0 0 1-17 3M96 13v5h-5M80 37v-5h5" stroke="#78D64B"></path>
+       </g>
        <path d="M54 12l16-6"></path>
       </svg>
      </article>
-     <article class="tele-node tele-node-patron">
+     <article class="tele-node tele-node-patron" data-tele-node="04">
       <h3 class="node-head"><span class="node-num">04</span>PATRON KOKPİTİ</h3>
       <p class="node-meta">Kasa &amp; Stok Güncel</p>
-      <svg class="node-art" viewBox="0 0 200 70" fill="none" aria-hidden="true">
-       <path d="M0 22H200M0 44H200" stroke="#1E4045" stroke-width="1"></path>
-       <path d="M4 62 L40 44 L62 50 L94 34 L122 46 L160 22 L196 6 L196 70 L4 70 Z" fill="#78D64B" fill-opacity="0.12"></path>
-       <path d="M4 62 L40 44 L62 50 L94 34 L122 46 L160 22 L196 6" stroke="#78D64B" stroke-width="2.5" stroke-linejoin="round"></path>
-       <circle cx="196" cy="6" r="4" fill="#78D64B"></circle>
-      </svg>
+      <canvas id="patron-yield-canvas" class="yield-canvas" width="440" height="124" aria-hidden="true"></canvas>
      </article>
     </div>
    </div>
@@ -129,37 +135,43 @@
  <div class="wrap">
   <h2 id="guvenlik-baslik" class="section-title">Saha Üstünlükleri</h2>
   <div class="bento">
-   <article class="bento-card bento-zk">
+   <article class="bento-card bento-zk" id="zk-card">
     <h3>Sıfır Bilgi Şifreleme (Zero-Knowledge)</h3>
     <div class="zk-flow">
-     <div class="zk-box">
+     <div class="zk-box" id="zk-server-box">
       <p class="zk-label">Sunucu Tarafı</p>
-      <p class="zk-hex">9f8a...c41e</p>
+      <p class="zk-hex" id="zk-hex">9f8a...c41e</p>
+      <p class="zk-hex-sub" id="zk-hex-sub" aria-hidden="true">e3b0...7d2a</p>
      </div>
-     <span class="zk-link" aria-hidden="true">
-      <svg class="zk-lock" viewBox="0 0 48 56" aria-hidden="true">
+     <span class="zk-link" id="zk-link" aria-hidden="true">
+      <span class="zk-packet" id="zk-packet"></span>
+      <svg class="zk-lock" id="zk-lock" viewBox="0 0 48 56" aria-hidden="true">
        <path d="M13 24V16a11 11 0 0 1 22 0v8" fill="none" stroke="#B8B9A8" stroke-width="5"></path>
        <rect x="5" y="23" width="38" height="30" rx="6" fill="#D4A017"></rect>
        <circle cx="24" cy="35" r="4" fill="#5A4306"></circle>
        <rect x="22" y="36" width="4" height="9" rx="2" fill="#5A4306"></rect>
       </svg>
      </span>
-     <div class="zk-box zk-box-own">
+     <div class="zk-box zk-box-own" id="zk-client-box">
       <p class="zk-label">Sizin Ekranınız</p>
       <div class="zk-screen">
-       <span class="zk-name">Örnek Üretici</span>
-       <span class="zk-kg">890 kg</span>
-       <span class="zk-ok">Kasa OK</span>
+       <span class="zk-name" id="zk-name">Örnek Üretici</span>
+       <span class="zk-kg" id="zk-kg">890 kg</span>
+       <span class="zk-ok" id="zk-ok">Kasa OK</span>
       </div>
      </div>
     </div>
     <p class="bento-note">Verileriniz bulutta dahi şifrelidir; yalnızca sizin cihazınızda çözülür.</p>
    </article>
 
-   <article class="bento-card bento-queue">
+   <article class="bento-card bento-queue" id="queue-card">
     <h3>Çiftçiye Canlı Sıra &amp; Sesli Uyarı</h3>
     <div class="lock-phone" role="group" aria-label="Kilit ekranı bildirim örneği">
-     <svg class="wave" viewBox="0 -3 30 66" fill="none" stroke="#78D64B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M22 14a22 22 0 0 0 0 32M14 8a30 30 0 0 0 0 44M6 2a38 38 0 0 0 0 56"></path></svg>
+     <svg class="wave" viewBox="0 -3 30 66" fill="none" stroke="#78D64B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+      <path class="wave-arc wave-arc-1" d="M22 14a22 22 0 0 0 0 32"></path>
+      <path class="wave-arc wave-arc-2" d="M14 8a30 30 0 0 0 0 44"></path>
+      <path class="wave-arc wave-arc-3" d="M6 2a38 38 0 0 0 0 56"></path>
+     </svg>
      <div class="lp-body">
       <span class="lp-notch" aria-hidden="true"></span>
       <svg class="lp-lock" viewBox="0 0 16 18" aria-hidden="true"><path d="M4 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="#E8F1EE" stroke-width="2"></path><rect x="2" y="8" width="12" height="9" rx="2" fill="#E8F1EE"></rect></svg>
@@ -172,7 +184,11 @@
        </span>
       </div>
      </div>
-     <svg class="wave wave-right" viewBox="0 -3 30 66" fill="none" stroke="#78D64B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M22 14a22 22 0 0 0 0 32M14 8a30 30 0 0 0 0 44M6 2a38 38 0 0 0 0 56"></path></svg>
+     <svg class="wave wave-right" viewBox="0 -3 30 66" fill="none" stroke="#78D64B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+      <path class="wave-arc wave-arc-1" d="M22 14a22 22 0 0 0 0 32"></path>
+      <path class="wave-arc wave-arc-2" d="M14 8a30 30 0 0 0 0 44"></path>
+      <path class="wave-arc wave-arc-3" d="M6 2a38 38 0 0 0 0 56"></path>
+     </svg>
     </div>
    </article>
 
@@ -201,12 +217,60 @@
 <section id="nasil-calisir" class="section section-tight" aria-labelledby="akis-baslik">
  <div class="wrap">
   <h2 id="akis-baslik" class="sr-only">Nasıl Çalışır: 4 İstasyon</h2>
-  <ol class="stations">
-   <li class="station"><span class="node-num">01</span>KANTAR</li>
-   <li class="station"><span class="node-num">02</span>HAVUZ</li>
-   <li class="station"><span class="node-num">03</span>YAĞCI</li>
-   <li class="station"><span class="node-num">04</span>KASA &amp; PATRON</li>
-  </ol>
+  <div class="stations-shell" id="istasyon-secici">
+   <ol class="stations" role="tablist" aria-label="Yağhane istasyon adımları">
+    <li class="station" role="presentation"><button type="button" class="station-btn" id="tab-istasyon-01" role="tab" aria-selected="true" aria-controls="panel-istasyon-01" tabindex="0" data-station="01"><span class="node-num">01</span>KANTAR</button></li>
+    <li class="station" role="presentation"><button type="button" class="station-btn" id="tab-istasyon-02" role="tab" aria-selected="false" aria-controls="panel-istasyon-02" tabindex="-1" data-station="02"><span class="node-num">02</span>HAVUZ</button></li>
+    <li class="station" role="presentation"><button type="button" class="station-btn" id="tab-istasyon-03" role="tab" aria-selected="false" aria-controls="panel-istasyon-03" tabindex="-1" data-station="03"><span class="node-num">03</span>YAĞCI</button></li>
+    <li class="station" role="presentation"><button type="button" class="station-btn" id="tab-istasyon-04" role="tab" aria-selected="false" aria-controls="panel-istasyon-04" tabindex="-1" data-station="04"><span class="node-num">04</span>KASA &amp; PATRON</button></li>
+   </ol>
+   <div class="station-panels">
+    <div id="panel-istasyon-01" class="station-panel" role="tabpanel" aria-labelledby="tab-istasyon-01" tabindex="0">
+     <div class="station-panel-main">
+      <span class="station-tag">01 · Kantar İstasyonu · Android / iPad Tablet</span>
+      <h3>Hızlı Tartım ve Otomatik Sıra Kabulü</h3>
+      <p class="station-desc">Plaka veya kayıtlı üretici tek dokunuşla seçilir; brüt, dara ve çuval adedi girilerek 58 mm termal fiş anında basılır. Kayıt aynı saniyede havuza ve salon TV ekranına düşer.</p>
+     </div>
+     <div class="station-feat">
+      <span class="station-feat-label">Öne Çıkan Yetenek</span>
+      <p class="station-feat-text">Plaka hafızası, dara takibi ve 58 mm termal fiş</p>
+     </div>
+    </div>
+    <div id="panel-istasyon-02" class="station-panel" role="tabpanel" aria-labelledby="tab-istasyon-02" tabindex="0" hidden>
+     <div class="station-panel-main">
+      <span class="station-tag">02 · Havuz &amp; Malaksör · Tablet + Salon TV</span>
+      <h3>Canlı Malaksör Akışı ve Çiftçiye Sesli Uyarı</h3>
+      <p class="station-desc">Operatör sıradaki üreticiyi tek dokunuşla malaksöre alır; tahmini sıkım saati canlı hesaplanır. Salon TV'si sesli anons yapar, çiftçinin kilitli telefonuna anında bildirim gider.</p>
+     </div>
+     <div class="station-feat">
+      <span class="station-feat-label">Öne Çıkan Yetenek</span>
+      <p class="station-feat-text">Salon TV sesli anons ve kilit ekranda canlı sıra uyarısı</p>
+     </div>
+    </div>
+    <div id="panel-istasyon-03" class="station-panel" role="tabpanel" aria-labelledby="tab-istasyon-03" tabindex="0" hidden>
+     <div class="station-panel-main">
+      <span class="station-tag">03 · Yağcı İstasyonu · Çevrimdışı Hazır Tablet</span>
+      <h3>Yağlı Elle Hızlı Giriş ve Sıkı Yetki Sınırı</h3>
+      <p class="station-desc">Yağcı çıkan yağ litresini, tankı ve teneke/bidon adedini tek ekrandan girer, barkodlu yağ etiketi basar. İnternet kopsa bile işlemler cihazda kuyruklanır ve bağlantı gelince eşitlenir.</p>
+     </div>
+     <div class="station-feat">
+      <span class="station-feat-label">Öne Çıkan Yetenek</span>
+      <p class="station-feat-text">5 büyük tuş ve kilitli birim fiyat</p>
+     </div>
+    </div>
+    <div id="panel-istasyon-04" class="station-panel" role="tabpanel" aria-labelledby="tab-istasyon-04" tabindex="0" hidden>
+     <div class="station-panel-main">
+      <span class="station-tag">04 · Kasa &amp; Patron Kokpiti · iOS, Android &amp; Web</span>
+      <h3>Sıfır Bilgi Şifreli Kasa ve Canlı Randıman Takibi</h3>
+      <p class="station-desc">Sıkım ücreti, emanet yağ, nakit/kart tahsilat ve gün sonu kasa kapanışı tek ekranda tamamlanır. Müşteri ve kasa verisi cihazınızda şifrelenir; patron tüm fabrikayı cebinden canlı izler.</p>
+     </div>
+     <div class="station-feat">
+      <span class="station-feat-label">Öne Çıkan Yetenek</span>
+      <p class="station-feat-text">Sıfır bilgi şifreli kasa ve anlık patron kokpiti</p>
+     </div>
+    </div>
+   </div>
+  </div>
  </div>
 </section>
 

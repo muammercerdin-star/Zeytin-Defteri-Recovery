@@ -79,14 +79,25 @@ def check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected
     def count(tag, cls):
         return sum(1 for t, a in home_doc.tags if t == tag and cls in a.get('class', '').split())
 
-    # Vitrin v2 iskeleti: 4 düğümlü telemetri, 3 bento kartı, 4 istasyon, 6 SSS.
+    # Vitrin v2 iskeleti + Faz 2 bileşenleri: 4 telemetri, canvas, 3 bento, 4 etkileşimli istasyon, 6 SSS.
     assert count('article', 'tele-node') == 4
+    assert count('canvas', 'yield-canvas') == 1
     assert count('article', 'bento-card') == 3
     assert count('li', 'station') == 4
+    assert count('button', 'station-btn') == 4
+    assert count('div', 'station-panel') == 4
+    assert count('path', 'wave-arc') == 6
     assert count('details', 'faq-item') == 6
     assert count('aside', 'farmer-phone') == 1
     assert sum(1 for t, a in home_doc.tags if t == 'span' and 'mark-yes' in a.get('class', '').split()) == 5
     assert sum(1 for t, a in home_doc.tags if t == 'span' and 'mark-no' in a.get('class', '').split()) == 5
+
+    # Yalnız ilk istasyon paneli başlangıçta açık, diğer 3 panel gizli olmalı.
+    station_panels = [a for t, a in home_doc.tags if t == 'div' and 'station-panel' in a.get('class', '').split()]
+    assert 'hidden' not in station_panels[0]
+    assert all('hidden' in p for p in station_panels[1:])
+    station_btns = [a for t, a in home_doc.tags if t == 'button' and 'station-btn' in a.get('class', '').split()]
+    assert [b.get('aria-selected') for b in station_btns] == ['true', 'false', 'false', 'false']
 
     form_inputs = [a for t, a in home_doc.tags if t == 'input']
     assert len(form_inputs) == 3, ('demo formunda yalnız 3 alan olmalı', form_inputs)
@@ -112,6 +123,10 @@ def check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected
         'Çiftçiye Canlı Sıra & Sesli Uyarı', 'Sıradaki sensin! (14:10)', 'Sesli uyarı aktif',
         '0 TL Ek Donanım Maliyeti', 'Elinizdeki Cihazlar Yeterli',
         '02 HAVUZ', '04 KASA & PATRON',
+        '5 büyük tuş ve kilitli birim fiyat',
+        'Plaka hafızası, dara takibi ve 58 mm termal fiş',
+        'Salon TV sesli anons ve kilit ekranda canlı sıra uyarısı',
+        'Sıfır bilgi şifreli kasa ve anlık patron kokpiti',
         'Neden Zeytin Defteri?',
         'Özellik', 'Klasik Masaüstü Sistemler',
         'Donanım Maliyeti', 'Çiftçi Canlı Takip', 'Veri Güvenliği', 'iOS / iPhone Desteği', 'Kurulum Süresi',
@@ -330,7 +345,22 @@ public class SiteLegalOracle {
     expected_vitrin_js = f'/vitrin.js?v={vitrin_js_hash}'
     vitrin_defined = extract_css_classes(vitrin_css)
     vitrin_js_src = (SITE / 'vitrin.js').read_text(encoding='utf-8')
-    vitrin_js_classes = {'form-feedback-ok', 'form-feedback-err', 'feedback-actions', 'btn-sm'}
+    assert 'IntersectionObserver' in vitrin_js_src, 'vitrin.js ekran dışı animasyonları IntersectionObserver ile duraklatmalı'
+    assert 'prefers-reduced-motion: reduce' in vitrin_js_src, 'vitrin.js prefers-reduced-motion desteğine sahip olmalı'
+    assert 'prefers-reduced-motion: reduce' in vitrin_css, 'vitrin.css prefers-reduced-motion kuralına sahip olmalı'
+    assert 'innerHTML' not in vitrin_js_src, 'vitrin.js innerHTML kullanmamalı'
+    vitrin_js_classes = {
+        'form-feedback-ok',
+        'form-feedback-err',
+        'feedback-actions',
+        'btn-sm',
+        'is-paused',
+        'is-active',
+        'is-sending',
+        'is-pulsing',
+        'is-decrypting',
+        'is-entering',
+    }
     for cls in vitrin_js_classes:
         assert cls in vitrin_js_src, ('vitrin.js sınıfı eksik', cls)
 
