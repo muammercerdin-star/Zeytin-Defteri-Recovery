@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#12261E">
+<meta name="theme-color" content="#0A1D1F">
 <title>Zeytin Defteri · Yağhane Yönetim Sistemi | Kantar, Sıra, Havuz ve Şifreli Kasa</title>
 <meta name="description" content="Özel bilgisayar ve kablolama masrafı yok. Mevcut tablet, telefon ve TV ile kantar, canlı sıra, havuz, yağcı ve şifreli kasa yönetimi. 15 dakikada canlı demo.">
 <meta property="og:title" content="Zeytin Defteri · Yağhanenizi Tek Ekrandan Yönetin">
@@ -31,14 +31,13 @@
    <a href="#guvenlik">Güvenlik</a>
    <a href="#sss">SSS</a>
   </nav>
-  <a class="nav-cta" href="{{VITRIN_WA_URL}}"{{VITRIN_WA_ATTRS}}>WhatsApp Demo</a>
+  <a class="btn btn-primary nav-cta" href="#demo-form">15 Dk Canlı Demo</a>
   <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="mobil-menu" aria-label="Menüyü aç">
-   <svg class="nav-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
     <line x1="4" y1="7" x2="20" y2="7"></line>
     <line x1="4" y1="12" x2="20" y2="12"></line>
     <line x1="4" y1="17" x2="20" y2="17"></line>
    </svg>
-   <span>Menü</span>
   </button>
  </div>
  <div id="mobil-menu" class="mobile-drawer" hidden>
@@ -47,7 +46,7 @@
    <a href="#karsilastirma">Karşılaştırma</a>
    <a href="#guvenlik">Güvenlik</a>
    <a href="#sss">SSS</a>
-   <a class="mobile-cta" href="{{VITRIN_WA_URL}}"{{VITRIN_WA_ATTRS}}>WhatsApp Demo</a>
+   <a class="btn btn-primary" href="#demo-form">15 Dk Canlı Demo</a>
   </nav>
  </div>
 </header>
@@ -58,95 +57,62 @@
   <div class="hero-copy">
    <p class="live-badge"><span class="live-dot" aria-hidden="true"></span>SAHADA CANLI · ORTAHAN ZEYTİNYAĞI FABRİKASI</p>
    <h1 id="hero-baslik">Yağhanenizi Tek Ekrandan Yönetin</h1>
-   <p class="hero-lead">Özel endüstriyel bilgisayar ve kablolama masrafı yok. Mevcut tablet, telefon ve TV'nizle kantar, sıra, havuz, yağcı ve şifreli kasa kontrol altında.</p>
+   <p class="hero-lead">Özel endüstriyel bilgisayar ve kablolama masrafı yok. Mevcut tablet, telefon ve TV ile kantar, sıra, havuz, yağcı ve şifreli kasa tek merkezde.</p>
    <div class="hero-actions">
-    <a class="btn btn-primary" href="#demo-form">15 Dk Canlı Demo</a>
-    <a class="btn btn-secondary" href="#nasil-calisir">Sistemi İncele</a>
+    <a class="btn btn-primary btn-lg" href="#demo-form">15 Dk Canlı Demo</a>
+    <a class="btn btn-secondary btn-lg" href="#nasil-calisir">Sistemi İncele</a>
    </div>
-   <ul class="hero-trust" aria-label="Temel avantajlar">
-    <li><span class="trust-check" aria-hidden="true">✓</span>Sıfır ek donanım maliyeti</li>
-    <li><span class="trust-check" aria-hidden="true">✓</span>iPhone, iPad, Android ve TV uyumlu</li>
-    <li><span class="trust-check" aria-hidden="true">✓</span>Sıfır bilgi şifreleme</li>
-   </ul>
   </div>
 
-  <div class="showcase" aria-label="Cihaz ekosistemi örnek görünümü">
-   <div class="showcase-header">
-    <span>Ekosistem Önizlemesi</span>
-    <span class="showcase-status"><span class="live-dot" aria-hidden="true"></span>Örnek Saha Ekranı</span>
-   </div>
-   <div class="showcase-grid">
-    <article class="device-card device-card-wide">
-     <div class="device-top">
-      <span class="device-name">Kantar &amp; Yağcı Tableti</span>
-      <span class="device-pill">Çevrimdışı Hazır</span>
-     </div>
-     <div class="tablet-screen">
-      <div class="tablet-readout">
-       <span class="tablet-weight">890 kg · 15 çuval | Tartım Tamamlandı</span>
-       <span class="tablet-done">58 mm fiş hazır</span>
+  <div class="tele" aria-labelledby="tele-baslik">
+   <h2 id="tele-baslik" class="tele-title">Canlı Telemetri Akışı</h2>
+   <div class="tele-map">
+    <svg class="tele-lines" viewBox="0 0 84 372" preserveAspectRatio="none" fill="none" aria-hidden="true">
+     <path class="flow-path" d="M0 75 C40 75 44 114 80 114" stroke="#78D64B" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+     <path class="flow-path" d="M0 236 C40 236 44 295 80 295" stroke="#78D64B" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+     <path d="M41 98 V262" stroke="#D4A017" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+     <circle cx="41" cy="180" r="3.5" fill="#D4A017"></circle>
+     <path d="M73 108 L80 114 L73 120 M73 289 L80 295 L73 301" stroke="#78D64B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"></path>
+    </svg>
+    <div class="tele-col">
+     <article class="tele-node tele-node-kantar">
+      <h3 class="node-head"><span class="node-num">01</span>KANTAR</h3>
+      <p class="node-meta">890 kg · 15 Çuval | Fiş #1</p>
+      <div class="mini-tablet" aria-hidden="true">
+       <span class="mt-cell"></span><span class="mt-cell"></span><span class="mt-cell"></span><span class="mt-cell"></span>
+       <span class="mt-cell"></span><span class="mt-cell"></span><span class="mt-cell"></span><span class="mt-cell"></span>
+       <span class="mt-cell mt-cell-wide"></span><span class="mt-cell mt-cell-go"></span>
       </div>
-      <div class="tablet-keys" aria-hidden="true">
-       <span class="tablet-key tablet-key-active">Tartım</span>
-       <span class="tablet-key">Havuz</span>
-       <span class="tablet-key">Yağ Gir</span>
-       <span class="tablet-key">Fiş Bas</span>
-       <span class="tablet-key">Bitti</span>
-      </div>
-     </div>
-     <p class="device-caption">5 büyük tuşla yağlı elle bile hızlı giriş</p>
-    </article>
-
-    <article class="device-card">
-     <div class="device-top">
-      <span class="device-name">Salon TV Ekranı</span>
-      <span class="device-pill device-pill-gold">Canlı Sıra</span>
-     </div>
-     <div class="tv-screen">
-      <table class="tv-table">
-       <thead>
-        <tr>
-         <th scope="col">Sıra No</th>
-         <th scope="col">Üretici</th>
-         <th scope="col">Tahmini Süre</th>
-        </tr>
-       </thead>
-       <tbody>
-        <tr class="tv-row-active">
-         <td>01</td>
-         <td>Me* Ka***</td>
-         <td>İşleniyor</td>
-        </tr>
-        <tr>
-         <td>02</td>
-         <td>Al* Özd**</td>
-         <td>14:10</td>
-        </tr>
-        <tr>
-         <td>03</td>
-         <td>Ha* De***</td>
-         <td>14:45</td>
-        </tr>
-       </tbody>
-      </table>
-     </div>
-     <p class="device-caption">Sesli anons ve canlı bekleme süresi</p>
-    </article>
-
-    <article class="device-card">
-     <div class="device-top">
-      <span class="device-name">Çiftçi Mobil Uygulaması</span>
-      <span class="device-pill">iOS &amp; Android</span>
-     </div>
-     <div class="phone-screen">
-      <p class="phone-factory">Ortahan Zeytin Yağı Fabrikası</p>
-      <p class="phone-turn">Sıradaki sensin</p>
-      <p class="phone-meta">Tahmini işlenme 14:10</p>
-      <p class="phone-cargo">890 kg · 15 çuval</p>
-      <span class="phone-voice">Canlı sesli takip açık</span>
-     </div>
-     <p class="device-caption">Sıran yaklaşınca kilitli ekranda sesli uyarı</p>
-    </article>
+     </article>
+     <article class="tele-node tele-node-yagci">
+      <h3 class="node-head"><span class="node-num">03</span>YAĞCI</h3>
+      <p class="node-meta">184 Litre · Sıkım Tamamlandı</p>
+      <div class="progress" aria-hidden="true"><span class="progress-fill"></span></div>
+     </article>
+    </div>
+    <div class="tele-col tele-col-offset">
+     <article class="tele-node tele-node-havuz">
+      <h3 class="node-head"><span class="node-num">02</span>HAVUZ &amp; MALAKSÖR</h3>
+      <p class="node-meta">Sıra: Me* Ka***</p>
+      <svg class="node-art" viewBox="0 0 120 50" fill="none" stroke="#7FA39E" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+       <circle cx="36" cy="25" r="20"></circle>
+       <circle cx="88" cy="25" r="20"></circle>
+       <path d="M27 21a10 10 0 0 1 17-3M45 29a10 10 0 0 1-17 3M44 13v5h-5M28 37v-5h5" stroke="#78D64B"></path>
+       <path d="M79 21a10 10 0 0 1 17-3M97 29a10 10 0 0 1-17 3M96 13v5h-5M80 37v-5h5" stroke="#78D64B"></path>
+       <path d="M54 12l16-6"></path>
+      </svg>
+     </article>
+     <article class="tele-node tele-node-patron">
+      <h3 class="node-head"><span class="node-num">04</span>PATRON KOKPİTİ</h3>
+      <p class="node-meta">Kasa &amp; Stok Güncel</p>
+      <svg class="node-art" viewBox="0 0 200 70" fill="none" aria-hidden="true">
+       <path d="M0 22H200M0 44H200" stroke="#1E4045" stroke-width="1"></path>
+       <path d="M4 62 L40 44 L62 50 L94 34 L122 46 L160 22 L196 6 L196 70 L4 70 Z" fill="#78D64B" fill-opacity="0.12"></path>
+       <path d="M4 62 L40 44 L62 50 L94 34 L122 46 L160 22 L196 6" stroke="#78D64B" stroke-width="2.5" stroke-linejoin="round"></path>
+       <circle cx="196" cy="6" r="4" fill="#78D64B"></circle>
+      </svg>
+     </article>
+    </div>
    </div>
   </div>
  </div>
@@ -154,229 +120,205 @@
 
 <section id="guvenlik" class="section" aria-labelledby="guvenlik-baslik">
  <div class="wrap">
-  <div class="section-head">
-   <p class="section-eyebrow">Üç Temel Üstünlük</p>
-   <h2 id="guvenlik-baslik" class="section-title">Donanım Yükü Yok, Veri Kontrolü Yalnız Sizde</h2>
-   <p class="section-sub">Fabrikanın mevcut cihazlarıyla 15 dakikada kurulan, üretici ve kasa verisini sıfır bilgi şifrelemeyle koruyan modern mimari.</p>
-  </div>
-  <div class="pillars-grid">
-   <article class="pillar-card">
-    <span class="pillar-icon" aria-hidden="true">
-     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="4" width="14" height="12" rx="2"></rect>
-      <rect x="15" y="10" width="6" height="10" rx="1.5"></rect>
-      <line x1="7" y1="20" x2="12" y2="20"></line>
-     </svg>
-    </span>
-    <h3>Ek Donanım Yatırımı Gerektirmez</h3>
-    <p>Pahalı dokunmatik kasalara, seri port kablolarına veya özel ekranlara bütçe ayırmazsınız. Elinizdeki Android/iPad tablet, telefon ve tarayıcılı TV ile dakikalar içinde çalışmaya başlarsınız.</p>
+  <h2 id="guvenlik-baslik" class="section-title">Saha Üstünlükleri</h2>
+  <div class="bento">
+   <article class="bento-card bento-zk">
+    <h3>Sıfır Bilgi Şifreleme (Zero-Knowledge)</h3>
+    <div class="zk-flow">
+     <div class="zk-box">
+      <p class="zk-label">Sunucu Tarafı</p>
+      <p class="zk-hex">9f8a...c41e</p>
+     </div>
+     <span class="zk-link" aria-hidden="true">
+      <svg class="zk-lock" viewBox="0 0 48 56" aria-hidden="true">
+       <path d="M13 24V16a11 11 0 0 1 22 0v8" fill="none" stroke="#B8B9A8" stroke-width="5"></path>
+       <rect x="5" y="23" width="38" height="30" rx="6" fill="#D4A017"></rect>
+       <circle cx="24" cy="35" r="4" fill="#5A4306"></circle>
+       <rect x="22" y="36" width="4" height="9" rx="2" fill="#5A4306"></rect>
+      </svg>
+     </span>
+     <div class="zk-box zk-box-own">
+      <p class="zk-label">Sizin Ekranınız</p>
+      <div class="zk-screen">
+       <span class="zk-name">Örnek Üretici</span>
+       <span class="zk-kg">890 kg</span>
+       <span class="zk-ok">Kasa OK</span>
+      </div>
+     </div>
+    </div>
+    <p class="bento-note">Verileriniz bulutta dahi şifrelidir; yalnızca sizin cihazınızda çözülür.</p>
    </article>
 
-   <article class="pillar-card">
-    <span class="pillar-icon" aria-hidden="true">
-     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3l7 3v6c0 5-3.5 8-7 9-3.5-1-7-4-7-9V6l7-3z"></path>
-      <path d="M9.5 12.2l1.8 1.8 3.6-3.8"></path>
-     </svg>
-    </span>
-    <h3>Müşteri ve Kasa Veriniz Yalnız Sizde</h3>
-    <p>Üretici isimleri, telefon numaraları, cari bakiyeler ve kasa hareketleri cihazınızda şifrelenir; bulut sunucularında dahi düz metin olarak tutulmaz ve okunamaz.</p>
+   <article class="bento-card bento-queue">
+    <h3>Çiftçiye Canlı Sıra &amp; Sesli Uyarı</h3>
+    <div class="lock-phone" role="group" aria-label="Kilit ekranı bildirim örneği">
+     <svg class="wave" viewBox="0 -3 30 66" fill="none" stroke="#78D64B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M22 14a22 22 0 0 0 0 32M14 8a30 30 0 0 0 0 44M6 2a38 38 0 0 0 0 56"></path></svg>
+     <div class="lp-body">
+      <span class="lp-notch" aria-hidden="true"></span>
+      <svg class="lp-lock" viewBox="0 0 16 18" aria-hidden="true"><path d="M4 8V5a4 4 0 0 1 8 0v3" fill="none" stroke="#E8F1EE" stroke-width="2"></path><rect x="2" y="8" width="12" height="9" rx="2" fill="#E8F1EE"></rect></svg>
+      <div class="lp-notice">
+       <span class="brand-badge brand-badge-sm" aria-hidden="true">Z</span>
+       <span class="lp-text">
+        <strong>Zeytin Defteri</strong>
+        <span>Sıradaki sensin! (14:10)</span>
+        <small>Sesli uyarı aktif</small>
+       </span>
+      </div>
+     </div>
+     <svg class="wave wave-right" viewBox="0 -3 30 66" fill="none" stroke="#78D64B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M22 14a22 22 0 0 0 0 32M14 8a30 30 0 0 0 0 44M6 2a38 38 0 0 0 0 56"></path></svg>
+    </div>
    </article>
 
-   <article class="pillar-card">
-    <span class="pillar-icon" aria-hidden="true">
-     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M18 8a6 6 0 10-12 0c0 7-3 8-3 8h18s-3-1-3-8"></path>
-      <path d="M10.3 20a2 2 0 003.4 0"></path>
-     </svg>
-    </span>
-    <h3>Kapıda Bekleme ve Telefon Trafiği Biter</h3>
-    <p>Zeytini tartılan üretici kendi telefonundan sırasını, kilosunu ve tahmini sıkım saatini canlı izler; sırası yaklaşınca telefonu kilitliyken bile sesli uyarı alır.</p>
+   <article class="bento-card bento-hw">
+    <div class="hw-head">
+     <h3>0 TL Ek Donanım Maliyeti</h3>
+     <span class="pill-lime">Elinizdeki Cihazlar Yeterli</span>
+    </div>
+    <div class="hw-row">
+     <ul class="hw-list hw-old" aria-label="Gerekmeyen donanım">
+      <li><svg class="hw-icon" viewBox="0 0 48 40" fill="none" stroke="#6F8B87" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="30" height="22" rx="2"></rect><path d="M12 34h12M18 26v8"></path><rect x="37" y="6" width="8" height="28" rx="1.5"></rect><path d="M4 4L44 36M44 4L4 36" stroke="#E5484D" stroke-width="2.8" stroke-linecap="round"></path></svg><span class="sr-only">Özel dokunmatik PC gerekmez</span></li>
+      <li><svg class="hw-icon" viewBox="0 0 48 40" fill="none" stroke="#6F8B87" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10 4v8M18 4v8"></path><rect x="7" y="12" width="14" height="10" rx="2"></rect><path d="M14 22v6a8 8 0 0 0 16 0V14a6 6 0 0 1 12 0v6"></path><rect x="35" y="20" width="12" height="12" rx="2"></rect></svg><span class="sr-only">Seri port kablolama gerekmez</span></li>
+     </ul>
+     <span class="hw-divider" aria-hidden="true"></span>
+     <ul class="hw-list" aria-label="Yeterli cihazlar">
+      <li class="hw-ok"><svg class="hw-icon" viewBox="0 0 48 40" fill="none" stroke="#A9BDB9" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4" width="26" height="34" rx="3"></rect><path d="M19 33h4"></path></svg><span class="sr-only">Tablet</span></li>
+      <li class="hw-ok"><svg class="hw-icon" viewBox="0 0 48 40" fill="none" stroke="#A9BDB9" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="18" height="35" rx="3"></rect><path d="M21 33h4"></path></svg><span class="sr-only">Telefon</span></li>
+      <li class="hw-ok"><svg class="hw-icon" viewBox="0 0 48 40" fill="none" stroke="#A9BDB9" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="40" height="26" rx="2"></rect><path d="M15 37h16"></path></svg><span class="sr-only">TV</span></li>
+     </ul>
+    </div>
    </article>
   </div>
-  <p class="security-footnote">Sıfır bilgi şifreleme ayrıntıları için <a href="/isletmeler#guvenlik">Güvenlik Mimarisi</a> ve <a href="/kvkk">KVKK Aydınlatma Metni</a> sayfalarını inceleyebilirsiniz.</p>
  </div>
 </section>
 
-<section id="nasil-calisir" class="section section-white" aria-labelledby="akis-baslik">
+<section id="nasil-calisir" class="section section-tight" aria-labelledby="akis-baslik">
  <div class="wrap">
-  <div class="section-head">
-   <p class="section-eyebrow">Uçtan Uca Fabrika Akışı</p>
-   <h2 id="akis-baslik" class="section-title">Kantardan Patronun Cebine 4 Adım</h2>
-   <p class="section-sub">Her istasyon kendi görevine odaklanır; kantar, havuz, yağcı, ofis ve patron aynı canlı akışta buluşur.</p>
-  </div>
-  <div class="flow-grid">
-   <article class="flow-card">
-    <span class="flow-step-tag">01</span>
-    <h3>01 · Hızlı Kantar Kabulü</h3>
-    <p>Plaka veya üretici seçilir, zeytin kilosu ve çuval adedi girilir. 58 mm termal fiş basılır, kayıt anında havuza ve salon TV'sine düşer.</p>
-   </article>
-
-   <article class="flow-card">
-    <span class="flow-step-tag">02</span>
-    <h3>02 · Malaksör ve Havuz Yönetimi</h3>
-    <p>Operatör sıradaki üreticiyi tek dokunuşla malaksöre alır. TV ekranı müşteriyi sesli anons eder, çiftçinin telefonuna bildirim gider.</p>
-   </article>
-
-   <article class="flow-card">
-    <span class="flow-step-tag">03</span>
-    <h3>03 · Yağcı İstasyonu ve Yetki Sınırı</h3>
-    <p>Yağcı çıkan yağı ve tankı kaydeder, barkodlu yağ etiketi basar. Teneke/bidon adedi girebilir ancak birim fiyatı değiştiremez; kasa kaçağı önlenir.</p>
-   </article>
-
-   <article class="flow-card">
-    <span class="flow-step-tag">04</span>
-    <h3>04 · Şifreli Kasa ve Patron Kokpiti</h3>
-    <p>Sıkım ücreti, emanet yağ, nakit/kart tahsilat ve gün sonu kasa kapanışı tek ekranda tamamlanır. Patron tüm fabrikayı cebinden canlı takip eder.</p>
-   </article>
-  </div>
+  <h2 id="akis-baslik" class="sr-only">Nasıl Çalışır: 4 İstasyon</h2>
+  <ol class="stations">
+   <li class="station"><span class="node-num">01</span>KANTAR</li>
+   <li class="station"><span class="node-num">02</span>HAVUZ</li>
+   <li class="station"><span class="node-num">03</span>YAĞCI</li>
+   <li class="station"><span class="node-num">04</span>KASA &amp; PATRON</li>
+  </ol>
  </div>
 </section>
 
 <section id="karsilastirma" class="section" aria-labelledby="karsilastirma-baslik">
- <div class="wrap">
-  <div class="section-head">
-   <p class="section-eyebrow">Karşılaştırma</p>
+ <div class="wrap lower-grid">
+  <div class="lower-main">
    <h2 id="karsilastirma-baslik" class="section-title">Neden Zeytin Defteri?</h2>
-   <p class="section-sub">Geleneksel masaüstü muhasebe yazılımları ile modern bulut mimarisinin farkı</p>
+   <div class="compare-box">
+    <table class="compare-table">
+     <thead>
+      <tr>
+       <th scope="col">Özellik</th>
+       <th scope="col">Zeytin Defteri</th>
+       <th scope="col">Klasik Masaüstü Sistemler</th>
+      </tr>
+     </thead>
+     <tbody>
+      <tr>
+       <th scope="row">Donanım Maliyeti</th>
+       <td data-label="Zeytin Defteri">0 TL Mevcut Cihazlar <span class="mark-yes" aria-hidden="true">✓</span></td>
+       <td data-label="Klasik Masaüstü">Özel dokunmatik PC ve kablolar <span class="mark-no" aria-hidden="true">✕</span></td>
+      </tr>
+      <tr>
+       <th scope="row">Çiftçi Canlı Takip</th>
+       <td data-label="Zeytin Defteri">Cebinde Sesli Uyarı <span class="mark-yes" aria-hidden="true">✓</span></td>
+       <td data-label="Klasik Masaüstü">Yalnızca fabrika içi TV / tabela <span class="mark-no" aria-hidden="true">✕</span></td>
+      </tr>
+      <tr>
+       <th scope="row">Veri Güvenliği</th>
+       <td data-label="Zeytin Defteri">Sıfır Bilgi Şifreleme <span class="mark-yes" aria-hidden="true">✓</span></td>
+       <td data-label="Klasik Masaüstü">Şifresiz yerel bilgisayar riski <span class="mark-no" aria-hidden="true">✕</span></td>
+      </tr>
+      <tr>
+       <th scope="row">iOS / iPhone Desteği</th>
+       <td data-label="Zeytin Defteri">Tam Uyumlu <span class="mark-yes" aria-hidden="true">✓</span></td>
+       <td data-label="Klasik Masaüstü">Yalnızca Windows masaüstü <span class="mark-no" aria-hidden="true">✕</span></td>
+      </tr>
+      <tr>
+       <th scope="row">Kurulum Süresi</th>
+       <td data-label="Zeytin Defteri">15 Dakikada Hazır <span class="mark-yes" aria-hidden="true">✓</span></td>
+       <td data-label="Klasik Masaüstü">Günler süren servis ve kablolama <span class="mark-no" aria-hidden="true">✕</span></td>
+      </tr>
+     </tbody>
+    </table>
+   </div>
+
+   <div id="demo-form" class="demo-card">
+    <h2 class="demo-title">15 Dakikada Yağhanenizde Canlı Kurulum</h2>
+    <form id="demo-talep-form" class="demo-form" novalidate data-whatsapp-phone="{{WHATSAPP_PHONE}}" data-contact-email="{{CONTACT_EMAIL}}">
+     <label class="sr-only" for="demo-ad">Adınız Soyadınız</label>
+     <input id="demo-ad" name="ad" type="text" autocomplete="name" placeholder="Adınız Soyadınız" required>
+     <label class="sr-only" for="demo-fabrika">Fabrika Adı / İlçe</label>
+     <input id="demo-fabrika" name="fabrika" type="text" autocomplete="organization" placeholder="Fabrika Adı / İlçe" required>
+     <label class="sr-only" for="demo-telefon">Cep Telefonu</label>
+     <input id="demo-telefon" name="telefon" type="tel" inputmode="tel" autocomplete="tel" placeholder="Cep Telefonu" required>
+     <button type="submit" class="btn btn-primary">{{VITRIN_FORM_CTA}}</button>
+    </form>
+    <div id="demo-geri-bildirim" class="form-feedback" role="status" aria-live="polite" hidden></div>
+    <p class="kvkk-note">Bilgileriniz yalnızca demo planlaması için kullanılır; üçüncü taraflarla paylaşılmaz.</p>
+   </div>
   </div>
-  <div class="compare-box">
-   <table class="compare-table">
-    <thead>
-     <tr>
-      <th scope="col">Karşılaştırma Kriteri</th>
-      <th scope="col" class="col-zd">Zeytin Defteri</th>
-      <th scope="col">Klasik Masaüstü Sistemler</th>
-     </tr>
-    </thead>
-    <tbody>
-     <tr>
-      <th scope="row">Donanım Maliyeti</th>
-      <td class="col-zd" data-label="Zeytin Defteri"><span class="cell-mark mark-yes" aria-hidden="true">✓</span>Mevcut tablet, telefon ve TV ile çalışır (ek donanım maliyeti yok)</td>
-      <td class="col-other" data-label="Klasik Masaüstü Sistemler"><span class="cell-mark mark-no" aria-hidden="true">✕</span>Özel dokunmatik PC, seri port kablolar ve ek ekranlar gerektirir</td>
-     </tr>
-     <tr>
-      <th scope="row">Çiftçi Canlı Sıra Takibi</th>
-      <td class="col-zd" data-label="Zeytin Defteri"><span class="cell-mark mark-yes" aria-hidden="true">✓</span>Var — Üretici cebinden canlı sırasını, kilosunu ve sesli uyarıyı izler</td>
-      <td class="col-other" data-label="Klasik Masaüstü Sistemler"><span class="cell-mark mark-no" aria-hidden="true">✕</span>Yok — Yalnız fabrika içi TV ekranı veya sabit süreli SMS ile sınırlıdır</td>
-     </tr>
-     <tr>
-      <th scope="row">iPhone ve iPad Desteği</th>
-      <td class="col-zd" data-label="Zeytin Defteri"><span class="cell-mark mark-yes" aria-hidden="true">✓</span>Tam Uyumlu — Patron ve üretici tarafı iOS + Android çalışır</td>
-      <td class="col-other" data-label="Klasik Masaüstü Sistemler"><span class="cell-mark mark-no" aria-hidden="true">✕</span>Yalnız Windows masaüstü ve Android odaklıdır</td>
-     </tr>
-     <tr>
-      <th scope="row">Veri Güvenliği (KVKK)</th>
-      <td class="col-zd" data-label="Zeytin Defteri"><span class="cell-mark mark-yes" aria-hidden="true">✓</span>Sıfır Bilgi Şifreleme — İsim, telefon ve kasa verisi sunucuda okunamaz</td>
-      <td class="col-other" data-label="Klasik Masaüstü Sistemler"><span class="cell-mark mark-no" aria-hidden="true">✕</span>Yerel PC arızası/çalınma riski veya şifresiz veri tabanı</td>
-     </tr>
-     <tr>
-      <th scope="row">Kurulum ve Başlangıç</th>
-      <td class="col-zd" data-label="Zeytin Defteri"><span class="cell-mark mark-yes" aria-hidden="true">✓</span>Uzaktan veya yerinde yaklaşık 15 dakikada kullanıma hazır</td>
-      <td class="col-other" data-label="Klasik Masaüstü Sistemler"><span class="cell-mark mark-no" aria-hidden="true">✕</span>Günler süren teknik servis, kablolama ve yerinde kurulum</td>
-     </tr>
-     <tr>
-      <th scope="row">Çevrimdışı Dayanıklılık</th>
-      <td class="col-zd" data-label="Zeytin Defteri"><span class="cell-mark mark-yes" aria-hidden="true">✓</span>Saha tabletleri internet kesintisinde kuyruğa alır, bağlantı gelince eşitler</td>
-      <td class="col-other" data-label="Klasik Masaüstü Sistemler"><span class="cell-mark mark-no" aria-hidden="true">✕</span>Ana bilgisayara bağlı yerel ağ veya hat kesintisinde akış aksar</td>
-     </tr>
-     <tr>
-      <th scope="row">Fiyat ve Paket Yapısı</th>
-      <td class="col-zd" data-label="Zeytin Defteri"><span class="cell-mark mark-yes" aria-hidden="true">✓</span>Sezonluk şeffaf lisans; gizli modül veya sürpriz donanım faturası yok</td>
-      <td class="col-other" data-label="Klasik Masaüstü Sistemler"><span class="cell-mark mark-no" aria-hidden="true">✕</span>Paket içerikleri gizli, makine ve modül başına değişken teklifler</td>
-     </tr>
-    </tbody>
-   </table>
-  </div>
+
+  <aside class="farmer-phone" aria-label="Çiftçi mobil uygulaması örnek ekranı">
+   <div class="fp-status" aria-hidden="true"><span>9:41</span><span class="fp-island"></span><span>▮▮▮</span></div>
+   <p class="fp-factory">Ortahan Zeytin Yağı Fabrikası</p>
+   <div class="fp-body">
+    <span class="pill-gold">Kod 5097</span>
+    <p class="fp-turn">Sıradaki sensin</p>
+    <p class="fp-sub">Hazırlan, birazdan başlıyor</p>
+    <div class="fp-box fp-box-gold">
+     <span class="fp-cap">TAHMİNİ İŞLENME</span>
+     <span class="fp-big">14:10</span>
+    </div>
+    <div class="fp-box">
+     <span class="fp-cap">TARTIM</span>
+     <span class="fp-mid">890 kg · 15 çuval</span>
+     <span class="fp-voice"><span class="fp-on"><span class="live-dot" aria-hidden="true"></span>Sesli takip açık</span><span>Sesli takibi durdur</span></span>
+    </div>
+    <ol class="fp-steps">
+     <li class="fp-done">Teslim alındı</li>
+     <li class="fp-now">Sırada</li>
+     <li>İşleniyor</li>
+     <li>Bitti · yağ hazır</li>
+     <li>Yağ teslim edildi</li>
+    </ol>
+   </div>
+   <p class="fp-foot">Çiftçi Mobil Uygulaması · Canlı Sıra</p>
+  </aside>
  </div>
 </section>
 
-<section id="sss" class="section section-white" aria-labelledby="sss-baslik">
+<section id="sss" class="section" aria-labelledby="sss-baslik">
  <div class="wrap">
-  <div class="section-head">
-   <p class="section-eyebrow">Sık Sorulan Sorular</p>
-   <h2 id="sss-baslik" class="section-title">Yağhane Sahiplerinin En Çok Sorduğu 6 Soru</h2>
-  </div>
+  <h2 id="sss-baslik" class="section-title">Sık Sorulan Sorular</h2>
   <div class="faq-list">
    <details class="faq-item" open>
     <summary>Mevcut kantar ve yazıcımızla çalışır mı?</summary>
-    <div class="faq-answer">
-     <p>Evet. Standart 58 mm termal fiş ve etiket yazıcılarıyla doğrudan çalışır; kantar ağırlığı ister doğrudan girişle ister uyumlu bağlantılarla saniyeler içinde işlenir.</p>
-    </div>
+    <p>Evet. Standart 58 mm termal fiş ve etiket yazıcılarıyla doğrudan çalışır; kantar ağırlığı ister doğrudan girişle ister uyumlu bağlantılarla saniyeler içinde işlenir.</p>
    </details>
-
    <details class="faq-item">
     <summary>İnternet kesilirse sahadaki iş durur mu?</summary>
-    <div class="faq-answer">
-     <p>Hayır. Havuz ve yağcı tabletleri bağlantı koptuğunda işlemleri cihaz hafızasında güvenle tutar, internet geldiği anda otomatik olarak eşitler.</p>
-    </div>
+    <p>Hayır. Havuz ve yağcı tabletleri bağlantı koptuğunda işlemleri cihaz hafızasında güvenle tutar, internet geldiği anda otomatik olarak eşitler.</p>
    </details>
-
    <details class="faq-item">
     <summary>Yağcının eli yağlıyken tableti kullanması zor olur mu?</summary>
-    <div class="faq-answer">
-     <p>Hayır. Yağcı ekranı karmaşık muhasebe menüleri yerine sahaya özel 5 büyük dokunma alanıyla tasarlanmıştır; ince kalem veya küçük rakam tuşları gerektirmez.</p>
-    </div>
+    <p>Hayır. Yağcı ekranı karmaşık muhasebe menüleri yerine sahaya özel 5 büyük dokunma alanıyla tasarlanmıştır; ince kalem veya küçük rakam tuşları gerektirmez.</p>
    </details>
-
    <details class="faq-item">
     <summary>Müşteri ve kasa bilgilerimiz nasıl korunuyor?</summary>
-    <div class="faq-answer">
-     <p>Sıfır bilgi şifreleme mimarisi sayesinde üretici adları, telefon numaraları, cari bakiyeler ve kasa hareketleri cihazınızda şifrelenir; bulut sunucularında dahi düz metin olarak saklanmaz.</p>
-    </div>
+    <p>Sıfır bilgi şifreleme mimarisi sayesinde üretici adları, telefon numaraları, cari bakiyeler ve kasa hareketleri cihazınızda şifrelenir; bulut sunucularında dahi düz metin olarak saklanmaz. Ayrıntılar için <a href="/isletmeler#guvenlik">Güvenlik Mimarisi</a> ve <a href="/kvkk">KVKK Aydınlatma Metni</a>.</p>
    </details>
-
    <details class="faq-item">
     <summary>iPhone veya iPad ile kullanabilir miyiz?</summary>
-    <div class="faq-answer">
-     <p>Evet. Patron uygulaması ve yönetim ekranları hem iOS (iPhone/iPad) hem Android cihazlarla tam uyumludur.</p>
-    </div>
+    <p>Evet. Patron uygulaması ve yönetim ekranları hem iOS (iPhone/iPad) hem Android cihazlarla tam uyumludur.</p>
    </details>
-
    <details class="faq-item">
     <summary>Fiyatlandırma nasıl işliyor?</summary>
-    <div class="faq-answer">
-     <p>Yağhanelerin çalışma düzenine uygun olarak aylık karmaşık faturalar yerine sezonluk tek lisans modeli uygulanır; donanım satışından ek komisyon veya gizli kurulum ücreti alınmaz.</p>
-    </div>
+    <p>Yağhanelerin çalışma düzenine uygun olarak aylık karmaşık faturalar yerine sezonluk tek lisans modeli uygulanır; donanım satışından ek komisyon veya gizli kurulum ücreti alınmaz.</p>
    </details>
-  </div>
- </div>
-</section>
-
-<section id="demo-form" class="demo-band" aria-labelledby="demo-baslik">
- <div class="wrap demo-grid">
-  <div class="demo-copy">
-   <p class="demo-eyebrow">Hızlı Canlı Demo</p>
-   <h2 id="demo-baslik">Yağhanenizde 15 Dakikada Canlı Görelim</h2>
-   <p class="demo-lead">Uzun formlar doldurmanıza gerek yok. Bilgilerinizi bırakın veya doğrudan WhatsApp'tan yazın, fabrikanızın mevcut cihazlarıyla hemen deneyelim.</p>
-   <ul class="demo-points">
-    <li><span class="trust-check" aria-hidden="true">✓</span>Vergi numarası veya açık adres gerekmez</li>
-    <li><span class="trust-check" aria-hidden="true">✓</span>Fabrikanızın mevcut tablet ve TV'sinde deneme</li>
-    <li><span class="trust-check" aria-hidden="true">✓</span>Sezonluk şeffaf lisans, sürpriz donanım faturası yok</li>
-   </ul>
-  </div>
-
-  <div class="demo-card">
-   <form id="demo-talep-form" class="demo-form" novalidate data-whatsapp-phone="{{WHATSAPP_PHONE}}" data-contact-email="{{CONTACT_EMAIL}}">
-    <div class="field">
-     <label for="demo-ad">Adınız Soyadınız</label>
-     <input id="demo-ad" name="ad" type="text" autocomplete="name" placeholder="Örn. Mehmet Yılmaz" required>
-    </div>
-    <div class="field">
-     <label for="demo-fabrika">Fabrika Adı / İlçe</label>
-     <input id="demo-fabrika" name="fabrika" type="text" autocomplete="organization" placeholder="Örn. Ege Zeytinyağı / Alaşehir" required>
-    </div>
-    <div class="field">
-     <label for="demo-telefon">Cep Telefonu</label>
-     <input id="demo-telefon" name="telefon" type="tel" inputmode="tel" autocomplete="tel" placeholder="Örn. 05XX XXX XX XX" required>
-    </div>
-    <div class="form-actions">
-     <button type="submit" class="btn btn-primary">Demo Talebi Gönder</button>
-     <a class="btn btn-secondary" href="{{VITRIN_WA_URL}}"{{VITRIN_WA_ATTRS}}>WhatsApp'tan Hemen Yaz</a>
-    </div>
-   </form>
-   <div id="demo-geri-bildirim" class="form-feedback" role="status" aria-live="polite" hidden></div>
-   <p class="kvkk-note">Bilgileriniz yalnızca demo planlaması için kullanılır; üçüncü taraflarla paylaşılmaz.</p>
   </div>
  </div>
 </section>
@@ -386,16 +328,14 @@
  <div class="wrap">
   <div class="footer-grid">
    <div>
-    <a class="footer-brand" href="/">
+    <a class="brand-link" href="/">
      <span class="brand-badge" aria-hidden="true">Z</span>
-     <span>ZEYTİN DEFTERİ</span>
+     <span class="brand-name">ZEYTİN DEFTERİ</span>
     </a>
-    <p class="footer-location">Zeytin Defteri · Alaşehir / Manisa</p>
     <p class="footer-desc">Zeytinyağı fabrikaları için kantar, canlı sıra, havuz, yağcı ve sıfır bilgi şifreli kasa yönetim sistemi.</p>
    </div>
-
-   <div class="footer-col">
-    <h3>Ekosistem</h3>
+   <div>
+    <h2 class="footer-head">Ekosistem</h2>
     <nav class="footer-links" aria-label="Ürün sayfaları">
      <a href="/yaghane/">Yağ Fabrikası Detay</a>
      <a href="/tezgah/">Tezgâh &amp; Alım</a>
@@ -405,15 +345,13 @@
      <a href="/katalog/yaghane-katalog.pdf" download>Tanıtım Kataloğu (PDF)</a>
     </nav>
    </div>
-
-   <div class="footer-col">
-    <h3>İletişim</h3>
+   <div>
+    <h2 class="footer-head">İletişim</h2>
     <div class="footer-links">
      {{VITRIN_CONTACT_LINKS}}
     </div>
    </div>
   </div>
-
   <div class="footer-bottom">
    <nav class="footer-legal" aria-label="Yasal bilgiler">
     <a href="/gizlilik">Gizlilik</a>

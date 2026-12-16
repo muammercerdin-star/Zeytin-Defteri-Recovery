@@ -76,10 +76,17 @@ def check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected
     for section_id in ('nasil-calisir', 'karsilastirma', 'guvenlik', 'sss', 'demo-form'):
         assert any(a.get('id') == section_id for _, a in home_doc.tags), ('eksik bölüm kimliği', section_id)
 
-    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'device-card' in a.get('class', '').split()) == 3
-    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'pillar-card' in a.get('class', '').split()) == 3
-    assert sum(1 for t, a in home_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
-    assert sum(1 for t, a in home_doc.tags if t == 'details' and 'faq-item' in a.get('class', '').split()) == 6
+    def count(tag, cls):
+        return sum(1 for t, a in home_doc.tags if t == tag and cls in a.get('class', '').split())
+
+    # Vitrin v2 iskeleti: 4 düğümlü telemetri, 3 bento kartı, 4 istasyon, 6 SSS.
+    assert count('article', 'tele-node') == 4
+    assert count('article', 'bento-card') == 3
+    assert count('li', 'station') == 4
+    assert count('details', 'faq-item') == 6
+    assert count('aside', 'farmer-phone') == 1
+    assert sum(1 for t, a in home_doc.tags if t == 'span' and 'mark-yes' in a.get('class', '').split()) == 5
+    assert sum(1 for t, a in home_doc.tags if t == 'span' and 'mark-no' in a.get('class', '').split()) == 5
 
     form_inputs = [a for t, a in home_doc.tags if t == 'input']
     assert len(form_inputs) == 3, ('demo formunda yalnız 3 alan olmalı', form_inputs)
@@ -93,43 +100,40 @@ def check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected
         'Yağhanenizi Tek Ekrandan Yönetin',
         '15 Dk Canlı Demo',
         'Sistemi İncele',
-        '890 kg · 15 çuval | Tartım Tamamlandı',
-        '5 büyük tuşla yağlı elle bile hızlı giriş',
-        'Sesli anons ve canlı bekleme süresi',
-        'Sıradaki sensin',
-        'Tahmini işlenme 14:10',
-        'Canlı sesli takip açık',
-        'Sıran yaklaşınca kilitli ekranda sesli uyarı',
-        'Ek Donanım Yatırımı Gerektirmez',
-        'Müşteri ve Kasa Veriniz Yalnız Sizde',
-        'Kapıda Bekleme ve Telefon Trafiği Biter',
-        '01 · Hızlı Kantar Kabulü',
-        '02 · Malaksör ve Havuz Yönetimi',
-        '03 · Yağcı İstasyonu ve Yetki Sınırı',
-        '04 · Şifreli Kasa ve Patron Kokpiti',
+        'Canlı Telemetri Akışı',
+        '01 KANTAR', '890 kg · 15 Çuval | Fiş #1',
+        '02 HAVUZ & MALAKSÖR', 'Sıra: Me* Ka***',
+        '03 YAĞCI', '184 Litre · Sıkım Tamamlandı',
+        '04 PATRON KOKPİTİ', 'Kasa & Stok Güncel',
+        'Saha Üstünlükleri',
+        'Sıfır Bilgi Şifreleme (Zero-Knowledge)',
+        'Sunucu Tarafı', '9f8a...c41e', 'Sizin Ekranınız', 'Örnek Üretici', 'Kasa OK',
+        'Verileriniz bulutta dahi şifrelidir; yalnızca sizin cihazınızda çözülür.',
+        'Çiftçiye Canlı Sıra & Sesli Uyarı', 'Sıradaki sensin! (14:10)', 'Sesli uyarı aktif',
+        '0 TL Ek Donanım Maliyeti', 'Elinizdeki Cihazlar Yeterli',
+        '02 HAVUZ', '04 KASA & PATRON',
         'Neden Zeytin Defteri?',
-        'Geleneksel masaüstü muhasebe yazılımları ile modern bulut mimarisinin farkı',
-        'Donanım Maliyeti',
-        'Çiftçi Canlı Sıra Takibi',
-        'iPhone ve iPad Desteği',
-        'Veri Güvenliği (KVKK)',
-        'Kurulum ve Başlangıç',
-        'Çevrimdışı Dayanıklılık',
-        'Fiyat ve Paket Yapısı',
+        'Özellik', 'Klasik Masaüstü Sistemler',
+        'Donanım Maliyeti', 'Çiftçi Canlı Takip', 'Veri Güvenliği', 'iOS / iPhone Desteği', 'Kurulum Süresi',
+        '0 TL Mevcut Cihazlar', 'Cebinde Sesli Uyarı', '15 Dakikada Hazır',
+        'Sıradaki sensin', 'TAHMİNİ İŞLENME', '890 kg · 15 çuval', 'Sesli takip açık',
+        'Çiftçi Mobil Uygulaması · Canlı Sıra',
+        'Sık Sorulan Sorular',
         'Mevcut kantar ve yazıcımızla çalışır mı?',
         'İnternet kesilirse sahadaki iş durur mu?',
         'Yağcının eli yağlıyken tableti kullanması zor olur mu?',
         'Müşteri ve kasa bilgilerimiz nasıl korunuyor?',
         'iPhone veya iPad ile kullanabilir miyiz?',
         'Fiyatlandırma nasıl işliyor?',
-        'Yağhanenizde 15 Dakikada Canlı Görelim',
-        'Demo Talebi Gönder',
-        "WhatsApp'tan Hemen Yaz",
+        '15 Dakikada Yağhanenizde Canlı Kurulum',
         'Bilgileriniz yalnızca demo planlaması için kullanılır; üçüncü taraflarla paylaşılmaz.',
         'Zeytin Defteri · Alaşehir / Manisa',
     ]
     for phrase in required_phrases:
         assert phrase in visible, ('index.html eksik metin', phrase)
+
+    # Örnek kişi adları yalnız maskeli biçimde (Me* Ka***) yer alabilir.
+    assert 'Me* Ka***' in visible
 
     # Kişisel veri yasağı: gerçek telefon, 11 haneli TCKN veya gerçek plaka olmamalı.
     assert not re.search(r'(?<!\d)(?:\+?90|0)?5\d{9}(?!\d)', visible), 'index.html içinde gerçek cep telefonu bulunmamalı'
@@ -142,6 +146,10 @@ def check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected
     assert 'href="tel:+905551234567"' in rendered_wa
     assert '+90 555 123 45 67' in rendered_wa
     assert 'data-whatsapp-phone="905551234567"' in rendered_wa
+    assert 'WhatsApp ile Canlı Demo Başlat' in rendered_wa
+    assert 'WhatsApp ile Canlı Demo Başlat' not in build.render({'WHATSAPP_PHONE': ''})['index.html']
+    if not str(config.get('WHATSAPP_PHONE', '')).strip():
+        assert 'Canlı Demo Talebi Gönder' in visible
 
 
 def test_site():
@@ -304,17 +312,16 @@ public class SiteLegalOracle {
     assert '@import' not in vitrin_css and not re.search(r'url\s*\(', vitrin_css, re.I), 'vitrin.css'
     assert ':focus-visible' in vitrin_css and '@media' in vitrin_css, 'vitrin.css'
     required_vars = (
-        '--color-forest: #12261E',
-        '--color-emerald: #2E8B57',
-        '--color-emerald-dark: #246E44',
-        '--color-cream: #FAF8F2',
-        '--color-surface: #FFFFFF',
-        '--color-border: #E2E6DF',
+        '--color-bg: #0A1D1F',
+        '--color-card: #0F2629',
+        '--color-card-2: #132E32',
+        '--color-lime: #78D64B',
         '--color-gold: #D4A017',
-        '--color-text-body: #374151',
-        '--color-text-muted: #6B7280',
-        '--color-danger-soft: #B91C1C',
+        '--color-text-body:',
+        '--color-text-muted:',
+        '--color-danger:',
     )
+    assert '@font-face' not in vitrin_css, 'vitrin.css harici/gömülü font yüklememeli'
     for token in required_vars:
         assert token in vitrin_css, ('vitrin.css eksik değişken', token)
     vitrin_css_hash = hashlib.sha256((SITE / 'vitrin.css').read_bytes()).hexdigest()[:8]

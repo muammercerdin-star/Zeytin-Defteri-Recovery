@@ -154,6 +154,7 @@ def render(config_override=None):
         vitrin_wa_msg = quote('Merhaba, Zeytin Defteri yağhane yönetim sistemi için 15 dk canlı demo talep ediyorum.', safe='')
         vitrin_wa_url = esc(f'https://wa.me/{wa_phone}?text={vitrin_wa_msg}')
         vitrin_wa_attrs = ' target="_blank" rel="noopener"'
+        vitrin_form_cta = 'WhatsApp ile Canlı Demo Başlat'
         phone_display = esc(format_phone_display(wa_phone))
         vitrin_contact_links = (
             f'<a href="tel:+{esc(wa_phone)}">{phone_display}</a>'
@@ -171,6 +172,7 @@ def render(config_override=None):
                                'Merhaba,\nZeytin Defteri yağhane yönetim sistemi için 15 dk canlı demo talep ediyorum.\n\n'
                                'Ad Soyad:\nFabrika Adı / İlçe:\nCep Telefonu:\n')
         vitrin_wa_attrs = ''
+        vitrin_form_cta = 'Canlı Demo Talebi Gönder'
         vitrin_contact_links = (
             f'<a href="mailto:{email}">{email}</a>'
             '<a href="#demo-form">15 Dk Canlı Demo Talep Et</a>'
@@ -239,6 +241,7 @@ def render(config_override=None):
         '{{VITRIN_WA_URL}}': vitrin_wa_url,
         '{{VITRIN_WA_ATTRS}}': vitrin_wa_attrs,
         '{{VITRIN_CONTACT_LINKS}}': vitrin_contact_links,
+        '{{VITRIN_FORM_CTA}}': vitrin_form_cta,
         '{{WHATSAPP_PHONE}}': esc(wa_phone),
         '{{CONTACT_EMAIL}}': email,
         '{{TEZGAH_ADIMLAR}}': tezgah_steps,
