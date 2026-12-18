@@ -135,7 +135,7 @@ def check_ana_home(home_doc, home_html, config, expected_ana_css, expected_ana_j
         'Kantardan teslime kadar sıra karışmaz.',
         'Tart, fişi ver', 'Sıradakini tek tuşla başlat', 'Yağı teslim et, hesabı kapat',
         'Fabrikada değilken de bilirsin.',
-        'Müşteri adları ve kasa, yalnız sende olan fabrika anahtarıyla şifrelenir.',
+        'Kayıtlı müşteri adları ve kasa, yalnız sende olan fabrika anahtarıyla şifrelenir.',
         'Örnek rakamlar',
         'İlk gün yalnız sıra ve televizyon.',
         'Yaz, fabrikanda gösterelim.',
