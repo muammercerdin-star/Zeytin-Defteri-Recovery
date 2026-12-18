@@ -97,6 +97,10 @@ def format_phone_display(digits):
     return '+' + digits
 
 
+# Ana sayfa "Fabrikam için yaz" / "WhatsApp'tan yaz" düğmelerinin hazır mesajı (yeni vitrin metni).
+ANA_MESAJ = 'Merhaba, yağhanem için Zeytin Defteri hakkında bilgi almak istiyorum.\n\nYağhane adı:\nİlçe:\n'
+
+
 def render(config_override=None):
     config = dict(json.loads((TOOLS / 'config.json').read_text(encoding='utf-8')))
     if config_override:
@@ -161,6 +165,9 @@ def render(config_override=None):
             f'<a href="{vitrin_wa_url}" target="_blank" rel="noopener">WhatsApp Demo Hattı</a>'
             f'<a href="mailto:{email}">{email}</a>'
         )
+        iletisim_url = esc(f'https://wa.me/{wa_phone}?text={quote(ANA_MESAJ, safe="")}')
+        iletisim_etiket = "WhatsApp'tan yaz"
+        form_not = "Mesaj, sen WhatsApp'ta ya da e-postada Gönder'e basınca bize ulaşır."
     else:
         kurulum_url = mailto('Yağhane kurulum ve deneme talebi',
                              'Merhaba,\nYağhanem için Zeytin Defteri kurulumu ve ücretsiz deneme hakkında bilgi almak istiyorum.\n\n'
@@ -177,6 +184,9 @@ def render(config_override=None):
             f'<a href="mailto:{email}">{email}</a>'
             '<a href="#demo-form">15 Dk Canlı Demo Talep Et</a>'
         )
+        iletisim_url = mailto('Yağhane kurulum ve deneme talebi', ANA_MESAJ)
+        iletisim_etiket = 'Fabrikam için yaz'
+        form_not = "Mesaj, sen e-postada Gönder'e basınca bize ulaşır."
     css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
     site_css_href = f'/site.css?v={css_hash}'
     vitrin_css_hash = hashlib.sha256((SITE / 'vitrin.css').read_bytes()).hexdigest()[:8]
@@ -192,6 +202,12 @@ def render(config_override=None):
         '<meta name="twitter:card" content="summary_large_image">\n'
         '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
     )
+    ana_css_hash = hashlib.sha256((SITE / 'ana.css').read_bytes()).hexdigest()[:8]
+    ana_js_hash = hashlib.sha256((SITE / 'ana.js').read_bytes()).hexdigest()[:8]
+    # Ana sayfa yazı tipleri sitenin kendi .woff2 dosyalarıdır (dış kaynak ve data: yok; CSP default-src 'self').
+    head_ana = (head_meta +
+                '<link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>\n'
+                f'<link rel="stylesheet" href="/ana.css?v={ana_css_hash}">')
     head_shared = head_meta + f'<link rel="stylesheet" href="{site_css_href}">'
     head_vitrin = head_meta + f'<link rel="stylesheet" href="{vitrin_css_href}">'
 
@@ -238,6 +254,11 @@ def render(config_override=None):
         '{{HEAD_SHARED}}': head_shared,
         '{{HEAD_VITRIN}}': head_vitrin,
         '{{VITRIN_JS}}': vitrin_js_href,
+        '{{HEAD_ANA}}': head_ana,
+        '{{ANA_JS}}': f'/ana.js?v={ana_js_hash}',
+        '{{ILETISIM_URL}}': iletisim_url,
+        '{{ILETISIM_ETIKET}}': esc(iletisim_etiket),
+        '{{FORM_NOT}}': esc(form_not),
         '{{VITRIN_WA_URL}}': vitrin_wa_url,
         '{{VITRIN_WA_ATTRS}}': vitrin_wa_attrs,
         '{{VITRIN_CONTACT_LINKS}}': vitrin_contact_links,

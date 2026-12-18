@@ -3,16 +3,18 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const vitrin = require('../../site/vitrin.js');
+// VİTRİN-1: demo formu artık ana.js içinde; form testleri ana.js'i denetler.
+const ana = require('../../site/ana.js');
 
-assert.equal(vitrin.cleanDigits('+90 (555) 123 45 67'), '905551234567');
-assert.equal(vitrin.cleanDigits(''), '');
+assert.equal(ana.cleanDigits('+90 (555) 123 45 67'), '905551234567');
+assert.equal(ana.cleanDigits(''), '');
 
-assert.equal(vitrin.validateDemoFields({ ad: '', fabrika: 'Örnek', telefon: '05551234567' }).field, 'ad');
-assert.equal(vitrin.validateDemoFields({ ad: 'Ali Örnek', fabrika: '', telefon: '05551234567' }).field, 'fabrika');
-assert.equal(vitrin.validateDemoFields({ ad: 'Ali Örnek', fabrika: 'Örnek / Alaşehir', telefon: '12345' }).field, 'telefon');
-assert.equal(vitrin.validateDemoFields({ ad: 'Ali Örnek', fabrika: 'Örnek / Alaşehir', telefon: '0555 123 45 67' }), null);
+assert.equal(ana.validateDemoFields({ ad: '', fabrika: 'Örnek', telefon: '05551234567' }).field, 'ad');
+assert.equal(ana.validateDemoFields({ ad: 'Ali Örnek', fabrika: '', telefon: '05551234567' }).field, 'fabrika');
+assert.equal(ana.validateDemoFields({ ad: 'Ali Örnek', fabrika: 'Örnek / Alaşehir', telefon: '12345' }).field, 'telefon');
+assert.equal(ana.validateDemoFields({ ad: 'Ali Örnek', fabrika: 'Örnek / Alaşehir', telefon: '0555 123 45 67' }), null);
 
-const msg = vitrin.buildDemoMessage({
+const msg = ana.buildDemoMessage({
   ad: 'Ali Örnek',
   fabrika: 'Örnek Yağhane / Alaşehir',
   telefon: '0555 000 00 00'
@@ -21,17 +23,28 @@ assert.ok(msg.includes('Ad Soyad: Ali Örnek'));
 assert.ok(msg.includes('Fabrika / İlçe: Örnek Yağhane / Alaşehir'));
 assert.ok(msg.includes('Cep Telefonu: 0555 000 00 00'));
 
-assert.equal(vitrin.buildWhatsappUrl('', msg), '');
-assert.equal(vitrin.buildWhatsappUrl('12345', msg), '');
-const waUrl = vitrin.buildWhatsappUrl('905550000000', msg);
+assert.equal(ana.buildWhatsappUrl('', msg), '');
+assert.equal(ana.buildWhatsappUrl('12345', msg), '');
+const waUrl = ana.buildWhatsappUrl('905550000000', msg);
 assert.ok(waUrl.startsWith('https://wa.me/905550000000?text='));
 assert.ok(decodeURIComponent(waUrl.split('?text=')[1]).includes('Örnek Yağhane / Alaşehir'));
 
-assert.equal(vitrin.buildMailtoUrl('', msg), '');
-const mailUrl = vitrin.buildMailtoUrl('muammercerdin@gmail.com', msg);
+assert.equal(ana.buildMailtoUrl('', msg), '');
+const mailUrl = ana.buildMailtoUrl('muammercerdin@gmail.com', msg);
 assert.ok(mailUrl.startsWith('mailto:muammercerdin@gmail.com?subject='));
 assert.ok(decodeURIComponent(mailUrl).includes('Ali Örnek'));
 
+// Mesaj metni ve doğrulama mesajları eski vitrin.js ile birebir aynı kalmalı.
+assert.equal(ana.buildDemoMessage({ ad: 'A', fabrika: 'B', telefon: 'C' }),
+  vitrin.buildDemoMessage({ ad: 'A', fabrika: 'B', telefon: 'C' }));
+for (const f of [{ ad: '', fabrika: 'x', telefon: '05551234567' }, { ad: 'x', fabrika: '', telefon: '05551234567' },
+  { ad: 'x', fabrika: 'y', telefon: '123' }, { ad: 'x', fabrika: 'y', telefon: '0555 123 45 67' }]) {
+  assert.deepEqual(ana.validateDemoFields(f), vitrin.validateDemoFields(f));
+}
+assert.equal(ana.buildMailtoUrl('a@b.c', 'm'), vitrin.buildMailtoUrl('a@b.c', 'm'));
+assert.equal(ana.buildWhatsappUrl('905550000000', 'm'), vitrin.buildWhatsappUrl('905550000000', 'm'));
+
+/* Ana sayfada artık kullanılmayan eski vitrin.js (dosya silinene kadar denetlenir) */
 /* Faz 2: canlı animasyon ve etkileşim yardımcıları */
 assert.equal(vitrin.nextCyclicIndex(0, 4), 1);
 assert.equal(vitrin.nextCyclicIndex(3, 4), 0);
@@ -79,4 +92,4 @@ for (const series of vitrin.YIELD_SERIES) {
   }
 }
 
-console.log('PASS: vitrin.js doğrulama, WhatsApp/e-posta, telemetri, ZK ve istasyon seçici testleri');
+console.log('PASS: ana.js demo formu doğrulama ve WhatsApp/e-posta (vitrin.js ile eşdeğer); eski vitrin.js telemetri, ZK ve istasyon seçici testleri');

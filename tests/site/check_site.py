@@ -62,109 +62,122 @@ def extract_css_classes(css_text):
     return set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', selectors))
 
 
-def check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected_vitrin_js):
-    assert any(t == 'link' and a.get('href') == expected_vitrin_css for t, a in home_doc.tags), 'güncel /vitrin.css bağlı olmalı'
+def check_ana_home(home_doc, home_html, config, expected_ana_css, expected_ana_js):
+    """VİTRİN-1 ana sayfası: yeni vitrin metni, CSP uyumu, taşınan demo formu ve WHATSAPP_PHONE."""
+    assert any(t == 'link' and a.get('rel') == 'stylesheet' and a.get('href') == expected_ana_css for t, a in home_doc.tags), 'güncel /ana.css bağlı olmalı'
+    stylesheets = [a for t, a in home_doc.tags if t == 'link' and a.get('rel') == 'stylesheet']
+    assert len(stylesheets) == 1, stylesheets
     scripts = [a for t, a in home_doc.tags if t == 'script']
     assert len(scripts) == 1, scripts
-    assert scripts[0].get('src') == expected_vitrin_js, scripts
-    assert 'defer' in scripts[0], 'vitrin.js defer ile yüklenmeli'
+    assert scripts[0].get('src') == expected_ana_js, scripts
+    assert 'defer' in scripts[0], 'ana.js defer ile yüklenmeli'
     assert not re.search(r'<script[^>]*>[^<]+</script>', home_html), 'satır içi script olmamalı'
+    assert '<style' not in home_html and 'style=' not in home_html, 'satır içi stil olmamalı (CSP)'
+    assert 'data:' not in home_html, 'ana sayfada data: kaynağı olmamalı'
+    preloads = [a for t, a in home_doc.tags if t == 'link' and a.get('rel') == 'preload']
+    for a in preloads:
+        assert a.get('as') == 'font' and re.fullmatch(r'/fonts/[a-z0-9-]+\.woff2', a.get('href', '')), a
+        assert (SITE / a['href'].lstrip('/')).is_file(), a
+    assert not any(t == 'meta' and a.get('name') == 'claude:search' for t, a in home_doc.tags), 'claude:search etiketi olmamalı'
+    assert 'claude:search' not in home_html
+    og_types = [a for t, a in home_doc.tags if t == 'meta' and a.get('property') == 'og:type']
+    assert len(og_types) == 1, og_types
+    assert any(t == 'meta' and a.get('property') == 'og:image' and a.get('content') == config['SITE_URL'].rstrip('/') + '/og.png' for t, a in home_doc.tags)
+    assert any(t == 'link' and a.get('rel') == 'icon' and a.get('href') == '/favicon.svg' for t, a in home_doc.tags)
 
     h1_count = sum(1 for t, _ in home_doc.tags if t == 'h1')
     assert h1_count == 1, f'Tek h1 bekleniyordu, bulunan: {h1_count}'
 
-    for section_id in ('nasil-calisir', 'karsilastirma', 'guvenlik', 'sss', 'demo-form'):
-        assert any(a.get('id') == section_id for _, a in home_doc.tags), ('eksik bölüm kimliği', section_id)
+    # Diğer sayfalardaki /#guvenlik ve sayfa içi #demo-form bağlantıları bu kimliklere iner.
+    for section_id in ('icerik', 'guvenlik', 'iletisim', 'demo-form'):
+        ids = [a for _, a in home_doc.tags if a.get('id') == section_id]
+        assert len(ids) == 1, ('bölüm kimliği tam bir kez olmalı', section_id, len(ids))
+    guvenlik = next(a for t, a in home_doc.tags if a.get('id') == 'guvenlik')
+    assert 'patron' in guvenlik.get('class', '').split(), 'guvenlik kimliği şifreleme cümlesinin bölümünde olmalı'
+    # Sıra: önce WhatsApp/e-posta düğmesi, sonra form; form #iletisim bölümünün içinde.
+    i_iletisim = home_html.index('id="iletisim"')
+    i_dugme = home_html.index('class="dugme"', i_iletisim)
+    i_form = home_html.index('id="demo-form"')
+    i_ciftci = home_html.index('class="ciftci"')
+    assert i_iletisim < i_dugme < i_form < i_ciftci, 'form #iletisim içinde, düğmenin altında olmalı'
 
     def count(tag, cls):
         return sum(1 for t, a in home_doc.tags if t == tag and cls in a.get('class', '').split())
 
-    # Vitrin v2 iskeleti + Faz 2 bileşenleri: 4 telemetri, canvas, 3 bento, 4 etkileşimli istasyon, 6 SSS.
-    assert count('article', 'tele-node') == 4
-    assert count('canvas', 'yield-canvas') == 1
-    assert count('article', 'bento-card') == 3
-    assert count('li', 'station') == 4
-    assert count('button', 'station-btn') == 4
-    assert count('div', 'station-panel') == 4
-    assert count('path', 'wave-arc') == 6
-    assert count('details', 'faq-item') == 6
-    assert count('aside', 'farmer-phone') == 1
-    assert sum(1 for t, a in home_doc.tags if t == 'span' and 'mark-yes' in a.get('class', '').split()) == 5
-    assert sum(1 for t, a in home_doc.tags if t == 'span' and 'mark-no' in a.get('class', '').split()) == 5
+    assert count('section', 'bol') == 4
+    assert count('div', 'sr') == 3
+    assert count('ol', 'adim') == 1
+    assert count('div', 'tel') == 1
 
-    # Yalnız ilk istasyon paneli başlangıçta açık, diğer 3 panel gizli olmalı.
-    station_panels = [a for t, a in home_doc.tags if t == 'div' and 'station-panel' in a.get('class', '').split()]
-    assert 'hidden' not in station_panels[0]
-    assert all('hidden' in p for p in station_panels[1:])
-    station_btns = [a for t, a in home_doc.tags if t == 'button' and 'station-btn' in a.get('class', '').split()]
-    assert [b.get('aria-selected') for b in station_btns] == ['true', 'false', 'false', 'false']
-
+    # Demo formu: alan adları ve sıra aynen; her alanın görünür etiketi var.
+    forms = [a for t, a in home_doc.tags if t == 'form']
+    assert len(forms) == 1 and forms[0].get('id') == 'demo-talep-form', forms
+    assert 'novalidate' in forms[0] and 'action' not in forms[0], forms[0]
+    assert forms[0].get('data-contact-email') == config['CONTACT_EMAIL']
     form_inputs = [a for t, a in home_doc.tags if t == 'input']
     assert len(form_inputs) == 3, ('demo formunda yalnız 3 alan olmalı', form_inputs)
     assert [a.get('name') for a in form_inputs] == ['ad', 'fabrika', 'telefon']
+    assert [a.get('id') for a in form_inputs] == ['demo-ad', 'demo-fabrika', 'demo-telefon']
+    assert all('required' in a for a in form_inputs)
+    labels = [a for t, a in home_doc.tags if t == 'label']
+    assert [a.get('for') for a in labels] == ['demo-ad', 'demo-fabrika', 'demo-telefon']
+    assert all('sr-only' not in a.get('class', '') for a in labels), 'etiketler görünür olmalı'
+    form_block = home_html[home_html.index('<form'):home_html.index('</form>')]
+    assert 'href="/kvkk"' in form_block, 'Gönder düğmesinin yanında /kvkk bağlantısı olmalı'
+    assert any(t == 'div' and a.get('id') == 'demo-geri-bildirim' and a.get('role') == 'status' for t, a in home_doc.tags)
 
     visible = normal(''.join(home_doc.text))
     required_phrases = [
-        'ZEYTİN DEFTERİ',
-        'Yağhane Yönetim Sistemi',
-        'SAHADA CANLI · ORTAHAN ZEYTİNYAĞI FABRİKASI',
-        'Yağhanenizi Tek Ekrandan Yönetin',
-        '15 Dk Canlı Demo',
-        'Sistemi İncele',
-        'Canlı Telemetri Akışı',
-        '01 KANTAR', '890 kg · 15 Çuval | Fiş #1',
-        '02 HAVUZ & MALAKSÖR', 'Sıra: Me* Ka***',
-        '03 YAĞCI', '184 Litre · Sıkım Tamamlandı',
-        '04 PATRON KOKPİTİ', 'Kasa & Stok Güncel',
-        'Saha Üstünlükleri',
-        'Sıfır Bilgi Şifreleme (Zero-Knowledge)',
-        'Sunucu Tarafı', '9f8a...c41e', 'Sizin Ekranınız', 'Örnek Üretici', 'Kasa OK',
-        'Verileriniz bulutta dahi şifrelidir; yalnızca sizin cihazınızda çözülür.',
-        'Çiftçiye Canlı Sıra & Sesli Uyarı', 'Sıradaki sensin! (14:10)', 'Sesli uyarı aktif',
-        '0 TL Ek Donanım Maliyeti', 'Elinizdeki Cihazlar Yeterli',
-        '02 HAVUZ', '04 KASA & PATRON',
-        '5 büyük tuş ve kilitli birim fiyat',
-        'Plaka hafızası, dara takibi ve 58 mm termal fiş',
-        'Salon TV sesli anons ve kilit ekranda canlı sıra uyarısı',
-        'Sıfır bilgi şifreli kasa ve anlık patron kokpiti',
-        'Neden Zeytin Defteri?',
-        'Özellik', 'Klasik Masaüstü Sistemler',
-        'Donanım Maliyeti', 'Çiftçi Canlı Takip', 'Veri Güvenliği', 'iOS / iPhone Desteği', 'Kurulum Süresi',
-        '0 TL Mevcut Cihazlar', 'Cebinde Sesli Uyarı', '15 Dakikada Hazır',
-        'Sıradaki sensin', 'TAHMİNİ İŞLENME', '890 kg · 15 çuval', 'Sesli takip açık',
-        'Çiftçi Mobil Uygulaması · Canlı Sıra',
-        'Sık Sorulan Sorular',
-        'Mevcut kantar ve yazıcımızla çalışır mı?',
-        'İnternet kesilirse sahadaki iş durur mu?',
-        'Yağcının eli yağlıyken tableti kullanması zor olur mu?',
-        'Müşteri ve kasa bilgilerimiz nasıl korunuyor?',
-        'iPhone veya iPad ile kullanabilir miyiz?',
-        'Fiyatlandırma nasıl işliyor?',
-        '15 Dakikada Yağhanenizde Canlı Kurulum',
+        '“Sıram ne zaman?” telefonları bitsin.',
+        'Yağhanenin sırası duvardaki televizyonda ve çiftçinin cebinde.',
+        'Örnek Yağhane',
+        'Hasan, sıran yaklaştı',
+        'Kantardan teslime kadar sıra karışmaz.',
+        'Tart, fişi ver', 'Sıradakini tek tuşla başlat', 'Yağı teslim et, hesabı kapat',
+        'Fabrikada değilken de bilirsin.',
+        'Müşteri adları ve kasa, yalnız sende olan fabrika anahtarıyla şifrelenir.',
+        'Örnek rakamlar',
+        'İlk gün yalnız sıra ve televizyon.',
+        'Yaz, fabrikanda gösterelim.',
+        'Bilgilerini yaz, mesajını hazırlayalım',
+        'Adınız Soyadınız', 'Fabrika Adı / İlçe', 'Cep Telefonu',
+        'Mesajı hazırla',
+        'KVKK Aydınlatma Metni',
         'Bilgileriniz yalnızca demo planlaması için kullanılır; üçüncü taraflarla paylaşılmaz.',
-        'Zeytin Defteri · Alaşehir / Manisa',
+        'Çiftçi misin?', 'Sıranı bul',
+        'Zeytin Defteri, Alaşehir / Manisa',
     ]
     for phrase in required_phrases:
         assert phrase in visible, ('index.html eksik metin', phrase)
-
-    # Örnek kişi adları yalnız maskeli biçimde (Me* Ka***) yer alabilir.
-    assert 'Me* Ka***' in visible
+    for banned in ('İstersen numaranı bırak', 'biz arayalım', 'Sahada canlı', 'Ortahan', 'Yağhanenizi Tek Ekrandan Yönetin'):
+        assert banned not in visible, ('index.html olmaması gereken metin', banned)
+    assert not re.search(r'\[[^\]]{0,60}\]', visible), 'köşeli parantezli boş yer kalmamalı'
+    assert '{{' not in home_html
 
     # Kişisel veri yasağı: gerçek telefon, 11 haneli TCKN veya gerçek plaka olmamalı.
     assert not re.search(r'(?<!\d)(?:\+?90|0)?5\d{9}(?!\d)', visible), 'index.html içinde gerçek cep telefonu bulunmamalı'
     assert not re.search(r'(?<!\d)[1-9]\d{10}(?!\d)', visible), 'index.html içinde TCKN benzeri 11 haneli sayı bulunmamalı'
 
-    # WHATSAPP_PHONE dinamik bağlama denetimi (boş ve dolu iki mod).
+    # WHATSAPP_PHONE yalnız config'ten gelir (boş ve dolu iki mod).
     assert 'mailto:' + config['CONTACT_EMAIL'] in home_html
     rendered_wa = build.render({'WHATSAPP_PHONE': '905551234567'})['index.html']
-    assert 'https://wa.me/905551234567?text=' in rendered_wa
-    assert 'href="tel:+905551234567"' in rendered_wa
-    assert '+90 555 123 45 67' in rendered_wa
+    wa_doc = Document(rendered_wa)
+    wa_visible = normal(''.join(wa_doc.text))
+    wa_buttons = [a for t, a in wa_doc.tags if t == 'a' and a.get('class') == 'dugme']
+    assert len(wa_buttons) == 2 and all(a['href'].startswith('https://wa.me/905551234567?text=') for a in wa_buttons), wa_buttons
     assert 'data-whatsapp-phone="905551234567"' in rendered_wa
-    assert 'WhatsApp ile Canlı Demo Başlat' in rendered_wa
-    assert 'WhatsApp ile Canlı Demo Başlat' not in build.render({'WHATSAPP_PHONE': ''})['index.html']
+    assert "WhatsApp'tan yaz" in wa_visible and 'Fabrikam için yaz' not in wa_visible
+    assert "Mesaj, sen WhatsApp'ta ya da e-postada Gönder'e basınca bize ulaşır." in wa_visible
+    rendered_mail = build.render({'WHATSAPP_PHONE': ''})['index.html']
+    mail_doc = Document(rendered_mail)
+    mail_visible = normal(''.join(mail_doc.text))
+    mail_buttons = [a for t, a in mail_doc.tags if t == 'a' and a.get('class') == 'dugme']
+    assert len(mail_buttons) == 2 and all(a['href'].startswith('mailto:' + config['CONTACT_EMAIL'] + '?subject=') for a in mail_buttons), mail_buttons
+    assert 'wa.me' not in rendered_mail and 'WhatsApp' not in mail_visible, 'numara yokken WhatsApp anılmamalı'
+    assert 'data-whatsapp-phone=""' in rendered_mail
+    assert "Mesaj, sen e-postada Gönder'e basınca bize ulaşır." in mail_visible
     if not str(config.get('WHATSAPP_PHONE', '')).strip():
-        assert 'Canlı Demo Talebi Gönder' in visible
+        assert 'Fabrikam için yaz' in visible and 'WhatsApp' not in visible
 
 
 def test_site():
@@ -286,11 +299,14 @@ public class SiteLegalOracle {
                 if address == web:
                     assert filename in web_allowed, (filename, address)
                     continue
-                if address in (config['SIRA_URL'] + '/yaghane/', config['SIRA_URL'] + '/bul/'):
+                if address == config['SIRA_URL'] + '/bul/':
+                    assert filename in ('isletmeler.html', 'index.html'), (filename, address)
+                    continue
+                if address == config['SIRA_URL'] + '/yaghane/':
                     assert filename == 'isletmeler.html', (filename, address)
                     continue
                 if address == config['SIRA_URL'] + '/yaghane/ofis':
-                    assert filename == 'yaghane/index.html', (filename, address)
+                    assert filename in ('yaghane/index.html', 'index.html'), (filename, address)
                     continue
                 if wa_phone and address.startswith('https://wa.me/' + wa_phone + '?text='):
                     assert filename in ('index.html', 'yaghane/index.html'), (filename, address)
@@ -364,6 +380,44 @@ public class SiteLegalOracle {
     for cls in vitrin_js_classes:
         assert cls in vitrin_js_src, ('vitrin.js sınıfı eksik', cls)
 
+    # ana.css, ana.js ve yazı tipleri (VİTRİN-1 ana sayfa)
+    ana_css = (SITE / 'ana.css').read_text(encoding='utf-8')
+    assert '@import' not in ana_css, 'ana.css @import kullanmamalı'
+    assert ':focus-visible' in ana_css and '@media' in ana_css, 'ana.css'
+    assert re.search(r'prefers-reduced-motion:\s*reduce', ana_css), 'ana.css prefers-reduced-motion kuralına sahip olmalı'
+    # Yazı tipi yasağı: dış adres ya da data: ile gömülü yazı tipi yok; yalnız sitenin kendi .woff2 dosyaları.
+    assert 'data:' not in ana_css and not re.search(r'https?:', ana_css), 'ana.css dış ya da gömülü kaynak kullanmamalı'
+    css_urls = re.findall(r'url\s*\(\s*([^)]*?)\s*\)', ana_css, re.I)
+    assert css_urls, 'ana.css yazı tiplerini yerel dosyadan yüklemeli'
+    for css_url in css_urls:
+        assert re.fullmatch(r'/fonts/[a-z0-9-]+\.woff2', css_url), ('ana.css yalnız /fonts/*.woff2 yükleyebilir', css_url)
+        font_file = SITE / css_url.lstrip('/')
+        assert font_file.is_file() and font_file.read_bytes()[:4] == b'wOF2', ('geçersiz woff2', css_url)
+    assert ana_css.count('@font-face') == len(css_urls) == 2, 'iki Archivo yazı tipi bekleniyordu'
+    font_files = sorted(p.name for p in (SITE / 'fonts').iterdir())
+    assert font_files == sorted(u.rsplit('/', 1)[1] for u in css_urls), ('fonts/ içinde kullanılmayan dosya', font_files)
+    font_size = sum(p.stat().st_size for p in (SITE / 'fonts').iterdir())
+    assert font_size <= 190_000, font_size
+    # Dokunma hedefi ve okunur yazı: form alanları ve düğmeler en az 44 px, yazı en az 16 px.
+    for selector, rules in re.findall(r'([^{}]+)\{([^{}]*)\}', ana_css):
+        sel = selector.strip()
+        if sel in ('.demo-form input', '.dugme', '.gonder a', '.form-geri .eylem a,.form-geri .eylem button'):
+            height = re.search(r'min-height:(\d+)px', rules)
+            assert height and int(height[1]) >= 44, (sel, 'min-height < 44px')
+            size_px = re.search(r'font-size:(\d+)px', rules)
+            assert size_px and int(size_px[1]) >= 16, (sel, 'font-size < 16px')
+    ana_css_hash = hashlib.sha256((SITE / 'ana.css').read_bytes()).hexdigest()[:8]
+    expected_ana_css = f'/ana.css?v={ana_css_hash}'
+    ana_js_hash = hashlib.sha256((SITE / 'ana.js').read_bytes()).hexdigest()[:8]
+    expected_ana_js = f'/ana.js?v={ana_js_hash}'
+    ana_defined = extract_css_classes(ana_css)
+    ana_js_src = (SITE / 'ana.js').read_text(encoding='utf-8')
+    assert 'innerHTML' not in ana_js_src and 'eval(' not in ana_js_src, 'ana.js innerHTML/eval kullanmamalı'
+    assert 'fetch(' not in ana_js_src and 'XMLHttpRequest' not in ana_js_src, 'demo formu sunucuya veri göndermemeli'
+    ana_js_classes = {'form-geri', 'hata', 'eylem'}
+    for cls in ana_js_classes:
+        assert cls in ana_js_src, ('ana.js sınıfı eksik', cls)
+
     common_hrefs = (
         '/',
         '/yaghane/',
@@ -383,10 +437,10 @@ public class SiteLegalOracle {
             assert req_href in page_hrefs, (filename, 'ortak bağlantı eksik', req_href)
         page_classes = {cls for _, attrs in doc.tags for cls in attrs.get('class', '').split()}
         if filename == 'index.html':
-            missing_home = sorted(page_classes - vitrin_defined)
+            missing_home = sorted(page_classes - ana_defined)
             assert not missing_home, ('index.html tanımsız CSS sınıfı', missing_home)
-            unused_home = sorted(vitrin_defined - (page_classes | vitrin_js_classes))
-            assert not unused_home, ('vitrin.css kullanılmayan sınıf', unused_home)
+            unused_home = sorted(ana_defined - (page_classes | ana_js_classes))
+            assert not unused_home, ('ana.css kullanılmayan sınıf', unused_home)
         else:
             assert any(t == 'link' and a.get('href') == expected_site_css for t, a in doc.tags), (filename, 'güncel /site.css bağlı olmalı')
             site_used |= page_classes
@@ -398,7 +452,7 @@ public class SiteLegalOracle {
 
     home_doc = docs['index.html']
     home_html = (SITE / 'index.html').read_text(encoding='utf-8')
-    check_vitrin_home(home_doc, home_html, config, expected_vitrin_css, expected_vitrin_js)
+    check_ana_home(home_doc, home_html, config, expected_ana_css, expected_ana_js)
 
     # W2: /yaghane Yağ Fabrikası alt sayfası ve katalog PDF doğrulaması
     yag_doc = docs['yaghane/index.html']
@@ -466,7 +520,7 @@ public class SiteLegalOracle {
     size = sum(
         p.stat().st_size
         for p in SITE.rglob('*')
-        if p.is_file() and '__pycache__' not in p.parts and 'katalog' not in p.parts
+        if p.is_file() and '__pycache__' not in p.parts and 'katalog' not in p.parts and 'fonts' not in p.parts
     )
     assert size < 320_000, size
 
@@ -494,7 +548,7 @@ public class SiteLegalOracle {
     svg = ET.parse(SITE / 'favicon.svg').getroot()
     ns = '{http://schemas.android.com/apk/res/android}'
     assert [(p.get(ns + 'pathData'), p.get(ns + 'fillColor')) for p in vector] == [(p.get('d'), p.get('fill')) for p in svg]
-    print(f'PASS: {len(docs)} HTML, B2B vitrin + dinamik WHATSAPP_PHONE, Java fill/mailto, CSP, SVG, PDF; site {size:,} bayt (+ katalog {katalog.stat().st_size:,} bayt)')
+    print(f'PASS: {len(docs)} HTML, VİTRİN-1 ana sayfa + demo formu + dinamik WHATSAPP_PHONE + yerel woff2, Java fill/mailto, CSP, SVG, PDF; site {size:,} bayt (+ katalog {katalog.stat().st_size:,} bayt)')
 
 
 if __name__ == '__main__':
