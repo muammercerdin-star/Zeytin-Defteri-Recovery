@@ -7,6 +7,7 @@ import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari
 import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
+import { cariDonemOzeti, gunKaydir } from "./raporHesap.js";
 import { tlYaz } from "./cari.js";
 
 /** Veri olmayan alanın yazısı. */
@@ -171,6 +172,148 @@ export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, 
     return [];
   }
   return [siraKarti(veri), uretimKarti(veri), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler)];
+}
+
+/**
+ * YD17.4 (P3): Patron telefonu (≤ 600 px) Gösterge en üstündeki tek özet kart.
+ * 7 kalem: bugünkü zeytin (kg), yağ (lt/kg), randıman (P1), çekmecedeki nakit, kart, veresiye yazılan (P2), masraf.
+ * Her birinin yanında dünle fark (↑ / ↓ / dünle aynı).
+ */
+function farkBicim(bugunVal, dunVal, bicimle, esik = 0) {
+  if (bugunVal === null || bugunVal === undefined || dunVal === null || dunVal === undefined) {
+    return { metin: "", yon: "" };
+  }
+  const fark = bugunVal - dunVal;
+  if (Math.abs(fark) <= esik) {
+    return { metin: "dünle aynı", yon: "ayni" };
+  }
+  if (fark > 0) {
+    return { metin: "↑ " + bicimle(fark), yon: "artis" };
+  }
+  return { metin: "↓ " + bicimle(-fark), yon: "azalis" };
+}
+
+function kasaMasrafKurus(satirlar) {
+  if (!Array.isArray(satirlar)) {
+    return null;
+  }
+  let top = 0;
+  for (const s of satirlar) {
+    if (!s || Number(s.iptal) === 1 || s.cozulemedi) {
+      continue;
+    }
+    if (s.yon === "C" && s.kaynak !== "CARI" && Number.isSafeInteger(s.tutar_kurus) && s.tutar_kurus > 0) {
+      top += s.tutar_kurus;
+    }
+  }
+  return top;
+}
+
+export function patronTelefonOzeti({
+  veri,
+  rapor = null,
+  kasaSatirlari = null,
+  gunDevri = null,
+  dunKasaSatirlari = null,
+  dunKapanis = null,
+  cariHareketler = null,
+} = {}) {
+  if (!veri || !veri.ozet) {
+    return [];
+  }
+  const birim = birimOf(veri);
+  const bugun = veri.gun || null;
+  const dun = bugun ? gunKaydir(bugun, -1) : null;
+  const gunBaslangic = veri.ayar && veri.ayar.gun_baslangic ? veri.ayar.gun_baslangic : "05:00";
+
+  const t = bugunToplami(veri);
+  const bugunRand = randimanGunlerden([t]);
+  const dunGun =
+    rapor && Array.isArray(rapor.gunler) && dun
+      ? rapor.gunler.find((g) => g && g.gun === dun) || null
+      : null;
+  const dunRand = dunGun ? randimanGunlerden([dunGun]) : null;
+
+  const zeytinFark = farkBicim(t.islenen_kg, dunGun ? sayi(dunGun.islenen_kg) : null, (v) => kg(v), 0.05);
+  const yagFark = farkBicim(
+    t.yag_kg,
+    dunGun ? sayi(dunGun.yag_kg) : null,
+    (v) => yagMiktar(Math.round(v * 100) / 100, birim),
+    0.05
+  );
+  const randFark = farkBicim(
+    bugunRand.deger,
+    dunRand ? dunRand.deger : null,
+    (v) => Number(v).toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    0.04
+  );
+
+  let nakitDeger = YOK;
+  let nakitKurus = null;
+  let kartDeger = YOK;
+  let kartKurus = null;
+  let masrafDeger = YOK;
+  let masrafKurus = null;
+  if (Array.isArray(kasaSatirlari)) {
+    const kt = gunToplami(kasaSatirlari);
+    const nakitNet = kt.nakitGiris - kt.nakitCikis;
+    nakitKurus = gunDevri && !gunDevri.cozulemedi ? gunDevri.devir + nakitNet : nakitNet;
+    nakitDeger = tlYaz(nakitKurus);
+    kartKurus = kt.giris.kart;
+    kartDeger = tlYaz(kartKurus);
+    masrafKurus = kasaMasrafKurus(kasaSatirlari);
+    masrafDeger = tlYaz(masrafKurus);
+  }
+
+  let dunNakitKurus = null;
+  if (dunKapanis && dun && dunKapanis.gun === dun && !dunKapanis.cozulemedi && Number.isSafeInteger(dunKapanis.sayilan_kurus)) {
+    dunNakitKurus = dunKapanis.sayilan_kurus;
+  } else if (Array.isArray(dunKasaSatirlari)) {
+    const dt = gunToplami(dunKasaSatirlari);
+    dunNakitKurus = dt.nakitGiris - dt.nakitCikis;
+  }
+  const dunKartKurus = Array.isArray(dunKasaSatirlari) ? gunToplami(dunKasaSatirlari).giris.kart : null;
+  const dunMasrafKurus = kasaMasrafKurus(dunKasaSatirlari);
+
+  let veresiyeDeger = YOK;
+  let veresiyeKurus = null;
+  let dunVeresiyeKurus = null;
+  if (Array.isArray(cariHareketler) && bugun) {
+    veresiyeKurus = cariDonemOzeti(cariHareketler, bugun, bugun, gunBaslangic).veresiyeYazilan;
+    veresiyeDeger = tlYaz(veresiyeKurus);
+    if (dun) {
+      dunVeresiyeKurus = cariDonemOzeti(cariHareketler, dun, dun, gunBaslangic).veresiyeYazilan;
+    }
+  }
+
+  const nakitFark = farkBicim(nakitKurus, dunNakitKurus, (v) => tlYaz(v), 0);
+  const kartFark = farkBicim(kartKurus, dunKartKurus, (v) => tlYaz(v), 0);
+  const veresiyeFark = farkBicim(veresiyeKurus, dunVeresiyeKurus, (v) => tlYaz(v), 0);
+  const masrafFark = farkBicim(masrafKurus, dunMasrafKurus, (v) => tlYaz(v), 0);
+
+  return [
+    { id: "zeytin", etiket: "Bugünkü zeytin", deger: kg(t.islenen_kg), fark: zeytinFark.metin, yon: zeytinFark.yon, alt: "" },
+    {
+      id: "yag",
+      etiket: "Çıkan yağ",
+      deger: t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK,
+      fark: yagFark.metin,
+      yon: yagFark.yon,
+      alt: "",
+    },
+    {
+      id: "randiman",
+      etiket: "Randıman",
+      deger: bugunRand.metin ? bugunRand.metin + randimanEki(veri) : YOK,
+      fark: randFark.metin,
+      yon: randFark.yon,
+      alt: yagsizNotu(t.yagsiz),
+    },
+    { id: "nakit", etiket: "Çekmecedeki nakit", deger: nakitDeger, fark: nakitFark.metin, yon: nakitFark.yon, alt: "" },
+    { id: "kart", etiket: "Kart", deger: kartDeger, fark: kartFark.metin, yon: kartFark.yon, alt: "" },
+    { id: "veresiye", etiket: "Veresiye yazılan", deger: veresiyeDeger, fark: veresiyeFark.metin, yon: veresiyeFark.yon, alt: "" },
+    { id: "masraf", etiket: "Masraf", deger: masrafDeger, fark: masrafFark.metin, yon: masrafFark.yon, alt: "" },
+  ];
 }
 
 /** Kasa kartının alt satırı: nakit / kart / havale girişleri (kuruş → TL); kasa yoksa null. */

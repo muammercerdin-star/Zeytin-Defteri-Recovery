@@ -139,6 +139,18 @@ function ustKur(p) {
   baslik.tabIndex = -1;
   sol.append(tarih, baslik);
   const araclar = yeni("div", "panel-araclar");
+  araclar.id = "panel-araclar";
+  const islemlerBtn = yeni("button", "patron-islemler-dugme", "İşlemler ▾");
+  islemlerBtn.type = "button";
+  islemlerBtn.id = "patron-islemler-ac";
+  islemlerBtn.setAttribute("aria-expanded", "false");
+  islemlerBtn.setAttribute("aria-controls", "panel-araclar");
+  islemlerBtn.addEventListener("click", () => {
+    const acik = !ust.classList.contains("patron-islemler-acik");
+    ust.classList.toggle("patron-islemler-acik", acik);
+    islemlerBtn.setAttribute("aria-expanded", String(acik));
+    islemlerBtn.textContent = acik ? "İşlemler ▴" : "İşlemler ▾";
+  });
   // Arama, Duraklat ve + Yeni müşteri: mevcut öğeler (aynı id'ler) üst şeride taşınır. T4a: kasa açıkken
   // "− Masraf gir" ve "₺ Tahsilat al" kısayolları (kapalıyken gizli; kasaDefteri.js).
   const sahaRozet = sahaRozetKabi();
@@ -147,7 +159,7 @@ function ustKur(p) {
   }
   araclar.append(sahaAnahtariDugmesi("saha-ust-dugme"));
   araclar.append(p.araKutu, p.duraklaYer, kasaUstDugmeleri(), p.yeniAc);
-  ust.append(sol, araclar);
+  ust.append(sol, islemlerBtn, araclar);
   return ust;
 }
 
@@ -763,6 +775,8 @@ export function panelVerisi(veri, anahtarDurumu) {
   const ilkVeri = !panel.veri && Boolean(veri);
   panel.veri = veri || null;
   panel.anahtarDurumu = anahtarDurumu || null;
+  const patronMu = Boolean(veri && veri.yetki && veri.yetki.ben_patron === true && !veri.cihaz && !veri.destek);
+  document.documentElement.classList.toggle("rol-patron", patronMu);
   menuCiz();
   rozetleriYaz();
   if (veri) {

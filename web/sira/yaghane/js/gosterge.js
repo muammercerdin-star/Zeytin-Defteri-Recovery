@@ -326,3 +326,8 @@ export function gostergeHaftaSerisi() {
   }
   return haftalikSeri(g.hafta, g.veri.gun, bugunToplami(g.veri));
 }
+
+/** YD17.4 (P3/P4): Gösterge rapor cevabının salt okunur hâli (yeni istek atmaz). */
+export function gostergeRaporVerisi() {
+  return g.hafta || null;
+}

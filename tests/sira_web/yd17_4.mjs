@@ -216,5 +216,82 @@ function esit(a, b, m) {
   );
 }
 
+// ===================================================================== P3: Patron telefonu ilk ekranı (≤ 600 px)
+{
+  const BUGUN = "2026-12-20";
+  const DUN = "2026-12-19";
+  const MS_BUGUN = Date.parse("2026-12-20T09:00:00Z");
+  const MS_DUN = Date.parse("2026-12-19T09:00:00Z");
+  const veri = {
+    gun: BUGUN,
+    ayar: { yag_birimi: "litre", gun_baslangic: "05:00", kasa_acik: 1, kasa_gunu: BUGUN },
+    ozet: { bekleyen: 2, bekleyen_kg: 900, islenen_kg: 6000, yag_kg: 1000, biter: "18:00" },
+    sira: [
+      { id: 1, durum: "bitti", gun: BUGUN, kg: 5000, yag_kg: 1000 },
+      { id: 2, durum: "bitti", gun: BUGUN, kg: 1000, yag_kg: null }, // yağı yazılmamış 1 kayıt
+    ],
+  };
+  const rapor = {
+    gunler: [
+      { gun: DUN, islenen_kg: 4800, yag_kg: 1000, yagli_kg: 4800, yagsiz: 0 },
+      { gun: BUGUN, islenen_kg: 6000, yag_kg: 1000, yagli_kg: 5000, yagsiz: 1 },
+    ],
+  };
+  const kasaBugun = [
+    { yon: "G", kaynak: "CARI", sekil: "nakit", tutar_kurus: 1500000, iptal: 0 },
+    { yon: "G", kaynak: "CARI", sekil: "kart", tutar_kurus: 800000, iptal: 0 },
+    { yon: "C", kaynak: "MASRAF", sekil: "nakit", tutar_kurus: 200000, iptal: 0 },
+  ];
+  const kasaDun = [
+    { yon: "G", kaynak: "CARI", sekil: "nakit", tutar_kurus: 1000000, iptal: 0 },
+    { yon: "G", kaynak: "CARI", sekil: "kart", tutar_kurus: 900000, iptal: 0 },
+    { yon: "C", kaynak: "MASRAF", sekil: "nakit", tutar_kurus: 150000, iptal: 0 },
+  ];
+  const cari = [
+    // Bugün: 20.000 peşin + 5.000 veresiye
+    { id: 1, sira_id: 1, tur: "SIKIM", yon: "B", tutar_kurus: 2000000, zaman: MS_BUGUN, silindi: 0 },
+    { id: 2, sira_id: 1, tur: "TAHSILAT", yon: "A", tutar_kurus: 2000000, zaman: MS_BUGUN, silindi: 0 },
+    { id: 3, sira_id: 2, tur: "SIKIM", yon: "B", tutar_kurus: 500000, zaman: MS_BUGUN, silindi: 0 },
+    // Dün: 7.000 veresiye
+    { id: 4, sira_id: 90, tur: "SIKIM", yon: "B", tutar_kurus: 700000, zaman: MS_DUN, silindi: 0 },
+  ];
+
+  const oz = V6.patronTelefonOzeti({
+    veri,
+    rapor,
+    kasaSatirlari: kasaBugun,
+    gunDevri: { devir: 100000, cozulemedi: false }, // çekmece: 1.000 + 15.000 - 2.000 = 14.000 TL
+    dunKasaSatirlari: kasaDun,
+    dunKapanis: { gun: DUN, sayilan_kurus: 1200000, cozulemedi: false }, // dün çekmece: 12.000 TL
+    cariHareketler: cari,
+  });
+  esit(oz.map((x) => x.id), ["zeytin", "yag", "randiman", "nakit", "kart", "veresiye", "masraf"], "P3: 7 özet kalemi sırası");
+  const bul = (id) => oz.find((x) => x.id === id);
+  esit([bul("zeytin").deger, bul("zeytin").fark, bul("zeytin").yon], ["6.000 kg", "↑ 1.200 kg", "artis"], "P3: bugünkü zeytin ve dünle fark ↑");
+  esit([bul("yag").deger, bul("yag").fark, bul("yag").yon], ["1.000 lt", "dünle aynı", "ayni"], "P3: çıkan yağ dünle aynı");
+  esit(
+    [bul("randiman").deger, bul("randiman").alt, bul("randiman").fark, bul("randiman").yon],
+    ["5 kg/lt", "yağı yazılmamış 1 kayıt", "↑ 0,2", "artis"],
+    "P3: randıman P1'e göre (5000/1000=5,0; dün 4,8 → ↑ 0,2) + yağsız notu"
+  );
+  esit([bul("nakit").deger, bul("nakit").fark, bul("nakit").yon], ["14.000 TL", "↑ 2.000 TL", "artis"], "P3: çekmecedeki nakit ve dünle fark");
+  esit([bul("kart").deger, bul("kart").fark, bul("kart").yon], ["8.000 TL", "↓ 1.000 TL", "azalis"], "P3: kart ve dünle fark ↓");
+  esit([bul("veresiye").deger, bul("veresiye").fark, bul("veresiye").yon], ["5.000 TL", "↓ 2.000 TL", "azalis"], "P3: veresiye P2'ye göre (peşin hariç 5.000 TL; dün 7.000 → ↓ 2.000)");
+  esit([bul("masraf").deger, bul("masraf").fark, bul("masraf").yon], ["2.000 TL", "↑ 500 TL", "artis"], "P3: masraf ve dünle fark");
+
+  // Rol ve mobil medya sorgusu kontrolleri (masaüstü ve kâtip ekranları değişmez)
+  const panelJs = readFileSync(join(js, "panel.js"), "utf8");
+  const v6Css = readFileSync(join(root, "web/sira/yaghane/v6.css"), "utf8");
+  check(panelJs.includes('classList.toggle("rol-patron", patronMu)'), "P3: panel.js yalnız patrona rol-patron sınıfı verir");
+  check(panelJs.includes('islemlerBtn.id = "patron-islemler-ac"') && panelJs.includes('setAttribute("aria-expanded", "false")'), "P3: İşlemler düğmesi kapalı başlar");
+  check(v6Css.includes("html.yeni-panel .patron-islemler-dugme { display: none; }") && v6Css.includes("html.yeni-panel #patron-telefon-ozet { display: none; }"), "P3: masaüstünde ve kâtipte gizli");
+  check(
+    v6Css.includes("@media (max-width: 600px)") &&
+      v6Css.includes("html.yeni-panel.rol-patron:not(.saha-modu) .panel-ust:not(.patron-islemler-acik) .panel-araclar { display: none; }") &&
+      v6Css.includes("html.yeni-panel.v6.rol-patron:not(.saha-modu) #patron-telefon-ozet"),
+    "P3: ≤ 600 px patron telefonunda İşlemler kapalı ve tek özet kart üstte"
+  );
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");
 process.exit(bad ? 1 : 0);

@@ -491,3 +491,64 @@ html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: v
 html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar strong,
 html.yeni-panel.v6 .v6-rapor .panel-ozet-deger { overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }
+
+/* YD17.4 (P3): Patron telefonu ilk ekranı (≤ 600 px). Masaüstü (> 600 px) ve kâtip ekranları değişmez. */
+html.yeni-panel .patron-islemler-dugme { display: none; }
+html.yeni-panel #patron-telefon-ozet { display: none; }
+@media (max-width: 600px) {
+  html.yeni-panel.rol-patron:not(.saha-modu) .patron-islemler-dugme {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--p-cizgi);
+    background: var(--v6-kart);
+    color: var(--yazi);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  html.yeni-panel.rol-patron:not(.saha-modu) .panel-ust:not(.patron-islemler-acik) .panel-araclar { display: none; }
+  html.yeni-panel.rol-patron:not(.saha-modu) .panel-ust.patron-islemler-acik .panel-araclar { display: flex; width: 100%; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) #patron-telefon-ozet {
+    display: block;
+    margin: 0 0 14px;
+    padding: 16px;
+    background: var(--v6-kart);
+    border: 1px solid var(--p-cizgi);
+    border-radius: var(--p-kose);
+    box-shadow: var(--v6-golge);
+  }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu)[data-sayfa="ozet"] .v6-ust-kartlar { display: none; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-liste { margin: 8px 0 0; padding: 0; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-satir {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-top: 1px solid var(--p-cizgi);
+  }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-satir:first-child { border-top: 0; padding-top: 2px; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-ad {
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    color: var(--p-soluk);
+  }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-alt { font-size: 12px; color: var(--p-soluk); }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-sag {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+  }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-deger { font-size: 18px; font-weight: 800; color: var(--yazi); }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark { font-size: 12px; font-weight: 600; color: var(--p-soluk); }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.artis { color: var(--p-yesil-koyu); }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.azalis { color: #A6341E; }
+}

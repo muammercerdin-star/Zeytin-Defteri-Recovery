@@ -40,6 +40,8 @@ const d = {
   sonAnahtar: null,
   onbellek: new Map(),
   gunler: new Map(),
+  kiyas: new Map(),
+  kiyasYukleniyor: false,
   sonKapanislar: null,
   gun: null,
   filtre: "hepsi",
@@ -286,6 +288,7 @@ async function gunBilgisi(gun) {
 
 function gunUnut(gun) {
   d.gunler.delete(gun);
+  d.kiyas.delete(gun);
   d.sonKapanislar = null;
   d.tumSatirlar = null;
   d.gostergeZamani = 0;
@@ -345,6 +348,28 @@ export function kasaBugunSatirlari() {
   }
   const b = d.gunler.get(bugun());
   return b && Array.isArray(b.satirlar) ? b.satirlar.slice() : null;
+}
+
+/** Salt okunur: belirli bir günün (dün / geçen hafta) önbellekteki kasa satırları; yoksa null. */
+export function kasaGunSatirlari(gun) {
+  if (!defterHazir() || !gun) {
+    return null;
+  }
+  const b = d.gunler.get(gun);
+  if (b && Array.isArray(b.satirlar)) {
+    return b.satirlar.slice();
+  }
+  const k = d.kiyas.get(gun);
+  return Array.isArray(k) ? k.slice() : null;
+}
+
+/** Salt okunur: bugünden bir önceki kapanış kaydı (dünün çekmece nakdi için); yoksa null. */
+export function kasaOncekiKapanis() {
+  if (!defterHazir() || !bugun()) {
+    return null;
+  }
+  const b = d.gunler.get(bugun());
+  return b && b.onceki ? b.onceki : null;
 }
 
 /**
@@ -1714,6 +1739,34 @@ function sonKapanislarKarti(sonlar) {
 
 // ---------------------------------------------------------------- Gösterge paneli (#ozet): kasa kartı
 
+async function kiyasGunleriYukle() {
+  if (!defterHazir() || !bugun() || d.kiyasYukleniyor) {
+    return;
+  }
+  const hedefler = [gunKaydir(bugun(), -1), gunKaydir(bugun(), -7)].filter(
+    (g) => !d.gunler.has(g) && !d.kiyas.has(g)
+  );
+  if (!hedefler.length) {
+    return;
+  }
+  d.kiyasYukleniyor = true;
+  try {
+    const sonuclar = await Promise.all(hedefler.map((g) => satirlariCek("gun=" + g).catch(() => null)));
+    let degisti = false;
+    hedefler.forEach((g, idx) => {
+      if (Array.isArray(sonuclar[idx])) {
+        d.kiyas.set(g, sonuclar[idx]);
+        degisti = true;
+      }
+    });
+    if (degisti && d.yardim.kasaGuncellendi) {
+      d.yardim.kasaGuncellendi();
+    }
+  } finally {
+    d.kiyasYukleniyor = false;
+  }
+}
+
 /** Gösterge kartı: bugün net ve son 6 hareket. Veri çözülemezse "—"; panel bozulmaz. */
 async function gostergeYenile(zorla) {
   const kap = d.gostergeKap;
@@ -1732,6 +1785,7 @@ async function gostergeYenile(zorla) {
   const bugunBilgi = d.gunler.get(bugun());
   if (bugunBilgi && !zorla && Date.now() - d.gostergeZamani < GOSTERGE_YENILEME_MS) {
     gostergeCiz(bugunBilgi);
+    kiyasGunleriYukle();
     return;
   }
   if (d.gostergeYukleniyor || (!zorla && d.sayfa !== "ozet")) {
@@ -1748,6 +1802,7 @@ async function gostergeYenile(zorla) {
     if (d.yardim.kasaGuncellendi) {
       d.yardim.kasaGuncellendi();
     }
+    kiyasGunleriYukle();
   } catch {
     gostergeCiz(null);
   } finally {

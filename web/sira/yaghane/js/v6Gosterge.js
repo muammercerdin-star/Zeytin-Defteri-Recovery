@@ -5,9 +5,10 @@
 //  - kasa ve stok kartları alt ızgarada iki sütuna taşınır (öğeler ve id'ler aynı).
 // Veri ekrana yalnız textContent ile yazılır; isim gösterilmez. Kasa tutarları kasaDefteri önbelleğinden okunur.
 import { el } from "./ortak.js";
-import { gostergeHaftaSerisi } from "./gosterge.js";
-import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari } from "./kasaDefteri.js";
-import { YOK, dikkatSeridi, kasaSekilOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
+import { gostergeHaftaSerisi, gostergeRaporVerisi } from "./gosterge.js";
+import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari, kasaGunSatirlari, kasaOncekiKapanis } from "./kasaDefteri.js";
+import { gunKaydir } from "./raporHesap.js";
+import { YOK, dikkatSeridi, kasaSekilOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
 const g = { kap: null, veri: null, anahtarDurumu: null, cari: null, gorunur: false, zamanlayici: 0 };
@@ -23,6 +24,14 @@ function baglanti(href, ad) {
 }
 
 // ---------------------------------------------------------------- iskelet (bir kez)
+
+function patronOzetKur() {
+  const kart = el("section", "patron-telefon-ozet");
+  kart.id = "patron-telefon-ozet";
+  kart.setAttribute("aria-label", "Bugünün patron özeti");
+  kart.append(el("p", "v6-bos", "Yükleniyor…"));
+  return kart;
+}
 
 function ustKartlarKur() {
   const yer = el("div", "v6-ust-kartlar");
@@ -109,12 +118,13 @@ export function v6GostergeKur(kap) {
   }
   g.kap = kap;
   const ozet = kap.querySelector(".panel-ozet");
+  const patronOzet = patronOzetKur();
   const ust = ustKartlarKur();
   const dikkat = dikkatKur();
   if (ozet) {
-    ozet.before(ust, dikkat);
+    ozet.before(patronOzet, ust, dikkat);
   } else {
-    kap.append(ust, dikkat);
+    kap.append(patronOzet, ust, dikkat);
   }
   bolumleriDuzenle();
   altIzgaraKur(kap);
@@ -228,11 +238,54 @@ function altCiz(kasaSatirlari) {
   }
 }
 
+function patronOzetCiz(kasaSatirlari) {
+  const yer = $("patron-telefon-ozet");
+  if (!yer) {
+    return;
+  }
+  yer.textContent = "";
+  const bugun = g.veri && g.veri.gun ? g.veri.gun : null;
+  const dun = bugun ? gunKaydir(bugun, -1) : null;
+  const kalemler = patronTelefonOzeti({
+    veri: g.veri,
+    rapor: gostergeRaporVerisi(),
+    kasaSatirlari,
+    gunDevri: kasaBugunDevri(),
+    dunKasaSatirlari: dun ? kasaGunSatirlari(dun) : null,
+    dunKapanis: kasaOncekiKapanis(),
+    cariHareketler: g.cari,
+  });
+  if (!kalemler.length) {
+    yer.append(el("p", "v6-bos", "Veri bekleniyor…"));
+    return;
+  }
+  const baslik = el("h3", "v6-kart-etiket", "Bugünün özeti · dünle fark");
+  yer.append(baslik);
+  const liste = el("dl", "patron-ozet-liste");
+  for (const k of kalemler) {
+    const satir = el("div", "patron-ozet-satir");
+    satir.dataset.kalem = k.id;
+    const sol = el("dt", "patron-ozet-ad", k.etiket);
+    if (k.alt) {
+      sol.append(el("span", "patron-ozet-alt", k.alt));
+    }
+    const sag = el("dd", "patron-ozet-sag");
+    sag.append(el("strong", "patron-ozet-deger", k.deger));
+    if (k.fark) {
+      sag.append(el("span", "patron-ozet-fark" + (k.yon ? " " + k.yon : ""), k.fark));
+    }
+    satir.append(sol, sag);
+    liste.append(satir);
+  }
+  yer.append(liste);
+}
+
 function ciz() {
   if (!g.kap || !g.veri || !g.gorunur) {
     return;
   }
   const kasaSatirlari = kasaBugunSatirlari();
+  patronOzetCiz(kasaSatirlari);
   kartlarCiz(kasaSatirlari);
   dikkatCiz();
   randimanCiz();
