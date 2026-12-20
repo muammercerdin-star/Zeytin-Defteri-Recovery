@@ -652,7 +652,7 @@ try {
   await ofis.click("#teslim-et-yazdir");
   await ofis.waitForFunction(() => location.hash === "#teslim");
   const fis = await sonBaski();
-  check(fis && fis.metin.includes("Cariye yazılan: 2.350 TL") && fis.metin.includes("Nakit alınan: 3.000 TL") && fis.metin.includes("Hasan Çelik"), "fişte tutarlar (bu bilgisayarda çözülmüş)");
+  check(fis && fis.metin.includes("Veresiye yazılan: 2.350 TL") && fis.metin.includes("Nakit alınan: 3.000 TL") && fis.metin.includes("Hasan Çelik"), "fişte tutarlar (bu bilgisayarda çözülmüş)");
   const ts1 = await db.prepare("SELECT id, teslim, uretici_id FROM sira WHERE kod = ?").bind(tk1.kod).first();
   const tc1 = await db.prepare("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ? AND zaman = ?").bind(ts1.id, ts1.teslim).first();
   check(Boolean(ts1.teslim) && Boolean(ts1.uretici_id) && tc1.n === 3, "teslim + 3 cari satırı tek işlemde yazıldı");
@@ -661,29 +661,29 @@ try {
     dokum += JSON.stringify((await db.prepare("SELECT * FROM " + tb).all()).results);
   }
   check(!/Hasan|Çelik|Yukarıköy|235000|425000|300000|nakit/.test(dokum.replace(/"ad_sifreli":"[^"]*"/g, "")), "veritabanında ad, köy ve tutar düz yok");
-  // Cari hesaplar → üretici kartı: ekstrede 2.350 B
+  // Veresiye defteri → üretici kartı: hesap dökümünde 2.350 borçlu
   await ofis.click('#panel-nav a[href="#cari"]');
   await ofis.waitForSelector(".panel-kasa-tablo td.ad a");
-  check((await ofis.textContent('.panel-rozet[data-rozet="borclu"]')).trim() === "1", "Cari hesaplar rozeti borçlu sayısını gösterir");
-  check((await ofis.textContent(".panel-kasa-tablo tbody")).includes("2.350 B"), "borçlular listesinde 2.350 B");
+  check((await ofis.textContent('.panel-rozet[data-rozet="borclu"]')).trim() === "1", "Veresiye defteri rozeti borçlu sayısını gösterir");
+  check((await ofis.textContent(".panel-kasa-tablo tbody")).includes("2.350 borçlu"), "borçlular listesinde 2.350 borçlu");
   await ofis.click(".panel-kasa-tablo td.ad a");
   await ofis.waitForSelector(".panel-ekstre-tablo");
   const sonBakiye = async () => (await ofis.locator(".panel-ekstre-tablo tbody tr").last().locator("td").last().textContent()).trim();
-  check(await sonBakiye() === "2.350 B", "ekstrede 2.350 B");
+  check(await sonBakiye() === "2.350 borçlu", "ekstrede 2.350 borçlu");
   check((await ofis.textContent(".panel-kart-borclu")).includes("2.350 TL borçlu"), "bakiye kartı: 2.350 TL borçlu");
   check(/\d\d\.\d\d/.test(await ofis.locator(".panel-ekstre-tablo td.tarih").first().textContent()), "ekstre tarihi gg.aa");
-  // Tahsilat al (yanlış girildi) → düzeltme (ters kayıt)
+  // Tahsilat al (yanlış girildi) → yanlış yazılanı düzelt (ters kayıt)
   await ofis.click("#kart-tahsilat");
   await ofis.fill("#tahsilat-tutar", "500");
   await ofis.click(".panel-islemler-kart form button[type=submit]");
-  await ofis.waitForFunction(() => [...document.querySelectorAll(".panel-ekstre-tablo tbody tr")].pop().textContent.includes("1.850 B"));
-  check(true, "tahsilat alınır: 1.850 B");
+  await ofis.waitForFunction(() => [...document.querySelectorAll(".panel-ekstre-tablo tbody tr")].pop().textContent.includes("1.850 borçlu"));
+  check(true, "tahsilat alınır: 1.850 borçlu");
   await ofis.click("#kart-duzeltme");
   await ofis.locator(".panel-ekstre-tablo tbody tr").last().locator("input[type=radio]").check();
   await ofis.fill("#duzeltme-sebep", "yanlış kişi");
   await ofis.click(".panel-duzeltme button[type=submit]");
   await ofis.waitForFunction(() => [...document.querySelectorAll(".panel-ekstre-tablo tbody tr")].pop().classList.contains("ters"));
-  check(await sonBakiye() === "2.350 B", "ters kayıttan sonra bakiye yine 2.350 B");
+  check(await sonBakiye() === "2.350 borçlu", "ters kayıttan sonra bakiye yine 2.350 borçlu");
   check((await ofis.locator(".panel-ekstre-tablo tbody tr.ters td.islem").textContent()).includes("(sebep: yanlış kişi)"), "ters kayıt satırı: Düzeltme … tersi (sebep)");
   check(await ofis.locator(".panel-ekstre-tablo tbody tr.ters td.islem").evaluate((e) => getComputedStyle(e).fontStyle) === "italic", "ters kayıt satırı italik");
   const duzOlay = await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE kod = 'CARI_DUZELTME'").first();
@@ -700,7 +700,7 @@ try {
   await baskiYakala();
   await ofis.click("#kart-ekstre-58");
   const e58 = await sonBaski();
-  check(e58 && !e58.a4 && e58.metin.includes("CARİ EKSTRE") && e58.metin.includes("2.350 B"), "ekstre yazdır (58 mm)");
+  check(e58 && !e58.a4 && e58.metin.includes("HESAP DÖKÜMÜ") && e58.metin.includes("2.350 borçlu"), "ekstre yazdır (58 mm)");
   await ofis.click("#kart-ekstre-a4");
   const eA4 = await sonBaski();
   check(eA4 && eA4.a4 && eA4.satir >= 6, "ekstre yazdır (A4): tablo");
@@ -791,7 +791,7 @@ try {
   await ofis.click("#gunsonu-kapat");
   await ofis.waitForSelector("#gunsonu-kapali");
   const gsFis = await sonBaski();
-  check(gsFis && !gsFis.a4 && gsFis.metin.includes("GÜN SONU") && gsFis.metin.includes("−50 TL") && gsFis.metin.includes("Açılış devri: 4.000 TL"), "gün sonu kapat → 58 mm fiş (fark −50 TL)");
+  check(gsFis && !gsFis.a4 && gsFis.metin.includes("GÜN SONU") && gsFis.metin.includes("−50 TL") && gsFis.metin.includes("Dünden kalan para: 4.000 TL"), "gün sonu kapat → 58 mm fiş (fark −50 TL)");
   const kapanis = await db.prepare("SELECT gun, surum, veri_sifreli FROM gun_kapanis").all();
   check(kapanis.results.length === 1 && kapanis.results[0].surum === 1 && !/515000|520000|bozuk|-5000/.test(kapanis.results[0].veri_sifreli), "kapanış tek satır, şifreli");
   check((await ofis.textContent(".panel-son-kapanislar")).includes("fark −50"), "Son kapanışlar listesinde fark");
@@ -1137,14 +1137,14 @@ try {
   await ofis.waitForSelector("#v6-ayar-sag #v6-moduller .v6-modul");
   const ayarKolon = await ofis.evaluate(() => ["#ayar-form", "#v6-moduller"].map((s) => document.querySelector(s).getBoundingClientRect().left));
   check(ayarKolon[1] > ayarKolon[0] + 100, "v6 ayarlar: iki sütun");
-  check(await ofis.locator("#v6-ayar-sag #sms-ayar-kart").count() === 1 && (await ofis.textContent("#v6-yd4")).includes("YD4 ile gelecek"), "v6 ayarlar: SMS kartı ve YD4 kartı");
+  check(await ofis.locator("#v6-ayar-sag #sms-ayar-kart").count() === 1 && await ofis.locator("#v6-yd4").count() === 0, "v6 ayarlar: SMS kartı var, YD4 kartı kaldırıldı (YD17.2 C2)");
   for (const gizli of ["anahtar", "kullanicilar", "kullanim", "rapor"]) {
     check(!(await ofis.locator('.panel-sayfa[data-sayfa="' + gizli + '"]').isVisible()), "v6 ayarlar açıkken " + gizli + " sayfası gizli (hidden)");
   }
   await ofis.screenshot({ path: cikti + "/v6-16-ayarlar.png", fullPage: true });
   await ofis.click('#panel-nav a[href="#anahtar"]');
   await ofis.waitForSelector("#v6-anahtar-durum .v6-anahtar-bant");
-  check((await ofis.textContent("#v6-anahtar-durum")).includes("yüklü") && !(await ofis.textContent(".panel-sayfa[data-sayfa=\"anahtar\"]")).includes("otomatik"), "v6 anahtar: durum, 'otomatik yeniden şifreleme' cümlesi yok");
+  check((await ofis.textContent("#v6-anahtar-durum")).includes("İsim kilidi bu bilgisayarda açık") && !(await ofis.textContent(".panel-sayfa[data-sayfa=\"anahtar\"]")).includes("otomatik"), "v6 anahtar: durum (İsim kilidi), 'otomatik yeniden şifreleme' cümlesi yok");
   check(await ofis.locator("#anahtar-kart #anahtar-icerik button").count() >= 1, "v6 anahtar: mevcut aktarım/yenileme düğmeleri yerinde");
   await ofis.screenshot({ path: cikti + "/v6-17-anahtar.png", fullPage: true });
   await ofis.click('#panel-nav a[href="#kullanicilar"]');
