@@ -159,12 +159,15 @@ async function duraklamaSafOku(db, yaghaneId) {
   }
 }
 
-async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic) {
+async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir = null, yalnizUyari = false) {
   const r = await db.prepare(
     "SELECT id, yaghane_id, ad, tur, periyot_saat, sayac_baz_saat, sayac_baz_zaman, son_bakim_saat, aktif, surum " +
       "FROM makine WHERE yaghane_id = ? ORDER BY aktif DESC, id ASC"
   ).bind(yaghaneId).all();
   const hamlar = r.results || [];
+  if (yalnizUyari && hamlar.length === 0) {
+    return { makineler: [], hatCalismaSaat: 0 };
+  }
   const sezonMs = sezonBasiMs(simdi, gunBaslangic);
   let minZaman = sezonMs;
   for (const m of hamlar) {
@@ -179,7 +182,7 @@ async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic) {
       "AND baslama IS NOT NULL AND bitis IS NOT NULL AND bitis > ? AND bitis > baslama"
   ).bind(yaghaneId, minZaman).all();
   const bitenler = bitenlerR.results || [];
-  const duraklama = await duraklamaSafOku(db, yaghaneId);
+  const duraklama = ySatir ? (ySatir.duraklama ? Number(ySatir.duraklama) : null) : await duraklamaSafOku(db, yaghaneId);
   const makineler = hamlar.map((m) => makineZenginlestir(m, bitenler, duraklama));
   const sezonSiraSaat = makineSaatHesapla({ sayac_baz_saat: 0, sayac_baz_zaman: sezonMs }, bitenler, duraklama);
   let enBuyukMakine = 0;
@@ -212,12 +215,12 @@ async function bakimAcikGerekli(db, yaghaneId, Hata) {
 }
 
 /** /api/yaghane/gun cevabı için bakım ayarı ve yalnız bakim_acik=1 iken yaklaşan bakım uyarıları. */
-export async function bakimAyari(db, yaghaneId, simdi, gunBaslangic) {
-  const acik = await bakimAcikMi(db, yaghaneId);
+export async function bakimAyari(db, yaghaneId, simdi, gunBaslangic, ySatir = null) {
+  const acik = ySatir ? (await gocBakimVar(db)) && Number(ySatir.bakim_acik) === 1 : await bakimAcikMi(db, yaghaneId);
   if (!acik) {
     return { bakim_acik: false, bakim_uyari: [] };
   }
-  const { makineler } = await makineleriHesapla(db, yaghaneId, simdi, gunBaslangic);
+  const { makineler } = await makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir, true);
   const uyari = makineler
     .filter((m) => m.uyari)
     .map((m) => ({

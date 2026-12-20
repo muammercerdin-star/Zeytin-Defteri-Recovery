@@ -837,16 +837,16 @@ export async function cihazIstegi(yol, yontem, request, env, simdi, y) {
  * - cihaz: yalnız cihaz oturumunda { id, ad, rol, anahtarli } + 15 dk aralıkla son_gorulme/son_surum ve çerez yenileme
  * - bekleyen_davetler: yalnız yetkili ofis/patron oturumunda eşleşme bekleyen davetler
  */
-export async function cihazGunAlani(db, o, request, simdi) {
+export async function cihazGunAlani(db, o, request, simdi, ySatir = null) {
   if (!(await gocCihazVar(db))) {
     return { ek: {}, cerez: null };
   }
   const ek = {};
   let cerez = null;
-  const ySatir = await db.prepare("SELECT kurtarma_karti_zaman FROM yaghane WHERE id = ?").bind(o.yaghane_id).first();
+  const yOku = ySatir || (await db.prepare("SELECT kurtarma_karti_zaman FROM yaghane WHERE id = ?").bind(o.yaghane_id).first());
   ek.kurtarma_karti_zaman =
-    ySatir && ySatir.kurtarma_karti_zaman !== null && ySatir.kurtarma_karti_zaman !== undefined
-      ? Number(ySatir.kurtarma_karti_zaman)
+    yOku && yOku.kurtarma_karti_zaman !== null && yOku.kurtarma_karti_zaman !== undefined
+      ? Number(yOku.kurtarma_karti_zaman)
       : null;
   if (o.cihaz_id) {
     ek.cihaz = {

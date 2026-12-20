@@ -275,5 +275,74 @@ async function ortamKur(ekGocler = []) {
   esit(ambGeri.body.stok.BIDON_YESIL.mevcut, 20, "K8d teslim geri alınınca yeşil bidon stoğu 20'ye döndü");
 }
 
+// ---------------------------------------------------------------- K10b: GET /api/yaghane/gun soğuk ve sıcak sorgu sayısı ölçümü
+{
+  const e = await ortamKur(["goc-kasa-acilis.sql", "goc-stok-2.sql"]);
+  await e.istek("PUT", "/api/yaghane/ayar", {
+    kasa_acik: 1,
+    kantar_acik: 1,
+    bakim_acik: 1,
+    istasyon_acik: 1,
+    kabul_acik: 1,
+    ucret_kg: 4,
+  }, e.O);
+  for (let i = 1; i <= 5; i++) {
+    await e.istek("POST", "/api/yaghane/sira", { op_id: "op-k10b-sira-" + i, kasa: 5, kg: 300 }, e.O);
+  }
+
+  let sayac = [];
+  let aktif = false;
+  const origPrep = e.db.prepare.bind(e.db);
+  e.db.prepare = (sql) => {
+    const st = origPrep(sql);
+    const sar = (fn) => async (...args) => {
+      if (aktif) {
+        sayac.push(sql);
+      }
+      return fn(...args);
+    };
+    const origBind = st.bind.bind(st);
+    st.bind = (...bargs) => {
+      const b = origBind(...bargs);
+      b.first = sar(b.first.bind(b));
+      b.all = sar(b.all.bind(b));
+      b.run = sar(b.run.bind(b));
+      return b;
+    };
+    st.first = sar(st.first.bind(st));
+    st.all = sar(st.all.bind(st));
+    st.run = sar(st.run.bind(st));
+    return st;
+  };
+
+  // Soğuk ölçüm: şema önbelleği boş (eski değer: 128 sorgu = 88 şema + 40 veri)
+  S.sutunOnbellegiSifirla();
+  sayac = [];
+  aktif = true;
+  const rSoguk = await e.istek("GET", "/api/yaghane/gun", undefined, e.O);
+  aktif = false;
+  const sogukSorgu = sayac.slice();
+
+  // Sıcak ölçüm: şema önbelleği dolu (eski değer: 40 sorgu)
+  sayac = [];
+  aktif = true;
+  const rSicak = await e.istek("GET", "/api/yaghane/gun", undefined, e.O);
+  aktif = false;
+  const sicakSorgu = sayac.slice();
+
+  const sogukYaghane = sogukSorgu.filter((q) => /FROM yaghane WHERE id = \?/.test(q)).length;
+  const sicakYaghane = sicakSorgu.filter((q) => /FROM yaghane WHERE id = \?/.test(q)).length;
+  const sogukLimit0 = sogukSorgu.filter((q) => /LIMIT 0$/.test(q)).length;
+  console.log("K10b ölçüm -> soğuk /gun:", sogukSorgu.length, "sorgu (LIMIT 0:", sogukLimit0 + ", yaghane:", sogukYaghane + ") | sıcak /gun:", sicakSorgu.length, "sorgu (yaghane:", sicakYaghane + ")");
+
+  esit([rSoguk.status, rSicak.status], [200, 200], "K10b soğuk ve sıcak /gun 200 döner");
+  esit(rSoguk.body.sira.length, 5, "K10b /gun tüm 5 satırı döndürür");
+  check(rSoguk.body.ayar.kasa_acik === true && rSoguk.body.ayar.stok_acik === true && rSoguk.body.ayar.bakim_acik === true, "K10b /gun tüm modül ayarlarını döndürür");
+  check(sogukSorgu.length <= 22, "K10b soğuk /gun sorgu sayısı <= 22 (önce 128, şimdi " + sogukSorgu.length + ")");
+  check(sicakSorgu.length <= 20, "K10b sıcak /gun sorgu sayısı <= 20 (önce 40, şimdi " + sicakSorgu.length + ")");
+  esit([sogukYaghane, sicakYaghane], [1, 1], "K10b FROM yaghane WHERE id = ? sorgusu tekilleştirildi (19 → 1)");
+  esit(sogukLimit0, 0, "K10b soğuk başlangıçta tekil LIMIT 0 şema sondası 0 (88 → 0, tek sqlite_master)");
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (sunucu)");
 process.exit(bad ? 1 : 0);

@@ -203,11 +203,11 @@ async function kabulAcikGerekli(db, yaghaneId, Hata) {
 }
 
 /** /gun → ayar.kabul: { goc, acik, box_dara_kg, sezon_randiman }. Kişisel veri yok. */
-export async function kabulAyari(db, yaghaneId, bugun) {
+export async function kabulAyari(db, yaghaneId, bugun, ySatir = null) {
   if (!(await gocKabulVar(db))) {
     return { goc: false, acik: false, box_dara_kg: null, sezon_randiman: null };
   }
-  const r = await db.prepare("SELECT kabul_acik, box_dara_kg FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const r = ySatir || (await db.prepare("SELECT kabul_acik, box_dara_kg FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   const acik = Boolean(r && Number(r.kabul_acik) === 1);
   const boxDara = r && !bosIse(r.box_dara_kg) ? Number(r.box_dara_kg) : null;
   const sezonRandiman = acik ? await sezonOrtalamaRandiman(db, yaghaneId, bugun) : null;
@@ -259,25 +259,32 @@ export async function kabulAyariYaz(db, o, veri, sonuc, Hata) {
 }
 
 /** /gun satırlarına (göç varsa) kabul alanlarını ve kap_turu ('box') bilgisini bağlar; göç yoksa sorgu atmaz. */
-export async function kabulBilgisiEkle(db, satirlar) {
+export async function kabulBilgisiEkle(db, satirlar, hamHarita = null) {
   if (!Array.isArray(satirlar) || satirlar.length === 0) {
     return;
   }
   if (!(await gocKabulVar(db))) {
     return;
   }
-  const ids = satirlar.map((s) => Number(s.id)).filter((id) => Number.isInteger(id) && id > 0);
-  if (ids.length === 0) {
-    return;
+  let harita = hamHarita;
+  let kaynakSatirlar = null;
+  if (!harita) {
+    const ids = satirlar.map((s) => Number(s.id)).filter((id) => Number.isInteger(id) && id > 0);
+    if (ids.length === 0) {
+      return;
+    }
+    const yerler = ids.map(() => "?").join(", ");
+    const r = await db
+      .prepare("SELECT id, kabul_id, kap_turu, yer_sifreli, bidon_adet, bidon_lt FROM sira WHERE id IN (" + yerler + ")")
+      .bind(...ids)
+      .all();
+    kaynakSatirlar = r.results || [];
+    harita = new Map(kaynakSatirlar.map((x) => [Number(x.id), x]));
+  } else {
+    kaynakSatirlar = satirlar.map((s) => harita.get(Number(s.id))).filter(Boolean);
   }
-  const yerler = ids.map(() => "?").join(", ");
-  const r = await db
-    .prepare("SELECT id, kabul_id, kap_turu, yer_sifreli, bidon_adet, bidon_lt FROM sira WHERE id IN (" + yerler + ")")
-    .bind(...ids)
-    .all();
-  const harita = new Map((r.results || []).map((x) => [x.id, x]));
   const kabulIdSet = new Set();
-  for (const x of r.results || []) {
+  for (const x of kaynakSatirlar) {
     if (!bosIse(x.kabul_id)) {
       kabulIdSet.add(Number(x.kabul_id));
     }
@@ -295,7 +302,7 @@ export async function kabulBilgisiEkle(db, satirlar) {
     }
   }
   for (const s of satirlar) {
-    const k = harita.get(s.id);
+    const k = harita.get(Number(s.id));
     if (!k) {
       continue;
     }
@@ -477,14 +484,15 @@ async function kabulleriOku(db, yaghaneId, gun, durumFiltre) {
  * /gun cevabına eklenen kabuller: yalnız kabul_acik = 1, göç var ve oturum ofis / kantar rolündeyse (havuz, dolum,
  * tv ve destek oturumuna gönderilmez).
  */
-export async function kabulGunAlani(db, o, gun) {
+export async function kabulGunAlani(db, o, gun, ySatir = null) {
   if (!o || o.rol !== "ofis" || o.destek) {
     return {};
   }
   if (o.cihaz_rol && o.cihaz_rol !== "ofis" && o.cihaz_rol !== "kantar") {
     return {};
   }
-  if (!(await kabulAcikMi(db, o.yaghane_id))) {
+  const acik = ySatir ? (await gocKabulVar(db)) && Number(ySatir.kabul_acik) === 1 : await kabulAcikMi(db, o.yaghane_id);
+  if (!acik) {
     return {};
   }
   const kabuller = await kabulleriOku(db, o.yaghane_id, gun, null);

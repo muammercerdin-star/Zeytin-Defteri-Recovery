@@ -281,14 +281,14 @@ async function smsDurdur(env, yaghane, simdi, ctx) {
 }
 
 /** /gun satırlarına (yalnız SMS açıkken) bekleyen SIKIM_BITTI kaydı var mı (boolean, telefon yok) ekler. */
-export async function smsHazirBilgisiEkle(db, yaghaneId, satirlar) {
+export async function smsHazirBilgisiEkle(db, yaghaneId, satirlar, ySatir = null) {
   if (!Array.isArray(satirlar) || satirlar.length === 0) {
     return;
   }
   if (!(await gocSmsVar(db))) {
     return;
   }
-  const y = await db.prepare("SELECT sms_acik FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const y = ySatir || (await db.prepare("SELECT sms_acik FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   if (!y || Number(y.sms_acik) !== 1) {
     return;
   }
@@ -312,13 +312,13 @@ export async function smsHazirBilgisiEkle(db, yaghaneId, satirlar) {
 }
 
 /** /api/yaghane/gun cevabına eklenen özet: göç yoksa veya sms_acik=0 ise boş nesne ({}) döner. */
-export async function smsGunAlani(env, o, satirlar, simdi) {
+export async function smsGunAlani(env, o, satirlar, simdi, ySatir = null) {
   void satirlar;
   void simdi;
   if (!(await gocSmsVar(env.DB))) {
     return {};
   }
-  const y = await yaghaneSmsOku(env.DB, o.yaghane_id);
+  const y = ySatir || (await yaghaneSmsOku(env.DB, o.yaghane_id));
   if (!y || Number(y.sms_acik) !== 1) {
     return {};
   }

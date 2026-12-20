@@ -16,14 +16,16 @@ export function kapaliIstasyon(goc) {
 }
 
 /** /gun → ayar.istasyon: { goc, acik, havuz_sayisi, goz_sayisi, fis_turu }. Kişisel veri yok. */
-export async function istasyonAyari(db, yaghaneId) {
+export async function istasyonAyari(db, yaghaneId, ySatir = null) {
   if (!(await gocIstasyonVar(db))) {
     return kapaliIstasyon(false);
   }
-  const r = await db
-    .prepare("SELECT istasyon_acik, havuz_sayisi, goz_sayisi, fis_turu FROM yaghane WHERE id = ?")
-    .bind(yaghaneId)
-    .first();
+  const r =
+    ySatir ||
+    (await db
+      .prepare("SELECT istasyon_acik, havuz_sayisi, goz_sayisi, fis_turu FROM yaghane WHERE id = ?")
+      .bind(yaghaneId)
+      .first());
   if (!r) {
     return kapaliIstasyon(true);
   }

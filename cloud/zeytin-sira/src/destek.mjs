@@ -455,7 +455,7 @@ function ekranSurumYaz(db, o, request, simdi) {
  * GET /api/yaghane/gun ek alanları: web_surum (ASSETS varsa), göç varsa yenile_zaman ve destek_izni,
  * destek oturumunda destek: true ve destek_bitis. Göç yokken (ve ASSETS yokken) hiçbir alan eklenmez.
  */
-export async function destekGunAlani(env, o, request, simdi, ctx, origin) {
+export async function destekGunAlani(env, o, request, simdi, ctx, origin, ySatir = null) {
   const alan = {};
   const ws = await webSurum(env, origin, simdi);
   if (ws) {
@@ -464,7 +464,7 @@ export async function destekGunAlani(env, o, request, simdi, ctx, origin) {
   if (!(await gocDestekVar(env.DB))) {
     return alan;
   }
-  const y = await env.DB.prepare("SELECT yenile_zaman, destek_izni FROM yaghane WHERE id = ?").bind(o.yaghane_id).first();
+  const y = ySatir || (await env.DB.prepare("SELECT yenile_zaman, destek_izni FROM yaghane WHERE id = ?").bind(o.yaghane_id).first());
   alan.yenile_zaman = y && y.yenile_zaman ? Number(y.yenile_zaman) : null;
   alan.destek_izni = Number(y && y.destek_izni) === 1 ? 1 : 0;
   if (o.destek) {

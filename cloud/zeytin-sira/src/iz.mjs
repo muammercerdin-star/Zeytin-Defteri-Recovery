@@ -371,8 +371,8 @@ export async function izAyari(db) {
   return { goc: await gocIzVar(db) };
 }
 
-/** /gun satırlarına (göç varsa) olusturma, olusturan_*, duzeltme_no ve sms_gonderildi ekler. */
-export async function izBilgisiEkle(db, satirlar, o) {
+/** /gun satırlarına (göç varsa) olusturma, olusturan_*, duzeltme_no ve sms_gonderildi ekler; hamHarita verilirse sira sorgusu atmaz. */
+export async function izBilgisiEkle(db, satirlar, o, hamHarita = null) {
   if (!Array.isArray(satirlar) || satirlar.length === 0) {
     return;
   }
@@ -384,11 +384,14 @@ export async function izBilgisiEkle(db, satirlar, o) {
     return;
   }
   const yerler = ids.map(() => "?").join(", ");
-  const r = await db
-    .prepare("SELECT id, olusturma, olusturan_cihaz_id, olusturan_personel_id, duzeltme_no FROM sira WHERE id IN (" + yerler + ")")
-    .bind(...ids)
-    .all();
-  const harita = new Map((r.results || []).map((x) => [Number(x.id), x]));
+  let harita = hamHarita;
+  if (!harita) {
+    const r = await db
+      .prepare("SELECT id, olusturma, olusturan_cihaz_id, olusturan_personel_id, duzeltme_no FROM sira WHERE id IN (" + yerler + ")")
+      .bind(...ids)
+      .all();
+    harita = new Map((r.results || []).map((x) => [Number(x.id), x]));
+  }
   const smsGiden = new Set();
   if (o && o.rol === "ofis" && (await sutunVar(db, "sms_kuyruk", "durum"))) {
     const sr = await db

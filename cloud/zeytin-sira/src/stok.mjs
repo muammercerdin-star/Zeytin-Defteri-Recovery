@@ -237,13 +237,15 @@ async function ureticiEmanetBakiyesi(db, yaghaneId, ureticiId, tankId) {
   return yuvarla2(Number(r && r.bakiye) || 0);
 }
 
-async function ambalajDurumuHesapla(db, yaghaneId) {
+async function ambalajDurumuHesapla(db, yaghaneId, ySatir = null) {
   const yesilVar = await gocStokYesilVar(db);
-  const yr = await db.prepare(
-    yesilVar
-      ? "SELECT teneke16_esik, bidon5_esik, bidon_yesil_esik FROM yaghane WHERE id = ?"
-      : "SELECT teneke16_esik, bidon5_esik FROM yaghane WHERE id = ?"
-  ).bind(yaghaneId).first();
+  const yr =
+    ySatir ||
+    (await db.prepare(
+      yesilVar
+        ? "SELECT teneke16_esik, bidon5_esik, bidon_yesil_esik FROM yaghane WHERE id = ?"
+        : "SELECT teneke16_esik, bidon5_esik FROM yaghane WHERE id = ?"
+    ).bind(yaghaneId).first());
   const tenekeEsik = yr && !bosIse(yr.teneke16_esik) ? Number(yr.teneke16_esik) : 20;
   const bidonEsik = yr && !bosIse(yr.bidon5_esik) ? Number(yr.bidon5_esik) : 20;
   const yesilEsik = yesilVar && yr && !bosIse(yr.bidon_yesil_esik) ? Number(yr.bidon_yesil_esik) : 10;
@@ -395,6 +397,34 @@ export async function stokOlayBilgisiEkle(db, o, liste) {
   }
 }
 
+/** GET /api/yaghane/gun ayar.stok_* alanları (K10b: tek oturum, tek yaghane satırı ve paralel sorgu). */
+export async function stokGunAlani(db, yaghaneId, kasaAcik, ySatir = null) {
+  const acik = Boolean(kasaAcik && (await gocStokVar(db)));
+  if (!acik) {
+    return { stok_acik: false, depo_uyari_sayisi: 0, ambalaj_uyari_sayisi: 0 };
+  }
+  const [tanklar, ambalaj] = await Promise.all([
+    tanklariHesapla(db, yaghaneId),
+    ambalajDurumuHesapla(db, yaghaneId, ySatir),
+  ]);
+  const depoUyari = tanklar.filter((t) => t.uyari).length;
+  let ambUyari = 0;
+  if (ambalaj.stok.TENEKE16.uyari) {
+    ambUyari++;
+  }
+  if (ambalaj.stok.BIDON5.uyari) {
+    ambUyari++;
+  }
+  if (ambalaj.stok.BIDON_YESIL && ambalaj.stok.BIDON_YESIL.uyari) {
+    ambUyari++;
+  }
+  return {
+    stok_acik: true,
+    depo_uyari_sayisi: depoUyari,
+    ambalaj_uyari_sayisi: ambUyari,
+  };
+}
+
 /** GET /api/yaghane/gun yanıtına ayar.stok_acik ve stok_uyari sayısını ekler (0 satır silme sarmalayıcısı). */
 export async function stokGunYaniti(request, env, simdi, bakimGunYanitiFn, gunListesi, oturumGerekli, json) {
   const res = await bakimGunYanitiFn(request, env, simdi, gunListesi, oturumGerekli, json);
@@ -403,28 +433,7 @@ export async function stokGunYaniti(request, env, simdi, bakimGunYanitiFn, gunLi
   }
   const o = await oturumGerekli(request, env, simdi);
   const body = await res.json();
-  const acik = Boolean(body.ayar && body.ayar.kasa_acik && (await gocStokVar(env.DB)));
-  body.ayar.stok_acik = acik;
-  if (acik) {
-    const tanklar = await tanklariHesapla(env.DB, o.yaghane_id);
-    const ambalaj = await ambalajDurumuHesapla(env.DB, o.yaghane_id);
-    const depoUyari = tanklar.filter((t) => t.uyari).length;
-    let ambUyari = 0;
-    if (ambalaj.stok.TENEKE16.uyari) {
-      ambUyari++;
-    }
-    if (ambalaj.stok.BIDON5.uyari) {
-      ambUyari++;
-    }
-    if (ambalaj.stok.BIDON_YESIL && ambalaj.stok.BIDON_YESIL.uyari) {
-      ambUyari++;
-    }
-    body.ayar.depo_uyari_sayisi = depoUyari;
-    body.ayar.ambalaj_uyari_sayisi = ambUyari;
-  } else {
-    body.ayar.depo_uyari_sayisi = 0;
-    body.ayar.ambalaj_uyari_sayisi = 0;
-  }
+  Object.assign(body.ayar, await stokGunAlani(env.DB, o.yaghane_id, Boolean(body.ayar && body.ayar.kasa_acik)));
   const cerez = res.headers.get("Set-Cookie");
   return json(body, 200, cerez ? { "Set-Cookie": cerez } : {});
 }

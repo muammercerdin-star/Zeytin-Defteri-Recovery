@@ -185,16 +185,16 @@ export function dolumOku(veri, yagLt, varsayilanBidonLt, Hata, secenek) {
 }
 
 /** Fabrikanın yeşil bidon fiyatı (kuruş; göç yoksa ya da boşsa null). */
-export async function bidonYesilKurusOku(db, yaghaneId) {
+export async function bidonYesilKurusOku(db, yaghaneId, ySatir = null) {
   if (!(await gocDolum2Var(db))) {
     return null;
   }
-  const r = await db.prepare("SELECT bidon_yesil_kurus FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const r = ySatir || (await db.prepare("SELECT bidon_yesil_kurus FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   return r && !bosIse(r.bidon_yesil_kurus) ? Number(r.bidon_yesil_kurus) : null;
 }
 
 /** /gun → ayar.dolum: { goc, goc2, yesil_bidon_lt, skt_ay, teneke16_var, bidon5_var, bidon_yesil_var }. Fiyat içermez. */
-export async function dolumAyari(db, yaghaneId, kasaAyar, bidonYesilKurus) {
+export async function dolumAyari(db, yaghaneId, kasaAyar, bidonYesilKurus, ySatir = null) {
   const teneke16Var = Boolean(kasaAyar && !bosIse(kasaAyar.teneke16_kurus));
   const bidon5Var = Boolean(kasaAyar && !bosIse(kasaAyar.bidon5_kurus));
   if (!(await gocDolumVar(db))) {
@@ -209,9 +209,9 @@ export async function dolumAyari(db, yaghaneId, kasaAyar, bidonYesilKurus) {
     };
   }
   const goc2 = await gocDolum2Var(db);
-  const r = await db.prepare("SELECT yesil_bidon_lt, skt_ay FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const r = ySatir || (await db.prepare("SELECT yesil_bidon_lt, skt_ay FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   const yesilKurus =
-    bidonYesilKurus !== undefined ? bidonYesilKurus : goc2 ? await bidonYesilKurusOku(db, yaghaneId) : null;
+    bidonYesilKurus !== undefined ? bidonYesilKurus : goc2 ? await bidonYesilKurusOku(db, yaghaneId, ySatir) : null;
   return {
     goc: true,
     goc2,

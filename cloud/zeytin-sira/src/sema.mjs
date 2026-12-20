@@ -1,26 +1,125 @@
 // Göç durumu: canlı veritabanında bir sütun ya da tablo var mı. Göç yapılmamış veritabanında da sistem çalışsın diye
 // yeni özellikler buna bakar. Yalnız "var" önbelleğe alınır; yoksa her seferinde yeniden bakılır (göç gelince açılsın).
+// YD17.1 (K10b): Soğuk başlangıçta 80+ ayrı "SELECT col FROM tbl LIMIT 0" sondası yerine tek bir
+// sqlite_master sorgusuyla tüm tablo ve sütunlar bir seferde okunur; göç sonradan eklenirse tekil sonda yine çalışır.
 
-const sutunlar = new Set();
+let dbSutunlari = new WeakMap();
+let taranmis = new WeakSet();
+
+function sutunKumesi(db) {
+  let kume = dbSutunlari.get(db);
+  if (!kume) {
+    kume = new Set();
+    dbSutunlari.set(db, kume);
+  }
+  return kume;
+}
+
+/** CREATE TABLE DDL metninden sütun adlarını çıkarır (CHECK / PRIMARY KEY / UNIQUE / FOREIGN kısıtlarını atlar). */
+function ddlSutunlari(sql) {
+  const bas = sql.indexOf("(");
+  const son = sql.lastIndexOf(")");
+  if (bas < 0 || son <= bas) {
+    return [];
+  }
+  const govde = sql.slice(bas + 1, son).replace(/--[^\n]*/g, "");
+  const parcalar = [];
+  let derinlik = 0;
+  let tirnak = "";
+  let parca = "";
+  for (let i = 0; i < govde.length; i++) {
+    const ch = govde[i];
+    if (tirnak) {
+      parca += ch;
+      if (ch === tirnak) {
+        tirnak = "";
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") {
+      tirnak = ch;
+      parca += ch;
+      continue;
+    }
+    if (ch === "(") {
+      derinlik++;
+      parca += ch;
+    } else if (ch === ")") {
+      derinlik--;
+      parca += ch;
+    } else if (ch === "," && derinlik === 0) {
+      parcalar.push(parca);
+      parca = "";
+    } else {
+      parca += ch;
+    }
+  }
+  if (parca.trim()) {
+    parcalar.push(parca);
+  }
+  const adlar = [];
+  for (const p of parcalar) {
+    const t = p.trim();
+    if (!t || /^(PRIMARY|UNIQUE|CHECK|FOREIGN|CONSTRAINT)\b/i.test(t)) {
+      continue;
+    }
+    const m = /^["`\[]?([A-Za-z_][A-Za-z0-9_]*)["`\]]?/.exec(t);
+    if (m) {
+      adlar.push(m[1]);
+    }
+  }
+  return adlar;
+}
+
+/** Tek sorguda sqlite_master'dan tüm tabloların mevcut sütunlarını önbelleğe alır (soğuk /gun hızlandırması). */
+export async function semaHazirla(db) {
+  if (!db || taranmis.has(db)) {
+    return;
+  }
+  taranmis.add(db);
+  const kume = sutunKumesi(db);
+  try {
+    const r = await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
+    for (const row of r.results || []) {
+      if (!row || !row.name || !row.sql) {
+        continue;
+      }
+      for (const col of ddlSutunlari(String(row.sql))) {
+        kume.add(row.name + "." + col);
+      }
+    }
+  } catch {
+    // sqlite_master erişilemiyorsa (özel sahte DB) sutunVar tekil sondaya düşer.
+  }
+}
 
 /** Sütun var mı (göç uygulanmış mı). Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır. */
 export async function sutunVar(db, tablo, sutun) {
   const anahtar = tablo + "." + sutun;
-  if (sutunlar.has(anahtar)) {
+  const kume = sutunKumesi(db);
+  if (kume.has(anahtar)) {
     return true;
+  }
+  if (!taranmis.has(db)) {
+    await semaHazirla(db);
+    if (kume.has(anahtar)) {
+      return true;
+    }
+    return false;
   }
   try {
     await db.prepare("SELECT " + sutun + " FROM " + tablo + " LIMIT 0").all();
   } catch {
     return false;
   }
-  sutunlar.add(anahtar);
+  kume.add(anahtar);
   return true;
 }
 
 /** Yalnız testler için: göç öncesini taklit ederken hatırlanan sütunları siler. */
 export function sutunOnbellegiSifirla() {
-  sutunlar.clear();
+  dbSutunlari = new WeakMap();
+  taranmis = new WeakSet();
 }
 
 /** goc-patron.sql'in eklediği sütunlar (patron_cihaz tablosu bu fazda kullanılmaz). */
