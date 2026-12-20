@@ -11,6 +11,9 @@ const API = await import(join(dir, "src/api.mjs"));
 const S = await import(join(dir, "src/sema.mjs"));
 const A = await import(join(root, "web/sira/yaghane/js/anahtar.js"));
 const tohum = await import(join(dir, "tohum.mjs"));
+const { temizle } = await import(join(dir, "src/temizlik.mjs"));
+const IZ = await import(join(root, "web/sira/yaghane/js/izHesap.js"));
+const KH = await import(join(root, "web/sira/yaghane/js/kasaHesap.js"));
 
 let n = 0;
 let bad = 0;
@@ -314,6 +317,473 @@ async function ortamKur(basZaman, ekGocler = []) {
   esit(depoGeri.body.tanklar.find((x) => x.id === tVarsayilan.body.tank.id).dolu_lt, 0, "P5: teslim geri alınınca depodaki hak yağı 0 lt");
   const gunGeri = await o.istek("GET", "/api/yaghane/gun", undefined, P);
   esit(gunGeri.body.ayar.bugun_hak_yag_lt, 0, "P5: teslim geri alınınca /gun bugun_hak_yag_lt = 0 lt");
+}
+
+// ===================================================================== P6: "Kim ne yaptı" para işlemleri + goc-iz-para.sql (5 şart)
+{
+  const T20 = Date.parse("2026-12-20T09:00:00Z"); // 12:00 TR (2026-12-20)
+  const GUN = "2026-12-20";
+  const GUN_MS = 24 * 60 * 60 * 1000;
+
+  // --- P6-A (Şart 2): En az 50 satırlı olay tablosunda goc-iz-para.sql öncesi/sonrası, indeksler, tetikleyiciler ve 2. çalıştırma
+  {
+    const o = await ortamKur(T20, ["goc-hak-tank.sql"]);
+    const db = o.db;
+    const sir = A.yeniSir();
+    const vk = await A.veriAnahtari(sir, "ortahan");
+    const kodHavuz = ["KILO_DEGISTI", "IPTAL", "TARIFE_ALTI", "YAG_GIRILDI", "DARA_ALINDI", "KAYIT_DUZELTILDI", "NOBET_BASLADI"];
+    for (let i = 1; i <= 55; i++) {
+      const kod = kodHavuz[i % kodHavuz.length];
+      const sebepSif = kod === "KAYIT_DUZELTILDI"
+        ? await A.kayitSifrele(vk, "ortahan", "olay", "sebep:" + i, { sira_id: i, kod: "tartim", not: "deneme " + i })
+        : null;
+      await db
+        .prepare(
+          "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kasa_id, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id, kabul_id, sebep_sifreli) " +
+            "VALUES (1, ?, ?, ?, NULL, 1, ?, ?, 0, ?, NULL, NULL, NULL, ?)"
+        )
+        .bind(T20 + i * 1000, kod, i, i * 10, i * 11, kod === "KAYIT_DUZELTILDI" ? "kilo" : null, sebepSif)
+        .run();
+    }
+    const onceSatir = (await db.prepare("SELECT * FROM olay ORDER BY id").all()).results;
+    const onceIndeks = (
+      await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'olay' ORDER BY name").all()
+    ).results;
+    const onceTetik = (
+      await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'olay' ORDER BY name").all()
+    ).results;
+    check(onceSatir.length === 55, "P6 Şart 2: göç öncesi 55 olay satırı hazır");
+    esit(
+      onceIndeks.map((x) => x.name),
+      ["olay_destek", "olay_kim", "olay_yaghane", "olay_zaman"],
+      "P6 Şart 2: göç öncesi 4 indeks"
+    );
+
+    // 1. çalıştırma: goc-iz-para.sql (sıra: goc-hak-tank.sql sonrası)
+    S.sutunOnbellegiSifirla();
+    const gocSql = readFileSync(join(dir, "goc-iz-para.sql"), "utf8");
+    db.exec(gocSql);
+
+    const sonraSatir = (await db.prepare("SELECT * FROM olay ORDER BY id").all()).results;
+    const sonraIndeks = (
+      await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'olay' ORDER BY name").all()
+    ).results;
+    const sonraTetik = (
+      await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'olay' ORDER BY name").all()
+    ).results;
+    const geciciVar = (
+      await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('goc_iz_para_tekrar', 'goc_iz_para_denetim', 'olay_yeni')").all()
+    ).results;
+    esit(sonraSatir, onceSatir, "P6 Şart 2: 55 satır 15 sütun (sebep_sifreli dahil) göç sonrası birebir aynı");
+    esit(sonraIndeks, onceIndeks, "P6 Şart 2: 4 indeks adı ve tanımı göç sonrası birebir aynı");
+    esit(sonraTetik, onceTetik, "P6 Şart 2: tetikleyiciler göç sonrası birebir aynı");
+    esit(geciciVar, [], "P6 Şart 2: geçici göç tabloları temizlendi");
+
+    // 2. çalıştırma: tekrar çalışınca hata ile durur ve mevcut 55 satır + indeksler bozulmaz!
+    let ikinciHata = false;
+    try {
+      db.exec(gocSql);
+    } catch {
+      ikinciHata = true;
+    }
+    check(ikinciHata, "P6 Şart 2: goc-iz-para.sql ikinci kez çalıştırılınca bekçiyle durur");
+    const ikinciSonra = (await db.prepare("SELECT * FROM olay ORDER BY id").all()).results;
+    const ikinciIndeks = (
+      await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'olay' ORDER BY name").all()
+    ).results;
+    esit(ikinciSonra, onceSatir, "P6 Şart 2: ikinci çalıştırma sonrası 55 satır hiç bozulmadı");
+    esit(ikinciIndeks, onceIndeks, "P6 Şart 2: ikinci çalıştırma sonrası 4 indeks hiç bozulmadı");
+  }
+
+  // --- P6-B (Şart 4): Göç uygulanmamış veritabanında sistem çalışır, yeni kodlar sessizce atlanır
+  {
+    const o = await ortamKur(T20, ["goc-hak-tank.sql"]);
+    const P = await o.giris("patron1", "patron-sifresi-1");
+    const sir = A.yeniSir();
+    const iz = await A.iz(sir, "ortahan");
+    const vk = await A.veriAnahtari(sir, "ortahan");
+    const hBaslik = { ...P, "X-Anahtar-Izi": iz };
+    await o.istek("PUT", "/api/yaghane/anahtar", { iz }, P);
+    await o.istek("PUT", "/api/yaghane/ayar", { kasa_acik: 1, ucret_kg: 5 }, P);
+
+    const uOp = op();
+    const ur = await o.istek(
+      "POST",
+      "/api/yaghane/uretici",
+      { op_id: uOp, veri_sifreli: await A.kayitSifrele(vk, "ortahan", "uretici", uOp, { ad: "Eski DB Ali" }) },
+      hBaslik
+    );
+    const uid = ur.body.uretici.id;
+    const s = await o.istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 5, kg: 500 }, P);
+    await o.istek("POST", "/api/yaghane/sira/" + s.body.id + "/baslat", { op_id: op() }, P);
+    await o.istek("POST", "/api/yaghane/sira/" + s.body.id + "/bitti", { op_id: op(), yag_kg: 100 }, P);
+
+    const acOp = KH.acilisOpu(GUN);
+    const rAc = await o.istek(
+      "POST",
+      "/api/yaghane/kasa-acilis",
+      { gun: GUN, veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_acilis", acOp, { devir_kurus: 100000, kaynak: "elle" }) },
+      hBaslik
+    );
+    esit(rAc.status, 201, "P6 Şart 4 (göçsüz): kasa-acilis 201");
+
+    const mOp = op();
+    const rMas = await o.istek(
+      "POST",
+      "/api/yaghane/kasa",
+      {
+        op_id: mOp,
+        kaynak: "MASRAF",
+        veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_hareket", mOp, {
+          yon: "C",
+          kategori: "bakim",
+          tutar_kurus: 60000,
+          sekil: "nakit",
+          aciklama: "kayış",
+        }),
+      },
+      hBaslik
+    );
+    esit(rMas.status, 201, "P6 Şart 4 (göçsüz): masraf 201");
+
+    const cTahOp = op();
+    const kTahOp = KH.kasaOpu(cTahOp);
+    const rTes = await o.istek(
+      "POST",
+      "/api/yaghane/sira/" + s.body.id + "/teslim",
+      {
+        op_id: op(),
+        uretici_id: uid,
+        hareketler: [
+          { op_id: cTahOp, tahsilat: true, veri_sifreli: await A.kayitSifrele(vk, "ortahan", "cari_hareket", cTahOp, { yon: "A", tur: "TAHSILAT", tutar_kurus: 250000, sekil: "nakit" }) },
+        ],
+        kasa: [
+          { op_id: kTahOp, cari_op: cTahOp, veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_hareket", kTahOp, { yon: "G", kategori: "tahsilat", tutar_kurus: 250000, sekil: "nakit", aciklama: "teslim" }) },
+        ],
+      },
+      hBaslik
+    );
+    esit(rTes.status, 200, "P6 Şart 4 (göçsüz): tahsilatlı teslim 200");
+
+    const rGeri = await o.istek("POST", "/api/yaghane/sira/" + s.body.id + "/geri", { op_id: op(), beklenen: "teslim" }, P);
+    esit(rGeri.status, 200, "P6 Şart 4 (göçsüz): teslim geri alma 200");
+
+    const kapOp = KH.kapanisOpu(GUN);
+    const rKap = await o.istek(
+      "POST",
+      "/api/yaghane/gun-kapanis",
+      {
+        gun: GUN,
+        veri_sifreli: await A.kayitSifrele(vk, "ortahan", "gun_kapanis", kapOp, {
+          devir_kurus: 100000,
+          nakit_giris_kurus: 0,
+          nakit_cikis_kurus: 60000,
+          beklenen_kurus: 40000,
+          sayilan_kurus: 40000,
+          kart_kurus: 0,
+          havale_kurus: 0,
+          fark_kurus: 0,
+          not: "",
+          acilis: true,
+        }),
+      },
+      hBaslik
+    );
+    esit(rKap.status, 201, "P6 Şart 4 (göçsüz): gün sonu kapatma 201");
+
+    const yeniKodSayi = (
+      await o.db
+        .prepare("SELECT COUNT(*) AS n FROM olay WHERE kod IN ('TAHSILAT_ALINDI', 'MASRAF_EKLENDI', 'TESLIM_GERI_ALINDI', 'GUN_KAPATILDI', 'KASA_ACILIS')")
+        .first()
+    ).n;
+    esit(yeniKodSayi, 0, "P6 Şart 4 (göçsüz): 5 yeni olay kodu sessizce atlandı");
+  }
+
+  // --- P6-C (Şart 1, 3, 5): Göçlü DB'de tüm para işlemleri, sıfır bilgi, tarayıcı çözümü, Android /olaylar uyumu ve temizlik
+  {
+    const o = await ortamKur(T20, ["goc-hak-tank.sql", "goc-iz-para.sql"]);
+    const P = await o.giris("patron1", "patron-sifresi-1");
+    const sir = A.yeniSir();
+    const iz = await A.iz(sir, "ortahan");
+    const vk = await A.veriAnahtari(sir, "ortahan");
+    const hBaslik = { ...P, "X-Anahtar-Izi": iz };
+    await o.istek("PUT", "/api/yaghane/anahtar", { iz }, P);
+    await o.istek("PUT", "/api/yaghane/ayar", { kasa_acik: 1, ucret_kg: 5 }, P);
+
+    const uOp = op();
+    const ur = await o.istek(
+      "POST",
+      "/api/yaghane/uretici",
+      { op_id: uOp, veri_sifreli: await A.kayitSifrele(vk, "ortahan", "uretici", uOp, { ad: "Mehmet Yılmaz" }) },
+      hBaslik
+    );
+    const uid = ur.body.uretici.id;
+
+    // 1) Dünden kalan para (2.175 TL)
+    const acOp = KH.acilisOpu(GUN);
+    const rAc = await o.istek(
+      "POST",
+      "/api/yaghane/kasa-acilis",
+      { gun: GUN, veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_acilis", acOp, { devir_kurus: 217500, kaynak: "elle" }) },
+      hBaslik
+    );
+    esit(rAc.status, 201, "P6: kasa-acilis 201");
+
+    // 2) Teslim: tarife altı indirim (5 -> 4 TL/kg, 535 TL indirim) + 2.345 TL nakit tahsilat
+    const s1 = await o.istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 5, kg: 500 }, P);
+    await o.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/baslat", { op_id: op() }, P);
+    await o.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/bitti", { op_id: op(), yag_kg: 100 }, P);
+    const cS1 = op();
+    const cT1 = op();
+    const kT1 = KH.kasaOpu(cT1);
+    const rTes1 = await o.istek(
+      "POST",
+      "/api/yaghane/sira/" + s1.body.id + "/teslim",
+      {
+        op_id: op(),
+        uretici_id: uid,
+        uygulanan_kg_ucret: 4,
+        hareketler: [
+          {
+            op_id: cS1,
+            tahsilat: false,
+            veri_sifreli: await A.kayitSifrele(vk, "ortahan", "cari_hareket", cS1, {
+              yon: "B",
+              tur: "SIKIM",
+              tutar_kurus: 234500,
+              indirim_kurus: 53500,
+              kg: 500,
+              yag: 100,
+            }),
+          },
+          {
+            op_id: cT1,
+            tahsilat: true,
+            veri_sifreli: await A.kayitSifrele(vk, "ortahan", "cari_hareket", cT1, {
+              yon: "A",
+              tur: "TAHSILAT",
+              tutar_kurus: 234500,
+              sekil: "nakit",
+            }),
+          },
+        ],
+        kasa: [
+          {
+            op_id: kT1,
+            cari_op: cT1,
+            veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_hareket", kT1, {
+              yon: "G",
+              kategori: "tahsilat",
+              tutar_kurus: 234500,
+              sekil: "nakit",
+              aciklama: "Cari tahsilat (teslim)",
+            }),
+          },
+        ],
+      },
+      hBaslik
+    );
+    esit(rTes1.status, 200, "P6: tahsilatlı ve indirimli teslim 200");
+
+    // 3) Cari kartından tahsilat (1.285 TL kart)
+    const cT2 = op();
+    const kT2 = KH.kasaOpu(cT2);
+    const rCari = await o.istek(
+      "POST",
+      "/api/yaghane/cari",
+      {
+        op_id: cT2,
+        uretici_id: uid,
+        tahsilat: true,
+        veri_sifreli: await A.kayitSifrele(vk, "ortahan", "cari_hareket", cT2, {
+          yon: "A",
+          tur: "TAHSILAT",
+          tutar_kurus: 128500,
+          sekil: "kart",
+        }),
+        kasa: {
+          op_id: kT2,
+          veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_hareket", kT2, {
+            yon: "G",
+            kategori: "tahsilat",
+            tutar_kurus: 128500,
+            sekil: "kart",
+            aciklama: "Cari tahsilat",
+          }),
+        },
+      },
+      hBaslik
+    );
+    esit(rCari.status, 201, "P6: cari tahsilat 201");
+
+    // 4) Masraf ekleme (645 TL bakım/arıza) ve masraf iptali
+    const mOp = op();
+    const rMas = await o.istek(
+      "POST",
+      "/api/yaghane/kasa",
+      {
+        op_id: mOp,
+        kaynak: "MASRAF",
+        veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_hareket", mOp, {
+          yon: "C",
+          kategori: "bakim",
+          tutar_kurus: 64500,
+          sekil: "nakit",
+          aciklama: "kayış",
+        }),
+      },
+      hBaslik
+    );
+    esit(rMas.status, 201, "P6: masraf 201");
+    const masId = rMas.body.hareket.id;
+    const rMasIptal = await o.istek(
+      "POST",
+      "/api/yaghane/kasa/" + masId + "/iptal",
+      {
+        veri_sifreli: await A.kayitSifrele(vk, "ortahan", "kasa_hareket", mOp, {
+          yon: "C",
+          kategori: "bakim",
+          tutar_kurus: 64500,
+          sekil: "nakit",
+          aciklama: "kayış",
+          iptal_sebep: "yanlış tutar",
+        }),
+      },
+      hBaslik
+    );
+    esit(rMasIptal.status, 200, "P6: masraf iptal 200");
+
+    // 5) Teslimi geri alma
+    const rGeri = await o.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/geri", { op_id: op(), beklenen: "teslim" }, P);
+    esit(rGeri.status, 200, "P6: teslim geri alma 200");
+
+    // 6) Gün sonu kapatma + yeniden kapatma
+    const kapOp = KH.kapanisOpu(GUN);
+    const rKap1 = await o.istek(
+      "POST",
+      "/api/yaghane/gun-kapanis",
+      {
+        gun: GUN,
+        veri_sifreli: await A.kayitSifrele(vk, "ortahan", "gun_kapanis", kapOp, {
+          devir_kurus: 217500,
+          nakit_giris_kurus: 0,
+          nakit_cikis_kurus: 0,
+          beklenen_kurus: 217500,
+          sayilan_kurus: 217500,
+          kart_kurus: 128500,
+          havale_kurus: 0,
+          fark_kurus: 0,
+          not: "",
+          acilis: true,
+        }),
+      },
+      hBaslik
+    );
+    esit(rKap1.status, 201, "P6: ilk gün sonu 201");
+    const rKap2 = await o.istek(
+      "POST",
+      "/api/yaghane/gun-kapanis",
+      {
+        gun: GUN,
+        surum: 1,
+        veri_sifreli: await A.kayitSifrele(vk, "ortahan", "gun_kapanis", kapOp, {
+          devir_kurus: 217500,
+          nakit_giris_kurus: 0,
+          nakit_cikis_kurus: 0,
+          beklenen_kurus: 217500,
+          sayilan_kurus: 212500,
+          kart_kurus: 128500,
+          havale_kurus: 0,
+          fark_kurus: -5000,
+          not: "50 TL bozuk eksik",
+          acilis: true,
+        }),
+      },
+      hBaslik
+    );
+    esit(rKap2.status, 200, "P6: yeniden gün sonu 200");
+
+    // Şart 1: Sıfır bilgi — D1 olay tablosunda düz metin tutar ya da isim YOK!
+    const tumOlaylar = (await o.db.prepare("SELECT * FROM olay").all()).results;
+    const olayMetin = JSON.stringify(tumOlaylar);
+    for (const yasak of ["Mehmet", "Yılmaz", "217500", "234500", "128500", "64500", "212500", "53500", "yanlış tutar", "bozuk eksik"]) {
+      check(!olayMetin.includes(yasak), "P6 Şart 1 (sıfır bilgi): olay tablosunda düz veri yok: " + yasak);
+    }
+
+    // Şart 3: Android /api/yaghane/olaylar ve okunmamış sayacı eski gibi (5 yeni kod YOK!)
+    const androidOl = await o.istek("GET", "/api/yaghane/olaylar?limit=200", undefined, P);
+    esit(androidOl.status, 200, "P6 Şart 3: Android GET /olaylar 200");
+    const aKodlar = new Set(androidOl.body.olaylar.map((x) => x.kod));
+    for (const gizli of ["TAHSILAT_ALINDI", "MASRAF_EKLENDI", "TESLIM_GERI_ALINDI", "GUN_KAPATILDI", "KASA_ACILIS"]) {
+      check(!aKodlar.has(gizli), "P6 Şart 3: Android /olaylar'da yeni iz kodu yok: " + gizli);
+    }
+    check(aKodlar.has("TARIFE_ALTI") && aKodlar.has("KASA_SILINDI") && aKodlar.has("KAPANIS_DEGISTI"), "P6 Şart 3: eski kritik uyarılar Android /olaylar'da durur");
+    esit(
+      Object.keys(androidOl.body.olaylar[0]).sort(),
+      ["ad_sifreli", "eski", "id", "kod", "kullanici_adi", "sira_id", "sira_no", "yeni", "zaman"],
+      "P6 Şart 3: Android /olaylar 9 anahtar şeması birebir aynı"
+    );
+
+    // GET /api/yaghane/iz: tüm para olayları listelenir ve tarayıcı şifreli zarfları çözerek tutarları gösterir!
+    const izR = await o.istek("GET", "/api/yaghane/iz?gun=" + GUN + "&limit=200", undefined, P);
+    esit(izR.status, 200, "P6: GET /iz 200");
+    const kayitlar = izR.body.kayitlar;
+    const izKodlar = new Set(kayitlar.map((x) => x.kod));
+    for (const beklenenKod of [
+      "KASA_ACILIS",
+      "TAHSILAT_ALINDI",
+      "TARIFE_ALTI",
+      "MASRAF_EKLENDI",
+      "KASA_SILINDI",
+      "TESLIM_GERI_ALINDI",
+      "GUN_KAPATILDI",
+      "KAPANIS_DEGISTI",
+    ]) {
+      check(izKodlar.has(beklenenKod), "P6: GET /iz içinde " + beklenenKod + " listelenir");
+    }
+
+    // Tarayıcı çözümü: her şifreli zarf doğru tutara çözülür
+    const masKayit = kayitlar.find((x) => x.kod === "MASRAF_EKLENDI");
+    check(Boolean(masKayit && masKayit.kasa_veri_sifreli && masKayit.kasa_op_id), "P6: MASRAF_EKLENDI şifreli kasa zarfıyla döner");
+    const masCoz = await A.kayitCoz(vk, "ortahan", "kasa_hareket", masKayit.kasa_op_id, masKayit.kasa_veri_sifreli);
+    esit(IZ.izParaOzetMetni(masKayit, { kasa: masCoz }), "645 TL · Bakım/arıza · Nakit", "P6: MASRAF_EKLENDI tarayıcıda 645 TL · Bakım/arıza · Nakit çözülür");
+
+    const tahTeslim = kayitlar.find((x) => x.kod === "TAHSILAT_ALINDI" && x.sira_id === s1.body.id);
+    check(Boolean(tahTeslim && tahTeslim.sira_no === 1 && tahTeslim.sira_kod), "P6: teslim TAHSILAT_ALINDI sıra no ve kod taşır");
+    const tahCoz = await A.kayitCoz(vk, "ortahan", "kasa_hareket", tahTeslim.kasa_op_id, tahTeslim.kasa_veri_sifreli);
+    esit(IZ.izParaOzetMetni(tahTeslim, { kasa: tahCoz }), "2.345 TL · Nakit", "P6: TAHSILAT_ALINDI tarayıcıda 2.345 TL · Nakit çözülür");
+
+    const acKayit = kayitlar.find((x) => x.kod === "KASA_ACILIS");
+    const acCoz = await A.kayitCoz(vk, "ortahan", "kasa_acilis", KH.acilisOpu(acKayit.acilis_gun), acKayit.acilis_veri_sifreli);
+    esit(IZ.izParaOzetMetni(acKayit, { acilis: acCoz }), "devir 2.175 TL", "P6: KASA_ACILIS tarayıcıda devir 2.175 TL çözülür");
+
+    const kapKayit = kayitlar.find((x) => x.kod === "KAPANIS_DEGISTI");
+    const kapCoz = await A.kayitCoz(vk, "ortahan", "gun_kapanis", KH.kapanisOpu(kapKayit.kapanis_gun), kapKayit.kapanis_veri_sifreli);
+    esit(IZ.izParaOzetMetni(kapKayit, { kapanis: kapCoz }), "sayılan 2.125 TL · fark −50 TL", "P6: KAPANIS_DEGISTI tarayıcıda sayılan + fark çözülür");
+
+    const geriKayit = kayitlar.find((x) => x.kod === "TESLIM_GERI_ALINDI");
+    check(Boolean(geriKayit && geriKayit.sira_no === 1 && Array.isArray(geriKayit.cari_zarflar) && geriKayit.cari_zarflar.length === 2), "P6: TESLIM_GERI_ALINDI sıra no ve şifreli cari zarflarla döner");
+    const geriCari = [];
+    for (const z of geriKayit.cari_zarflar) {
+      geriCari.push(await A.kayitCoz(vk, "ortahan", "cari_hareket", z.op_id, z.veri_sifreli));
+    }
+    esit(IZ.izParaOzetMetni(geriKayit, { cari: geriCari }), "tahsilat 2.345 TL · hesap 2.345 TL", "P6: TESLIM_GERI_ALINDI tarayıcıda geri alınan tahsilat + hesap çözülür");
+
+    // Şart 5: Temizlik dosyası (goc-temizle-ortahan-deneme.sql) ve saatlik temizlik (temizle) yeniden kurulan olay tablosunda çalışır
+    o.db.exec(readFileSync(join(dir, "goc-temizle-ortahan-deneme.sql"), "utf8"));
+    const olayTemizSonra = (await o.db.prepare("SELECT COUNT(*) AS n FROM olay").first()).n;
+    const fabrikaKaldi = (await o.db.prepare("SELECT COUNT(*) AS n FROM yaghane WHERE kisa_ad = 'ortahan'").first()).n;
+    esit(olayTemizSonra, 0, "P6 Şart 5: goc-temizle-ortahan-deneme.sql yeniden kurulan olay tablosunu sıfırladı");
+    esit(fabrikaKaldi, 1, "P6 Şart 5: temizlik sonrası fabrika satırı korundu");
+
+    // Saatlik temizlik (90 gün) yeni kodlarda da çalışır
+    await o.db
+      .prepare("INSERT INTO olay (yaghane_id, zaman, kod, destek) VALUES (1, ?, 'TAHSILAT_ALINDI', 0)")
+      .bind(T20)
+      .run();
+    await temizle(o.db, T20 + 95 * GUN_MS);
+    esit((await o.db.prepare("SELECT COUNT(*) AS n FROM olay").first()).n, 0, "P6 Şart 5: saatlik temizle() 90 günlük yeni para olaylarını sildi");
+  }
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (sunucu)");

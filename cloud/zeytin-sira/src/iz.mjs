@@ -20,7 +20,16 @@ import {
   sha256,
 } from "./guvenlik.mjs";
 import { destekKullanicisiMi } from "./destek.mjs";
-import { gocDuzeltmeSebepVar, gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
+import {
+  gocCariVar,
+  gocDuzeltmeSebepVar,
+  gocIzParaVar,
+  gocIzVar,
+  gocKasaAcilisVar,
+  gocKasaVar,
+  gocOlayVar,
+  sutunVar,
+} from "./sema.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
 import {
   DAKIKA,
@@ -60,12 +69,14 @@ const KIMLIK_KART_YENILE = /^\/api\/yaghane\/personel\/([0-9]{1,12})\/kart-yenil
  */
 export const UYARI_OLAY_KOSULU =
   "ol.kod NOT IN ('KABUL_ACILDI', 'PARCA_KAYDEDILDI', 'DARA_ALINDI', 'KABUL_IPTAL', " +
-  "'ARAC_EKLENDI', 'ARAC_SILINDI', 'NOBET_BASLADI', 'NOBET_BITTI', 'YAG_GIRILDI', 'YAG_DUZELTILDI') " +
+  "'ARAC_EKLENDI', 'ARAC_SILINDI', 'NOBET_BASLADI', 'NOBET_BITTI', 'YAG_GIRILDI', 'YAG_DUZELTILDI', " +
+  "'TAHSILAT_ALINDI', 'MASRAF_EKLENDI', 'TESLIM_GERI_ALINDI', 'GUN_KAPATILDI', 'KASA_ACILIS') " +
   "AND (ol.kod != 'KAYIT_DUZELTILDI' OR (ol.islem IS NOT NULL AND ol.islem LIKE '%sms%'))";
 
 export const UYARI_OLAY_KOSULU_YALIN =
   "kod NOT IN ('KABUL_ACILDI', 'PARCA_KAYDEDILDI', 'DARA_ALINDI', 'KABUL_IPTAL', " +
-  "'ARAC_EKLENDI', 'ARAC_SILINDI', 'NOBET_BASLADI', 'NOBET_BITTI', 'YAG_GIRILDI', 'YAG_DUZELTILDI') " +
+  "'ARAC_EKLENDI', 'ARAC_SILINDI', 'NOBET_BASLADI', 'NOBET_BITTI', 'YAG_GIRILDI', 'YAG_DUZELTILDI', " +
+  "'TAHSILAT_ALINDI', 'MASRAF_EKLENDI', 'TESLIM_GERI_ALINDI', 'GUN_KAPATILDI', 'KASA_ACILIS') " +
   "AND (kod != 'KAYIT_DUZELTILDI' OR (islem IS NOT NULL AND islem LIKE '%sms%'))";
 
 function bosIse(deger) {
@@ -206,6 +217,22 @@ export async function olayEkleSorgusu(db, o, a) {
 /** Yalnız goc-iz.sql uygulanmışsa yeni iz olayını yazar; göçsüz şemada sessizce geçer. */
 export async function izOlayiYaz(db, o, a) {
   if (!(await gocIzVar(db))) {
+    return false;
+  }
+  const sorgu = await olayEkleSorgusu(db, o, a);
+  await sorgu.run();
+  return true;
+}
+
+/**
+ * YD17.4 (P6): Para / gün sonu iz olayını yazar. Yalnız goc-iz.sql ve goc-iz-para.sql uygulanmışsa yazar;
+ * göç uygulanmamış veritabanında sessizce atlar. Olay satırına düz tutar/isim yazılmaz, yalnız kimlikler.
+ */
+export async function izOlayiParaYaz(db, o, a) {
+  if (!(await gocIzVar(db))) {
+    return false;
+  }
+  if (!(await gocIzParaVar(db))) {
     return false;
   }
   const sorgu = await olayEkleSorgusu(db, o, a);
@@ -801,6 +828,163 @@ async function nobetBitir(request, env, simdi, y) {
 
 // ===================================================================== PATRON "İZ KAYDI" EKRANI
 
+function gunSayisindanTarih(n) {
+  const s = String(Math.round(Number(n) || 0));
+  if (!/^[0-9]{8}$/.test(s)) {
+    return null;
+  }
+  const gun = s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6, 8);
+  return GUN_DESENI.test(gun) ? gun : null;
+}
+
+/**
+ * YD17.4 (P6): Para/gün sonu iz satırlarına ilgili şifreli zarfları bağlar (sunucu çözmez, düz tutar dönmez).
+ * Tarayıcı fabrika veri anahtarıyla çözüp satırın tutar ayrıntısını gösterir.
+ */
+async function paraZarflariEkle(db, yaghaneId, kayitlar) {
+  if (!kayitlar.length) {
+    return;
+  }
+  const [kasaVar, cariVar, acilisVar] = await Promise.all([
+    gocKasaVar(db),
+    gocCariVar(db),
+    gocKasaAcilisVar(db),
+  ]);
+
+  if (kasaVar) {
+    const kapanisGunler = new Set();
+    for (const k of kayitlar) {
+      if (k.kod === "GUN_KAPATILDI" || k.kod === "KAPANIS_DEGISTI") {
+        const g = gunSayisindanTarih(k.eski);
+        if (g) {
+          kapanisGunler.add(g);
+        }
+      }
+    }
+    if (kapanisGunler.size > 0) {
+      const gunler = [...kapanisGunler];
+      const yer = gunler.map(() => "?").join(", ");
+      const kr = await db
+        .prepare("SELECT gun, veri_sifreli FROM gun_kapanis WHERE yaghane_id = ? AND gun IN (" + yer + ")")
+        .bind(yaghaneId, ...gunler)
+        .all();
+      const harita = new Map((kr.results || []).map((r) => [String(r.gun), r.veri_sifreli]));
+      for (const k of kayitlar) {
+        if (k.kod === "GUN_KAPATILDI" || k.kod === "KAPANIS_DEGISTI") {
+          const g = gunSayisindanTarih(k.eski);
+          if (g && harita.has(g)) {
+            k.kapanis_gun = g;
+            k.kapanis_veri_sifreli = harita.get(g);
+          }
+        }
+      }
+    }
+  }
+
+  if (acilisVar) {
+    const acilisGunler = new Set();
+    for (const k of kayitlar) {
+      if (k.kod === "KASA_ACILIS") {
+        const g = gunSayisindanTarih(k.eski);
+        if (g) {
+          acilisGunler.add(g);
+        }
+      }
+    }
+    if (acilisGunler.size > 0) {
+      const gunler = [...acilisGunler];
+      const yer = gunler.map(() => "?").join(", ");
+      const ar = await db
+        .prepare("SELECT gun, veri_sifreli FROM kasa_acilis WHERE yaghane_id = ? AND gun IN (" + yer + ")")
+        .bind(yaghaneId, ...gunler)
+        .all();
+      const harita = new Map((ar.results || []).map((r) => [String(r.gun), r.veri_sifreli]));
+      for (const k of kayitlar) {
+        if (k.kod === "KASA_ACILIS") {
+          const g = gunSayisindanTarih(k.eski);
+          if (g && harita.has(g)) {
+            k.acilis_gun = g;
+            k.acilis_veri_sifreli = harita.get(g);
+          }
+        }
+      }
+    }
+  }
+
+  if (cariVar) {
+    const cariSiraIdler = new Set();
+    const cariZamanlar = new Set();
+    for (const k of kayitlar) {
+      if (k.kod === "TESLIM_GERI_ALINDI" || k.kod === "TARIFE_ALTI") {
+        if (k.sira_id) {
+          cariSiraIdler.add(k.sira_id);
+        }
+      } else if (k.kod === "CARI_DUZELTME") {
+        cariZamanlar.add(k.zaman);
+        if (k.sira_id) {
+          cariSiraIdler.add(k.sira_id);
+        }
+      } else if (k.kod === "TAHSILAT_ALINDI" && !k.kasa_id) {
+        cariZamanlar.add(k.zaman);
+        if (k.sira_id) {
+          cariSiraIdler.add(k.sira_id);
+        }
+      }
+    }
+    if (cariSiraIdler.size > 0 || cariZamanlar.size > 0) {
+      const kosullar = [];
+      const bag = [yaghaneId];
+      if (cariSiraIdler.size > 0) {
+        const idler = [...cariSiraIdler];
+        kosullar.push("sira_id IN (" + idler.map(() => "?").join(", ") + ")");
+        bag.push(...idler);
+      }
+      if (cariZamanlar.size > 0) {
+        const zList = [...cariZamanlar];
+        kosullar.push("zaman IN (" + zList.map(() => "?").join(", ") + ")");
+        bag.push(...zList);
+      }
+      const cr = await db
+        .prepare(
+          "SELECT id, sira_id, zaman, op_id, veri_sifreli, ters_id, silindi FROM cari_hareket " +
+            "WHERE yaghane_id = ? AND (" + kosullar.join(" OR ") + ") ORDER BY id ASC"
+        )
+        .bind(...bag)
+        .all();
+      const satirlar = cr.results || [];
+      for (const k of kayitlar) {
+        let eslesen = [];
+        if (k.kod === "CARI_DUZELTME") {
+          eslesen = satirlar.filter(
+            (c) => Number(c.zaman) === k.zaman && !bosIse(c.ters_id) && (k.sira_id === null || Number(c.sira_id) === k.sira_id)
+          );
+        } else if (k.kod === "TESLIM_GERI_ALINDI" && k.sira_id) {
+          const silinenler = satirlar.filter(
+            (c) => Number(c.sira_id) === k.sira_id && Number(c.silindi) === 1 && Number(c.zaman) <= k.zaman
+          );
+          if (silinenler.length > 0) {
+            const sonZaman = Math.max(...silinenler.map((c) => Number(c.zaman)));
+            eslesen = silinenler.filter((c) => Number(c.zaman) === sonZaman);
+          }
+        } else if (k.kod === "TARIFE_ALTI" && k.sira_id) {
+          const aktifler = satirlar.filter((c) => Number(c.sira_id) === k.sira_id && Number(c.silindi) === 0);
+          eslesen = aktifler.length > 0 ? aktifler : satirlar.filter((c) => Number(c.sira_id) === k.sira_id);
+        } else if (k.kod === "TAHSILAT_ALINDI" && !k.kasa_id) {
+          eslesen = satirlar.filter(
+            (c) => Number(c.zaman) === k.zaman && bosIse(c.ters_id) && (k.sira_id === null || Number(c.sira_id) === k.sira_id)
+          );
+        }
+        if (eslesen.length > 0) {
+          k.cari_zarflar = eslesen.map((c) => ({
+            op_id: c.op_id,
+            veri_sifreli: c.veri_sifreli,
+          }));
+        }
+      }
+    }
+  }
+}
+
 async function izListesi(request, env, simdi, y) {
   const o = await y.oturumGerekli(request, env, simdi);
   await izYonetimGerekli(env.DB, o, y.Hata);
@@ -829,15 +1013,21 @@ async function izListesi(request, env, simdi, y) {
   }
 
   // YD17: şifreli kilo düzeltme sebebi (goc-duzeltme-sebep.sql); sunucu okuyamaz, tarayıcı çözer.
-  const sebepVar = await gocDuzeltmeSebepVar(env.DB);
+  // YD17.4 (P6): kasa_id bağlantılı olaylarda kasa_hareket şifreli zarfı da gelir; düz tutar yoktur.
+  const [sebepVar, kasaVar] = await Promise.all([
+    gocDuzeltmeSebepVar(env.DB),
+    gocKasaVar(env.DB),
+  ]);
   let sql =
     "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, s.kod AS sira_kod, ol.kabul_id, ol.kasa_id, ol.eski, ol.yeni, " +
     (sebepVar ? "ol.sebep_sifreli, " : "") +
+    (kasaVar ? "kh.op_id AS kasa_op_id, kh.veri_sifreli AS kasa_veri_sifreli, kh.kaynak AS kasa_kaynak, kh.iptal AS kasa_iptal, " : "") +
     "ol.destek, ol.islem, ol.kullanici_id, k.kullanici_adi, " +
     "ol.cihaz_id, c.ad AS cihaz_ad, c.rol AS cihaz_rol, c.ortak AS cihaz_ortak, " +
     "ol.personel_id, p.ad_sifreli AS personel_ad_sifreli, p.id AS personel_var " +
     "FROM olay ol " +
     "LEFT JOIN sira s ON s.id = ol.sira_id AND s.yaghane_id = ol.yaghane_id " +
+    (kasaVar ? "LEFT JOIN kasa_hareket kh ON kh.id = ol.kasa_id AND kh.yaghane_id = ol.yaghane_id " : "") +
     "LEFT JOIN kullanici k ON k.id = ol.kullanici_id AND k.yaghane_id = ol.yaghane_id " +
     "LEFT JOIN cihaz c ON c.id = ol.cihaz_id AND c.yaghane_id = ol.yaghane_id " +
     "LEFT JOIN personel p ON p.id = ol.personel_id AND p.yaghane_id = ol.yaghane_id " +
@@ -869,7 +1059,7 @@ async function izListesi(request, env, simdi, y) {
       }
     }
     const pId = bosIse(x.personel_id) ? null : Number(x.personel_id);
-    return {
+    const satir = {
       id: Number(x.id),
       zaman: Number(x.zaman),
       kod: x.kod,
@@ -893,7 +1083,16 @@ async function izListesi(request, env, simdi, y) {
       personel_silindi: pId !== null && bosIse(x.personel_var),
       sebep_sifreli: x.sebep_sifreli || null,
     };
+    if (x.kasa_op_id && x.kasa_veri_sifreli) {
+      satir.kasa_op_id = String(x.kasa_op_id);
+      satir.kasa_veri_sifreli = String(x.kasa_veri_sifreli);
+      satir.kasa_kaynak = x.kasa_kaynak ? String(x.kasa_kaynak) : null;
+      satir.kasa_iptal = Number(x.kasa_iptal) === 1;
+    }
+    return satir;
   });
+
+  await paraZarflariEkle(env.DB, o.yaghane_id, kayitlar);
 
   const [cihazlarR, personellerR, kullanicilarR] = await Promise.all([
     env.DB.prepare("SELECT id, ad, rol, ortak, iptal_zaman FROM cihaz WHERE yaghane_id = ? ORDER BY id ASC")

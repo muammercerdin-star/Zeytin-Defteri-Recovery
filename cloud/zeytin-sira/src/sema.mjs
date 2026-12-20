@@ -5,6 +5,7 @@
 
 let dbSutunlari = new WeakMap();
 let taranmis = new WeakSet();
+let izParaVarDb = new WeakSet();
 
 function sutunKumesi(db) {
   let kume = dbSutunlari.get(db);
@@ -84,7 +85,11 @@ export async function semaHazirla(db) {
       if (!row || !row.name || !row.sql) {
         continue;
       }
-      for (const col of ddlSutunlari(String(row.sql))) {
+      const sqlMetin = String(row.sql);
+      if (row.name === "olay" && sqlMetin.includes("TAHSILAT_ALINDI")) {
+        izParaVarDb.add(db);
+      }
+      for (const col of ddlSutunlari(sqlMetin)) {
         kume.add(row.name + "." + col);
       }
     }
@@ -120,6 +125,7 @@ export async function sutunVar(db, tablo, sutun) {
 export function sutunOnbellegiSifirla() {
   dbSutunlari = new WeakMap();
   taranmis = new WeakSet();
+  izParaVarDb = new WeakSet();
 }
 
 /** goc-patron.sql'in eklediği sütunlar (patron_cihaz tablosu bu fazda kullanılmaz). */
@@ -199,6 +205,32 @@ export async function gocStokYesilVar(db) {
 /** goc-hak-tank.sql (YD17.4 P5) uygulanmış mı: fabrikanın varsayılan hak yağı tankı. */
 export async function gocHakTankVar(db) {
   return sutunVar(db, "yaghane", "varsayilan_hak_tank_id");
+}
+
+/** goc-iz-para.sql (YD17.4 P6) uygulanmış mı: olay.kod yeni para işlem kodlarını kabul ediyor mu. */
+export async function gocIzParaVar(db) {
+  if (!db) {
+    return false;
+  }
+  if (izParaVarDb.has(db)) {
+    return true;
+  }
+  if (!taranmis.has(db)) {
+    await semaHazirla(db);
+    if (izParaVarDb.has(db)) {
+      return true;
+    }
+  }
+  try {
+    const r = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'olay'").first();
+    if (r && r.sql && String(r.sql).includes("TAHSILAT_ALINDI")) {
+      izParaVarDb.add(db);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }
 
 /** goc-kantar.sql'in eklediği sira sütunları (T8: brüt / ara / dara tartım, şifreli plaka, kaynak). */

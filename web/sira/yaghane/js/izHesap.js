@@ -2,6 +2,9 @@
 // DOM'a dokunmaz: tarayıcıda personelPanel.js, nobetEkran.js, kantarIstasyon.js ve izPanel.js kullanır;
 // Node'da tests/sira_web/iz.mjs aynısını doğrudan sınar.
 
+import { tlYaz } from "./cari.js";
+import { KASA_SEKILLERI, kategoriAdi } from "./kasaHesap.js";
+
 export const DUZELTME_SURESI_MS = 10 * 60 * 1000;
 export const KART_ONEK = "zd-kart:1:";
 
@@ -17,7 +20,7 @@ export const CIHAZ_ROL_ETIKET = {
 };
 
 export const OLAY_ADLARI = {
-  // Sunucudaki olay.kod CHECK listesiyle birebir (goc-dolum.sql, 30 kod).
+  // Sunucudaki olay.kod CHECK listesiyle birebir (goc-iz-para.sql, 35 kod).
   IPTAL: "Kayıt iptal edildi",
   KILO_DEGISTI: "Kilo değişti",
   TARIFE_ALTI: "Tarife altı ücret",
@@ -26,7 +29,7 @@ export const OLAY_ADLARI = {
   RANDIMAN: "Randıman sapması",
   CARI_DUZELTME: "Cari düzeltildi",
   KASA_EZILDI: "Kasa çakışması",
-  KAPANIS_DEGISTI: "Gün sonu değişti",
+  KAPANIS_DEGISTI: "Gün sonu yeniden kapatıldı",
   STOK_UYARI: "Stok uyarısı",
   TARTIM_DEGISTI: "Tartım değişti",
   SMS_DURDU: "SMS durdu",
@@ -48,7 +51,26 @@ export const OLAY_ADLARI = {
   NOBET_BITTI: "Nöbet bitti",
   YAG_GIRILDI: "Yağ girildi",
   YAG_DUZELTILDI: "Yağ düzeltildi",
+  TAHSILAT_ALINDI: "Tahsilat alındı",
+  MASRAF_EKLENDI: "Masraf eklendi",
+  TESLIM_GERI_ALINDI: "Teslim geri alındı",
+  GUN_KAPATILDI: "Gün sonu kapatıldı",
+  KASA_ACILIS: "Dünden kalan para yazıldı",
 };
+
+/** YD17.4 (P6): "Yalnız para işlemleri" süzgecinde gösterilen olay kodları. */
+export const PARA_OLAY_KODLARI = new Set([
+  "TAHSILAT_ALINDI",
+  "TARIFE_ALTI",
+  "MASRAF_EKLENDI",
+  "KASA_SILINDI",
+  "KASA_EZILDI",
+  "CARI_DUZELTME",
+  "TESLIM_GERI_ALINDI",
+  "GUN_KAPATILDI",
+  "KAPANIS_DEGISTI",
+  "KASA_ACILIS",
+]);
 
 /** Cihaz ekleme/iptal olayında cihaz_id işlemi YAPANI değil hedef cihazı gösterir; yapan kullanıcıdır. */
 const HEDEF_CIHAZLI_KODLAR = new Set(["CIHAZ_EKLENDI", "CIHAZ_IPTAL"]);
@@ -301,6 +323,140 @@ function nobetBitisSebepMetni(islem) {
   return "";
 }
 
+function siraBilgisiEkle(parcalar, kayit) {
+  if (kayit.sira_no) {
+    parcalar.push("Sıra " + kayit.sira_no);
+  }
+  if (kayit.sira_kod) {
+    parcalar.push("Kod " + kayit.sira_kod);
+  }
+}
+
+function gunSayisiMetni(n) {
+  const s = String(Math.round(Number(n) || 0));
+  if (!/^[0-9]{8}$/.test(s)) {
+    return "";
+  }
+  return s.slice(6, 8) + "." + s.slice(4, 6) + "." + s.slice(0, 4);
+}
+
+/**
+ * YD17.4 (P6): Tarayıcıda fabrika veri anahtarıyla çözülen şifreli kasa/cari/kapanış/açılış
+ * içeriğinden satırın tutar özetini üretir (saf). Sunucu bu metni hiç görmez.
+ */
+export function izParaOzetMetni(kayit, cozulmus) {
+  if (!kayit || !cozulmus) {
+    return "";
+  }
+  const kod = kayit.kod;
+  const parcalar = [];
+  const kasa = cozulmus.kasa || null;
+  const kapanis = cozulmus.kapanis || null;
+  const acilis = cozulmus.acilis || null;
+  const cari = Array.isArray(cozulmus.cari) ? cozulmus.cari.filter(Boolean) : [];
+
+  if (kod === "TAHSILAT_ALINDI") {
+    if (kasa && Number.isSafeInteger(kasa.tutar_kurus)) {
+      parcalar.push(tlYaz(kasa.tutar_kurus));
+      if (kasa.sekil && KASA_SEKILLERI[kasa.sekil]) {
+        parcalar.push(KASA_SEKILLERI[kasa.sekil]);
+      }
+    } else if (cari.length > 0) {
+      let toplam = 0;
+      const sekiller = new Set();
+      for (const c of cari) {
+        if (c.tur === "TAHSILAT" && Number.isSafeInteger(c.tutar_kurus)) {
+          toplam += c.tutar_kurus;
+          if (c.sekil && KASA_SEKILLERI[c.sekil]) {
+            sekiller.add(KASA_SEKILLERI[c.sekil]);
+          }
+        }
+      }
+      if (toplam > 0) {
+        parcalar.push(tlYaz(toplam));
+      }
+      if (sekiller.size > 0) {
+        parcalar.push([...sekiller].join(" / "));
+      }
+    }
+  } else if (kod === "MASRAF_EKLENDI") {
+    if (kasa && Number.isSafeInteger(kasa.tutar_kurus)) {
+      parcalar.push(tlYaz(kasa.tutar_kurus));
+      if (kasa.kategori) {
+        parcalar.push(kategoriAdi(kasa.kategori));
+      }
+      if (kasa.sekil && KASA_SEKILLERI[kasa.sekil]) {
+        parcalar.push(KASA_SEKILLERI[kasa.sekil]);
+      }
+    }
+  } else if (kod === "KASA_SILINDI" || kod === "KASA_EZILDI") {
+    if (kasa && Number.isSafeInteger(kasa.tutar_kurus)) {
+      parcalar.push(tlYaz(kasa.tutar_kurus));
+      if (kasa.kategori) {
+        parcalar.push(kategoriAdi(kasa.kategori));
+      }
+      if (kod === "KASA_SILINDI" && kasa.iptal_sebep) {
+        parcalar.push("sebep: " + String(kasa.iptal_sebep));
+      }
+    }
+  } else if (kod === "GUN_KAPATILDI" || kod === "KAPANIS_DEGISTI") {
+    if (kapanis && Number.isSafeInteger(kapanis.sayilan_kurus)) {
+      parcalar.push("sayılan " + tlYaz(kapanis.sayilan_kurus));
+      if (Number.isSafeInteger(kapanis.fark_kurus) && kapanis.fark_kurus !== 0) {
+        const isaret = kapanis.fark_kurus > 0 ? "+" : "";
+        parcalar.push("fark " + isaret + tlYaz(kapanis.fark_kurus));
+      }
+    }
+  } else if (kod === "KASA_ACILIS") {
+    if (acilis && Number.isSafeInteger(acilis.devir_kurus)) {
+      parcalar.push("devir " + tlYaz(acilis.devir_kurus));
+    }
+  } else if (kod === "CARI_DUZELTME") {
+    const ilk = cari[0];
+    if (ilk) {
+      if (Number.isSafeInteger(ilk.tutar_kurus) && ilk.tutar_kurus > 0) {
+        parcalar.push(tlYaz(ilk.tutar_kurus));
+      }
+      if (ilk.sebep) {
+        parcalar.push("sebep: " + String(ilk.sebep));
+      } else if (ilk.not) {
+        parcalar.push(String(ilk.not));
+      }
+    }
+  } else if (kod === "TESLIM_GERI_ALINDI") {
+    let tahsilat = 0;
+    let hesap = 0;
+    for (const c of cari) {
+      if (!Number.isSafeInteger(c.tutar_kurus) || c.tutar_kurus <= 0) {
+        continue;
+      }
+      if (c.tur === "TAHSILAT") {
+        tahsilat += c.tutar_kurus;
+      } else if (c.tur === "SIKIM" || c.tur === "TENEKE") {
+        hesap += c.tutar_kurus;
+      }
+    }
+    if (tahsilat > 0) {
+      parcalar.push("tahsilat " + tlYaz(tahsilat));
+    }
+    if (hesap > 0) {
+      parcalar.push("hesap " + tlYaz(hesap));
+    }
+  } else if (kod === "TARIFE_ALTI") {
+    let indirim = 0;
+    for (const c of cari) {
+      if (Number.isSafeInteger(c.indirim_kurus) && c.indirim_kurus > 0) {
+        indirim += c.indirim_kurus;
+      }
+    }
+    if (indirim > 0) {
+      parcalar.push("indirim " + tlYaz(indirim));
+    }
+  }
+
+  return parcalar.join(" · ");
+}
+
 /** İz satırının sayısal/durumsal ayrıntısı (kişisel veri — ad, telefon, plaka — içermez). */
 export function izAyrintiMetni(kayit) {
   if (!kayit) {
@@ -313,6 +469,7 @@ export function izAyrintiMetni(kayit) {
   const parcalar = [];
 
   if (kod === "DARA_ALINDI" || kod === "PARCA_KAYDEDILDI") {
+    siraBilgisiEkle(parcalar, kayit);
     if (yeniVar) {
       parcalar.push(kgYazi(kayit.yeni));
     }
@@ -321,22 +478,12 @@ export function izAyrintiMetni(kayit) {
       parcalar.push("Brüt " + kgYazi(kayit.yeni));
     }
   } else if (kod === "KILO_DEGISTI") {
-    if (kayit.sira_no) {
-      parcalar.push("Sıra " + kayit.sira_no);
-    }
-    if (kayit.sira_kod) {
-      parcalar.push("Kod " + kayit.sira_kod);
-    }
+    siraBilgisiEkle(parcalar, kayit);
     if (eskiVar && yeniVar) {
       parcalar.push(sayiYazi(kayit.eski) + " → " + kgYazi(kayit.yeni));
     }
   } else if (kod === "KAYIT_DUZELTILDI") {
-    if (kayit.sira_no) {
-      parcalar.push("Sıra " + kayit.sira_no);
-    }
-    if (kayit.sira_kod) {
-      parcalar.push("Kod " + kayit.sira_kod);
-    }
+    siraBilgisiEkle(parcalar, kayit);
     if (islem.includes("yag")) {
       if (eskiVar && yeniVar) {
         parcalar.push("Yağ " + sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni));
@@ -369,14 +516,20 @@ export function izAyrintiMetni(kayit) {
       parcalar.push(sebep);
     }
   } else if (kod === "TARIFE_ALTI") {
+    siraBilgisiEkle(parcalar, kayit);
     if (eskiVar && yeniVar) {
       parcalar.push(sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni) + " TL/kg");
     }
-  } else if (kod === "RANDIMAN_SAPMA") {
+    if (kayit.tutar_yazi) {
+      parcalar.push(kayit.tutar_yazi);
+    }
+  } else if (kod === "RANDIMAN" || kod === "RANDIMAN_SAPMA") {
+    siraBilgisiEkle(parcalar, kayit);
     if (yeniVar) {
       parcalar.push(sayiYazi(kayit.yeni) + " kg/lt");
     }
   } else if (kod === "YAG_GIRILDI") {
+    siraBilgisiEkle(parcalar, kayit);
     if (yeniVar) {
       parcalar.push(sayiYazi(kayit.yeni) + " lt");
     }
@@ -385,6 +538,7 @@ export function izAyrintiMetni(kayit) {
       parcalar.push("tank farkı " + sayiYazi(Math.abs(Number(kayit.eski))) + " lt" + ek);
     }
   } else if (kod === "YAG_DUZELTILDI") {
+    siraBilgisiEkle(parcalar, kayit);
     if (eskiVar && yeniVar) {
       parcalar.push(sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni) + " lt");
     } else if (yeniVar) {
@@ -393,10 +547,37 @@ export function izAyrintiMetni(kayit) {
     if (islem.includes("fark_onay")) {
       parcalar.push("tank farkı onaylandı");
     }
-  } else if (kod === "IPTAL_EDILDI" || kod === "GERI_ALINDI") {
-    if (kayit.sira_no) {
-      parcalar.push("Sıra " + kayit.sira_no);
+  } else if (kod === "IPTAL" || kod === "IPTAL_EDILDI" || kod === "GERI_ALINDI") {
+    siraBilgisiEkle(parcalar, kayit);
+  } else if (kod === "TAHSILAT_ALINDI" || kod === "TESLIM_GERI_ALINDI" || kod === "CARI_DUZELTME") {
+    siraBilgisiEkle(parcalar, kayit);
+    if (kayit.tutar_yazi) {
+      parcalar.push(kayit.tutar_yazi);
     }
+  } else if (kod === "MASRAF_EKLENDI" || kod === "KASA_SILINDI") {
+    if (kayit.tutar_yazi) {
+      parcalar.push(kayit.tutar_yazi);
+    }
+  } else if (kod === "KASA_EZILDI") {
+    if (eskiVar && yeniVar) {
+      parcalar.push("sürüm " + sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni));
+    }
+    if (kayit.tutar_yazi) {
+      parcalar.push(kayit.tutar_yazi);
+    }
+  } else if (kod === "GUN_KAPATILDI" || kod === "KAPANIS_DEGISTI" || kod === "KASA_ACILIS") {
+    const gunYazi = eskiVar ? gunSayisiMetni(kayit.eski) : "";
+    if (gunYazi) {
+      parcalar.push(gunYazi);
+    }
+    if (yeniVar && Number(kayit.yeni) > 1) {
+      parcalar.push("sürüm " + sayiYazi(kayit.yeni));
+    }
+    if (kayit.tutar_yazi) {
+      parcalar.push(kayit.tutar_yazi);
+    }
+  } else {
+    siraBilgisiEkle(parcalar, kayit);
   }
 
   return parcalar.join(" · ");
@@ -440,7 +621,10 @@ export function izSatirMetni(kayit, personelHarita, saatFn) {
     }
   }
 
-  const olayAd = OLAY_ADLARI[kayit.kod] || kayit.kod || "Olay";
+  let olayAd = OLAY_ADLARI[kayit.kod] || kayit.kod || "Olay";
+  if (kayit.kod === "MASRAF_EKLENDI" && kayit.islem === "giris") {
+    olayAd = "Kasa girişi eklendi";
+  }
   if (HEDEF_CIHAZLI_KODLAR.has(kayit.kod) && kayit.kullanici_adi && kayit.cihaz_ad) {
     parcalar.push(olayAd + ": " + kayit.cihaz_ad);
   } else {
@@ -455,8 +639,8 @@ export function izSatirMetni(kayit, personelHarita, saatFn) {
 }
 
 /**
- * İz kayıtlarını istemci tarafında kişi/kullanıcı ya da cihaza göre süzer (saf).
- * suz: { kisi: "" | "p:<id>" | "u:<id>", cihazId: "" | number }
+ * İz kayıtlarını istemci tarafında kişi/kullanıcı, cihaz ya da yalnız para işlemlerine göre süzer (saf).
+ * suz: { kisi: "" | "p:<id>" | "u:<id>", cihazId: "" | number, yalnizPara?: boolean }
  */
 export function izSatirSuz(kayitlar, suz = {}) {
   if (!Array.isArray(kayitlar)) {
@@ -464,8 +648,12 @@ export function izSatirSuz(kayitlar, suz = {}) {
   }
   const kisi = String(suz.kisi || "");
   const cihazId = suz.cihazId !== undefined && suz.cihazId !== null && suz.cihazId !== "" ? Number(suz.cihazId) : null;
+  const yalnizPara = Boolean(suz.yalnizPara);
   return kayitlar.filter((k) => {
     if (!k) {
+      return false;
+    }
+    if (yalnizPara && !PARA_OLAY_KODLARI.has(k.kod)) {
       return false;
     }
     if (cihazId !== null && Number(k.cihaz_id) !== cihazId) {

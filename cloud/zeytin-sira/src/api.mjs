@@ -72,6 +72,7 @@ import {
   izAyari,
   izBilgisiEkle,
   izIstegi,
+  izOlayiParaYaz,
   nobetKapisi,
   nobetYukle,
   olayEkleSorgusu,
@@ -1727,9 +1728,18 @@ async function cariEkle(request, env, simdi, ctx) {
   }
   olaylarIcinItele(env, ctx, o, simdi, kodlar);
   const cevap = { hareket: hareketSatiri(await opIleHareket(db, op)) };
+  const k = kasaVar && kasa ? await opIleKasa(db, kasa.op) : null;
   if (kasaVar) {
-    const k = kasa ? await opIleKasa(db, kasa.op) : null;
     cevap.kasa = k ? kasaSatiri(k) : null;
+  }
+  if (veri.tahsilat === true && !hedef) {
+    await izOlayiParaYaz(db, o, {
+      simdi,
+      kod: "TAHSILAT_ALINDI",
+      sira_id: siraId,
+      kasa_id: k ? Number(k.id) : null,
+      islem: "cari",
+    });
   }
   return json(cevap, 201);
 }
@@ -1857,16 +1867,38 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   if (veri.kasa !== undefined && (await gocKasaVar(db))) {
     sonuc.kasa = kasa.length;
   }
+  if (kasa.length > 0) {
+    for (const k of kasa) {
+      const kRow = await opIleKasa(db, k.op);
+      if (kRow) {
+        await izOlayiParaYaz(db, o, {
+          simdi,
+          kod: "TAHSILAT_ALINDI",
+          sira_id: id,
+          kasa_id: Number(kRow.id),
+          islem: "teslim",
+        });
+      }
+    }
+  } else if (hareketler.some((h) => h.tahsilat)) {
+    await izOlayiParaYaz(db, o, {
+      simdi,
+      kod: "TAHSILAT_ALINDI",
+      sira_id: id,
+      islem: "teslim",
+    });
+  }
   await teslimStokSonrasi(db, o, simdi, stokPlan, yazilanOlaylar, sonuc);
   return { durum: 200, sonuc };
 }
 
 /**
  * Teslimi geri al (30 dk) goc-cari varken: aynı batch'te teslim anı silinir ve o teslimle yazılan cari satırları
- * (sira_id = bu sıra, zaman = teslim anı) silindi = 1 olur. Olay yazılmaz (30 dk içindeki geri alma bugünkü gibi
- * sessiz). Bu satırlardan biri ters kayıtla düzeltilmişse geri alma yapılmaz (bakiye bozulmasın).
+ * (sira_id = bu sıra, zaman = teslim anı) silindi = 1 olur. Android /olaylar uyarısı ve bildirim yazılmaz;
+ * goc-iz-para.sql uygulanmışsa yalnız Patron "Kim ne yaptı" ekranı için TESLIM_GERI_ALINDI (sira_id) düşer.
+ * Bu satırlardan biri ters kayıtla düzeltilmişse geri alma yapılmaz (bakiye bozulmasın).
  */
-async function teslimGeriAlKasali(env, o, id, teslimAni) {
+async function teslimGeriAlKasali(env, o, id, teslimAni, simdi) {
   const db = env.DB;
   const duzeltilmis = await db.prepare(
     "SELECT 1 AS x FROM cari_hareket h WHERE h.yaghane_id = ? AND h.sira_id = ? AND h.zaman = ? AND h.silindi = 0 " +
@@ -1882,7 +1914,7 @@ async function teslimGeriAlKasali(env, o, id, teslimAni) {
         "AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim IS NULL)"
     ).bind(o.yaghane_id, id, teslimAni, id, o.yaghane_id),
   ];
-  // T4a: o teslimin kasa satırları da aynı batch'te iptal = 1 olur (olay yok: 30 dk içindeki geri alma sessizdir).
+  // T4a: o teslimin kasa satırları da aynı batch'te iptal = 1 olur (Android uyarısı yoktur).
   if (await gocKasaVar(db)) {
     sorgular.push(
       db.prepare(
@@ -1899,6 +1931,11 @@ async function teslimGeriAlKasali(env, o, id, teslimAni) {
   if (sonuclar[0].meta.changes !== 1) {
     await cakisma(db, o, id);
   }
+  await izOlayiParaYaz(db, o, {
+    simdi,
+    kod: "TESLIM_GERI_ALINDI",
+    sira_id: id,
+  });
 }
 
 // ===================================================================== KASA DEFTERİ VE GÜN SONU (T4a)
@@ -2159,11 +2196,13 @@ async function kasaEkle(request, env, simdi) {
     tekrarDenetle(once, o);
     return json({ hareket: kasaSatiri(once), tekrar: true });
   }
+  let eklendi = false;
   try {
     await env.DB.prepare(
       "INSERT INTO kasa_hareket (yaghane_id, zaman, gun, veri_sifreli, kaynak, cari_id, kullanici_id, iptal, surum, op_id) " +
         "VALUES (?, ?, ?, ?, ?, NULL, ?, 0, 1, ?)"
     ).bind(o.yaghane_id, simdi, kasaGunu(o, simdi), sifreli, veri.kaynak, o.kullanici_id, op).run();
+    eklendi = true;
   } catch (e) {
     if (!kisitHatasi(e)) {
       throw e;
@@ -2171,6 +2210,14 @@ async function kasaEkle(request, env, simdi) {
   }
   const yeni = await opIleKasa(env.DB, op);
   tekrarDenetle(yeni, o);
+  if (eklendi) {
+    await izOlayiParaYaz(env.DB, o, {
+      simdi,
+      kod: "MASRAF_EKLENDI",
+      kasa_id: Number(yeni.id),
+      islem: veri.kaynak === "GIRIS" ? "giris" : "masraf",
+    });
+  }
   return json({ hareket: kasaSatiri(yeni) }, 201);
 }
 
@@ -2328,6 +2375,13 @@ async function kasaAcilisYaz(request, env, simdi) {
       "veri_sifreli = excluded.veri_sifreli, kullanici_id = excluded.kullanici_id, zaman = excluded.zaman, surum = surum + 1"
   ).bind(o.yaghane_id, gun, sifreli, o.kullanici_id, simdi).run();
   const guncel = await kasaAcilisBul(db, o, gun);
+  await izOlayiParaYaz(db, o, {
+    simdi,
+    kod: "KASA_ACILIS",
+    eski: kapanisGunSayisi(gun),
+    yeni: Number(guncel.surum),
+    islem: mevcut ? "guncelle" : "ilk",
+  });
   return json({ acilis: kapanisSatiri(guncel), guncellendi: Boolean(mevcut) }, mevcut ? 200 : 201);
 }
 
@@ -2387,6 +2441,12 @@ async function kapanisYaz(request, env, simdi, ctx) {
         "ON CONFLICT (yaghane_id, gun) DO NOTHING"
     ).bind(o.yaghane_id, gun, sifreli, o.kullanici_id, simdi).run();
     if (r.meta.changes === 1) {
+      await izOlayiParaYaz(db, o, {
+        simdi,
+        kod: "GUN_KAPATILDI",
+        eski: kapanisGunSayisi(gun),
+        yeni: 1,
+      });
       return json({ kapanis: kapanisSatiri(await kapanisBul(db, o, gun)), degisti: false }, 201);
     }
     const yarisan = await kapanisBul(db, o, gun);
@@ -3710,10 +3770,17 @@ async function geriAl(env, o, veri, id, simdi) {
     }
     // goc-cari varsa o teslimle yazılan cari satırları da aynı batch'te geri alınır (silindi = 1).
     if (await gocCariVar(env.DB)) {
-      await teslimGeriAlKasali(env, o, id, Number(t.teslim));
+      await teslimGeriAlKasali(env, o, id, Number(t.teslim), simdi);
       return { durum: 200, sonuc: { id, durum: "bitti", teslim: null } };
     }
-    await env.DB.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
+    const gr = await env.DB.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
+    if (gr.meta && gr.meta.changes === 1) {
+      await izOlayiParaYaz(env.DB, o, {
+        simdi,
+        kod: "TESLIM_GERI_ALINDI",
+        sira_id: id,
+      });
+    }
     return { durum: 200, sonuc: { id, durum: "bitti", teslim: null } };
   }
   const s = await env.DB.prepare("SELECT id, durum, baslama, bitis FROM sira WHERE id = ? AND yaghane_id = ?")

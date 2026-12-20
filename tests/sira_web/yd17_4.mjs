@@ -14,6 +14,7 @@ const RH = await import(join(js, "raporHesap.js"));
 const C = await import(join(js, "cari.js"));
 const YH = await import(join(js, "yagciHesap.js"));
 const SH = await import(join(js, "stokHesap.js"));
+const IZ = await import(join(js, "izHesap.js"));
 
 let n = 0;
 let bad = 0;
@@ -453,6 +454,83 @@ function esit(a, b, m) {
     pirinaGunler: [],
   });
   esit(rap.stok.hakYagGirisLt, 45, "P5 Raporlar: gerçek alınan hak yağı 45 lt");
+}
+
+// ===================================================================== P6: "Kim ne yaptı" para işlemleri, sıra no/kod ve "Yalnız para işlemleri" süzgeci
+{
+  const yagSatir = IZ.izSatirMetni(
+    { zaman: Date.parse("2026-12-20T09:15:00Z"), kod: "YAG_GIRILDI", sira_no: 14, sira_kod: "4821", yeni: 85, kullanici_adi: "patron1" },
+    new Map()
+  );
+  check(yagSatir.includes("Sıra 14") && yagSatir.includes("Kod 4821") && yagSatir.includes("85 lt"), "P6: YAG_GIRILDI satırında Sıra 14 · Kod 4821 · 85 lt görünür");
+
+  const iptalSatir = IZ.izAyrintiMetni({ kod: "IPTAL", sira_no: 7, sira_kod: "3310" });
+  esit(iptalSatir, "Sıra 7 · Kod 3310", "P6: IPTAL satırında sıra no ve kod görünür");
+
+  const randSatir = IZ.izAyrintiMetni({ kod: "RANDIMAN", sira_no: 9, yeni: 8.5 });
+  esit(randSatir, "Sıra 9 · 8,5 kg/lt", "P6: RANDIMAN satırında sıra no ve randıman görünür");
+
+  const tahSatir = IZ.izSatirMetni(
+    { zaman: Date.parse("2026-12-20T10:00:00Z"), kod: "TAHSILAT_ALINDI", sira_no: 5, sira_kod: "1234", tutar_yazi: "2.500 TL · Nakit", kullanici_adi: "ofis1" },
+    new Map()
+  );
+  check(
+    tahSatir.includes("Tahsilat alındı") && tahSatir.includes("Sıra 5 · Kod 1234") && tahSatir.includes("2.500 TL · Nakit"),
+    "P6: TAHSILAT_ALINDI satırında sıra, kod ve çözülmüş tutar"
+  );
+
+  const masSatir = IZ.izSatirMetni(
+    { zaman: Date.parse("2026-12-20T10:05:00Z"), kod: "MASRAF_EKLENDI", islem: "masraf", tutar_yazi: "600 TL · Bakım/arıza · Nakit", kullanici_adi: "ofis1" },
+    new Map()
+  );
+  check(masSatir.includes("Masraf eklendi") && masSatir.includes("600 TL · Bakım/arıza · Nakit"), "P6: MASRAF_EKLENDI satırında tutar ve kategori");
+
+  const girisSatir = IZ.izSatirMetni(
+    { zaman: Date.parse("2026-12-20T10:06:00Z"), kod: "MASRAF_EKLENDI", islem: "giris", tutar_yazi: "500 TL · Diğer giriş · Nakit", kullanici_adi: "ofis1" },
+    new Map()
+  );
+  check(girisSatir.includes("Kasa girişi eklendi"), "P6: GIRIS kaynaklı ekleme 'Kasa girişi eklendi' adıyla görünür");
+
+  const kapSatir = IZ.izSatirMetni(
+    { zaman: Date.parse("2026-12-20T18:00:00Z"), kod: "GUN_KAPATILDI", eski: 20261220, yeni: 1, tutar_yazi: "sayılan 14.000 TL", kullanici_adi: "patron1" },
+    new Map()
+  );
+  check(kapSatir.includes("Gün sonu kapatıldı") && kapSatir.includes("20.12.2026") && kapSatir.includes("sayılan 14.000 TL"), "P6: GUN_KAPATILDI gün ve sayılan tutar gösterir");
+
+  const acSatir = IZ.izSatirMetni(
+    { zaman: Date.parse("2026-12-20T05:30:00Z"), kod: "KASA_ACILIS", eski: 20261220, yeni: 1, tutar_yazi: "devir 2.000 TL", kullanici_adi: "patron1" },
+    new Map()
+  );
+  check(acSatir.includes("Dünden kalan para yazıldı") && acSatir.includes("devir 2.000 TL"), "P6: KASA_ACILIS devir tutarını gösterir");
+
+  // "Yalnız para işlemleri" süzgeci
+  const karisik = [
+    { id: 1, kod: "YAG_GIRILDI" },
+    { id: 2, kod: "TAHSILAT_ALINDI" },
+    { id: 3, kod: "DARA_ALINDI" },
+    { id: 4, kod: "MASRAF_EKLENDI" },
+    { id: 5, kod: "KASA_SILINDI" },
+    { id: 6, kod: "TESLIM_GERI_ALINDI" },
+    { id: 7, kod: "GUN_KAPATILDI" },
+    { id: 8, kod: "KAPANIS_DEGISTI" },
+    { id: 9, kod: "KASA_ACILIS" },
+    { id: 10, kod: "TARIFE_ALTI" },
+    { id: 11, kod: "NOBET_BASLADI" },
+  ];
+  esit(
+    IZ.izSatirSuz(karisik, { yalnizPara: true }).map((x) => x.id),
+    [2, 4, 5, 6, 7, 8, 9, 10],
+    'P6: "Yalnız para işlemleri" süzgeci yalnız para/gün sonu kodlarını bırakır'
+  );
+
+  // goc-iz-para.sql'deki 5 yeni kodun tamamının Türkçe adı var
+  const gocPara = readFileSync(join(root, "cloud/zeytin-sira/goc-iz-para.sql"), "utf8");
+  for (const k of ["TAHSILAT_ALINDI", "MASRAF_EKLENDI", "TESLIM_GERI_ALINDI", "GUN_KAPATILDI", "KASA_ACILIS"]) {
+    check(gocPara.includes("'" + k + "'"), "P6: goc-iz-para.sql içinde " + k);
+    check(typeof IZ.OLAY_ADLARI[k] === "string" && !/^[A-Z_]+$/.test(IZ.OLAY_ADLARI[k]), "P6: OLAY_ADLARI Türkçe ad: " + k);
+  }
+  const izPanelJs = readFileSync(join(js, "izPanel.js"), "utf8");
+  check(izPanelJs.includes("Yalnız para işlemleri") && izPanelJs.includes("iz-yalniz-para"), 'P6: izPanel.js içinde "Yalnız para işlemleri" süzgeci var');
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");

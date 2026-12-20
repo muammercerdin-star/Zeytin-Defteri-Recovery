@@ -7,7 +7,8 @@
 import { kayitCoz, personelAdCoz } from "./anahtar.js";
 import { sebepYazisi } from "./cari.js";
 import { destekModu } from "./destekGorunum.js";
-import { CIHAZ_ROL_ETIKET, izSatirlariBirlestir, izSatirMetni } from "./izHesap.js";
+import { CIHAZ_ROL_ETIKET, izParaOzetMetni, izSatirlariBirlestir, izSatirMetni, izSatirSuz } from "./izHesap.js";
+import { acilisOpu, kapanisOpu } from "./kasaHesap.js";
 import { api, dugme, el, saat } from "./ortak.js";
 import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
 
@@ -23,6 +24,7 @@ const iz = {
   dun: "",
   kisi: "",
   cihazId: "",
+  yalnizPara: false,
   kayitlar: [],
   suzgecler: { cihazlar: [], personeller: [], kullanicilar: [] },
   personelAdlari: new Map(),
@@ -67,6 +69,55 @@ async function sebepleriCoz(kayitlar) {
     }
     const n = anahtar && kisaAd() ? await kayitCoz(anahtar, kisaAd(), "olay", "sebep:" + k.sira_id, k.sebep_sifreli) : null;
     k.sebep_yazi = n && Number(n.sira_id) === Number(k.sira_id) ? sebepYazisi(n) : "(sebep okunamadı)";
+  }
+}
+
+/**
+ * YD17.4 (P6): Para / gün sonu olaylarının şifreli kasa/cari/kapanış/açılış zarflarını
+ * tarayıcıda fabrika veri anahtarıyla çözer. Sunucuda düz metin tutar yoktur.
+ */
+async function paraZarflariniCoz(kayitlar) {
+  const anahtar = veriAnahtarAl();
+  const fabrika = kisaAd();
+  if (!anahtar || !fabrika) {
+    return;
+  }
+  for (const k of kayitlar) {
+    const cozulmus = {};
+    let zarfVar = false;
+    if (k.kasa_veri_sifreli && k.kasa_op_id) {
+      zarfVar = true;
+      cozulmus.kasa = await kayitCoz(anahtar, fabrika, "kasa_hareket", k.kasa_op_id, k.kasa_veri_sifreli);
+    }
+    if (k.kapanis_veri_sifreli && k.kapanis_gun) {
+      zarfVar = true;
+      cozulmus.kapanis = await kayitCoz(anahtar, fabrika, "gun_kapanis", kapanisOpu(k.kapanis_gun), k.kapanis_veri_sifreli);
+    }
+    if (k.acilis_veri_sifreli && k.acilis_gun) {
+      zarfVar = true;
+      cozulmus.acilis = await kayitCoz(anahtar, fabrika, "kasa_acilis", acilisOpu(k.acilis_gun), k.acilis_veri_sifreli);
+    }
+    if (Array.isArray(k.cari_zarflar) && k.cari_zarflar.length > 0) {
+      zarfVar = true;
+      const cozulmusCari = [];
+      for (const z of k.cari_zarflar) {
+        if (!z || !z.op_id || !z.veri_sifreli) {
+          continue;
+        }
+        const c = await kayitCoz(anahtar, fabrika, "cari_hareket", z.op_id, z.veri_sifreli);
+        if (c) {
+          cozulmusCari.push(c);
+        }
+      }
+      cozulmus.cari = cozulmusCari;
+    }
+    if (!zarfVar) {
+      continue;
+    }
+    const ozet = izParaOzetMetni(k, cozulmus);
+    if (ozet) {
+      k.tutar_yazi = ozet;
+    }
   }
 }
 
@@ -131,6 +182,7 @@ async function izYukle() {
     iz.dun = r.body.dun || "";
     iz.kayitlar = Array.isArray(r.body.kayitlar) ? r.body.kayitlar : [];
     await sebepleriCoz(iz.kayitlar);
+    await paraZarflariniCoz(iz.kayitlar);
     iz.suzgecler = r.body.suzgecler || { cihazlar: [], personeller: [], kullanicilar: [] };
     iz.yuklendi = true;
 
@@ -240,22 +292,30 @@ function icerikCiz(kap, sonek) {
     izYukle();
   });
 
+  const paraBtn = dugme("Yalnız para işlemleri", iz.yalnizPara ? "ana kucuk" : "kucuk", () => {
+    iz.yalnizPara = !iz.yalnizPara;
+    ciz();
+  });
+  paraBtn.id = "iz-yalniz-para" + sonek;
+  paraBtn.setAttribute("aria-pressed", iz.yalnizPara ? "true" : "false");
+
   const yenileBtn = dugme("Yenile", "kucuk", () => izYukle());
-  suzGrup.append(kisiSec, cihazSec, yenileBtn);
+  suzGrup.append(kisiSec, cihazSec, paraBtn, yenileBtn);
 
   arac.append(gunGrup, suzGrup);
   kart.append(arac);
 
+  const gosterilen = izSatirSuz(izSatirlariBirlestir(iz.kayitlar), { yalnizPara: iz.yalnizPara });
   if (iz.hata) {
     kart.append(el("p", "hata", iz.hata));
   } else if (iz.yukleniyor) {
     kart.append(el("p", "not", "İz kayıtları yükleniyor…"));
-  } else if (iz.kayitlar.length === 0) {
+  } else if (gosterilen.length === 0) {
     kart.append(el("p", "not", "Seçilen gün ve süzgeçte iz kaydı yok."));
   } else {
     const liste = el("ul", "iz-liste");
     liste.id = "iz-liste" + sonek;
-    for (const k of izSatirlariBirlestir(iz.kayitlar)) {
+    for (const k of gosterilen) {
       const li = el("li", "iz-satir");
       li.dataset.izId = String(k.id);
       li.dataset.izKod = String(k.kod || "");
