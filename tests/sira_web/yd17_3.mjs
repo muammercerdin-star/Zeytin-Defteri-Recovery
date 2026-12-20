@@ -358,5 +358,23 @@ function esit(a, b, m) {
   );
 }
 
+// ================================================================ H6: Çiftçi bulma sayfası (web)
+{
+  const bulHtml = oku(siraKok, "bul/index.html");
+  const bulJs = oku(siraKok, "js/bul.js");
+
+  check(bulHtml.includes("Yağhanenin adı (ör. Ortahan)"), "H6: yağhane adı etiketi korunur");
+  check(bulHtml.includes('id="ek-tur"'), "H6: ikinci bilgi türü seçici var");
+  check(bulHtml.includes('value="tel"') && bulHtml.includes('value="kasa"') && bulHtml.includes('value="dokme"'), "H6: telefon, kasa/çuval ve dökme (kg) seçenekleri var");
+  check(bulHtml.includes("Dökme (kg)"), "H6: dökme kilo seçeneği görünür");
+  const ekInput = bulHtml.match(/<input id="ek"[^>]*>/);
+  const ekMax = ekInput && ekInput[0].match(/maxlength="(\d+)"/);
+  check(Boolean(ekMax) && Number(ekMax[1]) >= 4, "H6: #ek en az 4 haneli dökme kilosuna izin verir (maxlength=" + (ekMax ? ekMax[1] : "yok") + ")");
+  check(!/style\s*=/.test(bulHtml) && !/<script(?![^>]*src=)/.test(bulHtml), "H6: bul/index.html CSP uyumlu (satır içi stil/betik yok)");
+  check(bulJs.includes("fabrika: form.fabrika.value.trim(),"), "H6: bul.js yağhane adındaki boşluk ve Türkçe karakterleri kesmeden sunucuya gönderir");
+  check(bulJs.includes('toLocaleLowerCase("tr-TR")'), "H6: bul.js Türkçe küçük harf desteği korunur");
+  check(bulJs.includes("Dökme zeytin kilosu (kg)") && bulJs.includes('girisTipi: "decimal"'), "H6: dökme seçilince etiket ve decimal klavye güncellenir");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");
 process.exit(bad ? 1 : 0);
