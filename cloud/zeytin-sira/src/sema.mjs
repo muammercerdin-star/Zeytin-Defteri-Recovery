@@ -87,6 +87,11 @@ export async function gocKasaVar(db) {
   return true;
 }
 
+/** goc-kasa-acilis.sql (YD17.1 K1) uygulanmış mı: gün içi şifreli açılış devri tablosu. */
+export async function gocKasaAcilisVar(db) {
+  return sutunVar(db, "kasa_acilis", "gun");
+}
+
 /** goc-kantar.sql'in eklediği sira sütunları (T8: brüt / ara / dara tartım, şifreli plaka, kaynak). */
 export const GOC_KANTAR_SUTUNLARI = [
   ["sira", "brut_kg"],

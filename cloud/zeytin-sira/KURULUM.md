@@ -151,6 +151,12 @@ veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bi
    sebep şifreli cari düzeltme satırında yine durur). Ödemeli kayıtta cari düzeltme satırı göç istemez (`cari_hareket` aynen).
 3. Canlıda göçler yalnız elle tetiklenen `sira-goc` akışıyla çalıştırılır; Worker'dan ÖNCE uygulanması gerekmez.
 
+## 4i. Kullanılabilirlik paketi göçleri (YD17.1; isteğe bağlı)
+
+1. **Göç sırası:** 4h'deki zincirden SONRA → **`goc-kasa-acilis.sql`** (K1: `kasa_acilis` tablosu, gün içi şifreli açılış devri; `gun_kapanis`'e dokunmaz). Tablo kopyalamaz, `CREATE TABLE IF NOT EXISTS` ile korunur; tekrar çalıştırmak zararsızdır.
+2. Göç uygulanmadan da sistem çalışır: `/api/yaghane/kasa-acilis` 503 `GOC_GEREKLI` döner, Kasa ve Gün sonu mevcut önceki kapanış devriyle çalışmaya devam eder.
+3. Canlıda göçler yalnız elle tetiklenen `sira-goc` akışıyla çalıştırılır; Worker'dan ÖNCE uygulanması gerekmez.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

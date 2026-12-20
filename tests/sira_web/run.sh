@@ -34,3 +34,5 @@ node --no-warnings tests/sira_web/iz.mjs
 node --no-warnings tests/sira_web/yagci.mjs
 # YD17: pilot öncesi düzeltmeler (M1 kilo düzeltmesi formu, cari farkı, sebep; zs-51).
 node --no-warnings tests/sira_web/yd17.mjs
+# YD17.1: kullanılabilirlik düzeltmeleri (K1–K10; zs-52).
+node --no-warnings tests/sira_web/yd17_1.mjs

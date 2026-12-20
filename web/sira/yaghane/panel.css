@@ -263,6 +263,13 @@ html.yeni-panel .panel-kasa-alan.gizli { display: none; }
 .panel-kasa-satir-form > p { flex: 1 1 100%; margin: 0; }
 .panel-kasa-arac { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
 .panel-kasa-arac .panel-kasa-alan { flex: 1 1 320px; max-width: 520px; }
+/* YD17.1 (K1): Kasa sayfası en üstünde "Dünden kalan para" kutusu. */
+html.yeni-panel .panel-kasa-acilis { margin: 14px 0 16px; padding: 14px 18px; }
+.panel-kasa-acilis-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.panel-kasa-acilis-etiket { font-size: 16px; font-weight: 700; color: var(--yazi); margin: 0; }
+.panel-kasa-acilis-form input { width: 150px; min-height: 44px; font-size: 18px; font-weight: 700; border-radius: 10px; }
+.panel-kasa-acilis-birim { font-size: 16px; font-weight: 700; color: var(--p-soluk); }
+.panel-kasa-acilis-not { margin: 8px 0 0; }
 .panel-kasa-tablo td.ad a { font-weight: 800; color: var(--yazi); }
 .panel-kasa-b { color: var(--kirmizi); font-weight: 800; }
 .panel-kasa-a { color: var(--yesil); font-weight: 800; }

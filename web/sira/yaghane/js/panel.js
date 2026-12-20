@@ -753,7 +753,13 @@ export function panelBagla(yardim) {
     kasaTemizle: kasaOnbellekTemizle,
     ureticilerHazir: () => kantarUreticilerYenilendi(),
   });
-  kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
+  kasaDefteriYardimi({
+    ...yardim,
+    baslik: ustBaslik,
+    rozet: rozetleriYaz,
+    paraBeklet,
+    kasaGuncellendi: () => v6Verisi(panel.veri, panel.anahtarDurumu),
+  });
   smsYardimi(yardim);
   bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
   stokYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });

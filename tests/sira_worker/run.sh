@@ -58,3 +58,5 @@ node --no-warnings tests/sira_worker/dolum.mjs
 # YD17: pilot öncesi düzeltmeler (M1 kilo düzeltmesi + cari düzeltme satırı + şifreli sebep, goc-duzeltme-sebep.sql;
 # M2 hat_bos / 409 HAT_DOLU, goc-durakla-2.sql durak_ms, geri almada sıfırlama, tahmin ve makine saati).
 node --no-warnings tests/sira_worker/yd17.mjs
+# YD17.1: kullanılabilirlik düzeltmeleri (K1 goc-kasa-acilis, K8d goc-stok-2, K10b /gun sorgu ölçümü).
+node --no-warnings tests/sira_worker/yd17_1.mjs

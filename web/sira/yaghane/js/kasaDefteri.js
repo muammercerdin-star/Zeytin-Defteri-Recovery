@@ -10,9 +10,9 @@ import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { kantarPlakasi } from "./kantarPanel.js";
 import {
-  KASA_FILTRELERI, KASA_SEKILLERI, MASRAF_KATEGORILERI, beklenenNakit, devirBul, donemAraligi, donemMasraflari,
-  duzeltilmisNesne, girisNesnesi, gunKaydir, gunToplami, iptalNesnesi, kapanisNesnesi, kapanisOpu, kasaSuz,
-  kasadakiNakit, kategoriAdi, kategoriListesi, masrafNesnesi, nakitFarki,
+  KASA_FILTRELERI, KASA_SEKILLERI, MASRAF_KATEGORILERI, acilisDevriNesnesi, acilisOpu, beklenenNakit, devirBul,
+  donemAraligi, donemMasraflari, duzeltilmisNesne, girisNesnesi, gunDevriBul, gunKaydir, gunToplami, iptalNesnesi,
+  kapanisNesnesi, kapanisOpu, kasaSuz, kasadakiNakit, kategoriAdi, kategoriListesi, masrafNesnesi, nakitFarki,
 } from "./kasaHesap.js";
 import { tahsilatIcinSec, ureticiAdi } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
@@ -219,6 +219,18 @@ async function kapanisCoz(r) {
   return { ...n, ...meta };
 }
 
+async function acilisCoz(r) {
+  if (!r) {
+    return null;
+  }
+  const n = await coz("kasa_acilis", acilisOpu(r.gun), r.veri_sifreli);
+  const meta = { gun: r.gun, zaman: r.zaman, surum: r.surum, kullanici_adi: r.kullanici_adi };
+  if (!n) {
+    return { ...meta, cozulemedi: true };
+  }
+  return { ...n, ...meta };
+}
+
 /** Sayfalı kasa listesi (sorgu: "gun=…" ya da boş = hepsi). Hata olursa null. */
 async function satirlariCek(sorgu) {
   const satirlar = [];
@@ -245,18 +257,23 @@ async function gunBilgisi(gun) {
   if (d.gunler.has(gun)) {
     return d.gunler.get(gun);
   }
-  const [satirlar, kendi, onceki] = await Promise.all([
+  const [satirlar, kendi, onceki, acilisR] = await Promise.all([
     satirlariCek("gun=" + gun),
     api("/api/yaghane/gun-kapanis?gun=" + gun).catch(() => null),
     api("/api/yaghane/gun-kapanis?son=1&once=" + gun).catch(() => null),
+    api("/api/yaghane/kasa-acilis?gun=" + gun).catch(() => null),
   ]);
   if (!satirlar || !kendi || kendi.status !== 200 || !onceki || onceki.status !== 200) {
     return null;
   }
+  const acilisGoc = Boolean(acilisR && acilisR.status === 200);
+  const acilisHam = acilisGoc && acilisR.body ? acilisR.body.acilis : null;
   const bilgi = {
     satirlar,
     kapanis: await kapanisCoz(kendi.body.kapanis),
     onceki: await kapanisCoz(onceki.body.kapanislar[0] || null),
+    acilis: await acilisCoz(acilisHam),
+    acilisGoc,
   };
   d.gunler.set(gun, bilgi);
   return bilgi;
@@ -285,9 +302,9 @@ async function sonKapanislar() {
   return d.sonKapanislar;
 }
 
-/** Devir: bir önceki kapanışın sayılan nakdi (kasaHesap.devirBul). */
+/** Devir: önce o günün kaydedilmiş açılış devri (kasa_acilis), yoksa bir önceki kapanışın sayılan nakdi. */
 function devirOf(bilgi, gun) {
-  return devirBul(bilgi.onceki ? [bilgi.onceki] : [], gun);
+  return gunDevriBul(bilgi.acilis, bilgi.onceki ? [bilgi.onceki] : [], gun);
 }
 
 /** Bugün kapanmadı mı (Gün sonu rozeti). Bilinmiyorsa (yüklenmedi, defter kapalı) false. */
@@ -297,6 +314,18 @@ export function gunSonuAcikMi() {
   }
   const b = d.gunler.get(bugun());
   return Boolean(b) && !b.kapanis;
+}
+
+/** Salt okunur: bugünün geçerli devri (kasa_acilis veya önceki kapanış); yüklenmediyse null. */
+export function kasaBugunDevri() {
+  if (!defterHazir() || !bugun()) {
+    return null;
+  }
+  const b = d.gunler.get(bugun());
+  if (!b) {
+    return null;
+  }
+  return devirOf(b, bugun());
 }
 
 /**
@@ -529,6 +558,10 @@ async function kasaCiz(kap) {
   baslik("Kasa", ust);
   kap.textContent = "";
   kap.append(kasaAraclari(gun, bugunMu));
+  const acilisKutu = acilisDevriKarti(bilgi, gun, bugunMu);
+  if (acilisKutu) {
+    kap.append(acilisKutu);
+  }
   if (bilgi.kapanis) {
     const bant = el("p", "panel-kasa-bant", "Bu gün " + saat(bilgi.kapanis.zaman) + "'te kapatıldı" + (bilgi.kapanis.kullanici_adi ? " (" + bilgi.kapanis.kullanici_adi + ")" : "") + ". Değişiklikten sonra gün sonunu yeniden kapatın.");
     bant.id = "kasa-kapali-bant";
@@ -615,6 +648,84 @@ function gunSec(gun) {
   kasaDefteriSayfa("kasa");
 }
 
+/**
+ * YD17.1 (K1): Kasa sayfasının en üstünde "Dünden kalan para: ___ TL [Kaydet]".
+ * Önceki gün kapatıldıysa sayılan nakitle dolu gelir, kâtip yalnız onaylar.
+ * Kaydedilince kasa_acilis tablosuna şifreli yazılır; Kasa ve Gösterge hemen güncellenir.
+ */
+function acilisDevriKarti(bilgi, gun, bugunMu) {
+  if (bilgi.acilisGoc === false) {
+    return null;
+  }
+  const kutu = el("section", "kart panel-kasa-acilis");
+  kutu.id = "kasa-acilis-kutu";
+  const form = el("form", "panel-kasa-acilis-form");
+  form.noValidate = true;
+  const etiket = el("label", "panel-kasa-acilis-etiket", bugunMu ? "Dünden kalan para:" : "Açılış devri:");
+  etiket.htmlFor = "kasa-acilis-tutar";
+  const giris = el("input");
+  giris.id = "kasa-acilis-tutar";
+  giris.autocomplete = "off";
+  giris.inputMode = "decimal";
+  giris.placeholder = "0";
+  const kayitli = bilgi.acilis && !bilgi.acilis.cozulemedi && Number.isSafeInteger(bilgi.acilis.devir_kurus);
+  const oncekiVar = bilgi.onceki && !bilgi.onceki.cozulemedi && Number.isSafeInteger(bilgi.onceki.sayilan_kurus);
+  let varsayilanKaynak = "elle";
+  let aciklama = "Kasadaki nakit hesabı için dünden kalan parayı yazıp Kaydet'e basın.";
+  if (kayitli) {
+    giris.value = tlKutusu(bilgi.acilis.devir_kurus);
+    aciklama = "Kaydedildi (" + saat(bilgi.acilis.zaman) + ")" + (bilgi.acilis.kullanici_adi ? " · " + bilgi.acilis.kullanici_adi : "");
+  } else if (oncekiVar) {
+    giris.value = tlKutusu(bilgi.onceki.sayilan_kurus);
+    varsayilanKaynak = "onay";
+    aciklama = kisaGun(bilgi.onceki.gun) + " sayılan nakdiyle dolu; doğruysa Kaydet ile onaylayın.";
+  } else if (bilgi.acilis && bilgi.acilis.cozulemedi) {
+    aciklama = "Kayıtlı açılış devri bu cihazın anahtarıyla okunamadı; yeniden yazıp kaydedebilirsiniz.";
+  }
+  const tl = el("span", "panel-kasa-acilis-birim", "TL");
+  const kaydet = el("button", "ana", "Kaydet");
+  kaydet.type = "submit";
+  kaydet.id = "kasa-acilis-kaydet";
+  const not = el("p", "not panel-kasa-acilis-not", aciklama);
+  not.id = "kasa-acilis-not";
+  form.append(etiket, giris, tl, kaydet);
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const ham = String(giris.value || "").trim();
+    const kurus = ham === "" ? null : kurusOku(ham);
+    const kaynak = varsayilanKaynak === "onay" && oncekiVar && kurus === bilgi.onceki.sayilan_kurus ? "onay" : "elle";
+    const sonuc = acilisDevriNesnesi(kurus, kaynak);
+    if (kurus === null || sonuc.hata) {
+      mesaj(kurus === null ? "Dünden kalan parayı TL olarak yaz (örn. 2.500)." : sonuc.hata, "hata");
+      return;
+    }
+    kaydet.disabled = true;
+    kaydet.textContent = "Kaydediliyor…";
+    try {
+      const op = acilisOpu(gun);
+      const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "kasa_acilis", op, sonuc.nesne);
+      const r = await api("/api/yaghane/kasa-acilis", "POST", { gun, veri_sifreli: veriSifreli }).catch(() => null);
+      if (!r || (r.status !== 200 && r.status !== 201)) {
+        mesaj(hataMetni(r, "İnternet yok; dünden kalan para kaydedilemedi."), "hata");
+        return;
+      }
+      gunUnut(gun);
+      d.gunsonu.iz = null;
+      mesaj("Dünden kalan para kaydedildi: " + tlYaz(kurus) + ".");
+      await kasaDefteriSayfa("kasa");
+      await gostergeYenile(true);
+      if (d.yardim.kasaGuncellendi) {
+        d.yardim.kasaGuncellendi();
+      }
+    } finally {
+      kaydet.disabled = false;
+      kaydet.textContent = "Kaydet";
+    }
+  });
+  kutu.append(form, not);
+  return kutu;
+}
+
 function ozetKart(ad, deger, alt, sinif) {
   const a = el("article", "panel-ozet-kart" + (sinif ? " " + sinif : ""));
   a.append(el("h3", "panel-ozet-kart-ad", ad), el("p", "panel-ozet-deger", deger));
@@ -636,9 +747,9 @@ function ozetKartlari(bilgi, t, gun) {
   const kartlar = el("div", "panel-ozet-kartlar panel-kasa-kartlar");
   const devir = devirOf(bilgi, gun);
   const nakit = kasadakiNakit(devir, t);
-  let alt = "devir bilinmiyor: gün sonunda açılış devri girilir";
+  let alt = "devir bilinmiyor: yukarıdan dünden kalan parayı kaydedin";
   if (devir && devir.cozulemedi) {
-    alt = "önceki kapanış okunamadı";
+    alt = "önceki devir okunamadı";
   } else if (devir) {
     alt = "devir " + tutarYaz(devir.devir) + " + giriş " + tutarYaz(t.nakitGiris) + " − çıkış " + tutarYaz(t.nakitCikis);
   }
@@ -1210,13 +1321,14 @@ function gunSonuKantarUyarisi(aciklar) {
   return k;
 }
 
-/** Devir (kuruş) ve açılış mı: önceki kapanış yoksa elle girilen açılış devri. Bilinmiyorsa devir null. */
+/** Devir (kuruş) ve açılış mı: önceki kapanış yoksa kaydedilmiş açılış devri ya da elle girilen açılış devri. */
 function gunSonuDevri(durum) {
   if (durum.devir && durum.devir.cozulemedi) {
-    return { devir: null, acilis: false, hata: "Önceki kapanış bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor." };
+    return { devir: null, acilis: false, hata: "Önceki kapanış veya açılış devri bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor." };
   }
   if (durum.devir) {
-    return { devir: durum.devir.devir, acilis: false };
+    const ilkAcilis = durum.devir.kaynak === "acilis" && !durum.bilgi.onceki;
+    return { devir: durum.devir.devir, acilis: ilkAcilis };
   }
   const k = kurusOku(d.gunsonu.acilis);
   if (k === null || String(d.gunsonu.acilis).trim() === "") {
@@ -1239,7 +1351,10 @@ function hesapSatiri(ad, deger, sinif, id) {
 function beklenenKarti(durum) {
   const k = kart("Beklenen nakit", "panel-gunsonu-beklenen");
   if (durum.devir && !durum.devir.cozulemedi) {
-    k.append(hesapSatiri("Devir (" + kisaGun(durum.devir.gun) + " sayılan nakit)", tlYaz(durum.devir.devir)));
+    const devirBaslik = durum.devir.kaynak === "acilis"
+      ? "Dünden kalan para (açılış devri)"
+      : "Devir (" + kisaGun(durum.devir.gun) + " sayılan nakit)";
+    k.append(hesapSatiri(devirBaslik, tlYaz(durum.devir.devir)));
   } else if (durum.devir && durum.devir.cozulemedi) {
     k.append(el("p", "hata", "Önceki kapanış bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor."));
   } else {
@@ -1397,7 +1512,7 @@ function fisVerisi(durum, h, zaman, surum) {
     gunYazi: gunYazisi(durum.gun),
     zaman,
     kullanici: d.veri && d.veri.ben ? d.veri.ben.kullanici_adi : "",
-    devirYazi: h.acilis ? "Açılış devri" : "Devir (" + kisaGun(durum.devir.gun) + ")",
+    devirYazi: h.acilis || (durum.devir && durum.devir.kaynak === "acilis") ? "Açılış devri" : "Devir (" + kisaGun(durum.devir.gun) + ")",
     devir: h.devir,
     nakitGiris: t.nakitGiris,
     nakitCikis: t.nakitCikis,
@@ -1546,7 +1661,7 @@ async function gostergeYenile(zorla) {
     gostergeCiz(bugunBilgi);
     return;
   }
-  if (d.gostergeYukleniyor || d.sayfa !== "ozet") {
+  if (d.gostergeYukleniyor || (!zorla && d.sayfa !== "ozet")) {
     gostergeCiz(bugunBilgi || null);
     return;
   }
@@ -1557,6 +1672,9 @@ async function gostergeYenile(zorla) {
     d.gostergeZamani = Date.now();
     gostergeCiz(bilgi);
     rozetleriYenile();
+    if (d.yardim.kasaGuncellendi) {
+      d.yardim.kasaGuncellendi();
+    }
   } catch {
     gostergeCiz(null);
   } finally {
@@ -1569,7 +1687,16 @@ function gostergeCiz(bilgi) {
   kap.textContent = "";
   const izgara = el("div", "panel-kasa-gosterge-izgara");
   const t = bilgi ? gunToplami(bilgi.satirlar) : null;
-  const netKart = ozetKart("Kasa · bugün net", t ? tlYaz(t.net) : "—", t ? "giren " + tutarYaz(t.giris.toplam) + " · çıkan " + tutarYaz(t.cikis.toplam) : "kasa okunamadı", "panel-kasa-net");
+  const devir = bilgi ? devirOf(bilgi, bugun()) : null;
+  const nakit = t && devir ? kasadakiNakit(devir, t) : null;
+  let alt = "kasa okunamadı";
+  if (t) {
+    alt = "giren " + tutarYaz(t.giris.toplam) + " · çıkan " + tutarYaz(t.cikis.toplam);
+    if (nakit !== null) {
+      alt += " · kasadaki nakit " + tlYaz(nakit);
+    }
+  }
+  const netKart = ozetKart("Kasa · bugün net", t ? tlYaz(t.net) : "—", alt, "panel-kasa-net");
   netKart.id = "ozet-kasa-net";
   netKart.append(baglanti("#kasa", "Kasa →", "panel-ozet-git"));
   const tabloKart = kart("Bugünkü kasa hareketleri", "panel-kasa-son");

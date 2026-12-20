@@ -36,7 +36,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaAcilisVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
   dolumAyari,
@@ -2185,6 +2185,62 @@ const KAPANIS_ALANLARI =
 
 async function kapanisBul(db, o, gun) {
   return db.prepare("SELECT " + KAPANIS_ALANLARI + " WHERE g.yaghane_id = ? AND g.gun = ?").bind(o.yaghane_id, gun).first();
+}
+
+const GOC_KASA_ACILIS = "Açılış devri için veritabanı güncellemesi (goc-kasa-acilis.sql) henüz uygulanmadı.";
+
+const KASA_ACILIS_ALANLARI =
+  "a.gun, a.veri_sifreli, a.zaman, a.surum, k.kullanici_adi FROM kasa_acilis a " +
+  "LEFT JOIN kullanici k ON k.id = a.kullanici_id AND k.yaghane_id = a.yaghane_id";
+
+async function kasaAcilisBul(db, o, gun) {
+  return db.prepare("SELECT " + KASA_ACILIS_ALANLARI + " WHERE a.yaghane_id = ? AND a.gun = ?").bind(o.yaghane_id, gun).first();
+}
+
+async function gocKasaAcilisGerekli(db) {
+  if (!(await gocKasaAcilisVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_KASA_ACILIS);
+  }
+}
+
+/**
+ * GET /api/yaghane/kasa-acilis?gun=YYYY-AA-GG → {acilis | null, kasa_gunu} (YD17.1 K1).
+ * Gün içi şifreli açılış devrini döner; gun_kapanis'e dokunmaz. Ofis ve patron okur.
+ */
+async function kasaAcilisGetir(request, env, simdi) {
+  const o = await kasaOturumu(request, env, simdi);
+  await gocKasaAcilisGerekli(env.DB);
+  const url = new URL(request.url);
+  const bugun = kasaGunu(o, simdi);
+  const gun = sorguGunu(url, "gun") || bugun;
+  const r = await kasaAcilisBul(env.DB, o, gun);
+  return json({ acilis: r ? kapanisSatiri(r) : null, kasa_gunu: bugun });
+}
+
+/**
+ * POST /api/yaghane/kasa-acilis {gun, veri_sifreli}: gün içi açılış devri kaydı/güncellemesi (YD17.1 K1).
+ * AAD: tablo "kasa_acilis", op_id = "kasa_acilis|" + gun. Sunucu tutarı göremez; gun_kapanis'e dokunmaz.
+ */
+async function kasaAcilisYaz(request, env, simdi) {
+  const o = await kasaOturumu(request, env, simdi);
+  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  await gocKasaAcilisGerekli(env.DB);
+  const veri = await govdeOku(request);
+  anahtarIziDenetle(request, o, veri, Hata);
+  const gun = gunOku(veri.gun);
+  const sifreli = veriOku(veri.veri_sifreli);
+  if (gun > kasaGunu(o, simdi)) {
+    throw new Hata(400, "GELECEK_GUN", "Gelecekteki bir gün için açılış devri kaydedilemez.");
+  }
+  const db = env.DB;
+  const mevcut = await kasaAcilisBul(db, o, gun);
+  await db.prepare(
+    "INSERT INTO kasa_acilis (yaghane_id, gun, veri_sifreli, kullanici_id, zaman, surum) VALUES (?, ?, ?, ?, ?, 1) " +
+      "ON CONFLICT (yaghane_id, gun) DO UPDATE SET " +
+      "veri_sifreli = excluded.veri_sifreli, kullanici_id = excluded.kullanici_id, zaman = excluded.zaman, surum = surum + 1"
+  ).bind(o.yaghane_id, gun, sifreli, o.kullanici_id, simdi).run();
+  const guncel = await kasaAcilisBul(db, o, gun);
+  return json({ acilis: kapanisSatiri(guncel), guncellendi: Boolean(mevcut) }, mevcut ? 200 : 201);
 }
 
 /**
@@ -4562,6 +4618,12 @@ async function apiYonlendir(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/gun-kapanis" && yontem === "POST") {
       return await kapanisYaz(request, env, simdi, ctx);
+    }
+    if (yol === "/api/yaghane/kasa-acilis" && yontem === "GET") {
+      return await kasaAcilisGetir(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kasa-acilis" && yontem === "POST") {
+      return await kasaAcilisYaz(request, env, simdi);
     }
     if (yol === "/api/yaghane/durakla" && yontem === "POST") {
       return await duraklat(request, env, simdi, ctx);
