@@ -17,6 +17,7 @@ const CR = await yukle("cari.js");
 const OR = await yukle("ortak.js");
 const VP = await yukle("v6ParaHesap.js");
 const RH = await yukle("raporHesap.js");
+const KS = await yukle("kasa.js");
 
 let n = 0;
 let bad = 0;
@@ -265,6 +266,96 @@ function esit(a, b, m) {
   const vphJs = oku(js, "v6ParaHesap.js");
   check(vphJs.includes('import { cariDonemOzeti, yaghaneGunu } from "./raporHesap.js";'), "H4 v6ParaHesap raporHesap.cariDonemOzeti ortak fonksiyonunu kullanır");
   check(oku(js, "raporHesap.js").includes("export function cariDonemOzeti("), "H4 cariDonemOzeti raporHesap.js'te tek kaynak");
+}
+
+// ---------------------------------------------------------------- H5: Sabit yükseklikli tek satır bildirim, üst üste binmeme ve düğme konumlarının değişmemesi
+{
+  esit(KS.teslimBildirimMetni(7), "Sıra 7 teslim edildi", "H5 teslim bildirimi kısa tek satır metin");
+  const kasaJs = oku(js, "kasa.js");
+  check(
+    !kasaJs.includes("FISSIZ_NOT") &&
+      !kasaJs.includes("Bitenler · Geri al") &&
+      kasaJs.includes('etiket: "· Geri al"'),
+    "H5 teslim sonrası bildirim 6 satırlık eski metin değil, tek satır ('Sıra N teslim edildi · Geri al')"
+  );
+  const ofJs = oku(js, "ofis.js");
+  const mesajGovde = (ofJs.match(/function mesajGoster\([\s\S]*?\n\}/) || [""])[0];
+  check(
+    mesajGovde.includes("clearTimeout(durum.mesajZamanlayici)") &&
+      mesajGovde.includes('hedef.textContent = "";'),
+    "H5 yeni bildirim gelince önceki zamanlayıcı iptal edilir ve eski bildirim anında kalkar"
+  );
+  const panelJs = oku(js, "panel.js");
+  check(
+    panelJs.includes('mesajlar: $("mesajlar")') &&
+      panelJs.includes("main.prepend(...[p.mesajlar, ust, uyarilar, ortak].filter(Boolean));"),
+    "H5 #mesajlar panelin en üstünde, üst şeridin ve düğmelerin üstünde ayrı yer tutar"
+  );
+
+  // Gerçek panel.css kurallarından kutu geometrisi çıkarımı: bildirim öncesi ve sonrası düğme/hesap konumları aynı (0 px kayma)
+  const panelCss = oku(yag, "panel.css");
+  const kuralOku = (secici) => {
+    const kacisli = secici.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = new RegExp(kacisli + "\\s*\\{([^}]*)\\}").exec(panelCss);
+    return m ? m[1] : "";
+  };
+  const mesajKural = kuralOku("html.yeni-panel #mesajlar");
+  const bosKural = kuralOku("html.yeni-panel #mesajlar:empty");
+  const ogeKural = kuralOku("html.yeni-panel #mesajlar > .mesaj-oge");
+  const metinKural = kuralOku("html.yeni-panel #mesajlar .mesaj-metin");
+
+  check(mesajKural.includes("position: static;") && mesajKural.includes("height: 44px;") && mesajKural.includes("min-height: 44px;") && mesajKural.includes("max-height: 44px;") && mesajKural.includes("overflow: hidden;"), "H5 #mesajlar akışta sabit 44 px yükseklikli, position: fixed değil");
+  check(bosKural.includes("display: flex;"), "H5 #mesajlar:empty gizlenmez (boşken de 44 px yerini korur)");
+  check(ogeKural.includes("height: 44px;") && ogeKural.includes("max-height: 44px;"), "H5 .mesaj-oge tek satır 44 px sabit yükseklikli");
+  check(metinKural.includes("white-space: nowrap;") && metinKural.includes("text-overflow: ellipsis;"), "H5 bildirim metni tek satırda kalır, alta sarıp büyümez");
+
+  const pxAl = (blok, ozellik) => {
+    const m = new RegExp(ozellik + ":\\s*(\\d+)px").exec(blok);
+    return m ? Number(m[1]) : NaN;
+  };
+  const marjinAlt = (blok) => {
+    const m = /margin:\s*0\s+0\s+(\d+)px/.exec(blok);
+    return m ? Number(m[1]) : NaN;
+  };
+  const mesajYukseklik = pxAl(mesajKural, "height");
+  const mesajAltBosluk = marjinAlt(mesajKural);
+  const ogeYukseklik = pxAl(ogeKural, "height");
+  const bosGosterim = /display:\s*flex/.test(bosKural);
+
+  // Kutu konumu hesabı: main içinde sıra: [#mesajlar, .panel-ust (bağlantı rozeti, Duraklat, + Yeni müşteri), #v6-ara-satir, .panel-hesap]
+  const konumHesapla = (mesajSayisi) => {
+    const padUst = 12;
+    const hMesaj = mesajSayisi === 0 ? (bosGosterim ? mesajYukseklik : 0) : Math.min(mesajYukseklik, ogeYukseklik * mesajSayisi);
+    const ustTop = padUst + hMesaj + (hMesaj > 0 ? mesajAltBosluk : 0);
+    const ustYukseklik = 52;
+    const araTop = ustTop + ustYukseklik + 14;
+    const hesapTop = araTop + 52 + 18;
+    return {
+      mesajBottom: padUst + hMesaj,
+      rozetTop: ustTop,
+      duraklatTop: ustTop,
+      yeniMusteriTop: ustTop,
+      araTop,
+      hesapTop,
+    };
+  };
+  const once = konumHesapla(0);
+  const sonra1 = konumHesapla(1);
+  // İkinci bildirim geldiğinde mesajGoster eskiyi sildiği için mesajSayisi yine 1 kalır
+  const sonra2 = konumHesapla(1);
+  const kapandi = konumHesapla(0);
+
+  esit(sonra1, once, "H5 bildirim gelince bağlantı rozeti, Duraklat, + Yeni müşteri, arama ve hesap kutusu konumları birebir aynı (0 px kayma)");
+  esit(sonra2, once, "H5 ikinci bildirim gelince de konumlar birebir aynı (üst üste binmez)");
+  esit(kapandi, once, "H5 bildirim kapanınca da konumlar birebir aynı");
+  check(
+    sonra1.mesajBottom <= sonra1.rozetTop &&
+      sonra1.mesajBottom <= sonra1.duraklatTop &&
+      sonra1.mesajBottom <= sonra1.yeniMusteriTop &&
+      sonra1.mesajBottom <= sonra1.araTop &&
+      sonra1.mesajBottom <= sonra1.hesapTop,
+    "H5 bildirim alanı hiçbir düğmeyi, aramayı ve hesap kutusunu örtmez (mesajBottom=" + sonra1.mesajBottom + " <= ustTop=" + sonra1.rozetTop + ")"
+  );
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");

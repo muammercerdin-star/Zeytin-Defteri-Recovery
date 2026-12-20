@@ -1769,8 +1769,10 @@ function fisDagitimBilgisi(dag) {
   };
 }
 
-/** YD17 (M3): fişsiz teslimin mesaj eki. */
-const FISSIZ_NOT = " Fiş yazdırılmadı; Bitenler’deki “Sıkım fişi” ile sonra basılabilir.";
+/** YD17.3 (H5): Tek satır teslim bildirimi metni ("Sıra 7 teslim edildi"). Eylem: "· Geri al". */
+export function teslimBildirimMetni(siraNo) {
+  return "Sıra " + siraNo + " teslim edildi";
+}
 
 function fisBas(s, ad, teslimAni, hesap, yagOdeme, ek) {
   const v = k.veri;
@@ -1893,7 +1895,7 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
         if (!fissiz) {
           fisBas(s, t.ad, c.body.teslim, hesap, h.ucret.yagOdeme, fisEk);
         }
-        await teslimSonra(s.id, "Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : ".") + " (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""));
+        await teslimSonra(s.id, teslimBildirimMetni(s.sira_no));
       } })) {
         return;
       }
@@ -1908,11 +1910,7 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
       if (k.yardim.kasaTemizle) {
         k.yardim.kasaTemizle();
       }
-      mesaj(
-        "Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : ".") + " (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""),
-        "bilgilendirme",
-        { href: "#bitenler", etiket: "Bitenler · Geri al" }
-      );
+      mesaj(teslimBildirimMetni(s.sira_no), "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" });
     }
     k.t = null;
     stokOnbellekTemizle();
@@ -1966,7 +1964,7 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
       if (!fissiz) {
         fisBas(s, t.ad, c.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: ureticiBakiyesi(t.ureticiId), odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: ureticiBakiyesi(t.ureticiId) }, Number(s.yag_kg) - teslimYag, fisEk);
       }
-      await teslimSonra(s.id, "Sıra " + s.sira_no + " · yağ teslim edildi. (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""));
+      await teslimSonra(s.id, teslimBildirimMetni(s.sira_no));
     } })) {
       return;
     }
@@ -1979,7 +1977,7 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
     if (!fissiz) {
       fisBas(s, t.ad, r.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: bak, odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: bak }, Number(s.yag_kg) - teslimYag, fisEk);
     }
-    mesaj("Sıra " + s.sira_no + " · yağ teslim edildi. (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""), "bilgilendirme", { href: "#bitenler", etiket: "Bitenler · Geri al" });
+    mesaj(teslimBildirimMetni(s.sira_no), "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" });
     k.t = null;
     stokOnbellekTemizle();
     if (k.yardim.kasaTemizle) {
@@ -1999,7 +1997,7 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
 }
 
 async function teslimSonra(siraId, metin) {
-  mesaj(metin, "bilgilendirme", { href: "#bitenler", etiket: "Bitenler · Geri al" });
+  mesaj(metin, "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" });
   if (k.t && k.t.siraId === siraId) {
     k.t = null;
   }

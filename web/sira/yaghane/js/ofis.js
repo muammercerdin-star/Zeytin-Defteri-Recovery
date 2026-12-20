@@ -79,6 +79,7 @@ const durum = {
   ilkYenidenZamanlayici: null,
   sonBenPatron: null,
   zorlaCiz: false,
+  mesajZamanlayici: null,
 };
 const $ = (id) => document.getElementById(id);
 
@@ -87,6 +88,12 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   if (!hedef) {
     return;
   }
+  if (durum.mesajZamanlayici) {
+    clearTimeout(durum.mesajZamanlayici);
+    durum.mesajZamanlayici = null;
+  }
+  // YD17.3 (H5): Yeni bildirim gelince eskisi kalkar; bildirimler üst üste binmez.
+  hedef.textContent = "";
   const kutu = el("div", "mesaj-oge " + tur);
   kutu.setAttribute("role", tur === "hata" || tur === "uyari" ? "alert" : "status");
   kutu.append(el("span", "mesaj-metin", metin));
@@ -106,7 +113,10 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   kutu.append(kapat);
   hedef.appendChild(kutu);
   const sure = ek && ek.href ? 15000 : 12000;
-  setTimeout(() => kutu.remove(), sure);
+  durum.mesajZamanlayici = setTimeout(() => {
+    durum.mesajZamanlayici = null;
+    kutu.remove();
+  }, sure);
 }
 
 /** YD12.1 (S7): Kantar cihazı eski görünümde açılırsa da kantar ekranı kabı ve üretici yardımcısı hazır olsun. */
@@ -311,7 +321,12 @@ async function islem(yol, govde, ozet, dugmeEl = null) {
     } else if (r.status >= 400) {
       mesajGoster("Uygulanmadı: " + ozet + ". " + ((r.body && r.body.mesaj) || ""), "uyari");
     } else if (yol.endsWith("/teslim")) {
-      mesajGoster(ozet + " · yağ teslim edildi. (30 dk geri alınabilir)", "bilgilendirme", { href: "#bitenler", etiket: "Bitenler · Geri al" });
+      const mId = /\/sira\/(\d+)\/teslim$/.exec(yol);
+      const satir = mId && durum.veri && Array.isArray(durum.veri.sira)
+        ? durum.veri.sira.find((x) => Number(x.id) === Number(mId[1]))
+        : null;
+      const metin = satir && satir.sira_no ? "Sıra " + satir.sira_no + " teslim edildi" : ozet + " teslim edildi";
+      mesajGoster(metin, "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" });
     }
     durum.zorlaCiz = true;
     await yukle();

@@ -24,7 +24,63 @@ html.yeni-panel .marka-cubuk { display: none; }
 /* ---------------------------------------------------------------- iskelet */
 .panel-kabuk { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 100vh; }
 .panel-icerik { min-width: 0; }
-html.yeni-panel main.genis { max-width: 1440px; margin: 0; padding: 26px 32px 40px; }
+html.yeni-panel main.genis { max-width: 1440px; margin: 0; padding: 12px 32px 40px; }
+/* YD17.3 (H5): Panelin üstünde sabit yükseklikte tek satırlık bildirim yeri; boşken boş durur, dolunca yalnız içi dolar,
+   hiçbir düğmeyi ve hesap kutusunu örtmez ve yerini değiştirmez. */
+html.yeni-panel #mesajlar {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  z-index: auto;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow: hidden;
+  pointer-events: auto;
+}
+html.yeni-panel #mesajlar:empty { display: flex; }
+html.yeni-panel #mesajlar > .mesaj-oge {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  max-height: 44px;
+  padding: 0 12px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: none;
+  overflow: hidden;
+}
+html.yeni-panel #mesajlar .mesaj-metin {
+  flex: 0 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+html.yeni-panel #mesajlar .mesaj-eylem {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 4px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+html.yeni-panel #mesajlar button.mesaj-kapat {
+  margin-left: auto;
+  min-height: 36px;
+  min-width: 36px;
+  height: 36px;
+  width: 36px;
+}
 .panel-telefon-cubuk { display: none; }
 
 /* ---------------------------------------------------------------- sol menü */
@@ -575,7 +631,8 @@ html.yeni-panel.saha-modu body.panel-menu-acik .panel-yan {
   display: flex; position: fixed; z-index: 39; top: 64px; left: 0; right: 0; bottom: 0; height: auto;
   border-radius: 0 0 18px 18px;
 }
-html.yeni-panel.saha-modu main.genis { max-width: 1200px; margin: 0 auto; padding: 14px 20px 28px; }
+html.yeni-panel.saha-modu main.genis { max-width: 1200px; margin: 0 auto; padding: 8px 20px 28px; }
+html.yeni-panel.saha-modu #mesajlar button.mesaj-kapat { min-height: 36px; min-width: 36px; height: 36px; width: 36px; }
 html.yeni-panel.saha-modu .panel-ust { margin-bottom: 12px; gap: 10px 14px; align-items: center; }
 html.yeni-panel.saha-modu .panel-ust-sol { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 html.yeni-panel.saha-modu .panel-tarih { margin: 0; font-size: 14px; }

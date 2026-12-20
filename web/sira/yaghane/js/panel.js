@@ -200,7 +200,8 @@ function parcalariTopla(main) {
     duraklaYer: $("durakla-yer"),
     yeniAc: $("yeni-ac"),
     tvAdres: tv ? tv.getAttribute("href") : "/yaghane/tv.html",
-    uyarilar: [$("mesajlar"), $("anahtar-uyari"), $("durakla-bant"), $("baglanti-bant"), $("takili-uyari")],
+    mesajlar: $("mesajlar"),
+    uyarilar: [$("anahtar-uyari"), $("durakla-bant"), $("baglanti-bant"), $("takili-uyari")],
     ortak: [$("ara-sonuc"), $("yeni-form"), $("qr-panel")],
     sira: [main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu"), main.querySelector(".ofis-ust.alti")],
     bitenler: $("bitenler"),
@@ -273,7 +274,7 @@ function sayfalariKur(main, p) {
   panel.kaplar.get("ayarlar").append(smsAyarKabi());
   const ust = ustKur(p);
   const artik = artikKabi(p.eski);
-  main.prepend(ust, uyarilar, ortak);
+  main.prepend(...[p.mesajlar, ust, uyarilar, ortak].filter(Boolean));
   main.append(...kaplar, artik);
 }
 
