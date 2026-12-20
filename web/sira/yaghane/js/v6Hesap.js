@@ -110,6 +110,7 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
   let deger = YOK;
   let alt = defter ? "kasa okunamadı" : "kasa defteri kapalı";
+  let satirEk = "";
   if (Array.isArray(kasaSatirlari)) {
     const t = gunToplami(kasaSatirlari);
     const nakitNet = t.nakitGiris - t.nakitCikis;
@@ -118,6 +119,7 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
     const kartParca = "Kart: " + tlYaz(t.giris.kart) + (t.cikis.kart > 0 ? " (çıkış " + tlYaz(t.cikis.kart) + ")" : "");
     const havaleParca = t.giris.havale > 0 || t.cikis.havale > 0 ? " · Havale: " + tlYaz(t.giris.havale) : "";
     alt = kartParca + havaleParca;
+    satirEk = "Bugün giren − çıkan (kart dahil): " + tlYaz(t.net);
   }
   const ucret = beklenenUcret(veri);
   let satir = "Beklenen sıkım ücreti: " + YOK;
@@ -134,7 +136,7 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
     rozet: gunSonuAcik ? "Gün sonu açık" : "",
     satir,
     satirAlt,
-    satirEk: "",
+    satirEk,
     baglanti: defter ? { href: "#kasa", ad: "Kasa →" } : null,
   };
 }

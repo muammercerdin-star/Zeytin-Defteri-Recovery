@@ -94,21 +94,61 @@ export function tahminiYagHesapla(netKg, sezonRandiman) {
   return Math.round(net / rand);
 }
 
-/**
- * Getirilen bidon uyarısı: sezon randımanı yoksa ya da bidon alanları boşsa uyarı gösterilmez (null).
- * Getirilen bidon toplamı tahmini yağdan azsa uyarı metni ve kısa etiket satırı döner; işlemi engellemez.
- */
-export function bidonUyarisi({ netKg, bidonAdet, bidonLt, sezonRandiman }) {
-  const tahminiLt = tahminiYagHesapla(netKg, sezonRandiman);
-  if (tahminiLt === null || !(tahminiLt > 0)) {
-    return null;
+/** Satır kantarla brüt tartılmış ama dara henüz alınmamış mı (kabul/kantar açık tartım). */
+export function satirDaraBekliyorMu(s) {
+  if (!s) {
+    return false;
   }
+  const brutVar = s.brut_kg !== null && s.brut_kg !== undefined;
+  const daraYok = s.dara_kg === null || s.dara_kg === undefined;
+  return brutVar && daraYok;
+}
+
+/**
+ * Getirilen bidon uyarısı:
+ * - Yağ litresi girildiyse (gercekYagLt > 0) tahmin değil gerçek litre kullanılır (sezon randımanı gerekmez).
+ * - Dara henüz alınmadıysa (daraBekliyor = true) ve gerçek yağ yoksa uyarı çıkmaz (brütten yanlış uyarı önlenir).
+ * - Bidon alanları boşsa ya da getirilen toplam yeterliyse null döner; işlemi engellemez.
+ */
+export function bidonUyarisi({ netKg, bidonAdet, bidonLt, sezonRandiman, gercekYagLt, daraBekliyor }) {
   const adet = Number(bidonAdet);
   const lt = Number(bidonLt);
   if (!Number.isFinite(adet) || !(adet > 0) || !Number.isFinite(lt) || !(lt > 0)) {
     return null;
   }
   const getirilenLt = Math.round(adet * lt * 10) / 10;
+  const gercek =
+    gercekYagLt !== null && gercekYagLt !== undefined && gercekYagLt !== "" ? Number(gercekYagLt) : NaN;
+  if (Number.isFinite(gercek) && gercek > 0) {
+    if (getirilenLt >= gercek) {
+      return null;
+    }
+    const eksikLt = Math.max(1, Math.round(gercek - getirilenLt));
+    const metin =
+      "Çıkan " +
+      sayiYazi(gercek, 1) +
+      " lt, getirilen bidon " +
+      sayiYazi(getirilenLt) +
+      " lt — " +
+      sayiYazi(eksikLt, 0) +
+      " lt eksik";
+    return {
+      tahminiLt: Math.round(gercek),
+      gercekLt: gercek,
+      gercekMi: true,
+      getirilenLt,
+      eksikLt,
+      metin,
+      etiketSatiri: "Bidon eksik " + sayiYazi(eksikLt, 0) + " lt",
+    };
+  }
+  if (daraBekliyor) {
+    return null;
+  }
+  const tahminiLt = tahminiYagHesapla(netKg, sezonRandiman);
+  if (tahminiLt === null || !(tahminiLt > 0)) {
+    return null;
+  }
   if (getirilenLt >= tahminiLt) {
     return null;
   }
@@ -123,6 +163,8 @@ export function bidonUyarisi({ netKg, bidonAdet, bidonLt, sezonRandiman }) {
     " lt eksik";
   return {
     tahminiLt,
+    gercekLt: null,
+    gercekMi: false,
     getirilenLt,
     eksikLt,
     metin,

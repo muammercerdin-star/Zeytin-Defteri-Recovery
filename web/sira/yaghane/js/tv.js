@@ -199,9 +199,11 @@ export function tvAyarYaz(ayar) {
   return JSON.stringify(temiz);
 }
 
-/** Alt şeridin maddeleri: fabrikanın duyuruları, en sonda sabit QR notu. */
-export function seritMaddeleri(ayar) {
-  return duyuruMaddeleri(ayar.duyuru).concat([QR_NOTU]);
+/** Alt şeridin maddeleri: fabrikanın duyuruları, en sonda sabit QR notu (varsa yağhanenin kısa adıyla). */
+export function seritMaddeleri(ayar, kisaAd) {
+  const kisa = String(kisaAd || "").trim();
+  const not = kisa ? QR_NOTU + " · Yağhane adı: " + kisa : QR_NOTU;
+  return duyuruMaddeleri(ayar.duyuru).concat([not]);
 }
 
 /**
@@ -575,7 +577,8 @@ function seritCiz() {
   }
   ic.textContent = "";
   ic.classList.remove("sabit");
-  const maddeler = seritMaddeleri(durum.ayar);
+  const kisa = durum.sonVeri && durum.sonVeri.yaghane ? durum.sonVeri.yaghane.kisa_ad : "";
+  const maddeler = seritMaddeleri(durum.ayar, kisa);
   for (const m of maddeler) {
     maddeCiz(ic, m, false);
   }
@@ -705,7 +708,12 @@ async function yukleIc() {
   if (cihaz && cihaz.rol !== "tv") {
     return;
   }
+  const kisaDegisti = durum.sonKisaAd !== (v.yaghane && v.yaghane.kisa_ad);
   durum.sonVeri = v;
+  if (kisaDegisti) {
+    durum.sonKisaAd = v.yaghane ? v.yaghane.kisa_ad : "";
+    seritCiz();
+  }
   if (Number.isFinite(Number(v.simdi))) {
     durum.saatFarki = Number(v.simdi) - Date.now();
   }

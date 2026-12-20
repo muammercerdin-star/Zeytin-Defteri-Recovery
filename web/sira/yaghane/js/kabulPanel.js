@@ -13,6 +13,7 @@ import {
   bidonUyarisi,
   boxDaraHesapla,
   kabulParcaGovdesi,
+  satirDaraBekliyorMu,
   sonYerOnerileri,
 } from "./kabulHesap.js";
 import { plakaBicimle, sayiOku, serialSupported } from "./kantar.js";
@@ -154,14 +155,16 @@ export function kabulPlakaHaritasiAl() {
 
 export function kabulBidonEksikLt(s) {
   const ayar = kabulAyari();
-  if (!s || !ayar || !ayar.sezon_randiman) {
+  if (!s) {
     return 0;
   }
   const u = bidonUyarisi({
     netKg: s.kg,
     bidonAdet: s.bidon_adet,
     bidonLt: s.bidon_lt,
-    sezonRandiman: ayar.sezon_randiman,
+    sezonRandiman: ayar ? ayar.sezon_randiman : null,
+    gercekYagLt: s.yag_kg,
+    daraBekliyor: satirDaraBekliyorMu(s),
   });
   return u ? u.eksikLt : 0;
 }
@@ -771,9 +774,18 @@ function parcaFormuKarti(kabul, onek) {
   const bidonUyariEl = el("div", "kabul-bidon-uyari gizli");
   bidonUyariEl.setAttribute("role", "status");
 
+  const dokmeDaraBekliyor = () => {
+    if (!dokme) {
+      return false;
+    }
+    const netYok = kabul.net_kg === null || kabul.net_kg === undefined;
+    const daraYok = kabul.dara_kg === null || kabul.dara_kg === undefined;
+    return netYok && daraYok;
+  };
+
   const mevcutNetKg = () => {
     if (dokme) {
-      return kabul.net_kg !== null && kabul.net_kg !== undefined ? Number(kabul.net_kg) : Number(kabul.brut_kg || 0);
+      return kabul.net_kg !== null && kabul.net_kg !== undefined ? Number(kabul.net_kg) : 0;
     }
     const h = boxDaraHesapla({
       kap: kapSec.value,
@@ -812,6 +824,7 @@ function parcaFormuKarti(kabul, onek) {
       bidonAdet: Number(bidonAdetGiris.value.trim()),
       bidonLt: sayiOku(bidonLtGiris.value),
       sezonRandiman: ayar.sezon_randiman,
+      daraBekliyor: dokmeDaraBekliyor(),
     });
     if (uy) {
       bidonUyariEl.textContent = uy.metin;
@@ -964,6 +977,8 @@ function parcaFormuKarti(kabul, onek) {
         bidonAdet: yanit.bidon_adet,
         bidonLt: yanit.bidon_lt,
         sezonRandiman: ayar.sezon_randiman,
+        gercekYagLt: yanit.yag_kg,
+        daraBekliyor: satirDaraBekliyorMu(yanit),
       });
       kb.sonEklenen = {
         kabulId: kabul.id,
@@ -1112,6 +1127,8 @@ export function kabulSatirBilgisi(s, td) {
     bidonAdet: s.bidon_adet,
     bidonLt: s.bidon_lt,
     sezonRandiman: ayar ? ayar.sezon_randiman : null,
+    gercekYagLt: s.yag_kg,
+    daraBekliyor: satirDaraBekliyorMu(s),
   });
   if (uy) {
     td.append(el("div", "kabul-satir-bidon-uyari", uy.etiketSatiri));
@@ -1152,6 +1169,8 @@ function ayrintiIzgarasiKur(s) {
     bidonAdet: s.bidon_adet,
     bidonLt: s.bidon_lt,
     sezonRandiman: ayar ? ayar.sezon_randiman : null,
+    gercekYagLt: s.yag_kg,
+    daraBekliyor: satirDaraBekliyorMu(s),
   });
   if (uy) {
     izgara.append(oge("Bidon uyarısı", uy.metin));

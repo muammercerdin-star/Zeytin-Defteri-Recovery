@@ -2,7 +2,7 @@
 // kuyruğa girer, ekranda hemen görünür, bağlantı gelince sırayla gönderilir.
 import { adCoz } from "./anahtar.js";
 import { etiketYazdir, fisYazdir, sonucFisiYazdir } from "./fis.js";
-import { bidonUyarisi } from "./kabulHesap.js";
+import { bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { istasyonKur } from "./istasyon.js";
 import { yagciIstasyonKur } from "./yagciIstasyon.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
@@ -410,6 +410,8 @@ function fisBas(bilgi) {
     bidonAdet: bilgi.bidon_adet,
     bidonLt: bilgi.bidon_lt,
     sezonRandiman,
+    gercekYagLt: bilgi.yag_kg,
+    daraBekliyor: satirDaraBekliyorMu(bilgi),
   });
   yazdir({
     fabrika: v.yaghane.ad,
@@ -429,7 +431,7 @@ function fisBas(bilgi) {
 
 function digerIslemler(s, ad) {
   const kutu = el("div", "dugmeler");
-  kutu.append(dugme("Fiş yazdır", "", () => fisBas({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt })));
+  kutu.append(dugme("Fiş yazdır", "", () => fisBas({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, yag_kg: s.yag_kg, brut_kg: s.brut_kg, dara_kg: s.dara_kg })));
   const kayit = defter().al(s.kod);
   if (kayit) {
     const gonderKutu = el("div", "dugmeler");

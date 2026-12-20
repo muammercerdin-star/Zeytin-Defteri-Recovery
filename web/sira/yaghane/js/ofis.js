@@ -524,7 +524,9 @@ function qrGoster(bilgi) {
   const yer = $("qr-yer");
   yer.textContent = "";
   yer.append(qrTuvali(listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam)));
-  $("qr-kod").textContent = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
+  const kisa = durum.veri && durum.veri.yaghane ? durum.veri.yaghane.kisa_ad : "";
+  const kodParca = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
+  $("qr-kod").textContent = kisa ? kodParca + " · Yağhane adı: " + kisa : kodParca;
   durum.qrBilgi = bilgi;
   $("qr-panel").classList.remove("gizli");
   $("qr-panel").scrollIntoView({ block: "center", behavior: "smooth" });
@@ -868,7 +870,7 @@ function islemHucresi(s, ilk, son, ad) {
     const baslat = hatDugmesi(dugme("Başlat", "ana kucuk", () => baslatYap(s, baslat)));
     kutu.append(baslat, yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
-    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) };
+    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, yag_kg: s.yag_kg, brut_kg: s.brut_kg, dara_kg: s.dara_kg, duzeltme_no: Number(s.duzeltme_no || 0) };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
     menu.append(duzenleDugmesi(s));
     const ara = araDugmesi(s);
@@ -922,8 +924,9 @@ function islemHucresi(s, ilk, son, ad) {
     if (geri) {
       kutu.append(geri);
     }
-    kutu.append(menuDugmesi(s, "düzenle"));
-    menu.append(duzenleDugmesi(s));
+    const duzenle = duzenleDugmesi(s);
+    duzenle.textContent = "Kilo / isim düzelt";
+    kutu.append(duzenle);
   }
   if (s.durum === "iptal") {
     const geri = geriDugmesi(s, yol);
@@ -2119,6 +2122,14 @@ function basla() {
     yenile: yukle,
     mesaj: mesajGoster,
     kapat: acikOlanlariKapat,
+    qrKapat,
+    aramaTemizle: () => {
+      if ($("ara")) {
+        $("ara").value = "";
+      }
+      durum.ara = "";
+      ciz(true);
+    },
     yeniUreticiSec,
     // YD17 (M3): cari yüklenince listedeki ödeme rozetleri yeniden çizilir.
     listeCiz: () => ciz(),

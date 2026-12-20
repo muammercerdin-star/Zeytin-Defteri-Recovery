@@ -761,7 +761,7 @@ function ozetKartlari(bilgi, t, gun) {
   k2.id = "kasa-kart-giren";
   const k3 = ozetKart("Bugün çıkan", tlYaz(t.cikis.toplam), cipler(kategoriListesi(t.kategoriler).map((x) => [x.ad.toLocaleLowerCase("tr-TR"), x.kurus])), "cikis");
   k3.id = "kasa-kart-cikan";
-  const k4 = ozetKart("Bugün net", tlYaz(t.net), "giren − çıkan");
+  const k4 = ozetKart("Bugün net", tlYaz(t.net), "bugün giren − çıkan (kart dahil)");
   k4.id = "kasa-kart-net";
   kartlar.append(k1, k2, k3, k4);
   return kartlar;
@@ -1697,7 +1697,7 @@ function gostergeCiz(bilgi) {
   const netKart = ozetKart("Çekmecedeki nakit", cekmeceDeger, kartAlt, "panel-kasa-net");
   netKart.id = "ozet-kasa-net";
   if (t) {
-    netKart.append(el("p", "panel-ozet-alt", "Giren " + tutarYaz(t.giris.toplam) + " · Çıkan " + tutarYaz(t.cikis.toplam)));
+    netKart.append(el("p", "panel-ozet-alt", "Bugün giren − çıkan (kart dahil): " + tlYaz(t.net) + " (Giren " + tutarYaz(t.giris.toplam) + " · Çıkan " + tutarYaz(t.cikis.toplam) + ")"));
   }
   netKart.append(baglanti("#kasa", "Kasa →", "panel-ozet-git"));
   const tabloKart = kart("Bugünkü kasa hareketleri", "panel-kasa-son");

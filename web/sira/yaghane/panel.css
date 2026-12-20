@@ -279,6 +279,12 @@ html.yeni-panel .panel-kasa-acilis { margin: 14px 0 16px; padding: 14px 18px; }
 .panel-kasa-acilis-birim { font-size: 16px; font-weight: 700; color: var(--p-soluk); }
 .panel-kasa-acilis-not { margin: 8px 0 0; }
 .panel-kasa-tablo td.ad a { font-weight: 800; color: var(--yazi); }
+@media (max-width: 720px) {
+  html.yeni-panel .panel-kasa-tablo tr::after { order: 4; }
+  html.yeni-panel .panel-kasa-tablo td { order: 5; }
+  html.yeni-panel .panel-kasa-tablo td.ad { order: 1; flex: 1 1 0; min-width: 0; }
+  html.yeni-panel .panel-kasa-tablo td.panel-kasa-bakiye { order: 2; margin-left: auto; text-align: right; }
+}
 .panel-kasa-b { color: var(--kirmizi); font-weight: 800; }
 .panel-kasa-a { color: var(--yesil); font-weight: 800; }
 .panel-kasa-kayitli { margin: 0 0 8px; padding-left: 20px; }
@@ -676,6 +682,12 @@ html.yeni-panel .panel-kantar-istasyon {
 }
 html.yeni-panel .panel-kantar-giris-form,
 html.yeni-panel .panel-kantar-dara-form { display: flex; flex-direction: column; gap: 12px; }
+html.yeni-panel .panel-kantar-dara-baslik {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px;
+  padding: 10px 14px; border-radius: 10px; background: #F1F8EC; border: 1px solid #C8E2B8;
+}
+html.yeni-panel .panel-kantar-dara-plaka { font-size: 22px; font-weight: 800; color: var(--yazi); letter-spacing: 0.02em; }
+html.yeni-panel .panel-kantar-dara-ad { font-size: 20px; font-weight: 700; color: var(--p-yesil-koyu); }
 html.yeni-panel .panel-kantar-plaka-giris {
   font-size: 22px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
 }

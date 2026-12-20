@@ -9,7 +9,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, yeniAcHedefSayfa } from "./panel-menu.js";
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, aramaHedefSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
@@ -503,6 +503,29 @@ function menuAcKapat(ac) {
 
 // ---------------------------------------------------------------- sayfalar
 
+function sayfaDegisimiTemizle(oncekiSayfa, hedefSayfa) {
+  const aramadan = panel.aramadanGecis;
+  panel.aramadanGecis = false;
+  if (!oncekiSayfa || oncekiSayfa === hedefSayfa) {
+    return;
+  }
+  // YD17.2 (B6): Bir önceki müşterinin QR kartı başka sayfalarda açık kalmasın.
+  if (panel.qrKapat) {
+    panel.qrKapat();
+  } else if ($("qr-panel")) {
+    $("qr-panel").classList.add("gizli");
+  }
+  // YD17.2 (B3): Sayfa değişince üst arama boşalsın (aramayla Canlı sıraya geçerken değil).
+  const araEl = $("ara");
+  if (sayfaDegisinceAramaTemizlenirMi(oncekiSayfa, hedefSayfa, araEl ? araEl.value : "", aramadan)) {
+    if (panel.aramaTemizle) {
+      panel.aramaTemizle();
+    } else if (araEl) {
+      araEl.value = "";
+    }
+  }
+}
+
 function sayfaGoster(sayfa, odakla, kimlik) {
   if (panel.kantarKilitli) {
     panel.sayfa = "kantar";
@@ -510,7 +533,10 @@ function sayfaGoster(sayfa, odakla, kimlik) {
     kantarSayfa("kantar");
     return;
   }
-  panel.sayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
+  const oncekiSayfa = panel.sayfa;
+  const hedefSayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
+  sayfaDegisimiTemizle(oncekiSayfa, hedefSayfa);
+  panel.sayfa = hedefSayfa;
   panel.kimlik = kimlik === undefined ? null : kimlik;
   const gorunen = panel.kaplar.get(panel.sayfa);
   for (const kap of new Set(panel.kaplar.values())) {
@@ -619,13 +645,16 @@ function ustBaslik(ad, ust) {
   }
 }
 
-/** Arama başka sayfadayken yazılırsa Canlı sıra açılır (arama iki tabloyu süzer). */
+/** Arama başka sayfadayken yazılırsa Canlı sıra açılır; kutu temizlenince bulunulan sayfada kalınır (B3). */
 function aramaSayfasi() {
-  if (panel.kantarKilitli || ARAMA_SAYFALARI.includes(panel.sayfa)) {
+  const araEl = $("ara");
+  const hedef = aramaHedefSayfa(araEl ? araEl.value : "", panel.sayfa, panel.kantarKilitli);
+  if (!hedef) {
     return;
   }
-  history.pushState(null, "", "#" + SIRA_SAYFASI);
-  sayfaGoster(SIRA_SAYFASI, false);
+  history.pushState(null, "", "#" + hedef);
+  panel.aramadanGecis = true;
+  sayfaGoster(hedef, false);
 }
 
 function kisayol(olay) {
@@ -773,6 +802,8 @@ export function panelBagla(yardim) {
     return;
   }
   panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
+  panel.qrKapat = yardim && yardim.qrKapat ? yardim.qrKapat : null;
+  panel.aramaTemizle = yardim && yardim.aramaTemizle ? yardim.aramaTemizle : null;
   panel.yeniUreticiSec = yardim && yardim.yeniUreticiSec ? yardim.yeniUreticiSec : null;
   if (panel.kantarKilitli) {
     kasaYardimi({

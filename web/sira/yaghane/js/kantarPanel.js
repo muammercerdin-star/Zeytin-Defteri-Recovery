@@ -2002,6 +2002,14 @@ function bekleyenSatirKarti(s, secili) {
   const form = el("form", "panel-kantar-dara-form");
   form.noValidate = true;
 
+  const daraBaslik = el("div", "panel-kantar-dara-baslik");
+  daraBaslik.append(
+    el("strong", "panel-kantar-dara-plaka", plaka || "Plakasız"),
+    el("span", "panel-kantar-dara-ad", ad || ("Kod " + s.kod)),
+    el("span", "not", "Sıra " + (s.sira_no || "–") + " · Brüt " + kg(s.brut_kg))
+  );
+  form.append(daraBaslik);
+
   const daraSatir = el("div", "panel-kantar-brut-satir");
   const daraAlan = alanKutusu(
     "Boş araç darası (kg)" + (oncekiDara !== null ? " · önceki: " + sayiMetin(oncekiDara) + " kg" : ""),

@@ -2007,7 +2007,7 @@ function ureticilerCiz(kap) {
       ad.append(...telefonMaskesi(u));
       const b = bakiyeler.get(Number(u.id)) || 0;
       const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, u.id), Date.now());
-      tr.append(ad, el("td", null, u.koy || "–"), el("td", borcluSinifi(b), bakiyeYaz(b)), el("td", null, oz.sikim ? oz.sikim + " kez" : "–"));
+      tr.append(ad, el("td", null, u.koy || "–"), el("td", (borcluSinifi(b) ? borcluSinifi(b) + " " : "") + "panel-kasa-bakiye", bakiyeYaz(b)), el("td", null, oz.sikim ? oz.sikim + " kez" : "–"));
       govde.append(tr);
     }
     if (!liste.length) {
@@ -2086,7 +2086,7 @@ function cariCiz(kap) {
     ad.append(baglanti("#uretici/" + x.uretici.id, x.uretici.ad));
     ad.append(...telefonMaskesi(x.uretici));
     const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, x.uretici.id), Date.now());
-    tr.append(ad, el("td", null, x.uretici.koy || "–"), el("td", "panel-kasa-b", bakiyeYaz(x.bakiye)), el("td", null, oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "–"));
+    tr.append(ad, el("td", null, x.uretici.koy || "–"), el("td", "panel-kasa-b panel-kasa-bakiye", bakiyeYaz(x.bakiye)), el("td", null, oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "–"));
     govde.append(tr);
   }
   if (!b.liste.length) {

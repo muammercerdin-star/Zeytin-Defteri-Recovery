@@ -4,7 +4,7 @@
 // Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
 // kuyruğundan geçer (islem). Okutulan link ya da kod sunucuya gönderilmez; eşleştirme /gun listesinde yapılır.
 import { dugme, el, onaylandiMi, yagUyarisi } from "./ortak.js";
-import { bidonOzeti, bidonUyarisi } from "./kabulHesap.js";
+import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import {
   HER_SEFER, dolumIslemleri, dolumKarari, havuzKarari, havuzOku, havuzYaz, istasyonAcikMi, istasyonOku, istasyonYaz,
@@ -312,6 +312,8 @@ export function istasyonKur(b) {
       bidonAdet: s.bidon_adet,
       bidonLt: s.bidon_lt,
       sezonRandiman,
+      gercekYagLt: s.yag_kg,
+      daraBekliyor: satirDaraBekliyorMu(s),
     });
     if (bidonUyari) {
       const u = el("p", "istasyon-bidon-uyari", bidonUyari.metin);
