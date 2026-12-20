@@ -15,13 +15,14 @@ import { tvCagriHesapla } from "./yagciHesap.js";
 const YENILEME_MS = 10000;
 const SAAT_MS = 5000;
 const ANONS_MS = 9000;
-const BOSTA_MS = 8000;
+export const BOSTA_MS = 4000;
 const KAYMA_BEKLE_MS = 4000;
 const KAYMA_HIZ_VH = 2.5;
 const SAYFA_MS = 8000;
 const SERIT_HIZ_VH = 9;
 const AD_BELLEK_EN_COK = 500;
 export const HAZIR_GORUNEN = 4;
+export const TV_IMZA_METNI = "Bu sıra ekranı Zeytin Defteri ile";
 
 export const AYAR_ANAHTARI = "zd_tv_ayar";
 export const VARSAYILAN_KARSILAMA = "Mahsulünüz Bereketli Olsun";
@@ -804,6 +805,7 @@ function ayarAc() {
 function ayarKapat() {
   $("ayar-pencere").classList.add("gizli");
   $("ayar").focus();
+  imzaCiz();
   uyandir();
 }
 
@@ -845,9 +847,28 @@ function uyandir() {
   }
   uyandir.zaman = setTimeout(() => {
     if ($("ayar-pencere").classList.contains("gizli")) {
+      const dugmeler = $("dugmeler");
+      const aktif = document.activeElement;
+      if (dugmeler && aktif && typeof dugmeler.contains === "function" && dugmeler.contains(aktif) && typeof aktif.blur === "function") {
+        aktif.blur();
+      }
       document.body.classList.add("bosta");
     }
   }, BOSTA_MS);
+}
+
+/** YD17.4 (P7e): TV'nin en altına küçük, sade imza (tv.html değiştirilmeden dinamik eklenir; QR ve ayar yok). */
+function imzaCiz() {
+  if (typeof document === "undefined" || $("tv-imza")) {
+    return;
+  }
+  const ana = document.querySelector("main.tv2");
+  if (!ana) {
+    return;
+  }
+  const imza = el("p", "tv2-imza", TV_IMZA_METNI);
+  imza.id = "tv-imza";
+  ana.append(imza);
 }
 
 async function ekranKilidiAl() {
@@ -877,6 +898,7 @@ async function ekranKilidiAl() {
 
 function tamEkranGuncelle() {
   $("tam-ekran").textContent = document.fullscreenElement ? "Tam ekrandan çık" : "Tam ekran";
+  imzaCiz();
   uyandir();
 }
 
@@ -912,7 +934,7 @@ function baslat() {
       ayarKapat();
     }
   });
-  for (const olay of ["mousemove", "pointerdown", "keydown", "focusin"]) {
+  for (const olay of ["mousemove", "pointerdown", "touchstart", "keydown", "focusin"]) {
     document.addEventListener(olay, uyandir);
   }
   document.addEventListener("fullscreenchange", tamEkranGuncelle);
@@ -933,6 +955,7 @@ function baslat() {
     seritCiz();
     kaymaYenile();
   });
+  imzaCiz();
   uyandir();
   void ekranKilidiAl();
   ayarUygula();

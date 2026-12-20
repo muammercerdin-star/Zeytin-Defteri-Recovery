@@ -131,8 +131,12 @@ export function makineDurumu(m) {
   };
 }
 
-/** #bakim üstündeki 4 özet kartının saf hesabı. */
-export function bakimOzeti(makineler, kayitlar, hatSaat, bugun) {
+/**
+ * #bakim üstündeki 4 özet kartının saf hesabı.
+ * YD17.4 (P7c): kasaSatirlari verilirse kasadan doğrudan "Bakım/arıza" (kategori: "bakim") olarak
+ * girilmiş masraflar da sezon toplamına eklenir; bakım kaydıyla bağlı (kasa_op_id) satırlar iki kez sayılmaz.
+ */
+export function bakimOzeti(makineler, kayitlar, hatSaat, bugun, kasaSatirlari = null) {
   let yaklasanSayi = 0;
   for (const m of makineler || []) {
     if (Number(m.aktif) !== 1) {
@@ -146,9 +150,13 @@ export function bakimOzeti(makineler, kayitlar, hatSaat, bugun) {
   let sezonDurusDk = 0;
   let sezonMasrafKurus = 0;
   let cozulemeyen = 0;
+  const bagliKasaOplari = new Set();
   for (const k of kayitlar || []) {
     if (!k || Number(k.iptal) === 1) {
       continue;
+    }
+    if (k.kasa_op_id) {
+      bagliKasaOplari.add(String(k.kasa_op_id));
     }
     if (trGun(k.zaman) < sezonBas) {
       continue;
@@ -160,6 +168,31 @@ export function bakimOzeti(makineler, kayitlar, hatSaat, bugun) {
     }
     if (Number.isSafeInteger(k.tutar_kurus) && k.tutar_kurus > 0) {
       sezonMasrafKurus += k.tutar_kurus;
+    }
+  }
+  for (const s of kasaSatirlari || []) {
+    if (!s || Number(s.iptal) === 1) {
+      continue;
+    }
+    if (s.kaynak !== "MASRAF") {
+      continue;
+    }
+    if (s.op_id && bagliKasaOplari.has(String(s.op_id))) {
+      continue;
+    }
+    const satirGun = typeof s.gun === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.gun) ? s.gun : trGun(s.zaman);
+    if (satirGun < sezonBas) {
+      continue;
+    }
+    if (s.cozulemedi) {
+      cozulemeyen++;
+      continue;
+    }
+    if (s.yon !== "C" || s.kategori !== "bakim") {
+      continue;
+    }
+    if (Number.isSafeInteger(s.tutar_kurus) && s.tutar_kurus > 0) {
+      sezonMasrafKurus += s.tutar_kurus;
     }
   }
   return {

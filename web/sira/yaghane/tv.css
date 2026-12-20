@@ -83,8 +83,8 @@ body.tv.bosta { cursor: none; }
 .tv2-dugmeler button:hover { border-color: var(--tv-yazi); color: var(--tv-yazi); }
 .tv2-dugmeler button.ana { background: var(--tv-yesil-parlak); color: #0B1D28; border-color: transparent; }
 .tv2-dugmeler button.ana:hover { background: var(--tv-net); color: #0B1D28; border-color: transparent; }
-body.tv.bosta .tv2-dugmeler button { opacity: 0; pointer-events: none; }
-body.tv.bosta .tv2-dugmeler:focus-within button { opacity: 1; pointer-events: auto; }
+body.tv.bosta .tv2-dugmeler button { opacity: 0; visibility: hidden; pointer-events: none; }
+body.tv.bosta .tv2-dugmeler:focus-within button { opacity: 1; visibility: visible; pointer-events: auto; }
 .tv2-uyari { color: var(--tv-kehribar); border: 1px solid var(--tv-kehribar); border-radius: 999px; padding: 4px 12px; font-size: clamp(13px, 1.8vh, 26px); font-weight: 700; background: rgba(0, 0, 0, .25); }
 
 /* ------------------------------------------------------------ şu an işlenen kartı */
@@ -204,6 +204,18 @@ body.tv.bosta .tv2-dugmeler:focus-within button { opacity: 1; pointer-events: au
 .tv2-duyuru-madde { white-space: nowrap; }
 .tv2-duyuru-madde::before { content: "\25CF"; margin-right: .8vw; color: #E6F5E0; }
 .tv2-serit-ic.sabit .tv2-duyuru-madde { white-space: normal; }
+
+/* YD17.4 (P7e): TV en alt sade imza (QR yok, ayar yok) */
+.tv2-imza {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.2vh 2.4vw 0.45vh;
+  text-align: center;
+  font-size: clamp(10px, 1.35vh, 18px);
+  font-weight: 500;
+  color: rgba(246, 249, 251, .55);
+  letter-spacing: .02em;
+}
 
 /* ------------------------------------------------------------ sesli anons şeridi (yağı hazır) */
 .tv2-anons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--tv-kehribar); color: #0B1D28; font-size: clamp(28px, 6vh, 96px); font-weight: 800; text-align: center; padding: 2.4vh 2vw; animation: tv2-gir .5s ease; }

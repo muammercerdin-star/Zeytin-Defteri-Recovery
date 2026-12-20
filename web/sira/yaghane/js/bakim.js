@@ -5,7 +5,7 @@
 import { kayitCoz, kayitSifrele } from "./anahtar.js";
 import {
   BAKIM_TURLERI, MAKINE_TURLERI, bakimIptalNesnesi, bakimKasaNesnesi, bakimNesnesi,
-  bakimOzeti, bakimTuruAdi, makineDurumu, makineTuruAdi, saatSayi, sureYazisi,
+  bakimOzeti, bakimTuruAdi, makineDurumu, makineTuruAdi, saatSayi, sezonBaslangicGunu, sureYazisi,
 } from "./bakimHesap.js";
 import { kurusOku, tlYaz, tutarYaz } from "./cari.js";
 import { kasaOnbellekTemizle } from "./kasaDefteri.js";
@@ -27,6 +27,7 @@ const b = {
   hatSaat: 0,
   makineler: [],
   kayitlar: [],
+  kasaSatirlari: [],
   kapaliGun: null,
   onbellek: new Map(),
   sonAnahtar: null,
@@ -155,6 +156,7 @@ export function bakimVerisi(veri, anahtarDurumu) {
     b.yuklendi = false;
     b.makineler = [];
     b.kayitlar = [];
+    b.kasaSatirlari = [];
   }
   if (onceHazir !== bakimHazir() && b.sayfa === "bakim") {
     bakimSayfa("bakim");
@@ -273,6 +275,37 @@ async function satirCoz(r) {
   return { ...n, ...r };
 }
 
+async function kasaSatirCoz(r) {
+  const n = await coz("kasa_hareket", r.op_id, r.veri_sifreli);
+  if (!n) {
+    return { ...r, cozulemedi: true };
+  }
+  return { ...n, ...r };
+}
+
+async function sezonKasaMasraflariCek(bugun) {
+  const bas = sezonBaslangicGunu(bugun);
+  const ham = [];
+  let sonra = 0;
+  for (let i = 0; i < 40; i++) {
+    const r = await api("/api/yaghane/kasa?bas=" + bas + "&sonra=" + sonra + "&limit=500").catch(() => null);
+    if (!r || r.status !== 200 || !r.body || !Array.isArray(r.body.hareketler)) {
+      return [];
+    }
+    const liste = r.body.hareketler;
+    for (const s of liste) {
+      if (s.kaynak === "MASRAF") {
+        ham.push(s);
+      }
+    }
+    if (!r.body.devam || !liste.length) {
+      break;
+    }
+    sonra = liste[liste.length - 1].id;
+  }
+  return Promise.all(ham.map(kasaSatirCoz));
+}
+
 async function veriYukle() {
   if (b.yukleniyor) {
     return;
@@ -288,12 +321,17 @@ async function veriYukle() {
     b.hatSaat = r.body.hat_calisma_saat || 0;
     b.makineler = r.body.makineler || [];
     b.kayitlar = await Promise.all((r.body.kayitlar || []).map(satirCoz));
+    b.kasaSatirlari = [];
     b.kapaliGun = null;
     if (r.body.kasa_acik && r.body.kasa_gunu) {
-      const kr = await api("/api/yaghane/gun-kapanis?gun=" + r.body.kasa_gunu).catch(() => null);
+      const [kr, kasaSatir] = await Promise.all([
+        api("/api/yaghane/gun-kapanis?gun=" + r.body.kasa_gunu).catch(() => null),
+        sezonKasaMasraflariCek(r.body.kasa_gunu),
+      ]);
       if (kr && kr.status === 200 && kr.body && kr.body.kapanis) {
         b.kapaliGun = r.body.kasa_gunu;
       }
+      b.kasaSatirlari = kasaSatir;
     }
     if (!b.form.makineId) {
       const ilkAktif = b.makineler.find((m) => Number(m.aktif) === 1);
@@ -349,7 +387,7 @@ function sayfaCiz(kap) {
   if (b.kapaliGun && ayar().kasa_acik && ayar().kasa_gunu) {
     kap.append(el("p", "panel-kasa-bant", "Bugünkü kasa (" + b.kapaliGun + ") kapatılmış. Kasaya bakım masrafı yazmadan önce ek onay istenir."));
   }
-  const oz = bakimOzeti(b.makineler, b.kayitlar, b.hatSaat, b.veri ? b.veri.gun : null);
+  const oz = bakimOzeti(b.makineler, b.kayitlar, b.hatSaat, b.veri ? b.veri.gun : null, b.kasaSatirlari);
   kap.append(ozetKartlari(oz));
   if (oz.cozulemeyen) {
     kap.append(el("p", "uyari", oz.cozulemeyen + " bakım kaydı bu bilgisayarın anahtarıyla okunamadı; masraf toplamı eksik olabilir."));

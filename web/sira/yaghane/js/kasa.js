@@ -5,8 +5,8 @@
 // şifreleme var. Veri ekrana yalnız textContent ile yazılır (CSP: satır içi stil ve HTML yok).
 import { kayitCoz, kayitSifrele } from "./anahtar.js";
 import {
-  FILTRELER, ODEME_SEKILLERI, TENEKE_LT, BIDON_LT, ambalajHesabi, aracHafizaGuncelle, araclariTemizle, bakiye,
-  bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz, borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku,
+  FILTRELER, ODEME_SEKILLERI, TENEKE_LT, BIDON_LT, BORC_YASI_ESIK_GUN, ambalajHesabi, aracHafizaGuncelle, araclariTemizle, bakiye,
+  bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz, borclular, borclulariSuz, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku,
   odemeSekliYazi, tahsilatKaydi, tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra,
   ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, varsayilanDagitim, yagDagitimi, yuvarla2,
   YAGLA_ODEME_KAPALI_MESAJ, yaglaOdemeAcikMi,
@@ -48,6 +48,7 @@ const k = {
   t: null,
   kart: null,
   liste: { ara: "", yeniAcik: false, bekleyen: {} },
+  cariFiltre: "hepsi",
   tahsilatSecimi: false,
 };
 
@@ -2109,7 +2110,10 @@ function ureticiFormu(kap) {
 function cariCiz(kap) {
   baslik("Veresiye defteri", null);
   kap.textContent = "";
-  const b = borclular(k.ureticiler, k.hareketler);
+  const simdi = Date.now();
+  const b = borclular(k.ureticiler, k.hareketler, simdi);
+  const otuzGecen = borclulariSuz(b.liste, "otuz");
+  const gosterilen = borclulariSuz(b.liste, k.cariFiltre);
   const kartlar = el("div", "panel-ozet-kartlar");
   const kart = (ad, deger, alt) => {
     const a = el("article", "panel-ozet-kart");
@@ -2119,33 +2123,64 @@ function cariCiz(kap) {
     }
     return a;
   };
-  kartlar.append(kart("Toplam veresiye", tlYaz(b.toplam), "borçlu üreticilerin toplamı"), kart("Borçlu üretici", String(b.liste.length), k.ureticiler.length + " üreticiden"));
+  kartlar.append(
+    kart("Toplam veresiye", tlYaz(b.toplam), "borçlu üreticilerin toplamı"),
+    kart("Borçlu üretici", String(b.liste.length), k.ureticiler.length + " üreticiden" + (otuzGecen.length ? " · " + otuzGecen.length + " kişi >" + BORC_YASI_ESIK_GUN + " gün" : ""))
+  );
   kap.append(kartlar);
   const eksik = bakiye(k.hareketler).eksik;
   if (eksik) {
     kap.append(el("p", "uyari", eksik + " kayıt bu bilgisayarın anahtarıyla okunamadı; bakiyeler eksik olabilir."));
   }
+  const suzgec = el("div", "panel-kasa-filtreler");
+  suzgec.id = "cari-suzgec";
+  const hepsiBtn = dugme("Tümü (" + b.liste.length + ")", "panel-cip-dugme", () => {
+    k.cariFiltre = "hepsi";
+    cariCiz(kap);
+  });
+  hepsiBtn.id = "cari-filtre-hepsi";
+  hepsiBtn.setAttribute("aria-pressed", k.cariFiltre !== "otuz" ? "true" : "false");
+  const otuzBtn = dugme("30 günü geçenler (" + otuzGecen.length + ")", "panel-cip-dugme", () => {
+    k.cariFiltre = "otuz";
+    cariCiz(kap);
+  });
+  otuzBtn.id = "cari-filtre-otuz";
+  otuzBtn.setAttribute("aria-pressed", k.cariFiltre === "otuz" ? "true" : "false");
+  suzgec.append(hepsiBtn, otuzBtn);
+  kap.append(suzgec);
+
   const tablo = el("table", "kart-tablo panel-kasa-tablo");
   const bas = el("tr");
-  for (const ad of ["Üretici", "Köy", "Bakiye", "Son ödeme"]) {
+  for (const ad of ["Üretici", "Köy", "Bakiye", "Borç yaşı", "Son ödeme"]) {
     bas.append(el("th", null, ad));
   }
   const thead = el("thead");
   thead.append(bas);
   const govde = el("tbody");
-  for (const x of b.liste) {
+  for (const x of gosterilen) {
     const tr = el("tr");
     const ad = el("td", "ad");
     ad.append(baglanti("#uretici/" + x.uretici.id, x.uretici.ad));
     ad.append(...telefonMaskesi(x.uretici));
-    const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, x.uretici.id), Date.now());
-    tr.append(ad, el("td", null, x.uretici.koy || "–"), el("td", "panel-kasa-b panel-kasa-bakiye", bakiyeYaz(x.bakiye)), el("td", null, oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "–"));
+    const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, x.uretici.id), simdi);
+    let yasYazi = "–";
+    if (x.borcYasiGun !== null && x.borcYasiGun !== undefined) {
+      yasYazi = x.borcYasiGun === 0 ? "Bugün" : x.borcYasiGun + " gün";
+    }
+    const yasSinif = x.borcYasiGun !== null && x.borcYasiGun > BORC_YASI_ESIK_GUN ? "panel-kasa-b" : null;
+    tr.append(
+      ad,
+      el("td", null, x.uretici.koy || "–"),
+      el("td", "panel-kasa-b panel-kasa-bakiye", bakiyeYaz(x.bakiye)),
+      el("td", yasSinif, yasYazi),
+      el("td", null, oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "–")
+    );
     govde.append(tr);
   }
-  if (!b.liste.length) {
+  if (!gosterilen.length) {
     const tr = el("tr");
-    const td = el("td", "not", "Borçlu üretici yok.");
-    td.colSpan = 4;
+    const td = el("td", "not", k.cariFiltre === "otuz" ? "30 günü geçen borçlu üretici yok." : "Borçlu üretici yok.");
+    td.colSpan = 5;
     tr.append(td);
     govde.append(tr);
   }

@@ -7,10 +7,12 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
@@ -436,6 +438,66 @@ final class CariModel {
             harita.put(h.ureticiId, (once == null ? 0 : once) + etki(h));
         }
         return harita;
+    }
+
+    static final int BORC_YASI_ESIK_GUN = 30;
+    private static final long TR_SAAT_MS = 3L * SAAT_MS;
+    private static final long TAKVIM_GUN_MS = 24L * SAAT_MS;
+
+    private static long trTakvimGunu(long ms) {
+        return Math.floorDiv(ms + TR_SAAT_MS, TAKVIM_GUN_MS);
+    }
+
+    /** cari.js borcYasi(hareketler, simdi) karşılığı: FIFO ile ödenmemiş en eski borcun yaşı (gün). */
+    static Integer borcYasiGun(List<Hareket> liste, long simdi) {
+        List<Hareket> gecerli = gecerli(liste);
+        if (gecerli.isEmpty()) {
+            return null;
+        }
+        Set<Long> terslenenler = new HashSet<>();
+        for (Hareket h : gecerli) {
+            if (h.ters()) {
+                terslenenler.add(h.tersId);
+            }
+        }
+        List<Hareket> sirali = new ArrayList<>(gecerli);
+        Collections.sort(sirali, new Comparator<Hareket>() {
+            @Override
+            public int compare(Hareket a, Hareket b) {
+                int c = Long.compare(a.zaman, b.zaman);
+                return c != 0 ? c : Long.compare(a.id, b.id);
+            }
+        });
+        List<long[]> borcParcalari = new ArrayList<>();
+        long alacakToplam = 0L;
+        for (Hareket h : sirali) {
+            if (h.ters() || terslenenler.contains(h.id)) {
+                continue;
+            }
+            long e = etki(h);
+            if (e > 0) {
+                borcParcalari.add(new long[] { h.zaman, e });
+            } else if (e < 0) {
+                alacakToplam += -e;
+            }
+        }
+        long kalanAlacak = alacakToplam;
+        Long enEskiBorc = null;
+        for (long[] p : borcParcalari) {
+            if (kalanAlacak >= p[1]) {
+                kalanAlacak -= p[1];
+                continue;
+            }
+            if (p[0] > 0) {
+                enEskiBorc = p[0];
+                break;
+            }
+        }
+        if (enEskiBorc == null) {
+            return null;
+        }
+        long fark = trTakvimGunu(simdi) - trTakvimGunu(enEskiBorc);
+        return (int) Math.max(0L, fark);
     }
 
     /** borclular(ureticiler, hareketler).liste: yalnız B (> 0), büyükten küçüğe, eşitte Türkçe ada göre. */

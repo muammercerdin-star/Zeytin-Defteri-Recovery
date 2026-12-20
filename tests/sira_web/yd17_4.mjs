@@ -15,6 +15,9 @@ const C = await import(join(js, "cari.js"));
 const YH = await import(join(js, "yagciHesap.js"));
 const SH = await import(join(js, "stokHesap.js"));
 const IZ = await import(join(js, "izHesap.js"));
+const BH = await import(join(js, "bakimHesap.js"));
+const TV = await import(join(js, "tv.js"));
+const SR = await import(join(js, "surum.js"));
 
 let n = 0;
 let bad = 0;
@@ -531,6 +534,97 @@ function esit(a, b, m) {
   }
   const izPanelJs = readFileSync(join(js, "izPanel.js"), "utf8");
   check(izPanelJs.includes("Yalnız para işlemleri") && izPanelJs.includes("iz-yalniz-para"), 'P6: izPanel.js içinde "Yalnız para işlemleri" süzgeci var');
+}
+
+// ===================================================================== P7: Küçükler (a..e) + sürüm zs-55
+{
+  const DK = 60 * 1000;
+  const GUN_MS = 24 * 60 * DK;
+  const T = Date.parse("2026-12-20T12:00:00Z");
+
+  // P7(a): Ölçülen hız ve ±N dk sapma uyarısı en az 5 kayıt VE 2 saat gerektirir
+  const bitmisKur = (adet, kg, dk) => Array.from({ length: adet }, (_, i) => ({
+    id: i + 1,
+    sira_no: i + 1,
+    gun: "2026-12-20",
+    durum: "bitti",
+    kg,
+    baslama: T - (i + 1) * 100 * DK,
+    bitis: T - (i + 1) * 100 * DK + dk * DK,
+  }));
+  const isabetVeri = (sira) => ({
+    gun: "2026-12-20",
+    ayar: { kapasite_kg_saat: 5000, yag_birimi: "litre" },
+    isabet: { n: 20, ort_mutlak_dk: 90, ort_isaretli_dk: 90 },
+    sira,
+  });
+  esit(Z.HIZ_EN_AZ_SIRA, 5, "P7a: HIZ_EN_AZ_SIRA = 5");
+  esit(Z.HIZ_EN_AZ_MS, 2 * 60 * DK, "P7a: HIZ_EN_AZ_MS = 2 saat");
+  esit(Z.olculenHiz(isabetVeri(bitmisKur(4, 1000, 60))), null, "P7a: 4 kayıt (4 saat) → hız yok");
+  esit(Z.dikkatUyarilari(isabetVeri(bitmisKur(4, 1000, 60)), "tamam", T), [], "P7a: 4 kayıt → ±90 dk sapma uyarısı yok");
+  esit(Z.olculenHiz(isabetVeri(bitmisKur(5, 1000, 20))), null, "P7a: 5 kayıt ama 100 dk (<2 saat) → hız yok");
+  esit(Z.dikkatUyarilari(isabetVeri(bitmisKur(5, 1000, 20)), "tamam", T), [], "P7a: 5 kayıt ama <2 saat → sapma uyarısı yok");
+  esit(Z.olculenHiz(isabetVeri(bitmisKur(5, 1000, 24))), 2500, "P7a: 5 kayıt × 24 dk = tam 2 saat → ölçülen hız 2.500 kg/saat");
+  esit(Z.dikkatUyarilari(isabetVeri(bitmisKur(5, 1000, 24)), "tamam", T).length, 1, "P7a: 5 kayıt ve 2 saat dolunca sapma uyarısı gösterilir");
+
+  // P7(b): Veresiye defterinde FIFO borç yaşı ve "30 günü geçenler" süzgeci
+  const ureticiler = [
+    { id: 1, ad: "Eski Borçlu", koy: "Ortahan" },
+    { id: 2, ad: "Yeni Borçlu", koy: "Dere" },
+    { id: 3, ad: "Eski Ödedi Yeni Kaldı", koy: "Tepe" },
+  ];
+  const hareketler = [
+    // Üretici 1: 45 gün önceki 1.000 TL borç hâlâ duruyor
+    { id: 1, uretici_id: 1, zaman: T - 45 * GUN_MS, tur: "SIKIM", yon: "B", tutar_kurus: 100000, silindi: 0 },
+    // Üretici 2: 12 gün önceki 2.000 TL borç
+    { id: 2, uretici_id: 2, zaman: T - 12 * GUN_MS, tur: "SIKIM", yon: "B", tutar_kurus: 200000, silindi: 0 },
+    // Üretici 3: 40 gün önce 1.000 TL borç, 35 gün önce 1.000 TL ödedi (eski borç kapandı), 5 gün önce 500 TL yeni borç
+    { id: 3, uretici_id: 3, zaman: T - 40 * GUN_MS, tur: "SIKIM", yon: "B", tutar_kurus: 100000, silindi: 0 },
+    { id: 4, uretici_id: 3, zaman: T - 35 * GUN_MS, tur: "TAHSILAT", yon: "A", tutar_kurus: 100000, sekil: "nakit", silindi: 0 },
+    { id: 5, uretici_id: 3, zaman: T - 5 * GUN_MS, tur: "SIKIM", yon: "B", tutar_kurus: 50000, silindi: 0 },
+  ];
+  const b = C.borclular(ureticiler, hareketler, T);
+  const byId = new Map(b.liste.map((x) => [x.uretici.id, x]));
+  esit(byId.get(1).borcYasiGun, 45, "P7b: Eski Borçlu borç yaşı 45 gün");
+  esit(byId.get(2).borcYasiGun, 12, "P7b: Yeni Borçlu borç yaşı 12 gün");
+  esit(byId.get(3).borcYasiGun, 5, "P7b: FIFO — 40 günlük borç ödendiği için kalan borç yaşı 5 gün");
+  esit(C.borclulariSuz(b.liste, "otuz").map((x) => x.uretici.id), [1], 'P7b: "30 günü geçenler" süzgeci yalnız 45 günlük borçluyu döner');
+  esit(C.borclulariSuz(b.liste, "hepsi").length, 3, 'P7b: "hepsi" tüm borçluları döner');
+  const kasaJs = readFileSync(join(js, "kasa.js"), "utf8");
+  check(kasaJs.includes('"Borç yaşı"') && kasaJs.includes("30 günü geçenler"), 'P7b: kasa.js Veresiye defterinde "Borç yaşı" ve "30 günü geçenler" var');
+
+  // P7(c): Makine ve bakım sayfası, kasadaki "bakim" (Bakım/arıza) masraflarını çifte saymadan toplar
+  const bakimKayitlar = [
+    { id: 1, zaman: T, durus_dk: 30, tutar_kurus: 40000, iptal: 0, kasa_op_id: "op-bagli-1" },
+  ];
+  const kasaMasraflar = [
+    // Kasadan doğrudan girilen 600 TL bakım/arıza masrafı → toplama GİRMELİ
+    { id: 10, gun: "2026-12-20", zaman: T, kaynak: "MASRAF", yon: "C", kategori: "bakim", tutar_kurus: 60000, iptal: 0, op_id: "op-kasa-bakim" },
+    // Bakım ekranından "Kasaya yaz" ile girilen 400 TL → kasa_op_id eşleştiği için iki kez SAYILMAMALI
+    { id: 11, gun: "2026-12-20", zaman: T, kaynak: "MASRAF", yon: "C", kategori: "bakim", tutar_kurus: 40000, iptal: 0, op_id: "op-bagli-1" },
+    // Mazot masrafı → bakım toplamına GİRMEMELİ
+    { id: 12, gun: "2026-12-20", zaman: T, kaynak: "MASRAF", yon: "C", kategori: "mazot", tutar_kurus: 90000, iptal: 0, op_id: "op-mazot" },
+    // İptal edilmiş bakım masrafı → GİRMEMELİ
+    { id: 13, gun: "2026-12-20", zaman: T, kaynak: "MASRAF", yon: "C", kategori: "bakim", tutar_kurus: 50000, iptal: 1, op_id: "op-iptal" },
+  ];
+  const oz0 = BH.bakimOzeti([], [], 10, "2026-12-20", [kasaMasraflar[0]]);
+  esit(oz0.sezonMasrafKurus, 60000, "P7c: bakım kaydı 0 iken kasadaki 600 TL bakım/arıza masrafı 600 TL görünür");
+  const oz1 = BH.bakimOzeti([], bakimKayitlar, 10, "2026-12-20", kasaMasraflar);
+  esit(oz1.sezonMasrafKurus, 100000, "P7c: 400 TL bakım kaydı + 600 TL kasa bakım masrafı = 1.000 TL (bağlı 400 TL çifte sayılmaz, mazot/iptal hariç)");
+
+  // P7(d) & (e): TV düğme otomatik gizleme (BOSTA_MS <= 5000, touchstart, blur) ve sade imza (QR yok, tv.html değişmez)
+  check(TV.BOSTA_MS >= 2000 && TV.BOSTA_MS <= 5000, "P7d: TV BOSTA_MS 2–5 sn aralığında (" + TV.BOSTA_MS + " ms)");
+  esit(TV.TV_IMZA_METNI, "Bu sıra ekranı Zeytin Defteri ile", 'P7e: TV imza metni "Bu sıra ekranı Zeytin Defteri ile"');
+  const tvJs = readFileSync(join(js, "tv.js"), "utf8");
+  const tvCss = readFileSync(join(root, "web/sira/yaghane/tv.css"), "utf8");
+  check(tvJs.includes('"touchstart"') && tvJs.includes("aktif.blur()"), "P7d: tv.js touchstart dinler ve boşta düğme odağını bırakır");
+  check(tvCss.includes("visibility: hidden"), "P7d: tv.css bosta durumunda düğmeleri tamamen gizler");
+  check(tvJs.includes("imzaCiz()") && tvCss.includes(".tv2-imza"), "P7e: tv.js sade imzayı dinamik ekler ve tv.css biçimlendirir");
+
+  // Sürüm zs-55
+  const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
+  esit(SR.SURUM, "zs-55", "YD17.4 sürüm: surum.js = zs-55");
+  check(sw.includes('const SURUM = "zs-55";'), "YD17.4 sürüm: sw.js = zs-55");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");

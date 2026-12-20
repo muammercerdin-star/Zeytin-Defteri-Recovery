@@ -13,8 +13,9 @@ import { smsDikkatUyarilari } from "./smsHesap.js";
 export const ISABET_EN_AZ_N = 10;
 /** Dikkat kartı: ortalama mutlak sapma bu kadar dakikayı geçerse "Tahminler tutmuyor". */
 export const ISABET_ESIK_DK = 45;
-/** Ölçülen hız için en az bu kadar bugün bitmiş sıra gerekir. */
-export const HIZ_EN_AZ_SIRA = 3;
+/** Ölçülen hız ve sapma uyarısı için en az bu kadar bugün bitmiş sıra ve 2 saat işleme süresi gerekir (YD17.4 P7a). */
+export const HIZ_EN_AZ_SIRA = 5;
+export const HIZ_EN_AZ_MS = 2 * 60 * 60 * 1000;
 /** Ölçülen hız ayardan bu orandan fazla farklıysa Ayarlar bağlantısı önerilir (0,5 = %50). */
 export const HIZ_FARK_ORANI = 0.5;
 /** Son işlemler kartında en çok bu kadar satır. */
@@ -429,7 +430,8 @@ export function sonIslemler(veri, adlar, enCok = SON_ISLEM_EN_COK) {
 
 /**
  * Bugün ölçülen hız (kg/saat) = bugün bitmiş sıraların toplam kilosu / toplam (bitis − baslama) saati.
- * En az 3 bitmiş sıra gerekir; yoksa null. 10 kg'a yuvarlanır.
+ * YD17.4 (P7a): En az 5 tamamlanmış kayıt VE toplam en az 2 saat işleme süresi gerekir; yoksa null.
+ * 10 kg'a yuvarlanır.
  */
 export function olculenHiz(veri) {
   let toplamKg = 0;
@@ -444,7 +446,7 @@ export function olculenHiz(veri) {
     toplamMs += sure;
     adet += 1;
   }
-  if (adet < HIZ_EN_AZ_SIRA || toplamMs <= 0) {
+  if (adet < HIZ_EN_AZ_SIRA || toplamMs < HIZ_EN_AZ_MS) {
     return null;
   }
   return Math.round(toplamKg / (toplamMs / SAAT_MS) / 10) * 10;
@@ -507,16 +509,14 @@ export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
     });
   }
   const isabet = veri.isabet || {};
-  if (sayi(isabet.n) >= ISABET_EN_AZ_N && sayi(isabet.ort_mutlak_dk) >= ISABET_ESIK_DK) {
+  const hiz = olculenHiz(veri);
+  if (hiz !== null && sayi(isabet.n) >= ISABET_EN_AZ_N && sayi(isabet.ort_mutlak_dk) >= ISABET_ESIK_DK) {
     let metin = "Son 7 günde " + sayi(isabet.n) + " işlemde ortalama ±" + sayi(isabet.ort_mutlak_dk) + " dk sapma.";
-    const hiz = olculenHiz(veri);
     const kapasite = sayi(ayar.kapasite_kg_saat);
     let baglanti = null;
-    if (hiz !== null) {
-      metin += " Bugün ölçülen hız ≈ " + kgSaat(hiz) + ", ayar " + kgSaat(kapasite) + ".";
-      if (kapasite > 0 && Math.abs(hiz - kapasite) / kapasite > HIZ_FARK_ORANI) {
-        baglanti = { href: "#ayarlar", ad: "Ayarlar ve tarife", son: " sayfasından kapasiteyi gözden geçir." };
-      }
+    metin += " Bugün ölçülen hız ≈ " + kgSaat(hiz) + ", ayar " + kgSaat(kapasite) + ".";
+    if (kapasite > 0 && Math.abs(hiz - kapasite) / kapasite > HIZ_FARK_ORANI) {
+      baglanti = { href: "#ayarlar", ad: "Ayarlar ve tarife", son: " sayfasından kapasiteyi gözden geçir." };
     }
     const uyari = { tur: "isabet", baslik: "Tahminler tutmuyor", metin };
     if (baglanti) {

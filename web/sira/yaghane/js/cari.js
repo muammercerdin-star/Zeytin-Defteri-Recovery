@@ -263,25 +263,103 @@ export function islemMetni(h) {
 
 // ---------------------------------------------------------------- borçlular ve üretici özeti
 
+const TR_SAAT_MS = 3 * 60 * 60 * 1000;
+const TAKVIM_GUN_MS = 24 * 60 * 60 * 1000;
+/** Veresiye defteri "30 günü geçenler" süzgeç eşiği (YD17.4 P7b). */
+export const BORC_YASI_ESIK_GUN = 30;
+
+function trTakvimGunu(ms) {
+  return Math.floor((Number(ms) + TR_SAAT_MS) / TAKVIM_GUN_MS);
+}
+
+/**
+ * YD17.4 (P7b): Tek bir üreticinin ödenmemiş en eski borcunun yaşı (gün, ≥ 0) — FIFO hesabı.
+ * Ters kayıtla düzeltilmiş satırlar ve karşılıkları dışlanır; kalan ödemeler en eski borçtan düşülür.
+ * Borç yoksa (bakiye ≤ 0) ya da geçerli borç zamanı yoksa null.
+ */
+export function borcYasi(hareketler, simdi = Date.now()) {
+  const gecerli = gecerliHareketler(hareketler);
+  if (!gecerli.length) {
+    return null;
+  }
+  const terslenenler = new Set();
+  for (const h of gecerli) {
+    if (h.ters_id) {
+      terslenenler.add(Number(h.ters_id));
+    }
+  }
+  const sirali = [...gecerli].sort((a, b) => Number(a.zaman || 0) - Number(b.zaman || 0) || Number(a.id || 0) - Number(b.id || 0));
+  const borcParcalari = [];
+  let alacakToplam = 0;
+  for (const h of sirali) {
+    if (h.ters_id || terslenenler.has(Number(h.id))) {
+      continue;
+    }
+    const e = etki(h);
+    if (e > 0) {
+      borcParcalari.push({ zaman: Number(h.zaman || 0), kalan: e });
+    } else if (e < 0) {
+      alacakToplam += -e;
+    }
+  }
+  let kalanAlacak = alacakToplam;
+  let enEskiBorc = null;
+  for (const p of borcParcalari) {
+    if (kalanAlacak >= p.kalan) {
+      kalanAlacak -= p.kalan;
+      continue;
+    }
+    if (p.zaman > 0) {
+      enEskiBorc = p.zaman;
+      break;
+    }
+  }
+  if (enEskiBorc === null) {
+    return null;
+  }
+  return Math.max(0, trTakvimGunu(simdi) - trTakvimGunu(enEskiBorc));
+}
+
 /**
  * Borçlular: bakiyesi B (> 0) olan üreticiler, büyükten küçüğe. toplam: toplam veresiye (kuruş).
- * ureticiler: [{id, ad, ...}]; hareketler: çözülmüş bütün hareketler.
+ * ureticiler: [{id, ad, ...}]; hareketler: çözülmüş bütün hareketler; simdi: borç yaşı hesabı için an (ms).
  */
-export function borclular(ureticiler, hareketler) {
+export function borclular(ureticiler, hareketler, simdi = Date.now()) {
   const bakiyeler = new Map();
+  const gruplar = new Map();
   for (const h of gecerliHareketler(hareketler)) {
     const id = Number(h.uretici_id);
     bakiyeler.set(id, (bakiyeler.get(id) || 0) + etki(h));
+    let dizi = gruplar.get(id);
+    if (!dizi) {
+      dizi = [];
+      gruplar.set(id, dizi);
+    }
+    dizi.push(h);
   }
   const liste = [];
   for (const u of ureticiler || []) {
-    const b = bakiyeler.get(Number(u.id)) || 0;
+    const uid = Number(u.id);
+    const b = bakiyeler.get(uid) || 0;
     if (b > 0) {
-      liste.push({ uretici: u, bakiye: b });
+      liste.push({
+        uretici: u,
+        bakiye: b,
+        borcYasiGun: borcYasi(gruplar.get(uid) || [], simdi),
+      });
     }
   }
   liste.sort((a, b) => b.bakiye - a.bakiye || String(a.uretici.ad || "").localeCompare(String(b.uretici.ad || ""), "tr"));
   return { liste, toplam: liste.reduce((t, x) => t + x.bakiye, 0) };
+}
+
+/** YD17.4 (P7b): Veresiye defteri borçlu listesini süzer ("hepsi" | "otuz": 30 günü geçenler). */
+export function borclulariSuz(liste, filtre) {
+  const hepsi = Array.isArray(liste) ? liste : [];
+  if (filtre === "otuz") {
+    return hepsi.filter((x) => x && x.borcYasiGun !== null && x.borcYasiGun !== undefined && x.borcYasiGun > BORC_YASI_ESIK_GUN);
+  }
+  return hepsi;
 }
 
 /** Bir üreticinin bakiye haritası (id → kuruş). */

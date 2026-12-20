@@ -219,6 +219,21 @@ public final class CariModelTest {
         bak(g06[0] - g[0] == 3_600_000L && g06[1] - g06[0] == 86_400_000L, "özel gun_baslangic (06:00) +1 saat");
         bak(CariModel.gunAraligi("bozuk")[0] == 0, "bozuk gün → boş aralık");
 
+        // P7b: borç yaşı (FIFO) web cari.js ile birebir
+        long t0 = 1797768000000L; // 2026-12-20 15:00 TR
+        long gunMs = 86_400_000L;
+        List<CariModel.Hareket> fifo = new ArrayList<>();
+        fifo.add(new CariModel.Hareket(
+                new JSONObject("{\"id\":1,\"uretici_id\":9,\"zaman\":" + (t0 - 40L * gunMs) + ",\"silindi\":0,\"op_id\":\"a\"}"),
+                new JSONObject("{\"tur\":\"SIKIM\",\"tutar_kurus\":100000,\"yon\":\"B\"}")));
+        fifo.add(new CariModel.Hareket(
+                new JSONObject("{\"id\":2,\"uretici_id\":9,\"zaman\":" + (t0 - 35L * gunMs) + ",\"silindi\":0,\"op_id\":\"b\"}"),
+                new JSONObject("{\"tur\":\"TAHSILAT\",\"tutar_kurus\":100000,\"yon\":\"A\",\"sekil\":\"nakit\"}")));
+        fifo.add(new CariModel.Hareket(
+                new JSONObject("{\"id\":3,\"uretici_id\":9,\"zaman\":" + (t0 - 5L * gunMs) + ",\"silindi\":0,\"op_id\":\"c\"}"),
+                new JSONObject("{\"tur\":\"SIKIM\",\"tutar_kurus\":50000,\"yon\":\"B\"}")));
+        bak(Integer.valueOf(5).equals(CariModel.borcYasiGun(fifo, t0)), "P7b FIFO borç yaşı: 40 günlük ödenince kalan 5 gün");
+
         System.out.println((gecen == toplam ? "PASS " : "FAIL ") + gecen + "/" + toplam + " CariModel (cari.js ile ortak veri)");
         if (gecen != toplam) {
             System.exit(1);
