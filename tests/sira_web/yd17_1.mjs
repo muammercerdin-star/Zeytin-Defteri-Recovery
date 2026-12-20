@@ -19,6 +19,7 @@ const STH = await yukle("stokHesap.js");
 const VH = await yukle("v6Hesap.js");
 const VP = await yukle("v6ParaHesap.js");
 const OZ = await yukle("ozet.js");
+const OR = await yukle("ortak.js");
 
 let n = 0;
 let bad = 0;
@@ -185,7 +186,9 @@ function esit(a, b, m) {
   const sahaJs = oku(js, "saha.js");
   check(sahaJs.includes('"Büyük düğmeli ekran: açık"') && sahaJs.includes('"Büyük düğmeli ekran"'), "K6 düğmenin adı Büyük düğmeli ekran");
   const ofJs = oku(js, "ofis.js");
-  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id, bitti))'), "K6 olağan görünümde Bitti sonrası yağ kutusu açılır");
+  // YD17.1 E1: olağan görünümde Bitti eski davranışa döndü (yağ Bitenler'deki "Yağ yaz" ile); yağ kutusunu açan "Bitti · yağı yaz" büyük düğmeli ekranda kaldı.
+  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYap(s, bitti))') && !ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz('), "E1 olağan görünümde Bitti yalnız bitirir (Bitenler'e götürmez)");
+  check(sahaJs.includes('dugme("Bitti · yağı yaz"') && sahaJs.includes("await s.ofis.bittiYagYaz(hatta.id)"), "E1 Büyük düğmeli ekranda Bitti · yağı yaz yağ kutusunu açar");
   const pCss = oku(yag, "panel.css");
   check(pCss.includes("html.yeni-panel #bitenler table.kart-tablo th") && pCss.includes("html.yeni-panel #bitenler td.islem-h .islemler"), "K6 Bitenler tablosu 1280 px içinde taşmaz");
 }
@@ -333,6 +336,31 @@ function esit(a, b, m) {
   );
   const v6Guv = oku(js, "v6Guvenlik.js");
   check(v6Guv.includes('g.yenileme.classList.toggle("gizli", !patron)'), "K10e v6Guvenlik kontrollü anahtar yenileme kartı yalnız patrona görünür");
+}
+
+// ---------------------------------------------------------------- E1: yağ formu açıkken Canlı sıra donmaz
+{
+  // Bitenler'de 1 numaranın yağ kutusu açık (durum.acik = 1); ardından sunucudan 3 numara yeni geldi.
+  const once = [
+    { id: 1, sira_no: 1, durum: "bitti" },
+    { id: 2, sira_no: 2, durum: "sirada" },
+  ];
+  const sonra = [...once, { id: 3, sira_no: 3, durum: "sirada" }];
+  const k1 = OR.cizimKilitleri({ sira: sonra, acik: 1 });
+  esit(k1, { aktif: false, biten: true }, "E1 yağ formu açıkken yeni sıra gelince Canlı sıra güncellenir, yalnız Bitenler bekler");
+  esit(OR.cizimKilitleri({ sira: sonra }), { aktif: false, biten: false }, "E1 açık bir şey yoksa iki tablo da çizilir");
+  esit(OR.cizimKilitleri({ sira: sonra, duzenle: 2 }), { aktif: true, biten: false }, "E1 Canlı sırada düzenleme açıkken yalnız Canlı sıra bekler");
+  esit(OR.cizimKilitleri({ sira: sonra, menu: 1 }), { aktif: false, biten: true }, "E1 Bitenler satır menüsü Canlı sırayı dondurmaz");
+  esit(OR.cizimKilitleri({ sira: sonra, kantarSatir: 2 }), { aktif: true, biten: false }, "E1 kantar satır formu yalnız Canlı sırayı bekletir");
+  esit(OR.cizimKilitleri({ sira: sonra, onay: { aktif: false, biten: true }, odak: { aktif: false, biten: false } }), { aktif: false, biten: true }, "E1 Bitenler'deki iki dokunuşlu onay Canlı sırayı dondurmaz");
+  esit(OR.cizimKilitleri({ sira: sonra, odak: { aktif: false, biten: true } }), { aktif: false, biten: true }, "E1 yağ kutusuna yazarken (odak) Canlı sıra güncellenir");
+  esit(OR.cizimKilitleri({ sira: sonra, acik: 99 }), { aktif: true, biten: true }, "E1 listede olmayan satır için güvenli taraf: iki tablo da bekler");
+  // Büyük düğmeli ekrandaki "Bitti · yağı yaz" da aynı durum.acik yolunu kullanır: bitirilen satır "bitti" olduğundan Canlı sıra donmaz.
+  esit(OR.cizimKilitleri({ sira: [{ id: 7, durum: "bitti" }, { id: 8, durum: "sirada" }], acik: 7 }).aktif, false, "E1 Bitti · yağı yaz sonrası Canlı sıra donmaz");
+
+  const ofE1 = oku(js, "ofis.js");
+  check(ofE1.includes("if (!zorla && kilit.aktif && kilit.biten) {") && ofE1.includes("if (zorla || !kilit.aktif) {\n    aktifTablo(aktifler, adMap, v);") && ofE1.includes("if (zorla || !kilit.biten) {\n    bitenTablo(bitenler, adMap);"), "E1 ciz() tabloları ayrı ayrı bekletir");
+  check(!ofE1.includes("if (!zorla && (durum.acik || durum.duzenle || durum.menu || kantarSatirFormuVarMi() || acikOnay || tabloOdak))"), "E1 eski tek parça dondurma koruması kaldırıldı");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");

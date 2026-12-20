@@ -383,6 +383,36 @@ export function takiliDakika(s, kapasite, simdi) {
   return gecen;
 }
 
+/**
+ * YD17.1 (E1): Otomatik yenilemede hangi tablo bekletilir. Açık yağ formu, düzenleme, satır menüsü ya da kantar satır
+ * formu hangi tablodaki satıra aitse yalnız o tablo bekler; öteki tablo (yeni gelen sıra dahil) güncellenir.
+ * Eskiden herhangi biri açıkken iki tablo da donuyordu: Bitenler'de yağ kutusu açıkken Canlı sıraya yeni müşteri gelmiyordu.
+ * acik / duzenle / menu / kantarSatir: satır kimliği ya da null. Kimlik listede yoksa (güvenli taraf) iki tablo da bekler.
+ * onay / odak: { aktif, biten } — iki dokunuşlu onay ya da yazı odağı hangi tablodaysa.
+ */
+export function cizimKilitleri({ sira, acik = null, duzenle = null, menu = null, kantarSatir = null, onay = null, odak = null } = {}) {
+  const kilit = {
+    aktif: Boolean((onay && onay.aktif) || (odak && odak.aktif)),
+    biten: Boolean((onay && onay.biten) || (odak && odak.biten)),
+  };
+  const liste = Array.isArray(sira) ? sira : [];
+  for (const id of [acik, duzenle, menu, kantarSatir]) {
+    if (id === null || id === undefined || id === false) {
+      continue;
+    }
+    const s = liste.find((x) => x.id === id);
+    if (!s) {
+      kilit.aktif = true;
+      kilit.biten = true;
+    } else if (s.durum === "sirada" || s.durum === "isleniyor") {
+      kilit.aktif = true;
+    } else {
+      kilit.biten = true;
+    }
+  }
+  return kilit;
+}
+
 /** Satırın son işlemi (başlat, bitti, iptal) hâlâ geri alınabilir mi. */
 export function geriAlinabilir(s, simdi) {
   if (!s || s.gecici) {

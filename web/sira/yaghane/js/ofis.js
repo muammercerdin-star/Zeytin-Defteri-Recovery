@@ -11,7 +11,7 @@ import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi } from "./destekGorunum.js";
-import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
@@ -886,8 +886,9 @@ function islemHucresi(s, ilk, son, ad) {
     menu.append(iptal);
   }
   if (s.durum === "isleniyor") {
-    // YD17.1 (K6 + K7): Olağan görünümde de "Bitti" sonrası yağ kutusu açılır; düğme hemen kilitlenir.
-    const bitti = hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id, bitti)));
+    // YD17.1 (E1): Olağan görünümde "Bitti" yalnız bitirir (Bitenler'e götürmez); yağ Bitenler'deki "Yağ yaz" ile girilir.
+    // "Bitti · yağı yaz" Büyük düğmeli ekranda ve Gösterge hat kutusunda kalır. K7: düğme basılınca hemen kilitlenir.
+    const bitti = hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYap(s, bitti)));
     kutu.append(bitti);
     const geri = geriDugmesi(s, yol);
     if (geri) {
@@ -1061,9 +1062,24 @@ async function ciz(zorla = false) {
     }
   }
   const odak = document.activeElement;
-  const acikOnay = document.querySelector('#tablo [data-emin="1"], #biten-tablo [data-emin="1"]');
-  const tabloOdak = odak && (odak.tagName === "INPUT" || odak.tagName === "SELECT" || odak.tagName === "TEXTAREA") && odak.closest && odak.closest("#tablo, #biten-tablo");
-  if (!zorla && (durum.acik || durum.duzenle || durum.menu || kantarSatirFormuVarMi() || acikOnay || tabloOdak)) {
+  const yaziOdak = odak && (odak.tagName === "INPUT" || odak.tagName === "SELECT" || odak.tagName === "TEXTAREA") && odak.closest;
+  // YD17.1 (E1): açık form / menü / onay hangi tablodaysa yalnız o tablo bekler; Bitenler'de yağ kutusu açıkken
+  // Canlı sıraya yeni gelen müşteri yine görünür (eskiden iki tablo birden donuyordu).
+  let kantarSatir = null;
+  if (kantarSatirFormuVarMi()) {
+    const ks = v.sira.find((s) => kantarSatirFormuAcikMi(s.id));
+    kantarSatir = ks ? ks.id : -1;
+  }
+  const kilit = cizimKilitleri({
+    sira: v.sira,
+    acik: durum.acik,
+    duzenle: durum.duzenle,
+    menu: durum.menu,
+    kantarSatir,
+    onay: { aktif: Boolean(document.querySelector('#tablo [data-emin="1"]')), biten: Boolean(document.querySelector('#biten-tablo [data-emin="1"]')) },
+    odak: { aktif: Boolean(yaziOdak && odak.closest("#tablo")), biten: Boolean(yaziOdak && odak.closest("#biten-tablo")) },
+  });
+  if (!zorla && kilit.aktif && kilit.biten) {
     return;
   }
   if ($("ara")) {
@@ -1078,8 +1094,12 @@ async function ciz(zorla = false) {
   const bitenler = gorunen
     .filter((s) => s.durum === "bitti" || s.durum === "iptal")
     .sort((a, b) => Number(b.sira_no || 0) - Number(a.sira_no || 0));
-  aktifTablo(aktifler, adMap, v);
-  bitenTablo(bitenler, adMap);
+  if (zorla || !kilit.aktif) {
+    aktifTablo(aktifler, adMap, v);
+  }
+  if (zorla || !kilit.biten) {
+    bitenTablo(bitenler, adMap);
+  }
   const sonuc = $("ara-sonuc");
   if (durum.ara.trim()) {
     sonuc.textContent = "";
