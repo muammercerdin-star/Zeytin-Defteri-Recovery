@@ -193,6 +193,10 @@ final class RaporModel {
         final long netKurus;
         final long donemBorc;
         final long donemAlacak;
+        final long toplamHesap;
+        final long pesinAlinan;
+        final long veresiyeYazilan;
+        final long eskiBorctanToplanan;
         final long veresiyeDegisimi;
         final int kasaHareketSayisi;
         final int kasaIptal;
@@ -203,8 +207,10 @@ final class RaporModel {
         ParaOzet(long tahsilatToplam, long tahsilatNakit, long tahsilatKart, long tahsilatHavale,
                 long tahsilatDuzeltme, long tahsilatNet, long digerGiris, long toplamGiris,
                 long masrafToplam, List<MasrafKalem> masrafDagilimi, long toplamCikis, long netKurus,
-                long donemBorc, long donemAlacak, long veresiyeDegisimi, int kasaHareketSayisi,
-                int kasaIptal, int kasaCozulemeyen, int cariHareketSayisi, int cariCozulemeyen) {
+                long donemBorc, long donemAlacak, long toplamHesap, long pesinAlinan,
+                long veresiyeYazilan, long eskiBorctanToplanan, long veresiyeDegisimi,
+                int kasaHareketSayisi, int kasaIptal, int kasaCozulemeyen, int cariHareketSayisi,
+                int cariCozulemeyen) {
             this.tahsilatToplam = tahsilatToplam;
             this.tahsilatNakit = tahsilatNakit;
             this.tahsilatKart = tahsilatKart;
@@ -219,6 +225,10 @@ final class RaporModel {
             this.netKurus = netKurus;
             this.donemBorc = donemBorc;
             this.donemAlacak = donemAlacak;
+            this.toplamHesap = toplamHesap;
+            this.pesinAlinan = pesinAlinan;
+            this.veresiyeYazilan = veresiyeYazilan;
+            this.eskiBorctanToplanan = eskiBorctanToplanan;
             this.veresiyeDegisimi = veresiyeDegisimi;
             this.kasaHareketSayisi = kasaHareketSayisi;
             this.kasaIptal = kasaIptal;
@@ -918,6 +928,11 @@ final class RaporModel {
         long donemAlacak = 0L;
         int cariHareketSayisi = 0;
         int cariCozulemeyen = 0;
+        Map<Long, long[]> siraKova = new LinkedHashMap<>();
+        long bagimsizHesap = 0L;
+        long bagimsizDigerBorc = 0L;
+        long bagimsizOdeme = 0L;
+        long tersSiraDisiBorc = 0L;
 
         JSONArray cariHareketler = diziOku(cariJson, "hareketler");
         if (cariHareketler != null) {
@@ -940,12 +955,96 @@ final class RaporModel {
                     continue;
                 }
                 String yon = ic.optString("yon", "");
+                if (!"B".equals(yon) && !"A".equals(yon)) {
+                    continue;
+                }
+                cariHareketSayisi++;
                 if ("B".equals(yon)) {
                     donemBorc += tutar;
-                    cariHareketSayisi++;
-                } else if ("A".equals(yon)) {
+                } else {
                     donemAlacak += tutar;
-                    cariHareketSayisi++;
+                }
+                String tur = ic.optString("tur", "");
+                Long siraId = opsiyonelLong(h, "sira_id");
+                Long tersId = opsiyonelLong(h, "ters_id");
+                boolean kiloDuz = "DUZELTME".equals(tur) && dogruMu(ic.opt("kilo_duzeltme"));
+                boolean tersDuz = "DUZELTME".equals(tur) && tersId != null;
+
+                if (siraId != null) {
+                    long[] kova = siraKova.get(siraId);
+                    if (kova == null) {
+                        kova = new long[] { 0L, 0L };
+                        siraKova.put(siraId, kova);
+                    }
+                    if (kiloDuz) {
+                        kova[0] += "B".equals(yon) ? tutar : -tutar;
+                    } else if (tersDuz) {
+                        if ("A".equals(yon)) {
+                            kova[0] -= tutar;
+                        } else {
+                            kova[1] -= tutar;
+                        }
+                    } else if ("B".equals(yon)) {
+                        kova[0] += tutar;
+                    } else {
+                        kova[1] += tutar;
+                    }
+                } else if (kiloDuz) {
+                    bagimsizHesap += "B".equals(yon) ? tutar : -tutar;
+                } else if (tersDuz) {
+                    if ("A".equals(yon)) {
+                        tersSiraDisiBorc += tutar;
+                    } else {
+                        bagimsizOdeme -= tutar;
+                    }
+                } else if ("B".equals(yon)) {
+                    if ("SIKIM".equals(tur) || "TENEKE".equals(tur)) {
+                        bagimsizHesap += tutar;
+                    } else {
+                        bagimsizDigerBorc += tutar;
+                    }
+                } else {
+                    bagimsizOdeme += tutar;
+                }
+            }
+        }
+
+        long toplamHesap = Math.max(0L, bagimsizHesap);
+        long pesinAlinan = 0L;
+        long veresiyeYazilan = Math.max(0L, bagimsizHesap) + bagimsizDigerBorc;
+        long eskiBorctanToplanan = Math.max(0L, bagimsizOdeme) + tersSiraDisiBorc;
+        if (bagimsizHesap < 0L) {
+            eskiBorctanToplanan += -bagimsizHesap;
+        }
+        if (bagimsizOdeme < 0L) {
+            veresiyeYazilan += -bagimsizOdeme;
+        }
+        for (long[] kova : siraKova.values()) {
+            long b = kova[0];
+            long a = kova[1];
+            if (b > 0L && a > 0L) {
+                long pesin = Math.min(b, a);
+                toplamHesap += b;
+                pesinAlinan += pesin;
+                veresiyeYazilan += b - pesin;
+                eskiBorctanToplanan += a - pesin;
+            } else if (b > 0L) {
+                toplamHesap += b;
+                veresiyeYazilan += b;
+                if (a < 0L) {
+                    veresiyeYazilan += -a;
+                }
+            } else if (a > 0L) {
+                eskiBorctanToplanan += a;
+                if (b < 0L) {
+                    eskiBorctanToplanan += -b;
+                }
+            } else {
+                if (b < 0L) {
+                    eskiBorctanToplanan += -b;
+                }
+                if (a < 0L) {
+                    veresiyeYazilan += -a;
                 }
             }
         }
@@ -966,6 +1065,10 @@ final class RaporModel {
                 netKurus,
                 donemBorc,
                 donemAlacak,
+                toplamHesap,
+                pesinAlinan,
+                veresiyeYazilan,
+                eskiBorctanToplanan,
                 veresiyeDegisimi,
                 kasaHareketSayisi,
                 kasaIptal,
@@ -1378,6 +1481,26 @@ final class RaporModel {
     private static Integer opsiyonelTamSayi(JSONObject o, String alan) {
         Double d = opsiyonelSayi(o, alan);
         return d == null ? null : (int) Math.round(d);
+    }
+
+    private static Long opsiyonelLong(JSONObject o, String alan) {
+        if (o == null || !o.has(alan) || o.isNull(alan)) {
+            return null;
+        }
+        Object ham = o.opt(alan);
+        if (ham == null || ham == JSONObject.NULL) {
+            return null;
+        }
+        String metin = String.valueOf(ham).trim();
+        if (metin.isEmpty()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(metin);
+        } catch (NumberFormatException e) {
+            Double d = opsiyonelSayi(o, alan);
+            return d == null ? null : Math.round(d);
+        }
     }
 
     private static Long tamKurus(Object ham) {

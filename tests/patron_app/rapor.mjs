@@ -85,14 +85,24 @@ for (const h of ornek.cari_satirlari) {
     tur: h.tur,
     tutar_kurus: h.tutar_kurus,
   };
+  if (h.kilo_duzeltme) {
+    icerik.kilo_duzeltme = true;
+  }
   const veri = await A.kayitSifrele(anahtar, kisaAd, "cari_hareket", opId, icerik, sabitIv());
-  hamCari.push({
+  const hamSatir = {
     id: h.id,
     zaman: z,
     silindi: h.silindi,
     op_id: opId,
     veri_sifreli: veri,
-  });
+  };
+  if (h.sira_id !== undefined) {
+    hamSatir.sira_id = h.sira_id;
+  }
+  if (h.ters_id !== undefined) {
+    hamSatir.ters_id = h.ters_id;
+  }
+  hamCari.push(hamSatir);
   acikCari.push({ ...h, zaman: z });
 }
 // Çözülemeyen bozuk cari satırı

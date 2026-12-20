@@ -235,11 +235,13 @@ function esit(a, b, m) {
   esit(
     gsArtis.satirlar.map((s) => [s.etiket, s.deger]),
     [
-      ["Bugün yazılan veresiye", "10.900 TL"],
-      ["Bugün toplanan borç", "3.400 TL"],
+      ["Bugünkü toplam hesap", "10.900 TL"],
+      ["Peşin alınan", "0 TL"],
+      ["Veresiye yazılan", "10.900 TL"],
+      ["Eski borçtan toplanan", "3.400 TL"],
       ["Veresiye arttı", "+7.500 TL"],
     ],
-    "H4 Gün sonu üç satır: 10.900 yazılan, 3.400 toplanan, +7.500 arttı"
+    "H4+P2 Gün sonu beş satır: 10.900 hesap, 0 peşin, 10.900 veresiye, 3.400 eski borç, +7.500 arttı"
   );
 
   // Veresiye azaldı senaryosu: yazılan 1.000, toplanan 3.500 → azaldı −2.500 TL
@@ -251,16 +253,18 @@ function esit(a, b, m) {
   esit(
     gsAzalis.satirlar.map((s) => [s.etiket, s.deger, s.sinif]),
     [
-      ["Bugün yazılan veresiye", "1.000 TL", ""],
-      ["Bugün toplanan borç", "3.500 TL", ""],
+      ["Bugünkü toplam hesap", "1.000 TL", ""],
+      ["Peşin alınan", "0 TL", ""],
+      ["Veresiye yazılan", "1.000 TL", ""],
+      ["Eski borçtan toplanan", "3.500 TL", ""],
       ["Veresiye azaldı", "−2.500 TL", "azalis"],
     ],
-    "H4 Veresiye azaldı satırı doğru"
+    "H4+P2 Veresiye azaldı satırı doğru"
   );
 
   // Veresiye değişmedi (0 TL)
   const gsSifir = VP.gunSonuKartlari(veri, null, true, [])[3];
-  esit(gsSifir.satirlar[2], { etiket: "Veresiye değişmedi", deger: "0 TL", sinif: "" }, "H4 0 TL iken Veresiye değişmedi");
+  esit(gsSifir.satirlar[4], { etiket: "Veresiye değişmedi", deger: "0 TL", sinif: "" }, "H4+P2 0 TL iken Veresiye değişmedi");
 
   // Ortak kaynak doğrulaması: v6ParaHesap raporHesap.cariDonemOzeti'ni çağırır (kopya döngü yok)
   const vphJs = oku(js, "v6ParaHesap.js");

@@ -248,15 +248,17 @@ function esit(a, b, m) {
   check(gs[2].deger === "2 adet · 1.100 TL", "K8a Gün sonu satılan yeşil bidon adedi ve tutarı (" + gs[2].deger + ")");
   check(gs[2].alt.includes("Yeşil bidon: 2 (1.100 TL)"), "K8a Gün sonu alt metinde yeşil bidon adedi ve tutarı (" + gs[2].alt + ")");
   check(gs[3].deger === "4.800 TL", "K8a Gün sonu bugün yazılan veresiye toplamı (" + gs[3].deger + ")");
-  // YD17.3 (H4): Gün sonu veresiye kartı artık üç ayrı satırla (yazılan / toplanan / arttı-azaldı) gösterilir.
+  // YD17.4 (P2): Gün sonu veresiye kartı 5 satırla (toplam hesap / peşin / veresiye / eski borç / arttı-azaldı) gösterilir.
   esit(
     gs[3].satirlar.map((s) => [s.etiket, s.deger]),
     [
-      ["Bugün yazılan veresiye", "4.800 TL"],
-      ["Bugün toplanan borç", "0 TL"],
+      ["Bugünkü toplam hesap", "4.800 TL"],
+      ["Peşin alınan", "0 TL"],
+      ["Veresiye yazılan", "4.800 TL"],
+      ["Eski borçtan toplanan", "0 TL"],
       ["Veresiye arttı", "+4.800 TL"],
     ],
-    "K8a+H4 Gün sonu veresiye üç satır kırılımı"
+    "K8a+P2 Gün sonu veresiye beş satır kırılımı"
   );
 
   // K8b: Ayşe Hanım senaryosu — 2.000 TL devir + 8.200 TL nakit + 6.550 TL kart → Çekmecedeki nakit 10.200 TL, Kart 6.550 TL ayrı satır

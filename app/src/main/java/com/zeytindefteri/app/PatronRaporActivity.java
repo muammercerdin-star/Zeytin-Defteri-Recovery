@@ -329,6 +329,11 @@ public final class PatronRaporActivity extends Activity {
         kart.addView(YaghaneUi.text(this, sekiller, 12, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 3));
         int veresiyeRenk = p.veresiyeDegisimi > 0L ? YaghaneUi.ORANGE : YaghaneUi.GREEN;
         satirEkle(kart, "Veresiye değişimi", RaporModel.isaretliTlYaz(p.veresiyeDegisimi), veresiyeRenk);
+        String veresiyeDetay = "Hesap " + RaporModel.tlYaz(p.toplamHesap)
+                + " · Peşin " + RaporModel.tlYaz(p.pesinAlinan)
+                + " · Veresiye " + RaporModel.tlYaz(p.veresiyeYazilan)
+                + " · Eski borç " + RaporModel.tlYaz(p.eskiBorctanToplanan);
+        kart.addView(YaghaneUi.text(this, veresiyeDetay, 12, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 3));
         satirEkle(kart, "Toplam masraf", RaporModel.tlYaz(p.masrafToplam), YaghaneUi.CORAL);
         int netRenk = p.netKurus < 0L ? YaghaneUi.CORAL : YaghaneUi.GREEN;
         satirEkle(kart, "Kasa net", RaporModel.isaretliTlYaz(p.netKurus), netRenk);

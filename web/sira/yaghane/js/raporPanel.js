@@ -198,15 +198,26 @@ async function cariCoz(hamListe, vk, ka) {
     }
     const ic = await kayitCoz(vk, ka, "cari_hareket", h.op_id, h.veri_sifreli);
     if (!ic) {
-      sonuc.push({ zaman: h.zaman, silindi: 0, cozulemedi: true });
+      sonuc.push({
+        id: h.id,
+        sira_id: h.sira_id !== undefined ? h.sira_id : null,
+        ters_id: h.ters_id !== undefined ? h.ters_id : null,
+        zaman: h.zaman,
+        silindi: 0,
+        cozulemedi: true,
+      });
       continue;
     }
     sonuc.push({
+      id: h.id,
+      sira_id: h.sira_id !== undefined ? h.sira_id : null,
+      ters_id: h.ters_id !== undefined ? h.ters_id : null,
       zaman: h.zaman,
       silindi: 0,
       yon: ic.yon,
       tur: ic.tur,
       tutar_kurus: ic.tutar_kurus,
+      kilo_duzeltme: Boolean(ic.kilo_duzeltme),
     });
   }
   return sonuc;
@@ -545,7 +556,15 @@ function paraBolumu(sonuc) {
 
   const kartlar = el("div", "panel-ozet-kartlar panel-kasa-kartlar");
   const tahsilatAlt = "Nakit " + tlYaz(p.tahsilat.nakit) + " · Kart " + tlYaz(p.tahsilat.kart) + " · Havale " + tlYaz(p.tahsilat.havale);
-  const veresiyeAlt = "Dönem borç " + tlYaz(p.donemBorc) + " · Alacak " + tlYaz(p.donemAlacak);
+  const veresiyeAlt =
+    "Hesap " +
+    tlYaz(p.toplamHesap) +
+    " · Peşin " +
+    tlYaz(p.pesinAlinan) +
+    " · Veresiye " +
+    tlYaz(p.veresiyeYazilan) +
+    " · Eski borç " +
+    tlYaz(p.eskiBorctanToplanan);
   const netSinif = p.netKurus > 0 ? "giris" : p.netKurus < 0 ? "cikis" : "koyu";
   kartlar.append(
     kartKutusu("Net tahsilat", tlYaz(p.tahsilat.net), tahsilatAlt, "giris"),

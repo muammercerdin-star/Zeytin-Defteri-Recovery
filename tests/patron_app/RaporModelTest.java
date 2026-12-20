@@ -180,6 +180,10 @@ public final class RaporModelTest {
                 esit(p.netKurus, bp.getLong("netKurus"), ad + ": netKurus");
                 esit(p.donemBorc, bp.getLong("donemBorc"), ad + ": donemBorc");
                 esit(p.donemAlacak, bp.getLong("donemAlacak"), ad + ": donemAlacak");
+                esit(p.toplamHesap, bp.getLong("toplamHesap"), ad + ": toplamHesap");
+                esit(p.pesinAlinan, bp.getLong("pesinAlinan"), ad + ": pesinAlinan");
+                esit(p.veresiyeYazilan, bp.getLong("veresiyeYazilan"), ad + ": veresiyeYazilan");
+                esit(p.eskiBorctanToplanan, bp.getLong("eskiBorctanToplanan"), ad + ": eskiBorctanToplanan");
                 esit(p.veresiyeDegisimi, bp.getLong("veresiyeDegisimi"), ad + ": veresiyeDegisimi");
                 esit(p.kasaHareketSayisi, bp.getInt("kasaHareketSayisi"), ad + ": kasaHareketSayisi");
                 esit(p.kasaIptal, bp.getInt("kasaIptal"), ad + ": kasaIptal");

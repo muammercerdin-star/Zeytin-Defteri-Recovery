@@ -125,5 +125,96 @@ function esit(a, b, m) {
   }
 }
 
+// ===================================================================== P2: Gün sonu ve Raporlar veresiye ayrımı (20 Aralık birebir rakamlar)
+{
+  const GUN = "2026-12-20";
+  const MS = Date.parse("2026-12-20T09:00:00Z"); // 12:00 TR
+  const gunVeri = {
+    gun: GUN,
+    ozet: { islenen_kg: 9440, yag_kg: 1888 },
+    ayar: { kasa_acik: 1, kasa_gunu: GUN, gun_baslangic: "05:00" },
+    sira: [],
+  };
+  // 20 Aralık gerçek senaryosu:
+  // - Sıra 101: 20.000 TL sıkım, tamamı teslimde peşin ödendi
+  // - Sıra 102: 12.000 TL sıkım, tamamı teslimde peşin ödendi
+  // - Sıra 103: 8.300 TL sıkım (4.300 TL peşin + 4.000 TL veresiye)
+  // - Sıra 104: 6.900 TL sıkım (tamamı veresiye)
+  // - Sıra 105: 1.500 TL sıkım yazıldı ama aynı gün ters kayıtla (DUZELTME) iptal edildi (net 0)
+  // - Bağımsız eski borç tahsilatı (sira_id: null): 3.400 TL
+  // - Dünkü kayıt ve silindi=1 satır hariç
+  // Beklenen: toplam hesap 47.200 · peşin 36.300 · veresiye yazılan 10.900 · eski borçtan toplanan 3.400 · arttı +7.500
+  const cari20Aralik = [
+    { id: 1, sira_id: 101, tur: "SIKIM", yon: "B", tutar_kurus: 2000000, zaman: MS, silindi: 0 },
+    { id: 2, sira_id: 101, tur: "TAHSILAT", yon: "A", tutar_kurus: 2000000, zaman: MS + 1000, silindi: 0 },
+    { id: 3, sira_id: 102, tur: "SIKIM", yon: "B", tutar_kurus: 1200000, zaman: MS + 2000, silindi: 0 },
+    { id: 4, sira_id: 102, tur: "TAHSILAT", yon: "A", tutar_kurus: 1200000, zaman: MS + 3000, silindi: 0 },
+    { id: 5, sira_id: 103, tur: "SIKIM", yon: "B", tutar_kurus: 830000, zaman: MS + 4000, silindi: 0 },
+    { id: 6, sira_id: 103, tur: "TAHSILAT", yon: "A", tutar_kurus: 430000, zaman: MS + 5000, silindi: 0 },
+    { id: 7, sira_id: 104, tur: "SIKIM", yon: "B", tutar_kurus: 690000, zaman: MS + 6000, silindi: 0 },
+    { id: 8, sira_id: 105, tur: "SIKIM", yon: "B", tutar_kurus: 150000, zaman: MS + 7000, silindi: 0 },
+    { id: 9, sira_id: 105, ters_id: 8, tur: "DUZELTME", yon: "A", tutar_kurus: 150000, zaman: MS + 8000, silindi: 0 },
+    { id: 10, sira_id: null, tur: "TAHSILAT", yon: "A", tutar_kurus: 340000, zaman: MS + 9000, silindi: 0 },
+    { id: 11, sira_id: 90, tur: "SIKIM", yon: "B", tutar_kurus: 990000, zaman: MS - 86400000, silindi: 0 },
+    { id: 12, sira_id: 106, tur: "SIKIM", yon: "B", tutar_kurus: 770000, zaman: MS + 10000, silindi: 1 },
+  ];
+
+  const rap = RH.raporHesapla({
+    donem: "gun",
+    bugun: GUN,
+    gunBaslangic: "05:00",
+    raporGunler: [],
+    paraAcik: true,
+    kasaSatirlari: [],
+    cariSatirlari: cari20Aralik,
+  });
+  esit(
+    [
+      rap.para.toplamHesap,
+      rap.para.pesinAlinan,
+      rap.para.veresiyeYazilan,
+      rap.para.eskiBorctanToplanan,
+      rap.para.veresiyeDegisimi,
+    ],
+    [4720000, 3630000, 1090000, 340000, 750000],
+    "P2 Raporlar: 47.200 hesap / 36.300 peşin / 10.900 veresiye / 3.400 eski borç / +7.500 arttı"
+  );
+  esit(rap.para.toplamHesap, rap.para.pesinAlinan + rap.para.veresiyeYazilan, "P2 muhasebe denkliği: toplam hesap = peşin + veresiye");
+  esit(rap.para.veresiyeDegisimi, rap.para.veresiyeYazilan - rap.para.eskiBorctanToplanan, "P2 muhasebe denkliği: değişim = veresiye - eski borç");
+
+  const gsCari = VP.gunSonuKartlari(gunVeri, null, true, cari20Aralik)[3];
+  esit(gsCari.deger, "10.900 TL", "P2 Gün sonu ana değeri peşin dahil 47.200 değil, veresiye 10.900 TL");
+  esit(
+    gsCari.satirlar.map((s) => [s.etiket, s.deger, s.sinif]),
+    [
+      ["Bugünkü toplam hesap", "47.200 TL", ""],
+      ["Peşin alınan", "36.300 TL", ""],
+      ["Veresiye yazılan", "10.900 TL", ""],
+      ["Eski borçtan toplanan", "3.400 TL", ""],
+      ["Veresiye arttı", "+7.500 TL", "artis"],
+    ],
+    "P2 Gün sonu 5 satır (20 Aralık birebir rakamlar)"
+  );
+
+  // Teslimde bugünkü hesabından fazla ödeme: fazlası eski borçtan toplanana yazılır
+  const fazlaOdeme = [
+    { id: 21, sira_id: 201, tur: "SIKIM", yon: "B", tutar_kurus: 300000, zaman: MS, silindi: 0 },
+    { id: 22, sira_id: 201, tur: "TAHSILAT", yon: "A", tutar_kurus: 500000, zaman: MS + 1000, silindi: 0 },
+  ];
+  const ozFazla = RH.cariDonemOzeti(fazlaOdeme, GUN, GUN, "05:00");
+  esit(
+    [ozFazla.toplamHesap, ozFazla.pesinAlinan, ozFazla.veresiyeYazilan, ozFazla.eskiBorctanToplanan, ozFazla.veresiyeDegisimi],
+    [300000, 300000, 0, 200000, -200000],
+    "P2 fazla ödeme: 3.000 peşin, 2.000 eski borçtan toplanan, -2.000 azaldı"
+  );
+
+  // raporPanel.js cariCoz sira_id, ters_id ve kilo_duzeltme alanlarını kaybetmez
+  const rpJs = readFileSync(join(js, "raporPanel.js"), "utf8");
+  check(
+    rpJs.includes("sira_id: h.sira_id") && rpJs.includes("ters_id: h.ters_id") && rpJs.includes("kilo_duzeltme: Boolean(ic.kilo_duzeltme)"),
+    "P2 raporPanel.js cariCoz sira_id, ters_id ve kilo_duzeltme korur"
+  );
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");
 process.exit(bad ? 1 : 0);

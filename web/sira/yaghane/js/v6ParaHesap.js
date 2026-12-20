@@ -76,6 +76,10 @@ export function bugunCariVeresiye(cariSatirlari, gun, gunBaslangic) {
   }
   const oz = cariDonemOzeti(cariSatirlari, gun, gun, gunBaslangic);
   return {
+    toplamHesap: oz.toplamHesap,
+    pesinAlinan: oz.pesinAlinan,
+    veresiyeYazilan: oz.veresiyeYazilan,
+    eskiBorctanToplanan: oz.eskiBorctanToplanan,
     borc: oz.donemBorc,
     alacak: oz.donemAlacak,
     net: oz.veresiyeDegisimi,
@@ -189,7 +193,7 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
   let cariAlt = "cari verisi yüklenmedi";
   let cariSatir = null;
   if (veresiye) {
-    cariDeger = tlYaz(veresiye.borc);
+    cariDeger = tlYaz(veresiye.veresiyeYazilan);
     cariAlt = veresiye.cozulemeyen > 0 ? veresiye.cozulemeyen + " kayıt okunamadı" : "";
     let farkEtiket = "Veresiye değişmedi";
     let farkDeger = "0 TL";
@@ -204,8 +208,10 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
       farkSinif = "azalis";
     }
     cariSatir = [
-      { etiket: "Bugün yazılan veresiye", deger: tlYaz(veresiye.borc), sinif: "" },
-      { etiket: "Bugün toplanan borç", deger: tlYaz(veresiye.alacak), sinif: "" },
+      { etiket: "Bugünkü toplam hesap", deger: tlYaz(veresiye.toplamHesap), sinif: "" },
+      { etiket: "Peşin alınan", deger: tlYaz(veresiye.pesinAlinan), sinif: "" },
+      { etiket: "Veresiye yazılan", deger: tlYaz(veresiye.veresiyeYazilan), sinif: "" },
+      { etiket: "Eski borçtan toplanan", deger: tlYaz(veresiye.eskiBorctanToplanan), sinif: "" },
       { etiket: farkEtiket, deger: farkDeger, sinif: farkSinif },
     ];
   }

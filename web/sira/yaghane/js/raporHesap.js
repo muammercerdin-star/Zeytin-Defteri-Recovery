@@ -508,6 +508,10 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
     netKurus,
     donemBorc: cariOzet.donemBorc,
     donemAlacak: cariOzet.donemAlacak,
+    toplamHesap: cariOzet.toplamHesap,
+    pesinAlinan: cariOzet.pesinAlinan,
+    veresiyeYazilan: cariOzet.veresiyeYazilan,
+    eskiBorctanToplanan: cariOzet.eskiBorctanToplanan,
     veresiyeDegisimi: cariOzet.veresiyeDegisimi,
     kasaHareketSayisi,
     kasaIptal,
@@ -518,14 +522,25 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
 }
 
 /**
- * YD17.3 (H4): Raporlar ve Gün sonu için tek ortak cari dönem hesabı.
- * [bas, son] aralığındaki geri alınmamış hareketlerden donemBorc (B), donemAlacak (A) ve net farkı (B − A) döndürür.
+ * YD17.3 (H4) + YD17.4 (P2): Raporlar ve Gün sonu için tek ortak cari dönem hesabı.
+ * Aynı teslimde (aynı sira_id) yazılan borç (SIKIM/TENEKE) ile hemen ödenen peşin tahsilatı (TAHSILAT) ayırır:
+ * - toplamHesap: döneme yazılan net teslim/sıkım hesabı (peşin + veresiye)
+ * - pesinAlinan: teslim sırasında hemen ödenen kısım
+ * - veresiyeYazilan: teslimde ödenmeyip veresiyeye kalan kısım
+ * - eskiBorctanToplanan: dönemin kendi hesabından fazla ya da bağımsız tahsil edilen eski borçlar
+ * - veresiyeDegisimi: donemBorc − donemAlacak (her zaman veresiyeYazilan − eskiBorctanToplanan ile tutarlı)
  */
 export function cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic) {
   let donemBorc = 0;
   let donemAlacak = 0;
   let cariHareketSayisi = 0;
   let cariCozulemeyen = 0;
+  const siraKova = new Map();
+  let bagimsizHesap = 0;
+  let bagimsizDigerBorc = 0;
+  let bagimsizOdeme = 0;
+  let tersSiraDisiBorc = 0;
+
   for (const h of cariSatirlari || []) {
     if (!h || Number(h.silindi) === 1) {
       continue;
@@ -542,17 +557,108 @@ export function cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic) {
     if (!Number.isSafeInteger(tutar) || tutar < 0) {
       continue;
     }
+    if (h.yon !== "B" && h.yon !== "A") {
+      continue;
+    }
+    cariHareketSayisi++;
     if (h.yon === "B") {
       donemBorc += tutar;
-      cariHareketSayisi++;
-    } else if (h.yon === "A") {
+    } else {
       donemAlacak += tutar;
-      cariHareketSayisi++;
+    }
+
+    const siraVar = h.sira_id !== null && h.sira_id !== undefined && h.sira_id !== "";
+    const tersVar = h.ters_id !== null && h.ters_id !== undefined && h.ters_id !== "";
+    const kiloDuz = h.tur === "DUZELTME" && Boolean(h.kilo_duzeltme);
+    const tersDuz = h.tur === "DUZELTME" && tersVar;
+
+    if (siraVar) {
+      const sid = Number(h.sira_id);
+      let kova = siraKova.get(sid);
+      if (!kova) {
+        kova = { borc: 0, odeme: 0 };
+        siraKova.set(sid, kova);
+      }
+      if (kiloDuz) {
+        kova.borc += h.yon === "B" ? tutar : -tutar;
+      } else if (tersDuz) {
+        if (h.yon === "A") {
+          kova.borc -= tutar;
+        } else {
+          kova.odeme -= tutar;
+        }
+      } else if (h.yon === "B") {
+        kova.borc += tutar;
+      } else {
+        kova.odeme += tutar;
+      }
+    } else if (kiloDuz) {
+      bagimsizHesap += h.yon === "B" ? tutar : -tutar;
+    } else if (tersDuz) {
+      if (h.yon === "A") {
+        tersSiraDisiBorc += tutar;
+      } else {
+        bagimsizOdeme -= tutar;
+      }
+    } else if (h.yon === "B") {
+      if (h.tur === "SIKIM" || h.tur === "TENEKE") {
+        bagimsizHesap += tutar;
+      } else {
+        bagimsizDigerBorc += tutar;
+      }
+    } else {
+      bagimsizOdeme += tutar;
     }
   }
+
+  let toplamHesap = Math.max(0, bagimsizHesap);
+  let pesinAlinan = 0;
+  let veresiyeYazilan = Math.max(0, bagimsizHesap) + bagimsizDigerBorc;
+  let eskiBorctanToplanan = Math.max(0, bagimsizOdeme) + tersSiraDisiBorc;
+  if (bagimsizHesap < 0) {
+    eskiBorctanToplanan += -bagimsizHesap;
+  }
+  if (bagimsizOdeme < 0) {
+    veresiyeYazilan += -bagimsizOdeme;
+  }
+
+  for (const kova of siraKova.values()) {
+    const b = kova.borc;
+    const a = kova.odeme;
+    if (b > 0 && a > 0) {
+      const pesin = Math.min(b, a);
+      toplamHesap += b;
+      pesinAlinan += pesin;
+      veresiyeYazilan += b - pesin;
+      eskiBorctanToplanan += a - pesin;
+    } else if (b > 0) {
+      toplamHesap += b;
+      veresiyeYazilan += b;
+      if (a < 0) {
+        veresiyeYazilan += -a;
+      }
+    } else if (a > 0) {
+      eskiBorctanToplanan += a;
+      if (b < 0) {
+        eskiBorctanToplanan += -b;
+      }
+    } else {
+      if (b < 0) {
+        eskiBorctanToplanan += -b;
+      }
+      if (a < 0) {
+        veresiyeYazilan += -a;
+      }
+    }
+  }
+
   return {
     donemBorc,
     donemAlacak,
+    toplamHesap,
+    pesinAlinan,
+    veresiyeYazilan,
+    eskiBorctanToplanan,
     veresiyeDegisimi: donemBorc - donemAlacak,
     cariHareketSayisi,
     cariCozulemeyen,
@@ -802,6 +908,10 @@ export function raporCsvOlustur(ozet, bilgi) {
     satirlar.push(["Diğer giriş", csvKurus(ozet.para.digerGiris)]);
     satirlar.push(["Toplam masraf", csvKurus(ozet.para.masrafToplam)]);
     satirlar.push(["Kasa net", csvKurus(ozet.para.netKurus)]);
+    satirlar.push(["Toplam hesap", csvKurus(ozet.para.toplamHesap)]);
+    satirlar.push(["Peşin alınan", csvKurus(ozet.para.pesinAlinan)]);
+    satirlar.push(["Veresiye yazılan", csvKurus(ozet.para.veresiyeYazilan)]);
+    satirlar.push(["Eski borçtan toplanan", csvKurus(ozet.para.eskiBorctanToplanan)]);
     satirlar.push(["Veresiye değişimi", csvKurus(ozet.para.veresiyeDegisimi)]);
     for (const m of ozet.para.masrafDagilimi) {
       satirlar.push(["Masraf · " + csvMetin(m.ad), csvKurus(m.kurus)]);
@@ -894,6 +1004,10 @@ export function a4RaporVerisi(ozet, bilgi) {
     }
     paraSatirlari.push(["Toplam masraf", tlYaz(p.masrafToplam)]);
     paraSatirlari.push(["Kasa net", isaretliTlYaz(p.netKurus)]);
+    paraSatirlari.push(["Toplam hesap", tlYaz(p.toplamHesap)]);
+    paraSatirlari.push(["Peşin alınan", tlYaz(p.pesinAlinan)]);
+    paraSatirlari.push(["Veresiye yazılan", tlYaz(p.veresiyeYazilan)]);
+    paraSatirlari.push(["Eski borçtan toplanan", tlYaz(p.eskiBorctanToplanan)]);
     paraSatirlari.push(["Veresiye değişimi", isaretliTlYaz(p.veresiyeDegisimi)]);
     for (const m of p.masrafDagilimi) {
       masrafSatirlari.push([m.ad, tlYaz(m.kurus) + " (%" + sayiYaz(m.yuzde, 1, 0) + ")"]);
