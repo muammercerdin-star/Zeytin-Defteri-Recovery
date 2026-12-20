@@ -772,10 +772,16 @@ try {
     return k && k.textContent === "1.200 TL";
   });
   const netMetni = await ofis.textContent("#ozet-kasa-net");
-  // YD17.1 (K8b): kart "Çekmecedeki nakit" ve "Kart" ayrı satır; giren / çıkan altta.
+  // YD17.4 (P4): kart "Çekmecedeki nakit" ve "Kart" ayrı satır; altta Alınan · Masraf · Net (alınan − masraf).
   check(
-    netMetni.includes("Çekmecedeki nakit") && netMetni.includes("1.200 TL") && netMetni.includes("Kart: 0 TL") && netMetni.includes("Giren 3.500 · Çıkan 2.300") && (await ofis.locator(".panel-kasa-son tbody tr").count()) >= 3,
-    "Gösterge: Çekmecedeki nakit 1.200 TL · Kart: 0 TL · Giren 3.500 · Çıkan 2.300 ve son hareketler: " + netMetni
+    netMetni.includes("Çekmecedeki nakit") &&
+      netMetni.includes("1.200 TL") &&
+      netMetni.includes("Kart: 0 TL") &&
+      netMetni.includes("Alınan: 3.000 TL") &&
+      netMetni.includes("Masraf: 1.800 TL") &&
+      netMetni.includes("Net (alınan − masraf): 1.200 TL") &&
+      (await ofis.locator(".panel-kasa-son tbody tr").count()) >= 3,
+    "Gösterge: Çekmecedeki nakit 1.200 TL · Kart: 0 TL · Alınan 3.000 · Masraf 1.800 · Net 1.200 ve son hareketler: " + netMetni
   );
   // Gün sonu: ilk kapanış (açılış devri), fark ve fiş
   check((await ofis.textContent('#panel-nav a[href="#gunsonu"] .panel-rozet')).trim() === "açık", "Gün sonu rozeti: açık");
@@ -1088,14 +1094,16 @@ try {
   await ofis.click('#panel-nav a[href="#gunsonu"]');
   await ofis.waitForSelector("#v6-gunsonu-kartlar > article");
   check(await ofis.locator("#v6-gunsonu-kartlar > article").count() === 4 && await ofis.locator("#v6-gunsonu-serit .v6-serit-oge").count() === 3, "v6 gün sonu: dört kart ve üç öğeli kontrol şeridi");
-  // YD17.3 (H4): Bugün veresiye (cari) kutusu 3 satırlı (yazılan, toplanan, arttı/azaldı/değişmedi).
+  // YD17.4 (P2): Bugün veresiye (cari) kutusu 5 satırlı (toplam hesap, peşin, veresiye yazılan, eski borçtan toplanan, arttı/azaldı/değişmedi).
   const gsCariMetni = (await ofis.textContent("#v6-gs-cari")) || "";
   check(
-    (await ofis.locator("#v6-gs-cari .v6-kart-satir").count()) === 3 &&
-      gsCariMetni.includes("Bugün yazılan veresiye") &&
-      gsCariMetni.includes("Bugün toplanan borç") &&
+    (await ofis.locator("#v6-gs-cari .v6-kart-satir").count()) === 5 &&
+      gsCariMetni.includes("Bugünkü toplam hesap") &&
+      gsCariMetni.includes("Peşin alınan") &&
+      gsCariMetni.includes("Veresiye yazılan") &&
+      gsCariMetni.includes("Eski borçtan toplanan") &&
       /Veresiye (arttı|azaldı|değişmedi)/.test(gsCariMetni),
-    "H4: Gün sonu veresiye kutusu üç satırlı: " + gsCariMetni
+    "P2: Gün sonu veresiye kutusu beş satırlı: " + gsCariMetni
   );
   const gsKolon = await ofis.evaluate(() => [".panel-gunsonu-beklenen", ".panel-gunsonu-sayim"].map((s) => document.querySelector(s).getBoundingClientRect().left));
   check(gsKolon[1] > gsKolon[0] + 100, "v6 gün sonu: beklenen ve sayım yan yana (CSS grid)");
