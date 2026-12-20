@@ -360,7 +360,7 @@ export function teslimOzeti(veri, cariHareketler = null) {
  * Bitenler sayfasının dört kartı. Kapanan tahsilat: kasa defterinin bugünkü CARI kaynaklı girişleri (önbellekten;
  * yoksa "—"). Emanet verisi /gun'da yok → "—".
  */
-export function bitenlerOzeti(veri, kasaSatirlari) {
+export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null) {
   const birim = birimOf(veri);
   const bitenler = bugunBitenler(veri);
   const teslimEdilen = bitenler.filter((s) => s.teslim).length;
@@ -375,6 +375,15 @@ export function bitenlerOzeti(veri, kasaSatirlari) {
     const cari = kasaSatirlari.filter((s) => s && s.kaynak === "CARI" && s.yon === "G");
     tahsilat = tlYaz(gunToplami(cari).giris.toplam);
     tahsilatAlt = "bugün kasaya giren tahsilat";
+  } else if (kasaDurum === "yukleniyor" || kasaDurum === "bekliyor") {
+    tahsilat = "Yükleniyor…";
+    tahsilatAlt = "kasa okunuyor";
+  } else if (kasaDurum === "kapali") {
+    tahsilatAlt = "kasa defteri kapalı";
+  } else if (kasaDurum === "anahtar") {
+    tahsilatAlt = "fabrika parolası gerekli";
+  } else if (kasaDurum === "hata") {
+    tahsilatAlt = "kasa okunamadı";
   }
   return [
     { id: "biten-kisi", etiket: "Tamamlanan müşteri", deger: teslimEdilen + " kişi", alt: "teslimi yapılan · " + bitenler.length + " biten" },

@@ -26,6 +26,8 @@ const SON_KAPANIS = 7;
 const GOSTERGE_SATIR = 6;
 /** Gösterge kartı en çok bu sıklıkla yeniden çekilir (yazım olunca hemen). */
 const GOSTERGE_YENILEME_MS = 60 * 1000;
+/** Bitenler kasa okuma hatasından sonra otomatik yeniden deneme aralığı. */
+const BITENLER_HATA_BEKLE_MS = 15 * 1000;
 
 const d = {
   veri: null,
@@ -51,6 +53,9 @@ const d = {
   tumSatirlar: null,
   gostergeZamani: 0,
   gostergeYukleniyor: false,
+  bugunYukleniyor: false,
+  bugunHata: false,
+  bugunHataZamani: 0,
 };
 
 // ---------------------------------------------------------------- ortak yardımcılar
@@ -284,6 +289,8 @@ function gunUnut(gun) {
   d.sonKapanislar = null;
   d.tumSatirlar = null;
   d.gostergeZamani = 0;
+  d.bugunHata = false;
+  d.bugunHataZamani = 0;
 }
 
 export function kasaOnbellekTemizle() {
@@ -340,7 +347,65 @@ export function kasaBugunSatirlari() {
   return b && Array.isArray(b.satirlar) ? b.satirlar.slice() : null;
 }
 
+/**
+ * YD17.3 (H7): Bugünkü kasa defterinin okuma durumu (salt okunur; istek atmaz, yazmaz).
+ * Bitenler "Kapanan tahsilat" kartı okurken "Yükleniyor…", hazır olunca tutar gösterir.
+ */
+export function kasaBugunDurumu() {
+  if (!d.veri) {
+    return "yukleniyor";
+  }
+  if (!defterAcik()) {
+    return "kapali";
+  }
+  if (!defterHazir()) {
+    return "anahtar";
+  }
+  if (d.gunler.has(bugun())) {
+    return "hazir";
+  }
+  if (d.bugunYukleniyor || d.gostergeYukleniyor) {
+    return "yukleniyor";
+  }
+  if (d.bugunHata) {
+    return "hata";
+  }
+  return "bekliyor";
+}
+
 // ---------------------------------------------------------------- panel bağlantısı
+
+/** YD17.3 (H7): Bitenler doğrudan açıldığında bugünkü kasayı kendisi okur; okurken ve bitince v6'yı yeniler. */
+async function bugunKasaYukle(zorla = false) {
+  if (!defterHazir() || !bugun()) {
+    return;
+  }
+  if (d.gunler.has(bugun()) || d.bugunYukleniyor || d.gostergeYukleniyor) {
+    return;
+  }
+  if (!zorla && d.bugunHata && Date.now() - d.bugunHataZamani < BITENLER_HATA_BEKLE_MS) {
+    return;
+  }
+  d.bugunYukleniyor = true;
+  d.bugunHata = false;
+  if (d.yardim.kasaGuncellendi) {
+    d.yardim.kasaGuncellendi();
+  }
+  try {
+    const bilgi = await gunBilgisi(bugun());
+    d.bugunHata = !bilgi;
+    d.bugunHataZamani = bilgi ? 0 : Date.now();
+  } catch {
+    d.bugunHata = true;
+    d.bugunHataZamani = Date.now();
+  } finally {
+    d.bugunYukleniyor = false;
+    rozetleriYenile();
+    if (d.yardim.kasaGuncellendi) {
+      d.yardim.kasaGuncellendi();
+    }
+  }
+}
 
 /** panel.js'in kurduğu sayfa kabı (bir kez). */
 export function kasaDefteriKabi(sayfa) {
@@ -411,20 +476,28 @@ export function kasaDefteriVerisi(veri, anahtarDurumu) {
     d.sonKapanislar = null;
     d.tumSatirlar = null;
     d.gostergeZamani = 0;
+    d.bugunHata = false;
+    d.bugunHataZamani = 0;
   }
   ustDugmeleriYaz();
   gostergeYenile(false);
+  if (d.sayfa === "bitenler") {
+    void bugunKasaYukle(false);
+  }
   if (onceHazir !== defterHazir() && d.sayfa && KASA_DEFTERI_SAYFALARI.includes(d.sayfa)) {
     kasaDefteriSayfa(d.sayfa);
   }
 }
 
-/** panel.js her sayfa değişiminde çağırır. Kasa defteri sayfası değilse yalnız hatırlar. */
+/** panel.js her sayfa değişiminde çağırır. Kasa defteri sayfası değilse yalnız hatırlar (Bitenler'de kasayı okur). */
 export async function kasaDefteriSayfa(sayfa) {
   const degisti = d.sayfa !== sayfa;
   d.sayfa = sayfa;
   if (sayfa === "ozet") {
     gostergeYenile(false);
+  }
+  if (sayfa === "bitenler") {
+    void bugunKasaYukle(true);
   }
   const kap = d.kaplar.get(sayfa);
   if (!kap) {

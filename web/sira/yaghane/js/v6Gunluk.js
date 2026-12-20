@@ -9,7 +9,7 @@ import { kasaBugunSatirlari } from "./kasaDefteri.js";
 import { bitenleriGrupla } from "./ozet.js";
 import { teslimBekliyor } from "./panel-menu.js";
 
-const u = { veri: null, sayfa: null, kuruldu: false, suzgec: "" };
+const u = { veri: null, sayfa: null, kuruldu: false, suzgec: "", kasaDurum: null };
 
 function $(id) {
   return document.getElementById(id);
@@ -277,7 +277,8 @@ function bitenlerCiz() {
     gunsonu.classList.toggle("gizli", !(ayar.kasa_acik && ayar.kasa_gunu));
   }
   const kasaSatirlari = u.sayfa === "bitenler" ? kasaBugunSatirlari() : null;
-  kartlariYaz(bitenlerOzeti(u.veri, kasaSatirlari));
+  const kasaDurum = u.sayfa === "bitenler" ? u.kasaDurum : null;
+  kartlariYaz(bitenlerOzeti(u.veri, kasaSatirlari, kasaDurum));
 }
 
 // ---------------------------------------------------------------- v6Kabuk'un çağırdıkları
@@ -297,17 +298,19 @@ export function v6GunlukKur(kaplar) {
 }
 
 /** Sayfa değişince. */
-export function v6GunlukSayfa(sayfa) {
+export function v6GunlukSayfa(sayfa, kasaDurum = null) {
   u.sayfa = sayfa;
+  u.kasaDurum = kasaDurum;
   onizlemeCiz();
   teslimCiz();
   bitenlerCiz();
 }
 
 /** Her /gun yüklemesinden sonra (ek istek yok). */
-export function v6GunlukVerisi(veri, cariHareketler = null) {
+export function v6GunlukVerisi(veri, cariHareketler = null, kasaDurum = null) {
   u.veri = veri || null;
   u.cari = Array.isArray(cariHareketler) ? cariHareketler : null;
+  u.kasaDurum = kasaDurum;
   onizlemeCiz();
   teslimCiz();
   bitenlerCiz();

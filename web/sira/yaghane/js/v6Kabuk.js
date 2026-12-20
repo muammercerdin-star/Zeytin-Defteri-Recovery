@@ -4,6 +4,8 @@
 // taşınır, sınıf/öznitelik konur. v6'daki bir hata paneli bozmasın diye her giriş try/catch içindedir.
 import { v6GostergeKur, v6GostergeSayfa, v6GostergeVerisi } from "./v6Gosterge.js";
 import { v6GunlukKur, v6GunlukSayfa, v6GunlukVerisi } from "./v6Gunluk.js";
+// YD17.3 (H7): Bitenler "Kapanan tahsilat" kartı için salt okunur kasa okuma durumu.
+import { kasaBugunDurumu } from "./kasaDefteri.js";
 // YD6: para ve stok sayfaları (gün sonu, kasa, yağ deposu, teneke-bidon, pirina, raporlar).
 import { v6ParaKur, v6ParaVerisi } from "./v6Para.js";
 // YD7: yönetim sayfaları (makine, ayarlar, anahtar, kullanıcılar, sistem) ve menü sadeleştirme.
@@ -167,7 +169,7 @@ export function v6Sayfa(sayfa) {
   try {
     yeniModu();
     v6GostergeSayfa(sayfa);
-    v6GunlukSayfa(sayfa);
+    v6GunlukSayfa(sayfa, kasaBugunDurumu());
   } catch (e) {
     hataYaz("sayfa", e);
   }
@@ -186,7 +188,7 @@ export function v6Verisi(veri, anahtarDurumu, cariHareketler = null) {
   try {
     yeniModu();
     v6GostergeVerisi(veri, anahtarDurumu, cariHareketler);
-    v6GunlukVerisi(veri, cariHareketler);
+    v6GunlukVerisi(veri, cariHareketler, kasaBugunDurumu());
     v6ParaVerisi(veri);
   } catch (e) {
     hataYaz("veri", e);

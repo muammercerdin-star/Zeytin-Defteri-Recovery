@@ -376,5 +376,60 @@ function esit(a, b, m) {
   check(bulJs.includes("Dökme zeytin kilosu (kg)") && bulJs.includes('girisTipi: "decimal"'), "H6: dökme seçilince etiket ve decimal klavye güncellenir");
 }
 
+// ================================================================ H7: Bitenler kasayı kendisi okur + sürüm zs-54
+{
+  const ornekVeri = {
+    gun: "2026-12-20",
+    ayar: { yag_birim: "lt", kasa_acik: 1, kasa_gunu: "2026-12-20" },
+    sira: [
+      { id: 1, gun: "2026-12-20", sira_no: 1, kod: "4201", durum: "bitti", teslim: 1700000000000, kg: 600, yag_kg: 100, hak_yag: 10 },
+    ],
+  };
+
+  // Okurken "Yükleniyor…" gösterir; eski "kasa defteri kapalı ya da okunamadı" yazmaz
+  const yukleniyor = VH.bitenlerOzeti(ornekVeri, null, "yukleniyor");
+  esit([yukleniyor[2].deger, yukleniyor[2].alt], ["Yükleniyor…", "kasa okunuyor"], "H7: Bitenler kasayı okurken Yükleniyor… yazar");
+  const bekliyor = VH.bitenlerOzeti(ornekVeri, null, "bekliyor");
+  esit([bekliyor[2].deger, bekliyor[2].alt], ["Yükleniyor…", "kasa okunuyor"], "H7: henüz başlanmamış okuma da Yükleniyor… yazar");
+  const kapali = VH.bitenlerOzeti(ornekVeri, null, "kapali");
+  esit([kapali[2].deger, kapali[2].alt], ["—", "kasa defteri kapalı"], "H7: defter kapalıysa açıkça söylenir");
+  const anahtar = VH.bitenlerOzeti(ornekVeri, null, "anahtar");
+  esit([anahtar[2].deger, anahtar[2].alt], ["—", "fabrika parolası gerekli"], "H7: parola yoksa açıkça söylenir");
+  const hata = VH.bitenlerOzeti(ornekVeri, null, "hata");
+  esit([hata[2].deger, hata[2].alt], ["—", "kasa okunamadı"], "H7: okuma hatasında açıkça söylenir");
+  const dolu = VH.bitenlerOzeti(ornekVeri, [
+    { yon: "G", tutar_kurus: 340000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
+    { yon: "G", tutar_kurus: 50000, sekil: "nakit", kaynak: "GIRIS", iptal: 0 },
+  ], "hazir");
+  esit([dolu[2].deger, dolu[2].alt], ["3.400 TL", "bugün kasaya giren tahsilat"], "H7: okuma bitince CARI girişleri toplanır");
+
+  // Kaynak akışı: Canlı sıra → Bitenler doğrudan geçişinde kasaDefteri kendisi bugunKasaYukle tetikler
+  const kd = oku(js, "kasaDefteri.js");
+  check(kd.includes("export function kasaBugunDurumu()"), "H7: kasaDefteri salt okunur kasaBugunDurumu dışa aktarır");
+  check(kd.includes("async function bugunKasaYukle("), "H7: kasaDefteri bugunKasaYukle tanımlı");
+  check(
+    /if \(sayfa === "bitenler"\) \{\s*void bugunKasaYukle\(true\);/.test(kd),
+    "H7: kasaDefteriSayfa('bitenler') kasayı doğrudan okur"
+  );
+  check(
+    /if \(d\.sayfa === "bitenler"\) \{\s*void bugunKasaYukle\(false\);/.test(kd),
+    "H7: kasaDefteriVerisi Bitenler açıkken (/gun gelince) kasayı okur"
+  );
+  const kabuk = oku(js, "v6Kabuk.js");
+  const gunluk = oku(js, "v6Gunluk.js");
+  check(
+    kabuk.includes('import { kasaBugunDurumu } from "./kasaDefteri.js";') &&
+      kabuk.includes("v6GunlukSayfa(sayfa, kasaBugunDurumu())") &&
+      kabuk.includes("v6GunlukVerisi(veri, cariHareketler, kasaBugunDurumu())"),
+    "H7: v6Kabuk kasaBugunDurumu'nu v6Gunluk'a iletir"
+  );
+  check(gunluk.includes("bitenlerOzeti(u.veri, kasaSatirlari, kasaDurum)"), "H7: v6Gunluk kasaDurum'u bitenlerOzeti'ne geçirir");
+
+  // Sürüm zs-54
+  const sw = oku(yag, "sw.js");
+  const surumJs = oku(js, "surum.js");
+  check(sw.includes('const SURUM = "zs-54";') && surumJs.includes('SURUM = "zs-54"'), "YD17.3 sürümü zs-54 (sw.js ve surum.js)");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");
 process.exit(bad ? 1 : 0);
