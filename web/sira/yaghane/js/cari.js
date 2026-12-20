@@ -57,13 +57,13 @@ export function tlYaz(kurus) {
   return tutarYaz(kurus) + " TL";
 }
 
-/** Bakiye yazısı: 235000 → "2.350 B", −50000 → "500 A", 0 → "0". */
+/** Bakiye yazısı: 235000 → "2.350 borçlu", −50000 → "500 alacaklı", 0 → "0". */
 export function bakiyeYaz(kurus) {
   const n = Math.round(Number(kurus) || 0);
   if (n === 0) {
     return "0";
   }
-  return tutarYaz(Math.abs(n)) + (n > 0 ? " B" : " A");
+  return tutarYaz(Math.abs(n)) + (n > 0 ? " borçlu" : " alacaklı");
 }
 
 /** Bakiye kartı: "2.350 TL borçlu" / "500 TL alacaklı" / "Borcu yok". */

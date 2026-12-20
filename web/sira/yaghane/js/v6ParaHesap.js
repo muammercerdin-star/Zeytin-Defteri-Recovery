@@ -282,7 +282,7 @@ export function ambalajDurumu(k) {
   if (sayi(k.mevcut) <= 0) {
     return { kod: "tukendi", ad: "Stok tükendi" };
   }
-  return sayi(k.mevcut) < sayi(k.esik) ? { kod: "esik", ad: "Eşik altında" } : { kod: "yeterli", ad: "Stok yeterli" };
+  return sayi(k.mevcut) < sayi(k.esik) ? { kod: "esik", ad: "Azaldı (uyarı)" } : { kod: "yeterli", ad: "Stok yeterli" };
 }
 
 const fiyatParcasi = (ad, kurus) => ad + " satış: " + (kurus === null || kurus === undefined ? YOK : tlYaz(kurus));
@@ -314,7 +314,7 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
   }
   const kartlar = [
     { id: "amb-toplam", etiket: "Toplam ambalaj stoğu", deger: adetYaz(toplam), alt: parca.join(" + ") },
-    { id: "amb-kritik", etiket: "Kritik stok uyarısı", deger: kritik.length + " çeşit kritik", alt: kritik.length ? kritik.map((r) => r.ad + ": " + r.durum.ad.toLocaleLowerCase("tr-TR")).join(" · ") : "eşik altında tür yok" },
+    { id: "amb-kritik", etiket: "Kritik stok uyarısı", deger: kritik.length + " çeşit kritik", alt: kritik.length ? kritik.map((r) => r.ad + ": " + r.durum.ad.toLocaleLowerCase("tr-TR")).join(" · ") : "azalan tür yok" },
     { id: "amb-maliyet", etiket: "Depo ambalaj maliyet değeri", deger: YOK, alt: "bu ekranda alış maliyeti hesaplanmaz" },
     { id: "amb-bugun", etiket: "Bugün teslim çıkışı", deger: teslim ? adetYaz(teslim.toplam) : YOK, alt: fiyatAlt.join(" · ") },
   ];

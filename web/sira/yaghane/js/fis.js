@@ -262,7 +262,7 @@ export function hesapSatirlari(h, birim) {
     out.push({ tur: "satir", metin: o.ad + " alınan: " + tlYaz(o.kurus) });
   }
   if (h.cariyeKurus) {
-    out.push({ tur: "satir", metin: "Cariye yazılan: " + tlYaz(h.cariyeKurus) });
+    out.push({ tur: "satir", metin: "Veresiye yazılan: " + tlYaz(h.cariyeKurus) });
   }
   out.push({ tur: "ad", metin: "Güncel bakiye: " + (h.yeniBakiyeKurus ? bakiyeYaz(h.yeniBakiyeKurus) : "borç yok") });
   return out;
@@ -274,7 +274,7 @@ export function hesapSatirlari(h, birim) {
  */
 export function ekstreFisSatirlari(b) {
   const out = [{ tur: "fabrika", metin: b.fabrika }];
-  out.push({ tur: "etiket", metin: "CARİ EKSTRE" });
+  out.push({ tur: "etiket", metin: "HESAP DÖKÜMÜ" });
   out.push({ tur: "ad", metin: b.ad || "–" });
   if (b.koy) {
     out.push({ tur: "satir", metin: b.koy });
@@ -294,7 +294,7 @@ export function ekstreFisSatirlari(b) {
   }
   out.push({ tur: "etiket", metin: "BAKİYE" });
   out.push({ tur: "no", metin: b.bakiye ? bakiyeYaz(b.bakiye) : "0" });
-  out.push({ tur: "not", metin: "B: üretici borçlu · A: fabrika borçlu · Düzeltmeler ters kayıtla (↺)" });
+  out.push({ tur: "not", metin: "Düzeltmeler ters kayıtla (↺)" });
   return out;
 }
 
@@ -338,7 +338,7 @@ export function a4EkstreYazdir(b) {
     e.textContent = metin;
     return e;
   };
-  alan.append(yeni("h1", b.fabrika), yeni("h2", "Cari ekstre · " + (b.ad || "–")));
+  alan.append(yeni("h1", b.fabrika), yeni("h2", "Hesap dökümü · " + (b.ad || "–")));
   alan.append(yeni("p", [b.koy, b.sezon + " sezonu", fisZamani(b.zaman)].filter(Boolean).join(" · ")));
   const tablo = document.createElement("table");
   const bas = document.createElement("tr");
@@ -363,7 +363,7 @@ export function a4EkstreYazdir(b) {
     tbody.append(tr);
   }
   tablo.append(thead, tbody);
-  alan.append(tablo, yeni("p", "Bakiye: " + (b.bakiye ? bakiyeYaz(b.bakiye) : "0") + " · B: üretici borçlu · A: fabrika borçlu. Kayıt silinmez; düzeltme ters kayıtla yapılır."));
+  alan.append(tablo, yeni("p", "Bakiye: " + (b.bakiye ? bakiyeYaz(b.bakiye) : "0") + " · Kayıt silinmez; düzeltme ters kayıtla yapılır."));
   baskiSayfasi("@media print { @page { size: A4; margin: 15mm; } }");
   window.addEventListener("afterprint", () => alan.classList.remove("a4"), { once: true });
   window.print();
@@ -676,7 +676,7 @@ export function gunSonuFisSatirlari(b) {
   out.push({ tur: "satir", metin: b.devirYazi + ": " + tlYaz(b.devir) });
   out.push({ tur: "satir", metin: "+ Nakit giriş: " + tlYaz(b.nakitGiris) });
   out.push({ tur: "satir", metin: "− Nakit çıkış: " + tlYaz(b.nakitCikis) });
-  out.push({ tur: "satir", metin: "Beklenen nakit: " + tlYaz(b.beklenen) });
+  out.push({ tur: "satir", metin: "Kasada olması gereken: " + tlYaz(b.beklenen) });
   out.push({ tur: "satir", metin: "Sayılan nakit: " + tlYaz(b.sayilan) });
   out.push({ tur: "etiket", metin: "NAKİT FARKI" });
   out.push({ tur: "no", metin: farkYaz(b.fark) });
@@ -736,7 +736,7 @@ export function a4GunSonuYazdir(b) {
     [b.devirYazi, tlYaz(b.devir)],
     ["+ Nakit giriş", tlYaz(b.nakitGiris)],
     ["− Nakit çıkış", tlYaz(b.nakitCikis)],
-    ["Beklenen nakit", tlYaz(b.beklenen)],
+    ["Kasada olması gereken", tlYaz(b.beklenen)],
     ["Sayılan nakit", tlYaz(b.sayilan)],
     ["Nakit farkı", farkYaz(b.fark)],
     ["Kart (POS gün sonu fişi)", tlYaz(b.kart)],

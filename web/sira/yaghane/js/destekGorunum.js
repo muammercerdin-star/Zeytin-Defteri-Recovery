@@ -44,7 +44,7 @@ export function adGosterimi(ad, sifreliVar, destek = durum.destek) {
   if (ad) {
     return ad;
   }
-  return sifreliVar ? "(okunamadı)" : "–";
+  return sifreliVar ? "İsim bu cihazda açılamıyor" : "–";
 }
 
 /** Bağlantı hedefi (href) destek oturumunda yasak bir sayfa mı: "#kasa", "#teslim/12", "#yeni". Saf. */

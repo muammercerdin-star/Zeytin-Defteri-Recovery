@@ -303,7 +303,7 @@ function alanKur(etiketMetni, id, giris) {
 
 function aracAcKarti(onek) {
   const kart = el("div", "kabul-alt-kart");
-  kart.append(el("h3", null, "Araç kabulü aç"));
+  kart.append(el("h3", null, "Araç geldi, tart"));
 
   const turKap = el("div", "kabul-tur-secim");
   turKap.setAttribute("role", "group");
@@ -347,7 +347,7 @@ function aracAcKarti(onek) {
       })
     );
   }
-  const gonderBtn = el("button", "ana", "Araç kabulünü aç");
+  const gonderBtn = el("button", "ana", "Araç geldi, tart");
   gonderBtn.type = "submit";
   dugmeSatir.append(gonderBtn);
 
@@ -361,7 +361,7 @@ function aracAcKarti(onek) {
     plakaGiris.placeholder = dokme ? "örn. 45 ABC 123 (önerilen)" : "örn. 45 TR 101 (zorunlu)";
   };
 
-  const dokmeBtn = dugme("Dökme (traktör)", "kabul-tur-dugme", () => {
+  const dokmeBtn = dugme("Dökme", "kabul-tur-dugme", () => {
     kb.seciliTur = "dokme";
     turGuncelle();
   });

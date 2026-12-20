@@ -141,7 +141,7 @@ function adim2Ciz(kart) {
     el(
       "p",
       null,
-      "Müşteri isimleri sunucuda hiçbir zaman okunabilir tutulmaz. Şimdi bu tarayıcıda fabrikanızın şifreleme anahtarını üretin; anahtar sunucuya gönderilmez, yalnız parmak izi kaydedilir."
+      "Müşteri isimleri sunucuda hiçbir zaman okunabilir tutulmaz. Şimdi bu tarayıcıda fabrikanızın isim kilidini oluşturun; anahtar sunucuya gönderilmez."
     )
   );
   const uretBtn = dugme("Fabrika anahtarı oluştur", "ana", async () => {

@@ -5,7 +5,7 @@
 // Hesap pasifleştirme düğmesi yoktur (sunucu ucu yok). Kâğıda kurtarma çıktısı ve anahtar dosyası indirme yoktur (karar R1).
 import { el } from "./ortak.js";
 import { v6Oge } from "./v6Para.js";
-import { SIFRELI_KAPSAM, YENILEME_UYARISI, YOK, anahtarDurumMetni, parmakIziYaz, rolRozeti, yetkiMatrisi } from "./v6YonetimHesap.js";
+import { SIFRELI_KAPSAM, YENILEME_UYARISI, YOK, anahtarDurumMetni, anahtarTeknikAyrinti, rolRozeti, yetkiMatrisi } from "./v6YonetimHesap.js";
 
 const g = { durum: null, cihaz: null, yenileme: null, matris: null, veri: null, anahtarDurumu: null };
 
@@ -26,13 +26,12 @@ function kart(id, baslik, sinif) {
 // ---------------------------------------------------------------- Fabrika anahtarı (v6-17)
 
 function durumKarti() {
-  const k = kart("v6-anahtar-durum", "Anahtar ve sıfır bilgi şifreleme durumu");
+  const k = kart("v6-anahtar-durum", "İsim kilidi");
   k.append(el("div", "v6-anahtar-bant bekle", YOK));
-  k.append(el("p", null, "Müşteri isimleri, plakalar ve tutarlar bu anahtarla bu bilgisayarda ve havuzcunun telefonunda şifrelenir. Sunucu okuyamaz; sunucuda yalnız anahtarın parmak izi durur. Anahtar giriş şifresinden ayrıdır; kaybolursa şifreli bilgiler okunamaz, sıra çalışmaya devam eder."));
-  const iz = el("p", "v6-anahtar-iz");
-  iz.append(el("span", null, "Parmak izi (doğrulama kodu): "), el("code", "v6-iz", YOK));
-  k.append(iz);
-  k.append(el("p", "v6-alt-baslik", "Şifrelenen bilgiler"));
+  k.append(el("p", null, "Müşteri isimleri, plakalar ve tutarlar bu kilit ile bu bilgisayarda ve yetkili cihazlarda korunur. Giriş şifresinden ayrıdır; kaybolursa kilitli bilgiler okunamaz, sıra çalışmaya devam eder."));
+  const ayrinti = el("details", "v6-anahtar-ayrinti gizli");
+  k.append(ayrinti);
+  k.append(el("p", "v6-alt-baslik", "Kilitlenen bilgiler"));
   const cipler = el("ul", "v6-kapsam");
   for (const metin of SIFRELI_KAPSAM) {
     cipler.append(el("li", "v6-kapsam-cip", "✓ " + metin));
@@ -87,13 +86,31 @@ function anahtarCiz() {
   bant.className = "v6-anahtar-bant " + d.tur;
   bant.textContent = d.metin;
   const ayar = g.veri && g.veri.ayar ? g.veri.ayar : {};
-  g.durum.querySelector(".v6-iz").textContent = parmakIziYaz(ayar.anahtar_izi);
+  const patron = Boolean(g.veri && g.veri.yetki && g.veri.yetki.ben_patron === true);
+  const ayrintiEl = g.durum.querySelector(".v6-anahtar-ayrinti");
+  if (ayrintiEl) {
+    const teknik = anahtarTeknikAyrinti(patron, ayar.anahtar_izi);
+    if (!teknik) {
+      ayrintiEl.open = false;
+      ayrintiEl.textContent = "";
+      ayrintiEl.classList.add("gizli");
+    } else {
+      const acik = ayrintiEl.open;
+      ayrintiEl.textContent = "";
+      ayrintiEl.append(el("summary", null, teknik.baslik));
+      ayrintiEl.append(el("p", "not", teknik.aciklama));
+      const iz = el("p", "v6-anahtar-iz");
+      iz.append(el("span", null, teknik.parmakIziEtiket), el("code", "v6-iz", teknik.parmakIzi));
+      ayrintiEl.append(iz);
+      ayrintiEl.open = acik;
+      ayrintiEl.classList.remove("gizli");
+    }
+  }
   const bu = g.cihaz.querySelector(".v6-cihaz .v6-durum");
   const yuklu = g.anahtarDurumu === "tamam";
   bu.className = "v6-durum " + (yuklu ? "acik" : "kapali");
   bu.textContent = g.anahtarDurumu ? (yuklu ? "Yüklü" : "Yüklü değil") : YOK;
   if (g.yenileme) {
-    const patron = Boolean(g.veri && g.veri.yetki && g.veri.yetki.ben_patron === true);
     g.yenileme.classList.toggle("gizli", !patron);
   }
 }

@@ -45,7 +45,7 @@ const mimari = oku(root, "docs/yaghane-mimari.md");
   esit(H.parmakIziYaz("abcdEFGH123"), "abcd EFGH 123", "parmak izi: 4'lü gruplar");
   esit([H.parmakIziYaz(""), H.parmakIziYaz(null)], ["—", "—"], "parmak izi: yoksa —");
   esit(["tamam", "kurulmadi", "yok", null].map((d) => H.anahtarDurumMetni(d).tur), ["tamam", "yok", "uyari", "bekle"], "anahtar durumu türleri");
-  check(H.anahtarDurumMetni("tamam").metin.includes("yüklü"), "anahtar durumu: yüklü metni");
+  check(H.anahtarDurumMetni("tamam").metin.includes("İsim kilidi"), "anahtar durumu: açık metni");
 
   const yenileme = H.YENILEME_UYARISI.join(" ");
   check(yenileme.includes("yeniden şifrelenmez"), "yenileme uyarısı: kayıtların yeniden şifrelenmediği yazar");
@@ -455,10 +455,13 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
   Y.v6YonetimSayfa("rapor");
   esit(ogeLi("kasa").children[0].getAttribute("aria-current"), null, "menü: başka sayfada Kasa'ya dokunulmaz");
 
-  Y.v6YonetimVerisi({ ayar: { anahtar_izi: "abcdEFGH123", kasa_acik: 1, bakim_acik: 0 }, isabet: { n: 18, ort_mutlak_dk: 88, ort_isaretli_dk: 82 }, yetki: { goc: true, yonetim_patron: 1 } }, "tamam");
+  Y.v6YonetimVerisi({ ayar: { anahtar_izi: "abcdEFGH123", kasa_acik: 1, bakim_acik: 0 }, isabet: { n: 18, ort_mutlak_dk: 88, ort_isaretli_dk: 82 }, yetki: { goc: true, yonetim_patron: 1, ben_patron: false } }, "tamam");
   const bant = document.getElementById("v6-anahtar-durum").querySelector(".v6-anahtar-bant");
-  check(bant.classList.contains("tamam") && bant.textContent.includes("yüklü"), "anahtar: durum bandı");
-  esit(document.getElementById("v6-anahtar-durum").querySelector(".v6-iz").textContent, "abcd EFGH 123", "anahtar: parmak izi");
+  check(bant.classList.contains("tamam") && bant.textContent.includes("İsim kilidi"), "anahtar: durum bandı");
+  check(document.getElementById("v6-anahtar-durum").querySelector(".v6-iz") === null, "anahtar: ofis rolünde parmak izi gizli");
+  Y.v6YonetimVerisi({ ayar: { anahtar_izi: "abcdEFGH123", kasa_acik: 1, bakim_acik: 0 }, isabet: { n: 18, ort_mutlak_dk: 88, ort_isaretli_dk: 82 }, yetki: { goc: true, yonetim_patron: 1, ben_patron: true } }, "tamam");
+  esit(document.getElementById("v6-anahtar-durum").querySelector(".v6-iz").textContent, "abcd EFGH 123", "anahtar: patronda kapalı Ayrıntı içinde parmak izi");
+  check(document.getElementById("v6-anahtar-durum").querySelector(".v6-anahtar-ayrinti").open === false, "anahtar: patronda Ayrıntı kapalı başlar");
   esit(document.getElementById("v6-anahtar-cihazlar").querySelector(".v6-cihaz .v6-durum").textContent, "Yüklü", "anahtar: bu bilgisayar yüklü");
   check(document.getElementById("v6-anahtar-cihazlar").textContent.includes("—"), "anahtar: öteki cihazlar —");
   const moduller = document.getElementById("v6-moduller").querySelectorAll(".v6-modul");

@@ -369,8 +369,8 @@ html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > * { grid-column: 1 / -
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > .panel-gunsonu-beklenen { grid-column: 1; grid-row: span 2; }
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > .panel-gunsonu-sayim,
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > #gunsonu-dugmeler { grid-column: 2; }
-html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-beklenen > .panel-kasa-baslik::before { content: "1. Sistem beklenenleri · "; }
-html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sayim > .panel-kasa-baslik::before { content: "2. Fiziksel sayım ve fark · "; }
+html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-beklenen > .panel-kasa-baslik::before { content: "1. "; }
+html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sayim > .panel-kasa-baslik::before { content: "2. "; }
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-kasa-sag {
   display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px;
   padding: 16px 20px; border-radius: var(--p-kose); background: var(--v6-kart); border: 1px solid var(--p-cizgi);

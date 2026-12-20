@@ -88,7 +88,7 @@ function ornek() {
   const ofis = oku(yag, "ofis.html");
   const govde = ofis.slice(ofis.indexOf("<body>"));
   // Bu özetler origin/main cbc1de3'ten alındı; eski görünümün DOM'u (body) ve havuzcu ekranı birebir aynı kalmalı.
-  esit(sha(govde), "f564ec817748b8987416d6858c9d5f2bdc0431b2d88c2547af0868c7738685d4", "ofis.html <body> (eski görünüm DOM) değişmedi (yalnız telefon etiketi metni: bu cihazda kalır)");
+  esit(sha(govde), "26743684da209cf63a6310ba67fc5e2c1b28aacdf1121a75f0cb2815bde17f21", "ofis.html <body> (eski görünüm DOM) değişmedi (YD17.2-A: İsim etiketi sadeleşti)");
   esit(sha(oku(yag, "havuzcu.html")), "686a9535aebf250aa2b194711b0b40b2f7314ff339ed74683cfe109e197b7efe", "havuzcu.html değişmedi");
   check(!oku(yag, "havuzcu.html").includes("v6"), "havuzcu v6 dosyalarını yüklemez");
   const bas = ofis.slice(0, ofis.indexOf("<body>"));
@@ -145,7 +145,7 @@ function ornek() {
   const v = ornek();
   const kartlar = H.v6UstKartlar(v, null, false);
   esit(kartlar.map((k) => k.id), ["sira", "uretim", "kasa"], "üç kart sırası");
-  esit(kartlar.map((k) => k.etiket), ["Sıra & hat durumu", "Üretim & randıman", "Günlük kasa & hak ediş"], "kart başlıkları");
+  esit(kartlar.map((k) => k.etiket), ["Sıra & hat durumu", "Üretim & randıman", "Bugünkü para"], "kart başlıkları");
   esit([kartlar[0].deger, kartlar[0].alt, kartlar[0].satir], ["1 kişi bekliyor", "2.700 kg zeytin · tahmini bitiş: 02:00", "Hatta: işlenen yok"], "sıra kartı");
   esit([kartlar[1].deger, kartlar[1].satir, kartlar[1].satirAlt, kartlar[1].satirEk], ["900 kg zeytin → 150 lt yağ", "Ortalama randıman: 6 kg/lt", "2 müşteri", "Sezon ortalaması: —"], "üretim kartı (sezon verisi yok → —)");
   esit([kartlar[2].deger, kartlar[2].alt, kartlar[2].satir], ["—", "kasa okunamadı", "Beklenen sıkım ücreti: 4.500 TL"], "kasa kartı: defter açık ama satır yok → —");
@@ -248,7 +248,7 @@ function ornek() {
   const n1 = H.netOnizleme({ brut: "4240", dara: "1540" });
   esit([n1.kg, n1.gecici, n1.metin], [2700, false, "(4.240 kg brüt − 1.540 kg dara)"], "net = brüt − dara");
   const n2 = H.netOnizleme({ brut: "3420", tahminiDara: "1450" });
-  esit([n2.kg, n2.gecici, n2.metin], [1970, true, "(3.420 kg brüt − 1.450 kg tahmini dara)"], "tahmini dara ile geçici net");
+  esit([n2.kg, n2.gecici, n2.metin], [1970, true, "(3.420 kg brüt − 1.450 kg yaklaşık boş araç)"], "tahmini dara ile geçici net");
   esit(H.netOnizleme({ brut: "100", dara: "200" }).hata, "Dara 0 ile brüt kilo arasında olmalı.", "hatalı darada kantar.js hatası");
   esit([H.netOnizleme({ kg: "850" }).kg, H.netOnizleme({ kg: "850" }).metin], [850, "(elle girilen kilo)"], "kantar kapalıyken Kilo alanı");
   esit(H.netOnizleme({}).kg, null, "boş form → net yok");

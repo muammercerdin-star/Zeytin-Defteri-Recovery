@@ -27,7 +27,7 @@ export const BITENLER_SUZGECLERI = [
 export const TESLIM_CIPLERI = [
   { href: "#teslim", ad: "Teslim bekleyen", sayfa: "teslim" },
   { href: "#bitenler", ad: "Teslim edilenler", sayfa: "bitenler" },
-  { href: "#cari", ad: "Cari hesaplar", sayfa: "cari", kosul: "kasa_acik" },
+  { href: "#cari", ad: "Veresiye defteri", sayfa: "cari", kosul: "kasa_acik" },
 ];
 
 function sayi(n) {
@@ -128,7 +128,7 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
   }
   return {
     id: "kasa",
-    etiket: "Günlük kasa & hak ediş",
+    etiket: "Bugünkü para",
     deger,
     alt,
     rozet: gunSonuAcik ? "Gün sonu açık" : "",
@@ -241,7 +241,7 @@ export function netOnizleme(alanlar) {
     const dara = bosMu(daraMetin) ? null : sayiOku(daraMetin);
     let metin = "(" + kg(brut) + " brüt";
     if (dara !== null) {
-      metin += " − " + kg(dara) + (bosMu(a.dara) ? " tahmini dara" : " dara");
+      metin += " − " + kg(dara) + (bosMu(a.dara) ? " yaklaşık boş araç" : " dara");
     }
     metin += ")";
     return { kg: sonuc.kg, gecici: Boolean(sonuc.gecici), brut, dara, metin, hata: "" };
@@ -331,7 +331,7 @@ export function teslimOzeti(veri) {
       deger: yag ? yagMiktar(Math.round(yag * 100) / 100, birim) : YOK,
       alt: (yag ? "Randıman: " + randiman(yagliKg, yag) + randimanEki(veri) + " · " : "") + kg(toplamKg) + " zeytin",
     },
-    { id: "teslim-ucret", etiket: "Beklenen sıkım ücreti", deger: ucret === null ? YOK : tlYazi(ucret), alt: "satırda dondurulan TL/kg ile" },
+    { id: "teslim-ucret", etiket: "Beklenen sıkım ücreti", deger: ucret === null ? YOK : tlYazi(ucret), alt: "" },
   ];
 }
 

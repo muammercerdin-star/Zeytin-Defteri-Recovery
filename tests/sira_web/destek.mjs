@@ -245,7 +245,7 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
   esit(D.adGosterimi("Ayşe Yılmaz", true, true), "(gizli)", "destek: çözülen ad bile (gizli)");
   esit(D.adGosterimi("", true, true), "(gizli)", "destek: şifreli ad (gizli)");
   esit(D.adGosterimi("", false, true), "–", "destek: adsız satır –");
-  esit(D.adGosterimi("", true, false), "(okunamadı)", "anahtarsız ofis: bugünkü (okunamadı)");
+  esit(D.adGosterimi("", true, false), "İsim bu cihazda açılamıyor", "anahtarsız ofis: İsim bu cihazda açılamıyor");
   esit(D.adGosterimi("Ayşe Yılmaz", true, false), "Ayşe Yılmaz", "normal ofis: ad");
   esit(D.adGosterimi("", false, false), "–", "normal ofis: adsız –");
   esit(D.bitisSaati(Date.parse("2026-12-13T11:30:00Z")), "14:30", "bitiş saati Türkiye");

@@ -193,7 +193,7 @@ async function ureticiCoz(r) {
   const n = await coz("uretici", r);
   const temel = { id: r.id, op_id: r.op_id, olusturma: r.olusturma };
   if (!n) {
-    return { ...temel, ad: "(okunamadı)", koy: "", not: "", araclar: [], cozulemedi: true };
+    return { ...temel, ad: "İsim bu cihazda açılamıyor", koy: "", not: "", araclar: [], cozulemedi: true };
   }
   return {
     ...temel,
@@ -734,7 +734,7 @@ function onayKutusu() {
   p.id = "kasa-onay-metin";
   const evet = dugme("Evet, basılı yedeğim var — aç", "ana", () => {
     k.ayarOnay = false;
-    kasaAyarYaz({ kasa_acik: 1 }, "Kasa ve cari açıldı. Menüde Üreticiler ve Cari hesaplar göründü.");
+    kasaAyarYaz({ kasa_acik: 1 }, "Kasa ve cari açıldı. Menüde Üreticiler ve Veresiye defteri göründü.");
   });
   evet.id = "kasa-onay-evet";
   const hayir = dugme("Vazgeç", "", () => {
@@ -1602,7 +1602,7 @@ function hesapCiz(s, h) {
   if (!h.ozet.alinan) {
     hesapSatiri(liste, "Alınan", "0 TL", "alinan");
   }
-  hesapSatiri(liste, h.ozet.veresiye < 0 ? "Cariye kalan alacak" : "Cariye yazılacak", tlYaz(Math.abs(h.ozet.veresiye)), "cari");
+  hesapSatiri(liste, h.ozet.veresiye < 0 ? "Hesapta kalan alacak" : "Veresiye yazılacak", tlYaz(Math.abs(h.ozet.veresiye)), "cari");
   hesapSatiri(liste, "Teslim edilecek yağ", litreYaz(h.ucret.teslimYag), "yag");
   kap.append(liste);
   const engel = el("ul", "panel-hesap-engel");
@@ -2054,7 +2054,7 @@ function ureticiFormu(kap) {
 // ---------------------------------------------------------------- Cari hesaplar (#cari)
 
 function cariCiz(kap) {
-  baslik("Cari hesaplar", null);
+  baslik("Veresiye defteri", null);
   kap.textContent = "";
   const b = borclular(k.ureticiler, k.hareketler);
   const kartlar = el("div", "panel-ozet-kartlar");
@@ -2099,7 +2099,7 @@ function cariCiz(kap) {
   tablo.append(thead, govde);
   const kutu = el("div", "tablo-kutu");
   kutu.append(tablo);
-  kap.append(kutu, el("p", "not", "B: üretici fabrikaya borçlu · A: fabrika üreticiye borçlu. Bakiyeler bu bilgisayarda çözülen kayıtlardan hesaplanır."));
+  kap.append(kutu, el("p", "not", "Bakiyeler bu bilgisayarda çözülen kayıtlardan hesaplanır."));
 }
 
 // ---------------------------------------------------------------- Üretici kartı (#uretici/:id)
@@ -2128,7 +2128,7 @@ function ureticiKartCiz(kap, id) {
   const oz = ureticiOzeti(hs, Date.now());
   const satirlar = ekstre(hs);
   const ust = el("span");
-  ust.append(baglanti("#cari", "‹ Cari hesaplar (" + kasaBorcluSayisi() + " borçlu)"), " · üretici" + (u.koy ? " · " + u.koy : "") + " · ilk kayıt " + new Date(Number(u.olusturma)).getFullYear());
+  ust.append(baglanti("#cari", "‹ Veresiye defteri (" + kasaBorcluSayisi() + " borçlu)"), " · üretici" + (u.koy ? " · " + u.koy : "") + " · ilk kayıt " + new Date(Number(u.olusturma)).getFullYear());
   baslik(u.ad, ust);
   // Dört özet kartı
   const kartlar = el("div", "panel-ozet-kartlar panel-kart-ozet");
@@ -2154,7 +2154,7 @@ function ureticiKartCiz(kap, id) {
   const sol = el("section", "kart panel-kasa-kart panel-ekstre");
   const sag = el("div", "panel-kart-sag");
   sol.append(ekstreBasligi(c, oz, kap, u.id), ekstreTablosu(c, satirlar));
-  sol.append(el("p", "not", "B: üretici fabrikaya borçlu · A: fabrika üreticiye borçlu. Kayıt silinmez; düzeltme ters kayıtla yapılır ve patrona bildirilir."));
+  sol.append(el("p", "not", "Kayıt silinmez; düzeltme ters kayıtla yapılır ve patrona bildirilir."));
   if (c.duzeltme) {
     sol.append(duzeltmeFormu(c, satirlar, kap, u));
   }
@@ -2166,7 +2166,7 @@ function ureticiKartCiz(kap, id) {
 
 function ekstreBasligi(c, oz, kap, id) {
   const ust = el("div", "panel-ekstre-ust");
-  ust.append(el("h3", "panel-kasa-baslik", "Cari ekstre · " + oz.sezon + " sezonu"));
+  ust.append(el("h3", "panel-kasa-baslik", "Hesap dökümü · " + oz.sezon + " sezonu"));
   const suz = el("div", "panel-ekstre-suz");
   suz.setAttribute("role", "group");
   suz.setAttribute("aria-label", "Ekstre süzgeci");
@@ -2338,7 +2338,7 @@ function islemlerKarti(c, u, oz, satirlar, kap) {
   fis.id = "kart-ekstre-58";
   const a4 = dugme("Ekstre yazdır (A4)", "", () => a4EkstreYazdir(ekstreVeri()));
   a4.id = "kart-ekstre-a4";
-  const duz = dugme(c.duzeltme ? "Düzeltmeyi kapat" : "Düzeltme (ters kayıt)", "", () => {
+  const duz = dugme(c.duzeltme ? "Düzeltmeyi kapat" : "Yanlış yazılanı düzelt", "", () => {
     c.duzeltme = !c.duzeltme;
     c.secili = null;
     ureticiKartCiz(kap, u.id);

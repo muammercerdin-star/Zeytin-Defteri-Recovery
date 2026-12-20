@@ -663,7 +663,7 @@ function acilisDevriKarti(bilgi, gun, bugunMu) {
   kutu.id = "kasa-acilis-kutu";
   const form = el("form", "panel-kasa-acilis-form");
   form.noValidate = true;
-  const etiket = el("label", "panel-kasa-acilis-etiket", bugunMu ? "Dünden kalan para:" : "Açılış devri:");
+  const etiket = el("label", "panel-kasa-acilis-etiket", "Dünden kalan para:");
   etiket.htmlFor = "kasa-acilis-tutar";
   const giris = el("input");
   giris.id = "kasa-acilis-tutar";
@@ -1200,7 +1200,7 @@ async function masraflarCiz(kap) {
   for (const s of dm.liste.slice().sort((a, b) => b.id - a.id)) {
     const tr = el("tr", Number(s.iptal) === 1 ? "iptal" : "");
     tr.dataset.kasa = String(s.id);
-    const not = s.cozulemedi ? "(okunamadı)" : (s.aciklama || "") + (Number(s.iptal) === 1 ? " · iptal" + (s.iptal_sebep ? ": " + s.iptal_sebep : "") : "");
+    const not = s.cozulemedi ? "Bu cihazda açılamıyor" : (s.aciklama || "") + (Number(s.iptal) === 1 ? " · iptal" + (s.iptal_sebep ? ": " + s.iptal_sebep : "") : "");
     tr.append(el("td", null, kisaGun(s.gun)), el("td", "saat", saat(s.zaman)), el("td", null, s.cozulemedi ? "—" : kategoriAdi(s.kategori)), el("td", "aciklama", not), el("td", null, s.cozulemedi ? "—" : KASA_SEKILLERI[s.sekil] || "—"), tutarHucresi(s));
     govde.append(tr);
   }
@@ -1351,16 +1351,16 @@ function hesapSatiri(ad, deger, sinif, id) {
 }
 
 function beklenenKarti(durum) {
-  const k = kart("Beklenen nakit", "panel-gunsonu-beklenen");
+  const k = kart("Kasada olması gereken", "panel-gunsonu-beklenen");
   if (durum.devir && !durum.devir.cozulemedi) {
     const devirBaslik = durum.devir.kaynak === "acilis"
-      ? "Dünden kalan para (açılış devri)"
+      ? "Dünden kalan para"
       : "Devir (" + kisaGun(durum.devir.gun) + " sayılan nakit)";
     k.append(hesapSatiri(devirBaslik, tlYaz(durum.devir.devir)));
   } else if (durum.devir && durum.devir.cozulemedi) {
     k.append(el("p", "hata", "Önceki kapanış bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor."));
   } else {
-    const a = giris("Açılış devri (TL) · ilk kapanış: kasadaki nakdi elle yaz", "gunsonu-acilis", d.gunsonu.acilis, { mod: "decimal", yer: "0" });
+    const a = giris("Dünden kalan para (TL) · ilk kapanış: kasadaki nakdi elle yaz", "gunsonu-acilis", d.gunsonu.acilis, { mod: "decimal", yer: "0" });
     a.giris.addEventListener("input", () => {
       d.gunsonu.acilis = a.giris.value;
       gunSonuGuncelle(durum);
@@ -1379,14 +1379,14 @@ function beklenenKarti(durum) {
   k.append(hesapSatiri("Sistem · Kart (POS) toplamı", kartOzet, "", "gunsonu-sistem-kart"));
   k.append(hesapSatiri("Sistem · Havale toplamı", havaleOzet, "", "gunsonu-sistem-havale"));
   if (durum.t.cozulemeyen) {
-    k.append(el("p", "uyari", durum.t.cozulemeyen + " satır okunamadı; beklenen nakit eksik olabilir."));
+    k.append(el("p", "uyari", durum.t.cozulemeyen + " satır okunamadı; kasada olması gereken tutar eksik olabilir."));
   }
   return k;
 }
 
 function sayimKarti(durum) {
   const g = d.gunsonu;
-  const k = kart("Sayım", "panel-gunsonu-sayim");
+  const k = kart("Saydığım para", "panel-gunsonu-sayim");
   const satir = el("div", "panel-kasa-alanlar");
   const alanlar = [["Sayılan nakit (TL)", "gunsonu-sayilan", "sayilan"], ["Kart (POS gün sonu fişi)", "gunsonu-kart", "kart"], ["Havale (banka)", "gunsonu-havale", "havale"]];
   for (const [ad, id, alan] of alanlar) {
@@ -1445,7 +1445,7 @@ function gunSonuHesabi(durum) {
     return { hata: dv.hata };
   }
   if (dv.devir === null) {
-    return { hata: "Açılış devrini yaz (ilk kapanış).", beklenen: null };
+    return { hata: "Dünden kalan parayı yaz (ilk kapanış).", beklenen: null };
   }
   const sayi = (metin) => (String(metin).trim() === "" ? null : kurusOku(metin));
   const sayilan = sayi(g.sayilan);
@@ -1506,7 +1506,7 @@ function fisVerisi(durum, h, zaman, surum) {
     gunYazi: gunYazisi(durum.gun),
     zaman,
     kullanici: d.veri && d.veri.ben ? d.veri.ben.kullanici_adi : "",
-    devirYazi: h.acilis || (durum.devir && durum.devir.kaynak === "acilis") ? "Açılış devri" : "Devir (" + kisaGun(durum.devir.gun) + ")",
+    devirYazi: h.acilis || (durum.devir && durum.devir.kaynak === "acilis") ? "Dünden kalan para" : "Devir (" + kisaGun(durum.devir.gun) + ")",
     devir: h.devir,
     nakitGiris: t.nakitGiris,
     nakitCikis: t.nakitCikis,

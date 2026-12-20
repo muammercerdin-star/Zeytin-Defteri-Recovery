@@ -76,7 +76,7 @@ const AMB = {
   esit(a.rozetler.map((r) => [r.tur, r.durum.kod]), [["TENEKE16", "yeterli"], ["BIDON5", "tukendi"]], "ambalaj: eşikli türlere rozet");
   esit(a.kartlar.map((x) => x.deger), ["42 adet", "1 çeşit kritik", H.YOK, "1 adet"], "ambalaj: dört kart, maliyet —");
   check(a.kartlar[3].alt === "16 lt satış: 100 TL · 5 lt satış: —", "ambalaj: satış fiyatı Ayarlar'dan, yoksa —");
-  esit(H.ambalajDurumu({ mevcut: 5, esik: 20 }), { kod: "esik", ad: "Eşik altında" }, "ambalaj: eşik altı");
+  esit(H.ambalajDurumu({ mevcut: 5, esik: 20 }), { kod: "esik", ad: "Azaldı (uyarı)" }, "ambalaj: eşik altı");
 }
 {
   esit(H.pirinaOrani(4.5, 9400), { yuzde: 47.9, metin: "%47,9", bant: "aralik" }, "pirina oranı: 4,5 t / 9.400 kg = %47,9 (kg/kg)");
