@@ -1,7 +1,7 @@
 // Ortahan deneme verisi temizliği (cloud/zeytin-sira/goc-temizle-ortahan-deneme.sql) otomatik yerel testleri.
 // Tüm göçler uygulandıktan sonra PRAGMA foreign_keys = ON ile 4 senaryo sınanır:
-//   1) Normal çalışma (tam 1 eşleşme): 21 operasyonel tablo 0, 12 kurulum/tanım tablosu + 2. fabrika + global tablolar
-//      birebir korunur; 7B (yalnız Ortahan'da yaghane.duraklama = NULL ve kullanici.olay_son_okunan = 0) doğrulanır.
+//   1) Normal çalışma (tam 1 eşleşme): 24 tablo 0 (İE-1: arac, personel, personel_kart dahil), kurulum/tanım
+//      tabloları + 2. fabrika + global tablolar birebir korunur; 7B (yalnız Ortahan'da yaghane.duraklama = NULL ve kullanici.olay_son_okunan = 0) doğrulanır.
 //   2) Canlı D1 uyumu: canlıda olmayan bildirim_abone ve fcm_abone tabloları yokken de hatasız çalışır.
 //   3) 0 eşleşme: CHECK bekçisiyle durur, hiçbir tablodan tek satır silinmez/değişmez.
 //   4) 2 eşleşme: CHECK bekçisiyle durur, hiçbir tablodan tek satır silinmez/değişmez.
@@ -50,15 +50,16 @@ const SILINECEK_TABLOLAR = [
   "sira",
   "kabul",
   "uretici",
+  // İE-1: eski fabrika anahtarıyla şifreli satırlar (yeni anahtarla okunamaz); personel_kart personel'den önce.
+  "personel_kart",
+  "personel",
+  "arac",
 ];
 
 const KALACAK_YAGHANE_TABLOLARI = [
   "kullanici",
   "cihaz",
   "davet",
-  "arac",
-  "personel",
-  "personel_kart",
   "makine",
   "tank",
   "ekran_surum",
@@ -413,6 +414,16 @@ async function fabrikaKurVeDoldur(db, { id, ad, kisaAd, onEk, duraklama, okunan1
     .run();
 }
 
+// 19 Aralık denemesinde açılmış olabilecek 5 test aracı (45 TST 101–105); plaka yalnız şifreli nesnenin içindedir.
+async function denemeAraclariEkle(db, yaghaneId) {
+  for (let i = 1; i <= 5; i++) {
+    await db
+      .prepare("INSERT INTO arac (id, yaghane_id, veri_sifreli, anahtar_izi, olusturma, guncelleme) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(yaghaneId * 100 + 60 + i, yaghaneId, "1.TST10" + i + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "iz-eski-anahtar", T - 3600000, T - 3600000)
+      .run();
+  }
+}
+
 async function globalDoldur(db) {
   await db
     .prepare("INSERT INTO destek_konsol (ozet, bitis) VALUES ('dk-ozet-1', ?)")
@@ -471,7 +482,16 @@ async function tumAnlikGoruntu(db) {
     okunan1: 88,
     okunan2: 19,
   });
+  await denemeAraclariEkle(db, 10);
   await globalDoldur(db);
+
+  esit(await tabloSayisi(db, "arac", 10), 6, "İE-1: temizlik öncesi Ortahan'da 1 kayıtlı + 5 deneme aracı (45 TST 101–105)");
+  const egeAracOnce = await tabloSayisi(db, "arac", 20);
+  const egePersonelOnce = await tabloSayisi(db, "personel", 20);
+  const egeKartOnce = await tabloSayisi(db, "personel_kart", 20);
+  check(egeAracOnce > 0 && egePersonelOnce > 0 && egeKartOnce > 0, "İE-1: 2. fabrikanın arac/personel/personel_kart satırları temizlik öncesi dolu");
+  const ortCihazOnceIE1 = (await db.prepare("SELECT * FROM cihaz WHERE yaghane_id = 10 ORDER BY id").all()).results;
+  const tumKullaniciOnceIE1 = (await db.prepare("SELECT id, yaghane_id, kullanici_adi, sifre_ozeti, rol, patron FROM kullanici ORDER BY id").all()).results;
 
   const ortYaghaneOnce = await db.prepare("SELECT * FROM yaghane WHERE id = 10").first();
   const ortKullanicilarOnce = (await db.prepare("SELECT * FROM kullanici WHERE yaghane_id = 10 ORDER BY id").all()).results;
@@ -516,6 +536,64 @@ async function tumAnlikGoruntu(db) {
     "sonra_silinecek günlük satırlarının tamamı 0"
   );
   esit(gunluk[6][0].duraklama, null, "sonra_durum günlükte duraklama = NULL");
+
+  // İE-1: günlükte yeni tablolar silinecekler arasında (sonra 0), kalacaklar arasında değil
+  const ie1Tablolar = ["personel_kart", "personel", "arac"];
+  const onceIE1 = gunluk[1].filter((r) => ie1Tablolar.includes(r.tablo)).map((r) => [r.tablo, Number(r.satir)]);
+  esit(onceIE1, [["personel_kart", 1], ["personel", 1], ["arac", 6]], "İE-1: once_silinecek günlüğü personel_kart 1, personel 1, arac 6");
+  const sonraIE1 = gunluk[4].filter((r) => ie1Tablolar.includes(r.tablo)).map((r) => [r.tablo, Number(r.satir)]);
+  esit(sonraIE1, [["personel_kart", 0], ["personel", 0], ["arac", 0]], "İE-1: sonra_silinecek günlüğü personel_kart/personel/arac = 0");
+  check(
+    !gunluk[2].some((r) => ie1Tablolar.includes(r.tablo)) && !gunluk[5].some((r) => ie1Tablolar.includes(r.tablo)),
+    "İE-1: once_kalacak / sonra_kalacak günlüğünde arac, personel, personel_kart yok"
+  );
+
+  // İE-1: Ortahan'ın eski anahtarlı şifreli alanları hiçbir satırda kalmadı
+  const ortSifreliKalan = await db
+    .prepare(
+      "SELECT (SELECT COUNT(*) FROM arac WHERE yaghane_id = 10 AND veri_sifreli IS NOT NULL) + " +
+        "(SELECT COUNT(*) FROM personel WHERE yaghane_id = 10 AND (ad_sifreli IS NOT NULL OR gorev_sifreli IS NOT NULL)) AS n"
+    )
+    .first();
+  esit(Number(ortSifreliKalan.n), 0, "İE-1: Ortahan arac.veri_sifreli ve personel.ad_sifreli/gorev_sifreli kalmadı");
+  const yetimKart = await db.prepare("SELECT COUNT(*) AS n FROM personel_kart WHERE personel_id NOT IN (SELECT id FROM personel)").first();
+  esit(Number(yetimKart.n), 0, "İE-1: personeli silinmiş yetim personel_kart kalmadı");
+
+  // İE-1: 2. fabrikanın aynı tablolardaki satırları yerinde
+  esit(await tabloSayisi(db, "arac", 20), egeAracOnce, "İE-1: 2. fabrika arac satır sayısı aynı");
+  esit(await tabloSayisi(db, "personel", 20), egePersonelOnce, "İE-1: 2. fabrika personel satır sayısı aynı");
+  esit(await tabloSayisi(db, "personel_kart", 20), egeKartOnce, "İE-1: 2. fabrika personel_kart satır sayısı aynı");
+
+  // İE-1: korunan cihaz ve kullanici (7B dışındaki sütunlar) değişmedi
+  esit(
+    (await db.prepare("SELECT * FROM cihaz WHERE yaghane_id = 10 ORDER BY id").all()).results,
+    ortCihazOnceIE1,
+    "İE-1: Ortahan cihaz satırları (ortak işareti dahil) personel silinince değişmedi"
+  );
+  esit(
+    (await db.prepare("SELECT id, yaghane_id, kullanici_adi, sifre_ozeti, rol, patron FROM kullanici ORDER BY id").all()).results,
+    tumKullaniciOnceIE1,
+    "İE-1: bütün kullanici satırları (kimlik, ad, şifre özeti, rol, patron) değişmedi"
+  );
+
+  // İE-1: pilot sabahı yeni anahtarla aynı kısa kart koduyla yeni personel ve kart açılabilir (benzersiz indeks boşaldı)
+  await db
+    .prepare(
+      "INSERT INTO personel (id, yaghane_id, ad_sifreli, gorev_sifreli, anahtar_izi, aktif, olusturma, guncelleme) " +
+        "VALUES (1021, 10, '1.YENI', NULL, 'iz-yeni', 1, ?, ?)"
+    )
+    .bind(T, T)
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO personel_kart (id, yaghane_id, personel_id, kart_ozet, kisa_kod, olusturma, iptal_zaman) " +
+        "VALUES (1022, 10, 1021, ?, ?, ?, NULL)"
+    )
+    .bind("ortbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", String(1000 + 10 * 111).slice(0, 4), T)
+    .run();
+  esit(await tabloSayisi(db, "personel_kart", 10), 1, "İE-1: aynı kart özeti ve kısa kodla yeni kart açılabildi");
+  await db.prepare("DELETE FROM personel_kart WHERE id = 1022").run();
+  await db.prepare("DELETE FROM personel WHERE id = 1021").run();
   esit(gunluk[6][0].en_yuksek_olay_son_okunan, 0, "sonra_durum günlükte en_yuksek_olay_son_okunan = 0");
 
   // FK bütünlüğü ve bekçi tablosunun silindiği
@@ -616,6 +694,9 @@ async function tumAnlikGoruntu(db) {
   esit(hata, null, "canlı D1 uyumu: bildirim_abone ve fcm_abone yokken temizlik SQL hatasız çalışır");
   esit(await tabloSayisi(db, "sira", 10), 0, "canlı D1 uyumu: Ortahan sira = 0");
   esit(await tabloSayisi(db, "sira_dolum", 10), 0, "canlı D1 uyumu: Ortahan sira_dolum = 0");
+  esit(await tabloSayisi(db, "arac", 10), 0, "canlı D1 uyumu: Ortahan arac = 0");
+  esit(await tabloSayisi(db, "personel", 10), 0, "canlı D1 uyumu: Ortahan personel = 0");
+  esit(await tabloSayisi(db, "personel_kart", 10), 0, "canlı D1 uyumu: Ortahan personel_kart = 0");
   esit((await db.prepare("SELECT duraklama FROM yaghane WHERE id = 10").first()).duraklama, null, "canlı D1 uyumu: duraklama = NULL");
 }
 
