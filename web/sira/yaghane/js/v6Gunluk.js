@@ -67,8 +67,11 @@ function yeniKur() {
   canliGit.addEventListener("click", (olay) => {
     const f = $("yeni-form");
     if (f && !f.classList.contains("gizli")) {
-      olay.preventDefault();
       f.classList.add("gizli");
+      // YD17.1 (E3): zaten Canlı sıradaysa adres değişmez; başka sayfadaysa (Büyük düğmeli ekran) bağlantı gider.
+      if (document.documentElement.dataset.sayfa === "sira") {
+        olay.preventDefault();
+      }
     }
   });
   ozet.append(metin, canliGit);

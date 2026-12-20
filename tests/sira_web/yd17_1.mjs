@@ -105,7 +105,8 @@ function esit(a, b, m) {
     "K3 Bugünkü sıra ve tablo sayfanın en üstünde"
   );
   check(
-    pj.includes('if (o.id === SIRA_SAYFASI && $("yeni-form")') && pj.includes('if (panel.sayfa === SIRA_SAYFASI && $("yeni-form"))'),
+    // YD17.1 E3: kapatma yalnız menü tıklamasında; sayfaGoster formu artık kapatmaz (F2 ile açılan form kapanıyordu).
+    pj.includes('if (menuFormuKapatir(o.id, Boolean(o.dis)) && $("yeni-form")') && !pj.includes('if (panel.sayfa === SIRA_SAYFASI && $("yeni-form"))'),
     "K3 menüden Canlı sıraya geçince açık yeni müşteri formu kapanır"
   );
   const vg = oku(js, "v6Gunluk.js");
@@ -375,6 +376,24 @@ function esit(a, b, m) {
   check(v6CssE2.includes('html.yeni-panel.v6:not(.saha-modu):not([data-sayfa="sira"]) #yeni-form { display: none; }'), "E2 saha modunda form her sayfada görünür (CSS)");
   const pjE2 = oku(js, "panel.js");
   check(pjE2.includes('yeniAcHedefSayfa(panel.sayfa, document.documentElement.classList.contains("saha-modu"))'), "E2 panel.js sağ üst düğmede saha modunu dikkate alır");
+}
+
+// ---------------------------------------------------------------- E3: form yalnız menüden sayfa değiştirirken kapanır
+{
+  const PM = await yukle("panel-menu.js");
+  esit(PM.menuFormuKapatir("sira", false), true, "E3 menüden Canlı sıra formu kapatır (K3)");
+  esit(PM.menuFormuKapatir("gunsonu", false), true, "E3 menüden başka sayfaya geçiş formu kapatır");
+  esit(PM.menuFormuKapatir("yeni", false), false, "E3 menüdeki Yeni müşteri formu kapatmaz");
+  esit(PM.menuFormuKapatir("tv", true), false, "E3 dış bağlantı (TV) formu kapatmaz");
+  const pj = oku(js, "panel.js");
+  const sayfaGosterGovde = (pj.match(/function sayfaGoster\(sayfa, odakla, kimlik\) \{[\s\S]*?\n\}/) || [""])[0];
+  check(sayfaGosterGovde.length > 0 && !sayfaGosterGovde.includes("yeni-form"), "E3 sayfaGoster formu kapatmaz: F2 / + Yeni müşteri ile Canlı sırada açılan form açık kalır");
+  // F2 akışı: yeniMusteri() Canlı sıraya geçer (sayfaGoster) sonra #yeni-ac'a basar; ardından gelen adres değişimi
+  // (hashchange → yonlendir → sayfaGoster) formu artık kapatmaz.
+  const yeniMusteriGovde = (pj.match(/function yeniMusteri\(secim\) \{[\s\S]*?\n\}/) || [""])[0];
+  check(yeniMusteriGovde.indexOf("sayfaGoster(SIRA_SAYFASI, false)") < yeniMusteriGovde.indexOf('$("yeni-ac").click()'), "E3 F2 önce Canlı sıraya geçer, sonra formu açar");
+  const vg = oku(js, "v6Gunluk.js");
+  check(vg.includes('if (document.documentElement.dataset.sayfa === "sira") {\n        olay.preventDefault();'), "E3 Canlı sıraya git formu kapatır; başka sayfadaysa Canlı sıraya da gider");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");

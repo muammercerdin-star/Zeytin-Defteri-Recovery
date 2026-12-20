@@ -106,6 +106,15 @@ export const VARSAYILAN_SAYFA = "ozet";
 export const SIRA_SAYFASI = "sira";
 
 /**
+ * YD17.1 (K3 + E3): Menü ögesine basılınca açık Yeni müşteri formu kapanır mı. Kapanma yalnız menüden sayfa
+ * değiştirirken olur; "Yeni müşteri" ögesi (formu açar) ve dış bağlantı (TV, yeni sekme) formu kapatmaz.
+ * Sayfa geçişinin kendisi (sayfaGoster, adres değişimi, F2, "+ Yeni müşteri") formu kapatmaz.
+ */
+export function menuFormuKapatir(ogeId, dis) {
+  return !dis && ogeId !== "yeni";
+}
+
+/**
  * YD17.1 (K4 + E2): Sağ üst "+ Yeni müşteri" basılınca formun açılacağı sayfa. Olağan görünümde form yalnız Canlı
  * sırada görünür (v6.css), başka sayfadan Canlı sıraya geçilir. Büyük düğmeli ekranda (saha modu) form her sayfada
  * görünür: yerinde açılır (null = sayfa değişmez), kayıttan sonra büyük düğmeli ekran görünür kalır.

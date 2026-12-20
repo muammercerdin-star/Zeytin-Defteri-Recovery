@@ -9,7 +9,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz, yeniAcHedefSayfa } from "./panel-menu.js";
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, menuFormuKapatir, sayfaCoz, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
@@ -409,11 +409,13 @@ function ogeCiz(o, ayar) {
   }
   a.addEventListener("click", (olay) => {
     menuAcKapat(false);
-    if (o.id === SIRA_SAYFASI && $("yeni-form") && !$("yeni-form").classList.contains("gizli")) {
+    // YD17.1 (K3 + E3): açık Yeni müşteri formu yalnız MENÜDEN bir sayfaya geçerken kapanır ("Yeni müşteri"
+    // ögesi hariç). sayfaGoster formu kapatmaz: F2 / "+ Yeni müşteri" ile Canlı sırada açılan form hemen kapanmasın.
+    if (menuFormuKapatir(o.id, Boolean(o.dis)) && $("yeni-form") && !$("yeni-form").classList.contains("gizli")) {
       $("yeni-form").classList.add("gizli");
-      if (panel.sayfa === SIRA_SAYFASI) {
+      if (panel.sayfa === o.id) {
         olay.preventDefault();
-        sayfaGoster(SIRA_SAYFASI, false);
+        sayfaGoster(o.id, false);
       }
     }
   });
@@ -510,9 +512,6 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   }
   panel.sayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
   panel.kimlik = kimlik === undefined ? null : kimlik;
-  if (panel.sayfa === SIRA_SAYFASI && $("yeni-form")) {
-    $("yeni-form").classList.add("gizli");
-  }
   const gorunen = panel.kaplar.get(panel.sayfa);
   for (const kap of new Set(panel.kaplar.values())) {
     kap.hidden = kap !== gorunen;
