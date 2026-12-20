@@ -1,10 +1,12 @@
 // Ortahan deneme verisi temizliği (cloud/zeytin-sira/goc-temizle-ortahan-deneme.sql) otomatik yerel testleri.
 // Tüm göçler uygulandıktan sonra PRAGMA foreign_keys = ON ile 4 senaryo sınanır:
-//   1) Normal çalışma (tam 1 eşleşme): 24 tablo 0 (İE-1: arac, personel, personel_kart dahil), kurulum/tanım
+//   1) Normal çalışma (tam 1 eşleşme): 25 tablo 0 (İE-1: arac, personel, personel_kart; YD17.1: kasa_acilis dahil), kurulum/tanım
 //      tabloları + 2. fabrika + global tablolar birebir korunur; 7B (yalnız Ortahan'da yaghane.duraklama = NULL ve kullanici.olay_son_okunan = 0) doğrulanır.
 //   2) Canlı D1 uyumu: canlıda olmayan bildirim_abone ve fcm_abone tabloları yokken de hatasız çalışır.
 //   3) 0 eşleşme: CHECK bekçisiyle durur, hiçbir tablodan tek satır silinmez/değişmez.
 //   4) 2 eşleşme: CHECK bekçisiyle durur, hiçbir tablodan tek satır silinmez/değişmez.
+//   5) YD17.1: kasa_acilis (goc-kasa-acilis.sql) yokken sayım sorgusunda durur, tek satır silinmez.
+// YD17.1: kasa_acilis silinir; ambalaj_hareket'in BIDON_YESIL (goc-stok-2.sql) satırları da silinir.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +28,9 @@ const GOCLER = [
   "goc-iz.sql",
   "goc-dolum.sql",
   "goc-dolum-2.sql",
+  // YD17.1: kasa_acilis tablosu ve ambalaj_hareket.tur içinde BIDON_YESIL.
+  "goc-kasa-acilis.sql",
+  "goc-stok-2.sql",
 ];
 
 const SILINECEK_TABLOLAR = [
@@ -36,6 +41,8 @@ const SILINECEK_TABLOLAR = [
   "olay",
   "kasa_hareket",
   "gun_kapanis",
+  // YD17.1: gün içi şifreli açılış devri (dünden kalan para).
+  "kasa_acilis",
   "cari_hareket",
   "stok_hareket",
   "ambalaj_hareket",
@@ -356,6 +363,30 @@ async function fabrikaKurVeDoldur(db, { id, ad, kisaAd, onEk, duraklama, okunan1
     .bind(id * 100 + 40, id, siraId, sifreli, T - 9500, "op-amb-sira-" + onEk)
     .run();
 
+  // YD17.1 (K8d): yeşil bidon stok girişi ve teslimde satış çıkışı (goc-stok-2.sql BIDON_YESIL türü).
+  await db
+    .prepare(
+      "INSERT INTO ambalaj_hareket (id, yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
+        "VALUES (?, ?, 'BIDON_YESIL', 20, 'GIRIS', NULL, ?, ?, ?, 0)"
+    )
+    .bind(id * 100 + 45, id, sifreli, T - 9400, "op-amb-yesil-acilis-" + onEk)
+    .run();
+  await db
+    .prepare(
+      "INSERT INTO ambalaj_hareket (id, yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
+        "VALUES (?, ?, 'BIDON_YESIL', 2, 'CIKIS', ?, ?, ?, ?, 0)"
+    )
+    .bind(id * 100 + 46, id, siraId, sifreli, T - 9300, "op-amb-yesil-sira-" + onEk)
+    .run();
+
+  // YD17.1 (K1): gün içi şifreli açılış devri (dünden kalan para), bugün ve dün.
+  for (const [g, z] of [[gun, T - 11900], ["2026-12-13", T - 86400000]]) {
+    await db
+      .prepare("INSERT INTO kasa_acilis (yaghane_id, gun, veri_sifreli, kullanici_id, zaman, surum) VALUES (?, ?, ?, ?, ?, 1)")
+      .bind(id, g, sifreli, k1, z)
+      .run();
+  }
+
   await db
     .prepare("INSERT INTO pirina (yaghane_id, gun, ton) VALUES (?, ?, 3.2)")
     .bind(id, gun)
@@ -528,9 +559,10 @@ async function tumAnlikGoruntu(db) {
   esit(gunluk.length, 7, "günlükte 7 SELECT bloğu var (hedef_fabrika, once_*, sonra_*)");
   esit(gunluk[0].length, 1, "hedef_fabrika tam 1 satır döner");
   esit(gunluk[0][0].kisa_ad, "ortahan", "hedef_fabrika kisa_ad = ortahan");
-  esit(gunluk[1].length, SILINECEK_TABLOLAR.length, "once_silinecek 21 tablonun tamamını listeler");
+  // +1: ambalaj_hareket_bidon_yesil doğrulama satırı (YD17.1).
+  esit(gunluk[1].length, SILINECEK_TABLOLAR.length + 1, "once_silinecek tabloların tamamını ve yeşil bidon satırını listeler");
   esit(gunluk[3][0].en_yuksek_olay_son_okunan, 42, "once_durum günlükte en_yuksek_olay_son_okunan = 42");
-  esit(gunluk[4].length, SILINECEK_TABLOLAR.length, "sonra_silinecek 21 tablonun tamamını listeler");
+  esit(gunluk[4].length, SILINECEK_TABLOLAR.length + 1, "sonra_silinecek tabloların tamamını ve yeşil bidon satırını listeler");
   check(
     gunluk[4].every((r) => Number(r.satir) === 0),
     "sonra_silinecek günlük satırlarının tamamı 0"
@@ -547,6 +579,39 @@ async function tumAnlikGoruntu(db) {
     !gunluk[2].some((r) => ie1Tablolar.includes(r.tablo)) && !gunluk[5].some((r) => ie1Tablolar.includes(r.tablo)),
     "İE-1: once_kalacak / sonra_kalacak günlüğünde arac, personel, personel_kart yok"
   );
+
+  // YD17.1: kasa_acilis ve yeşil bidon (BIDON_YESIL) günlükte önce dolu, sonra 0
+  const yd171 = ["kasa_acilis", "ambalaj_hareket", "ambalaj_hareket_bidon_yesil"];
+  esit(
+    gunluk[1].filter((r) => yd171.includes(r.tablo)).map((r) => [r.tablo, Number(r.satir)]),
+    [["kasa_acilis", 2], ["ambalaj_hareket", 4], ["ambalaj_hareket_bidon_yesil", 2]],
+    "YD17.1: once_silinecek günlüğü kasa_acilis 2, ambalaj_hareket 4 (2'si BIDON_YESIL)"
+  );
+  esit(
+    gunluk[4].filter((r) => yd171.includes(r.tablo)).map((r) => [r.tablo, Number(r.satir)]),
+    [["kasa_acilis", 0], ["ambalaj_hareket", 0], ["ambalaj_hareket_bidon_yesil", 0]],
+    "YD17.1: sonra_silinecek günlüğü kasa_acilis, ambalaj_hareket ve BIDON_YESIL = 0"
+  );
+  check(!gunluk[2].some((r) => yd171.includes(r.tablo)) && !gunluk[5].some((r) => yd171.includes(r.tablo)), "YD17.1: kasa_acilis kalacaklar günlüğünde yok");
+  esit(Number((await db.prepare("SELECT COUNT(*) AS n FROM kasa_acilis WHERE yaghane_id = 10").first()).n), 0, "YD17.1: Ortahan kasa_acilis satırları (bugün + dün) silindi");
+  esit(
+    Number((await db.prepare("SELECT COUNT(*) AS n FROM ambalaj_hareket WHERE yaghane_id = 10 AND tur = 'BIDON_YESIL'").first()).n),
+    0,
+    "YD17.1: Ortahan ambalaj_hareket BIDON_YESIL satırları (giriş + satış çıkışı) silindi"
+  );
+  esit(Number((await db.prepare("SELECT COUNT(*) AS n FROM kasa_acilis WHERE yaghane_id = 20").first()).n), 2, "YD17.1: 2. fabrika kasa_acilis satırları (2) yerinde");
+  esit(
+    (await db.prepare("SELECT id, tur, adet, yon FROM ambalaj_hareket WHERE yaghane_id = 20 AND tur = 'BIDON_YESIL' ORDER BY id").all()).results,
+    [{ id: 2045, tur: "BIDON_YESIL", adet: 20, yon: "GIRIS" }, { id: 2046, tur: "BIDON_YESIL", adet: 2, yon: "CIKIS" }],
+    "YD17.1: 2. fabrika BIDON_YESIL satırları birebir yerinde"
+  );
+  // Pilot sabahı aynı gün için yeni açılış devri yazılabilir (birincil anahtar boşaldı).
+  await db
+    .prepare("INSERT INTO kasa_acilis (yaghane_id, gun, veri_sifreli, kullanici_id, zaman, surum) VALUES (10, '2026-12-14', '1.YENI', 1001, ?, 1)")
+    .bind(T)
+    .run();
+  esit(Number((await db.prepare("SELECT COUNT(*) AS n FROM kasa_acilis WHERE yaghane_id = 10").first()).n), 1, "YD17.1: temizlikten sonra aynı gün için yeni açılış devri yazılabildi");
+  await db.prepare("DELETE FROM kasa_acilis WHERE yaghane_id = 10").run();
 
   // İE-1: Ortahan'ın eski anahtarlı şifreli alanları hiçbir satırda kalmadı
   const ortSifreliKalan = await db
@@ -772,6 +837,33 @@ async function tumAnlikGoruntu(db) {
   check(Boolean(hata) && /CHECK constraint failed/i.test(hata), "2 eşleşme: CHECK bekçisiyle durdu (" + hata + ")");
   const sonra = await tumAnlikGoruntu(db);
   esit(sonra, once, "2 eşleşme: hiçbir fabrikanın hiçbir tablosundan tek satır bile silinmedi/değişmedi");
+}
+
+// ---------------------------------------------------------------------------
+// 5) YD17.1 ÖN KOŞUL: goc-kasa-acilis.sql uygulanmamışsa (kasa_acilis yok) tek satır silinmeden durur
+// ---------------------------------------------------------------------------
+{
+  const db = yeniDb();
+  await fabrikaKurVeDoldur(db, {
+    id: 10,
+    ad: "Ortahan Zeytin Yağı Fabrikası",
+    kisaAd: "ortahan",
+    onEk: "ortk",
+    duraklama: T - 3000,
+    okunan1: 42,
+    okunan2: 17,
+  });
+  db.exec("DROP TABLE kasa_acilis;");
+  await globalDoldur(db);
+  const once = await tumAnlikGoruntu(db);
+  let hata = null;
+  try {
+    db.exec(temizlikSql);
+  } catch (e) {
+    hata = String(e && e.message);
+  }
+  check(Boolean(hata) && /no such table: kasa_acilis/i.test(hata), "kasa_acilis yokken temizlik durur (" + hata + ")");
+  esit(await tumAnlikGoruntu(db), once, "kasa_acilis yokken hiçbir tablodan tek satır silinmedi/değişmedi");
 }
 
 if (bad > 0) {
