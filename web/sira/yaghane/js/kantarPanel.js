@@ -792,14 +792,14 @@ function yeniFormKantarKur() {
   secim.append(aracli, document.createTextNode("Araçla tartılacak (brüt / dara)"));
   const alanlar = el("div", "panel-kantar-yeni-alanlar gizli");
   alanlar.id = "yk-alanlar";
-  const plaka = alanKutusu("Plaka (şifreli gider · hafızadan tanır)", "yk-plaka");
+  const plaka = alanKutusu("Plaka", "yk-plaka");
   plaka.g.maxLength = 20;
   plaka.g.placeholder = "örn. 45 ABC 123";
   const eslesmeKutu = el("div", "panel-kantar-eslesme gizli");
   eslesmeKutu.id = "yk-eslesme";
   eslesmeKutu.setAttribute("aria-live", "polite");
   const brut = alanKutusu("Brüt kilo (kantar)", "yk-brut", "text", "decimal");
-  const tahmini = alanKutusu("Tahmini dara (dara yoksa, boş olabilir)", "yk-tahmini-dara", "text", "decimal");
+  const tahmini = alanKutusu("Boş araç kilosu (yaklaşık, boş olabilir)", "yk-tahmini-dara", "text", "decimal");
   const dara = alanKutusu("Dara kilo (boşsa sonra girilir)", "yk-dara", "text", "decimal");
   const canli = el("p", "not panel-kantar-canli", canliDurumMetni());
   canli.id = "yk-canli";
@@ -1377,7 +1377,7 @@ function onayBandiKarti() {
       altParcalar.push(o.ad);
     }
     if (o.tahminiDara !== null && o.tahminiDara !== undefined) {
-      altParcalar.push("Tahmini dara " + sayiMetin(o.tahminiDara) + " kg");
+      altParcalar.push("Boş araç kilosu (yaklaşık) " + sayiMetin(o.tahminiDara) + " kg");
     }
   } else {
     altParcalar.push("Brüt " + sayiMetin(o.brutKg) + " − Dara " + sayiMetin(o.daraKg) + " = Net " + sayiMetin(o.netKg) + " kg");
@@ -1677,7 +1677,7 @@ function girisNetOnizlemeGuncelle(netEl, hataEl) {
   const g = kp.giris;
   if (!g.brut.trim()) {
     if (netEl) {
-      netEl.textContent = g.tahminiDara.trim() ? "Tahmini dara hazır: " + g.tahminiDara + " kg" : "";
+      netEl.textContent = g.tahminiDara.trim() ? "Boş araç kilosu (yaklaşık): " + g.tahminiDara + " kg" : "";
     }
     if (hataEl) {
       hataEl.textContent = "";
@@ -1746,7 +1746,7 @@ function girisTartimKarti() {
     brutSatir.append(alBtn);
   }
 
-  const tahmini = alanKutusu("Tahmini dara (kg · isteğe bağlı)", "kantar-tahmini-dara", "text", "decimal");
+  const tahmini = alanKutusu("Boş araç kilosu (yaklaşık, kg)", "kantar-tahmini-dara", "text", "decimal");
   tahmini.g.placeholder = "boş olabilir";
   tahmini.g.value = g.tahminiDara;
 
@@ -1761,7 +1761,7 @@ function girisTartimKarti() {
   const detay = el("details", "panel-kantar-detay");
   detay.append(el("summary", null, "İsteğe bağlı: İsim, telefon, kap/kasa"));
   const detayIc = el("div", "panel-kantar-detay-ic");
-  const ad = alanKutusu("İsim (şifreli gider)", "kantar-ad");
+  const ad = alanKutusu("İsim", "kantar-ad");
   ad.g.maxLength = 40;
   ad.g.value = g.ad;
   const tel = alanKutusu("Telefon (yalnız bu bilgisayarda)", "kantar-tel", "tel", "tel");
@@ -2001,6 +2001,14 @@ function bekleyenSatirKarti(s, secili) {
   const oncekiDara = kayitliOncekiDara(plaka, s.uretici_id);
   const form = el("form", "panel-kantar-dara-form");
   form.noValidate = true;
+
+  const daraBaslik = el("div", "panel-kantar-dara-baslik");
+  daraBaslik.append(
+    el("strong", "panel-kantar-dara-plaka", plaka || "Plakasız"),
+    el("span", "panel-kantar-dara-ad", ad || ("Kod " + s.kod)),
+    el("span", "not", "Sıra " + (s.sira_no || "–") + " · Brüt " + kg(s.brut_kg))
+  );
+  form.append(daraBaslik);
 
   const daraSatir = el("div", "panel-kantar-brut-satir");
   const daraAlan = alanKutusu(

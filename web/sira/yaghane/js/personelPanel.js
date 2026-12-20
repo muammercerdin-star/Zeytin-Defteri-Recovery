@@ -412,7 +412,7 @@ function kartIcerigiCiz(kart, sonek) {
         satir.append(dForm);
       } else {
         const bilgi = el("div", "personel-satir-bilgi");
-        const adMetin = kisi.cozulemedi ? "(okunamadı)" : kisi.ad;
+        const adMetin = kisi.cozulemedi ? "İsim bu cihazda açılamıyor" : kisi.ad;
         bilgi.append(el("span", "personel-satir-ad", adMetin));
         const meta = [];
         if (kisi.gorev) {

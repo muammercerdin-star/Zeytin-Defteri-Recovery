@@ -2,7 +2,7 @@
 // Kabul kapalıyken (Hasat kuralı) DOM'a hiçbir şey eklemez; mevcut istasyon.js Dolum ekranı olduğu gibi çalışır.
 // Sıfır fiyat ilkesi: dolum cihazı teneke/bidon fiyatı ya da sıkım ücreti görmez ve değiştiremez.
 // CSP uyumlu: satır içi stil ve HTML yok; dinamik CSS bağlantısı yalnız aktivasyonda eklenir.
-import { bidonOzeti, bidonUyarisi } from "./kabulHesap.js";
+import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import { dolumIslemleri, dolumKarari, okutulanCoz, satirBul, tusEkle, yagOku } from "./okutmaHesap.js";
 import { dugme, el, onaylandiMi, tartimYazi, yagUyarisi } from "./ortak.js";
@@ -672,6 +672,8 @@ export function yagciIstasyonKur(b) {
       bidonAdet: s.bidon_adet,
       bidonLt: s.bidon_lt,
       sezonRandiman,
+      gercekYagLt: s.yag_kg,
+      daraBekliyor: satirDaraBekliyorMu(s),
     });
     if (bidonUyari) {
       const u = el("div", "yi-uyari-bant", bidonUyari.metin);

@@ -295,12 +295,17 @@ async function d1TumDokum() {
   esit(webhookCagrilar.length, 1, "eşzamanlı iki gönderimde sağlayıcı yalnız 1 kez çağrılır");
   check((gA.status === 200 && gA.body.ok) || (gB.status === 200 && gB.body.ok), "biri başarıyla gönderdi");
   const gonderilenMesaj = webhookCagrilar[0].body.mesaj;
+  // Rastgele 22 karakterlik base64url token "kg"/"TL" harf çiftini (~%1), 4 haneli kod "400" içerebilir;
+  // KVKK şablon denetimi token ve kod çıkarılarak kararlı yapılır.
+  const sablonKismi = gonderilenMesaj.split(m4.body.token).join("").split(m4.body.kod).join("");
   check(
     gonderilenMesaj.length <= 155 &&
       gonderilenMesaj.includes("Örnek Yağhane") &&
       gonderilenMesaj.includes(m4.body.kod) &&
-      !gonderilenMesaj.includes("kg") &&
-      !gonderilenMesaj.includes("TL"),
+      gonderilenMesaj.includes(SITE + "/" + m4.body.token) &&
+      !sablonKismi.includes("kg") &&
+      !sablonKismi.includes("TL") &&
+      !sablonKismi.includes("400"),
     "şablon KVKK uyumlu, isim/kg/tutar yok, ≤ 155 karakter"
   );
   esit(webhookCagrilar[0].headers["idempotency-key"] || webhookCagrilar[0].headers["Idempotency-Key"], b1.body.bekleyen[0].op_id, "Idempotency-Key op_id");

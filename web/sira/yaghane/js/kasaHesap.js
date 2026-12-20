@@ -350,11 +350,11 @@ export function kapanisNesnesi(g) {
 // ---------------------------------------------------------------- liste süzgeçleri ve dönemler
 
 /** Kasa tablosu süzgeçleri. */
-export const KASA_FILTRELERI = { hepsi: "Hepsi", girisler: "Girişler", masraflar: "Masraflar", nakit: "Nakit" };
+export const KASA_FILTRELERI = { hepsi: "Hepsi", girisler: "Girişler", masraflar: "Masraflar", nakit: "Nakit", kart: "Kart" };
 // YD6: IBAN / Banka süzgeci (havale ve kart). Yalnız ekleme; düğmesi yalnız v6'da görünür (v6.css).
 KASA_FILTRELERI.banka = "IBAN / Banka";
 
-/** Süzgeç: hepsi; girisler (yön G); masraflar (MASRAF kaynaklı); nakit (nakit ödeme). İptaller "hepsi"de görünür. */
+/** Süzgeç: hepsi; girisler (yön G); masraflar (MASRAF kaynaklı); nakit; kart; banka (havale + kart). İptaller "hepsi"de görünür. */
 export function kasaSuz(satirlar, filtre) {
   const liste = satirlar || [];
   if (filtre === "girisler") {
@@ -365,6 +365,9 @@ export function kasaSuz(satirlar, filtre) {
   }
   if (filtre === "nakit") {
     return liste.filter((s) => s.sekil === "nakit");
+  }
+  if (filtre === "kart") {
+    return liste.filter((s) => s.sekil === "kart");
   }
   if (filtre === "banka") {
     return liste.filter((s) => s.sekil === "havale" || s.sekil === "kart");

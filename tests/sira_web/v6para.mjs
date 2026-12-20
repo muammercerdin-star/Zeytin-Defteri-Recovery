@@ -76,7 +76,7 @@ const AMB = {
   esit(a.rozetler.map((r) => [r.tur, r.durum.kod]), [["TENEKE16", "yeterli"], ["BIDON5", "tukendi"]], "ambalaj: eşikli türlere rozet");
   esit(a.kartlar.map((x) => x.deger), ["42 adet", "1 çeşit kritik", H.YOK, "1 adet"], "ambalaj: dört kart, maliyet —");
   check(a.kartlar[3].alt === "16 lt satış: 100 TL · 5 lt satış: —", "ambalaj: satış fiyatı Ayarlar'dan, yoksa —");
-  esit(H.ambalajDurumu({ mevcut: 5, esik: 20 }), { kod: "esik", ad: "Eşik altında" }, "ambalaj: eşik altı");
+  esit(H.ambalajDurumu({ mevcut: 5, esik: 20 }), { kod: "esik", ad: "Azaldı (uyarı)" }, "ambalaj: eşik altı");
 }
 {
   esit(H.pirinaOrani(4.5, 9400), { yuzde: 47.9, metin: "%47,9", bant: "aralik" }, "pirina oranı: 4,5 t / 9.400 kg = %47,9 (kg/kg)");
@@ -106,8 +106,9 @@ const AMB = {
   ];
   const say = (f) => KH.kasaSuz(sz, f).length;
   esit(["hepsi", "girisler", "masraflar", "nakit"].map(say), [5, 3, 2, 2], "kasa: mevcut süzgeç sonuçları aynı");
+  check(say("kart") === 2, "kasa: kart = yalnız kart");
   check(say("banka") === 3, "kasa: banka = havale + kart");
-  esit(Object.keys(KH.KASA_FILTRELERI), ["hepsi", "girisler", "masraflar", "nakit", "banka"], "kasa: banka sona eklendi");
+  esit(Object.keys(KH.KASA_FILTRELERI), ["hepsi", "girisler", "masraflar", "nakit", "kart", "banka"], "kasa: kart ve banka süzgeçleri listede");
   check(oku(yag, "v6.css").includes('html.yeni-panel:not(.v6) .panel-kasa-suz [data-filtre="banka"] { display: none; }'), "kasa: banka düğmesi yalnız v6'da");
 }
 

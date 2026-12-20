@@ -88,7 +88,7 @@ function ornek() {
   const ofis = oku(yag, "ofis.html");
   const govde = ofis.slice(ofis.indexOf("<body>"));
   // Bu özetler origin/main cbc1de3'ten alındı; eski görünümün DOM'u (body) ve havuzcu ekranı birebir aynı kalmalı.
-  esit(sha(govde), "f564ec817748b8987416d6858c9d5f2bdc0431b2d88c2547af0868c7738685d4", "ofis.html <body> (eski görünüm DOM) değişmedi (yalnız telefon etiketi metni: bu cihazda kalır)");
+  esit(sha(govde), "2bb38fff6761e30e8073f41355370a8c4ccf6bdd163440295ac0b44c9ec9e4dc", "ofis.html <body> (eski görünüm DOM) değişmedi (YD17.2-C4/D: görünüm ve gizlilik notu güncellendi)");
   esit(sha(oku(yag, "havuzcu.html")), "686a9535aebf250aa2b194711b0b40b2f7314ff339ed74683cfe109e197b7efe", "havuzcu.html değişmedi");
   check(!oku(yag, "havuzcu.html").includes("v6"), "havuzcu v6 dosyalarını yüklemez");
   const bas = ofis.slice(0, ofis.indexOf("<body>"));
@@ -106,10 +106,10 @@ function ornek() {
   check(pj.includes("  panel.kuruldu = true;\n  v6Kur(panel.kaplar);\n"), "v6Kur yalnız kur() içinde (eski görünümde kur çalışmaz)");
   check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "kur yalnız yeni görünümde");
   check(pj.includes("  raporPanelSayfa(panel.sayfa);\n  v6Sayfa(panel.sayfa);\n"), "v6Sayfa sayfaGoster sonunda");
-  check(pj.includes("  raporPanelVerisi(veri, anahtarDurumu);\n  v6Verisi(veri, anahtarDurumu);\n"), "v6Verisi panelVerisi içinde (kuruldu korumasının ardında)");
+  check(pj.includes("  raporPanelVerisi(veri, anahtarDurumu);\n  v6Verisi(veri, anahtarDurumu, cariV6Hareketleri());\n"), "v6Verisi panelVerisi içinde (kuruldu korumasının ardında)");
   const kb = oku(js, "v6Kabuk.js");
   check(/export function v6Sayfa\(sayfa\) \{\s+if \(!k\.kuruldu\) \{\s+return;/.test(kb), "v6Sayfa kurulmadan çalışmaz");
-  check(/export function v6Verisi\(veri, anahtarDurumu\) \{\s+if \(!k\.kuruldu\) \{\s+return;/.test(kb), "v6Verisi kurulmadan çalışmaz");
+  check(/export function v6Verisi\(veri, anahtarDurumu, cariHareketler = null\) \{\s+if \(!k\.kuruldu\) \{\s+return;/.test(kb), "v6Verisi kurulmadan çalışmaz");
   check(kb.includes('document.querySelector(".panel-araclar .ara-kutu")') && kb.includes("satir.append(araKutu)"), "arama: mevcut .ara-kutu taşınır (yeni arama yok)");
   check(kb.includes('attributeFilter: ["class"]') && kb.includes('classList.toggle("v6-yeni-acik"'), "yeni müşteri modu formun görünürlüğünü izler");
 }
@@ -145,7 +145,7 @@ function ornek() {
   const v = ornek();
   const kartlar = H.v6UstKartlar(v, null, false);
   esit(kartlar.map((k) => k.id), ["sira", "uretim", "kasa"], "üç kart sırası");
-  esit(kartlar.map((k) => k.etiket), ["Sıra & hat durumu", "Üretim & randıman", "Günlük kasa & hak ediş"], "kart başlıkları");
+  esit(kartlar.map((k) => k.etiket), ["Sıra & hat durumu", "Üretim & randıman", "Bugünkü para"], "kart başlıkları");
   esit([kartlar[0].deger, kartlar[0].alt, kartlar[0].satir], ["1 kişi bekliyor", "2.700 kg zeytin · tahmini bitiş: 02:00", "Hatta: işlenen yok"], "sıra kartı");
   esit([kartlar[1].deger, kartlar[1].satir, kartlar[1].satirAlt, kartlar[1].satirEk], ["900 kg zeytin → 150 lt yağ", "Ortalama randıman: 6 kg/lt", "2 müşteri", "Sezon ortalaması: —"], "üretim kartı (sezon verisi yok → —)");
   esit([kartlar[2].deger, kartlar[2].alt, kartlar[2].satir], ["—", "kasa okunamadı", "Beklenen sıkım ücreti: 4.500 TL"], "kasa kartı: defter açık ama satır yok → —");
@@ -158,7 +158,7 @@ function ornek() {
   const k2 = H.v6UstKartlar(v, kasaSatir, true)[2];
   // YD17.1 (K8b): Göstergede "Çekmecedeki nakit" ve "Kart" ayrı satır (4.500 nakit - 100 nakit masraf = 4.400; 0 kart; 400 havale).
   esit([k2.deger, k2.alt, k2.rozet, k2.baglanti.href], ["Çekmecedeki nakit: 4.400 TL", "Kart: 0 TL · Havale: 400 TL", "Gün sonu açık", "#kasa"], "kasa kartı (iptal sayılmaz, nakit ve kart ayrı)");
-  esit(H.kasaSekilOzeti(kasaSatir), ["Nakit: 4.500 TL", "Kart: 0 TL", "IBAN / Havale: 400 TL", "Hakkı yağ kesintisi: —"], "kasa şekil özeti");
+  esit(H.kasaSekilOzeti(kasaSatir), ["Nakit: 4.500 TL", "Kart: 0 TL", "IBAN / Havale: 400 TL", "Hak yağı kesintisi: —"], "kasa şekil özeti");
   esit(H.kasaSekilOzeti(null), null, "kasa yoksa şekil özeti yok");
   const kapali = ornek();
   kapali.ayar.kasa_acik = 0;
@@ -248,7 +248,7 @@ function ornek() {
   const n1 = H.netOnizleme({ brut: "4240", dara: "1540" });
   esit([n1.kg, n1.gecici, n1.metin], [2700, false, "(4.240 kg brüt − 1.540 kg dara)"], "net = brüt − dara");
   const n2 = H.netOnizleme({ brut: "3420", tahminiDara: "1450" });
-  esit([n2.kg, n2.gecici, n2.metin], [1970, true, "(3.420 kg brüt − 1.450 kg tahmini dara)"], "tahmini dara ile geçici net");
+  esit([n2.kg, n2.gecici, n2.metin], [1970, true, "(3.420 kg brüt − 1.450 kg yaklaşık boş araç)"], "tahmini dara ile geçici net");
   esit(H.netOnizleme({ brut: "100", dara: "200" }).hata, "Dara 0 ile brüt kilo arasında olmalı.", "hatalı darada kantar.js hatası");
   esit([H.netOnizleme({ kg: "850" }).kg, H.netOnizleme({ kg: "850" }).metin], [850, "(elle girilen kilo)"], "kantar kapalıyken Kilo alanı");
   esit(H.netOnizleme({}).kg, null, "boş form → net yok");
@@ -294,7 +294,10 @@ function ornek() {
   esit(kartlar[1].alt, "Randıman: 6 kg/lt · 900 kg zeytin", "yağ kartı alt satırı");
   const fiyatsiz = ornek();
   fiyatsiz.sira[0].ucret_kg = null;
-  esit(H.teslimOzeti(fiyatsiz)[2].deger, "—", "dondurulmuş fiyat yoksa ücret —");
+  fiyatsiz.sira[0].yag_kg = null;
+  esit(H.teslimOzeti(fiyatsiz)[2].deger, "4.500 TL", "yağı yazılmamış (dondurulmuş fiyatsız) kayıt ayar TL/kg ile dahil (C12)");
+  fiyatsiz.ayar.ucret_kg = null;
+  esit(H.teslimOzeti(fiyatsiz)[2].deger, "—", "ayar ve satır fiyatı ikisi de yoksa ücret —");
   const bos = ornek();
   bos.sira = [];
   esit(H.teslimOzeti(bos).map((k) => k.deger), ["0 kişi", "—", "—"], "teslim bekleyen yoksa");

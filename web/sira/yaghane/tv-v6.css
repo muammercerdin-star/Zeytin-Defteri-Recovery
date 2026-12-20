@@ -20,20 +20,21 @@ html.tv-v6 .tv6-sag { grid-column: 2; grid-row: 3 / 5; display: flex; flex-direc
 html.tv-v6 .tv2-serit { grid-column: 1 / -1; grid-row: 5; }
 
 /* Marka bloğu: Z logosu, fabrika adı (veriden), alt yazı ve hat durumu hapı */
-html.tv-v6 .tv6-marka { display: flex; align-items: center; gap: 1.4vw; min-width: 0; }
+html.tv-v6 .tv6-marka { display: flex; align-items: center; gap: 1.4vw; flex: 1 1 36%; min-width: 0; }
 html.tv-v6 .tv6-logo {
-  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 8vh; height: 8vh;
-  border-radius: 1.6vh; background: var(--tv6-yesil); color: #0B1D14; font-size: 5.4vh; font-weight: 900;
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 7.4vh; height: 7.4vh;
+  border-radius: 1.6vh; background: var(--tv6-yesil); color: #0B1D14; font-size: 5vh; font-weight: 900;
 }
-html.tv-v6 .tv6-marka-yazi { min-width: 0; }
-html.tv-v6 .tv2-fabrika { font-size: clamp(18px, 4.2vh, 64px); font-weight: 800; text-transform: uppercase; }
+html.tv-v6 .tv6-marka-yazi { min-width: 0; flex: 1 1 auto; }
+html.tv-v6 .tv2-fabrika { font-size: clamp(18px, 3.4vh, 52px); font-weight: 800; text-transform: uppercase; white-space: normal; overflow: visible; line-height: 1.12; }
+html.tv-v6 .tv2-dilek { font-size: clamp(14px, 2.2vh, 32px); white-space: normal; }
 html.tv-v6 .tv6-altyazi { display: flex; align-items: center; gap: 1vw; flex-wrap: wrap; margin: .4vh 0 0; color: #9FB0C3; font-size: clamp(12px, 2vh, 30px); }
 html.tv-v6 .tv6-durum {
   padding: .3vh .9vw; border-radius: 8px; border: 1px solid #2C8F55; background: #10301F; color: var(--tv6-yesil); font-weight: 700;
 }
 html.tv-v6 .tv6-durum::before { content: "\25CF"; margin-right: .5vw; }
 html.tv-v6 .tv6-durum.durdu { border-color: var(--tv-kehribar); background: #2E2410; color: var(--tv-kehribar); }
-html.tv-v6 .tv2-saat { font-size: clamp(18px, 4.6vh, 72px); font-weight: 800; }
+html.tv-v6 .tv2-saat { font-size: clamp(16px, 2.8vh, 42px); font-weight: 800; }
 
 /* Şu an işlenen: parlak yeşil kart ve ilerleme çubuğu (%5 basamak sınıfı) */
 html.tv-v6 .tv2-kahraman { border-radius: 16px; border: 2px solid var(--tv6-yesil); background: #0F2A1D; box-shadow: 0 0 24px rgba(34, 211, 107, .25); }

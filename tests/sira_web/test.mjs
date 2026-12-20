@@ -1259,7 +1259,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const Cr = await import(join(js, "cari.js"));
   // Para yazımı ve okuma: kuruş tamsayı.
   esit([Cr.tlYaz(235000), Cr.tlYaz(5), Cr.tlYaz(123456789), Cr.tlYaz(0), Cr.tutarYaz(-50000)], ["2.350 TL", "0,05 TL", "1.234.567,89 TL", "0 TL", "−500"], "TL biçimi (\"2.350 TL\")");
-  esit([Cr.bakiyeYaz(235000), Cr.bakiyeYaz(-50000), Cr.bakiyeYaz(0)], ["2.350 B", "500 A", "0"], "bakiye biçimi B/A");
+  esit([Cr.bakiyeYaz(235000), Cr.bakiyeYaz(-50000), Cr.bakiyeYaz(0)], ["2.350 borçlu", "500 alacaklı", "0"], "bakiye biçimi borçlu/alacaklı");
   esit([Cr.bakiyeCumlesi(235000), Cr.bakiyeCumlesi(-50000), Cr.bakiyeCumlesi(0)], ["2.350 TL borçlu", "500 TL alacaklı", "Borcu yok"], "bakiye cümlesi");
   esit(["3.000", "3.000,50", "2350", "2350,5", "", " 1.234.567 TL ", "0,05"].map(Cr.kurusOku), [300000, 300050, 235000, 235050, 0, 123456700, 5], "kuruş okuma");
   esit(["-5", "3.5", "3,555", "abc", "1.23"].map(Cr.kurusOku), [null, null, null, null, null], "geçersiz TL null");
@@ -1285,7 +1285,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   // Geri alınmış teslimin satırı (silindi) ekstreye ve bakiyeye girmez.
   hareketler.push(hr("12-04", { tur: "SIKIM", tutar_kurus: 999900, yon: "B", aciklama: "geri alındı" }, { silindi: 1 }));
   const ek = Cr.ekstre(hareketler);
-  esit(ek.map((s) => Cr.bakiyeYaz(s.bakiye)), ["4.000 B", "0", "0", "500 A", "0", "4.250 B", "5.350 B", "2.350 B"], "ekstre yürüyen bakiye (görseldeki gibi)");
+  esit(ek.map((s) => Cr.bakiyeYaz(s.bakiye)), ["4.000 borçlu", "0", "0", "500 alacaklı", "0", "4.250 borçlu", "5.350 borçlu", "2.350 borçlu"], "ekstre yürüyen bakiye (görseldeki gibi)");
   esit(ek.map((s) => [s.borc, s.alacak]), [[400000, null], [null, 400000], [null, null], [null, 50000], [50000, null], [425000, null], [110000, null], [null, 300000]], "ekstre borç / alacak sütunları");
   esit(Cr.bakiye(hareketler), { kurus: 235000, eksik: 0 }, "bakiye kuruş hassasiyetinde: 2.350 B");
   check(ek[4].ters && ek[3].duzeltildi === ek[4].h.id, "ters kayıt işaretli; düzeltilen satır düzeltmeyi gösterir");
@@ -1383,7 +1383,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const P = await import(join(js, "panel-menu.js"));
   const acik = { kasa_acik: true };
   const gruplar = P.menuGruplari(P.gorunurOgeler(P.MENU, acik)).map((g) => g.grup + ":" + g.ogeler.map((o) => P.ogeAdi(o, acik)).join("|"));
-  esit(gruplar.slice(0, 2), ["Günlük iş:Gösterge paneli|Yeni müşteri|Canlı sıra|Teslim ve tahsilat|Bitenler", "Müşteri:Üreticiler|Cari hesaplar"], "kasa açık: Teslim ve tahsilat + MÜŞTERİ grubu");
+  esit(gruplar.slice(0, 2), ["Günlük iş:Gösterge paneli|Yeni müşteri|Canlı sıra|Teslim ve tahsilat|Bitenler", "Müşteri:Üreticiler|Veresiye defteri"], "kasa açık: Teslim ve tahsilat + MÜŞTERİ grubu");
   esit(P.MENU.find((o) => o.id === "cari").rozet, "borclu", "Cari hesaplar rozeti borçlu sayısı");
   esit([P.sayfaBasligi("teslim", acik), P.sayfaBasligi("teslim", { kasa_acik: false }), P.sayfaBasligi("teslim")], ["Teslim ve tahsilat", "Teslim bekleyenler", "Teslim bekleyenler"], "başlık ayara göre");
   esit(P.sayfaCoz("#teslim/12", acik), { sayfa: "teslim-et", eylem: null, kimlik: 12 }, "#teslim/12 → teslim ekranı");
@@ -1401,14 +1401,14 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const teslimliEski = F.sonucFisSatirlari({ ...temel, teslim: Date.parse("2026-12-04T14:15:00+03:00") }).map((x) => x.metin);
   check(!teslimliEski.some((m) => m.startsWith("Ödenecek:")) && teslimliEski.some((m) => m.startsWith("Teslim saati:")), "teslim edilmiş yeniden basımda 'Ödenecek' basılmaz, teslim saati yazar");
   const yeni = F.sonucFisSatirlari({ ...temel, hesap: { sikimYazi: "Sıkım ücreti (850 kg × 5 TL)", sikimKurus: 425000, yagOdeme: 0, indirimKurus: 0, ambalaj: [{ ad: "Teneke (11 adet)", kurus: 110000 }], oncekiKurus: 0, toplamKurus: 535000, odemeler: [{ ad: "Nakit", kurus: 300000 }], cariyeKurus: 235000, yeniBakiyeKurus: 235000 } }).map((x) => x.metin);
-  for (const m of ["Sıkım ücreti (850 kg × 5 TL): 4.250 TL", "Teneke (11 adet): 1.100 TL", "Toplam: 5.350 TL", "Nakit alınan: 3.000 TL", "Cariye yazılan: 2.350 TL", "Güncel bakiye: 2.350 B"]) {
+  for (const m of ["Sıkım ücreti (850 kg × 5 TL): 4.250 TL", "Teneke (11 adet): 1.100 TL", "Toplam: 5.350 TL", "Nakit alınan: 3.000 TL", "Veresiye yazılan: 2.350 TL", "Güncel bakiye: 2.350 borçlu"]) {
     check(yeni.includes(m), "tutarlı fiş satırı: " + m);
   }
   check(!yeni.includes("Ödenecek: 4.250 TL"), "tutarlı fişte eski 'Ödenecek' satırı tekrar etmez");
   const ek = { fabrika: "F", ad: "Hasan Çelik", koy: "Yukarıköy", sezon: 2026, zaman: 1, satirlar: [{ tarih: "04.12", islem: "Nakit tahsilat", borc: null, alacak: 300000, bakiye: 235000, ters: false }, { tarih: "05.12", islem: "Düzeltme", borc: 50000, alacak: null, bakiye: 285000, ters: true }], bakiye: 285000 };
   const e58 = F.ekstreFisSatirlari(ek).map((x) => x.metin);
-  check(e58.includes("CARİ EKSTRE") && e58.includes("Alacak 3.000 · Bakiye 2.350 B") && e58.includes("05.12 ↺ Düzeltme") && e58.includes("2.850 B"), "58 mm ekstre satırları");
-  esit(F.a4EkstreSatirlari(ek).map((x) => [x.hucreler.join("|"), x.ters]), [["04.12|Nakit tahsilat|—|3.000|2.350 B", false], ["05.12|Düzeltme|500|—|2.850 B", true]], "A4 ekstre satırları");
+  check(e58.includes("HESAP DÖKÜMÜ") && e58.includes("Alacak 3.000 · Bakiye 2.350 borçlu") && e58.includes("05.12 ↺ Düzeltme") && e58.includes("2.850 borçlu"), "58 mm ekstre satırları");
+  esit(F.a4EkstreSatirlari(ek).map((x) => [x.hucreler.join("|"), x.ters]), [["04.12|Nakit tahsilat|—|3.000|2.350 borçlu", false], ["05.12|Düzeltme|500|—|2.850 borçlu", true]], "A4 ekstre satırları");
   // Ekranların statik denetimi (CSP, şifreleme, telefon yok).
   const kj = readFileSync(join(js, "kasa.js"), "utf8");
   const pj3 = readFileSync(join(js, "panel.js"), "utf8");
@@ -1508,7 +1508,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!grup({ kasa_acik: true, kasa_gunu: null }).includes(para), "kasa açık ama goc-kasa yok (kasa_gunu null): PARA grubu yok");
   check(!grup({ kasa_acik: false, kasa_gunu: "2026-12-05" }).includes(para), "göç var ama kasa kapalı: PARA grubu yok");
   const acik = grup({ kasa_acik: true, kasa_gunu: "2026-12-05" });
-  esit(acik.slice(1, 3), [para, "Müşteri:Üreticiler|Cari hesaplar"], "kasa defteri açık: PARA (Kasa, Masraflar, Gün sonu) MÜŞTERİ'den önce (fabrika akışı)");
+  esit(acik.slice(1, 3), [para, "Müşteri:Üreticiler|Veresiye defteri"], "kasa defteri açık: PARA (Kasa, Masraflar, Gün sonu) MÜŞTERİ'den önce (fabrika akışı)");
   esit([PM.ayarKosulu({ kasa_acik: true, kasa_gunu: "2026-12-05" }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: true }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: 1 }, "kasa_acik")], [true, false, true], "ayarKosulu: kasa_defteri türetilmiş");
   for (const sayfa of ["kasa", "masraflar", "gunsonu"]) {
     esit(PM.sayfaCoz("#" + sayfa, { kasa_acik: true, kasa_gunu: "2026-12-05" }), { sayfa, eylem: null }, "#" + sayfa + " defter açıkken açılır");
@@ -1530,7 +1530,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     kategoriler: [{ ad: "Mazot", kurus: 180000 }, { ad: "Yevmiye", kurus: 100000 }], surum: 1,
   });
   const fm = satirlar.map((x) => x.metin).join("\n");
-  check(fm.includes("GÜN SONU") && fm.includes("Devir (4 Aralık): 4.000 TL") && fm.includes("Beklenen nakit: 4.200 TL") && fm.includes("Sayılan nakit: 4.150 TL"), "gün sonu fişi: devir, beklenen, sayılan");
+  check(fm.includes("GÜN SONU") && fm.includes("Devir (4 Aralık): 4.000 TL") && fm.includes("Kasada olması gereken: 4.200 TL") && fm.includes("Sayılan nakit: 4.150 TL"), "gün sonu fişi: devir, beklenen, sayılan");
   check(satirlar.some((x) => x.tur === "no" && x.metin === "−50 TL") && fm.includes("Not: 50 TL bozuk para eksik"), "gün sonu fişi: fark −50 TL ve not");
   check(fm.includes("Kart (POS): 4.250 TL · Havale: 5.000 TL") && fm.includes("Çıkan · Mazot: 1.800"), "gün sonu fişi: kart, havale, kategori");
   check(!/905|telefon|5\d{9}/.test(fm), "gün sonu fişinde telefon yok");

@@ -155,13 +155,13 @@ function icerikCiz(kap, sonek) {
   }
   if (yetkiKisitliMi(iz.veri)) {
     const kart = el("section", "kart");
-    kart.append(el("h2", null, "İz kaydı"), el("p", "not", YETKI_MESAJI));
+    kart.append(el("h2", null, "Kim ne yaptı"), el("p", "not", YETKI_MESAJI));
     kap.append(kart);
     return;
   }
 
   const kart = el("section", "kart iz-kart");
-  kart.append(el("h2", null, "İz kaydı"));
+  kart.append(el("h2", null, "Kim ne yaptı"));
   kart.append(
     el(
       "p",

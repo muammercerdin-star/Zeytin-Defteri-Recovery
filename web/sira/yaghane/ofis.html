@@ -40,7 +40,7 @@
   <form id="yeni-form" class="kart gizli" novalidate>
     <h2>Yeni müşteri</h2>
     <div class="ayarlar">
-      <div><label for="y-ad">İsim (isteğe bağlı, şifreli gider)</label><input id="y-ad" autocomplete="off" maxlength="40"></div>
+      <div><label for="y-ad">İsim (isteğe bağlı)</label><input id="y-ad" autocomplete="off" maxlength="40"></div>
       <div><span class="etiket-yazi">Nasıl geldi?</span>
       <div class="kap-sec" role="radiogroup" aria-label="Zeytin nasıl geldi">
         <label><input type="radio" name="y-kap" value="kasa" checked> Kasa</label>
@@ -160,8 +160,8 @@
         <p id="giris-suresi" class="not"></p>
       </details>
       <div class="dugmeler"><button type="button" id="gorunum-dugme" aria-pressed="false">Yeni panel görünümü (deneme)</button></div>
-      <p class="not">Yeni görünüm solda menülü, sayfalara bölünmüş düzendir; işlevler aynıdır. Seçim yalnız bu tarayıcıda saklanır; kişisel veri olmadığı için çıkışta silinmez.</p>
-      <p class="not">Çiftçi kendi sırasını ve o günkü sıra listesini görür. Listede başka müşteriler yalnız maskeli adla (“Al* Özd**”) görünür; kilo, kasa ve kodları gösterilmez. Maske bu bilgisayarda şifrelenir, sunucu okuyamaz. Tahminler kapasiteye göre hesaplanır. Telefon numaraları sunucuya gitmez; şifreli isimler ve maskeler 24 saat, sıra satırları 90 gün sonra silinir.</p>
+      <p class="not">Yeni görünüm solda menülü, sayfalara bölünmüş düzendir; Kasa, Veresiye defteri, Stok, Bakım ve otomatik SMS yalnız yeni görünümde bulunur. Seçim yalnız bu tarayıcıda saklanır; kişisel veri olmadığı için çıkışta silinmez.</p>
+      <p class="not">Çiftçi kendi sırasını ve o günkü sıra listesini görür. Listede başka müşteriler yalnız maskeli adla (“Al* Özd**”) görünür; kilo, kasa ve kodları gösterilmez. Maske bu bilgisayarda şifrelenir, sunucu okuyamaz. Tahminler kapasiteye göre hesaplanır. Telefon numarası normalde yalnız bu cihazda kalır. Otomatik SMS açıksa numara, mesaj gönderilebilsin diye sunucuda şifreli bekletilir; gönderim anında numara ve mesaj metni SMS firmasına iletilir, numara gönderilince hemen (gönderilemezse en geç 24 saatte) silinir. Üretici kartına kaydedilen telefonlar fabrika anahtarıyla şifreli saklanır. Şifreli isimler ve maskeler 24 saat, sıra ve numarasız SMS durum satırları 90 gün sonra silinir.</p>
     </section>
   </div>
 </main>

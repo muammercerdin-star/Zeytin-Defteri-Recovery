@@ -168,17 +168,21 @@ function binlik(tamSayi) {
   return String(tamSayi).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-/** Türkçe sayı yazımı (yerel ayar bağımsız): binlik nokta, ondalık virgül. */
-export function sayiYaz(deger, maxOndalik, minOndalik = 0) {
+/** Türkçe sayı yazımı (yerel ayar bağımsız): binlik nokta, ondalık virgül. Sayı yoksa "—". */
+export function sayiYaz(deger, maxOndalik = 0, minOndalik = 0) {
+  if (deger === null || deger === undefined || deger === "") {
+    return "—";
+  }
   const n = Number(deger);
   if (!Number.isFinite(n)) {
-    return "–";
+    return "—";
   }
-  const carpan = Math.pow(10, maxOndalik);
+  const ondalikSinir = Number.isInteger(maxOndalik) && maxOndalik >= 0 ? maxOndalik : 0;
+  const carpan = Math.pow(10, ondalikSinir);
   const yuvarlanmis = yuvarla(n, carpan);
   const negatif = yuvarlanmis < 0;
   const mutlak = Math.abs(yuvarlanmis);
-  const sabit = mutlak.toFixed(maxOndalik);
+  const sabit = mutlak.toFixed(ondalikSinir);
   const parca = sabit.split(".");
   const tam = binlik(parca[0]);
   let ondalik = parca[1] || "";
@@ -479,6 +483,32 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
     return 0;
   });
 
+  const cariOzet = cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic);
+
+  return {
+    tahsilat,
+    digerGiris,
+    toplamGiris,
+    masrafToplam,
+    masrafDagilimi,
+    toplamCikis,
+    netKurus,
+    donemBorc: cariOzet.donemBorc,
+    donemAlacak: cariOzet.donemAlacak,
+    veresiyeDegisimi: cariOzet.veresiyeDegisimi,
+    kasaHareketSayisi,
+    kasaIptal,
+    kasaCozulemeyen,
+    cariHareketSayisi: cariOzet.cariHareketSayisi,
+    cariCozulemeyen: cariOzet.cariCozulemeyen,
+  };
+}
+
+/**
+ * YD17.3 (H4): Raporlar ve Gün sonu için tek ortak cari dönem hesabı.
+ * [bas, son] aralığındaki geri alınmamış hareketlerden donemBorc (B), donemAlacak (A) ve net farkı (B − A) döndürür.
+ */
+export function cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic) {
   let donemBorc = 0;
   let donemAlacak = 0;
   let cariHareketSayisi = 0;
@@ -507,22 +537,10 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
       cariHareketSayisi++;
     }
   }
-  const veresiyeDegisimi = donemBorc - donemAlacak;
-
   return {
-    tahsilat,
-    digerGiris,
-    toplamGiris,
-    masrafToplam,
-    masrafDagilimi,
-    toplamCikis,
-    netKurus,
     donemBorc,
     donemAlacak,
-    veresiyeDegisimi,
-    kasaHareketSayisi,
-    kasaIptal,
-    kasaCozulemeyen,
+    veresiyeDegisimi: donemBorc - donemAlacak,
     cariHareketSayisi,
     cariCozulemeyen,
   };

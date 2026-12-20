@@ -36,3 +36,7 @@ node --no-warnings tests/sira_web/yagci.mjs
 node --no-warnings tests/sira_web/yd17.mjs
 # YD17.1: kullanılabilirlik düzeltmeleri (K1–K10; zs-52).
 node --no-warnings tests/sira_web/yd17_1.mjs
+# YD17.2: metin sadeleştirme, hızlı kazanımlar, önceki rapor düzeltmeleri ve gizlilik metinleri (zs-53).
+node --no-warnings tests/sira_web/yd17_2.mjs
+# YD17.3: pilot öncesi 7 kritik düzeltme (H1–H7; zs-54).
+node --no-warnings tests/sira_web/yd17_3.mjs

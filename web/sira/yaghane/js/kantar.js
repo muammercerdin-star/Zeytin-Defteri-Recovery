@@ -464,7 +464,7 @@ export function netKiloHesapla({ brut, dara = null, ara = null, tahminiDara = nu
   }
   const t = tahminiDara === null || tahminiDara === undefined || tahminiDara === "" ? null : sayiOku(tahminiDara);
   if (tahminiDara !== null && tahminiDara !== undefined && tahminiDara !== "" && (t === null || t < 0 || t >= b)) {
-    return { hata: "Tahmini dara 0 ile brüt kilo arasında olmalı." };
+    return { hata: "Boş araç kilosu (yaklaşık) 0 ile brüt kilo arasında olmalı." };
   }
   let net;
   let gecici = true;

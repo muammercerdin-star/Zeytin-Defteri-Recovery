@@ -31,36 +31,39 @@ body.tv.bosta { cursor: none; }
 /* ------------------------------------------------------------ üst şerit */
 .tv2-ust {
   flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2vw;
+  justify-content: space-between;
+  gap: 0.6vh 2vw;
   background: linear-gradient(180deg, var(--tv-yesil-serit), var(--tv-yesil-serit-2));
   padding: 1.1vh 2.4vw;
   border-bottom: 2px solid #2C7A38;
 }
 .tv2-fabrika {
-  font-size: clamp(16px, 2.8vh, 44px);
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: clamp(16px, 2.6vh, 40px);
   font-weight: 600;
   letter-spacing: 0;
+  line-height: 1.15;
   color: var(--tv-yazi);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow: visible;
 }
 .tv2-dilek {
+  flex: 0 1 auto;
+  min-width: 0;
   margin: 0;
-  font-size: clamp(16px, 2.8vh, 44px);
+  font-size: clamp(15px, 2.4vh, 36px);
   font-weight: 600;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 40vw;
+  line-height: 1.2;
+  white-space: normal;
 }
 .tv2-saat {
-  justify-self: end;
-  font-size: clamp(16px, 2.8vh, 44px);
+  flex: 0 0 auto;
+  font-size: clamp(15px, 2.4vh, 36px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

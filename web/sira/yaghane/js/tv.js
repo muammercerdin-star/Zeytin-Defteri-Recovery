@@ -60,10 +60,10 @@ let d = null;
 
 // ---------------------------------------------------------------- saf yardımcılar (Node testinde sınanır)
 
-/** Yağı hazır (yağ yazılmış, teslim edilmemiş) satırlar; en yeni bitiş önce. */
-export function hazirlar(sira) {
+/** Yağı hazır (yağ yazılmış, teslim edilmemiş) satırlar; bugun verilirse eski günler dışlanır, en yeni bitiş önce. */
+export function hazirlar(sira, bugun = null) {
   return sira
-    .filter((s) => s.durum === "bitti" && s.yag_kg && !s.teslim)
+    .filter((s) => s.durum === "bitti" && s.yag_kg && !s.teslim && (!bugun || !s.gun || s.gun === bugun))
     .sort((a, b) => Number(b.bitis || 0) - Number(a.bitis || 0));
 }
 
@@ -159,6 +159,33 @@ export function adSecimi(tamAd, tamAdAcik, kod) {
   return "Kod " + kod;
 }
 
+/**
+ * YD17.2 (C7): TV'de aynı kısaltmaya düşen isimleri (ör. iki "TEST A.") ayırt eder.
+ * Aynı görünen ada sahip birden fazla satır varsa kodla ("TEST A. · Kod 4821") ya da sıra no ile ayırır.
+ */
+export function ayniAdlariAyirt(ogeler) {
+  const liste = Array.isArray(ogeler) ? ogeler : [];
+  const sayim = new Map();
+  for (const o of liste) {
+    if (!o || !o.ad || /^Kod\s/i.test(String(o.ad))) {
+      continue;
+    }
+    const anahtar = String(o.ad).trim().toLocaleLowerCase("tr-TR");
+    sayim.set(anahtar, (sayim.get(anahtar) || 0) + 1);
+  }
+  return liste.map((o) => {
+    if (!o || !o.ad || /^Kod\s/i.test(String(o.ad))) {
+      return o;
+    }
+    const anahtar = String(o.ad).trim().toLocaleLowerCase("tr-TR");
+    if ((sayim.get(anahtar) || 0) < 2) {
+      return o;
+    }
+    const ek = o.kod ? "Kod " + o.kod : o.no ? "Sıra " + o.no : "";
+    return ek ? { ...o, ad: o.ad + " · " + ek } : o;
+  });
+}
+
 /** Duyuru metnini maddelere böler: her satır bir madde, baştaki "•" / "-" atılır, boş satır düşer. */
 export function duyuruMaddeleri(metin) {
   return String(metin || "")
@@ -199,9 +226,11 @@ export function tvAyarYaz(ayar) {
   return JSON.stringify(temiz);
 }
 
-/** Alt şeridin maddeleri: fabrikanın duyuruları, en sonda sabit QR notu. */
-export function seritMaddeleri(ayar) {
-  return duyuruMaddeleri(ayar.duyuru).concat([QR_NOTU]);
+/** Alt şeridin maddeleri: fabrikanın duyuruları, en sonda sabit QR notu (varsa yağhanenin kısa adıyla). */
+export function seritMaddeleri(ayar, kisaAd) {
+  const kisa = String(kisaAd || "").trim();
+  const not = kisa ? QR_NOTU + " · Yağhane adı: " + kisa : QR_NOTU;
+  return duyuruMaddeleri(ayar.duyuru).concat([not]);
 }
 
 /**
@@ -340,7 +369,7 @@ async function kahramanModeli(v) {
   const digerleri = [];
   for (const s of isleniyor) {
     if (s !== son) {
-      const diger = { no: s.sira_no, ad: await gosterilenAd(v, s) };
+      const diger = { no: s.sira_no, kod: s.kod, ad: await gosterilenAd(v, s) };
       // YD3: TV'de yalnız havuz numarası (göz yok); seçilmediyse alan hiç eklenmez.
       if (tvYerYazisi(s)) {
         diger.havuz = tvYerYazisi(s);
@@ -351,6 +380,7 @@ async function kahramanModeli(v) {
   const model = {
     tur: "aktif",
     no: son.sira_no,
+    kod: son.kod,
     ad: await gosterilenAd(v, son),
     kantar: kantarMi(son),
     kilo: kiloMetni(son),
@@ -448,6 +478,7 @@ async function siraModeli(v) {
   for (const s of v.sira.filter((x) => x.durum === "sirada")) {
     satirlar.push({
       no: s.sira_no,
+      kod: s.kod,
       ad: await gosterilenAd(v, s),
       kantar: kantarMi(s),
       tahmini: s.tahmini ? "~" + s.tahmini : "",
@@ -575,7 +606,8 @@ function seritCiz() {
   }
   ic.textContent = "";
   ic.classList.remove("sabit");
-  const maddeler = seritMaddeleri(durum.ayar);
+  const kisa = durum.sonVeri && durum.sonVeri.yaghane ? durum.sonVeri.yaghane.kisa_ad : "";
+  const maddeler = seritMaddeleri(durum.ayar, kisa);
   for (const m of maddeler) {
     maddeCiz(ic, m, false);
   }
@@ -659,14 +691,43 @@ async function ekranCiz(v) {
 
   // Önce bütün adlar çözülür, sonra ekran tek seferde çizilir (yarım çizim görünmez).
   const kahraman = await kahramanModeli(v);
-  const hazir = hazirlar(v.sira);
+  const hazir = hazirlar(v.sira, v.gun);
   const hazirListe = [];
   const adlar = new Map();
   for (const s of hazir) {
     adlar.set(s.id, await kisaAd(v, s));
-    hazirListe.push({ no: s.sira_no, ad: await gosterilenAd(v, s) });
+    hazirListe.push({ no: s.sira_no, kod: s.kod, ad: await gosterilenAd(v, s) });
   }
   const satirlar = await siraModeli(v);
+
+  // YD17.2 (C7): Ekranda aynı kısaltmaya düşen isimler kodla ayırt edilir.
+  const tumGorunen = [];
+  if (kahraman.tur === "aktif") {
+    tumGorunen.push(kahraman);
+    for (const x of kahraman.digerleri) {
+      tumGorunen.push(x);
+    }
+  }
+  for (const h of hazirListe) {
+    tumGorunen.push(h);
+  }
+  for (const m of satirlar) {
+    tumGorunen.push(m);
+  }
+  const ayirtEdilmis = ayniAdlariAyirt(tumGorunen);
+  let idx = 0;
+  if (kahraman.tur === "aktif") {
+    kahraman.ad = ayirtEdilmis[idx++].ad;
+    for (const x of kahraman.digerleri) {
+      x.ad = ayirtEdilmis[idx++].ad;
+    }
+  }
+  for (const h of hazirListe) {
+    h.ad = ayirtEdilmis[idx++].ad;
+  }
+  for (const m of satirlar) {
+    m.ad = ayirtEdilmis[idx++].ad;
+  }
 
   const kahramanDegisti = kahramanCiz(kahraman);
   const hazirDegisti = hazirCiz(hazirListe);
@@ -705,7 +766,12 @@ async function yukleIc() {
   if (cihaz && cihaz.rol !== "tv") {
     return;
   }
+  const kisaDegisti = durum.sonKisaAd !== (v.yaghane && v.yaghane.kisa_ad);
   durum.sonVeri = v;
+  if (kisaDegisti) {
+    durum.sonKisaAd = v.yaghane ? v.yaghane.kisa_ad : "";
+    seritCiz();
+  }
   if (Number.isFinite(Number(v.simdi))) {
     durum.saatFarki = Number(v.simdi) - Date.now();
   }

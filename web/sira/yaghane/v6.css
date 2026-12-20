@@ -48,6 +48,11 @@ html.yeni-panel.v6[data-sayfa="ayarlar"] .panel-araclar > :not(#saha-ust-dugme),
 html.yeni-panel.v6[data-sayfa="anahtar"] .panel-araclar > :not(#saha-ust-dugme),
 html.yeni-panel.v6[data-sayfa="kullanicilar"] .panel-araclar > :not(#saha-ust-dugme),
 html.yeni-panel.v6[data-sayfa="kullanim"] .panel-araclar > :not(#saha-ust-dugme) { display: none; }
+/* YD17.3 (H1): "+ Yeni müşteri" yalnız günlük iş, para, müşteri ve stok sayfalarında; Raporlar ve işletmede gizli. */
+html.yeni-panel.v6[data-sayfa="rapor"] .panel-araclar #yeni-ac,
+html.yeni-panel.v6[data-sayfa="kayitlar"] .panel-araclar #yeni-ac,
+html.yeni-panel.v6[data-sayfa="bakim"] .panel-araclar #yeni-ac,
+html.yeni-panel.v6[data-sayfa="iz"] .panel-araclar #yeni-ac { display: none; }
 
 /* Arama: başlığın altında tam genişlik satır (mevcut #ara, aynı arama işlevi). */
 html.yeni-panel.v6 .v6-ara-satir { margin: 0 0 18px; }
@@ -318,6 +323,10 @@ html.yeni-panel.v6 .v6-liste-baslik .v6-git.gizli { display: none; }
 html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="teslim"] #biten-tablo tr:not(:has(.durum.teslim)),
 html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="bitti"] #biten-tablo tr:not(:has(.durum.bitti)),
 html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="iptal"] #biten-tablo tr:not(:has(.durum.iptal)) { display: none; }
+html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="bitti"] #biten-tablo tr.biten-grup-satir { display: table-row; }
+html.yeni-panel.v6 #biten-tablo tr.biten-grup-satir td {
+  background: #F4F7F2; color: var(--p-soluk); font-weight: 800; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase;
+}
 html.yeni-panel.v6 #v6-bitenler-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* #teslim/ID onay sayfası (kasa.js; alanlar ve düğmeler aynı): solda sonuç ve dağıtım, sağda onay paneli kartı. */
@@ -346,6 +355,14 @@ html.yeni-panel.v6 .panel-teslim-sol > .kart { margin: 0; }
    yerinde kalır; iki sütun CSS grid ile (form sağ sütuna :has(#id) ile yerleşir). */
 html.yeni-panel.v6 .v6-para-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html.yeni-panel.v6 .v6-para-kartlar .v6-ozet-deger { font-size: 28px; }
+html.yeni-panel.v6 .v6-kart-satirlar { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+html.yeni-panel.v6 .v6-kart-satir {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; font-size: 15px; color: var(--yazi);
+}
+html.yeni-panel.v6 .v6-kart-satir strong { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html.yeni-panel.v6 .v6-kart-satir:last-child { padding-top: 6px; border-top: 1px solid var(--p-cizgi); }
+html.yeni-panel.v6 .v6-kart-satir.artis strong { color: #9A3412; }
+html.yeni-panel.v6 .v6-kart-satir.azalis strong { color: var(--p-yesil-koyu); }
 html.yeni-panel.v6 .v6-git { color: var(--p-yesil-koyu); font-weight: 700; text-decoration: none; }
 html.yeni-panel.v6 .v6-git:hover { text-decoration: underline; }
 
@@ -369,8 +386,8 @@ html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > * { grid-column: 1 / -
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > .panel-gunsonu-beklenen { grid-column: 1; grid-row: span 2; }
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > .panel-gunsonu-sayim,
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sol > #gunsonu-dugmeler { grid-column: 2; }
-html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-beklenen > .panel-kasa-baslik::before { content: "1. Sistem beklenenleri · "; }
-html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sayim > .panel-kasa-baslik::before { content: "2. Fiziksel sayım ve fark · "; }
+html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-beklenen > .panel-kasa-baslik::before { content: "1. "; }
+html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-gunsonu-sayim > .panel-kasa-baslik::before { content: "2. "; }
 html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-kasa-sag {
   display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px;
   padding: 16px 20px; border-radius: var(--p-kose); background: var(--v6-kart); border: 1px solid var(--p-cizgi);
@@ -456,8 +473,9 @@ html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: v
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-isletme { grid-column: 1; grid-row: span 2; }
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para,
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-stok { grid-column: 2; }
-  /* Dar sağ sütunda dört para kutusu tek satıra sığmıyor (tutarlar harf harf kırılıyordu): iki sütun. */
-  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para .panel-kasa-kartlar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Dar sağ sütunda dört para ve stok kutusu tek satıra sığmıyor (tutarlar ve "0 ton" harf harf kırılıyordu): iki sütun. */
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para .panel-kasa-kartlar,
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-stok .panel-kasa-kartlar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------------------------------------------------------------- YD6 dar ekran */
@@ -471,4 +489,5 @@ html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: v
 
 /* Raporlar: dar ekranda (dizüstü) beş kart sığmıyor, sayılar "2.29 / 0 kg" diye kırılıyordu; kart en az 150 px. */
 html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar strong { overflow-wrap: normal; word-break: keep-all; }
+html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar strong,
+html.yeni-panel.v6 .v6-rapor .panel-ozet-deger { overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }

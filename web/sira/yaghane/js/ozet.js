@@ -61,6 +61,85 @@ export function bugunBitenler(veri) {
   return satirlar(veri).filter((s) => s.durum === "bitti" && (!gun || !s.gun || s.gun === gun));
 }
 
+/** YD17.2 (C6): Bitenleri bugünküler ve önceki günler olarak ayırır (tarih bilgisi olmayan bugüne düşer). */
+export function bitenleriGrupla(bitenler, bugun) {
+  const bugunkuler = [];
+  const oncekiler = [];
+  for (const s of Array.isArray(bitenler) ? bitenler : []) {
+    if (!s) {
+      continue;
+    }
+    if (bugun && s.gun && s.gun !== bugun) {
+      oncekiler.push(s);
+    } else {
+      bugunkuler.push(s);
+    }
+  }
+  return { bugunkuler, oncekiler };
+}
+
+/** YD17.2 (C6): "2026-12-19" → "19.12". Geçersizse "". */
+export function kisaGunTarih(gun) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(gun || ""));
+  if (!m) {
+    return "";
+  }
+  return m[3] + "." + m[2];
+}
+
+/** YD17.2 (C12): Çözülmüş cari hareketlerini sira_id'ye göre toplar (geri alınmamışlar). Dizi değilse null. */
+export function siraCariHaritasi(cariHareketler) {
+  if (!Array.isArray(cariHareketler)) {
+    return null;
+  }
+  const harita = new Map();
+  for (const h of cariHareketler) {
+    if (!h || h.silindi || h.sira_id === null || h.sira_id === undefined) {
+      continue;
+    }
+    const id = Number(h.sira_id);
+    let g = harita.get(id);
+    if (!g) {
+      g = { kurus: 0, eksik: 0, sayi: 0 };
+      harita.set(id, g);
+    }
+    g.sayi += 1;
+    if (h.cozulemedi) {
+      g.eksik += 1;
+      continue;
+    }
+    const t = Math.round(Number(h.tutar_kurus) || 0);
+    g.kurus += h.yon === "A" ? -t : t;
+  }
+  return harita;
+}
+
+/**
+ * YD17.2 (C12): Bir biten satırın beklenen sıkım ücreti (TL).
+ * - Teslim edildiyse 0 TL (ödemesi/devri tamamlandı).
+ * - Cari hareketi çözülmüşse kalan borç (tam ödendiyse veya yağla ödendiyse 0 TL).
+ * - Aksi hâlde kg × (satırda dondurulan fiyat ?? ayar ücreti): yağı yazılmamış kayıtlar da dahildir.
+ */
+export function satirBeklenenUcret(s, ayarUcret, siraHarita) {
+  if (!s) {
+    return null;
+  }
+  if (s.teslim) {
+    return 0;
+  }
+  if (siraHarita && siraHarita.has(Number(s.id))) {
+    const g = siraHarita.get(Number(s.id));
+    if (g.eksik === 0 && g.sayi > 0) {
+      return g.kurus > 0 ? Math.round(g.kurus) / 100 : 0;
+    }
+  }
+  const fiyat = !bosMu(s.ucret_kg) ? sayi(s.ucret_kg) : !bosMu(ayarUcret) ? sayi(ayarUcret) : 0;
+  if (!(fiyat > 0)) {
+    return null;
+  }
+  return Math.round(sayi(s.kg) * fiyat * 100) / 100;
+}
+
 /** Bugünün işlenen, yağ ve yağı yazılmış zeytin toplamı (Kayıtlar'ın gün satırıyla aynı alan adları). */
 export function bugunToplami(veri) {
   const bitenler = bugunBitenler(veri);
@@ -85,16 +164,22 @@ function kart(id, baslik, deger, alt) {
   return { id, baslik, deger, alt: alt || "" };
 }
 
-/** Beklenen sıkım ücreti: bugün işlenen her satırın kilosu × fiyatı (satırda dondurulmuş fiyat yoksa ayardaki). */
-export function beklenenUcret(veri) {
+/**
+ * Beklenen sıkım ücreti: bugün bitmiş ama henüz ödenmemiş/teslim edilmemiş kayıtların kilosu × fiyatı
+ * (yağı henüz yazılmamış satırlar da ayar ücretiyle dahildir; ödenen/teslim edilenler düşülür).
+ */
+export function beklenenUcret(veri, cariHareketler = null) {
   const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
   if (bosMu(ayarUcret) || !(sayi(ayarUcret) > 0)) {
     return null;
   }
+  const harita = siraCariHaritasi(cariHareketler);
   let toplam = 0;
   for (const s of bugunBitenler(veri)) {
-    const fiyat = bosMu(s.ucret_kg) ? ayarUcret : s.ucret_kg;
-    toplam += sayi(s.kg) * sayi(fiyat);
+    const u = satirBeklenenUcret(s, ayarUcret, harita);
+    if (u !== null) {
+      toplam += u;
+    }
   }
   return Math.round(toplam * 100) / 100;
 }
@@ -103,7 +188,7 @@ export function beklenenUcret(veri) {
  * Altı özet kartı (sırasıyla): bekleyen, sıra biter, bugün işlenen, çıkan yağ, beklenen sıkım ücreti, teslim bekleyen.
  * Ücret ayarı yoksa ücret kartı hiç yoktur. Dönen: [{ id, baslik, deger, alt }].
  */
-export function ozetKartlari(veri) {
+export function ozetKartlari(veri, cariHareketler = null) {
   if (!veri || !veri.ozet) {
     return [];
   }
@@ -131,7 +216,7 @@ export function ozetKartlari(veri) {
     yagAlt = "randıman " + randiman(bugun.yagli_kg, bugun.yag_kg) + randimanBirimi(birim);
   }
   kartlar.push(kart("yag", "Çıkan yağ", yag, yagAlt));
-  const ucret = beklenenUcret(veri);
+  const ucret = beklenenUcret(veri, cariHareketler);
   if (ucret !== null) {
     const fiyat = Number(ayar.ucret_kg).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
     kartlar.push(kart("ucret", "Beklenen sıkım ücreti", tlYazi(ucret), fiyat + " TL/kg · işlenen"));

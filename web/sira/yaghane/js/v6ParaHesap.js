@@ -7,7 +7,7 @@ import { kg, randiman, yagMiktar } from "./ortak.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { AMBALAJ_TURLERI, litreMetni, tankDurumu, tonMetni } from "./stokHesap.js";
-import { yaghaneGunu } from "./raporHesap.js";
+import { cariDonemOzeti, yaghaneGunu } from "./raporHesap.js";
 import { tlYaz } from "./cari.js";
 
 export const YOK = "—";
@@ -69,37 +69,18 @@ export function bugunTeslimAmbalaji(ambalaj, gun, gunBaslangic) {
   return sonuc;
 }
 
-/** Bugünkü cari hareketlerinden veresiye (borç − tahsilat) toplamı; Raporlar (raporHesap.js) ile aynı kaynak/hesap. */
+/** Bugünkü cari hareketlerinden veresiye özeti; Raporlar'daki cariDonemOzeti (raporHesap.js) ile tek ortak kaynak. */
 export function bugunCariVeresiye(cariSatirlari, gun, gunBaslangic) {
   if (!Array.isArray(cariSatirlari) || !gun) {
     return null;
   }
-  let borc = 0;
-  let alacak = 0;
-  let cozulemeyen = 0;
-  for (const h of cariSatirlari) {
-    if (!h || Number(h.silindi) === 1) {
-      continue;
-    }
-    const hGun = h.gun || (h.zaman !== undefined && h.zaman !== null ? yaghaneGunu(h.zaman, gunBaslangic) : null);
-    if (hGun !== gun) {
-      continue;
-    }
-    if (h.cozulemedi) {
-      cozulemeyen++;
-      continue;
-    }
-    const tutar = h.tutar_kurus;
-    if (!Number.isSafeInteger(tutar) || tutar < 0) {
-      continue;
-    }
-    if (h.yon === "B") {
-      borc += tutar;
-    } else if (h.yon === "A") {
-      alacak += tutar;
-    }
-  }
-  return { borc, alacak, net: borc - alacak, cozulemeyen };
+  const oz = cariDonemOzeti(cariSatirlari, gun, gun, gunBaslangic);
+  return {
+    borc: oz.donemBorc,
+    alacak: oz.donemAlacak,
+    net: oz.veresiyeDegisimi,
+    cozulemeyen: oz.cariCozulemeyen,
+  };
 }
 
 const KAP_TURU = {
@@ -147,10 +128,25 @@ export function bugunCariAmbalaj(cariSatirlari, gun, gunBaslangic) {
 
 const GUN_SONU_ETIKETLERI = [
   ["gs-uretim", "Günlük zeytin & çıkan yağ"],
-  ["gs-hak", "Hakkı yağ & emanet depo"],
+  ["gs-hak", "Hak yağı & emanet depo"],
   ["gs-ambalaj", "Satılan ambalaj / bidon"],
-  ["gs-cari", "Bugün veresiye (cari) yazılan"],
+  ["gs-cari", "Bugün veresiye (cari)"],
 ];
+
+/** YD17.2 (C3): Ambalaj özetinde yalnız sıfır olmayan türler ("16 lt teneke: 2 · 5 lt bidon: 1"). */
+export function ambalajKalemOzeti(kalemler, bosMetin = "henüz yok") {
+  const parcalar = [];
+  for (const k of Array.isArray(kalemler) ? kalemler : []) {
+    if (!k) {
+      continue;
+    }
+    const adet = sayi(k.adet);
+    if (adet > 0 || k.ek) {
+      parcalar.push(k.ad + ": " + adet + (k.ek ? " (" + k.ek + ")" : ""));
+    }
+  }
+  return parcalar.length ? parcalar.join(" · ") : bosMetin;
+}
 
 /**
  * Gün sonunun dört üst kartı. stok: stokV6Ozeti() (yoksa null). cariSatirlari: cariV6Hareketleri() (yoksa null).
@@ -173,37 +169,57 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
   let ambAlt = "stok verisi yüklenmedi";
   if (stokAmb || cariAmb) {
     let toplamAdet = 0;
-    const parca = [];
+    const kalemler = [];
     for (const [kod, ad] of AMBALAJ_TURLERI) {
       const a = Math.max(stokAmb ? stokAmb[kod] || 0 : 0, cariAmb ? cariAmb.adet[kod] || 0 : 0);
       toplamAdet += a;
-      if (kod === "BIDON_YESIL" && cariAmb && (a > 0 || cariAmb.kurus.BIDON_YESIL > 0)) {
-        parca.push(ad + " " + a + " (" + tlYaz(cariAmb.kurus.BIDON_YESIL) + ")");
-      } else {
-        parca.push(ad + " " + a);
-      }
+      const ek = kod === "BIDON_YESIL" && cariAmb && (a > 0 || cariAmb.kurus.BIDON_YESIL > 0) ? tlYaz(cariAmb.kurus.BIDON_YESIL) : "";
+      kalemler.push({ ad, adet: a, ek });
     }
     const tutarVar = Boolean(cariAmb && cariAmb.toplamKurus > 0);
     ambDeger = tutarVar ? adetYaz(toplamAdet) + " · " + tlYaz(cariAmb.toplamKurus) : adetYaz(toplamAdet);
-    ambAlt = parca.join(" · ") + " · tutar: " + (cariAmb ? tlYaz(cariAmb.toplamKurus) : YOK);
+    const kalemMetin = ambalajKalemOzeti(kalemler, "");
+    const tutarMetin = "tutar: " + (cariAmb ? tlYaz(cariAmb.toplamKurus) : YOK);
+    ambAlt = kalemMetin ? kalemMetin + " · " + tutarMetin : tutarMetin;
   }
   const veresiye = bugunCariVeresiye(cariSatirlari, veri.gun, gunBaslangic);
   let cariDeger = YOK;
   let cariAlt = "cari verisi yüklenmedi";
+  let cariSatir = null;
   if (veresiye) {
-    cariDeger = veresiye.net < 0 ? "−" + tlYaz(-veresiye.net) : tlYaz(veresiye.net);
-    cariAlt = "Borç " + tlYaz(veresiye.borc) + " · Tahsilat " + tlYaz(veresiye.alacak);
-    if (veresiye.cozulemeyen > 0) {
-      cariAlt += " · " + veresiye.cozulemeyen + " okunamadı";
+    cariDeger = tlYaz(veresiye.borc);
+    cariAlt = veresiye.cozulemeyen > 0 ? veresiye.cozulemeyen + " kayıt okunamadı" : "";
+    let farkEtiket = "Veresiye değişmedi";
+    let farkDeger = "0 TL";
+    let farkSinif = "";
+    if (veresiye.net > 0) {
+      farkEtiket = "Veresiye arttı";
+      farkDeger = "+" + tlYaz(veresiye.net);
+      farkSinif = "artis";
+    } else if (veresiye.net < 0) {
+      farkEtiket = "Veresiye azaldı";
+      farkDeger = "−" + tlYaz(-veresiye.net);
+      farkSinif = "azalis";
     }
+    cariSatir = [
+      { etiket: "Bugün yazılan veresiye", deger: tlYaz(veresiye.borc), sinif: "" },
+      { etiket: "Bugün toplanan borç", deger: tlYaz(veresiye.alacak), sinif: "" },
+      { etiket: farkEtiket, deger: farkDeger, sinif: farkSinif },
+    ];
   }
   const degerler = [
-    [kg(t.islenen_kg) + " → " + yag, "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan"],
-    [yagMiktar(Math.round(hak * 100) / 100, birim) + " hakkı", "Depodaki üretici emaneti: " + emanet],
-    [ambDeger, ambAlt],
-    [cariDeger, cariAlt],
+    [kg(t.islenen_kg) + " → " + yag, "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan", null],
+    [yagMiktar(Math.round(hak * 100) / 100, birim) + " hak yağı", "Depodaki üretici emaneti: " + emanet, null],
+    [ambDeger, ambAlt, null],
+    [cariDeger, cariAlt, cariSatir],
   ];
-  return GUN_SONU_ETIKETLERI.map(([id, etiket], i) => ({ id, etiket, deger: degerler[i][0], alt: degerler[i][1] }));
+  return GUN_SONU_ETIKETLERI.map(([id, etiket], i) => {
+    const kart = { id, etiket, deger: degerler[i][0], alt: degerler[i][1] };
+    if (degerler[i][2]) {
+      kart.satirlar = degerler[i][2];
+    }
+    return kart;
+  });
 }
 
 function kantarOgesi(veri) {
@@ -267,7 +283,7 @@ export function depoKartlari(depo) {
   const yuzde = kapasite > 0 ? Math.round((dolu / kapasite) * 100) : 0;
   return [
     { id: "depo-toplam", etiket: "Depodaki toplam fiziksel yağ", deger: litreMetni(dolu), alt: "Toplam kapasite: " + litreMetni(kapasite) + " · %" + yuzde + " dolu" },
-    { id: "depo-fabrika", etiket: "Fabrika malı (hakkı yağ & alınan)", deger: litreMetni(fabrika), alt: "Hak yağı ve alınan yağ tankları" },
+    { id: "depo-fabrika", etiket: "Fabrika malı (hak yağı & alınan)", deger: litreMetni(fabrika), alt: "Hak yağı ve alınan yağ tankları" },
     { id: "depo-emanet", etiket: "Üretici emanet yağı", deger: litreMetni(depo.emanet_toplam_lt), alt: "Üreticilere ait bekleyen emanet" },
     { id: "depo-bos", etiket: "Boş tank kapasitesi", deger: litreMetni(Math.max(0, kapasite - dolu)), alt: bosParca.length ? bosParca.join(" + ") : "aktif tank yok" },
   ];
@@ -282,7 +298,7 @@ export function ambalajDurumu(k) {
   if (sayi(k.mevcut) <= 0) {
     return { kod: "tukendi", ad: "Stok tükendi" };
   }
-  return sayi(k.mevcut) < sayi(k.esik) ? { kod: "esik", ad: "Eşik altında" } : { kod: "yeterli", ad: "Stok yeterli" };
+  return sayi(k.mevcut) < sayi(k.esik) ? { kod: "esik", ad: "Azaldı (uyarı)" } : { kod: "yeterli", ad: "Stok yeterli" };
 }
 
 const fiyatParcasi = (ad, kurus) => ad + " satış: " + (kurus === null || kurus === undefined ? YOK : tlYaz(kurus));
@@ -294,12 +310,13 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
   }
   const stok = ambalaj.stok || {};
   let toplam = 0;
-  const parca = [];
+  const kalemler = [];
   const rozetler = [];
   for (const [kod, ad] of AMBALAJ_TURLERI) {
     const k = stok[kod] || { mevcut: 0, esik: null };
-    toplam += sayi(k.mevcut);
-    parca.push(sayi(k.mevcut) + " " + ad);
+    const mevcut = sayi(k.mevcut);
+    toplam += mevcut;
+    kalemler.push({ ad, adet: mevcut });
     const durum = ambalajDurumu(k);
     if (durum) {
       rozetler.push({ tur: kod, ad, durum });
@@ -313,8 +330,8 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
     fiyatAlt.push(fiyatParcasi("Yeşil", a.bidon_yesil_kurus));
   }
   const kartlar = [
-    { id: "amb-toplam", etiket: "Toplam ambalaj stoğu", deger: adetYaz(toplam), alt: parca.join(" + ") },
-    { id: "amb-kritik", etiket: "Kritik stok uyarısı", deger: kritik.length + " çeşit kritik", alt: kritik.length ? kritik.map((r) => r.ad + ": " + r.durum.ad.toLocaleLowerCase("tr-TR")).join(" · ") : "eşik altında tür yok" },
+    { id: "amb-toplam", etiket: "Toplam ambalaj stoğu", deger: adetYaz(toplam), alt: ambalajKalemOzeti(kalemler, "stok yok") },
+    { id: "amb-kritik", etiket: "Kritik stok uyarısı", deger: kritik.length + " çeşit kritik", alt: kritik.length ? kritik.map((r) => r.ad + ": " + r.durum.ad.toLocaleLowerCase("tr-TR")).join(" · ") : "azalan tür yok" },
     { id: "amb-maliyet", etiket: "Depo ambalaj maliyet değeri", deger: YOK, alt: "bu ekranda alış maliyeti hesaplanmaz" },
     { id: "amb-bugun", etiket: "Bugün teslim çıkışı", deger: teslim ? adetYaz(teslim.toplam) : YOK, alt: fiyatAlt.join(" · ") },
   ];

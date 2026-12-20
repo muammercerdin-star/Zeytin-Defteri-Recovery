@@ -1,13 +1,10 @@
 // YD7 — yeni panel düzeni (v6) "Yönetim": saf yardımcılar. DOM oluşturmaz; tarayıcıda v6Yonetim.js, v6Guvenlik.js ve
 // v6Sistem.js, Node'da tests/sira_web/v6yonetim.mjs kullanır. Yeni iş kuralı yoktur: değerler /gun cevabından ve sayfada
-// zaten olan bilgilerden gelir; verisi olmayan alan "—" ya da "YD4 ile gelecek" olur. Metinler docs/yaghane-mimari.md
+// zaten olan bilgilerden gelir; verisi olmayan alan "—" olur. Metinler docs/yaghane-mimari.md
 // (YD1 yönetim yetkisi, YD2 üretici telefonu, T11 SMS) ve AGENTS.md ile birebir tutarlı tutulur.
 import { YOK } from "./v6ParaHesap.js";
 
 export { YOK };
-
-/** Verisi YD4 (birim, kapasite, saklama) ile gelecek alanların metni. */
-export const YD4_GELECEK = "YD4 ile gelecek";
 
 /** v6 menüsünde yeni adı olan öğeler (MENU dizisi değişmez; ad yalnız yeni görünümde ekrana yazılır). */
 export const V6_MENU_ADLARI = { kullanim: "Sistem & Kullanım" };
@@ -108,7 +105,7 @@ export function modulSatirlari(ayar) {
 /** Anahtar durumunun ekrandaki metni (ofis.js anahtarDurumu: "tamam" | "kurulmadi" | başka = bu bilgisayarda yok). */
 export function anahtarDurumMetni(anahtarDurumu) {
   if (anahtarDurumu === "tamam") {
-    return { tur: "tamam", metin: "Anahtar bu bilgisayarda yüklü · AES-GCM ile şifreleme açık" };
+    return { tur: "tamam", metin: "İsim kilidi bu bilgisayarda açık" };
   }
   if (anahtarDurumu === "kurulmadi") {
     return { tur: "yok", metin: "Fabrika anahtarı henüz oluşturulmadı: isimler girilemez, sıra kodlarla çalışır." };
@@ -119,7 +116,7 @@ export function anahtarDurumMetni(anahtarDurumu) {
   return { tur: "uyari", metin: "Bu bilgisayarda fabrika anahtarı yok: isimler okunamaz. Parolayı yazarak yükleyin." };
 }
 
-/** Sunucudaki parmak izi (11 karakter; anahtarı vermez) okunur biçimde: "abcd efgh ijk". Yoksa "—". */
+/** Sunucudaki doğrulama kodu (11 karakter; anahtarı vermez) okunur biçimde: "abcd efgh ijk". Yoksa "—". */
 export function parmakIziYaz(iz) {
   const t = String(iz || "").trim();
   if (!t) {
@@ -130,6 +127,22 @@ export function parmakIziYaz(iz) {
     parcalar.push(t.slice(i, i + 4));
   }
   return parcalar.join(" ");
+}
+
+/**
+ * YD17.2: Fabrika anahtarı teknik ayrıntısı (parmak izi, sıfır bilgi şifreleme, AES-GCM).
+ * Ofis rolünde hiç gösterilmez (null); patronda kapalı "Ayrıntı" kutusunda görünür.
+ */
+export function anahtarTeknikAyrinti(benPatron, iz) {
+  if (benPatron !== true) {
+    return null;
+  }
+  return {
+    baslik: "Ayrıntı",
+    aciklama: "Sıfır bilgi şifreleme (AES-GCM): bilgiler bu cihazda şifrelenir, sunucu okuyamaz; sunucuda yalnız doğrulama kodu (parmak izi) durur.",
+    parmakIziEtiket: "Parmak izi (doğrulama kodu): ",
+    parmakIzi: parmakIziYaz(iz),
+  };
 }
 
 /** Fabrika anahtarıyla şifrelenenler (AGENTS.md "KVKK / sıfır bilgi" ve mimari YD2 ile aynı liste). */

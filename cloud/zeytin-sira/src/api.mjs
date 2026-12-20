@@ -4176,42 +4176,180 @@ async function ciftciListesi(env, token, simdi) {
   return json({ fabrika: s.fabrika, guncel: saatDakika(simdi), duraklama: duraklama ? saatDakika(duraklama) : null, liste });
 }
 
+const BUL_YOK_MESAJ =
+  "Bu bilgilerle sıra bulunamadı. Fişteki 4 haneli kodu ve ikinci bilgiyi (telefonun son 2 hanesi, kasa/çuval sayısı ya da dökmede kilo) kontrol et.";
+const DUMMY_BUL_TUZ = "0000000000000000";
+const DUMMY_BUL_OZET = "0000000000000000000000000000000000000000000";
+const TURKCE_HARF = {
+  ç: "c",
+  ğ: "g",
+  ı: "i",
+  ö: "o",
+  ş: "s",
+  ü: "u",
+  â: "a",
+  î: "i",
+  û: "u",
+};
+
+/** YD17.3 (H6): Yağhane adını büyük/küçük harf, Türkçe karakter ve noktalama farkı gözetmeden normalize eder. */
+export function fabrikaAnahtari(metin) {
+  const kucuk = String(metin || "")
+    .trim()
+    .replace(/İ/g, "i")
+    .replace(/I/g, "ı")
+    .toLowerCase()
+    .replace(/\u0307/g, "");
+  let sade = "";
+  for (const ch of kucuk) {
+    sade += TURKCE_HARF[ch] || ch;
+  }
+  return sade.replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** YD17.3 (H6): Girilen yağhane adını kayıtlı yağhanelerle eşleştirir (önce tam, yoksa parça / kelime). */
+export function fabrikaEsle(yaghaneler, giris) {
+  const ham = String(giris || "").trim();
+  if (ham.length > 120) {
+    return [];
+  }
+  const aranan = fabrikaAnahtari(ham);
+  const arananBitisik = aranan.replace(/ /g, "");
+  if (arananBitisik.length < 2) {
+    return [];
+  }
+  const arananKelimeler = aranan.split(" ").filter(Boolean);
+  const tamlar = [];
+  const parcalar = [];
+  for (const y of yaghaneler) {
+    const yKisa = fabrikaAnahtari(y.kisa_ad).replace(/ /g, "");
+    const yAd = fabrikaAnahtari(y.ad);
+    const yAdBitisik = yAd.replace(/ /g, "");
+    const yAdKelimeler = yAd.split(" ").filter(Boolean);
+    const tamMi =
+      (yKisa && yKisa === arananBitisik) ||
+      (yAd && yAd === aranan) ||
+      (yAdBitisik && yAdBitisik === arananBitisik);
+    if (tamMi) {
+      tamlar.push(y);
+      continue;
+    }
+    const ileri =
+      (yAd && yAd.includes(aranan)) ||
+      (yAdBitisik && yAdBitisik.includes(arananBitisik)) ||
+      (yKisa && yKisa.includes(arananBitisik)) ||
+      (arananKelimeler.length > 0 &&
+        arananKelimeler.every((k) => yAdBitisik.includes(k) || yKisa.includes(k)));
+    const geri =
+      (yKisa && yKisa.length >= 2 && arananKelimeler.includes(yKisa)) ||
+      (yAdKelimeler.length > 0 && yAdKelimeler.every((k) => arananKelimeler.includes(k)));
+    if (ileri || geri) {
+      parcalar.push(y);
+    }
+  }
+  if (tamlar.length > 0) {
+    return tamlar;
+  }
+  return parcalar;
+}
+
+/** YD17.3 (H6): Dökme satırda ikinci bilgi olarak girilen zeytin kilosunu ayrıştırır (4+ hane destekler, 0 reddeder). */
+export function ekKgOku(metin) {
+  const s = String(metin || "").trim().replace(/\s+/g, "");
+  if (!s || s.length > 12) {
+    return null;
+  }
+  let temiz = s;
+  let ondalikli = false;
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    temiz = s.replace(/\./g, "");
+  } else if (/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(s)) {
+    temiz = s.replace(/\./g, "").replace(",", ".");
+    ondalikli = true;
+  } else if (/^\d{1,6}[,.]\d{1,2}$/.test(s)) {
+    temiz = s.replace(",", ".");
+    ondalikli = true;
+  } else if (!/^\d{1,6}$/.test(s)) {
+    return null;
+  }
+  const deger = Number(temiz);
+  if (!Number.isFinite(deger) || deger <= 0 || deger > 200000) {
+    return null;
+  }
+  return { deger, ondalikli };
+}
+
 async function ciftciBul(request, env, simdi) {
   const veri = await govdeOku(request);
-  const anahtar = "b:" + (await ipOzeti(request, gizliTuz(env), simdi));
+  const gTuz = gizliTuz(env);
+  const anahtar = "b:" + (await ipOzeti(request, gTuz, simdi));
   const d = await denemeSayisi(env.DB, anahtar, simdi, BUL_PENCERE_MS);
   if (d.n >= BUL_SINIRI) {
     const bekle = Math.max(1, Math.ceil((d.ilk + BUL_PENCERE_MS - simdi) / 1000));
     throw new Hata(429, "COK_DENEME", "Çok fazla deneme. Biraz bekle.", { bekle_sn: bekle });
   }
   await denemeYaz(env.DB, anahtar, simdi);
-  const fabrika = String(veri.fabrika || "").trim().toLowerCase();
+  const fabrikaHam = String(veri.fabrika || "").trim();
   const kod = String(veri.kod || "").trim();
-  const ek = String(veri.ek || "").trim();
-  const bulunamadi = new Hata(404, "YOK", "Bu bilgilerle sıra bulunamadı.");
-  if (!/^[a-z0-9]{2,32}$/.test(fabrika) || !kodBicimi(kod) || !/^[0-9]{1,3}$/.test(ek)) {
-    throw bulunamadi;
+  const ek = String(veri.ek ?? "").trim();
+  const yaghaneler = await env.DB.prepare("SELECT id, ad, kisa_ad, gun_baslangic FROM yaghane").all();
+  const eslesen = fabrikaEsle(yaghaneler.results || [], fabrikaHam);
+  if (eslesen.length === 0) {
+    throw new Hata(404, "FABRIKA_YOK", "Bu adla kayıtlı yağhane bulunamadı. Yağhanenin adını kontrol et.");
   }
-  const y = await env.DB.prepare("SELECT id, gun_baslangic FROM yaghane WHERE kisa_ad = ?").bind(fabrika).first();
-  if (!y) {
-    throw bulunamadi;
+  if (eslesen.length > 1) {
+    throw new Hata(404, "COK_FABRIKA", "Birden fazla yağhane bu adla eşleşti. Yağhanenin adını biraz daha tam yaz.");
   }
+  if (kod && !kodBicimi(kod)) {
+    throw new Hata(404, "KOD_GECERSIZ", "Sıra kodu 4 rakam olmalı.");
+  }
+  const bulunamadi = new Hata(404, "YOK", BUL_YOK_MESAJ);
+  const y = eslesen[0];
   const gun = yaghaneGunu(simdi, y.gun_baslangic);
+  const kapTuruVar = await sutunVar(env.DB, "sira", "kap_turu");
+  const kapSutunVar = await kapVarMi(env.DB);
+  let kapSec = "";
+  if (kapTuruVar && kapSutunVar) {
+    kapSec = ", COALESCE(kap_turu, kap) AS kap";
+  } else if (kapTuruVar) {
+    kapSec = ", kap_turu AS kap";
+  } else if (kapSutunVar) {
+    kapSec = ", kap";
+  }
   const adaylar = await env.DB.prepare(
-    "SELECT token, kasa, bul_tuz, bul_ozet FROM sira WHERE yaghane_id = ? AND kod = ? AND gun IN (?, ?)"
+    "SELECT token, kasa, kg, bul_tuz, bul_ozet" + kapSec + " FROM sira WHERE yaghane_id = ? AND kod = ? AND gun IN (?, ?)"
   ).bind(y.id, kod, gun, oncekiGun(gun)).all();
-  for (const a of adaylar.results || []) {
+  const liste = adaylar.results || [];
+  let bulunanToken = null;
+  let kriptoYapildi = false;
+  const kasaSayi = /^[0-9]{1,4}$/.test(ek) ? Number(ek) : 0;
+  const ekKg = ekKgOku(ek);
+  for (const a of liste) {
+    const tuz = a.bul_tuz || DUMMY_BUL_TUZ;
+    const oz = await bulOzeti(gTuz, tuz, kod, ek);
+    kriptoYapildi = true;
+    const telUyar = a.bul_ozet ? esit(oz, a.bul_ozet) : esit(oz, DUMMY_BUL_OZET);
     let uyar = false;
     if (a.bul_ozet) {
-      const oz = await bulOzeti(gizliTuz(env), a.bul_tuz, kod, ek);
-      uyar = esit(oz, a.bul_ozet);
+      uyar = telUyar;
+    } else if (Number(a.kasa) > 0 && a.kap !== "dokme") {
+      uyar = kasaSayi > 0 && kasaSayi === Number(a.kasa);
     } else {
-      // Kasa/çuval sayısı ikinci bilgidir; dökmede (0) ikinci bilgi yoktur, sıra yalnız QR/linkle açılır.
-      uyar = Number(a.kasa) > 0 && ek === String(a.kasa);
+      const satirKg = Number(a.kg);
+      if (ekKg && Number.isFinite(satirKg) && satirKg > 0) {
+        uyar = Math.abs(satirKg - ekKg.deger) < 0.01 || (!ekKg.ondalikli && Math.round(satirKg) === ekKg.deger);
+      }
     }
-    if (uyar && (await tokenSatiri(env.DB, a.token, simdi))) {
-      return json({ token: a.token });
+    if (uyar && !bulunanToken) {
+      bulunanToken = a.token;
     }
+  }
+  if (!kriptoYapildi) {
+    const bosOz = await bulOzeti(gTuz, DUMMY_BUL_TUZ, kod || "0000", ek);
+    esit(bosOz, DUMMY_BUL_OZET);
+  }
+  if (bulunanToken && (await tokenSatiri(env.DB, bulunanToken, simdi))) {
+    return json({ token: bulunanToken });
   }
   throw bulunamadi;
 }

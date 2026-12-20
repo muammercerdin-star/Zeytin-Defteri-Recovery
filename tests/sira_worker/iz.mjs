@@ -612,6 +612,8 @@ async function ortamKur(gocIz = true) {
   esit(daraIz.cihaz_ad, "İbrahim", "DARA_ALINDI cihaz_ad='İbrahim'");
   esit(daraIz.yeni, 1500, "DARA_ALINDI yeni dara kg=1500");
   esit(daraIz.eski, 2500, "DARA_ALINDI eski net kg=2500");
+  const duzIz = izAll.body.kayitlar.find((x) => x.kod === "KAYIT_DUZELTILDI" && x.sira_id === siraId);
+  check(Boolean(duzIz && duzIz.sira_no && duzIz.sira_kod), "C11: GET /iz kilo düzeltme satırında sira_no ve sira_kod döner");
 
   // Süzgeçler: personel_id=Ahmet ve cihaz_id=ortakK
   const izAhmet = await istek("GET", "/api/yaghane/iz?personel_id=" + pAhmet.body.personel.id, undefined, P);

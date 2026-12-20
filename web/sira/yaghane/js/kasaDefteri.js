@@ -26,6 +26,8 @@ const SON_KAPANIS = 7;
 const GOSTERGE_SATIR = 6;
 /** Gösterge kartı en çok bu sıklıkla yeniden çekilir (yazım olunca hemen). */
 const GOSTERGE_YENILEME_MS = 60 * 1000;
+/** Bitenler kasa okuma hatasından sonra otomatik yeniden deneme aralığı. */
+const BITENLER_HATA_BEKLE_MS = 15 * 1000;
 
 const d = {
   veri: null,
@@ -51,6 +53,9 @@ const d = {
   tumSatirlar: null,
   gostergeZamani: 0,
   gostergeYukleniyor: false,
+  bugunYukleniyor: false,
+  bugunHata: false,
+  bugunHataZamani: 0,
 };
 
 // ---------------------------------------------------------------- ortak yardımcılar
@@ -284,6 +289,8 @@ function gunUnut(gun) {
   d.sonKapanislar = null;
   d.tumSatirlar = null;
   d.gostergeZamani = 0;
+  d.bugunHata = false;
+  d.bugunHataZamani = 0;
 }
 
 export function kasaOnbellekTemizle() {
@@ -340,7 +347,65 @@ export function kasaBugunSatirlari() {
   return b && Array.isArray(b.satirlar) ? b.satirlar.slice() : null;
 }
 
+/**
+ * YD17.3 (H7): Bugünkü kasa defterinin okuma durumu (salt okunur; istek atmaz, yazmaz).
+ * Bitenler "Kapanan tahsilat" kartı okurken "Yükleniyor…", hazır olunca tutar gösterir.
+ */
+export function kasaBugunDurumu() {
+  if (!d.veri) {
+    return "yukleniyor";
+  }
+  if (!defterAcik()) {
+    return "kapali";
+  }
+  if (!defterHazir()) {
+    return "anahtar";
+  }
+  if (d.gunler.has(bugun())) {
+    return "hazir";
+  }
+  if (d.bugunYukleniyor || d.gostergeYukleniyor) {
+    return "yukleniyor";
+  }
+  if (d.bugunHata) {
+    return "hata";
+  }
+  return "bekliyor";
+}
+
 // ---------------------------------------------------------------- panel bağlantısı
+
+/** YD17.3 (H7): Bitenler doğrudan açıldığında bugünkü kasayı kendisi okur; okurken ve bitince v6'yı yeniler. */
+async function bugunKasaYukle(zorla = false) {
+  if (!defterHazir() || !bugun()) {
+    return;
+  }
+  if (d.gunler.has(bugun()) || d.bugunYukleniyor || d.gostergeYukleniyor) {
+    return;
+  }
+  if (!zorla && d.bugunHata && Date.now() - d.bugunHataZamani < BITENLER_HATA_BEKLE_MS) {
+    return;
+  }
+  d.bugunYukleniyor = true;
+  d.bugunHata = false;
+  if (d.yardim.kasaGuncellendi) {
+    d.yardim.kasaGuncellendi();
+  }
+  try {
+    const bilgi = await gunBilgisi(bugun());
+    d.bugunHata = !bilgi;
+    d.bugunHataZamani = bilgi ? 0 : Date.now();
+  } catch {
+    d.bugunHata = true;
+    d.bugunHataZamani = Date.now();
+  } finally {
+    d.bugunYukleniyor = false;
+    rozetleriYenile();
+    if (d.yardim.kasaGuncellendi) {
+      d.yardim.kasaGuncellendi();
+    }
+  }
+}
 
 /** panel.js'in kurduğu sayfa kabı (bir kez). */
 export function kasaDefteriKabi(sayfa) {
@@ -411,20 +476,28 @@ export function kasaDefteriVerisi(veri, anahtarDurumu) {
     d.sonKapanislar = null;
     d.tumSatirlar = null;
     d.gostergeZamani = 0;
+    d.bugunHata = false;
+    d.bugunHataZamani = 0;
   }
   ustDugmeleriYaz();
   gostergeYenile(false);
+  if (d.sayfa === "bitenler") {
+    void bugunKasaYukle(false);
+  }
   if (onceHazir !== defterHazir() && d.sayfa && KASA_DEFTERI_SAYFALARI.includes(d.sayfa)) {
     kasaDefteriSayfa(d.sayfa);
   }
 }
 
-/** panel.js her sayfa değişiminde çağırır. Kasa defteri sayfası değilse yalnız hatırlar. */
+/** panel.js her sayfa değişiminde çağırır. Kasa defteri sayfası değilse yalnız hatırlar (Bitenler'de kasayı okur). */
 export async function kasaDefteriSayfa(sayfa) {
   const degisti = d.sayfa !== sayfa;
   d.sayfa = sayfa;
   if (sayfa === "ozet") {
     gostergeYenile(false);
+  }
+  if (sayfa === "bitenler") {
+    void bugunKasaYukle(true);
   }
   const kap = d.kaplar.get(sayfa);
   if (!kap) {
@@ -628,7 +701,7 @@ function kasaAraclari(gun, bugunMu) {
     masraf.id = "kasa-masraf-gir";
     sag.append(gir, masraf);
   }
-  sag.append(baglanti("#gunsonu", "Gün sonu kapat", "dugme-bag ana"));
+  sag.append(baglanti("#gunsonu", "Gün sonuna git", "dugme-bag ana"));
   arac.append(sag);
   return arac;
 }
@@ -663,7 +736,7 @@ function acilisDevriKarti(bilgi, gun, bugunMu) {
   kutu.id = "kasa-acilis-kutu";
   const form = el("form", "panel-kasa-acilis-form");
   form.noValidate = true;
-  const etiket = el("label", "panel-kasa-acilis-etiket", bugunMu ? "Dünden kalan para:" : "Açılış devri:");
+  const etiket = el("label", "panel-kasa-acilis-etiket", "Dünden kalan para:");
   etiket.htmlFor = "kasa-acilis-tutar";
   const giris = el("input");
   giris.id = "kasa-acilis-tutar";
@@ -682,7 +755,7 @@ function acilisDevriKarti(bilgi, gun, bugunMu) {
     varsayilanKaynak = "onay";
     aciklama = kisaGun(bilgi.onceki.gun) + " sayılan nakdiyle dolu; doğruysa Kaydet ile onaylayın.";
   } else if (bilgi.acilis && bilgi.acilis.cozulemedi) {
-    aciklama = "Kayıtlı açılış devri bu cihazın anahtarıyla okunamadı; yeniden yazıp kaydedebilirsiniz.";
+    aciklama = "Kayıtlı dünden kalan para bu cihazın anahtarıyla okunamadı; yeniden yazıp kaydedebilirsiniz.";
   }
   const tl = el("span", "panel-kasa-acilis-birim", "TL");
   const kaydet = el("button", "ana", "Kaydet");
@@ -761,7 +834,7 @@ function ozetKartlari(bilgi, t, gun) {
   k2.id = "kasa-kart-giren";
   const k3 = ozetKart("Bugün çıkan", tlYaz(t.cikis.toplam), cipler(kategoriListesi(t.kategoriler).map((x) => [x.ad.toLocaleLowerCase("tr-TR"), x.kurus])), "cikis");
   k3.id = "kasa-kart-cikan";
-  const k4 = ozetKart("Bugün net", tlYaz(t.net), "giren − çıkan");
+  const k4 = ozetKart("Bugün net", tlYaz(t.net), "bugün giren − çıkan (kart dahil)");
   k4.id = "kasa-kart-net";
   kartlar.append(k1, k2, k3, k4);
   return kartlar;
@@ -1200,7 +1273,7 @@ async function masraflarCiz(kap) {
   for (const s of dm.liste.slice().sort((a, b) => b.id - a.id)) {
     const tr = el("tr", Number(s.iptal) === 1 ? "iptal" : "");
     tr.dataset.kasa = String(s.id);
-    const not = s.cozulemedi ? "(okunamadı)" : (s.aciklama || "") + (Number(s.iptal) === 1 ? " · iptal" + (s.iptal_sebep ? ": " + s.iptal_sebep : "") : "");
+    const not = s.cozulemedi ? "Bu cihazda açılamıyor" : (s.aciklama || "") + (Number(s.iptal) === 1 ? " · iptal" + (s.iptal_sebep ? ": " + s.iptal_sebep : "") : "");
     tr.append(el("td", null, kisaGun(s.gun)), el("td", "saat", saat(s.zaman)), el("td", null, s.cozulemedi ? "—" : kategoriAdi(s.kategori)), el("td", "aciklama", not), el("td", null, s.cozulemedi ? "—" : KASA_SEKILLERI[s.sekil] || "—"), tutarHucresi(s));
     govde.append(tr);
   }
@@ -1326,7 +1399,7 @@ function gunSonuKantarUyarisi(aciklar) {
 /** Devir (kuruş) ve açılış mı: önceki kapanış yoksa kaydedilmiş açılış devri ya da elle girilen açılış devri. */
 function gunSonuDevri(durum) {
   if (durum.devir && durum.devir.cozulemedi) {
-    return { devir: null, acilis: false, hata: "Önceki kapanış veya açılış devri bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor." };
+    return { devir: null, acilis: false, hata: "Önceki kapanış veya dünden kalan para bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor." };
   }
   if (durum.devir) {
     const ilkAcilis = durum.devir.kaynak === "acilis" && !durum.bilgi.onceki;
@@ -1351,16 +1424,16 @@ function hesapSatiri(ad, deger, sinif, id) {
 }
 
 function beklenenKarti(durum) {
-  const k = kart("Beklenen nakit", "panel-gunsonu-beklenen");
+  const k = kart("Kasada olması gereken", "panel-gunsonu-beklenen");
   if (durum.devir && !durum.devir.cozulemedi) {
     const devirBaslik = durum.devir.kaynak === "acilis"
-      ? "Dünden kalan para (açılış devri)"
+      ? "Dünden kalan para"
       : "Devir (" + kisaGun(durum.devir.gun) + " sayılan nakit)";
     k.append(hesapSatiri(devirBaslik, tlYaz(durum.devir.devir)));
   } else if (durum.devir && durum.devir.cozulemedi) {
     k.append(el("p", "hata", "Önceki kapanış bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor."));
   } else {
-    const a = giris("Açılış devri (TL) · ilk kapanış: kasadaki nakdi elle yaz", "gunsonu-acilis", d.gunsonu.acilis, { mod: "decimal", yer: "0" });
+    const a = giris("Dünden kalan para (TL) · ilk kapanış: kasadaki nakdi elle yaz", "gunsonu-acilis", d.gunsonu.acilis, { mod: "decimal", yer: "0" });
     a.giris.addEventListener("input", () => {
       d.gunsonu.acilis = a.giris.value;
       gunSonuGuncelle(durum);
@@ -1379,14 +1452,14 @@ function beklenenKarti(durum) {
   k.append(hesapSatiri("Sistem · Kart (POS) toplamı", kartOzet, "", "gunsonu-sistem-kart"));
   k.append(hesapSatiri("Sistem · Havale toplamı", havaleOzet, "", "gunsonu-sistem-havale"));
   if (durum.t.cozulemeyen) {
-    k.append(el("p", "uyari", durum.t.cozulemeyen + " satır okunamadı; beklenen nakit eksik olabilir."));
+    k.append(el("p", "uyari", durum.t.cozulemeyen + " satır okunamadı; kasada olması gereken tutar eksik olabilir."));
   }
   return k;
 }
 
 function sayimKarti(durum) {
   const g = d.gunsonu;
-  const k = kart("Sayım", "panel-gunsonu-sayim");
+  const k = kart("Saydığım para", "panel-gunsonu-sayim");
   const satir = el("div", "panel-kasa-alanlar");
   const alanlar = [["Sayılan nakit (TL)", "gunsonu-sayilan", "sayilan"], ["Kart (POS gün sonu fişi)", "gunsonu-kart", "kart"], ["Havale (banka)", "gunsonu-havale", "havale"]];
   for (const [ad, id, alan] of alanlar) {
@@ -1445,7 +1518,7 @@ function gunSonuHesabi(durum) {
     return { hata: dv.hata };
   }
   if (dv.devir === null) {
-    return { hata: "Açılış devrini yaz (ilk kapanış).", beklenen: null };
+    return { hata: "Dünden kalan parayı yaz (ilk kapanış).", beklenen: null };
   }
   const sayi = (metin) => (String(metin).trim() === "" ? null : kurusOku(metin));
   const sayilan = sayi(g.sayilan);
@@ -1506,7 +1579,7 @@ function fisVerisi(durum, h, zaman, surum) {
     gunYazi: gunYazisi(durum.gun),
     zaman,
     kullanici: d.veri && d.veri.ben ? d.veri.ben.kullanici_adi : "",
-    devirYazi: h.acilis || (durum.devir && durum.devir.kaynak === "acilis") ? "Açılış devri" : "Devir (" + kisaGun(durum.devir.gun) + ")",
+    devirYazi: h.acilis || (durum.devir && durum.devir.kaynak === "acilis") ? "Dünden kalan para" : "Devir (" + kisaGun(durum.devir.gun) + ")",
     devir: h.devir,
     nakitGiris: t.nakitGiris,
     nakitCikis: t.nakitCikis,
@@ -1697,7 +1770,7 @@ function gostergeCiz(bilgi) {
   const netKart = ozetKart("Çekmecedeki nakit", cekmeceDeger, kartAlt, "panel-kasa-net");
   netKart.id = "ozet-kasa-net";
   if (t) {
-    netKart.append(el("p", "panel-ozet-alt", "Giren " + tutarYaz(t.giris.toplam) + " · Çıkan " + tutarYaz(t.cikis.toplam)));
+    netKart.append(el("p", "panel-ozet-alt", "Bugün giren − çıkan (kart dahil): " + tlYaz(t.net) + " (Giren " + tutarYaz(t.giris.toplam) + " · Çıkan " + tutarYaz(t.cikis.toplam) + ")"));
   }
   netKart.append(baglanti("#kasa", "Kasa →", "panel-ozet-git"));
   const tabloKart = kart("Bugünkü kasa hareketleri", "panel-kasa-son");

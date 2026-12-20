@@ -94,6 +94,8 @@ html.yeni-panel.v6 .v6-anahtar-bant.tamam { background: var(--p-yesil-acik); bor
 html.yeni-panel.v6 .v6-anahtar-bant.uyari,
 html.yeni-panel.v6 .v6-anahtar-bant.yok { background: var(--p-sari-acik); border-color: #E8C77A; color: #5C3B00; }
 html.yeni-panel.v6 .v6-anahtar-iz { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; }
+html.yeni-panel.v6 .v6-anahtar-ayrinti { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--p-cizgi); border-radius: 10px; background: var(--p-zemin); }
+html.yeni-panel.v6 .v6-anahtar-ayrinti > summary { cursor: pointer; font-weight: 700; color: var(--p-soluk); }
 html.yeni-panel.v6 .v6-iz {
   padding: 4px 10px; border: 1px solid var(--p-cizgi); border-radius: 8px; background: var(--p-zemin); font-size: 18px; letter-spacing: 0.06em;
 }

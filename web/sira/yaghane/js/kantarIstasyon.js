@@ -28,6 +28,7 @@ import {
   bidonUyarisi,
   boxDaraHesapla,
   kabulParcaGovdesi,
+  satirDaraBekliyorMu,
 } from "./kabulHesap.js";
 import { kabulPlakaHaritasiAl, kabulPlakasi, kabulYerHaritasiAl, kabulYeri } from "./kabulPanel.js";
 import { plakaBicimle, sayiOku } from "./kantar.js";
@@ -382,13 +383,15 @@ export function kantarIstasyonKur(yardim = {}) {
     return false;
   }
 
-  function etiketBilgisiKur({ siraNo, kod, ad, kap, kasa, kgDeger, zaman, token, bidonAdet, bidonLt }) {
+  function etiketBilgisiKur({ siraNo, kod, ad, kap, kasa, kgDeger, zaman, token, bidonAdet, bidonLt, daraBekliyor, yagKg }) {
     const ayar = kabulAyari();
     const uy = bidonUyarisi({
       netKg: kgDeger,
       bidonAdet,
       bidonLt,
       sezonRandiman: ayar.sezon_randiman,
+      gercekYagLt: yagKg,
+      daraBekliyor: Boolean(daraBekliyor),
     });
     const listeHam = anahtarlarAl().liste;
     const origin = typeof window !== "undefined" && window.location ? window.location.origin : "";
@@ -1231,7 +1234,7 @@ export function kantarIstasyonKur(yardim = {}) {
     try {
       const r = await api("/api/yaghane/kabul", "POST", govde).catch(() => null);
       if (!r || r.status !== 201 || !r.body || !r.body.kabul) {
-        bildirimGoster((r && r.body && r.body.mesaj) || "Araç kabulü açılamadı; bağlantıyı kontrol et.", "hata");
+        bildirimGoster((r && r.body && r.body.mesaj) || "Araç tartımı açılamadı; bağlantıyı kontrol et.", "hata");
         return;
       }
       const kabul = r.body.kabul;
@@ -1549,6 +1552,7 @@ export function kantarIstasyonKur(yardim = {}) {
       telGirildi: Boolean(g.tel),
       smsOnayli: smsIzin,
     });
+    const daraBekliyor = Boolean(k3.dokme && !yanit.net_kesin) || satirDaraBekliyorMu(yanit);
     const etiketVeri = etiketBilgisiKur({
       siraNo: yanit.sira_no,
       kod: yanit.kod,
@@ -1560,9 +1564,10 @@ export function kantarIstasyonKur(yardim = {}) {
       token: yanit.token,
       bidonAdet: yanit.bidon_adet,
       bidonLt: yanit.bidon_lt,
+      daraBekliyor,
+      yagKg: yanit.yag_kg,
     });
     const etiketBasildi = guvenliEtiketBas(etiketVeri);
-    const daraBekliyor = Boolean(k3.dokme && !yanit.net_kesin);
     const smsDurum = k5SmsDurumu({
       tur: k3.dokme ? "dokme" : "parcali",
       veri: st.veri,
@@ -2136,11 +2141,16 @@ export function kantarIstasyonKur(yardim = {}) {
         sonrakiBtnRef.disabled = daraEngeli || boslaBitir;
       }
       if (bidonUyariEl) {
+        const daraYok =
+          Boolean(k3.dokme) &&
+          (k3.kabul.dara_kg === null || k3.kabul.dara_kg === undefined) &&
+          (k3.kabul.net_kg === null || k3.kabul.net_kg === undefined);
         const uy = bidonUyarisi({
           netKg,
           bidonAdet: k3.bidon.adet,
           bidonLt: k3.bidon.lt,
           sezonRandiman: ayar.sezon_randiman,
+          daraBekliyor: daraYok,
         });
         if (uy) {
           bidonUyariEl.textContent = uy.metin;

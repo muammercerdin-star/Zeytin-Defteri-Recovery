@@ -62,3 +62,5 @@ node --no-warnings tests/sira_worker/yd17.mjs
 node --no-warnings tests/sira_worker/temizlik_ortahan.mjs
 # YD17.1: kullanılabilirlik düzeltmeleri (K1 goc-kasa-acilis, K8d goc-stok-2, K10b /gun sorgu ölçümü).
 node --no-warnings tests/sira_worker/yd17_1.mjs
+# YD17.3: H6 çiftçi bulma (yağhane adı esnek eşleşme, dökme kilo, ortak 404 güvenlik kuralı ve IP sınırı).
+node --no-warnings tests/sira_worker/yd17_3.mjs

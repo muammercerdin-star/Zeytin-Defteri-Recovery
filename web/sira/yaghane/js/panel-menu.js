@@ -39,14 +39,14 @@ export const MENU = [
   { id: "masraflar", grup: "Para", ad: "Masraflar", kosul: "kasa_defteri" },
   { id: "gunsonu", grup: "Para", ad: "Gün sonu", rozet: "gunsonu", rozetRenk: "sari", kosul: "kasa_defteri" },
   { id: "ureticiler", grup: "Müşteri", ad: "Üreticiler", kosul: "kasa_acik" },
-  { id: "cari", grup: "Müşteri", ad: "Cari hesaplar", rozet: "borclu", kosul: "kasa_acik" },
+  { id: "cari", grup: "Müşteri", ad: "Veresiye defteri", rozet: "borclu", kosul: "kasa_acik" },
   { id: "depo", grup: "Stok", ad: "Yağ deposu", rozet: "depo", rozetRenk: "sari", kosul: "stok_acik" },
   { id: "ambalaj", grup: "Stok", ad: "Teneke ve bidon", rozet: "ambalaj", rozetRenk: "sari", kosul: "stok_acik" },
   { id: "pirina", grup: "Stok", ad: "Pirina", kosul: "stok_acik" },
   { id: "rapor", grup: "Rapor ve işletme", ad: "Raporlar" },
   { id: "kayitlar", grup: "Rapor ve işletme", ad: "Kayıtlar" },
   { id: "bakim", grup: "Rapor ve işletme", ad: "Makine ve bakım", rozet: "bakim", rozetRenk: "sari", kosul: "bakim_acik" },
-  { id: "iz", grup: "Rapor ve işletme", ad: "İz kaydı", kosul: "iz_acik" },
+  { id: "iz", grup: "Rapor ve işletme", ad: "Kim ne yaptı", kosul: "iz_acik" },
   { id: "ayarlar", grup: "Yönetim", ad: "Ayarlar ve tarife" },
   { id: "anahtar", grup: "Yönetim", ad: "Fabrika anahtarı", nokta: "anahtar" },
   { id: "kullanicilar", grup: "Yönetim", ad: "Kullanıcılar" },
@@ -123,6 +123,17 @@ export function menuFormuKapatir(ogeId, dis) {
 }
 
 /**
+ * YD17.3 (H1): Üst sırada "+ Yeni müşteri" (#yeni-ac) düğmesinin gizlendiği sayfalar (yönetim ve Raporlar/işletme).
+ * Günlük iş, para, müşteri ve stok sayfalarında görünür.
+ */
+export const YENI_AC_GIZLI_SAYFALAR = ["ayarlar", "anahtar", "kullanicilar", "kullanim", "rapor", "kayitlar", "bakim", "iz"];
+
+/** Verilen sayfada üst sıradaki "+ Yeni müşteri" düğmesi görünür mü. */
+export function yeniAcGorunurMu(sayfa) {
+  return !YENI_AC_GIZLI_SAYFALAR.includes(String(sayfa || ""));
+}
+
+/**
  * YD17.1 (K4 + E2): Sağ üst "+ Yeni müşteri" basılınca formun açılacağı sayfa. Olağan görünümde form yalnız Canlı
  * sırada görünür (v6.css), başka sayfadan Canlı sıraya geçilir. Büyük düğmeli ekranda (saha modu) form her sayfada
  * görünür: yerinde açılır (null = sayfa değişmez), kayıttan sonra büyük düğmeli ekran görünür kalır.
@@ -136,6 +147,31 @@ export function yeniAcHedefSayfa(sayfa, sahaModu) {
 
 /** Arama kutusunun süzdüğü sayfalar: başka sayfada aranırsa Canlı sıra açılır. */
 export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
+
+/**
+ * YD17.2 (B3): Üst aramaya yazınca gidilecek sayfa. Kutu temizlenince (boş metin) bulunulan sayfada kalınır
+ * (Canlı sıra'ya atlamaz); arama sayfalarındayken de yerinde kalır.
+ */
+export function aramaHedefSayfa(metin, mevcutSayfa, kantarKilitli) {
+  if (kantarKilitli) {
+    return null;
+  }
+  if (!String(metin || "").trim()) {
+    return null;
+  }
+  if (ARAMA_SAYFALARI.includes(mevcutSayfa)) {
+    return null;
+  }
+  return SIRA_SAYFASI;
+}
+
+/** YD17.2 (B3): Sayfa değişince üst arama kutusu doluysa boşaltılır (arama yazarak geçiş hariç). */
+export function sayfaDegisinceAramaTemizlenirMi(eskiSayfa, yeniSayfa, aramaMetni, aramadan = false) {
+  if (aramadan || !eskiSayfa || eskiSayfa === yeniSayfa) {
+    return false;
+  }
+  return String(aramaMetni || "").length > 0;
+}
 
 /** Öğenin görünen adı: kosulAd'daki ayar açıksa o ad (T3a: kasa açıkken "Teslim ve tahsilat"). */
 export function ogeAdi(o, ayar) {

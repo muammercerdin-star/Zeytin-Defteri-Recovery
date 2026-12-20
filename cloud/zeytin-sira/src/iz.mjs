@@ -831,7 +831,7 @@ async function izListesi(request, env, simdi, y) {
   // YD17: şifreli kilo düzeltme sebebi (goc-duzeltme-sebep.sql); sunucu okuyamaz, tarayıcı çözer.
   const sebepVar = await gocDuzeltmeSebepVar(env.DB);
   let sql =
-    "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, ol.kabul_id, ol.kasa_id, ol.eski, ol.yeni, " +
+    "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, s.kod AS sira_kod, ol.kabul_id, ol.kasa_id, ol.eski, ol.yeni, " +
     (sebepVar ? "ol.sebep_sifreli, " : "") +
     "ol.destek, ol.islem, ol.kullanici_id, k.kullanici_adi, " +
     "ol.cihaz_id, c.ad AS cihaz_ad, c.rol AS cihaz_rol, c.ortak AS cihaz_ortak, " +
@@ -875,6 +875,7 @@ async function izListesi(request, env, simdi, y) {
       kod: x.kod,
       sira_id: bosIse(x.sira_id) ? null : Number(x.sira_id),
       sira_no: bosIse(x.sira_no) ? null : Number(x.sira_no),
+      sira_kod: x.sira_kod ? String(x.sira_kod) : null,
       kabul_id: bosIse(x.kabul_id) ? null : Number(x.kabul_id),
       kasa_id: bosIse(x.kasa_id) ? null : Number(x.kasa_id),
       eski: bosIse(x.eski) ? null : Number(x.eski),

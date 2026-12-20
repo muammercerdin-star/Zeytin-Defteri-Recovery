@@ -268,7 +268,7 @@ export function etiketKuyruguKur(yardim) {
         );
       }
       altDugmeler.append(
-        y.dugme("Hepsini basıldı say", "kucuk", async () => {
+        y.dugme("Bu etiketleri listeden kaldır", "kucuk", async () => {
           const tumAnahtarlar = [
             ...liste.map((s) => etiketAnahtari(s)),
             ...yagListe.map((e) => e.anahtar),

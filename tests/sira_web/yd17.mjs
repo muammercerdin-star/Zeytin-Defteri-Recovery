@@ -239,7 +239,8 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
     check(cagrilar.length >= 2 && cagrilar.every(([, once]) => /if \(!fissiz\) \{\s*$/.test(once)), "M3: " + ad + " içindeki her fisBas fişsizde atlanır (" + cagrilar.length + ")");
     check(!/fissiz/.test(g.replace(/if \(!fissiz\)|fissiz \? FISSIZ_NOT : ""|fissiz = false/g, "").replace(/async function \w+\([^)]*\)/, "")), "M3: " + ad + " gövdesine/isteğe fissiz alanı girmez");
   }
-  check(/Fiş yazdırılmadı; Bitenler’deki “Sıkım fişi” ile sonra basılabilir\./.test(kasa), "M3: fişsiz teslimde fişin sonra basılacağı söylenir");
+  // YD17.3 (H5): Fişsiz teslimde uzun FISSIZ_NOT kaldırıldı; bildirim tek satır (Sıra N teslim edildi · Geri al), fiş sonra Bitenler'den basılır.
+  check(kasa.includes('export function teslimBildirimMetni(siraNo)') && kasa.includes('mesaj(teslimBildirimMetni(s.sira_no), "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" })'), "M3: teslim (fişsiz dahil) tek satır bildirim ve Bitenler bağlantısı verir");
   // Sıkım fişi düğmesi teslimden sonra da durur (yağ yazılmışsa).
   check(/if \(s\.yag_kg\) \{\s*\n\s*kutu\.append\(dugme\("Sıkım fişi"/.test(kaynak("ofis.js")), "M3: Sıkım fişi teslimli satırda da var");
   // Rozet bağlantısı: tarayıcıda, cari yüklenince liste yeniden çizilir; sunucuya yeni alan gitmez.

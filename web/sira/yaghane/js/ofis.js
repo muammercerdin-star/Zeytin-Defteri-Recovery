@@ -4,6 +4,7 @@ import { SEBEP_SECENEKLERI, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
+import { bitenleriGrupla, kisaGunTarih } from "./ozet.js";
 import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
@@ -77,6 +78,8 @@ const durum = {
   ilkOkumaTamam: false,
   ilkYenidenZamanlayici: null,
   sonBenPatron: null,
+  zorlaCiz: false,
+  mesajZamanlayici: null,
 };
 const $ = (id) => document.getElementById(id);
 
@@ -85,6 +88,12 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   if (!hedef) {
     return;
   }
+  if (durum.mesajZamanlayici) {
+    clearTimeout(durum.mesajZamanlayici);
+    durum.mesajZamanlayici = null;
+  }
+  // YD17.3 (H5): Yeni bildirim gelince eskisi kalkar; bildirimler üst üste binmez.
+  hedef.textContent = "";
   const kutu = el("div", "mesaj-oge " + tur);
   kutu.setAttribute("role", tur === "hata" || tur === "uyari" ? "alert" : "status");
   kutu.append(el("span", "mesaj-metin", metin));
@@ -104,7 +113,10 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   kutu.append(kapat);
   hedef.appendChild(kutu);
   const sure = ek && ek.href ? 15000 : 12000;
-  setTimeout(() => kutu.remove(), sure);
+  durum.mesajZamanlayici = setTimeout(() => {
+    durum.mesajZamanlayici = null;
+    kutu.remove();
+  }, sure);
 }
 
 /** YD12.1 (S7): Kantar cihazı eski görünümde açılırsa da kantar ekranı kabı ve üretici yardımcısı hazır olsun. */
@@ -309,8 +321,14 @@ async function islem(yol, govde, ozet, dugmeEl = null) {
     } else if (r.status >= 400) {
       mesajGoster("Uygulanmadı: " + ozet + ". " + ((r.body && r.body.mesaj) || ""), "uyari");
     } else if (yol.endsWith("/teslim")) {
-      mesajGoster(ozet + " · yağ teslim edildi. (30 dk geri alınabilir)", "bilgilendirme", { href: "#bitenler", etiket: "Bitenler · Geri al" });
+      const mId = /\/sira\/(\d+)\/teslim$/.exec(yol);
+      const satir = mId && durum.veri && Array.isArray(durum.veri.sira)
+        ? durum.veri.sira.find((x) => Number(x.id) === Number(mId[1]))
+        : null;
+      const metin = satir && satir.sira_no ? "Sıra " + satir.sira_no + " teslim edildi" : ozet + " teslim edildi";
+      mesajGoster(metin, "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" });
     }
+    durum.zorlaCiz = true;
     await yukle();
     return r;
   } finally {
@@ -507,6 +525,7 @@ function teslimGeriDugmesi(s, yol) {
   const dk = teslimGeriKalanDk(s, Date.now());
   const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk destek-yasak", async () => {
     if (b.dataset.emin === "1") {
+      delete b.dataset.emin;
       const r = await islem(yol + "geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod, b);
       if (r && r.status === 200 && durum.panelArayuz && durum.panelArayuz.teslimGeri) {
         await durum.panelArayuz.teslimGeri();
@@ -524,7 +543,9 @@ function qrGoster(bilgi) {
   const yer = $("qr-yer");
   yer.textContent = "";
   yer.append(qrTuvali(listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam)));
-  $("qr-kod").textContent = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
+  const kisa = durum.veri && durum.veri.yaghane ? durum.veri.yaghane.kisa_ad : "";
+  const kodParca = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
+  $("qr-kod").textContent = kisa ? kodParca + " · Yağhane adı: " + kisa : kodParca;
   durum.qrBilgi = bilgi;
   $("qr-panel").classList.remove("gizli");
   $("qr-panel").scrollIntoView({ block: "center", behavior: "smooth" });
@@ -555,6 +576,7 @@ function geriDugmesi(s, yol) {
   }
   const b = dugme(geriAlMetni(s), "kucuk", () => {
     if (b.dataset.emin === "1") {
+      delete b.dataset.emin;
       islem(yol + "geri", { beklenen: s.durum }, geriAlMetni(s) + " · kod " + s.kod, b);
       return;
     }
@@ -868,7 +890,7 @@ function islemHucresi(s, ilk, son, ad) {
     const baslat = hatDugmesi(dugme("Başlat", "ana kucuk", () => baslatYap(s, baslat)));
     kutu.append(baslat, yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
-    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) };
+    const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, yag_kg: s.yag_kg, brut_kg: s.brut_kg, dara_kg: s.dara_kg, duzeltme_no: Number(s.duzeltme_no || 0) };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
     menu.append(duzenleDugmesi(s));
     const ara = araDugmesi(s);
@@ -877,6 +899,7 @@ function islemHucresi(s, ilk, son, ad) {
     }
     const iptal = dugme("İptal", "kucuk tehlike destek-yasak", () => {
       if (iptal.dataset.emin === "1") {
+        delete iptal.dataset.emin;
         islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal);
         return;
       }
@@ -922,8 +945,9 @@ function islemHucresi(s, ilk, son, ad) {
     if (geri) {
       kutu.append(geri);
     }
-    kutu.append(menuDugmesi(s, "düzenle"));
-    menu.append(duzenleDugmesi(s));
+    const duzenle = duzenleDugmesi(s);
+    duzenle.textContent = "Kilo / isim düzelt";
+    kutu.append(duzenle);
   }
   if (s.durum === "iptal") {
     const geri = geriDugmesi(s, yol);
@@ -991,9 +1015,12 @@ function yagFormu(s, yol) {
       mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
       return;
     }
+    const aktifEl = document.activeElement;
+    if (aktifEl && form.contains(aktifEl) && typeof aktifEl.blur === "function") {
+      aktifEl.blur();
+    }
     islem(yol + "yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod, kaydet);
   });
-  setTimeout(() => giris.focus(), 0);
   return form;
 }
 
@@ -1003,6 +1030,8 @@ function yagFormu(s, yol) {
  * "Yağ yaz" formu hiç açılmıyordu.
  */
 async function ciz(zorla = false) {
+  zorla = Boolean(zorla || durum.zorlaCiz);
+  durum.zorlaCiz = false;
   const v = durum.veri;
   if (!v || durum.kantarCihazi || !$("tablo")) {
     return;
@@ -1011,7 +1040,8 @@ async function ciz(zorla = false) {
     $("fabrika").textContent = v.yaghane.ad;
   }
   if ($("tarih")) {
-    $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (ofis)";
+    const rolYazi = patronOturumuMu(v) ? "patron" : v.ben.rol || "ofis";
+    $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (" + rolYazi + ")";
   }
   if ($("bekleyen")) {
     $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
@@ -1256,12 +1286,14 @@ function aktifTablo(aktifler, adMap, v) {
   }
 }
 
-/** Bitenler ve iptaller (katlanır bölüm): bitiş saati, sonuç (yağ · randıman), yağ yaz / geri al. */
+/** Bitenler ve iptaller (katlanır bölüm): bugünküler üstte, eski günler "Önceki günler" grubunda tarihle. */
 function bitenTablo(bitenler, adMap) {
   const tablo = $("biten-tablo");
   tablo.textContent = "";
   let yagsiz = 0;
-  for (const s of bitenler) {
+  const bugun = durum.veri ? durum.veri.gun : null;
+  const { bugunkuler, oncekiler } = bitenleriGrupla(bitenler, bugun);
+  const satirEkle = (s, eskiGun) => {
     const tr = el("tr");
     const ad = adMap.get(s.id);
     let sonuc = "iptal edildi";
@@ -1273,13 +1305,16 @@ function bitenTablo(bitenler, adMap) {
       sonuc = "yağ yazılmadı";
       yagsiz += 1;
     }
+    const tarih = eskiGun ? kisaGunTarih(s.gun) : "";
+    const gelisYazi = tarih ? tarih + " · " + saat(s.gelis) : saat(s.gelis);
+    const bitisYazi = tarih && s.bitis ? tarih + " · " + saat(s.bitis) : saat(s.bitis);
     tr.append(
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
       hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
-      hucre("bilgi-h", saat(s.gelis), "Geliş"),
-      hucre("bilgi-h", saat(s.bitis), "Bitiş"),
+      hucre("bilgi-h", gelisYazi, tarih ? "Tarih / Geliş" : "Geliş"),
+      hucre("bilgi-h", bitisYazi, "Bitiş"),
       hucre(sinif, sonuc, "Sonuç"),
       durumHucresi(s),
       islemHucresi(s, false, false, ad)
@@ -1291,8 +1326,25 @@ function bitenTablo(bitenler, adMap) {
     if (ayrinti) {
       tablo.append(ayrinti);
     }
+  };
+  for (const s of bugunkuler) {
+    satirEkle(s, false);
+  }
+  if (oncekiler.length) {
+    const baslikTr = el("tr", "biten-grup-satir");
+    baslikTr.dataset.grup = "onceki";
+    const baslikTd = el("td", null, "Önceki günler (" + oncekiler.length + ")");
+    baslikTd.colSpan = 9;
+    baslikTr.append(baslikTd);
+    tablo.append(baslikTr);
+    for (const s of oncekiler) {
+      satirEkle(s, true);
+    }
   }
   let ozet = bitenler.length ? bitenler.length + " müşteri" : "bugün biten yok";
+  if (oncekiler.length) {
+    ozet += " (" + bugunkuler.length + " bugün · " + oncekiler.length + " önceki günler)";
+  }
   if (yagsiz) {
     ozet += " · " + yagsiz + " yağ yazılmadı";
   }
@@ -2119,6 +2171,14 @@ function basla() {
     yenile: yukle,
     mesaj: mesajGoster,
     kapat: acikOlanlariKapat,
+    qrKapat,
+    aramaTemizle: () => {
+      if ($("ara")) {
+        $("ara").value = "";
+      }
+      durum.ara = "";
+      ciz(true);
+    },
     yeniUreticiSec,
     // YD17 (M3): cari yüklenince listedeki ödeme rozetleri yeniden çizilir.
     listeCiz: () => ciz(),

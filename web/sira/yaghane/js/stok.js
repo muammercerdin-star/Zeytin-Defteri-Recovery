@@ -878,7 +878,7 @@ function ambalajSayfasiCiz(zorla = false) {
     kutu.append(
       el("strong", null, ad),
       el("p", "panel-stok-deger", k.mevcut + " adet"),
-      el("p", k.uyari ? "panel-stok-etiket uyari" : "not", "Giren " + k.giris + " · Çıkan " + k.cikis + (k.esik !== null ? " · Eşik " + k.esik : ""))
+      el("p", k.uyari ? "panel-stok-etiket uyari" : "not", "Giren " + k.giris + " · Çıkan " + k.cikis + (k.esik !== null ? " · Şu kadar kalınca uyar: " + k.esik : ""))
     );
     izgara.append(kutu);
   }
@@ -893,11 +893,11 @@ function ambalajSayfasiCiz(zorla = false) {
 function ambalajAlimFormuCiz() {
   const af = s.ambalajForm;
   const kart = el("section", "kart panel-stok-bolum");
-  kart.append(el("h3", null, "Ambalaj alım girişi / elle düzeltme"));
+  kart.append(el("h3", null, "Teneke ve bidon ekle"));
   const form = el("form", "panel-stok-form");
   form.noValidate = true;
   const turAlani = secimAlani("Ambalaj türü", "amb-tur", AMBALAJ_TURLERI, af.tur);
-  const yonAlani = secimAlani("İşlem", "amb-yon", [["GIRIS", "Alım girişi (+)"], ["CIKIS", "Elle düşüm / fire (−)"]], af.yon);
+  const yonAlani = secimAlani("İşlem", "amb-yon", [["GIRIS", "Alım girişi (+)"], ["CIKIS", "Kırılan, eksilen"]], af.yon);
   const adetAlani = girisAlani("Adet", "amb-adet", af.adet, { mod: "numeric", yer: "örn. 200" });
   const tedAlani = girisAlani("Tedarikçi (isteğe bağlı, şifreli)", "amb-ted", af.tedarikci, { yer: "örn. Ege Teneke", uzunluk: 120 });
   const birimAlani = girisAlani("Birim alış fiyatı (TL, isteğe bağlı, şifreli)", "amb-birim", af.birimTl, { mod: "decimal", yer: "örn. 85" });
@@ -986,15 +986,15 @@ function ambalajAlimFormuCiz() {
 
 function ambalajEsikFormuCiz() {
   const kart = el("section", "kart panel-stok-bolum");
-  kart.append(el("h3", null, "Düşük stok uyarı eşiği"));
+  kart.append(el("h3", null, "Şu kadar kalınca uyar"));
   const esik = s.ambalaj.esik || { teneke16_esik: 20, bidon5_esik: 20 };
   const yesilVar = esik.bidon_yesil_esik !== undefined && esik.bidon_yesil_esik !== null;
   const form = el("form", "panel-stok-form");
   form.noValidate = true;
-  const tAlani = girisAlani("16 lt teneke eşiği (adet)", "amb-esik-t16", esik.teneke16_esik, { mod: "numeric" });
-  const bAlani = girisAlani("5 lt bidon eşiği (adet)", "amb-esik-b5", esik.bidon5_esik, { mod: "numeric" });
-  const yAlani = yesilVar ? girisAlani("Yeşil bidon eşiği (adet)", "amb-esik-yesil", esik.bidon_yesil_esik, { mod: "numeric" }) : null;
-  const kaydet = el("button", "", "Eşikleri kaydet");
+  const tAlani = girisAlani("16 lt teneke · şu kadar kalınca uyar (adet)", "amb-esik-t16", esik.teneke16_esik, { mod: "numeric" });
+  const bAlani = girisAlani("5 lt bidon · şu kadar kalınca uyar (adet)", "amb-esik-b5", esik.bidon5_esik, { mod: "numeric" });
+  const yAlani = yesilVar ? girisAlani("Yeşil bidon · şu kadar kalınca uyar (adet)", "amb-esik-yesil", esik.bidon_yesil_esik, { mod: "numeric" }) : null;
+  const kaydet = el("button", "", "Uyarı sayılarını kaydet");
   kaydet.type = "submit";
   const dugmeler = el("div", "dugmeler");
   dugmeler.append(kaydet);
@@ -1009,7 +1009,7 @@ function ambalajEsikFormuCiz() {
     const bEsik = Number(bAlani.giris.value.trim());
     const yEsik = yAlani ? Number(yAlani.giris.value.trim()) : 0;
     if (!Number.isInteger(tEsik) || tEsik < 0 || !Number.isInteger(bEsik) || bEsik < 0 || (yAlani && (!Number.isInteger(yEsik) || yEsik < 0))) {
-      mesaj("Eşik değerleri 0 veya pozitif tam sayı olmalı.", "hata");
+      mesaj("Uyarı sayıları 0 veya pozitif tam sayı olmalı.", "hata");
       return;
     }
     const govde = {
@@ -1022,10 +1022,10 @@ function ambalajEsikFormuCiz() {
     }
     const r = await api("/api/yaghane/ambalaj", "POST", govde).catch(() => null);
     if (!r || r.status !== 200) {
-      mesaj((r && r.body && r.body.mesaj) || "Eşik kaydedilemedi.", "hata");
+      mesaj((r && r.body && r.body.mesaj) || "Uyarı sayıları kaydedilemedi.", "hata");
       return;
     }
-    mesaj("Düşük stok eşikleri kaydedildi.");
+    mesaj("Uyarı sayıları kaydedildi.");
     await verileriYukle(true);
     if (s.yardim.yenile) {
       await s.yardim.yenile();
