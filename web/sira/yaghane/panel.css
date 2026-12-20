@@ -837,6 +837,8 @@ html.yeni-panel .panel-stok-ozet-tank {
 html.yeni-panel .panel-stok-ozet-tank.uyari,
 html.yeni-panel .panel-stok-kart.uyari,
 html.yeni-panel .panel-stok-mini.uyari { border-color: #C83E37; }
+html.yeni-panel .panel-stok-kart .panel-ilerleme,
+html.yeni-panel .panel-stok-ozet-tank .panel-ilerleme { background: #E3EAE0; height: 10px; }
 html.yeni-panel .panel-ilerleme-dolu.uyari { background: #C83E37; }
 html.yeni-panel .panel-stok-ozet-alt {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px;
@@ -919,6 +921,12 @@ html.yeni-panel .panel-rapor-dagitim-ust {
 html.yeni-panel .panel-rapor-bos-not,
 html.yeni-panel .panel-rapor-dip { margin: 12px 0 0; font-size: 14px; }
 html.yeni-panel .panel-rapor-tablo-kutu { margin-top: 14px; }
+html.yeni-panel .ofis-ust.rapor-ust { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+html.yeni-panel .ofis-ust.rapor-ust .kutu { min-width: 0; }
+html.yeni-panel .ofis-ust.rapor-ust .kutu .deger { font-size: clamp(18px, 1.8vw, 24px); white-space: nowrap; overflow: visible; }
+html.yeni-panel #biten-tablo tr.biten-grup-satir td {
+  background: #F4F7F2; color: var(--p-soluk); font-weight: 800; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase;
+}
 html.yeni-panel .fis-alan.a4.rapor-a4 h3 {
   margin: 4mm 0 1.5mm; font-size: 10.5pt; font-weight: 700; color: #000;
   border-bottom: 0.3mm solid #000; padding-bottom: 0.8mm;

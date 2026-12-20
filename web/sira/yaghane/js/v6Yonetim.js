@@ -6,7 +6,7 @@
 import { el } from "./ortak.js";
 import { v6HataYaz, v6IcKap, v6Izle, v6Oge } from "./v6Para.js";
 import { v6KayitlarAc } from "./v6Rapor.js";
-import { V6_GIZLI_OGELER, V6_MENU_ADLARI, YD4_GELECEK, modulSatirlari, v6SayfaAdi, v6Yonlendirme } from "./v6YonetimHesap.js";
+import { V6_GIZLI_OGELER, V6_MENU_ADLARI, modulSatirlari, v6SayfaAdi, v6Yonlendirme } from "./v6YonetimHesap.js";
 import { MASRAF_DOKUM, masrafDokumuGosterilsinMi, v6MenuAnaOgesi } from "./v6YonetimHesap.js";
 import { v6GuvenlikKur, v6GuvenlikVerisi } from "./v6Guvenlik.js";
 import { v6SistemKur, v6SistemSayfa, v6SistemVerisi } from "./v6Sistem.js";
@@ -131,7 +131,7 @@ function bakimIsle(kap) {
 // ---------------------------------------------------------------- Ayarlar ve tarife (v6-16)
 
 const SOL_KARTLAR = ["ayar-form", "kasa-ayar-kart", "dolum-ayar-kart", "kantar-ayar-kart", "kabul-ayar-kart", "arac-ayar-kart", "bakim-ayar-kart"];
-const SAG_KARTLAR = ["v6-moduller", "yetki-kart", "personel-kart", "sms-ayar-kart", "v6-yd4"];
+const SAG_KARTLAR = ["v6-moduller", "yetki-kart", "personel-kart", "sms-ayar-kart"];
 
 function sutun(id) {
   const s = v6Oge("div", "v6-ayar-sutun");
@@ -173,13 +173,6 @@ function modulCiz() {
   }
 }
 
-function yd4Karti() {
-  const kart = v6Oge("section", "kart v6-yd4");
-  kart.id = "v6-yd4";
-  kart.append(el("h3", "v6-kart-baslik", "Yoğunluk ve kapasite önerisi"), el("p", "not", YD4_GELECEK));
-  return kart;
-}
-
 /** Kartlar sütunlara yerleşir; sonradan eklenen kart (yetki.js #yetki-kart'ı formun ardına koyar) sağa alınır. */
 function ayarYerlestir() {
   if (!y.sol || !y.sag) {
@@ -214,8 +207,6 @@ function ayarlarKur(kaplar) {
   y.moduller = modulKarti();
   kap.prepend(y.sol, y.sag);
   y.sag.append(y.moduller);
-  ayarYerlestir();
-  y.sag.append(yd4Karti());
   ayarYerlestir();
   if (typeof MutationObserver === "undefined") {
     return;

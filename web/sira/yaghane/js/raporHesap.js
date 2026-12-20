@@ -168,17 +168,21 @@ function binlik(tamSayi) {
   return String(tamSayi).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-/** Türkçe sayı yazımı (yerel ayar bağımsız): binlik nokta, ondalık virgül. */
-export function sayiYaz(deger, maxOndalik, minOndalik = 0) {
+/** Türkçe sayı yazımı (yerel ayar bağımsız): binlik nokta, ondalık virgül. Sayı yoksa "—". */
+export function sayiYaz(deger, maxOndalik = 0, minOndalik = 0) {
+  if (deger === null || deger === undefined || deger === "") {
+    return "—";
+  }
   const n = Number(deger);
   if (!Number.isFinite(n)) {
-    return "–";
+    return "—";
   }
-  const carpan = Math.pow(10, maxOndalik);
+  const ondalikSinir = Number.isInteger(maxOndalik) && maxOndalik >= 0 ? maxOndalik : 0;
+  const carpan = Math.pow(10, ondalikSinir);
   const yuvarlanmis = yuvarla(n, carpan);
   const negatif = yuvarlanmis < 0;
   const mutlak = Math.abs(yuvarlanmis);
-  const sabit = mutlak.toFixed(maxOndalik);
+  const sabit = mutlak.toFixed(ondalikSinir);
   const parca = sabit.split(".");
   const tam = binlik(parca[0]);
   let ondalik = parca[1] || "";

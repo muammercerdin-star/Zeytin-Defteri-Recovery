@@ -10,7 +10,7 @@ import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari } from "./kasaDefteri
 import { YOK, dikkatSeridi, kasaSekilOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
-const g = { kap: null, veri: null, anahtarDurumu: null, gorunur: false, zamanlayici: 0 };
+const g = { kap: null, veri: null, anahtarDurumu: null, cari: null, gorunur: false, zamanlayici: 0 };
 
 function $(id) {
   return document.getElementById(id);
@@ -157,7 +157,7 @@ function kartCiz(k) {
 }
 
 function kartlarCiz(kasaSatirlari) {
-  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri());
+  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri(), g.cari);
   for (const k of kartlar) {
     kartCiz(k);
   }
@@ -262,9 +262,10 @@ export function v6GostergeSayfa(sayfa) {
 }
 
 /** Her /gun yüklemesinden sonra (ek istek yok). */
-export function v6GostergeVerisi(veri, anahtarDurumu) {
+export function v6GostergeVerisi(veri, anahtarDurumu, cariHareketler = null) {
   g.veri = veri || null;
   g.anahtarDurumu = anahtarDurumu || null;
+  g.cari = Array.isArray(cariHareketler) ? cariHareketler : null;
   ciz();
   if (g.gorunur) {
     gecikmeliCiz();

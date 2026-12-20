@@ -4,7 +4,7 @@
 // önbellek adı (caches.keys → sw.js SURUM). Ek istek yoktur. Kapasite önerisi ve ayrıntılı saklama takvimi YD4 ile gelir.
 import { el } from "./ortak.js";
 import { v6Kartlar, v6Oge } from "./v6Para.js";
-import { KISAYOLLAR, SAKLAMA_KURALLARI, YD4_GELECEK, YOK, baglantiOzeti, isabetOzeti, surumBul } from "./v6YonetimHesap.js";
+import { KISAYOLLAR, SAKLAMA_KURALLARI, YOK, baglantiOzeti, isabetOzeti, surumBul } from "./v6YonetimHesap.js";
 
 /** Veri sorumlusu yağhanedir; Zeytin Defteri veri işleyendir. Liste hukuki görüş yerine geçmez. */
 const KVKK_GOREVLERI = [
@@ -66,13 +66,11 @@ function kartlariCiz() {
 }
 
 function isabetKarti() {
-  const k = kart("v6-sistem-isabet-kart", "Tahmin isabeti ve kapasite önerisi", "Çiftçiye söylenen başlama saati ile gerçek başlama arasındaki fark (son 7 gün).");
+  const k = kart("v6-sistem-isabet-kart", "Tahmin isabeti", "Çiftçiye söylenen başlama saati ile gerçek başlama arasındaki fark (son 7 gün).");
   k.append(el("p", "v6-isabet-metin", YOK));
-  const oneri = el("div", "v6-bilgi-kutu");
-  oneri.append(el("strong", null, "Kapasite önerisi: "), el("span", null, YD4_GELECEK));
   const git = el("a", "v6-git", "Ayarlar ve tarife →");
   git.href = "#ayarlar";
-  k.append(oneri, git);
+  k.append(git);
   return k;
 }
 
@@ -94,7 +92,7 @@ function saklamaKarti() {
     li.append(govde, el("span", "v6-durum acik", r.sure));
     liste.append(li);
   }
-  k.append(liste, el("p", "not", "Ayrıntılı saklama takvimi: " + YD4_GELECEK + "."));
+  k.append(liste);
   k.append(el("p", "v6-alt-baslik", "Yağhanenin yapması gerekenler"));
   const gorev = el("ul", "v6-kvkk-gorev");
   for (const metin of KVKK_GOREVLERI) {

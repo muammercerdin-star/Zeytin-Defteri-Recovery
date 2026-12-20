@@ -715,7 +715,7 @@ function yerBolumu(sonuc) {
     const tr = el("tr");
     tr.append(
       el("td", null, y.yer),
-      el("td", "tutar", sayiYaz(y.musteriSayisi)),
+      el("td", "tutar", sayiYaz(y.musteriSayisi, 0, 0)),
       el("td", "tutar", kgYaz(y.netKg))
     );
     tbody.append(tr);

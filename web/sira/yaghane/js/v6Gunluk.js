@@ -6,6 +6,7 @@ import { el, kg } from "./ortak.js";
 import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, bitenlerOzeti, netOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, YOK } from "./v6Hesap.js";
 // Yalnız okuma: bugünkü kasa satırlarının önbellek kopyası (Kapanan tahsilat kartı); istek atmaz, yazmaz.
 import { kasaBugunSatirlari } from "./kasaDefteri.js";
+import { bitenleriGrupla } from "./ozet.js";
 import { teslimBekliyor } from "./panel-menu.js";
 
 const u = { veri: null, sayfa: null, kuruldu: false, suzgec: "" };
@@ -186,7 +187,7 @@ function teslimCiz() {
       a.removeAttribute("aria-current");
     }
   }
-  kartlariYaz(teslimOzeti(u.veri));
+  kartlariYaz(teslimOzeti(u.veri, u.cari));
 }
 
 // ---------------------------------------------------------------- Bitenler (v6-05)
@@ -256,6 +257,21 @@ function bitenlerCiz() {
     const c = BITENLER_SUZGECLERI.find((x) => x.deger === b.dataset.suzgec);
     b.textContent = c.ad + " (" + sayilar[c.deger] + ")";
   }
+  const bitenListe = sira.filter((s) => s.durum === "bitti" || s.durum === "iptal");
+  const gruplar = bitenleriGrupla(bitenListe, u.veri ? u.veri.gun : null);
+  const baslikKutu = $("v6-bitenler-liste-baslik");
+  if (baslikKutu) {
+    const h = baslikKutu.querySelector("h3");
+    const alt = baslikKutu.querySelector(".v6-liste-alt");
+    if (h) {
+      h.textContent = gruplar.oncekiler.length ? "Tamamlanan işlemler arşivi · Bugün ve önceki günler" : "Tamamlanan işlemler arşivi · Bugün";
+    }
+    if (alt) {
+      alt.textContent = gruplar.oncekiler.length
+        ? "Bugün tamamlananlar üstte; teslim bekleyen önceki günler aşağıda tarihle"
+        : "Bugün sıkımı biten, teslim edilen ve iptal edilen kayıtlar";
+    }
+  }
   const gunsonu = $("v6-gunsonu-git");
   if (gunsonu) {
     gunsonu.classList.toggle("gizli", !(ayar.kasa_acik && ayar.kasa_gunu));
@@ -289,8 +305,9 @@ export function v6GunlukSayfa(sayfa) {
 }
 
 /** Her /gun yüklemesinden sonra (ek istek yok). */
-export function v6GunlukVerisi(veri) {
+export function v6GunlukVerisi(veri, cariHareketler = null) {
   u.veri = veri || null;
+  u.cari = Array.isArray(cariHareketler) ? cariHareketler : null;
   onizlemeCiz();
   teslimCiz();
   bitenlerCiz();

@@ -628,7 +628,7 @@ function kasaAraclari(gun, bugunMu) {
     masraf.id = "kasa-masraf-gir";
     sag.append(gir, masraf);
   }
-  sag.append(baglanti("#gunsonu", "Gün sonu kapat", "dugme-bag ana"));
+  sag.append(baglanti("#gunsonu", "Gün sonuna git", "dugme-bag ana"));
   arac.append(sag);
   return arac;
 }

@@ -318,6 +318,10 @@ html.yeni-panel.v6 .v6-liste-baslik .v6-git.gizli { display: none; }
 html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="teslim"] #biten-tablo tr:not(:has(.durum.teslim)),
 html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="bitti"] #biten-tablo tr:not(:has(.durum.bitti)),
 html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="iptal"] #biten-tablo tr:not(:has(.durum.iptal)) { display: none; }
+html.yeni-panel.v6[data-sayfa="bitenler"][data-v6-suzgec="bitti"] #biten-tablo tr.biten-grup-satir { display: table-row; }
+html.yeni-panel.v6 #biten-tablo tr.biten-grup-satir td {
+  background: #F4F7F2; color: var(--p-soluk); font-weight: 800; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase;
+}
 html.yeni-panel.v6 #v6-bitenler-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* #teslim/ID onay sayfası (kasa.js; alanlar ve düğmeler aynı): solda sonuç ve dağıtım, sağda onay paneli kartı. */
@@ -456,8 +460,9 @@ html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: v
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-isletme { grid-column: 1; grid-row: span 2; }
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para,
   html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-stok { grid-column: 2; }
-  /* Dar sağ sütunda dört para kutusu tek satıra sığmıyor (tutarlar harf harf kırılıyordu): iki sütun. */
-  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para .panel-kasa-kartlar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Dar sağ sütunda dört para ve stok kutusu tek satıra sığmıyor (tutarlar ve "0 ton" harf harf kırılıyordu): iki sütun. */
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-para .panel-kasa-kartlar,
+  html.yeni-panel.v6 .v6-rapor.v6-sekme-genel > .v6-r-stok .panel-kasa-kartlar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------------------------------------------------------------- YD6 dar ekran */
@@ -471,4 +476,5 @@ html.yeni-panel.v6 .v6-rapor-sekme[aria-pressed="true"] { border-bottom-color: v
 
 /* Raporlar: dar ekranda (dizüstü) beş kart sığmıyor, sayılar "2.29 / 0 kg" diye kırılıyordu; kart en az 150 px. */
 html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar strong { overflow-wrap: normal; word-break: keep-all; }
+html.yeni-panel.v6 .v6-rapor .panel-rapor-kartlar strong,
+html.yeni-panel.v6 .v6-rapor .panel-ozet-deger { overflow-wrap: normal; word-break: keep-all; white-space: nowrap; }

@@ -179,14 +179,14 @@ export function v6Sayfa(sayfa) {
 }
 
 /** panel.js panelVerisi sonunda (aynı /api/yaghane/gun cevabı; ek istek yok). */
-export function v6Verisi(veri, anahtarDurumu) {
+export function v6Verisi(veri, anahtarDurumu, cariHareketler = null) {
   if (!k.kuruldu) {
     return;
   }
   try {
     yeniModu();
-    v6GostergeVerisi(veri, anahtarDurumu);
-    v6GunlukVerisi(veri);
+    v6GostergeVerisi(veri, anahtarDurumu, cariHareketler);
+    v6GunlukVerisi(veri, cariHareketler);
     v6ParaVerisi(veri);
   } catch (e) {
     hataYaz("veri", e);

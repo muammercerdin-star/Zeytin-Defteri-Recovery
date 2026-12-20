@@ -106,8 +106,9 @@ const AMB = {
   ];
   const say = (f) => KH.kasaSuz(sz, f).length;
   esit(["hepsi", "girisler", "masraflar", "nakit"].map(say), [5, 3, 2, 2], "kasa: mevcut süzgeç sonuçları aynı");
+  check(say("kart") === 2, "kasa: kart = yalnız kart");
   check(say("banka") === 3, "kasa: banka = havale + kart");
-  esit(Object.keys(KH.KASA_FILTRELERI), ["hepsi", "girisler", "masraflar", "nakit", "banka"], "kasa: banka sona eklendi");
+  esit(Object.keys(KH.KASA_FILTRELERI), ["hepsi", "girisler", "masraflar", "nakit", "kart", "banka"], "kasa: kart ve banka süzgeçleri listede");
   check(oku(yag, "v6.css").includes('html.yeni-panel:not(.v6) .panel-kasa-suz [data-filtre="banka"] { display: none; }'), "kasa: banka düğmesi yalnız v6'da");
 }
 

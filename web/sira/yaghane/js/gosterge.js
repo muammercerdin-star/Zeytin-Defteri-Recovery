@@ -11,6 +11,7 @@ const g = {
   kap: null,
   veri: null,
   anahtarDurumu: null,
+  cari: null,
   adlar: new Map(),
   gorunur: false,
   yardim: {},
@@ -73,7 +74,7 @@ export function gostergeYardimi(yardim) {
 function kartlarCiz() {
   const yer = $("ozet-kartlar");
   yer.textContent = "";
-  for (const k of ozetKartlari(g.veri)) {
+  for (const k of ozetKartlari(g.veri, g.cari)) {
     const kart = el("article", "panel-ozet-kart");
     kart.dataset.kart = k.id;
     const h = el("h3", "panel-ozet-kart-ad", k.baslik);
@@ -292,9 +293,10 @@ async function haftaYukle() {
 // ---------------------------------------------------------------- panel.js'in çağırdıkları
 
 /** Her /gun yüklemesinden sonra (ofis.js → panelVerisi). Sayfa görünmüyorsa yalnız saklar. */
-export function gostergeVerisi(veri, anahtarDurumu) {
+export function gostergeVerisi(veri, anahtarDurumu, cariHareketler = null) {
   g.veri = veri || null;
   g.anahtarDurumu = anahtarDurumu || null;
+  g.cari = Array.isArray(cariHareketler) ? cariHareketler : null;
   haftaYukle();
   return ciz();
 }

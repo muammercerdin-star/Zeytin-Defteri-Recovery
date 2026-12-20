@@ -3,7 +3,7 @@
 // (ozet.js, ortak.js, kantar.js, kasaHesap.js) gelir; burada yalnız ekrana yazılacak biçime getirilir.
 // Veri yoksa değer "—" olur (uç uydurulmaz).
 import { teslimBekliyor } from "./panel-menu.js";
-import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari, ilerlemeYuzdesi, randimanEki } from "./ozet.js";
+import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari, ilerlemeYuzdesi, randimanEki, satirBeklenenUcret, siraCariHaritasi } from "./ozet.js";
 import { kg, randiman, sikimUcreti, tlYazi, yagMiktar } from "./ortak.js";
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
@@ -105,7 +105,7 @@ function uretimKarti(veri) {
   };
 }
 
-function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
+function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null) {
   const ayar = veri.ayar || {};
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
   let deger = YOK;
@@ -121,7 +121,7 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
     alt = kartParca + havaleParca;
     satirEk = "Bugün giren − çıkan (kart dahil): " + tlYaz(t.net);
   }
-  const ucret = beklenenUcret(veri);
+  const ucret = beklenenUcret(veri, cariHareketler);
   let satir = "Beklenen sıkım ücreti: " + YOK;
   let satirAlt = "";
   if (ucret !== null) {
@@ -145,11 +145,11 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
  * Göstergenin üç üst kartı (sırasıyla sira, uretim, kasa). kasaSatirlari: kasa defterinin bugünkü çözülmüş satırları
  * (önbellekten; yoksa null → "—"). gunSonuAcik: kasaDefteri.gunSonuAcikMi(). gunDevri: kasaDefteri.kasaBugunDevri().
  */
-export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
+export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null) {
   if (!veri || !veri.ozet) {
     return [];
   }
-  return [siraKarti(veri), uretimKarti(veri), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri)];
+  return [siraKarti(veri), uretimKarti(veri), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler)];
 }
 
 /** Kasa kartının alt satırı: nakit / kart / havale girişleri (kuruş → TL); kasa yoksa null. */
@@ -162,7 +162,7 @@ export function kasaSekilOzeti(kasaSatirlari) {
     "Nakit: " + tlYaz(t.giris.nakit),
     "Kart: " + tlYaz(t.giris.kart),
     "IBAN / Havale: " + tlYaz(t.giris.havale),
-    "Hakkı yağ kesintisi: " + YOK,
+    "Hak yağı kesintisi: " + YOK,
   ];
 }
 
@@ -292,11 +292,12 @@ export function siraOzetiMetni(veri) {
 
 // ---------------------------------------------------------------- Teslim ve Bitenler: özet kartları
 
-function ucretToplami(liste) {
+function ucretToplami(liste, ayarUcret, cariHareketler) {
+  const harita = siraCariHaritasi(cariHareketler);
   let toplam = 0;
   let bulundu = false;
   for (const s of liste) {
-    const u = sikimUcreti(s);
+    const u = satirBeklenenUcret(s, ayarUcret, harita);
     if (u !== null && u !== undefined) {
       toplam += sayi(u);
       bulundu = true;
@@ -306,11 +307,12 @@ function ucretToplami(liste) {
 }
 
 /**
- * Teslim sayfasının üç kartı: teslim bekleyen kişi, teslim edilecek yağ, beklenen sıkım ücreti (ortak.sikimUcreti
- * ile; satırda dondurulmuş fiyat yoksa o satır sayılmaz, hiçbirinde yoksa "—").
+ * Teslim sayfasının üç kartı: teslim bekleyen kişi, teslim edilecek yağ, beklenen sıkım ücreti.
+ * YD17.2 (C12): yağı henüz yazılmamış satırlar da ayar TL/kg ile dahil edilir; ödenen satırlar düşülür.
  */
-export function teslimOzeti(veri) {
+export function teslimOzeti(veri, cariHareketler = null) {
   const birim = birimOf(veri);
+  const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
   const liste = satirlar(veri).filter(teslimBekliyor);
   liste.sort((a, b) => sayi(a.sira_no) - sayi(b.sira_no));
   let yag = 0;
@@ -323,7 +325,7 @@ export function teslimOzeti(veri) {
       yagliKg += sayi(s.kg);
     }
   }
-  const ucret = ucretToplami(liste);
+  const ucret = ucretToplami(liste, ayarUcret, cariHareketler);
   const ilk = liste.length ? siraKimligi(liste[0]) + (liste.length > 1 ? " · +" + (liste.length - 1) + " kişi" : "") : "teslim bekleyen yok";
   return [
     { id: "teslim-kisi", etiket: "Teslim bekleyen", deger: liste.length + " kişi", alt: ilk },
@@ -366,7 +368,7 @@ export function bitenlerOzeti(veri, kasaSatirlari) {
       alt: "Ort. randıman: " + (t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + randimanEki(veri) : YOK),
     },
     { id: "biten-tahsilat", etiket: "Kapanan tahsilat", deger: tahsilat, alt: tahsilatAlt },
-    { id: "biten-hak", etiket: "Hakkı yağ / emanet", deger: yagMiktar(Math.round(hak * 100) / 100, birim), alt: "hak yağı · emanet: " + YOK },
+    { id: "biten-hak", etiket: "Hak yağı / emanet", deger: yagMiktar(Math.round(hak * 100) / 100, birim), alt: "hak yağı · emanet: " + YOK },
   ];
 }
 

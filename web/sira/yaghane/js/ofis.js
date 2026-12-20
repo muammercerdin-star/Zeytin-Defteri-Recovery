@@ -4,6 +4,7 @@ import { SEBEP_SECENEKLERI, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
+import { bitenleriGrupla, kisaGunTarih } from "./ozet.js";
 import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
@@ -1014,7 +1015,8 @@ async function ciz(zorla = false) {
     $("fabrika").textContent = v.yaghane.ad;
   }
   if ($("tarih")) {
-    $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (ofis)";
+    const rolYazi = patronOturumuMu(v) ? "patron" : v.ben.rol || "ofis";
+    $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (" + rolYazi + ")";
   }
   if ($("bekleyen")) {
     $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
@@ -1259,12 +1261,14 @@ function aktifTablo(aktifler, adMap, v) {
   }
 }
 
-/** Bitenler ve iptaller (katlanır bölüm): bitiş saati, sonuç (yağ · randıman), yağ yaz / geri al. */
+/** Bitenler ve iptaller (katlanır bölüm): bugünküler üstte, eski günler "Önceki günler" grubunda tarihle. */
 function bitenTablo(bitenler, adMap) {
   const tablo = $("biten-tablo");
   tablo.textContent = "";
   let yagsiz = 0;
-  for (const s of bitenler) {
+  const bugun = durum.veri ? durum.veri.gun : null;
+  const { bugunkuler, oncekiler } = bitenleriGrupla(bitenler, bugun);
+  const satirEkle = (s, eskiGun) => {
     const tr = el("tr");
     const ad = adMap.get(s.id);
     let sonuc = "iptal edildi";
@@ -1276,13 +1280,16 @@ function bitenTablo(bitenler, adMap) {
       sonuc = "yağ yazılmadı";
       yagsiz += 1;
     }
+    const tarih = eskiGun ? kisaGunTarih(s.gun) : "";
+    const gelisYazi = tarih ? tarih + " · " + saat(s.gelis) : saat(s.gelis);
+    const bitisYazi = tarih && s.bitis ? tarih + " · " + saat(s.bitis) : saat(s.bitis);
     tr.append(
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
       hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
-      hucre("bilgi-h", saat(s.gelis), "Geliş"),
-      hucre("bilgi-h", saat(s.bitis), "Bitiş"),
+      hucre("bilgi-h", gelisYazi, tarih ? "Tarih / Geliş" : "Geliş"),
+      hucre("bilgi-h", bitisYazi, "Bitiş"),
       hucre(sinif, sonuc, "Sonuç"),
       durumHucresi(s),
       islemHucresi(s, false, false, ad)
@@ -1294,8 +1301,25 @@ function bitenTablo(bitenler, adMap) {
     if (ayrinti) {
       tablo.append(ayrinti);
     }
+  };
+  for (const s of bugunkuler) {
+    satirEkle(s, false);
+  }
+  if (oncekiler.length) {
+    const baslikTr = el("tr", "biten-grup-satir");
+    baslikTr.dataset.grup = "onceki";
+    const baslikTd = el("td", null, "Önceki günler (" + oncekiler.length + ")");
+    baslikTd.colSpan = 9;
+    baslikTr.append(baslikTd);
+    tablo.append(baslikTr);
+    for (const s of oncekiler) {
+      satirEkle(s, true);
+    }
   }
   let ozet = bitenler.length ? bitenler.length + " müşteri" : "bugün biten yok";
+  if (oncekiler.length) {
+    ozet += " (" + bugunkuler.length + " bugün · " + oncekiler.length + " önceki günler)";
+  }
   if (yagsiz) {
     ozet += " · " + yagsiz + " yağ yazılmadı";
   }

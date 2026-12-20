@@ -96,7 +96,7 @@ const mimari = oku(root, "docs/yaghane-mimari.md");
     check(mimari.includes(r.metin), "saklama: metin docs/yaghane-mimari.md'de birebir: " + r.ad);
   }
   check(mimari.includes("son 90 / 180 / 365 gündür") && mimari.includes("24 saat") && mimari.includes("90 gün"), "saklama: kaynak kurallar belgede (YD2, AGENTS istisnası)");
-  check(H.YD4_GELECEK === "YD4 ile gelecek", "YD4 metni");
+  check(!("YD4_GELECEK" in H), "YD4 iç kodu kaldırıldı (YD17.2 C2)");
 }
 
 // ---------------------------------------------------------------- 2) Sahte DOM
@@ -367,14 +367,14 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
   const sol = document.getElementById("v6-ayar-sol");
   const sag = document.getElementById("v6-ayar-sag");
   esit(sol.children.map((c) => c.id), ["ayar-form", "kasa-ayar-kart", "kantar-ayar-kart", "bakim-ayar-kart"], "ayarlar: sol sütun (mevcut kartlar, aynı düğümler)");
-  esit(sag.children.map((c) => c.id), ["v6-moduller", "sms-ayar-kart", "v6-yd4"], "ayarlar: sağ sütun");
+  esit(sag.children.map((c) => c.id), ["v6-moduller", "sms-ayar-kart"], "ayarlar: sağ sütun");
   check(ayarForm.children[0].tagName === "H3" && ayarForm.children[0].dataset.v6 === "1", "ayarlar: forma yalnız v6 başlığı eklendi");
-  check(document.getElementById("v6-yd4").textContent.includes("YD4 ile gelecek"), "ayarlar: YD4 kartı 'YD4 ile gelecek'");
+  check(document.getElementById("v6-yd4") === null, "ayarlar: YD4 iç kod kartı kaldırıldı (C2)");
   // yetki.js #yetki-kart'ı formun ardına koyar → sağ sütuna alınır.
   ayarForm.after(yeni("section", "kart yetki-kart", "yetki-kart"));
   await bekle();
   await bekle();
-  esit(sag.children.map((c) => c.id), ["v6-moduller", "yetki-kart", "sms-ayar-kart", "v6-yd4"], "ayarlar: yetki kartı sağ sütunda, modüllerin altında");
+  esit(sag.children.map((c) => c.id), ["v6-moduller", "yetki-kart", "sms-ayar-kart"], "ayarlar: yetki kartı sağ sütunda, modüllerin altında");
   check(document.getElementById("yetki-kart").parentElement === sag, "ayarlar: yetki kartı sağa taşındı");
 
   esit(v6Cocuklar(anahtar), ["v6-anahtar-durum", "v6-anahtar-yenileme", "v6-anahtar-cihazlar"], "anahtar: üç v6 kartı");
@@ -469,7 +469,7 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
   const ofisSutun = document.getElementById("v6-yetki-matrisi").querySelectorAll(".v6-matris-rol")[1];
   check(ofisSutun.textContent.includes("yalnız patronda"), "kullanıcılar: matris yönetim_patron = 1'i yansıtır");
   check(document.getElementById("v6-sistem-isabet-kart").textContent.includes("±88 dk sapma"), "sistem: tahmin isabeti /gun'dan");
-  check(document.getElementById("v6-sistem-isabet-kart").textContent.includes("YD4 ile gelecek"), "sistem: kapasite önerisi YD4 ile gelecek");
+  check(!document.getElementById("v6-sistem-isabet-kart").textContent.includes("YD4 ile gelecek"), "sistem: YD4 iç kodu yok (C2)");
   check(document.getElementById("v6-sistem-saklama-kart").textContent.includes("Onaylı üretici telefonu"), "sistem: saklama listesinde üretici telefonu");
   esit(v6Cocuklar(kullanim), ["v6-sistem-kartlar", "v6-sistem-izgara"], "sistem: veri gelince kartlar çoğalmaz");
 

@@ -1,13 +1,10 @@
 // YD7 — yeni panel düzeni (v6) "Yönetim": saf yardımcılar. DOM oluşturmaz; tarayıcıda v6Yonetim.js, v6Guvenlik.js ve
 // v6Sistem.js, Node'da tests/sira_web/v6yonetim.mjs kullanır. Yeni iş kuralı yoktur: değerler /gun cevabından ve sayfada
-// zaten olan bilgilerden gelir; verisi olmayan alan "—" ya da "YD4 ile gelecek" olur. Metinler docs/yaghane-mimari.md
+// zaten olan bilgilerden gelir; verisi olmayan alan "—" olur. Metinler docs/yaghane-mimari.md
 // (YD1 yönetim yetkisi, YD2 üretici telefonu, T11 SMS) ve AGENTS.md ile birebir tutarlı tutulur.
 import { YOK } from "./v6ParaHesap.js";
 
 export { YOK };
-
-/** Verisi YD4 (birim, kapasite, saklama) ile gelecek alanların metni. */
-export const YD4_GELECEK = "YD4 ile gelecek";
 
 /** v6 menüsünde yeni adı olan öğeler (MENU dizisi değişmez; ad yalnız yeni görünümde ekrana yazılır). */
 export const V6_MENU_ADLARI = { kullanim: "Sistem & Kullanım" };

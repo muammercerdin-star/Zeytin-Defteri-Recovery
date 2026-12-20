@@ -54,25 +54,40 @@ export const OLAY_ADLARI = {
 const HEDEF_CIHAZLI_KODLAR = new Set(["CIHAZ_EKLENDI", "CIHAZ_IPTAL"]);
 
 /**
- * Aynı dökme araç için "Araç geldi" (KABUL_ACILDI) ve hemen ardından "Kayıt açıldı" (PARCA_KAYDEDILDI)
- * iki satır olmasın: dökmede mal sahibi kaydı varsa KABUL_ACILDI satırı listeden düşer (saf).
- * Parçalı araçta ilk tartım ayrı bilgi olduğu için iki satır da kalır. "İsim sonra" kabulü tek başına görünür.
+ * İz satırlarını tekilleştirir (saf):
+ * 1) Aynı dökme araç için KABUL_ACILDI + PARCA_KAYDEDILDI varsa KABUL_ACILDI düşer.
+ * 2) YD17.2 (C11): Aynı kilo düzeltmesinde sunucu Android Patron uyumu için KILO_DEGISTI ve
+ *    KAYIT_DUZELTILDI'yi aynı batch'te yazar; aynı sira_id + zaman için KAYIT_DUZELTILDI varsa
+ *    tekrar eden KILO_DEGISTI satırı ekranda tek satıra katlanır.
  */
 export function izSatirlariBirlestir(kayitlar) {
   if (!Array.isArray(kayitlar)) {
     return [];
   }
   const parcaliKabul = new Set();
+  const duzeltilenAnahtar = new Set();
   for (const k of kayitlar) {
-    if (k && k.kod === "PARCA_KAYDEDILDI" && k.kabul_id !== null && k.kabul_id !== undefined && k.islem === "dokme") {
+    if (!k) {
+      continue;
+    }
+    if (k.kod === "PARCA_KAYDEDILDI" && k.kabul_id !== null && k.kabul_id !== undefined && k.islem === "dokme") {
       parcaliKabul.add(Number(k.kabul_id));
+    }
+    if (k.kod === "KAYIT_DUZELTILDI" && k.sira_id !== null && k.sira_id !== undefined) {
+      duzeltilenAnahtar.add(Number(k.sira_id) + "|" + Number(k.zaman || 0));
     }
   }
   return kayitlar.filter((k) => {
-    if (!k || k.kod !== "KABUL_ACILDI" || k.islem !== "dokme") {
-      return true;
+    if (!k) {
+      return false;
     }
-    return !parcaliKabul.has(Number(k.kabul_id));
+    if (k.kod === "KABUL_ACILDI" && k.islem === "dokme") {
+      return !parcaliKabul.has(Number(k.kabul_id));
+    }
+    if (k.kod === "KILO_DEGISTI" && k.sira_id !== null && k.sira_id !== undefined) {
+      return !duzeltilenAnahtar.has(Number(k.sira_id) + "|" + Number(k.zaman || 0));
+    }
+    return true;
   });
 }
 
@@ -306,10 +321,22 @@ export function izAyrintiMetni(kayit) {
       parcalar.push("Brüt " + kgYazi(kayit.yeni));
     }
   } else if (kod === "KILO_DEGISTI") {
+    if (kayit.sira_no) {
+      parcalar.push("Sıra " + kayit.sira_no);
+    }
+    if (kayit.sira_kod) {
+      parcalar.push("Kod " + kayit.sira_kod);
+    }
     if (eskiVar && yeniVar) {
       parcalar.push(sayiYazi(kayit.eski) + " → " + kgYazi(kayit.yeni));
     }
   } else if (kod === "KAYIT_DUZELTILDI") {
+    if (kayit.sira_no) {
+      parcalar.push("Sıra " + kayit.sira_no);
+    }
+    if (kayit.sira_kod) {
+      parcalar.push("Kod " + kayit.sira_kod);
+    }
     if (islem.includes("yag")) {
       if (eskiVar && yeniVar) {
         parcalar.push("Yağ " + sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni));

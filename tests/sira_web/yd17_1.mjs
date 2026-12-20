@@ -246,7 +246,7 @@ function esit(a, b, m) {
   };
   const gs = VP.gunSonuKartlari(veri, stokOzet, true, cariSatirlar);
   check(gs[2].deger === "2 adet · 1.100 TL", "K8a Gün sonu satılan yeşil bidon adedi ve tutarı (" + gs[2].deger + ")");
-  check(gs[2].alt.includes("Yeşil bidon 2 (1.100 TL)"), "K8a Gün sonu alt metinde yeşil bidon adedi ve tutarı (" + gs[2].alt + ")");
+  check(gs[2].alt.includes("Yeşil bidon: 2 (1.100 TL)"), "K8a Gün sonu alt metinde yeşil bidon adedi ve tutarı (" + gs[2].alt + ")");
   check(gs[3].deger === "4.800 TL", "K8a Gün sonu bugün yazılan veresiye toplamı (" + gs[3].deger + ")");
   check(gs[3].alt.includes("Borç 4.800 TL · Tahsilat 0 TL"), "K8a Gün sonu veresiye borç/tahsilat kırılımı (" + gs[3].alt + ")");
 
