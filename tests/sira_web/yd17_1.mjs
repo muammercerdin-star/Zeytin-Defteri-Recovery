@@ -151,5 +151,24 @@ function esit(a, b, m) {
   esit(gecenSayfa, sayfalar.length, "K4 tüm " + sayfalar.length + " sayfada + Yeni müşteri formu açılır");
 }
 
+// ---------------------------------------------------------------- K5: Yeni müşteri formu alan sırası ve kantar seçeneği
+{
+  const css = oku(yag, "v6.css");
+  const adIdx = css.indexOf("> div:has(#y-ad) { order: 1; }");
+  const kapIdx = css.indexOf("> div:has(.kap-sec) { order: 2; }");
+  const kasaIdx = css.indexOf("> #y-kasa-kutu { order: 3; }");
+  const kgIdx = css.indexOf("> div:has(#y-kg) { order: 4; }");
+  const ykIdx = css.indexOf("> #yk-kutu { order: 5; }");
+  check(adIdx > 0 && kapIdx > adIdx && kasaIdx > kapIdx && kgIdx > kasaIdx && ykIdx > kgIdx, "K5 sıra: İsim → nasıl geldi → çuval/kasa → kilo → araçla tartılacak");
+
+  const kp = oku(js, "kantarPanel.js");
+  check(kp.includes('aracli.id = "yk-aracli"') && kp.includes("Araçla tartılacak"), "K5 brüt/dara yalnız Araçla tartılacak seçilince açılır");
+  check(kp.includes("!kp.yeniEleman.aracli.checked"), "K5 araçla tartılacak kapalıyken kantarFormOku boş döner");
+
+  const vg = oku(js, "v6Gunluk.js");
+  check(!vg.includes("v6-yeni-sira") && !vg.includes("VERİLECEK SIRA"), "K5 Verilecek sıra #N kaldırıldı");
+  check(!vg.includes("(geçici)") && vg.includes("dara bekleniyor"), "K5 (geçici) yerine dara bekleniyor yazar");
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");
 process.exit(bad ? 1 : 0);

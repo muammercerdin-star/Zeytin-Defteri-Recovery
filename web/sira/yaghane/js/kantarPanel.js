@@ -781,6 +781,14 @@ function yeniFormKantarKur() {
   }
   const kutu = el("div", "ayarlar panel-kantar-yeni gizli");
   kutu.id = "yk-kutu";
+  // YD17.1 (K5): Brüt / dara alanları yalnız "Araçla tartılacak" seçilince açılır; aksi hâlde düz kilo girilir.
+  const secim = el("label", "secim-satir panel-kantar-secim");
+  const aracli = el("input");
+  aracli.type = "checkbox";
+  aracli.id = "yk-aracli";
+  secim.append(aracli, document.createTextNode("Araçla tartılacak (brüt / dara)"));
+  const alanlar = el("div", "panel-kantar-yeni-alanlar gizli");
+  alanlar.id = "yk-alanlar";
   const plaka = alanKutusu("Plaka (şifreli gider · hafızadan tanır)", "yk-plaka");
   plaka.g.maxLength = 20;
   plaka.g.placeholder = "örn. 45 ABC 123";
@@ -826,6 +834,23 @@ function yeniFormKantarKur() {
     kp.tartimKaynak = "ELLE";
     yeniFormNetGuncelle();
   };
+  aracli.addEventListener("change", () => {
+    alanlar.classList.toggle("gizli", !aracli.checked);
+    if (!aracli.checked) {
+      plaka.g.value = "";
+      brut.g.value = "";
+      tahmini.g.value = "";
+      dara.g.value = "";
+      hataEl.textContent = "";
+      hataEl.classList.add("gizli");
+      eslesmeKutu.textContent = "";
+      eslesmeKutu.classList.add("gizli");
+      kp.yeniFormSecim = bosYeniFormSecimi();
+      kp.tartimKaynak = "ELLE";
+    } else {
+      plaka.g.focus();
+    }
+  });
   plaka.g.addEventListener("input", () => yeniFormEslesmeGuncelle());
   brut.g.addEventListener("input", guncelle);
   dara.g.addEventListener("input", guncelle);
@@ -840,10 +865,11 @@ function yeniFormKantarKur() {
       }
     });
   }
-  kutu.append(plaka.sar, eslesmeKutu, brut.sar, tahmini.sar, dara.sar, hataEl, canli, dugmeler);
-  ayarlar.insertBefore(kutu, kgKutu);
+  alanlar.append(plaka.sar, eslesmeKutu, brut.sar, tahmini.sar, dara.sar, hataEl, canli, dugmeler);
+  kutu.append(secim, alanlar);
+  kgKutu.after(kutu);
   kp.yeniKutu = kutu;
-  kp.yeniEleman = { plaka: plaka.g, eslesme: eslesmeKutu, brut: brut.g, tahmini: tahmini.g, dara: dara.g, hata: hataEl };
+  kp.yeniEleman = { aracli, alanlar, plaka: plaka.g, eslesme: eslesmeKutu, brut: brut.g, tahmini: tahmini.g, dara: dara.g, hata: hataEl };
 }
 
 function yeniFormNetGuncelle() {
@@ -881,7 +907,7 @@ function yeniFormNetGuncelle() {
 }
 
 export function kantarFormOku() {
-  if (!kantarAcikMi() || !kp.yeniEleman) {
+  if (!kantarAcikMi() || !kp.yeniEleman || !kp.yeniEleman.aracli || !kp.yeniEleman.aracli.checked) {
     return {};
   }
   return {
@@ -899,6 +925,12 @@ export function kantarFormSifirla() {
   if (!kp.yeniEleman) {
     return;
   }
+  if (kp.yeniEleman.aracli) {
+    kp.yeniEleman.aracli.checked = false;
+  }
+  if (kp.yeniEleman.alanlar) {
+    kp.yeniEleman.alanlar.classList.add("gizli");
+  }
   kp.yeniEleman.plaka.value = "";
   kp.yeniEleman.brut.value = "";
   kp.yeniEleman.tahmini.value = "";
@@ -915,9 +947,9 @@ export function kantarFormSifirla() {
   kp.tartimKaynak = "ELLE";
 }
 
-/** Kantar açıkken #yeni-form açıldığında plaka kutusunu odaklar; kapalıysa false döner. */
+/** Kantar açık ve "Araçla tartılacak" seçiliyse plaka kutusunu odaklar; yoksa false (odak #y-ad'a gider). */
 export function kantarFormOdakla() {
-  if (!kantarAcikMi() || !kp.yeniEleman || !kp.yeniEleman.plaka) {
+  if (!kantarAcikMi() || !kp.yeniEleman || !kp.yeniEleman.aracli || !kp.yeniEleman.aracli.checked || !kp.yeniEleman.plaka) {
     return false;
   }
   kp.yeniEleman.plaka.focus();

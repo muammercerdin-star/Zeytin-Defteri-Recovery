@@ -1912,8 +1912,8 @@ function basla() {
   if ($("yeni-ac") && $("yeni-form")) {
     $("yeni-ac").addEventListener("click", () => {
       $("yeni-form").classList.remove("gizli");
-      if (!kantarFormOdakla() && $("y-kasa")) {
-        $("y-kasa").focus();
+      if (!kantarFormOdakla() && $("y-ad")) {
+        $("y-ad").focus();
       }
     });
   }

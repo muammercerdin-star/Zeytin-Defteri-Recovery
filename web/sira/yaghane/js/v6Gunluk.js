@@ -3,7 +3,7 @@
 // başlık/özet/önizleme öğeleri eklenir ve görünüm sınıfları konur. Gönderim, kayıt, para ve kantar mantığı yoktur:
 // yeni müşteri formunda yalnız alanlar okunup önizleme yazılır (değer değiştirilmez).
 import { el, kg } from "./ortak.js";
-import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, bitenlerOzeti, netOnizleme, siraOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, YOK } from "./v6Hesap.js";
+import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, bitenlerOzeti, netOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, YOK } from "./v6Hesap.js";
 // Yalnız okuma: bugünkü kasa satırlarının önbellek kopyası (Kapanan tahsilat kartı); istek atmaz, yazmaz.
 import { kasaBugunSatirlari } from "./kasaDefteri.js";
 import { teslimBekliyor } from "./panel-menu.js";
@@ -41,9 +41,8 @@ function onizlemeBlogu(id, etiket) {
 }
 
 /**
- * Mevcut #yeni-form'a (ofis.js) yalnız görünüm öğeleri eklenir: iki sütun başlığı, net zeytin ve verilecek sıra
- * önizlemesi, altta bugünkü sıra özeti. Alanların yeri CSS ızgarasıyla değişir (DOM sırası ve id'ler aynı;
- * kantarPanel'in #y-kg'ye göre eklediği #yk-kutu da yerinde kalır).
+ * Mevcut #yeni-form'a (ofis.js) yalnız görünüm öğeleri eklenir: net zeytin önizlemesi ve altta bugünkü sıra özeti.
+ * YD17.1 (K5): Sıra İsim → nasıl geldi → kaç çuval → kaç kilo → araçla tartılacak; "Verilecek sıra #N" kaldırıldı.
  */
 function yeniKur() {
   const form = $("yeni-form");
@@ -52,15 +51,10 @@ function yeniKur() {
     return;
   }
   form.classList.add("v6-yeni-form");
-  const s1 = el("h3", "v6-yeni-sutun v6-yeni-sutun-1", "1. Üretici & geliş şekli");
-  s1.id = "v6-yeni-sutun-1";
-  const s2 = el("h3", "v6-yeni-sutun v6-yeni-sutun-2", "2. Kantar & tartım hesabı");
-  s2.id = "v6-yeni-sutun-2";
-  ayarlar.prepend(s1, s2);
   const onizleme = el("div", "v6-yeni-onizleme");
   onizleme.id = "v6-yeni-onizleme";
   onizleme.setAttribute("aria-live", "polite");
-  onizleme.append(onizlemeBlogu("v6-yeni-net", "NET ZEYTİN:"), onizlemeBlogu("v6-yeni-sira", "VERİLECEK SIRA:"));
+  onizleme.append(onizlemeBlogu("v6-yeni-net", "NET ZEYTİN:"));
   ayarlar.append(onizleme);
   const ozet = el("div", "v6-sira-ozeti");
   ozet.id = "v6-sira-ozeti";
@@ -86,7 +80,8 @@ function yeniKur() {
 
 function kantarAlanlariAcikMi() {
   const kutu = $("yk-kutu");
-  return Boolean(kutu) && !kutu.classList.contains("gizli");
+  const aracli = $("yk-aracli");
+  return Boolean(kutu && !kutu.classList.contains("gizli") && aracli && aracli.checked);
 }
 
 function onizlemeCiz() {
@@ -101,15 +96,8 @@ function onizlemeCiz() {
     alanlar.tahminiDara = deger("yk-tahmini-dara");
   }
   const net = netOnizleme(alanlar);
-  netEl.textContent = net.kg === null ? YOK : kg(net.kg) + (net.gecici ? " (geçici)" : "");
+  netEl.textContent = net.kg === null ? YOK : kg(net.kg) + (net.gecici ? " · dara bekleniyor" : "");
   $("v6-yeni-net-alt").textContent = net.hata || net.metin || "kilo girilince hesaplanır";
-  const s = siraOnizleme(u.veri);
-  $("v6-yeni-sira").textContent = u.veri ? "#" + s.no : YOK;
-  let alt = "kod sıraya ekleyince verilir";
-  if (s.sonTahmini) {
-    alt += " · sıra sonu " + s.sonTahmini;
-  }
-  $("v6-yeni-sira-alt").textContent = alt;
   const ozet = $("v6-sira-ozeti-yazi");
   if (ozet) {
     ozet.textContent = siraOzetiMetni(u.veri);
