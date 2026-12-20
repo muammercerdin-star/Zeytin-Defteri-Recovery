@@ -12,6 +12,8 @@ const oku = (...yol) => readFileSync(join(...yol), "utf8");
 
 const PM = await yukle("panel-menu.js");
 const VH = await yukle("v6Hesap.js");
+const SH = await yukle("sahaHesap.js");
+const CR = await yukle("cari.js");
 
 let n = 0;
 let bad = 0;
@@ -68,6 +70,96 @@ function esit(a, b, m) {
       "H1 " + s + " sayfasında #yeni-ac CSS ile gizli"
     );
   }
+}
+
+// ---------------------------------------------------------------- H2: Teslim bekleyen sırası/kod/tarih, diğer kayıt uyarısı ve önceki bakiye
+{
+  const veri = {
+    gun: "2026-12-20",
+    ayar: { kasa_acik: 1, kasa_gunu: "2026-12-20", ucret_kg: 5 },
+    sira: [
+      // Dünkü kayıt: sıra no küçük ama önceki gün (19.12)
+      { id: 101, sira_no: 1, kod: "9259", gun: "2026-12-19", kap: "kasa", kasa: 6, kg: 300, durum: "bitti", yag_kg: 60, teslim: null, uretici_id: 5 },
+      // İki gün önceki kayıt (18.12)
+      { id: 102, sira_no: 2, kod: "7111", gun: "2026-12-18", kap: "kasa", kasa: 4, kg: 200, durum: "bitti", yag_kg: 40, teslim: null, uretici_id: 6 },
+      // Bugünkü kayıt: sıra no daha büyük ama BUGÜN (20.12)
+      { id: 103, sira_no: 7, kod: "4102", gun: "2026-12-20", kap: "cuval", kasa: 8, kg: 400, durum: "bitti", yag_kg: 80, teslim: null, uretici_id: 5 },
+      // Bugünkü yağsız kayıt: bugünküler içinde hazırdan sonra, ama dünkülerden önce
+      { id: 104, sira_no: 8, kod: "4103", gun: "2026-12-20", kap: "kasa", kasa: 5, kg: 250, durum: "bitti", yag_kg: null, teslim: null },
+      // Teslim edilmiş kayıt: bekleyenlere girmez
+      { id: 105, sira_no: 3, kod: "4100", gun: "2026-12-20", kap: "kasa", kasa: 3, kg: 150, durum: "bitti", yag_kg: 30, teslim: 1700000000000, uretici_id: 5 },
+    ],
+  };
+  const adlar = new Map([
+    [101, "TEST Ahmet"],
+    [102, "Mehmet Kaya"],
+    [103, "TEST Ahmet"],
+    [104, "Ayşe Yılmaz"],
+    [105, "TEST Ahmet"],
+  ]);
+  const kv = SH.sahaKartVerisi(veri, adlar);
+  esit(kv.teslim.toplam, 4, "H2 teslim bekleyen toplam 4 (teslim edilen hariç)");
+  esit(
+    kv.teslim.liste.map((x) => [x.id, x.kod, x.eskiTarih]),
+    [
+      [103, "4102", ""],
+      [104, "4103", ""],
+      [101, "9259", "19.12"],
+      [102, "7111", "18.12"],
+    ],
+    "H2 kartta önce bugünküler (hazır→yağsız), sonra eskiler (yeniden eskiye); her satırda kod, eskilerde tarih"
+  );
+  esit(kv.teslim.ilk.kod, "4102", "H2 bugünkü TEST Ahmet (4102) dünkü TEST Ahmet (9259) yerine öne çıkar");
+  esit(kv.teslim.ilk.eskiTarih, "", "H2 bugünkü kayıtta eski tarih yok");
+
+  // v6 teslimOzeti de önce bugünkünü seçer; yalnız eski kayıt varsa tarih yazar
+  const tOzet = VH.teslimOzeti(veri);
+  esit(tOzet[0].alt, "Sıra 7 · Kod 4102 · +3 kişi", "H2 v6 teslimOzeti önce bugünkü sırayı gösterir");
+  const yalnizEski = { ...veri, sira: [veri.sira[0]] };
+  esit(VH.teslimOzeti(yalnizEski)[0].alt, "Sıra 1 · Kod 9259 · 19.12", "H2 yalnız eski bekleyen varsa kod ve tarih yazılır");
+
+  // Aynı kişinin bekleyen başka kaydı uyarısı (ad ile ve uretici_id ile)
+  const diger1 = CR.ayniKisininDigerBekleyenleri(veri.sira, veri.sira[2], {
+    ureticiId: 5,
+    ad: "TEST Ahmet",
+    adlar,
+    bugun: "2026-12-20",
+  });
+  esit(diger1.map((x) => [x.id, x.kod, x.tarihYazi]), [[101, "9259", "19.12"]], "H2 bugünkü 4102 tesliminde dünkü 9259 bulunur (teslim edilen 105 hariç)");
+  esit(
+    CR.bekleyenDigerKayitUyarisi(diger1),
+    "Bu kişinin bekleyen bir kaydı daha var (Kod 9259, 19.12)",
+    "H2 tek bekleyen diğer kayıt için istenen uyarı metni"
+  );
+
+  // uretici_id boş olsa bile tarayıcıda çözülmüş adla (Türkçe duyarsız) bulunur
+  const adla = CR.ayniKisininDigerBekleyenleri(
+    [{ id: 201, sira_no: 2, kod: "8888", gun: "2026-12-19", durum: "bitti", yag_kg: 50, teslim: null }],
+    { id: 202 },
+    { ureticiId: null, ad: "test ahmet", adlar: new Map([[201, "TEST Ahmet"]]), bugun: "2026-12-20" }
+  );
+  esit(CR.bekleyenDigerKayitUyarisi(adla), "Bu kişinin bekleyen bir kaydı daha var (Kod 8888, 19.12)", "H2 ad eşleşmesiyle diğer bekleyen kayıt uyarısı");
+
+  // Çoklu diğer kayıt uyarısı
+  const coklu = CR.bekleyenDigerKayitUyarisi([
+    { kod: "9259", tarihYazi: "19.12" },
+    { kod: "7111", tarihYazi: "18.12" },
+  ]);
+  esit(coklu, "Bu kişinin bekleyen 2 kaydı daha var (Kod 9259, 19.12 · Kod 7111, 18.12)", "H2 çoklu bekleyen kayıt uyarısı");
+
+  // Kaynak doğrulaması: saha.js kod+tarih, kasa.js taze cari yükleme + üretici seçilmedi + 1-2-3 korunumu
+  const sahaJs = oku(js, "saha.js");
+  check(sahaJs.includes('"Kod " + ilk.kod') && sahaJs.includes("ilk.eskiTarih") && sahaJs.includes("panel-saha-teslim-diger"), "H2 saha.js teslim kartında kod ve eski tarih yazılır");
+  const kasaJs = oku(js, "kasa.js");
+  check(kasaJs.includes('const yeniTeslim = sayfa === "teslim-et" && onceki !== sayfa + "|" + k.kimlik;'), "H2 teslim sayfasına her girişte taze cari yüklenir (bayat önbellek düzeltmesi)");
+  check(kasaJs.includes('id = "teslim-diger-kayit-uyari"') && kasaJs.includes("ayniKisininDigerBekleyenleri("), "H2 teslim ekranında diğer bekleyen kayıt uyarısı bağlı");
+  check(kasaJs.includes('"— (üretici seçilmedi)"') && kasaJs.includes("onceEksik"), "H2 üretici seçilmeden 0 TL demez ve çözülemeyen kayıt uyarısı verir");
+  check(
+    kasaJs.includes('"1 · Sıkım ücreti nasıl ödenecek?"') &&
+      kasaJs.includes('"2 · Yağ nasıl teslim edilecek?"') &&
+      kasaJs.includes('"3 · Ödeme"'),
+    "H2 teslim ekranındaki 1-2-3 düzeni korunur"
+  );
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");

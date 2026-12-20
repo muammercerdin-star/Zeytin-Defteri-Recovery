@@ -677,14 +677,43 @@ function teslimKarti(teslim) {
   }
   const ilk = teslim.ilk;
   k.append(el("p", "panel-saha-baslik", (ilk.siraNo ? ilk.siraNo + " · " : "") + ilk.ad));
-  let alt = ilk.tartim;
+  const altParca = [];
+  if (ilk.kod) {
+    altParca.push("Kod " + ilk.kod);
+  }
+  if (ilk.eskiTarih) {
+    altParca.push(ilk.eskiTarih);
+  }
+  altParca.push(ilk.tartim);
   if (!ilk.hazir) {
-    alt += " · yağ yazılmadı";
+    altParca.push("yağ yazılmadı");
   }
-  if (teslim.toplam > 1) {
-    alt += " · +" + (teslim.toplam - 1) + " kişi";
+  k.append(el("p", "panel-saha-alt", altParca.join(" · ")));
+  const digerler = Array.isArray(teslim.liste) ? teslim.liste.slice(1) : [];
+  if (digerler.length) {
+    const ul = el("ul", "panel-saha-teslim-diger");
+    for (const x of digerler.slice(0, 2)) {
+      const parca = [(x.siraNo ? "#" + x.siraNo + " " : "") + x.ad];
+      if (x.kod) {
+        parca.push("Kod " + x.kod);
+      }
+      if (x.eskiTarih) {
+        parca.push(x.eskiTarih);
+      }
+      if (!x.hazir) {
+        parca.push("yağ yok");
+      }
+      ul.append(el("li", null, parca.join(" · ")));
+    }
+    if (digerler.length > 2) {
+      const kalan = el("li", "panel-saha-teslim-fazla");
+      const git = el("a", null, "+" + (digerler.length - 2) + " kişi daha →");
+      git.href = "#teslim";
+      kalan.append(git);
+      ul.append(kalan);
+    }
+    k.append(ul);
   }
-  k.append(el("p", "panel-saha-alt", alt));
   const etiket = ilk.hazir ? "Teslim et" : "Yağ yaz";
   const b = dugme(etiket, "ana panel-saha-dugme destek-yasak", () => teslimTik(ilk, b));
   b.id = "saha-teslim-et";

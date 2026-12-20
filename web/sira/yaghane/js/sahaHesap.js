@@ -2,6 +2,7 @@
 // Tarayıcıda saha.js ve ofis.js kullanır; Node'da tests/sira_web doğrudan sınar.
 import { teslimBekliyor } from "./panel-menu.js";
 import { kg, saat, tartimYazi } from "./ortak.js";
+import { kisaGunTarih } from "./ozet.js";
 
 /** Saha modu tarayıcı ayarı ("1" = açık; "0" ya da yok = kapalı). "zd_" önekli olduğu için çıkışta silinmez. */
 export const SAHA_ANAHTARI = "zd_saha_modu";
@@ -118,19 +119,43 @@ export function oneriyiKapat(depo) {
 }
 
 /**
+ * YD17.3 (H2): Teslim bekleyenleri sıralar: önce bugünküler, sonra önceki günler (tarih yeniden eskiye).
+ * Aynı gün grubunda yağı yazılmış hazır satırlar önce, sonra sıra numarası artan.
+ */
+export function teslimOncelikSirala(liste, bugun) {
+  const bugunMu = (s) => !bugun || !s.gun || s.gun === bugun;
+  return (liste || []).slice().sort((a, b) => {
+    const aBugun = bugunMu(a);
+    const bBugun = bugunMu(b);
+    if (aBugun !== bBugun) {
+      return aBugun ? -1 : 1;
+    }
+    if (!aBugun && !bBugun && a.gun !== b.gun) {
+      return String(b.gun || "").localeCompare(String(a.gun || ""));
+    }
+    const aHazir = Boolean(a.yag_kg) ? 1 : 0;
+    const bHazir = Boolean(b.yag_kg) ? 1 : 0;
+    if (aHazir !== bHazir) {
+      return bHazir - aHazir;
+    }
+    return sayi(a.sira_no) - sayi(b.sira_no);
+  });
+}
+
+/**
  * Saha modu hızlı kartları ve bekleyenler listesi.
- * Hatta: en erken başlayan işleniyor; Sıradaki: ilk bekleyen; Teslim bekleyen: bitip teslim edilmeyenler.
+ * Hatta: en erken başlayan işleniyor; Sıradaki: ilk bekleyen; Teslim bekleyen: önce bugünküler, sonra önceki günler.
  * T5 açıksa (ayar.stok_acik) dördüncü kart (Depo/teneke hareketi) bayrağı true olur.
  */
 export function sahaKartVerisi(veri, adlar) {
   const hepsi = satirlar(veri);
   const ayar = (veri && veri.ayar) || {};
+  const bugun = veri && veri.gun ? veri.gun : null;
   const islenenler = hepsi.filter((s) => s.durum === "isleniyor");
   islenenler.sort((a, b) => sayi(a.baslama) - sayi(b.baslama));
   const sirada = hepsi.filter((s) => s.durum === "sirada");
   sirada.sort((a, b) => sayi(a.konum) - sayi(b.konum));
-  const teslimler = hepsi.filter(teslimBekliyor);
-  teslimler.sort((a, b) => sayi(a.sira_no) - sayi(b.sira_no));
+  const teslimler = teslimOncelikSirala(hepsi.filter(teslimBekliyor), bugun);
 
   let hatta = null;
   if (islenenler.length) {
@@ -166,21 +191,24 @@ export function sahaKartVerisi(veri, adlar) {
 
   const hazirlar = teslimler.filter((s) => Boolean(s.yag_kg));
   const yagsizlar = teslimler.filter((s) => !s.yag_kg);
-  const ilkSatir = hazirlar[0] || yagsizlar[0] || null;
-  let ilkTeslim = null;
-  if (ilkSatir) {
-    ilkTeslim = {
-      id: ilkSatir.id,
-      siraNo: ilkSatir.sira_no,
-      kod: ilkSatir.kod,
-      ad: kimlik(ilkSatir, adlar),
-      tartim: tartimYazi(ilkSatir.kap, ilkSatir.kasa, ilkSatir.kg),
-      kg: kg(ilkSatir.kg),
-      hazir: Boolean(ilkSatir.yag_kg),
-      yagKg: ilkSatir.yag_kg || null,
-      ham: ilkSatir,
+  const teslimListe = teslimler.map((s) => {
+    const eskiGun = Boolean(bugun && s.gun && s.gun !== bugun);
+    return {
+      id: s.id,
+      siraNo: s.sira_no,
+      kod: s.kod,
+      gun: s.gun || null,
+      eskiGun,
+      eskiTarih: eskiGun ? kisaGunTarih(s.gun) : "",
+      ad: kimlik(s, adlar),
+      tartim: tartimYazi(s.kap, s.kasa, s.kg),
+      kg: kg(s.kg),
+      hazir: Boolean(s.yag_kg),
+      yagKg: s.yag_kg || null,
+      ham: s,
     };
-  }
+  });
+  const ilkTeslim = teslimListe[0] || null;
 
   return {
     hatta,
@@ -190,6 +218,7 @@ export function sahaKartVerisi(veri, adlar) {
       hazirSayi: hazirlar.length,
       yagBekleyenSayi: yagsizlar.length,
       ilk: ilkTeslim,
+      liste: teslimListe,
     },
     bekleyenler,
     depoAcik: Boolean(ayar.stok_acik),

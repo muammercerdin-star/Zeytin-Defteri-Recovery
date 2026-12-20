@@ -3,7 +3,7 @@
 // (ozet.js, ortak.js, kantar.js, kasaHesap.js) gelir; burada yalnız ekrana yazılacak biçime getirilir.
 // Veri yoksa değer "—" olur (uç uydurulmaz).
 import { teslimBekliyor } from "./panel-menu.js";
-import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari, ilerlemeYuzdesi, randimanEki, satirBeklenenUcret, siraCariHaritasi } from "./ozet.js";
+import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari, ilerlemeYuzdesi, kisaGunTarih, randimanEki, satirBeklenenUcret, siraCariHaritasi } from "./ozet.js";
 import { kg, randiman, sikimUcreti, tlYazi, yagMiktar } from "./ortak.js";
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
@@ -313,8 +313,20 @@ function ucretToplami(liste, ayarUcret, cariHareketler) {
 export function teslimOzeti(veri, cariHareketler = null) {
   const birim = birimOf(veri);
   const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
+  const bugun = veri && veri.gun ? veri.gun : null;
   const liste = satirlar(veri).filter(teslimBekliyor);
-  liste.sort((a, b) => sayi(a.sira_no) - sayi(b.sira_no));
+  const bugunMu = (s) => !bugun || !s.gun || s.gun === bugun;
+  liste.sort((a, b) => {
+    const ab = bugunMu(a);
+    const bb = bugunMu(b);
+    if (ab !== bb) {
+      return ab ? -1 : 1;
+    }
+    if (!ab && !bb && a.gun !== b.gun) {
+      return String(b.gun || "").localeCompare(String(a.gun || ""));
+    }
+    return sayi(a.sira_no) - sayi(b.sira_no);
+  });
   let yag = 0;
   let yagliKg = 0;
   let toplamKg = 0;
@@ -326,7 +338,12 @@ export function teslimOzeti(veri, cariHareketler = null) {
     }
   }
   const ucret = ucretToplami(liste, ayarUcret, cariHareketler);
-  const ilk = liste.length ? siraKimligi(liste[0]) + (liste.length > 1 ? " · +" + (liste.length - 1) + " kişi" : "") : "teslim bekleyen yok";
+  let ilk = "teslim bekleyen yok";
+  if (liste.length) {
+    const s0 = liste[0];
+    const eskiTarih = !bugunMu(s0) ? kisaGunTarih(s0.gun) : "";
+    ilk = siraKimligi(s0) + (eskiTarih ? " · " + eskiTarih : "") + (liste.length > 1 ? " · +" + (liste.length - 1) + " kişi" : "");
+  }
   return [
     { id: "teslim-kisi", etiket: "Teslim bekleyen", deger: liste.length + " kişi", alt: ilk },
     {

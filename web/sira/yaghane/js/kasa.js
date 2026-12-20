@@ -11,6 +11,7 @@ import {
   ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, varsayilanDagitim, yagDagitimi, yuvarla2,
   YAGLA_ODEME_KAPALI_MESAJ, yaglaOdemeAcikMi,
   kiloDuzeltmeHesabi, kiloDuzeltmeKaydi, kiloDuzeltmeOnayMetni, odemeRozetleri,
+  ayniKisininDigerBekleyenleri, bekleyenDigerKayitUyarisi,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
@@ -606,12 +607,13 @@ export async function kasaSayfa(sayfa, kimlik) {
     kilitCiz(kap);
     return;
   }
-  if (!k.yuklendi || sayfa !== "teslim-et") {
+  const yeniTeslim = sayfa === "teslim-et" && onceki !== sayfa + "|" + k.kimlik;
+  if (!k.yuklendi || sayfa !== "teslim-et" || yeniTeslim) {
     if (!k.yuklendi) {
       bekleCiz(kap, "Cari kayıtları bu bilgisayarda çözülüyor…");
     }
     await cariYukle();
-    if (k.sayfa !== sayfa) {
+    if (k.sayfa !== sayfa || k.kimlik !== (kimlik === undefined ? null : kimlik)) {
       return;
     }
   }
@@ -888,7 +890,9 @@ function teslimHesabi(s) {
     yesilOzelKurus
   );
   const dagitim = yagDagitimi(dag, ucret.teslimYag);
-  const once = t.ureticiId ? ureticiBakiyesi(t.ureticiId) : 0;
+  const onceBilgi = t.ureticiId ? bakiye(ureticininHareketleri(k.hareketler, t.ureticiId)) : { kurus: 0, eksik: 0 };
+  const once = onceBilgi.kurus;
+  const onceEksik = onceBilgi.eksik;
   const odeme = {};
   let odemeHatasi = false;
   for (const ad of ["nakit", "kart", "havale", "veresiye"]) {
@@ -928,7 +932,35 @@ function teslimHesabi(s) {
   if (!dagitim.tamam) {
     teslimEngel.push("Yağ dağıtımı çıkan yağı tutmuyor (fark " + litreYaz(dagitim.fark) + ").");
   }
-  return { ucretKg, ucret, dag, ambalaj, dagitim, once, odeme, ozet, engel, teslimEngel, indirimHatasi, yesilTutarHatasi };
+  return { ucretKg, ucret, dag, ambalaj, dagitim, once, onceEksik, odeme, ozet, engel, teslimEngel, indirimHatasi, yesilTutarHatasi };
+}
+
+function teslimDigerKayitCiz(s) {
+  const t = k.t;
+  if (!t || !t.el || !t.el.digerUyari) {
+    return;
+  }
+  const kutu = t.el.digerUyari;
+  kutu.textContent = "";
+  const u = t.ureticiId ? ureticiBul(t.ureticiId) : null;
+  const digerler = ayniKisininDigerBekleyenleri(k.veri ? k.veri.sira : [], s, {
+    ureticiId: t.ureticiId || s.uretici_id || null,
+    ad: (u && !u.cozulemedi ? u.ad : t.ad) || "",
+    adlar: t.digerAdlar || null,
+    bugun: k.veri ? k.veri.gun : null,
+  });
+  if (!digerler.length) {
+    kutu.classList.add("gizli");
+    return;
+  }
+  const metin = bekleyenDigerKayitUyarisi(digerler);
+  kutu.append(el("span", null, "⚠ " + metin + "."));
+  for (const x of digerler) {
+    const href = x.yagVar ? "#teslim/" + x.id : "#bitenler";
+    const etiket = x.yagVar ? "Kod " + x.kod + " teslimine git →" : "Kod " + x.kod + " (yağ yaz) →";
+    kutu.append(" ", baglanti(href, etiket, "panel-ozet-git"));
+  }
+  kutu.classList.remove("gizli");
 }
 
 async function teslimCiz(kap, siraId) {
@@ -954,10 +986,28 @@ async function teslimCiz(kap, siraId) {
   if (!k.t || k.t.siraId !== s.id) {
     k.t = teslimDurumu(s, ad);
   }
+  // YD17.3 (H2): Aynı kişinin bekleyen başka kayıtlarını bulmak için bekleyen satırların adlarını tarayıcıda çöz.
+  const digerAdlar = new Map();
+  if (k.yardim.adOf && k.veri && Array.isArray(k.veri.sira)) {
+    const bekleyenler = k.veri.sira.filter((x) => x && x.id !== s.id && x.durum === "bitti" && !x.teslim);
+    const cozulenler = await Promise.all(bekleyenler.map((x) => k.yardim.adOf(x).catch(() => "")));
+    bekleyenler.forEach((x, i) => digerAdlar.set(x.id, cozulenler[i]));
+  }
+  k.t.digerAdlar = digerAdlar;
   const ust = el("span");
   ust.append(baglanti("#teslim", "‹ Teslim ve tahsilat (" + teslimBekleyenSayisi() + " bekleyen)"), " · kod " + s.kod + " · sıkım bitti " + saat(s.bitis));
   baslik("Sıra " + s.sira_no + (ad ? " · " + ad : ""), ust);
   kap.textContent = "";
+  const digerUyari = el("p", "uyari panel-teslim-diger-uyari gizli");
+  digerUyari.id = "teslim-diger-kayit-uyari";
+  digerUyari.setAttribute("role", "alert");
+  k.t.el.digerUyari = digerUyari;
+  kap.append(digerUyari);
+  const eksikUyari = el("p", "uyari gizli");
+  eksikUyari.id = "teslim-bakiye-eksik-uyari";
+  eksikUyari.setAttribute("role", "alert");
+  k.t.el.eksikUyari = eksikUyari;
+  kap.append(eksikUyari);
   if (s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)) {
     const uyari = el("p", "uyari panel-teslim-dara-uyari");
     uyari.id = "teslim-dara-uyari";
@@ -1456,6 +1506,7 @@ function teslimGuncelle() {
     return;
   }
   if (t.kayitli) {
+    teslimDigerKayitCiz(s);
     kayitliHesapCiz(s);
     return;
   }
@@ -1514,6 +1565,16 @@ function teslimGuncelle() {
       t.el.yesilOzet.textContent = yesilFiyatVar
         ? "Yeşil bidon " + tlYaz(a.bidon_yesil_kurus) + "/adet (Ayarlar) · yalnız ambalaj/ücret satırıdır."
         : "Fabrikadan yeşil bidon seçilmedi.";
+    }
+  }
+  teslimDigerKayitCiz(s);
+  if (t.el.eksikUyari) {
+    if (hSon.onceEksik > 0) {
+      t.el.eksikUyari.textContent = "Bu üreticinin " + hSon.onceEksik + " eski kaydı bu cihazın anahtarıyla okunamadı; önceki bakiye eksik olabilir.";
+      t.el.eksikUyari.classList.remove("gizli");
+    } else {
+      t.el.eksikUyari.textContent = "";
+      t.el.eksikUyari.classList.add("gizli");
     }
   }
   hesapCiz(s, hSon);
@@ -1592,7 +1653,8 @@ function hesapCiz(s, h) {
       h.yesilTutarHatasi ? "tutar girilmedi" : tlYaz(h.ambalaj.yesilBidonKurus)
     );
   }
-  hesapSatiri(liste, "Önceki bakiye", h.once ? bakiyeYaz(h.once) : "0 TL");
+  const onceYazi = !t.ureticiId ? "— (üretici seçilmedi)" : h.once ? bakiyeYaz(h.once) : "0 TL";
+  hesapSatiri(liste, "Önceki bakiye", h.onceEksik > 0 ? onceYazi + " (eksik)" : onceYazi);
   hesapSatiri(liste, "Toplam", tlYaz(h.ozet.toplam), "toplam");
   for (const [ad, adi] of Object.entries(ODEME_SEKILLERI)) {
     if (h.ozet[ad] > 0) {

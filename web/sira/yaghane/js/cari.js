@@ -4,6 +4,7 @@
 // Yön: B = üretici fabrikaya borçlandı (bakiyeyi artırır), A = alacak (bakiyeyi azaltır). Bakiye > 0 → "B" (üretici
 // borçlu), < 0 → "A" (fabrika borçlu). Kayıt silinmez; düzeltme ters kayıttır (aynı tutar, ters yön).
 import { telefonAramasi } from "./telefonHesap.js";
+import { kisaGunTarih } from "./ozet.js";
 
 /** Hareket türleri (şifreli içerikte). TENEKE fabrikadan verilen kabın (16 lt teneke ya da 5 lt bidon) ücretidir. */
 export const TURLER = ["SIKIM", "TENEKE", "TAHSILAT", "ODEME", "DUZELTME"];
@@ -923,4 +924,73 @@ export function kiloDuzeltmeKaydi(g) {
     kg_yeni: Number(g.yeniKg),
     kg_fark: yuvarla2(Number(g.yeniKg) - Number(g.eskiKg)),
   };
+}
+
+// ---------------------------------------------------------------- YD17.3 (H2): aynı kişinin diğer bekleyen kayıtları
+
+/**
+ * Teslim ekranında aynı kişinin teslim bekleyen başka kayıtlarını bulur (yalnız tarayıcıda çözülmüş ad ve
+ * uretici_id ile; sunucuya isim gitmez). Önce bugünküler, sonra önceki günler (tarih yeniden eskiye).
+ */
+export function ayniKisininDigerBekleyenleri(siraListesi, mevcutSira, { ureticiId = null, ad = "", adlar = null, bugun = null } = {}) {
+  if (!Array.isArray(siraListesi) || !mevcutSira) {
+    return [];
+  }
+  const hedefUretici = ureticiId ? Number(ureticiId) : null;
+  const hedefAd = aramaAnahtari(ad);
+  if (!hedefUretici && !hedefAd) {
+    return [];
+  }
+  const bulunan = [];
+  for (const s of siraListesi) {
+    if (!s || Number(s.id) === Number(mevcutSira.id)) {
+      continue;
+    }
+    if (s.durum !== "bitti" || s.teslim) {
+      continue;
+    }
+    const ayniUretici = Boolean(hedefUretici && s.uretici_id && Number(s.uretici_id) === hedefUretici);
+    const satirAd = adlar && adlar.get ? adlar.get(s.id) : "";
+    const ayniAd = Boolean(hedefAd && satirAd && aramaAnahtari(satirAd) === hedefAd);
+    if (!ayniUretici && !ayniAd) {
+      continue;
+    }
+    const eskiGun = Boolean(bugun && s.gun && s.gun !== bugun);
+    const tarihYazi = eskiGun ? kisaGunTarih(s.gun) : (s.gun ? kisaGunTarih(s.gun) : "bugün");
+    bulunan.push({
+      id: s.id,
+      siraNo: s.sira_no,
+      kod: s.kod,
+      gun: s.gun || null,
+      eskiGun,
+      tarihYazi: eskiGun ? tarihYazi : "bugün",
+      tamTarih: tarihYazi,
+      yagVar: Boolean(s.yag_kg),
+    });
+  }
+  bulunan.sort((a, b) => {
+    if (a.eskiGun !== b.eskiGun) {
+      return a.eskiGun ? 1 : -1;
+    }
+    if (a.gun !== b.gun) {
+      return String(b.gun || "").localeCompare(String(a.gun || ""));
+    }
+    return Number(a.siraNo || 0) - Number(b.siraNo || 0);
+  });
+  return bulunan;
+}
+
+/**
+ * Aynı kişinin bekleyen başka kayıtları için uyarı metni.
+ * 1 kayıt: "Bu kişinin bekleyen bir kaydı daha var (Kod 9259, 19.12)"
+ */
+export function bekleyenDigerKayitUyarisi(digerler) {
+  if (!Array.isArray(digerler) || !digerler.length) {
+    return "";
+  }
+  const etiket = (x) => "Kod " + x.kod + ", " + (x.tarihYazi || x.tamTarih || "bugün");
+  if (digerler.length === 1) {
+    return "Bu kişinin bekleyen bir kaydı daha var (" + etiket(digerler[0]) + ")";
+  }
+  return "Bu kişinin bekleyen " + digerler.length + " kaydı daha var (" + digerler.map(etiket).join(" · ") + ")";
 }
