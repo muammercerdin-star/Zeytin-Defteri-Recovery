@@ -313,6 +313,11 @@ html.yeni-panel.v6 #biten-tablo td.no {
 html.yeni-panel.v6 #biten-tablo td.no::before { content: "#"; }
 html.yeni-panel.v6 #biten-tablo .durum.bitti { background: var(--p-yesil-acik); color: var(--p-yesil-koyu); }
 html.yeni-panel.v6 #biten-tablo .durum.teslim { background: #E6F3EC; color: #1E6B3A; }
+/* YD17 (M3): ödeme rozetleri (v6'nın #biten-tablo .durum.bitti kuralıyla aynı özgüllükte, ondan sonra). */
+html.yeni-panel.v6 #biten-tablo .durum.bitti.odeme-odenmedi { background: #FFF1DC; color: #7A4300; }
+html.yeni-panel.v6 #biten-tablo .durum.bitti.odeme-odendi { background: #E6EFFA; color: #1D4A85; }
+html.yeni-panel.v6 #biten-tablo .durum.bitti.odeme-veresiye,
+html.yeni-panel.v6 #biten-tablo .odeme-rozet.odeme-veresiye { background: #FCE8E7; color: #9B1F1A; }
 
 html.yeni-panel.v6:not([data-sayfa="bitenler"]) #v6-bitenler-ust,
 html.yeni-panel.v6:not([data-sayfa="bitenler"]) #v6-bitenler-liste-baslik { display: none; }
@@ -392,6 +397,9 @@ html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-kasa-sag > .not { flex: 1 1 360px; m
 html.yeni-panel:not(.v6) .panel-kasa-suz [data-filtre="banka"] { display: none; }
 /* v6'nın beyaz kart zemini (.panel-ozet-kart) koyu nakit kartını ezmesin (v6-10: koyu kart). */
 html.yeni-panel.v6 .panel-ozet-kart.koyu { background: var(--p-menu); border-color: var(--p-menu); }
+/* YD17 (M4): v6'nın beyaz kart zemini (.panel-ozet-kart, aynı özgüllük) borçlu bakiye kutusunu da eziyordu; yazı beyaz
+   kalıp okunmuyordu. Aynı özgüllükte ve ondan sonra gelen kural zemini geri getirir (beyaz yazı / #9A3412, ≥ 4,5:1). */
+html.yeni-panel.v6 .panel-kart-borclu { background: #9A3412; border-color: #9A3412; }
 html.yeni-panel.v6 .v6-kasa-devir { margin: -8px 0 16px; }
 html.yeni-panel.v6 .v6-sayfa-kasa .panel-kasa-suz button,
 html.yeni-panel.v6 .v6-sayfa-kasa .panel-cip-dugme {

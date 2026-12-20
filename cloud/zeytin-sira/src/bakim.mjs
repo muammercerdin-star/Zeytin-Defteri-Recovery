@@ -2,7 +2,7 @@
 // Çalışma saati her sıkımda yazılmaz; sayac_baz_saat + (sayac_baz_zaman'dan sonra biten sıraların süresi -
 // duraklama) ile hesaplanır. Bakım kaydının yapılan iş, değişen parça, usta adı, tutar ve not alanları tarayıcıda
 // fabrika anahtarıyla şifrelenir (veri_sifreli); sunucu okumaz ve loga yazmaz.
-import { gocBakimVar, gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
+import { gocBakimVar, gocDurakla2Var, gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
 import { islemEtiketi, olayEkleSorgusu, olayKimlik } from "./iz.mjs";
 import { DAKIKA, SAAT, TR_OFFSET_MS, dakikaOf, yaghaneGunu } from "./zaman.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
@@ -99,7 +99,8 @@ function sezonBasiMs(simdi, baslangic) {
 /**
  * Tek makinenin güncel çalışma saati:
  * sayac_baz_saat + (sayac_baz_zaman'dan sonra biten sıraların işleme süresi toplamı - aktif duraklama örtüşmesi).
- * Geçmiş duraklamalar api.mjs duraklat() içinde sira.baslama'yı kaydırdığı için bitis - baslama'dan zaten düşüktür.
+ * Geçmiş duraklamalar düşülür: goc-durakla-2.sql varken sira.durak_ms ile (etkin başlama = baslama + durak_ms), göç
+ * yokken api.mjs duraklat() sira.baslama'yı kaydırdığı için bitis - baslama'dan zaten düşüktür.
  */
 export function makineSaatHesapla(m, bitenler, duraklama) {
   const bazSaat = Number(m.sayac_baz_saat) || 0;
@@ -110,7 +111,7 @@ export function makineSaatHesapla(m, bitenler, duraklama) {
     if (!(bit > bazZaman)) {
       continue;
     }
-    const bas = Math.max(Number(s.baslama), bazZaman);
+    const bas = Math.max(Number(s.baslama) + Math.max(0, Number(s.durak_ms) || 0), bazZaman);
     if (bit <= bas) {
       continue;
     }
@@ -172,8 +173,9 @@ async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic) {
       minZaman = z;
     }
   }
+  const durakAlani = (await gocDurakla2Var(db)) ? ", durak_ms" : "";
   const bitenlerR = await db.prepare(
-    "SELECT baslama, bitis FROM sira WHERE yaghane_id = ? AND durum = 'bitti' " +
+    "SELECT baslama, bitis" + durakAlani + " FROM sira WHERE yaghane_id = ? AND durum = 'bitti' " +
       "AND baslama IS NOT NULL AND bitis IS NOT NULL AND bitis > ? AND bitis > baslama"
   ).bind(yaghaneId, minZaman).all();
   const bitenler = bitenlerR.results || [];

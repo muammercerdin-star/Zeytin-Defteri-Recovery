@@ -113,6 +113,11 @@ input:focus { outline: none; border-color: var(--yesil-dolu); box-shadow: 0 0 0 
 .durum.bitti { background: var(--yesil-acik); color: var(--yesil); }
 .durum.teslim { background: var(--yesil); color: #fff; }
 .durum.iptal { background: var(--kirmizi-acik); color: var(--kirmizi); }
+/* YD17 (M3): biten sıranın ödeme rozetleri (tarayıcıda cari satırlarından). */
+.durum.bitti.odeme-odenmedi { background: #FFF1DC; color: #7A4300; }
+.durum.bitti.odeme-odendi { background: #E6EFFA; color: #1D4A85; }
+.durum.bitti.odeme-veresiye, .odeme-rozet.odeme-veresiye { background: #FCE8E7; color: #9B1F1A; }
+.odeme-rozet { display: inline-flex; align-items: center; margin-left: 6px; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
 .uyari { background: var(--turuncu-acik); color: var(--turuncu); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
 /* Uzun süredir "İşleniyor" duran satır (Bitti unutulmuş olabilir). */
 tr.takili, tr.takili td { background: var(--turuncu-acik); }
@@ -176,6 +181,10 @@ td.tartim-h { white-space: nowrap; }
 .duzenle-form input { font-size: 16px; min-height: 44px; padding: 6px 12px; width: 92px; }
 .duzenle-form label.mini:first-child input { width: 180px; }
 .duzenle-form > button { align-self: flex-end; }
+/* YD17 (M1): kilo düzeltmesinde net kilo, sebep seçimi ve cari farkı onayı. */
+.duzenle-form select { font-size: 16px; min-height: 44px; }
+.duzenle-form .duzenle-net { align-self: flex-end; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.duzenle-form .duzenle-onay { flex-basis: 100%; margin: 0; padding: 8px 12px; background: #FFF7ED; color: #431407; border-left: 4px solid #9A3412; font-weight: 700; text-align: left; }
 /* Duraklama bandı: belirgin, "Devam et" yanında. */
 .durakla-bant { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   border: 2px solid var(--kehribar); font-weight: 700; }

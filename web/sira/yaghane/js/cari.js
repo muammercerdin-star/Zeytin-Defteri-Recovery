@@ -130,6 +130,43 @@ export function bakiye(hareketler) {
   return { kurus: toplam, eksik };
 }
 
+export const ROZET_ODENMEDI = "Ödenmedi";
+export const ROZET_ODENDI_YAG_BEKLIYOR = "Ödendi · yağ bekliyor";
+export const ROZET_VERESIYE = "Veresiye";
+export const ROZET_TESLIM = "Teslim edildi";
+
+/**
+ * YD17 (M3): biten sıranın ödeme rozetleri; tarayıcıda, sıranın çözülmüş cari satırlarından (sunucuya alan gitmez).
+ * teslim: sıra teslim edilmiş mi. siraHareketleri: o sıranın cari satırları; null = bilinmiyor (kasa kapalı, anahtar yok,
+ * cari yüklenmedi). Çözülemeyen satır varsa da bilinmiyor sayılır (yanlış "Ödendi" yazılmasın).
+ * Dönen dizi boşsa ekran bugünkü "Bitti" yazısını kullanır.
+ *   teslim yok + satır yok              → ["Ödenmedi"]
+ *   teslim yok + borç yok (ödeme yazılı) → ["Ödendi · yağ bekliyor"]
+ *   teslim yok + borç kalmış             → ["Veresiye"]
+ *   teslim var + borç yok                → ["Teslim edildi"]
+ *   teslim var + borç kalmış             → ["Teslim edildi", "Veresiye"]
+ *   bilinmiyor                           → teslim varsa ["Teslim edildi"], yoksa []
+ */
+export function odemeRozetleri(teslim, siraHareketleri) {
+  const bilinmiyor = teslim ? [ROZET_TESLIM] : [];
+  if (!Array.isArray(siraHareketleri)) {
+    return bilinmiyor;
+  }
+  const gecerli = gecerliHareketler(siraHareketleri);
+  const b = bakiye(gecerli);
+  if (b.eksik > 0) {
+    return bilinmiyor;
+  }
+  const borc = b.kurus > 0;
+  if (teslim) {
+    return borc ? [ROZET_TESLIM, ROZET_VERESIYE] : [ROZET_TESLIM];
+  }
+  if (!gecerli.length) {
+    return [ROZET_ODENMEDI];
+  }
+  return borc ? [ROZET_VERESIYE] : [ROZET_ODENDI_YAG_BEKLIYOR];
+}
+
 /** Bir üreticinin hareketleri. */
 export function ureticininHareketleri(hareketler, ureticiId) {
   return (hareketler || []).filter((h) => Number(h.uretici_id) === Number(ureticiId));
@@ -171,7 +208,7 @@ export function ekstreSuz(satirlar, filtre) {
     return satirlar.filter((s) => s.h.tur === "TAHSILAT" || s.h.tur === "ODEME");
   }
   if (filtre === "duzeltmeler") {
-    return satirlar.filter((s) => s.ters || s.duzeltildi);
+    return satirlar.filter((s) => s.ters || s.duzeltildi || s.h.kilo_duzeltme);
   }
   return satirlar;
 }
@@ -216,7 +253,7 @@ export function islemMetni(h) {
     return "(okunamadı: fabrika anahtarı farklı)";
   }
   let metin = h.aciklama || h.tur;
-  if (h.ters_id && h.sebep) {
+  if ((h.ters_id || h.kilo_duzeltme) && h.sebep) {
     metin += " (sebep: " + h.sebep + ")";
   }
   return metin;
@@ -278,6 +315,11 @@ export function ureticiOzeti(hareketler, simdi) {
     }
     if (h.tur === "TAHSILAT" && !s.duzeltildi && (oz.sonOdeme === null || Number(h.zaman) > oz.sonOdeme)) {
       oz.sonOdeme = Number(h.zaman);
+    }
+    // YD17: kilo düzeltmesi sezonun zeytin kilosunu da düzeltir (sıkım satırı değişmez, fark ayrı satırdadır).
+    if (h.tur === "DUZELTME" && h.kilo_duzeltme && Number(h.zaman) >= sezon.ms) {
+      oz.kg += Number(h.kg_fark) || 0;
+      continue;
     }
     if (h.tur !== "SIKIM" || s.duzeltildi || Number(h.zaman) < sezon.ms) {
       continue;
@@ -720,4 +762,129 @@ export function kisaTarih(ms) {
 /** Uzun tarih "4 Aralık" (Türkiye saati). */
 export function uzunTarih(ms) {
   return new Date(Number(ms)).toLocaleDateString("tr-TR", { day: "numeric", month: "long", timeZone: "Europe/Istanbul" });
+}
+
+// ---------------------------------------------------------------- YD17: ödemeli kayıtta kilo düzeltmesi
+
+/** Kilo düzeltme sebebinin hazır seçenekleri (kod → ekranda görünen ad). "diger"de kısa metin zorunludur. */
+export const SEBEP_SECENEKLERI = [
+  ["yazim", "Yazım hatası"],
+  ["yeniden_tartim", "Yeniden tartıldı"],
+  ["diger", "Diğer"],
+];
+export const SEBEP_METIN_EN_COK = 80;
+
+/**
+ * Sebep seçimini doğrular ve şifrelenecek nesneyi kurar. Dönen: { nesne, yazi } ya da { hata }.
+ * nesne: { sira_id, kod, not } (not yalnız "diger"de); yazi: ekranda ve cari satırında görünen metin.
+ */
+export function sebepNesnesi(siraId, kod, not) {
+  const secenek = SEBEP_SECENEKLERI.find(([k]) => k === kod);
+  if (!secenek) {
+    return { hata: "Kilo değişti: düzeltme sebebini seç." };
+  }
+  const temiz = String(not || "").replace(/\s+/g, " ").trim().slice(0, SEBEP_METIN_EN_COK);
+  if (kod === "diger" && temiz.length < 3) {
+    return { hata: "\"Diğer\" sebep için kısa bir açıklama yaz (en az 3 harf)." };
+  }
+  const nesne = { sira_id: Number(siraId), kod };
+  if (kod === "diger") {
+    nesne.not = temiz;
+  }
+  return { nesne, yazi: sebepYazisi(nesne) };
+}
+
+/** Çözülmüş sebep nesnesinin okunur metni ("Yeniden tartıldı", "Diğer: çuval eksik sayılmış"). */
+export function sebepYazisi(n) {
+  if (!n || typeof n !== "object") {
+    return "";
+  }
+  const secenek = SEBEP_SECENEKLERI.find(([k]) => k === n.kod);
+  if (!secenek) {
+    return "";
+  }
+  if (n.kod === "diger" && n.not) {
+    return "Diğer: " + String(n.not);
+  }
+  return secenek[1];
+}
+
+/**
+ * Sıranın bugünkü sıkım ücreti (kuruş): geri alınmamış, ters kayıtla düzeltilmemiş SIKIM satırları + daha önceki
+ * kilo düzeltmeleri. Teneke / tahsilat kiloya bağlı değildir, girmez. hareketler: o sıranın çözülmüş satırları.
+ * okunamadi: çözülemeyen satır varsa true (o zaman tutar hesaplanmaz).
+ */
+export function siraSikimUcreti(hareketler) {
+  const satirlar = ekstre(hareketler || []);
+  let kurus = 0;
+  let sikimVar = false;
+  for (const s of satirlar) {
+    if (s.h.cozulemedi) {
+      return { kurus: 0, sikimVar: false, okunamadi: true };
+    }
+    if (s.h.tur === "SIKIM" && !s.duzeltildi) {
+      kurus += etki(s.h);
+      sikimVar = true;
+    } else if (s.h.tur === "DUZELTME" && s.h.kilo_duzeltme) {
+      kurus += etki(s.h);
+    }
+  }
+  return { kurus, sikimVar, okunamadi: false };
+}
+
+/**
+ * Kilo düzeltmesinin cari farkı: ücret kiloyla orantılı ölçeklenir (indirim ve yağla ödenen pay oranıyla korunur).
+ * Dönen: { eskiKurus, yeniKurus, farkKurus, yon "B"|"A"|null } ya da { hata }.
+ */
+export function kiloDuzeltmeHesabi(hareketler, eskiKg, yeniKg) {
+  const eski = Number(eskiKg);
+  const yeni = Number(yeniKg);
+  if (!(eski > 0) || !(yeni > 0)) {
+    return { hata: "Kilo geçersiz." };
+  }
+  const u = siraSikimUcreti(hareketler);
+  if (u.okunamadi) {
+    return { hata: "Bu kaydın cari satırları okunamadı (fabrika anahtarı farklı); kilo düzeltilemez." };
+  }
+  const eskiKurus = u.kurus;
+  const yeniKurus = Math.round((eskiKurus * yeni) / eski);
+  const fark = yeniKurus - eskiKurus;
+  let yon = null;
+  if (fark > 0) {
+    yon = "B";
+  } else if (fark < 0) {
+    yon = "A";
+  }
+  return { eskiKurus, yeniKurus, farkKurus: fark, yon, sikimVar: u.sikimVar };
+}
+
+/** Onay metni: "Ücret 2.400 → 2.640 TL. +240 TL müşterinin carisine borç yazılacak." */
+export function kiloDuzeltmeOnayMetni(h) {
+  if (h.farkKurus === 0) {
+    return "Kilo değişiyor; ücret değişmiyor (" + tlYaz(h.eskiKurus) + "). Kilo farkı cariye not olarak yazılacak.";
+  }
+  const bas = "Ücret " + tutarYaz(h.eskiKurus) + " → " + tlYaz(h.yeniKurus) + ". ";
+  if (h.farkKurus > 0) {
+    return bas + "+" + tlYaz(h.farkKurus) + " müşterinin carisine borç yazılacak.";
+  }
+  return bas + "−" + tlYaz(-h.farkKurus) + " müşterinin carisine alacak yazılacak.";
+}
+
+/** Cariye yazılacak düzeltme satırının içeriği (şifrelenmeden önce). Eski satırlar değişmez. */
+export function kiloDuzeltmeKaydi(g) {
+  const kgYazi = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  const fark = Math.round(Number(g.farkKurus) || 0);
+  return {
+    tur: "DUZELTME",
+    tutar_kurus: Math.abs(fark),
+    yon: fark < 0 ? "A" : "B",
+    sekil: null,
+    aciklama: "Kilo düzeltmesi · Sıra " + g.siraNo + " · " + kgYazi(g.eskiKg) + " → " + kgYazi(g.yeniKg) + " kg",
+    sebep: String(g.sebep || "").slice(0, 120),
+    kilo_duzeltme: true,
+    sira_no: g.siraNo,
+    kg_eski: Number(g.eskiKg),
+    kg_yeni: Number(g.yeniKg),
+    kg_fark: yuvarla2(Number(g.yeniKg) - Number(g.eskiKg)),
+  };
 }

@@ -1,16 +1,17 @@
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
-import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
+import { adCoz, iz, kayitSifrele, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
+import { SEBEP_SECENEKLERI, sebepNesnesi, tlYaz } from "./cari.js";
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
-import { sahaAgHatasi, sahaBaslat } from "./saha.js";
+import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi } from "./destekGorunum.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
@@ -18,7 +19,7 @@ import { destekIzniCiz } from "./destekIzni.js";
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi } from "./kantarPanel.js";
-import { kasaVerisi, kasaYardimi } from "./kasa.js";
+import { cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeRozetleri } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
@@ -37,8 +38,16 @@ import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRo
 import { cihazPanelCiz } from "./cihazPanel.js";
 import { kurtarmaKartiBolumuEkle, kurtarmaKartiOkutEkle } from "./kurtarma.js";
 import { sihirbazDenetle } from "./sihirbaz.js";
+import {
+  CIKIS_IPTAL_METNI, KALDIR_DUGME_METNI, KALDIR_ONAY_METNI, KALDIR_SONUC_METNI, ONAY_SURE_MS,
+  cihazSatiri, etkiSatirlari, fabrikaAdiEsitMi, yenileOnayEtiketi,
+} from "./anahtarGuvenlik.js";
+import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili } from "./tazelik.js";
 
 const YENILEME_MS = 15000;
+// YD17 (M2): /gun okuması bu süreyi aşarsa kesilir; yenileme döngüsü takılı kalmaz ("son güncelleme" eskir, rozet düşer).
+const GUN_ZAMAN_ASIMI_MS = 10000;
+const TAZELIK_DENETIM_MS = 5000;
 const UCRETSIZ_SINIR = 100000;
 const d = depo();
 const durum = {
@@ -121,7 +130,7 @@ function defter() {
 }
 
 async function yukle() {
-  const r = await api("/api/yaghane/gun").catch(() => null);
+  const r = await api("/api/yaghane/gun", "GET", undefined, { zamanAsimiMs: GUN_ZAMAN_ASIMI_MS }).catch(() => null);
   if (r && r.status === 401) {
     if (cihazIptalCevabiMi(r.status, r.body)) {
       return;
@@ -135,8 +144,11 @@ async function yukle() {
   }
   if (!r || r.status !== 200) {
     mesajGoster("Sunucuya ulaşılamadı; liste birazdan yeniden denenecek.", "uyari");
+    tazelikDenetle();
     return;
   }
+  okumaBasarili();
+  tazelikDenetle();
   const cihaz = cihazOturumuUygula(r.body, "ofis", d);
   if (cihaz && cihaz.rol !== "ofis" && cihaz.rol !== "kantar") {
     return;
@@ -224,17 +236,31 @@ async function islem(yol, govde, ozet) {
     return null;
   }
   durum.islemKilit.add(yol);
+  // YD17 (M2): Başlat / Bitti hat düğmelerini kısa süre kilitler (gönderirken ve cevap gelince yeniden).
+  const hatIslemi = /\/(baslat|bitti)$/.test(yol);
+  if (hatIslemi) {
+    hatKilitle();
+    hatDugmeleriniGuncelle();
+  }
   try {
     govde.op_id = islemKimligi();
     const r = await api(yol, "POST", govde).catch(() => null);
     durum.acik = null;
     durum.menu = null;
     durum.duzenle = null;
+    if (hatIslemi) {
+      hatKilitle();
+    }
     if (!r && document.documentElement.classList.contains("saha-modu")) {
-      return sahaAgHatasi(yol, govde, ozet);
+      // Çevrimdışı kuyruğa "hat boş" varsayımı girmez: bağlantı gelince gönderilen başlatma bugünkü gibi uygulanır.
+      const kuyrukGovde = { ...govde };
+      delete kuyrukGovde.hat_bos;
+      return sahaAgHatasi(yol, kuyrukGovde, ozet);
     }
     if (!r) {
       mesajGoster("İnternet yok: " + ozet + " uygulanmadı.", "hata");
+    } else if (r.status === 409 && r.body && r.body.hata === "HAT_DOLU") {
+      mesajGoster("Hatta işlenen var, liste yenilendi.", "uyari");
     } else if (r.status >= 400) {
       mesajGoster("Uygulanmadı: " + ozet + ". " + ((r.body && r.body.mesaj) || ""), "uyari");
     } else if (yol.endsWith("/teslim")) {
@@ -245,6 +271,49 @@ async function islem(yol, govde, ozet) {
   } finally {
     durum.islemKilit.delete(yol);
   }
+}
+
+/**
+ * Canlı sıradaki ve saha kartındaki "Başlat". YD17 (M2): panel hattı boş görüyorsa hat_bos: true gönderir; sunucu o anda
+ * işlenen varsa (bayat liste, başka cihaz) 409 HAT_DOLU verir ve liste yeniden okunur. Hatta işlenen görünüyorsa (çok
+ * havuzlu çalışma) gövde bugünkü gibidir.
+ */
+function baslatYap(s) {
+  const yol = "/api/yaghane/sira/" + s.id + "/baslat";
+  const hatBos = !(durum.veri && Array.isArray(durum.veri.sira) && durum.veri.sira.some((x) => x.durum === "isleniyor"));
+  return islem(yol, hatBos ? { hat_bos: true } : {}, "Başlat · kod " + s.kod);
+}
+
+/**
+ * YD17 (M2): bağlantı bandı JS'te, #durakla-bant'ın hemen arkasına kurulur (eski görünümün ofis.html gövdesi aynı kalır).
+ * panelBagla'dan önce çağrılmalı: yeni görünüm uyarıları kurarken bandı yerinde bulur.
+ */
+function baglantiBandiKur() {
+  if ($("baglanti-bant")) {
+    return;
+  }
+  const bant = document.createElement("div");
+  bant.id = "baglanti-bant";
+  bant.className = "uyari gizli";
+  bant.setAttribute("role", "status");
+  const once = $("durakla-bant");
+  if (once && once.parentNode) {
+    once.after(bant);
+  } else if (document.body) {
+    document.body.prepend(bant);
+  }
+}
+
+/** Bağlantı bandı ve hat düğmeleri: son başarılı okuma 30 sn'den eskiyse bant görünür, Başlat / Bitti pasif olur. */
+function tazelikDenetle() {
+  const metin = bayatsaMetin();
+  const bant = $("baglanti-bant");
+  if (bant) {
+    bant.textContent = metin ? metin + " — " + BAYAT_NEDEN : "";
+    bant.classList.toggle("gizli", !metin);
+  }
+  hatDugmeleriniGuncelle();
+  sahaTazelikCiz();
 }
 
 /** Canlı sıradaki "Bitti" (tek dokunuş). Gösterge panelindeki "Bitti · yağı yaz" da bunu çağırır. */
@@ -286,12 +355,28 @@ function isabetMetni(isabet) {
   return metin;
 }
 
-function durumEtiketi(s) {
+const ODEME_ROZET_SINIFI = { "Ödenmedi": "odenmedi", "Ödendi · yağ bekliyor": "odendi", "Veresiye": "veresiye" };
+
+/**
+ * Durum rozetleri. YD17 (M3): biten sırada ödeme durumu tarayıcıda çözülmüş cari satırlarından yazılır (kasa.js
+ * siraOdemeRozetleri; sunucuya alan gitmez). İlk rozet "durum bitti" / "durum teslim" sınıfını korur (teslim sayfası ve
+ * v6 süzgeçleri buna bakar); teslim + borç kalmışsa ikinci rozet "Veresiye".
+ */
+function durumEtiketleri(s) {
   const adlar = { sirada: "Sırada", isleniyor: "İşleniyor", bitti: "Bitti", iptal: "İptal" };
-  if (s.durum === "bitti" && s.teslim) {
-    return el("span", "durum teslim", "Teslim edildi");
+  if (s.durum !== "bitti") {
+    return [el("span", "durum " + s.durum, adlar[s.durum])];
   }
-  return el("span", "durum " + s.durum, adlar[s.durum]);
+  const rozetler = siraOdemeRozetleri(s);
+  const ilk = rozetler[0] || (s.teslim ? "Teslim edildi" : adlar.bitti);
+  const ana = s.teslim
+    ? el("span", "durum teslim", "Teslim edildi")
+    : el("span", "durum bitti" + (ODEME_ROZET_SINIFI[ilk] ? " odeme-" + ODEME_ROZET_SINIFI[ilk] : ""), ilk);
+  const out = [ana];
+  for (const r of rozetler.slice(1)) {
+    out.push(el("span", "odeme-rozet odeme-" + (ODEME_ROZET_SINIFI[r] || "diger"), r));
+  }
+  return out;
 }
 
 /** Fiş: ad yalnız bu bilgisayarda çözüldüyse yazılır; fiş sunucuya bir şey göndermez. Fiş türü "etiket58" ise etiket (YD3). */
@@ -460,7 +545,52 @@ function etiketli(baslik, giris) {
   return l;
 }
 
-/** Kayıt düzeltme formu: isim bu bilgisayarda yeniden şifrelenir (maske de); kasa ve kilo düz gider. */
+/** "2400,5" → 2400.5 (Kilo kutusuyla aynı kural: virgül ondalıktır); boş ya da geçersizse NaN. */
+function kiloOku(metin) {
+  const ham = String(metin === undefined || metin === null ? "" : metin).trim().replace(",", ".");
+  return ham === "" ? NaN : Number(ham);
+}
+
+/** Satır kantarla tartılmış mı (brüt ve dara ikisi de var): düzeltme brüt/dara ile yapılır, net = brüt − dara. */
+function tartimliSatir(s) {
+  return s.brut_kg !== null && s.brut_kg !== undefined && s.dara_kg !== null && s.dara_kg !== undefined;
+}
+
+function kiloMetni(n) {
+  return String(n).replace(".", ",");
+}
+
+/** Sebep seçimi: hazır seçenekler + "Diğer"de kısa metin (yalnız Diğer seçilince görünür). */
+function sebepAlanlari(s) {
+  const sec = el("select");
+  sec.setAttribute("aria-label", "Düzeltme sebebi, kod " + s.kod);
+  const bos = el("option", null, "Seç (kilo değişirse zorunlu)");
+  bos.value = "";
+  sec.append(bos);
+  for (const [deger, ad] of SEBEP_SECENEKLERI) {
+    const o = el("option", null, ad);
+    o.value = deger;
+    sec.append(o);
+  }
+  const not = el("input");
+  not.maxLength = 80;
+  not.autocomplete = "off";
+  not.placeholder = "Kısa açıklama";
+  not.setAttribute("aria-label", "Diğer sebep açıklaması, kod " + s.kod);
+  const notEtiket = etiketli("Açıklama", not);
+  notEtiket.classList.add("gizli");
+  sec.addEventListener("change", () => {
+    notEtiket.classList.toggle("gizli", sec.value !== "diger");
+  });
+  return { sec, not, alanlar: [etiketli("Düzeltme sebebi", sec), notEtiket] };
+}
+
+/**
+ * Kayıt düzeltme formu: isim bu bilgisayarda yeniden şifrelenir (maske de); kasa ve kilo düz gider.
+ * YD17 (M1): tartılmış satırda brüt ve dara düzeltilir (net = brüt − dara). Kilo değişirse sebep zorunludur ve
+ * fabrika anahtarıyla şifreli gider. Ödemesi / cari kaydı yazılmış kayıtta fark cariye ayrı düzeltme satırı olarak
+ * yazılır; önce onay istenir. Kaydet'e basınca hemen "Kaydediliyor…" görünür.
+ */
 function duzenleFormu(s, ad, yol) {
   const form = el("form", "duzenle-form");
   const adGiris = el("input");
@@ -486,42 +616,172 @@ function duzenleFormu(s, ad, yol) {
   kasaGiris.inputMode = "numeric";
   kasaGiris.value = String(s.kasa);
   kasaGiris.setAttribute("aria-label", "Adet (kasa ya da çuval), kod " + s.kod);
+  const tartimli = tartimliSatir(s);
   const kgGiris = el("input");
   kgGiris.inputMode = "decimal";
-  kgGiris.value = String(s.kg).replace(".", ",");
+  kgGiris.value = kiloMetni(s.kg);
   kgGiris.setAttribute("aria-label", "Kilo, kod " + s.kod);
+  const brutGiris = el("input");
+  brutGiris.inputMode = "decimal";
+  brutGiris.value = tartimli ? kiloMetni(s.brut_kg) : "";
+  brutGiris.setAttribute("aria-label", "Brüt kilo, kod " + s.kod);
+  const daraGiris = el("input");
+  daraGiris.inputMode = "decimal";
+  daraGiris.value = tartimli ? kiloMetni(s.dara_kg) : "";
+  daraGiris.setAttribute("aria-label", "Dara kilo, kod " + s.kod);
+  const netYazi = el("span", "duzenle-net");
+  const netGuncelle = () => {
+    const net = kiloOku(brutGiris.value) - kiloOku(daraGiris.value);
+    netYazi.textContent = Number.isFinite(net) && net > 0 ? "Net " + kg(Math.round(net * 100) / 100) : "Net –";
+  };
+  brutGiris.addEventListener("input", netGuncelle);
+  daraGiris.addEventListener("input", netGuncelle);
+  netGuncelle();
+  const sebep = sebepAlanlari(s);
+  const onayYazi = el("p", "duzenle-onay uyari gizli");
+  onayYazi.setAttribute("role", "status");
   const kaydet = el("button", "ana kucuk", "Kaydet");
   kaydet.type = "submit";
   const vazgec = dugme("Vazgeç", "kucuk", () => {
     durum.duzenle = null;
+    durum.kiloOnay = null;
     ciz(true);
   });
-  form.append(etiketli("İsim", adGiris), etiketli("Kap", kapSec), etiketli("Adet", kasaGiris), etiketli("Kilo", kgGiris), kaydet, vazgec);
+  form.append(etiketli("İsim", adGiris), etiketli("Kap", kapSec), etiketli("Adet", kasaGiris));
+  if (tartimli) {
+    form.append(etiketli("Brüt", brutGiris), etiketli("Dara", daraGiris), netYazi);
+  } else {
+    form.append(etiketli("Kilo", kgGiris));
+  }
+  form.append(...sebep.alanlar, onayYazi, kaydet, vazgec);
+  const kaydediliyor = (acik) => {
+    kaydet.disabled = acik;
+    vazgec.disabled = acik;
+    kaydet.textContent = acik ? "Kaydediliyor…" : "Kaydet";
+    form.setAttribute("aria-busy", acik ? "true" : "false");
+  };
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
-    const v = durum.veri;
-    const g = await duzeltGovdesi(
-      { ad: adGiris.value, kap: kapSec.value, kasa: kasaGiris.value, kg: kgGiris.value },
-      ad || "",
-      durum.anahtar,
-      v.yaghane.kisa_ad,
-      islemKimligi(),
-      durum.listeHam
-    );
-    if (g.hata) {
-      mesajGoster(g.hata, "hata");
+    if (kaydet.disabled) {
       return;
     }
-    const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
-    if (uyari && !onaylandiMi(durum.onay, "duzelt-" + s.id, g.govde.kasa + "|" + g.govde.kg)) {
-      mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
-      return;
+    kaydediliyor(true);
+    let gonderildi = false;
+    try {
+      gonderildi = await duzeltGonder(s, ad, yol, {
+        adGiris, kapSec, kasaGiris, kgGiris, brutGiris, daraGiris, tartimli, sebep, onayYazi, kaydet,
+      });
+    } finally {
+      if (!gonderildi && form.isConnected) {
+        kaydediliyor(false);
+        if (durum.kiloOnay && durum.kiloOnay.id === s.id) {
+          kaydet.textContent = "Evet, kaydet";
+        }
+      }
     }
-    durum.duzenle = null;
-    islem(yol + "duzelt", g.govde, "Düzelt · kod " + s.kod);
   });
   setTimeout(() => kasaGiris.focus(), 0);
   return form;
+}
+
+/**
+ * Düzeltme formunun gönderimi. Gönderildiyse true (form kapanır); doğrulama hatası ya da onay bekliyorsa false.
+ * Onay: ödemeli kayıtta ilk Kaydet farkı gösterir, aynı değerlerle ikinci Kaydet yazar.
+ */
+async function duzeltGonder(s, ad, yol, f) {
+  const v = durum.veri;
+  let kgMetni = f.kgGiris.value;
+  let tartim = null;
+  if (f.tartimli) {
+    const brut = kiloOku(f.brutGiris.value);
+    const dara = kiloOku(f.daraGiris.value);
+    if (!(brut > 0) || !(dara >= 0) || !(dara < brut)) {
+      mesajGoster("Brüt ve darayı yaz; dara brütten küçük olmalı.", "hata");
+      return false;
+    }
+    tartim = { brut, dara };
+    kgMetni = String(Math.round((brut - dara) * 100) / 100);
+  }
+  const g = await duzeltGovdesi(
+    { ad: f.adGiris.value, kap: f.kapSec.value, kasa: f.kasaGiris.value, kg: kgMetni },
+    ad || "",
+    durum.anahtar,
+    v.yaghane.kisa_ad,
+    islemKimligi(),
+    durum.listeHam
+  );
+  if (g.hata) {
+    mesajGoster(g.hata, "hata");
+    return false;
+  }
+  if (tartim && (tartim.brut !== Number(s.brut_kg) || tartim.dara !== Number(s.dara_kg))) {
+    g.govde.brut_kg = tartim.brut;
+    g.govde.dara_kg = tartim.dara;
+  }
+  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
+  if (uyari && !onaylandiMi(durum.onay, "duzelt-" + s.id, g.govde.kasa + "|" + g.govde.kg)) {
+    mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
+    return false;
+  }
+  const kiloDegisti = Math.abs(Number(g.govde.kg) - Number(s.kg)) > 0.0001;
+  let cariOzet = null;
+  if (kiloDegisti) {
+    const sb = sebepNesnesi(s.id, f.sebep.sec.value, f.sebep.not.value);
+    if (sb.hata) {
+      mesajGoster(sb.hata, "hata");
+      f.sebep.sec.focus();
+      return false;
+    }
+    if (durum.veriAnahtar) {
+      g.govde.sebep_sifreli = await kayitSifrele(durum.veriAnahtar, v.yaghane.kisa_ad, "olay", "sebep:" + s.id, sb.nesne);
+    }
+    const cari = await kiloDuzeltmeCarisi(s.id);
+    if (cari.durum === "var") {
+      const imza = s.id + "|" + g.govde.kg + "|" + sb.yazi;
+      if (!durum.kiloCariOp || durum.kiloCariOp.imza !== imza) {
+        durum.kiloCariOp = { imza, op: islemKimligi() };
+      }
+      const satir = await kiloDuzeltmeSatiri({
+        siraId: s.id,
+        siraNo: s.sira_no,
+        eskiKg: Number(s.kg),
+        yeniKg: Number(g.govde.kg),
+        sebep: sb.yazi,
+        opId: durum.kiloCariOp.op,
+        ureticiId: cari.ureticiId,
+        hareketler: cari.hareketler,
+      });
+      if (satir.hata) {
+        mesajGoster(satir.hata, "hata");
+        return false;
+      }
+      if (!durum.kiloOnay || durum.kiloOnay.id !== s.id || durum.kiloOnay.imza !== imza) {
+        durum.kiloOnay = { id: s.id, imza };
+        f.onayYazi.textContent = satir.onay + " Doğruysa \"Evet, kaydet\"e bas.";
+        f.onayYazi.classList.remove("gizli");
+        return false;
+      }
+      g.govde.cari_duzeltme = satir.cari;
+      cariOzet = satir.hesap;
+    }
+  }
+  durum.kiloOnay = null;
+  const r = await islem(yol + "duzelt", g.govde, "Düzelt · kod " + s.kod);
+  if (r && r.status === 200 && cariOzet) {
+    durum.kiloCariOp = null;
+    const fark = cariOzet.farkKurus;
+    let ek = "kilo farkı cariye not olarak yazıldı.";
+    if (fark > 0) {
+      ek = "+" + tlYaz(fark) + " müşterinin carisine borç yazıldı.";
+    } else if (fark < 0) {
+      ek = "−" + tlYaz(-fark) + " müşterinin carisine alacak yazıldı.";
+    }
+    mesajGoster("Düzelt · kod " + s.kod + " · " + ek, "bilgilendirme");
+    await cariOnbellekTemizle();
+  } else if (r && r.status === 409 && r.body && r.body.hata === "CARI_DUZELTME_GEREKLI" && !document.documentElement.classList.contains("yeni-panel")) {
+    mesajGoster("Bu kaydın ödemesi alınmış: kilo düzeltmesini \"Yeni panel görünümü\"nde (kasa açıkken) yap; fark orada cariye yazılır.", "uyari");
+  }
+  return true;
 }
 
 function islemHucresi(s, ilk, son, ad) {
@@ -546,7 +806,7 @@ function islemHucresi(s, ilk, son, ad) {
     asagi.setAttribute("aria-label", "Aşağı taşı");
     asagi.disabled = son;
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
-    kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi);
+    kutu.append(hatDugmesi(dugme("Başlat", "ana kucuk", () => baslatYap(s))), yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
     const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
@@ -568,7 +828,7 @@ function islemHucresi(s, ilk, son, ad) {
   }
   if (s.durum === "isleniyor") {
     // Tek dokunuş: yağ litresi bitenler satırından sonra yazılır.
-    kutu.append(dugme("Bitti", "ana kucuk", () => bittiYap(s)));
+    kutu.append(hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYap(s))));
     const geri = geriDugmesi(s, yol);
     if (geri) {
       kutu.append(geri);
@@ -799,7 +1059,7 @@ function adHucresi(s, ad) {
 
 function durumHucresi(s) {
   const td = hucre("durum-h", "", "Durum");
-  td.append(durumEtiketi(s));
+  td.append(...durumEtiketleri(s));
   // YD3: havuz okutmasında seçilen havuz / malaksör gözü (yalnız işlenirken ve seçildiyse).
   const yer = s.durum === "isleniyor" ? yerYazisi(s) : "";
   if (yer) {
@@ -945,11 +1205,16 @@ function qrCiz(metin) {
   return canvas;
 }
 
-async function anahtarOlustur(yenile) {
+async function anahtarOlustur(yenile, fabrikaAdi) {
   const v = durum.veri;
   const sir = yeniSir();
   const parola = parolaYaz(sir);
-  const r = await api("/api/yaghane/anahtar", "PUT", { iz: await iz(sir, v.yaghane.kisa_ad), yenile });
+  const govde = { iz: await iz(sir, v.yaghane.kisa_ad), yenile };
+  if (yenile) {
+    // YD17 (M5-i): sunucu yenilemede fabrika adını ister (ikinci onay).
+    govde.fabrika_adi = String(fabrikaAdi || "");
+  }
+  const r = await api("/api/yaghane/anahtar", "PUT", govde);
   if (!r || r.status !== 200) {
     mesajGoster((r && r.body && r.body.mesaj) || "Anahtar kaydedilemedi.", "hata");
     return;
@@ -1063,19 +1328,103 @@ function anahtarCiz() {
     },
     mesajGoster,
   });
-  kutu.append(yenileDugmesi());
+  kutu.append(kaldirDugmesi(), yenileDugmesi());
 }
 
-function yenileDugmesi() {
-  const b = dugme("Anahtarı yenile", "tehlike", () => {
+/** YD17 (M5): onaylı "Anahtarı bu cihazdan kaldır" (yalnız bu cihazın yerel deposu; sunucuya bir şey gitmez). */
+function kaldirDugmesi() {
+  let zamanlayici = null;
+  const b = dugme(KALDIR_DUGME_METNI, "tehlike", async () => {
     if (b.dataset.emin === "1") {
-      anahtarOlustur(true);
+      clearTimeout(zamanlayici);
+      anahtariSil(d, durum.veri.yaghane.kisa_ad);
+      durum.parola = null;
+      durum.qr = false;
+      durum.veri = null;
+      await yukle();
+      mesajGoster(KALDIR_SONUC_METNI, "uyari");
       return;
     }
     b.dataset.emin = "1";
-    b.textContent = "Emin misin? Bugünkü isimler okunamaz olur, havuzcuya yeniden aktarman gerekir";
+    b.textContent = KALDIR_ONAY_METNI;
+    zamanlayici = setTimeout(() => {
+      delete b.dataset.emin;
+      b.textContent = KALDIR_DUGME_METNI;
+    }, ONAY_SURE_MS);
   });
+  b.id = "anahtar-kaldir";
   const kap = el("div", "dugmeler");
+  kap.append(b);
+  return kap;
+}
+
+/**
+ * YD17 (M5): "Anahtarı yenile" önce etkiyi gösterir: okunamaz olacak kayıt SAYILARI (GET /anahtar/etki; içerik yok) ve
+ * anahtarı yeniden aktarılacak cihazlar. Fabrika adı aynen yazılmadan "Yeni anahtar oluştur" açılmaz; sunucu da adı ister.
+ */
+async function yenilemeOnayiCiz(kap) {
+  const v = durum.veri;
+  kap.textContent = "";
+  const kutu = el("div", "kart uyari anahtar-etki");
+  kutu.id = "anahtar-etki";
+  kap.append(kutu);
+  const vazgec = dugme("Vazgeç", "", () => {
+    kap.replaceWith(yenileDugmesi());
+  });
+  kutu.append(el("p", null, "Etki hesaplanıyor…"));
+  const r = await api("/api/yaghane/anahtar/etki").catch(() => null);
+  kutu.textContent = "";
+  if (!r || r.status !== 200) {
+    kutu.append(el("p", null, "Etki bilgisi alınamadı; anahtar yenilenmedi. " + ((r && r.body && r.body.mesaj) || "İnternet bağlantısını denetle.")), vazgec);
+    return;
+  }
+  kutu.append(el("p", null, "Anahtar yenilenirse şu kayıtlar bu fabrikada okunamaz olur:"));
+  const liste = el("ul");
+  for (const satir of etkiSatirlari(r.body.sayilar)) {
+    liste.append(el("li", null, satir));
+  }
+  kutu.append(liste);
+  const cihazlar = r.body.cihazlar || [];
+  kutu.append(el("p", null, cihazlar.length ? "Anahtarı olan cihazlar (yeniden eşlenmeleri gerekir):" : "Anahtarlı eşlenmiş cihaz yok."));
+  if (cihazlar.length) {
+    const cl = el("ul");
+    for (const c of cihazlar) {
+      cl.append(el("li", null, cihazSatiri(c)));
+    }
+    kutu.append(cl);
+  }
+  const etiket = el("label", null, yenileOnayEtiketi(v.yaghane.ad));
+  const giris = el("input");
+  giris.id = "anahtar-yenile-ad";
+  giris.autocomplete = "off";
+  etiket.htmlFor = giris.id;
+  const onay = dugme("Yeni anahtar oluştur", "tehlike", async () => {
+    if (!fabrikaAdiEsitMi(giris.value, v.yaghane.ad)) {
+      return;
+    }
+    onay.disabled = true;
+    await anahtarOlustur(true, giris.value);
+    onay.disabled = false;
+  });
+  onay.id = "anahtar-yenile-onay";
+  onay.disabled = true;
+  giris.addEventListener("input", () => {
+    onay.disabled = !fabrikaAdiEsitMi(giris.value, v.yaghane.ad);
+  });
+  const dugmeler = el("div", "dugmeler");
+  dugmeler.append(onay, vazgec);
+  kutu.append(etiket, giris, dugmeler);
+  giris.focus();
+}
+
+function yenileDugmesi() {
+  const kap = el("div", "dugmeler");
+  // YD17 (M5): tek dokunuşla "Emin misin?" yerine önce etki ve fabrika adıyla ikinci onay.
+  const b = dugme("Anahtarı yenile", "tehlike", () => {
+    b.disabled = true;
+    yenilemeOnayiCiz(kap);
+  });
+  b.id = "anahtar-yenile";
   kap.append(b);
   return kap;
 }
@@ -1382,6 +1731,7 @@ function acikOlanlariKapat() {
 }
 
 function basla() {
+  baglantiBandiKur();
   qrAnahtariniAl();
   if (kilitliCihazRoluOku(d) === "kantar") {
     durum.kantarCihazi = true;
@@ -1444,19 +1794,30 @@ function basla() {
       }
       b.dataset.emin = "1";
       b.textContent = "Emin misin? Çık";
-      durum.cikisZamanlayici = setTimeout(cikisOnaySifirla, 6000);
+      // YD17 (M5): onay süresi dolunca sessizce geri dönmez; ne olduğu yazılır.
+      durum.cikisZamanlayici = setTimeout(() => {
+        cikisOnaySifirla();
+        mesajGoster(CIKIS_IPTAL_METNI, "uyari");
+      }, 6000);
     });
   }
   const yenilemePlanla = () => {
     const sure = durum.kantarIstasyon && durum.kantarIstasyon.aktifMi() ? KANTAR_YENILEME_MS : YENILEME_MS;
     durum.yenilemeZamanlayici = setTimeout(async () => {
-      if (document.visibilityState === "visible") {
-        await yukle();
+      // YD17 (M2): yukle hata fırlatsa da döngü durmaz (önceden takılan istek yenilemeyi dakikalarca kesiyordu).
+      try {
+        if (document.visibilityState === "visible") {
+          await yukle();
+        }
+      } catch {
+        tazelikDenetle();
+      } finally {
+        yenilemePlanla();
       }
-      yenilemePlanla();
     }, sure);
   };
   yenilemePlanla();
+  setInterval(tazelikDenetle, TAZELIK_DENETIM_MS);
   // Yeni görünüm (T2) veya kantar istasyonu: sekme yeniden görünür olunca beklemeden yenilenir.
   if (document.documentElement.classList.contains("yeni-panel") || durum.kantarCihazi) {
     document.addEventListener("visibilitychange", () => {
@@ -1480,6 +1841,8 @@ function basla() {
     yenile: yukle,
     mesaj: mesajGoster,
     kapat: acikOlanlariKapat,
+    // YD17 (M3): cari yüklenince listedeki ödeme rozetleri yeniden çizilir.
+    listeCiz: () => ciz(),
   });
   if (!document.documentElement.classList.contains("yeni-panel")) {
     smsYardimi({
@@ -1489,7 +1852,7 @@ function basla() {
     });
   }
   if (!durum.kantarCihazi && document.documentElement.classList.contains("saha-modu")) {
-    sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
+    sahaBaslat({ d, durum, adOf, islem, baslatYap, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
   }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });

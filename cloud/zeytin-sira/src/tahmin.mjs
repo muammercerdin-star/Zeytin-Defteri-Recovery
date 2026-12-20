@@ -20,10 +20,19 @@ function kapasiteOf(kapasite) {
   return k;
 }
 
+/**
+ * Etkin başlama: gerçek başlama + duraklamada geçen süre (YD17, goc-durakla-2.sql: durak_ms). Göç yoksa durak_ms yoktur
+ * ve baslama zaten (eski davranışla) duraklama kadar ileri alınmıştır.
+ */
+export function etkinBaslama(satir, simdi) {
+  const bas = Number(satir.baslama || simdi);
+  return bas + Math.max(0, Number(satir.durak_ms) || 0);
+}
+
 /** İşlenen satırın kalan kilosu: başlamadan bu yana kapasite kadar işlendiği varsayılır; eksiye düşmez. */
 export function kalanKg(satir, kapasite, simdi) {
   const k = kapasiteOf(kapasite);
-  const gecen = Math.max(0, simdi - Number(satir.baslama || simdi));
+  const gecen = Math.max(0, simdi - etkinBaslama(satir, simdi));
   const islenen = (gecen / SAAT) * k;
   return Math.max(0, Number(satir.kg) - islenen);
 }
@@ -42,7 +51,7 @@ export function tahminEt(satirlar, kapasite, simdi) {
   let kalan = 0;
   for (const s of isleniyor) {
     kalan += kalanKg(s, k, simdi);
-    const bitis = Number(s.baslama || simdi) + (Number(s.kg) / k) * SAAT;
+    const bitis = etkinBaslama(s, simdi) + (Number(s.kg) / k) * SAAT;
     byId[s.id] = { baslangic: Number(s.baslama || simdi), bitis: Math.max(simdi, bitis) };
   }
   let imlec = simdi + (kalan / k) * SAAT;

@@ -160,7 +160,8 @@ export function ilerlemeYuzdesi(s, kapasite, simdi) {
   if (!(tahminiMs > 0)) {
     return 0;
   }
-  const gecen = sayi(simdi) - sayi(s.baslama);
+  // YD17 (M2): duraklama süresi (durak_ms) düşülür; baslama gerçek başlama saatidir.
+  const gecen = sayi(simdi) - sayi(s.baslama) - sayi(s.durak_ms);
   const yuzde = Math.round((gecen / tahminiMs) * 100);
   return Math.min(100, Math.max(0, yuzde));
 }
@@ -349,7 +350,7 @@ export function olculenHiz(veri) {
   let toplamMs = 0;
   let adet = 0;
   for (const s of bugunBitenler(veri)) {
-    const sure = sayi(s.bitis) - sayi(s.baslama);
+    const sure = sayi(s.bitis) - sayi(s.baslama) - sayi(s.durak_ms);
     if (!s.baslama || !s.bitis || sure <= 0) {
       continue;
     }

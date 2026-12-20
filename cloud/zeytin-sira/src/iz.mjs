@@ -20,7 +20,7 @@ import {
   sha256,
 } from "./guvenlik.mjs";
 import { destekKullanicisiMi } from "./destek.mjs";
-import { gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
+import { gocDuzeltmeSebepVar, gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
 import {
   DAKIKA,
@@ -140,6 +140,30 @@ export async function olayEkleSorgusu(db, o, a) {
   const yaghaneId = a.yaghane_id !== undefined ? a.yaghane_id : o.yaghane_id;
   if (izVar) {
     const islem = islemEtiketi(a.islem || null, kim.nobetsiz);
+    // YD17: şifreli düzeltme sebebi yalnız çağıran verdiyse (goc-duzeltme-sebep.sql denetimi çağıranda).
+    if (a.sebep_sifreli) {
+      return db
+        .prepare(
+          "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kasa_id, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id, kabul_id, sebep_sifreli) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        .bind(
+          yaghaneId,
+          a.simdi,
+          a.kod,
+          bosIse(a.sira_id) ? null : a.sira_id,
+          bosIse(a.kasa_id) ? null : a.kasa_id,
+          kim.kullanici_id,
+          bosIse(a.eski) ? null : a.eski,
+          bosIse(a.yeni) ? null : a.yeni,
+          a.destek ? 1 : 0,
+          islem,
+          kim.cihaz_id,
+          kim.personel_id,
+          bosIse(a.kabul_id) ? null : a.kabul_id,
+          a.sebep_sifreli
+        );
+    }
     return db
       .prepare(
         "INSERT INTO olay (yaghane_id, zaman, kod, sira_id, kasa_id, kullanici_id, eski, yeni, destek, islem, cihaz_id, personel_id, kabul_id) " +
@@ -801,8 +825,11 @@ async function izListesi(request, env, simdi, y) {
     throw new y.Hata(400, "GECERSIZ_ISTEK", "Süzgeç kimliği geçersiz.");
   }
 
+  // YD17: şifreli kilo düzeltme sebebi (goc-duzeltme-sebep.sql); sunucu okuyamaz, tarayıcı çözer.
+  const sebepVar = await gocDuzeltmeSebepVar(env.DB);
   let sql =
     "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, ol.kabul_id, ol.kasa_id, ol.eski, ol.yeni, " +
+    (sebepVar ? "ol.sebep_sifreli, " : "") +
     "ol.destek, ol.islem, ol.kullanici_id, k.kullanici_adi, " +
     "ol.cihaz_id, c.ad AS cihaz_ad, c.rol AS cihaz_rol, c.ortak AS cihaz_ortak, " +
     "ol.personel_id, p.ad_sifreli AS personel_ad_sifreli, p.id AS personel_var " +
@@ -860,6 +887,7 @@ async function izListesi(request, env, simdi, y) {
       personel_id: pId,
       personel_ad_sifreli: x.personel_ad_sifreli || null,
       personel_silindi: pId !== null && bosIse(x.personel_var),
+      sebep_sifreli: x.sebep_sifreli || null,
     };
   });
 

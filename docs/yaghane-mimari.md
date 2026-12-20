@@ -841,6 +841,72 @@ ambalaj/ücret satırı olarak hazır gelmesi.
     göç gerektirdiğinden yeşil bidon stok düşümü bu iş emrinde yapılmadı, sonraya bırakıldı.
 - **Hasat kuralı & sürüm:** Fiyat boş, getirilen bilgisi yok ve işaretlenmemişse tüm ekranlar YD16 ile aynıdır. Web sürümü `zs-50`.
 
+### Pilot öncesi düzeltmeler (YD17, 20 Aralık 2026)
 
+19 Aralık 2026 pilot denemesinde bulunan beş hata. Kullanıcının gördüğü davranış yalnız bu maddelerde değişir. Web sürümü `zs-51`.
 
-
+- **M1 — Ödemeli kayıtta kilo düzeltmesi:**
+  - Cari satırı (geri alınmamış `cari_hareket`, `sira_id` ile) olan sırada kilo değişirse eski satırlar değişmez/silinmez; fark
+    ayrı bir şifreli `DUZELTME` satırı olarak yazılır (`kilo_duzeltme: true`, `kg_eski`, `kg_yeni`, `kg_fark`, `sebep`; artışta
+    `B` borç, azalışta `A` alacak; `ters_id` yok, kasa satırı yok). Fark tarayıcıda hesaplanır: sıranın sıkım ücreti (SIKIM +
+    önceki kilo düzeltmeleri) kiloyla orantılı ölçeklenir (`cari.js` → `kiloDuzeltmeHesabi`); teneke kiloya bağlı değildir.
+  - Satır `POST /sira/:id/duzelt` gövdesinde `cari_duzeltme {op_id, uretici_id, veri_sifreli}` olarak gelir ve kilo ile AYNI
+    `db.batch`'te yazılır; `CARI_DUZELTME` olayı düşer. Üretici sıranın cari satırlarındaki üretici olmalı.
+  - Cari satırı varken kiloyu değiştiren ve düzeltme satırı taşımayan `/duzelt`, `/tartim`, `/parca` istekleri 409
+    `CARI_DUZELTME_GEREKLI` alır, hiçbir şey yazılmaz (`src/kiloCari.mjs`). Kilo değişmiyorsa bugünkü davranış.
+  - Sebep: "Yazım hatası" / "Yeniden tartıldı" / "Diğer" (+ kısa metin). Ofis formunda her kilo değişikliğinde zorunlu;
+    kantar istasyonunda yok (sunucu zorunlu tutmaz). Tarayıcıda veri anahtarıyla şifrelenir (tablo `olay`, op
+    `sebep:<sira_id>`, içerik `{sira_id, kod, not?}`) ve `KAYIT_DUZELTILDI` olayının `sebep_sifreli` sütununa yazılır
+    (`goc-duzeltme-sebep.sql`; göç yoksa yok sayılır). İz kaydı ekranı çözer.
+  - Form: tartılmış satırda brüt ve dara (net = brüt − dara) düzeltilir; ödemeli kayıtta önce onay ("Ücret 2.400 → 2.640 TL.
+    +240 TL müşterinin carisine borç yazılacak."), Kaydet'e basınca hemen "Kaydediliyor…". Cari yalnız yeni görünümde ve
+    kasa açıkken yüklenir; eski görünümde ödemeli kaydın kilosu 409 ile korunur ve yeni görünüme yönlendirilir.
+- **M2 — Bayat liste, çift dokunuş ve duraklama:**
+  - Panelin bağlantı durumu `navigator.onLine`'a değil son BAŞARILI `/gun` okumasına bağlıdır (`js/tazelik.js`). Okuma
+    30 sn'den eskiyse ofiste `#baglanti-bant` (JS'te `#durakla-bant`'ın arkasına kurulur; eski görünümün `ofis.html` gövdesi
+    değişmez), sahada rozet "Bağlantı yok · son güncelleme SS:DD" yazar; Başlat / Bitti pasif olur ve nedeni yazılır. Okuma
+    gelince kendiliğinden düzelir. `/gun` isteği 10 sn'de kesilir (`api(..., { zamanAsimiMs })`); yenileme döngüsü hata
+    olsa da sürer.
+  - Başlat / Bitti'den sonra hat düğmeleri 1,5 sn kilitlidir (gönderirken ve cevap gelince yeniden); sahada istek sürerken
+    düğme kilit dolsa da açılmaz. Yeniden çizilen listede sıradakinin düğmesi parmağın altına gelse de ikinci kişi başlamaz.
+  - Panel hattı boş görüyorsa `/baslat` gövdesine `hat_bos: true` koyar; sunucu o anda işlenen varsa başlatmayı uygulamaz
+    (koşul aynı `UPDATE` içinde) ve 409 `HAT_DOLU` döner ("Hatta işlenen var, liste yenilendi."). `hat_bos` göndermeyen
+    istemci (havuzcu, istasyon, çok havuzlu akış) ve çevrimdışı kuyruk bugünkü gibi çalışır.
+  - `goc-durakla-2.sql` → `sira.durak_ms`: "Devam et" gerçek başlama saatini değiştirmez; işlenen satırların `durak_ms`'ine
+    yalnız duraklamayla örtüşen süre eklenir (ara sırasında başlayan satır önceki kısmı taşımaz). Tahmin, kalan kilo, takılı
+    uyarısı, ilerleme yüzdesi, ölçülen hız, makine saati ve hat denetimi etkin başlamayı (`baslama + durak_ms`) kullanır.
+    Yanlış başlatma geri alınınca `durak_ms` sıfırlanır. Göç yoksa eski davranış (başlama ara süresi kadar ileri alınır).
+  - Duraklat onayında "Vazgeç" vardır; başarıda onay düğmesi kalkar ve durum hemen yeniden okunur (önceden "Evet,
+    duraklat" ekranda kalıp bant çizilmiyordu); hatada onay kapanır.
+- **M3 — Fişsiz teslim ve ödeme rozetleri:**
+  - Teslimi bitiren tek düğme fişi de basıyordu (`kasa.js` `fisBas` → `window.print`); yazıcı bozuksa teslim bitmiyordu. İki
+    teslim ekranında da (yeni teslim ve ödemesi önceden alınmış kayıtlı teslim) **"Fişsiz teslim et"** (`#teslim-fissiz`)
+    vardır: aynı `/teslim` isteği, gövdeye alan eklenmez, yalnız `fisBas` çağrılmaz. Fiş sonradan Bitenler'deki mevcut
+    "Sıkım fişi" düğmesiyle basılır.
+  - Biten sıranın durum rozeti tarayıcıda, o sıranın çözülmüş cari satırlarından hesaplanır (`cari.js` `odemeRozetleri`,
+    `kasa.js` `siraOdemeRozetleri`); sunucuya alan gitmez. Teslim yok + satır yok → "Ödenmedi"; teslim yok + borç yok →
+    "Ödendi · yağ bekliyor"; borç kalmış → "Veresiye"; teslim var → "Teslim edildi", borç kalmışsa yanında "Veresiye".
+    Kasa kapalı, anahtar yok, cari yüklenmemiş ya da çözülemeyen satır varsa yalnız "Teslim edildi" (teslimsizde "Bitti").
+    İlk rozet `durum bitti` / `durum teslim` sınıfını korur (teslim sayfası ve v6 süzgeçleri). Cari yüklenince liste yeniden
+    çizilir; başka cihazın yaptığı tahsilat bu cihazda cari yeniden yüklenince (teslim, sayfa açılışı) görünür.
+- **M4 — Borçlu bakiye kutusu:** v6'daki `html.yeni-panel.v6 .panel-ozet-kart` (beyaz zemin) `panel.css`'teki
+  `html.yeni-panel .panel-kart-borclu` zeminini eziyordu (özgüllük 0,3,1 > 0,2,1); yazı beyaz kalıp okunmuyordu (1:1).
+  `v6.css`'te aynı özgüllükte ve ondan sonra gelen `html.yeni-panel.v6 .panel-kart-borclu` zemini geri getirir: beyaz /
+  `#9A3412` = 7,31:1 (test hesaplar ve yazdırır).
+- **M5 — Fabrika anahtarı güvenliği** (`js/anahtarGuvenlik.js` saf metinler/karşılaştırmalar):
+  - Anahtar sayfasında onaylı **"Anahtarı bu cihazdan kaldır"** (`#anahtar-kaldir`, ikinci dokunuş 8 sn içinde): yalnız
+    bu cihazın yerel anahtarını siler (`anahtariSil`, izi de başlıktan düşer); sunucuya istek gitmez. Sonra bu cihazda
+    isimlerin okunamayacağı ve parola/kurtarma kartıyla geri getirileceği yazılır.
+  - Çıkış onayı (6 sn) dolunca "Çıkış iptal oldu, yeniden bas." yazar (ofis ve havuzcu). `/cikis` isteği 5 sn'de kesilir;
+    yerel silme beklemez. Giriş ekranı bir kez "Çıkış yapıldı. Fabrika anahtarı bu cihazdan silindi." gösterir
+    (`sessionStorage` `zd_cikis_bilgi`; sunucuya gitmez).
+  - "Anahtarı yenile" önce `GET /api/yaghane/anahtar/etki` ile okunamaz olacak kayıtların YALNIZ SAYILARINI (üretici, cari,
+    kasa, araç, personel; göçü olmayan `null`) ve anahtarlı eşlenmiş cihazları (ad, rol; sunucuda zaten düz) gösterir;
+    fabrika adı aynen yazılmadan "Yeni anahtar oluştur" açılmaz. Uç yönetim kapısının arkasındadır, şifreli içerik dönmez.
+  - Sunucu kuralı (i): `PUT /anahtar` anahtar izi varken yenilemede `fabrika_adi` ister (boşluk ve Türkçe büyük/küçük harf
+    serbest); yoksa 400 `FABRIKA_ADI_GEREKLI`, iz değişmez. Yeni düz veri saklanmaz (ad sunucuda zaten vardır).
+  - Sunucu kuralı (ii): anahtar izi varken CİHAZ oturumunda (`oturum.cihaz_id`) `X-Anahtar-Izi` başlığı olmayan şifreli
+    yazım 409 `ANAHTAR_IZI_YOK` alır, mesajı "Bu sayfa eski sürüm, sayfayı yenileyin." (eski sayfa sunucu mesajını gösterir).
+    Parola oturumları (tarayıcıda kullanıcı adıyla giriş, Android Patron) değişmez: Android Patron `/giris` ile oturum açar
+    (`cihaz_id` yok) ve yazdığı uçlar (`olaylar/okundu`, `patron/cihaz`, `patron/ayar`) şifreli alan taşımaz (test kaynaktan
+    doğrular). Yeni kaydedilen anahtarın izi bir sonraki `/gun`'u beklemeden ilk şifreli yazımda hesaplanır.

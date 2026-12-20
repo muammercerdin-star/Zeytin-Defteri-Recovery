@@ -9,7 +9,7 @@ import { bulOzeti, b64u, rastgele, yeniToken } from "./guvenlik.mjs";
 import { ARAC_TURU_DESENI } from "./arac.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 import { izOlayiYaz, olayKimlik } from "./iz.mjs";
-import { gocAracVar, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocAracVar, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 
@@ -872,7 +872,7 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
     const gun = k.gun || yaghaneGunu(gelisMs, o.gun_baslangic);
     const konum = await adilKonumHesapla(env.DB, o.yaghane_id, gelisMs);
     const kuyruk = (
-      await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+      await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
         .bind(o.yaghane_id)
         .all()
     ).results || [];

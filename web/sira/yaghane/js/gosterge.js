@@ -3,6 +3,7 @@
 // Ek istek Kayıtlar'ın kullandığı /api/yaghane/rapor ucudur: sayfa açılırken ve günde bir kez (yeni yağhane günü
 // başlayınca); 15 sn'lik gün döngüsüne bağlanmaz, sayfa gizliyken atılmaz. Veri ekrana yalnız textContent ile yazılır.
 import { api, dugme, el } from "./ortak.js";
+import { hatDugmesi } from "./tazelik.js";
 import { DIKKAT_YOK, besBasamak, bugunToplami, dikkatUyarilari, haftaAraligi, haftalikSeri, hatDurumu, ozetKartlari, randimanEki, sonIslemler, uyariMetni } from "./ozet.js";
 
 const HAFTA_YENIDEN_DENE_MS = 5 * 60 * 1000;
@@ -116,12 +117,12 @@ function hatCiz() {
     }
     alt += " · %" + i.yuzde;
     bilgi.append(el("p", "panel-hat-alt", alt), ilerlemeCubugu(i.yuzde, i.ad));
-    const bitti = dugme("Bitti · yağı yaz", "ana panel-hat-bitti", () => {
+    const bitti = hatDugmesi(dugme("Bitti · yağı yaz", "ana panel-hat-bitti", () => {
       bitti.disabled = true;
       if (g.yardim.bittiYagYaz) {
         g.yardim.bittiYagYaz(i.id);
       }
-    });
+    }));
     bitti.setAttribute("aria-label", "Bitti, yağı yaz · sıra " + i.siraNo);
     kutu.append(no, bilgi, bitti);
     yer.append(kutu);

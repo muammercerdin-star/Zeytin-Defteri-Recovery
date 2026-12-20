@@ -55,5 +55,8 @@ node --no-warnings tests/sira_worker/iz.mjs
 node --no-warnings tests/sira_worker/iz_dokum.mjs
 # YD16: yağcı istasyonu, sira_dolum göçü, kırılım/fark, 10 dk dolum düzeltme, litreli SMS, fiyat gizleme ve D1 dökümü.
 node --no-warnings tests/sira_worker/dolum.mjs
+# YD17: pilot öncesi düzeltmeler (M1 kilo düzeltmesi + cari düzeltme satırı + şifreli sebep, goc-duzeltme-sebep.sql;
+# M2 hat_bos / 409 HAT_DOLU, goc-durakla-2.sql durak_ms, geri almada sıfırlama, tahmin ve makine saati).
+node --no-warnings tests/sira_worker/yd17.mjs
 # Ortahan pilot öncesi deneme verisi temizliği (CHECK bekçisi, 0/1/2 eşleşme, FK sırası, 7B sıfırlama, canlı uyum).
 node --no-warnings tests/sira_worker/temizlik_ortahan.mjs

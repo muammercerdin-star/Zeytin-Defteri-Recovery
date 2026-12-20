@@ -328,6 +328,9 @@ export function izAyrintiMetni(kayit) {
     if (islem.includes("sms")) {
       parcalar.push("SMS gönderilmişti");
     }
+    if (kayit.sebep_yazi) {
+      parcalar.push("sebep: " + kayit.sebep_yazi);
+    }
   } else if (kod === "NOBET_BASLADI") {
     const yontem = nobetBaslamaYontemMetni(islem);
     if (yontem) {

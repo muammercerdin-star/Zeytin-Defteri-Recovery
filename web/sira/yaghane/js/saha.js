@@ -4,6 +4,7 @@
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { api, dugme, el, tartimYazi } from "./ortak.js";
+import { bayatsaMetin, hatDugmeleriniGuncelle, hatDugmesi, hatDurumuSimdi } from "./tazelik.js";
 import {
   GERI_CEVRIMDISI_MESAJI,
   SAHA_ANAHTARI,
@@ -201,7 +202,7 @@ function rozetCiz() {
   if (!s.rozetKap) {
     return;
   }
-  const b = baglantiRozeti(s.cevrimici, kuyrukSayisi(), s.basarisiz);
+  const b = baglantiRozeti(s.cevrimici, kuyrukSayisi(), s.basarisiz, bayatsaMetin());
   const rozet = $("saha-rozet");
   const tekrar = $("saha-tekrar-gonder");
   if (rozet) {
@@ -534,14 +535,21 @@ async function kilitliCalistir(anahtar, dugmeEl, fn) {
   s.kilitli.add(anahtar);
   if (dugmeEl) {
     dugmeEl.disabled = true;
+    // YD17 (M2): istek sürerken hatDugmeleriniGuncelle bu düğmeyi (kilit süresi dolsa da) yeniden açmaz.
+    dugmeEl.dataset.gonderiliyor = "1";
   }
   try {
     await fn();
   } finally {
     s.kilitli.delete(anahtar);
+    if (dugmeEl) {
+      delete dugmeEl.dataset.gonderiliyor;
+    }
     if (dugmeEl && dugmeEl.isConnected) {
       dugmeEl.disabled = false;
     }
+    // YD17 (M2): hat düğmeleri bayat liste / kısa kilit varsa pasif kalır.
+    hatDugmeleriniGuncelle();
   }
 }
 
@@ -555,7 +563,7 @@ function baslatTik(satir, dugmeEl) {
       sahaAgHatasi(yol, { op_id: islemKimligi() }, "Başlat · kod " + satir.kod);
       return;
     }
-    await s.ofis.islem(yol, {}, "Başlat · kod " + satir.kod);
+    await s.ofis.baslatYap(satir.ham || satir);
   });
 }
 
@@ -607,9 +615,10 @@ function hattaKarti(hatta) {
     alt += " · bitiş ~" + hatta.tahmini;
   }
   k.append(el("p", "panel-saha-alt", alt));
-  const b = dugme("Bitti · yağı yaz", "ana panel-saha-dugme", () => bittiTik(hatta, b));
+  const b = hatDugmesi(dugme("Bitti · yağı yaz", "ana panel-saha-dugme", () => bittiTik(hatta, b)));
   b.id = "saha-hatta-bitti";
   k.append(b);
+  pasifNedeni(k);
   return k;
 }
 
@@ -633,8 +642,13 @@ function siradakiKarti(siradaki) {
   k.append(el("p", "panel-saha-alt", alt));
   const b = dugme("Sırayı başlat", "ana panel-saha-dugme", () => baslatTik(siradaki, b));
   b.id = "saha-siradaki-baslat";
-  b.disabled = siradaki.gecici;
+  if (siradaki.gecici) {
+    b.disabled = true;
+  } else {
+    hatDugmesi(b);
+  }
   k.append(b);
+  pasifNedeni(k);
   return k;
 }
 
@@ -700,7 +714,11 @@ function bekleyenlerBolumu(bekleyenler) {
     }
     bilgi.append(el("span", null, alt));
     const b = dugme("Başlat", "ana panel-saha-satir-dugme", () => baslatTik(x, b));
-    b.disabled = x.gecici;
+    if (x.gecici) {
+      b.disabled = true;
+    } else {
+      hatDugmesi(b);
+    }
     li.append(no, bilgi, b);
     liste.append(li);
   }
@@ -772,6 +790,33 @@ async function ciz() {
 }
 
 // ---------------------------------------------------------------- ofis.js ve panel.js bağlantısı
+
+/** YD17 (M2): liste bayatsa kartın altına nedeni yazar (düğme pasif). */
+function pasifNedeni(kart) {
+  const h = hatDurumuSimdi();
+  if (h.bayat) {
+    const p = el("p", "panel-saha-alt panel-saha-bayat", h.neden);
+    p.dataset.sahaBayat = "1";
+    kart.append(p);
+  }
+}
+
+/** YD17 (M2): ofis.js tazelik denetiminde çağırır; rozet ve kartlardaki "bayat" nedeni güncellenir. */
+export function sahaTazelikCiz() {
+  if (!sahaModuAcikMi()) {
+    return;
+  }
+  rozetCiz();
+  const bayat = Boolean(hatDurumuSimdi().bayat);
+  const kap = s.kap;
+  if (!kap || !kap.querySelectorAll) {
+    return;
+  }
+  const varMi = kap.querySelectorAll('[data-saha-bayat="1"]').length > 0;
+  if (varMi !== bayat) {
+    ciz();
+  }
+}
 
 /** panel.js her /gun verisinde çağırır. Saha kapalıyken hiçbir şey yapmaz. */
 export function sahaVerisi(veri, anahtarDurumu) {

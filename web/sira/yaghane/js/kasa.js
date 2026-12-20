@@ -9,6 +9,7 @@ import {
   bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz, borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku,
   odemeSekliYazi, tahsilatKaydi, tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra,
   ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, varsayilanDagitim, yagDagitimi, yuvarla2,
+  kiloDuzeltmeHesabi, kiloDuzeltmeKaydi, kiloDuzeltmeOnayMetni, odemeRozetleri,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
@@ -249,6 +250,10 @@ async function cariCek() {
   if (k.yardim.ureticilerHazir) {
     k.yardim.ureticilerHazir(k.ureticiler);
   }
+  // YD17 (M3): sıra listesindeki ödeme rozetleri çözülmüş cari satırlarından hesaplanır; yüklenince liste yeniden çizilir.
+  if (k.yardim.listeCiz) {
+    k.yardim.listeCiz();
+  }
   return true;
 }
 
@@ -390,6 +395,50 @@ export function kasaBorcluSayisi() {
     return 0;
   }
   return borclular(k.ureticiler, k.hareketler).liste.length;
+}
+
+/**
+ * YD17 (M1): kilo düzeltmesinden önce sıranın cari durumu. Cari bu bilgisayarda yüklenemiyorsa (kasa kapalı, anahtar
+ * yok, eski görünüm) { durum: "bilinmiyor" } döner; sunucu cari satırı varsa 409 CARI_DUZELTME_GEREKLI ile korur.
+ * Dönen: { durum: "yok" } | { durum: "var", ureticiId, hareketler } | { durum: "bilinmiyor" }.
+ */
+export async function kiloDuzeltmeCarisi(siraId) {
+  if (!kasaHazir()) {
+    return { durum: "bilinmiyor" };
+  }
+  if (!k.yuklendi) {
+    const ok = await cariYukle();
+    if (!ok) {
+      return { durum: "bilinmiyor" };
+    }
+  }
+  const hs = siraHareketleri(siraId);
+  if (!hs.length) {
+    return { durum: "yok" };
+  }
+  return { durum: "var", ureticiId: Number(hs[0].uretici_id), hareketler: hs };
+}
+
+/**
+ * YD17 (M1): /duzelt gövdesine eklenecek şifreli cari düzeltme satırı. g: { siraId, siraNo, eskiKg, yeniKg, sebep,
+ * opId, ureticiId, hareketler }. Dönen: { cari: {op_id, uretici_id, veri_sifreli}, hesap, onay } ya da { hata }.
+ */
+export async function kiloDuzeltmeSatiri(g) {
+  const anahtar = veriAnahtari();
+  if (!anahtar) {
+    return { hata: "Bu bilgisayarda fabrika anahtarı yok; ödemeli kaydın kilosu düzeltilemez." };
+  }
+  const hesap = kiloDuzeltmeHesabi(g.hareketler, g.eskiKg, g.yeniKg);
+  if (hesap.hata) {
+    return { hata: hesap.hata };
+  }
+  const nesne = kiloDuzeltmeKaydi({ siraNo: g.siraNo, eskiKg: g.eskiKg, yeniKg: g.yeniKg, farkKurus: hesap.farkKurus, sebep: g.sebep });
+  const veriSifreli = await kayitSifrele(anahtar, kisaAd(), "cari_hareket", g.opId, nesne);
+  return {
+    cari: { op_id: g.opId, uretici_id: g.ureticiId, veri_sifreli: veriSifreli },
+    hesap,
+    onay: kiloDuzeltmeOnayMetni(hesap),
+  };
 }
 
 /** Kasa defteri (T4a) için: üreticinin bu bilgisayarda çözülmüş adı (yoksa null). */
@@ -731,6 +780,18 @@ function siraSatiri(id) {
 /** Bu sıra için daha önce "Yalnız kaydet" ile yazılmış (geri alınmamış) cari satırları. */
 function siraHareketleri(siraId) {
   return k.hareketler.filter((h) => Number(h.sira_id) === Number(siraId) && !h.silindi);
+}
+
+/**
+ * YD17 (M3): biten sıranın ödeme rozetleri (cari.js odemeRozetleri). Kasa kapalı, anahtar yok ya da cari henüz
+ * yüklenmediyse "bilinmiyor": teslim edilmişse yalnız "Teslim edildi", değilse boş (ekran "Bitti" yazar).
+ */
+export function siraOdemeRozetleri(s) {
+  const teslim = Boolean(s && s.teslim);
+  if (!s || !kasaHazir() || !k.yuklendi) {
+    return odemeRozetleri(teslim, null);
+  }
+  return odemeRozetleri(teslim, siraHareketleri(s.id));
 }
 
 function teslimBekleyenSayisi() {
@@ -1501,10 +1562,14 @@ function hesapCiz(s, h) {
   const teslim = dugme(t.gonderiliyor ? "Yazılıyor…" : "Teslim et ve fiş yazdır", "ana", () => teslimGonder(false));
   teslim.id = "teslim-et-yazdir";
   teslim.disabled = t.gonderiliyor || h.teslimEngel.length > 0;
+  // YD17 (M3): yazıcı bozuksa teslim yine biter (aynı istek, fiş penceresi açılmaz).
+  const fissiz = dugme("Fişsiz teslim et", "panel-hesap-ikincil", () => teslimGonder(false, true));
+  fissiz.id = "teslim-fissiz";
+  fissiz.disabled = teslim.disabled;
   const kaydet = dugme("Yalnız kaydet (yağ sonra alınacak)", "panel-hesap-ikincil", () => teslimGonder(true));
   kaydet.id = "teslim-yalniz-kaydet";
   kaydet.disabled = t.gonderiliyor || h.engel.length > 0;
-  kap.append(teslim, kaydet);
+  kap.append(teslim, fissiz, kaydet);
 }
 
 function kayitliHesapCiz(s) {
@@ -1529,7 +1594,11 @@ function kayitliHesapCiz(s) {
   const teslim = dugme(t.gonderiliyor ? "Yazılıyor…" : "Yağı teslim et ve fiş yazdır", "ana", () => kayitliTeslim(s, teslimYag));
   teslim.id = "teslim-et-yazdir";
   teslim.disabled = t.gonderiliyor || !dagitim.tamam;
-  kap.append(teslim);
+  // YD17 (M3): yazıcı bozuksa teslim yine biter (aynı istek, fiş penceresi açılmaz).
+  const fissiz = dugme("Fişsiz teslim et", "panel-hesap-ikincil", () => kayitliTeslim(s, teslimYag, true));
+  fissiz.id = "teslim-fissiz";
+  fissiz.disabled = teslim.disabled;
+  kap.append(teslim, fissiz);
 }
 
 /** Satırların içeriği (şifrelenmeden önce) ve fiş için hesap. */
@@ -1584,6 +1653,9 @@ function fisDagitimBilgisi(dag) {
   };
 }
 
+/** YD17 (M3): fişsiz teslimin mesaj eki. */
+const FISSIZ_NOT = " Fiş yazdırılmadı; Bitenler’deki “Sıkım fişi” ile sonra basılabilir.";
+
 function fisBas(s, ad, teslimAni, hesap, yagOdeme, ek) {
   const v = k.veri;
   const u = ek && ek.ureticiId ? ureticiBul(ek.ureticiId) : null;
@@ -1614,7 +1686,7 @@ function fisBas(s, ad, teslimAni, hesap, yagOdeme, ek) {
  * Teslim et (tek istek, tek batch) ya da Yalnız kaydet (her satır POST /cari; teslim yok). İşlem kimlikleri form
  * değişmedikçe aynı kalır: yarıda kalan "Yalnız kaydet" yeniden denenince yazılmış satır ikinci kez yazılmaz.
  */
-async function teslimGonder(yalnizKaydet) {
+async function teslimGonder(yalnizKaydet, fissiz = false) {
   const t = k.t;
   const s = siraSatiri(t.siraId);
   if (!s || t.gonderiliyor) {
@@ -1682,8 +1754,10 @@ async function teslimGonder(yalnizKaydet) {
       const fisEk = { ureticiId: t.ureticiId, dagitim: fisDagitimBilgisi(h.dag) };
       const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
       if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
-        fisBas(s, t.ad, c.body.teslim, hesap, h.ucret.yagOdeme, fisEk);
-        await teslimSonra(s.id, "Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : ".") + " (30 dk geri alınabilir)");
+        if (!fissiz) {
+          fisBas(s, t.ad, c.body.teslim, hesap, h.ucret.yagOdeme, fisEk);
+        }
+        await teslimSonra(s.id, "Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : ".") + " (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""));
       } })) {
         return;
       }
@@ -1691,13 +1765,15 @@ async function teslimGonder(yalnizKaydet) {
         mesaj("Teslim uygulanmadı. " + ((r && r.body && r.body.mesaj) || "İnternet yok; yeniden dene (aynı kayıt iki kez yazılmaz)."), "hata");
         return;
       }
-      fisBas(s, t.ad, r.body.teslim, hesap, h.ucret.yagOdeme, fisEk);
+      if (!fissiz) {
+        fisBas(s, t.ad, r.body.teslim, hesap, h.ucret.yagOdeme, fisEk);
+      }
       stokOnbellekTemizle();
       if (k.yardim.kasaTemizle) {
         k.yardim.kasaTemizle();
       }
       mesaj(
-        "Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : ".") + " (30 dk geri alınabilir)",
+        "Sıra " + s.sira_no + " · yağ teslim edildi" + (h.ozet.veresiye > 0 ? "; " + tlYaz(h.ozet.veresiye) + " cariye yazıldı." : ".") + " (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""),
         "bilgilendirme",
         { href: "#bitenler", etiket: "Bitenler · Geri al" }
       );
@@ -1720,7 +1796,7 @@ async function teslimGonder(yalnizKaydet) {
   }
 }
 
-async function kayitliTeslim(s, teslimYag) {
+async function kayitliTeslim(s, teslimYag, fissiz = false) {
   const t = k.t;
   if (t.gonderiliyor) {
     return;
@@ -1740,8 +1816,10 @@ async function kayitliTeslim(s, teslimYag) {
     const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
     if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
       const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
-      fisBas(s, t.ad, c.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: ureticiBakiyesi(t.ureticiId), odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: ureticiBakiyesi(t.ureticiId) }, Number(s.yag_kg) - teslimYag, fisEk);
-      await teslimSonra(s.id, "Sıra " + s.sira_no + " · yağ teslim edildi. (30 dk geri alınabilir)");
+      if (!fissiz) {
+        fisBas(s, t.ad, c.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: ureticiBakiyesi(t.ureticiId), odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: ureticiBakiyesi(t.ureticiId) }, Number(s.yag_kg) - teslimYag, fisEk);
+      }
+      await teslimSonra(s.id, "Sıra " + s.sira_no + " · yağ teslim edildi. (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""));
     } })) {
       return;
     }
@@ -1751,8 +1829,10 @@ async function kayitliTeslim(s, teslimYag) {
     }
     const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
     const bak = ureticiBakiyesi(t.ureticiId);
-    fisBas(s, t.ad, r.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: bak, odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: bak }, Number(s.yag_kg) - teslimYag, fisEk);
-    mesaj("Sıra " + s.sira_no + " · yağ teslim edildi. (30 dk geri alınabilir)", "bilgilendirme", { href: "#bitenler", etiket: "Bitenler · Geri al" });
+    if (!fissiz) {
+      fisBas(s, t.ad, r.body.teslim, { sikimYazi: "Sıkım ücreti (kayıtlı)", sikimKurus: sikim ? sikim.tutar_kurus : 0, yagOdeme: sikim ? sikim.hak_lt : 0, ambalaj: [], oncekiKurus: 0, toplamKurus: bak, odemeler: [], cariyeKurus: 0, yeniBakiyeKurus: bak }, Number(s.yag_kg) - teslimYag, fisEk);
+    }
+    mesaj("Sıra " + s.sira_no + " · yağ teslim edildi. (30 dk geri alınabilir)" + (fissiz ? FISSIZ_NOT : ""), "bilgilendirme", { href: "#bitenler", etiket: "Bitenler · Geri al" });
     k.t = null;
     stokOnbellekTemizle();
     if (k.yardim.kasaTemizle) {

@@ -4,7 +4,8 @@
 // - Yetki: patron ve yonetim_patron=0 iken ofis (yetkiKisitliMi iken istek atmaz, uyarı gösterir).
 // - Destek oturumunda ve göç yoksa (ayar.iz.goc !== true) gizlidir.
 // - CSP uyumlu: satır içi stil ve HTML yoktur.
-import { personelAdCoz } from "./anahtar.js";
+import { kayitCoz, personelAdCoz } from "./anahtar.js";
+import { sebepYazisi } from "./cari.js";
 import { destekModu } from "./destekGorunum.js";
 import { CIHAZ_ROL_ETIKET, izSatirlariBirlestir, izSatirMetni } from "./izHesap.js";
 import { api, dugme, el, saat } from "./ortak.js";
@@ -46,6 +47,27 @@ function gorunurMu(veri = iz.veri) {
 
 function kisaAd() {
   return iz.veri && iz.veri.yaghane ? iz.veri.yaghane.kisa_ad : "";
+}
+
+/** YD17: kilo düzeltme sebebi fabrika veri anahtarıyla şifreli gelir (tablo "olay", op "sebep:<sira_id>"). */
+function veriAnahtarAl() {
+  if (iz.yardim && typeof iz.yardim.anahtarlar === "function") {
+    const a = iz.yardim.anahtarlar();
+    return a && a.veri ? a.veri : null;
+  }
+  const d = iz.yardim && iz.yardim.durum ? iz.yardim.durum : {};
+  return d.veriAnahtar || null;
+}
+
+async function sebepleriCoz(kayitlar) {
+  const anahtar = veriAnahtarAl();
+  for (const k of kayitlar) {
+    if (!k.sebep_sifreli || !k.sira_id) {
+      continue;
+    }
+    const n = anahtar && kisaAd() ? await kayitCoz(anahtar, kisaAd(), "olay", "sebep:" + k.sira_id, k.sebep_sifreli) : null;
+    k.sebep_yazi = n && Number(n.sira_id) === Number(k.sira_id) ? sebepYazisi(n) : "(sebep okunamadı)";
+  }
 }
 
 function personelAnahtarAl() {
@@ -108,6 +130,7 @@ async function izYukle() {
     iz.bugun = r.body.bugun || "";
     iz.dun = r.body.dun || "";
     iz.kayitlar = Array.isArray(r.body.kayitlar) ? r.body.kayitlar : [];
+    await sebepleriCoz(iz.kayitlar);
     iz.suzgecler = r.body.suzgecler || { cihazlar: [], personeller: [], kullanicilar: [] };
     iz.yuklendi = true;
 

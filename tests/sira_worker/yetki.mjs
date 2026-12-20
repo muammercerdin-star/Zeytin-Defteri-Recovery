@@ -189,7 +189,7 @@ const ADIM0 = {};
   await istek("POST", "/api/yaghane/kullanicilar", { kullanici_adi: "gecici1", sifre: "gecici-sifre-1", rol: "havuzcu" }, O);
   esit((await istek("DELETE", "/api/yaghane/kullanicilar/" + (await kullaniciId("gecici1")), undefined, O)).status, 200, "0: ofis DELETE /kullanicilar 200");
   esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "abcdefghijk" }, O)).status, 200, "0: ofis PUT /anahtar (oluştur) 200");
-  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "bbcdefghijk", yenile: true }, O)).status, 200, "0: ofis PUT /anahtar (yenile) 200");
+  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "bbcdefghijk", yenile: true, fabrika_adi: "[FABRİKA]" }, O)).status, 200, "0: ofis PUT /anahtar (yenile) 200");
   esit((await istek("PUT", "/api/yaghane/sms/ayar", { sms_esik_kisi: 3 }, O)).status, 200, "0: ofis PUT /sms/ayar 200");
   esit((await istek("POST", "/api/yaghane/sms/temizle", {}, O)).status, 200, "0: ofis POST /sms/temizle 200");
   const mk = await istek("POST", "/api/yaghane/bakim/makine", { ad: "Dekantör 1", tur: "DEKANTOR", periyot_saat: 500, sayac_baz_saat: 100, son_bakim_saat: 0 }, O);
@@ -278,7 +278,9 @@ const UCLAR = [];
     }
     return ["DELETE", "/api/yaghane/kullanicilar/" + (await kullaniciId("gecici2"))];
   }, 200]);
-  UCLAR.push(["PUT /anahtar (yenile)", () => ["PUT", "/api/yaghane/anahtar", { iz: "cbcdefghijk", yenile: true }], 200]);
+  UCLAR.push(["PUT /anahtar (yenile)", () => ["PUT", "/api/yaghane/anahtar", { iz: "cbcdefghijk", yenile: true, fabrika_adi: "[FABRİKA]" }], 200]);
+  // YD17 (M5): yenileme öncesi etki sayıları da yönetim kapısının arkasında.
+  UCLAR.push(["GET /anahtar/etki", () => ["GET", "/api/yaghane/anahtar/etki", undefined], 200]);
   UCLAR.push(["PUT /sms/ayar", () => ["PUT", "/api/yaghane/sms/ayar", { sms_esik_kisi: 4 }], 200]);
   UCLAR.push(["POST /sms/temizle", () => ["POST", "/api/yaghane/sms/temizle", {}], 200]);
   UCLAR.push(["POST /bakim/makine", () => ["POST", "/api/yaghane/bakim/makine", { ad: "Kırıcı 1", tur: "KIRICI", periyot_saat: 300, sayac_baz_saat: 0, son_bakim_saat: 0 }], 201]);
@@ -372,7 +374,7 @@ const UCLAR = [];
   const yetki = readFileSync(join(dir, "src/yetki.mjs"), "utf8");
   check(!/console\./.test(yetki), "yetki.mjs log yazmaz");
   check(!/kullanici_adi|ad_sifreli|tel/.test(yetki.replace(/yetki|patron|kullanici WHERE/g, "")), "yetki.mjs kişisel alan okumaz");
-  esit((api.match(/await yonetimGerekli\(env\.DB, o, Hata\);/g) || []).length, 4, "api.mjs: 4 yönetim kapısı (ekle, şifre, sil, anahtar)");
+  esit((api.match(/await yonetimGerekli\(env\.DB, o, Hata\);/g) || []).length, 5, "api.mjs: 5 yönetim kapısı (ekle, şifre, sil, anahtar, anahtar etkisi)");
   check(api.includes("  const veri = await govdeOku(request);\n  await ayarYetkisiDenetle(env.DB, o, veri, Hata);\n  let kapasite"), "ayar denetimi her yazımdan önce");
   const sms = readFileSync(join(dir, "src/sms.mjs"), "utf8");
   esit((sms.match(/await yonetimGerekli\(env\.DB, o, Hata\);/g) || []).length, 2, "sms.mjs: ayar ve temizle kapısı");

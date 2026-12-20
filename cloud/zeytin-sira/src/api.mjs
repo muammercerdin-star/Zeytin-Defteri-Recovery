@@ -36,7 +36,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { gocCariVar, gocDolum2Var, gocDolumVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
   dolumAyari,
@@ -60,6 +60,7 @@ import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyon
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { hataBildirimi } from "./hata.mjs";
+import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
 import {
@@ -310,7 +311,7 @@ function gunEksi(gun, n) {
 
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
 async function gorunenSatirlar(db, o, gun) {
-  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db)) + (await istasyonSutunlari(db, ""));
+  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + (await durakSutunu(db)) + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db)) + (await istasyonSutunlari(db, ""));
   // Önceki günden devreden ve gün içinde biten (teslim edilmemiş) satır da listede kalır; yoksa gece yarısını /
   // gün başını geçen sıkım bitince ofisin Teslim ve tahsilat ekranından kayboluyordu. Pencere son 7 gün.
   const devirVar = await sutunVar(db, "sira", "teslim");
@@ -959,7 +960,7 @@ async function yeniMusteri(request, env, simdi) {
     }
     const gun = yaghaneGunu(simdi, o.gun_baslangic);
     // Çiftçiye söylenen tahmini başlama: kuyruğun o anki sonu (bu müşteri eklenmeden önce). İsabet ölçümü için saklanır.
-    const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+    const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
       .bind(o.yaghane_id)
       .all();
     // Sıra duraklatılmışken söylenen saat yoktur: isabet ölçümüne yanlış veri girmesin.
@@ -2486,7 +2487,8 @@ async function randimanYaz(env, o, id, simdi, yazilanOlaylar) {
 async function durumIslemi(request, env, simdi, id, islem, ctx) {
   const o = await oturumGerekli(request, env, simdi);
   // Kasalı teslim (T3a) şifreli cari satırları taşır: yalnız teslimde gövde sınırı daha geniştir.
-  const veri = await govdeOku(request, islem === "teslim" ? CARI_GOVDE_SINIRI : GOVDE_SINIRI);
+  // YD17: kilo düzeltmesi şifreli cari düzeltme satırı ve şifreli sebep taşıyabilir; gövde sınırı teslimdeki gibidir.
+  const veri = await govdeOku(request, islem === "teslim" || islem === "duzelt" ? CARI_GOVDE_SINIRI : GOVDE_SINIRI);
   destekGovdeDenetle(o, islem, veri, Hata);
   cihazGovdeDenetle(o, islem, veri, Hata);
   anahtarIziDenetle(request, o, veri, Hata);
@@ -2500,14 +2502,24 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         .first();
       // YD3: isteğe bağlı havuz / malaksör gözü (goc-istasyon.sql). Denetim yazımdan önce; göç yoksa yok sayılır.
       const yer = await baslatYeriOku(env.DB, o, veri, Hata);
+      // YD17 (M2): panel hattı boş görüyorsa hat_bos: true gönderir; o anda işlenen varsa (bayat liste, çift dokunuş)
+      // başlatma uygulanmaz (409 HAT_DOLU). Koşul aynı UPDATE içinde: arada başka başlatma araya giremez.
+      // hat_bos göndermeyen istemci (havuzcu, istasyon, çok havuzlu akış) bugünkü gibi çalışır.
+      const hatBos = veri.hat_bos === true;
+      const hatKosulu = hatBos ? " AND NOT EXISTS (SELECT 1 FROM sira h WHERE h.yaghane_id = ? AND h.durum = 'isleniyor')" : "";
+      const hatBag = hatBos ? [o.yaghane_id] : [];
       const r = yer
         ? await env.DB.prepare(
-            "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
-          ).bind(simdi, yer.havuz_no, yer.goz_no, id, o.yaghane_id).run()
+            "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
+          ).bind(simdi, yer.havuz_no, yer.goz_no, id, o.yaghane_id, ...hatBag).run()
         : await env.DB.prepare(
-            "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
-          ).bind(simdi, id, o.yaghane_id).run();
+            "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
+          ).bind(simdi, id, o.yaghane_id, ...hatBag).run();
       if (r.meta.changes !== 1) {
+        const once = await satirGetir(env.DB, o, id);
+        if (hatBos && once && once.durum === "sirada") {
+          throw new Hata(409, "HAT_DOLU", "Hatta işlenen var; başlatma uygulanmadı. Liste yenilendi.");
+        }
         await cakisma(env.DB, o, id);
       }
       // İsabet: çiftçiye söylenen başlama ile gerçek başlama farkı (op_id ile korunduğu için iki kez sayılmaz).
@@ -2739,6 +2751,66 @@ function duzeltmeBayraklari(b) {
     parcalar.push("diger");
   }
   return parcalar.join("_");
+}
+
+const SEBEP_DESENI = /^1\.[A-Za-z0-9_-]{38,598}$/;
+
+/**
+ * YD17 (M1): kilo değişikliğinde cari düzeltme satırı. Sıranın geri alınmamış cari satırı varken kilo değişirse
+ * {op_id, uretici_id, veri_sifreli} zorunludur (yoksa 409 CARI_DUZELTME_GEREKLI, hiçbir şey yazılmaz). Tutar ve yön
+ * şifrelidir; sunucu yalnız üreticinin sıranın cari satırlarındaki üreticiyle aynı olduğunu denetler.
+ */
+async function kiloCariDuzeltmeOku(db, o, veri, siraId, kiloDegisti) {
+  const geldi = veri.cari_duzeltme !== undefined && veri.cari_duzeltme !== null;
+  const cariVar = kiloDegisti || geldi ? await siraCariSatiriVar(db, o.yaghane_id, siraId) : false;
+  if (!geldi) {
+    if (kiloDegisti && cariVar) {
+      throw new Hata(409, "CARI_DUZELTME_GEREKLI", CARI_DUZELTME_GEREKLI_MESAJI);
+    }
+    return null;
+  }
+  const c = veri.cari_duzeltme;
+  if (typeof c !== "object" || Array.isArray(c)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Cari düzeltme satırı geçersiz.");
+  }
+  if (!kiloDegisti || !cariVar) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Cari düzeltme satırı yalnız cari kaydı olan bir sırada kilo değişince yazılır.");
+  }
+  if (o.rol !== "ofis" || (o.cihaz_rol && o.cihaz_rol !== "ofis")) {
+    throw new Hata(403, "YETKI_YOK", "Cari düzeltmesini yalnız ofis yazar.");
+  }
+  const op = opOku(c.op_id);
+  if (op === veri.op_id) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Aynı işlem kimliği iki kez gönderildi.");
+  }
+  const ureticiId = kimlikOku(c.uretici_id, "Üretici");
+  const sahip = await db
+    .prepare("SELECT uretici_id FROM cari_hareket WHERE yaghane_id = ? AND sira_id = ? AND silindi = 0 ORDER BY id ASC LIMIT 1")
+    .bind(o.yaghane_id, siraId)
+    .first();
+  if (ureticiId === null || !sahip || Number(sahip.uretici_id) !== ureticiId) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Düzeltme, sıranın cari kayıtlarındaki üreticiye yazılır.");
+  }
+  return { op, ureticiId, veriSifreli: veriOku(c.veri_sifreli) };
+}
+
+/**
+ * YD17 (M1): kilo düzeltmesinin şifreli sebebi. İstemci (ofis formu) her kilo değişikliğinde gönderir; kantar
+ * istasyonu göndermez (karar: kantarda sebep yok), bu yüzden sunucu zorunlu tutmaz. Göç (goc-duzeltme-sebep.sql) ya da
+ * iz kaydı (goc-iz.sql) yoksa ya da kilo değişmediyse yok sayılır.
+ */
+async function duzeltmeSebebiOku(db, veri, kiloDegisti, izVar) {
+  const ham = veri.sebep_sifreli;
+  if (ham === undefined || ham === null || ham === "") {
+    return null;
+  }
+  if (typeof ham !== "string" || !SEBEP_DESENI.test(ham)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Düzeltme sebebi şifreli gelmeli.");
+  }
+  if (!kiloDegisti || !izVar || !(await gocDuzeltmeSebepVar(db))) {
+    return null;
+  }
+  return ham;
 }
 
 /** Düzeltme isteğindeki kap ve kasa sayısını okur ('box' desteği dahil). */
@@ -2998,7 +3070,9 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
   const ek = await duzeltmeEkAlanlarOku(env, o, veri, s, kabulVar);
 
   const eskiKg = Number(s.kg);
-  const kiloDegisti = Math.abs(eskiKg - kg) > 0.0001;
+  const kiloDegisti = kiloFarkli(eskiKg, kg);
+  const cariDuzeltme = await kiloCariDuzeltmeOku(env.DB, o, veri, id, kiloDegisti);
+  const sebepSifreli = await duzeltmeSebebiOku(env.DB, veri, kiloDegisti, izVar);
   const eskiKap = s.kap_turu || s.kap || "kasa";
   const detayDegisti =
     eskiKap !== kap ||
@@ -3052,8 +3126,24 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
         eski: eskiKg,
         yeni: kg,
         islem: bayraklar,
+        sebep_sifreli: sebepSifreli,
       })
     );
+  }
+  let cariOlayYeri = -1;
+  if (cariDuzeltme) {
+    // YD17 (M1): eski cari satırlarına dokunulmaz; fark ayrı bir düzeltme satırıdır (ters_id yok, kasa satırı yok:
+    // para hareketi değil, borç ya da alacaktır). Kilo ile aynı batch'te yazılır: biri yazılıp öteki kalamaz.
+    sorgular.push(
+      env.DB.prepare(
+        "INSERT INTO cari_hareket (yaghane_id, uretici_id, sira_id, zaman, veri_sifreli, ters_id, kullanici_id, silindi, op_id) " +
+          "VALUES (?, ?, ?, ?, ?, NULL, ?, 0, ?)"
+      ).bind(o.yaghane_id, cariDuzeltme.ureticiId, id, simdi, cariDuzeltme.veriSifreli, o.kullanici_id, cariDuzeltme.op)
+    );
+    if (olayVar) {
+      cariOlayYeri = sorgular.length;
+      sorgular.push(await olayEkleSorgusu(env.DB, o, { simdi, kod: "CARI_DUZELTME", sira_id: id }));
+    }
   }
   if (izVar) {
     sorgular.push(
@@ -3117,7 +3207,18 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
     );
   }
 
-  const sonuclar = await env.DB.batch(sorgular);
+  let sonuclar;
+  try {
+    sonuclar = await env.DB.batch(sorgular);
+  } catch (e) {
+    if (cariDuzeltme && kisitHatasi(e)) {
+      throw new Hata(409, "CAKISMA", "Cari düzeltme satırı yazılamadı (kullanılmış işlem kimliği); hiçbir şey değişmedi.");
+    }
+    throw e;
+  }
+  if (cariOlayYeri >= 0 && sonuclar[cariOlayYeri].meta.changes === 1 && yazilanOlaylar) {
+    yazilanOlaylar.push("CARI_DUZELTME");
+  }
   if (!smsGonderilmisti && veri.sms_iptal === true) {
     await smsBekleyenIptal(env.DB, o.yaghane_id, id);
   }
@@ -3394,7 +3495,9 @@ export async function duraklamaOku(db, yaghaneId) {
 
 /**
  * Duraklat / devam et (ofis ve havuzcu). Duraklarken tahminler gösterilmez, çiftçiye "kısa ara" denir.
- * Devamda işlenen satırların başlama anı ara süresi kadar ileri alınır: kalan kilo ve takılı uyarısı doğru kalır.
+ * Devamda ara süresi işlenen satırların durak_ms'ine eklenir (YD17, goc-durakla-2.sql): gerçek başlama saati değişmez,
+ * kalan kilo ve takılı uyarısı etkin başlamadan (baslama + durak_ms) hesaplanır. Göç yoksa eski davranış: başlama anı
+ * ara süresi kadar ileri alınır.
  */
 async function duraklat(request, env, simdi, ctx) {
   const o = await oturumGerekli(request, env, simdi);
@@ -3420,9 +3523,16 @@ async function duraklat(request, env, simdi, ctx) {
   }
   if (once) {
     const fark = Math.max(0, simdi - once);
+    // durak_ms'e yalnız satırın duraklamayla örtüşen kısmı eklenir: ara sırasında başlatılan satır, başlamadan önceki
+    // ara süresini taşımaz.
+    const kaydirma = (await gocDurakla2Var(env.DB))
+      ? env.DB.prepare(
+          "UPDATE sira SET durak_ms = durak_ms + MAX(0, ? - MAX(baslama, ?)) WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL"
+        ).bind(simdi, once, o.yaghane_id)
+      : env.DB.prepare("UPDATE sira SET baslama = baslama + ? WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL")
+        .bind(fark, o.yaghane_id);
     await env.DB.batch([
-      env.DB.prepare("UPDATE sira SET baslama = baslama + ? WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL")
-        .bind(fark, o.yaghane_id),
+      kaydirma,
       env.DB.prepare("UPDATE yaghane SET duraklama = NULL WHERE id = ?").bind(o.yaghane_id),
     ]);
     // Sıra yeniden akınca eşiğe inen çiftçilere haber gider.
@@ -3488,7 +3598,9 @@ async function geriAl(env, o, veri, id, simdi) {
     sql = "UPDATE sira SET durum = '" + yeni + "', bitis = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'iptal'";
   } else {
     yeni = "sirada";
-    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
+    // YD17 (M2): yanlış başlatma geri alınınca biriken duraklama süresi de sıfırlanır (yeniden başlatmaya taşınmaz).
+    const durakSifir = (await gocDurakla2Var(env.DB)) ? ", durak_ms = 0" : "";
+    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL" + durakSifir + " WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
   }
   const r = await env.DB.prepare(sql).bind(id, o.yaghane_id).run();
   if (r.meta.changes !== 1) {
@@ -3644,6 +3756,52 @@ async function ayarDegistir(request, env, simdi) {
   return json(sonuc);
 }
 
+/** Fabrika adı onayı: boşluklar sadeleşir, büyük/küçük harf (Türkçe) ayırt edilmez. */
+export function fabrikaAdiEsitMi(yazilan, ad) {
+  const sade = (x) => String(x || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr");
+  return typeof yazilan === "string" && sade(yazilan) !== "" && sade(yazilan) === sade(ad);
+}
+
+/**
+ * YD17 (M5): GET /api/yaghane/anahtar/etki — anahtar yenilenirse okunamaz olacak kayıtların YALNIZ SAYILARI ve anahtarlı
+ * cihazlar (adı, rolü; ikisi de sunucuda zaten düz). Şifreli içerik dönmez. Göçü olmayan tablo null döner.
+ */
+async function anahtarEtkisi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  await yonetimGerekli(env.DB, o, Hata);
+  const say = async (sql) => {
+    try {
+      const r = await env.DB.prepare(sql).bind(o.yaghane_id).first();
+      return Number(r && r.n) || 0;
+    } catch (e) {
+      if (/no such table|no such column|has no column/i.test(String(e && e.message))) {
+        return null;
+      }
+      throw e;
+    }
+  };
+  const sayilar = {
+    uretici: await say("SELECT COUNT(*) AS n FROM uretici WHERE yaghane_id = ?"),
+    cari: await say("SELECT COUNT(*) AS n FROM cari_hareket WHERE yaghane_id = ? AND silindi = 0"),
+    kasa: await say("SELECT COUNT(*) AS n FROM kasa_hareket WHERE yaghane_id = ? AND iptal = 0"),
+    arac: await say("SELECT COUNT(*) AS n FROM arac WHERE yaghane_id = ?"),
+    personel: await say("SELECT COUNT(*) AS n FROM personel WHERE yaghane_id = ?"),
+  };
+  let cihazlar = [];
+  try {
+    const r = await env.DB.prepare(
+      "SELECT id, ad, rol, son_gorulme FROM cihaz WHERE yaghane_id = ? AND iptal_zaman IS NULL AND anahtarli = 1 ORDER BY id"
+    ).bind(o.yaghane_id).all();
+    cihazlar = (r.results || []).map((c) => ({ id: c.id, ad: c.ad, rol: c.rol, son_gorulme: c.son_gorulme }));
+  } catch (e) {
+    if (!/no such table|no such column|has no column/i.test(String(e && e.message))) {
+      throw e;
+    }
+  }
+  return json({ anahtar_var: Boolean(o.anahtar_izi), sayilar, cihazlar });
+}
+
 async function anahtarIzi(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
@@ -3654,6 +3812,11 @@ async function anahtarIzi(request, env, simdi) {
   }
   if (o.anahtar_izi && veri.yenile !== true) {
     throw new Hata(409, "ANAHTAR_VAR", "Fabrika anahtarı zaten var.");
+  }
+  // YD17 (M5-i): anahtar izi varken yenileme ikinci onay ister: fabrika adı aynen yazılmalı (sunucu adı zaten bilir;
+  // yeni düz veri saklanmaz). Yanlış dokunuşla bütün isimler okunamaz olmasın.
+  if (o.anahtar_izi && !fabrikaAdiEsitMi(veri.fabrika_adi, o.ad)) {
+    throw new Hata(400, "FABRIKA_ADI_GEREKLI", "Anahtarı yenilemek için fabrika adını aynen yazın.");
   }
   if (await sutunVar(env.DB, "yaghane", "kurtarma_karti_zaman")) {
     await env.DB.prepare("UPDATE yaghane SET anahtar_izi = ?, kurtarma_karti_zaman = NULL WHERE id = ?")
@@ -3777,7 +3940,7 @@ async function ciftciDurumu(env, token, simdi) {
     throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
   }
   // Tahmin için yalnız sayılar okunur: başka satırların adı, kodu ya da kilosu cevaba girmez.
-  const aktif = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+  const aktif = await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
     .bind(s.yaghane_id)
     .all();
   const satirlar = aktif.results || [];
@@ -3836,7 +3999,7 @@ async function ciftciListesi(env, token, simdi) {
   if (!s) {
     throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
   }
-  const temel = "SELECT id, durum, konum, kg, baslama, sira_no";
+  const temel = "SELECT id, durum, konum, kg, baslama, sira_no" + (await durakSutunu(env.DB));
   const kosul = " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF;
   let r;
   try {
@@ -4435,6 +4598,9 @@ async function apiYonlendir(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/anahtar" && yontem === "PUT") {
       return await anahtarIzi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/anahtar/etki" && yontem === "GET") {
+      return await anahtarEtkisi(request, env, simdi);
     }
     const maske = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/maske$/.exec(yol);
     if (maske && yontem === "PUT") {

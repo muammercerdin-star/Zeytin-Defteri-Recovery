@@ -9,8 +9,11 @@ import { DESTEK_YASAK_METNI, destekGunGeldi, destekYasakIstek, destekYasakMesaji
 import { destekEkraniGunGeldi } from "./destekEkrani.js";
 import { ANAHTAR_UYUSMAZ_MESAJ, anahtarUyusmazGoster, anahtarUyusmazMi, apiCihazIptalDenetle } from "./cihazEkran.js";
 import { SURUM } from "./surum.js";
+import { CIKIS_BILGI_ANAHTARI, CIKIS_ZAMAN_ASIMI_MS, cikisBilgisi } from "./anahtarGuvenlik.js";
 
 let yerelAnahtarIzi = "";
+/** YD17 (M5): izin hesaplandığı fabrikanın kısa adı; iz henüz yoksa şifreli yazımdan önce yeniden hesaplanır. */
+let izKisaAd = "";
 
 function sifreliGovdeMi(deger, derinlik = 0) {
   if (!deger || typeof deger !== "object" || derinlik > 3) {
@@ -36,6 +39,7 @@ export async function yerelIziGuncelle(d, kisaAd) {
     yerelAnahtarIzi = "";
     return "";
   }
+  izKisaAd = kisaAd;
   const kayitli = d.getItem(ANAHTAR_ON_EK + kisaAd);
   if (!kayitli) {
     yerelAnahtarIzi = "";
@@ -87,7 +91,11 @@ function anMs() {
   return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
 }
 
-export async function api(yol, yontem = "GET", govde) {
+/**
+ * secenek.zamanAsimiMs (YD17, M2): istek (gövde okuması dahil) bu süreyi aşarsa kesilir ve hata fırlatır; çağıranın
+ * .catch(() => null) yolu "sunucuya ulaşılamadı" olarak işler. Verilmezse bugünkü gibi süresiz.
+ */
+export async function api(yol, yontem = "GET", govde, secenek = {}) {
   // YD9.1-D2: destek oturumunda yasak uca istek hiç gitmez (sunucu zaten 403 verir); yazma işlerinde uyarı çıkar.
   if (destekYasakIstek(yol, yontem, govde)) {
     if (String(yontem).toUpperCase() !== "GET") {
@@ -99,6 +107,11 @@ export async function api(yol, yontem = "GET", govde) {
   if (anahtarUyusmazMi() && govde !== undefined && sifreliGovdeMi(govde)) {
     anahtarUyusmazGoster();
     return { status: 409, body: { hata: "ANAHTAR_UYUSMAZ", mesaj: ANAHTAR_UYUSMAZ_MESAJ } };
+  }
+  // YD17 (M5-ii): cihaz oturumunda başlıksız şifreli yazım 409 alır. Anahtar yeni kaydedildiyse (parola, kurtarma kartı,
+  // yenileme) iz bir sonraki /gun'u beklemeden burada hesaplanır.
+  if (!yerelAnahtarIzi && izKisaAd && govde !== undefined && sifreliGovdeMi(govde)) {
+    await yerelIziGuncelle(depo(), izKisaAd).catch(() => {});
   }
   const init = { method: yontem, credentials: "same-origin", headers: {} };
   if (govde !== undefined) {
@@ -113,11 +126,23 @@ export async function api(yol, yontem = "GET", govde) {
     init.headers["X-ZS-Surum"] = SURUM;
     init.headers["X-ZS-Sayfa"] = buSayfa().sayfa;
   }
+  let kesici = null;
+  let zamanlayici = null;
+  if (secenek && secenek.zamanAsimiMs > 0 && typeof AbortController === "function") {
+    kesici = new AbortController();
+    init.signal = kesici.signal;
+    zamanlayici = setTimeout(() => kesici.abort(), secenek.zamanAsimiMs);
+  }
   istekBasladi();
   let res;
   const bas = anMs();
   try {
     res = await fetch(yol, init);
+  } catch (e) {
+    if (zamanlayici) {
+      clearTimeout(zamanlayici);
+    }
+    throw e;
   } finally {
     istekBitti();
   }
@@ -126,8 +151,15 @@ export async function api(yol, yontem = "GET", govde) {
   let body = null;
   try {
     body = await res.json();
-  } catch {
+  } catch (e) {
+    if (kesici && kesici.signal.aborted) {
+      throw e;
+    }
     body = null;
+  } finally {
+    if (zamanlayici) {
+      clearTimeout(zamanlayici);
+    }
   }
   // YD9-A: 5xx ve JSON olmayan beklenmedik cevap isimsiz bildirilir (ağ reddi ve 4xx bildirilmez).
   if (res.status >= 500) {
@@ -341,7 +373,8 @@ export function takiliDakika(s, kapasite, simdi) {
   if (!s || s.durum !== "isleniyor" || !s.baslama) {
     return 0;
   }
-  const gecen = Math.floor((Number(simdi) - Number(s.baslama)) / DAKIKA_MS);
+  // YD17 (M2): duraklamada geçen süre (durak_ms, goc-durakla-2.sql) işleme süresinden düşülür; baslama gerçek saattir.
+  const gecen = Math.floor((Number(simdi) - Number(s.baslama) - (Number(s.durak_ms) || 0)) / DAKIKA_MS);
   const beklenen = beklenenDakika(s.kg, kapasite);
   const esik = Math.max(TAKILI_EN_AZ_DK, beklenen + 30);
   if (gecen < esik) {
@@ -514,8 +547,16 @@ export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
       const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
       if (!r || r.status !== 200) {
         mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
+        if (hedef && hedef.dataset.emin === "1") {
+          // Onay açık kalmasın: panel yenilemesi düğmeyi yeniden çizebilsin.
+          delete hedef.dataset.emin;
+          hedef.textContent = "Duraklat (arıza/mola)";
+        }
         return;
       }
+      // YD17 (M2): onay düğmesi ("Evet, duraklat") burada kalırsa panel "onay açık" sanıp bandı yeniden çizmiyordu;
+      // başarıda düğme yeri boşaltılır, durum hemen sunucudan yeniden okunur ve bant / "Devam et" çizilir.
+      dugmeYeri.textContent = "";
       await yenile();
     } finally {
       gonderiliyor = false;
@@ -534,13 +575,20 @@ export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
     return;
   }
   bant.classList.add("gizli");
+  const vazgec = dugme("Vazgeç", "kucuk", () => {
+    delete b.dataset.emin;
+    b.textContent = "Duraklat (arıza/mola)";
+    vazgec.remove();
+  });
   const b = dugme("Duraklat (arıza/mola)", "", () => {
     if (b.dataset.emin === "1") {
+      vazgec.remove();
       gonder(true, b);
       return;
     }
     b.dataset.emin = "1";
     b.textContent = "Evet, duraklat";
+    b.after(vazgec);
   });
   b.title = "Makine durduysa: çiftçilere kısa ara denir, tahmini saatler gizlenir.";
   dugmeYeri.append(b);
@@ -641,22 +689,40 @@ export async function parolaKaydet(d, kisaAd, sunucuIzi, yazilan) {
   if ((await iz(sir, kisaAd)) !== sunucuIzi) {
     return "Bu parola bu fabrikanın anahtarı değil.";
   }
-  d.setItem(ANAHTAR_ON_EK + kisaAd, parolaYaz(sir));
+  anahtariKaydet(d, kisaAd, parolaYaz(sir));
   return null;
 }
 
 export function anahtariKaydet(d, kisaAd, parola) {
   d.setItem(ANAHTAR_ON_EK + kisaAd, parola);
+  // YD17 (M5): yeni anahtarın izi sonraki şifreli yazımda hesaplanır (eski iz başlıkta gitmesin).
+  yerelAnahtarIzi = "";
 }
 
+/** Bu cihazdaki fabrika anahtarını siler (YD17 M5: "Anahtarı bu cihazdan kaldır" ve çıkış). */
 export function anahtariSil(d, kisaAd) {
   d.removeItem(ANAHTAR_ON_EK + kisaAd);
+  yerelAnahtarIzi = "";
 }
 
-/** Çıkış: bu cihazdaki oturum biter; anahtar ve telefonlar da silinir (ortak bilgisayarda iz kalmasın). */
+/** Bu cihazda bu fabrikanın anahtarı kayıtlı mı. */
+export function anahtarKayitliMi(d, kisaAd) {
+  return Boolean(d && kisaAd && d.getItem(ANAHTAR_ON_EK + kisaAd));
+}
+
+/**
+ * Çıkış: bu cihazdaki oturum biter; anahtar ve telefonlar da silinir (ortak bilgisayarda iz kalmasın).
+ * YD17 (M5): istek 5 sn'de kesilir (yerel silme beklemez); giriş ekranında "Fabrika anahtarı bu cihazdan silindi" yazar.
+ */
 export async function cikisYap(d, kisaAd) {
-  await api("/api/yaghane/cikis", "POST", {}).catch(() => null);
+  const anahtarVardi = anahtarKayitliMi(d, kisaAd);
+  await api("/api/yaghane/cikis", "POST", {}, { zamanAsimiMs: CIKIS_ZAMAN_ASIMI_MS }).catch(() => null);
   anahtariSil(d, kisaAd);
+  try {
+    sessionStorage.setItem(CIKIS_BILGI_ANAHTARI, cikisBilgisi(anahtarVardi));
+  } catch {
+    // özel tarama kipi: bilgi gösterilmez, çıkış yine tamamlanır
+  }
   const sil = [];
   for (let i = 0; i < d.length; i++) {
     const k = d.key(i);
