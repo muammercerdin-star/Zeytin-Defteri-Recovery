@@ -15,6 +15,8 @@ const VH = await yukle("v6Hesap.js");
 const SH = await yukle("sahaHesap.js");
 const CR = await yukle("cari.js");
 const OR = await yukle("ortak.js");
+const VP = await yukle("v6ParaHesap.js");
+const RH = await yukle("raporHesap.js");
 
 let n = 0;
 let bad = 0;
@@ -199,6 +201,70 @@ function esit(a, b, m) {
   esit(OR.cizimKilitleri({ sira, acik: 1, odak: { aktif: false, biten: true } }), { aktif: false, biten: true }, "H3 yazarken arka plan yenilemesi hâlâ Bitenler'i korur");
   esit(OR.cizimKilitleri({ sira, acik: null, odak: { aktif: false, biten: false } }), { aktif: false, biten: false }, "H3 submit + blur sonrası Bitenler kilitsiz yenilenir");
   esit(OR.cizimKilitleri({ sira, menu: null, onay: { aktif: false, biten: false } }), { aktif: false, biten: false }, "H3 iptal + data-emin temizliği sonrası Canlı sıra kilitsiz yenilenir");
+}
+
+// ---------------------------------------------------------------- H4: Gün sonu üç satırlı veresiye kutusu ve Raporlar ile ortak kaynak
+{
+  const GUN = "2026-12-20";
+  const MS = Date.parse("2026-12-20T09:00:00Z"); // 12:00 İstanbul
+  const veri = {
+    gun: GUN,
+    ozet: { islenen_kg: 1000, yag_kg: 200 },
+    ayar: { kasa_acik: 1, kasa_gunu: GUN, gun_baslangic: "05:00" },
+    sira: [],
+  };
+  // 20 Aralık gerçek senaryosu: yazılan 10.900 TL, toplanan 3.400 TL → arttı +7.500 TL
+  const cariArtis = [
+    { id: 1, tur: "SIKIM", yon: "B", tutar_kurus: 1090000, zaman: MS, silindi: 0 },
+    { id: 2, tur: "TAHSILAT", yon: "A", tutar_kurus: 340000, zaman: MS, silindi: 0 },
+    { id: 3, tur: "SIKIM", yon: "B", tutar_kurus: 500000, zaman: MS - 86400000, silindi: 0 }, // dün hariç
+    { id: 4, tur: "SIKIM", yon: "B", tutar_kurus: 900000, zaman: MS, silindi: 1 }, // geri alınmış hariç
+  ];
+  const rapor = RH.raporHesapla({
+    donem: "gun",
+    bugun: GUN,
+    gunBaslangic: "05:00",
+    raporGunler: [],
+    paraAcik: true,
+    kasaSatirlari: [],
+    cariSatirlari: cariArtis,
+  });
+  const gsArtis = VP.gunSonuKartlari(veri, null, true, cariArtis)[3];
+  esit([rapor.para.donemBorc, rapor.para.donemAlacak, rapor.para.veresiyeDegisimi], [1090000, 340000, 750000], "H4 Raporlar hesabı değişmedi");
+  esit(
+    gsArtis.satirlar.map((s) => [s.etiket, s.deger]),
+    [
+      ["Bugün yazılan veresiye", "10.900 TL"],
+      ["Bugün toplanan borç", "3.400 TL"],
+      ["Veresiye arttı", "+7.500 TL"],
+    ],
+    "H4 Gün sonu üç satır: 10.900 yazılan, 3.400 toplanan, +7.500 arttı"
+  );
+
+  // Veresiye azaldı senaryosu: yazılan 1.000, toplanan 3.500 → azaldı −2.500 TL
+  const cariAzalis = [
+    { id: 10, tur: "SIKIM", yon: "B", tutar_kurus: 100000, zaman: MS, silindi: 0 },
+    { id: 11, tur: "TAHSILAT", yon: "A", tutar_kurus: 350000, zaman: MS, silindi: 0 },
+  ];
+  const gsAzalis = VP.gunSonuKartlari(veri, null, true, cariAzalis)[3];
+  esit(
+    gsAzalis.satirlar.map((s) => [s.etiket, s.deger, s.sinif]),
+    [
+      ["Bugün yazılan veresiye", "1.000 TL", ""],
+      ["Bugün toplanan borç", "3.500 TL", ""],
+      ["Veresiye azaldı", "−2.500 TL", "azalis"],
+    ],
+    "H4 Veresiye azaldı satırı doğru"
+  );
+
+  // Veresiye değişmedi (0 TL)
+  const gsSifir = VP.gunSonuKartlari(veri, null, true, [])[3];
+  esit(gsSifir.satirlar[2], { etiket: "Veresiye değişmedi", deger: "0 TL", sinif: "" }, "H4 0 TL iken Veresiye değişmedi");
+
+  // Ortak kaynak doğrulaması: v6ParaHesap raporHesap.cariDonemOzeti'ni çağırır (kopya döngü yok)
+  const vphJs = oku(js, "v6ParaHesap.js");
+  check(vphJs.includes('import { cariDonemOzeti, yaghaneGunu } from "./raporHesap.js";'), "H4 v6ParaHesap raporHesap.cariDonemOzeti ortak fonksiyonunu kullanır");
+  check(oku(js, "raporHesap.js").includes("export function cariDonemOzeti("), "H4 cariDonemOzeti raporHesap.js'te tek kaynak");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");

@@ -7,7 +7,7 @@ import { kg, randiman, yagMiktar } from "./ortak.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { AMBALAJ_TURLERI, litreMetni, tankDurumu, tonMetni } from "./stokHesap.js";
-import { yaghaneGunu } from "./raporHesap.js";
+import { cariDonemOzeti, yaghaneGunu } from "./raporHesap.js";
 import { tlYaz } from "./cari.js";
 
 export const YOK = "—";
@@ -69,37 +69,18 @@ export function bugunTeslimAmbalaji(ambalaj, gun, gunBaslangic) {
   return sonuc;
 }
 
-/** Bugünkü cari hareketlerinden veresiye (borç − tahsilat) toplamı; Raporlar (raporHesap.js) ile aynı kaynak/hesap. */
+/** Bugünkü cari hareketlerinden veresiye özeti; Raporlar'daki cariDonemOzeti (raporHesap.js) ile tek ortak kaynak. */
 export function bugunCariVeresiye(cariSatirlari, gun, gunBaslangic) {
   if (!Array.isArray(cariSatirlari) || !gun) {
     return null;
   }
-  let borc = 0;
-  let alacak = 0;
-  let cozulemeyen = 0;
-  for (const h of cariSatirlari) {
-    if (!h || Number(h.silindi) === 1) {
-      continue;
-    }
-    const hGun = h.gun || (h.zaman !== undefined && h.zaman !== null ? yaghaneGunu(h.zaman, gunBaslangic) : null);
-    if (hGun !== gun) {
-      continue;
-    }
-    if (h.cozulemedi) {
-      cozulemeyen++;
-      continue;
-    }
-    const tutar = h.tutar_kurus;
-    if (!Number.isSafeInteger(tutar) || tutar < 0) {
-      continue;
-    }
-    if (h.yon === "B") {
-      borc += tutar;
-    } else if (h.yon === "A") {
-      alacak += tutar;
-    }
-  }
-  return { borc, alacak, net: borc - alacak, cozulemeyen };
+  const oz = cariDonemOzeti(cariSatirlari, gun, gun, gunBaslangic);
+  return {
+    borc: oz.donemBorc,
+    alacak: oz.donemAlacak,
+    net: oz.veresiyeDegisimi,
+    cozulemeyen: oz.cariCozulemeyen,
+  };
 }
 
 const KAP_TURU = {
@@ -149,7 +130,7 @@ const GUN_SONU_ETIKETLERI = [
   ["gs-uretim", "Günlük zeytin & çıkan yağ"],
   ["gs-hak", "Hak yağı & emanet depo"],
   ["gs-ambalaj", "Satılan ambalaj / bidon"],
-  ["gs-cari", "Bugün veresiye (cari) yazılan"],
+  ["gs-cari", "Bugün veresiye (cari)"],
 ];
 
 /** YD17.2 (C3): Ambalaj özetinde yalnız sıfır olmayan türler ("16 lt teneke: 2 · 5 lt bidon: 1"). */
@@ -204,20 +185,41 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
   const veresiye = bugunCariVeresiye(cariSatirlari, veri.gun, gunBaslangic);
   let cariDeger = YOK;
   let cariAlt = "cari verisi yüklenmedi";
+  let cariSatir = null;
   if (veresiye) {
-    cariDeger = veresiye.net < 0 ? "−" + tlYaz(-veresiye.net) : tlYaz(veresiye.net);
-    cariAlt = "Borç " + tlYaz(veresiye.borc) + " · Tahsilat " + tlYaz(veresiye.alacak);
-    if (veresiye.cozulemeyen > 0) {
-      cariAlt += " · " + veresiye.cozulemeyen + " okunamadı";
+    cariDeger = tlYaz(veresiye.borc);
+    cariAlt = veresiye.cozulemeyen > 0 ? veresiye.cozulemeyen + " kayıt okunamadı" : "";
+    let farkEtiket = "Veresiye değişmedi";
+    let farkDeger = "0 TL";
+    let farkSinif = "";
+    if (veresiye.net > 0) {
+      farkEtiket = "Veresiye arttı";
+      farkDeger = "+" + tlYaz(veresiye.net);
+      farkSinif = "artis";
+    } else if (veresiye.net < 0) {
+      farkEtiket = "Veresiye azaldı";
+      farkDeger = "−" + tlYaz(-veresiye.net);
+      farkSinif = "azalis";
     }
+    cariSatir = [
+      { etiket: "Bugün yazılan veresiye", deger: tlYaz(veresiye.borc), sinif: "" },
+      { etiket: "Bugün toplanan borç", deger: tlYaz(veresiye.alacak), sinif: "" },
+      { etiket: farkEtiket, deger: farkDeger, sinif: farkSinif },
+    ];
   }
   const degerler = [
-    [kg(t.islenen_kg) + " → " + yag, "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan"],
-    [yagMiktar(Math.round(hak * 100) / 100, birim) + " hak yağı", "Depodaki üretici emaneti: " + emanet],
-    [ambDeger, ambAlt],
-    [cariDeger, cariAlt],
+    [kg(t.islenen_kg) + " → " + yag, "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan", null],
+    [yagMiktar(Math.round(hak * 100) / 100, birim) + " hak yağı", "Depodaki üretici emaneti: " + emanet, null],
+    [ambDeger, ambAlt, null],
+    [cariDeger, cariAlt, cariSatir],
   ];
-  return GUN_SONU_ETIKETLERI.map(([id, etiket], i) => ({ id, etiket, deger: degerler[i][0], alt: degerler[i][1] }));
+  return GUN_SONU_ETIKETLERI.map(([id, etiket], i) => {
+    const kart = { id, etiket, deger: degerler[i][0], alt: degerler[i][1] };
+    if (degerler[i][2]) {
+      kart.satirlar = degerler[i][2];
+    }
+    return kart;
+  });
 }
 
 function kantarOgesi(veri) {

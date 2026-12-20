@@ -43,7 +43,7 @@ export function v6Baglanti(href, ad) {
   return a;
 }
 
-/** Dört özet kart (YD5'in .v6-ozet-kart görünümü). kartlar: [{id, etiket, deger, alt}]. */
+/** Dört özet kart (YD5'in .v6-ozet-kart görünümü). kartlar: [{id, etiket, deger, alt, satirlar?}]. */
 export function v6Kartlar(id, kartlar) {
   const kutu = v6Oge("div", "v6-ozet-kartlar v6-para-kartlar");
   kutu.id = id;
@@ -53,7 +53,21 @@ export function v6Kartlar(id, kartlar) {
     const h = el("h3", "v6-kart-etiket", k.etiket);
     h.id = a.id + "-ad";
     a.setAttribute("aria-labelledby", h.id);
-    a.append(h, el("p", "v6-ozet-deger", k.deger), el("p", "v6-ozet-alt", k.alt));
+    a.append(h);
+    if (Array.isArray(k.satirlar)) {
+      const liste = el("div", "v6-kart-satirlar");
+      for (const s of k.satirlar) {
+        const pSatir = el("p", "v6-kart-satir" + (s.sinif ? " " + s.sinif : ""));
+        pSatir.append(el("span", null, s.etiket), el("strong", null, s.deger));
+        liste.append(pSatir);
+      }
+      a.append(liste);
+      if (k.alt) {
+        a.append(el("p", "v6-ozet-alt", k.alt));
+      }
+    } else {
+      a.append(el("p", "v6-ozet-deger", k.deger), el("p", "v6-ozet-alt", k.alt));
+    }
     kutu.append(a);
   }
   return kutu;

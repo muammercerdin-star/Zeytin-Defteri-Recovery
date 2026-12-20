@@ -483,6 +483,32 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
     return 0;
   });
 
+  const cariOzet = cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic);
+
+  return {
+    tahsilat,
+    digerGiris,
+    toplamGiris,
+    masrafToplam,
+    masrafDagilimi,
+    toplamCikis,
+    netKurus,
+    donemBorc: cariOzet.donemBorc,
+    donemAlacak: cariOzet.donemAlacak,
+    veresiyeDegisimi: cariOzet.veresiyeDegisimi,
+    kasaHareketSayisi,
+    kasaIptal,
+    kasaCozulemeyen,
+    cariHareketSayisi: cariOzet.cariHareketSayisi,
+    cariCozulemeyen: cariOzet.cariCozulemeyen,
+  };
+}
+
+/**
+ * YD17.3 (H4): Raporlar ve Gün sonu için tek ortak cari dönem hesabı.
+ * [bas, son] aralığındaki geri alınmamış hareketlerden donemBorc (B), donemAlacak (A) ve net farkı (B − A) döndürür.
+ */
+export function cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic) {
   let donemBorc = 0;
   let donemAlacak = 0;
   let cariHareketSayisi = 0;
@@ -511,22 +537,10 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
       cariHareketSayisi++;
     }
   }
-  const veresiyeDegisimi = donemBorc - donemAlacak;
-
   return {
-    tahsilat,
-    digerGiris,
-    toplamGiris,
-    masrafToplam,
-    masrafDagilimi,
-    toplamCikis,
-    netKurus,
     donemBorc,
     donemAlacak,
-    veresiyeDegisimi,
-    kasaHareketSayisi,
-    kasaIptal,
-    kasaCozulemeyen,
+    veresiyeDegisimi: donemBorc - donemAlacak,
     cariHareketSayisi,
     cariCozulemeyen,
   };

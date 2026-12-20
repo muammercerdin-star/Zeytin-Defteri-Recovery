@@ -355,6 +355,14 @@ html.yeni-panel.v6 .panel-teslim-sol > .kart { margin: 0; }
    yerinde kalır; iki sütun CSS grid ile (form sağ sütuna :has(#id) ile yerleşir). */
 html.yeni-panel.v6 .v6-para-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 html.yeni-panel.v6 .v6-para-kartlar .v6-ozet-deger { font-size: 28px; }
+html.yeni-panel.v6 .v6-kart-satirlar { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+html.yeni-panel.v6 .v6-kart-satir {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0; font-size: 15px; color: var(--yazi);
+}
+html.yeni-panel.v6 .v6-kart-satir strong { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html.yeni-panel.v6 .v6-kart-satir:last-child { padding-top: 6px; border-top: 1px solid var(--p-cizgi); }
+html.yeni-panel.v6 .v6-kart-satir.artis strong { color: #9A3412; }
+html.yeni-panel.v6 .v6-kart-satir.azalis strong { color: var(--p-yesil-koyu); }
 html.yeni-panel.v6 .v6-git { color: var(--p-yesil-koyu); font-weight: 700; text-decoration: none; }
 html.yeni-panel.v6 .v6-git:hover { text-decoration: underline; }
 
