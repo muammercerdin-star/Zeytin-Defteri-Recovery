@@ -293,5 +293,115 @@ function esit(a, b, m) {
   );
 }
 
+// ===================================================================== P4: Bugün ne kazandım tek satır özeti (çifte sayım yok, "Kâr" yok)
+{
+  const BUGUN = "2026-12-20";
+  const DUN = "2026-12-19";
+  const HAFTA = "2026-12-13";
+  const MS_BUGUN = Date.parse("2026-12-20T09:00:00Z");
+  const MS_DUN = Date.parse("2026-12-19T09:00:00Z");
+  const MS_HAFTA = Date.parse("2026-12-13T09:00:00Z");
+
+  const veri = {
+    gun: BUGUN,
+    ayar: { yag_birimi: "litre", gun_baslangic: "05:00", kasa_acik: 1, kasa_gunu: BUGUN, ucret_kg: 5 },
+    ozet: { bekleyen: 0, bekleyen_kg: 0, islenen_kg: 3800, yag_kg: 760, biter: null },
+    sira: [
+      { id: 1, durum: "bitti", gun: BUGUN, kg: 2000, yag_kg: 400, ucret_kg: 5, teslim: MS_BUGUN },
+      { id: 2, durum: "bitti", gun: BUGUN, kg: 1000, yag_kg: 200, ucret_kg: 5, teslim: MS_BUGUN },
+      { id: 3, durum: "bitti", gun: BUGUN, kg: 800, yag_kg: 160, ucret_kg: 5, teslim: null },
+    ],
+  };
+
+  // Aynı teslimin hem cari hem kasa kaydı var: aynı para ASLA iki kez sayılmamalı!
+  const cari = [
+    // Bugün: Sıra 1 (10.000 peşin), Sıra 2 (5.000: 2.000 kart + 3.000 veresiye)
+    { id: 1, sira_id: 1, tur: "SIKIM", yon: "B", tutar_kurus: 1000000, zaman: MS_BUGUN, silindi: 0 },
+    { id: 2, sira_id: 1, tur: "TAHSILAT", yon: "A", tutar_kurus: 1000000, zaman: MS_BUGUN, silindi: 0 },
+    { id: 3, sira_id: 2, tur: "SIKIM", yon: "B", tutar_kurus: 500000, zaman: MS_BUGUN, silindi: 0 },
+    { id: 4, sira_id: 2, tur: "TAHSILAT", yon: "A", tutar_kurus: 200000, zaman: MS_BUGUN, silindi: 0 },
+    // Dün: 12.000 sıkım (9.000 peşin + 3.000 veresiye)
+    { id: 10, sira_id: 50, tur: "SIKIM", yon: "B", tutar_kurus: 1200000, zaman: MS_DUN, silindi: 0 },
+    { id: 11, sira_id: 50, tur: "TAHSILAT", yon: "A", tutar_kurus: 900000, zaman: MS_DUN, silindi: 0 },
+    // Geçen hafta aynı gün (13 Aralık): 8.000 sıkım (6.000 peşin + 2.000 veresiye)
+    { id: 20, sira_id: 40, tur: "SIKIM", yon: "B", tutar_kurus: 800000, zaman: MS_HAFTA, silindi: 0 },
+    { id: 21, sira_id: 40, tur: "TAHSILAT", yon: "A", tutar_kurus: 600000, zaman: MS_HAFTA, silindi: 0 },
+  ];
+
+  const bugunKasa = [
+    { yon: "G", kaynak: "CARI", sekil: "nakit", tutar_kurus: 1000000, iptal: 0 },
+    { yon: "G", kaynak: "CARI", sekil: "kart", tutar_kurus: 200000, iptal: 0 },
+    { yon: "C", kaynak: "CARI", sekil: "nakit", tutar_kurus: 50000, iptal: 0 }, // tahsilat düzeltme iadesi: Alınan'dan düşülür, Masraf'a girmez
+    { yon: "C", kaynak: "MASRAF", sekil: "nakit", tutar_kurus: 150000, iptal: 0 },
+    { yon: "G", kaynak: "CARI", sekil: "nakit", tutar_kurus: 999900, iptal: 1 }, // iptal sayılmaz
+  ];
+  const dunKasa = [
+    { yon: "G", kaynak: "CARI", sekil: "nakit", tutar_kurus: 900000, iptal: 0 },
+    { yon: "C", kaynak: "MASRAF", sekil: "nakit", tutar_kurus: 100000, iptal: 0 },
+  ];
+  const haftaKasa = [
+    { yon: "G", kaynak: "CARI", sekil: "havale", tutar_kurus: 600000, iptal: 0 },
+    { yon: "C", kaynak: "MASRAF", sekil: "nakit", tutar_kurus: 50000, iptal: 0 },
+  ];
+
+  const kz = V6.bugunKazancOzeti({
+    veri,
+    rapor: { gunler: [] },
+    bugunKasa,
+    dunKasa,
+    haftaKasa,
+    cariHareketler: cari,
+  });
+  esit(
+    kz.kalemler.map((k) => k.etiket),
+    [
+      "Sıkım ücreti (bugün işlenen)",
+      "Alınan (nakit + kart + havale)",
+      "Veresiyede kalan",
+      "Masraf",
+      "Net (alınan − masraf)",
+    ],
+    "P4: tek satırdaki 5 etiket birebir doğru"
+  );
+  // Çifte sayım yok:
+  // - Sıkım ücreti: Sıra 1 (10.000) + Sıra 2 (5.000) + Sıra 3 (4.000) = 19.000 TL (Sıra 1 & 2 iki kez sayılmaz)
+  // - Alınan: Kasa giriş 12.000 − CARI iade 500 = 11.500 TL (cari TAHSILAT iki kez eklenmez)
+  // - Veresiyede kalan: 3.000 TL (Alınan veya Net'e eklenmez)
+  // - Masraf: 1.500 TL (CARI iade 500 masrafa ikinci kez girmez)
+  // - Net: 11.500 − 1.500 = 10.000 TL
+  esit(
+    [
+      kz.bugun.sikimUcretiKurus,
+      kz.bugun.alinanKurus,
+      kz.bugun.veresiyeKurus,
+      kz.bugun.masrafKurus,
+      kz.bugun.netKurus,
+    ],
+    [1900000, 1150000, 300000, 150000, 1000000],
+    "P4: çifte sayım yok (19.000 sıkım / 11.500 alınan / 3.000 veresiye / 1.500 masraf / 10.000 net)"
+  );
+  esit(
+    kz.kalemler.map((k) => [k.deger, k.dun, k.gecenHafta]),
+    [
+      ["19.000 TL", "12.000 TL", "8.000 TL"],
+      ["11.500 TL", "9.000 TL", "6.000 TL"],
+      ["3.000 TL", "3.000 TL", "2.000 TL"],
+      ["1.500 TL", "1.000 TL", "500 TL"],
+      ["10.000 TL", "8.000 TL", "5.500 TL"],
+    ],
+    "P4: Bugün, Dün ve Geçen hafta aynı gün birlikte doğru"
+  );
+
+  // "Kâr" kelimesi HİÇBİR yerde kullanılmaz; eski çelişkili ifadeler Gösterge'den kaldırıldı
+  const v6hJs = readFileSync(join(js, "v6Hesap.js"), "utf8");
+  const v6gJs = readFileSync(join(js, "v6Gosterge.js"), "utf8");
+  const kdJs = readFileSync(join(js, "kasaDefteri.js"), "utf8");
+  check(!/\bkâr\b/i.test(v6hJs) && !/\bkâr\b/i.test(v6gJs) && !/\bkâr\b/i.test(kdJs), 'P4: "Kâr" kelimesi kullanılmaz');
+  check(!v6hJs.includes("Bugün giren − çıkan (kart dahil)"), 'P4: eski "Bugün giren − çıkan (kart dahil)" Gösterge kasa kartından kaldırıldı');
+  check(!kdJs.includes("Bugün giren − çıkan (kart dahil)"), 'P4: eski "Bugün giren − çıkan (kart dahil)" kasaDefteri Gösterge kartından kaldırıldı');
+  check(!v6hJs.includes('"Beklenen sıkım ücreti: "'), 'P4: Gösterge kasa kartından eski "Beklenen sıkım ücreti" kaldırıldı');
+  check(v6gJs.includes('serit.id = "v6-bugun-kazanc"'), "P4: Gösterge tek satır kazanç şeridi (#v6-bugun-kazanc) eklendi");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");
 process.exit(bad ? 1 : 0);

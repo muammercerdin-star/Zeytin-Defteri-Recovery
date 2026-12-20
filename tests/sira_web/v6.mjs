@@ -148,7 +148,7 @@ function ornek() {
   esit(kartlar.map((k) => k.etiket), ["Sıra & hat durumu", "Üretim & randıman", "Bugünkü para"], "kart başlıkları");
   esit([kartlar[0].deger, kartlar[0].alt, kartlar[0].satir], ["1 kişi bekliyor", "2.700 kg zeytin · tahmini bitiş: 02:00", "Hatta: işlenen yok"], "sıra kartı");
   esit([kartlar[1].deger, kartlar[1].satir, kartlar[1].satirAlt, kartlar[1].satirEk], ["900 kg zeytin → 150 lt yağ", "Ortalama randıman: 6 kg/lt", "2 müşteri · yağı yazılmamış 1 kayıt", "Sezon ortalaması: —"], "üretim kartı (P1: yağsız notu var, sezon verisi yok → —)");
-  esit([kartlar[2].deger, kartlar[2].alt, kartlar[2].satir], ["—", "kasa okunamadı", "Beklenen sıkım ücreti: 4.500 TL"], "kasa kartı: defter açık ama satır yok → —");
+  esit([kartlar[2].deger, kartlar[2].alt, kartlar[2].satir], ["—", "kasa okunamadı", "Alınan: —"], "kasa kartı: defter açık ama satır yok → — (P4)");
   const kasaSatir = [
     { yon: "G", tutar_kurus: 450000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
     { yon: "G", tutar_kurus: 40000, sekil: "havale", kaynak: "GIRIS", iptal: 0 },

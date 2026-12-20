@@ -123,6 +123,40 @@ html.yeni-panel.v6 #v6-kart-sira .v6-ust-satir {
   padding: 5px 12px; border-radius: 8px; background: var(--p-yesil-acik); border: 1px solid #BFE3B0; color: var(--p-yesil-koyu); font-size: 15px;
 }
 
+/* YD17.4 (P4): Bugün ne kazandım tek satır özeti (dün ve geçen hafta aynı gün ile) */
+html.yeni-panel.v6 .v6-kazanc-serit {
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  background: var(--v6-kart);
+  border: 1px solid var(--p-cizgi);
+  border-radius: var(--p-kose);
+  box-shadow: var(--v6-golge);
+}
+html.yeni-panel.v6 .v6-kazanc-serit.gizli { display: none; }
+html.yeni-panel.v6 .v6-kazanc-satir {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+html.yeni-panel.v6 .v6-kazanc-kutu {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--p-cizgi);
+}
+html.yeni-panel.v6 .v6-kazanc-kutu:first-child { padding-left: 0; border-left: 0; }
+html.yeni-panel.v6 .v6-kazanc-ad { font-size: 12px; font-weight: 700; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-kazanc-deger { font-size: 20px; font-weight: 800; color: var(--yazi); }
+html.yeni-panel.v6 .v6-kazanc-kutu.net .v6-kazanc-deger { color: var(--p-yesil-koyu); }
+html.yeni-panel.v6 .v6-kazanc-kiyas { font-size: 12px; color: var(--p-soluk); }
+@media (max-width: 1000px) {
+  html.yeni-panel.v6 .v6-kazanc-satir { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html.yeni-panel.v6 .v6-kazanc-kutu { padding-left: 0; border-left: 0; padding-top: 8px; border-top: 1px solid var(--p-cizgi); }
+  html.yeni-panel.v6 .v6-kazanc-kutu:nth-child(-n+2) { padding-top: 0; border-top: 0; }
+}
+
 html.yeni-panel.v6 .v6-dikkat {
   display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap;
   margin: 0 0 18px; padding: 14px 20px; border-radius: var(--p-kose); background: var(--p-sari-acik); border: 1px solid #F0D28E;

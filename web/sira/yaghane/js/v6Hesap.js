@@ -7,7 +7,7 @@ import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari
 import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
-import { cariDonemOzeti, gunKaydir } from "./raporHesap.js";
+import { cariDonemOzeti, gunKaydir, yaghaneGunu } from "./raporHesap.js";
 import { tlYaz } from "./cari.js";
 
 /** Veri olmayan alanın yazısı. */
@@ -132,6 +132,8 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
   let deger = YOK;
   let alt = defter ? "kasa okunamadı" : "kasa defteri kapalı";
+  let satir = "Alınan: " + YOK;
+  let satirAlt = "";
   let satirEk = "";
   if (Array.isArray(kasaSatirlari)) {
     const t = gunToplami(kasaSatirlari);
@@ -141,14 +143,16 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
     const kartParca = "Kart: " + tlYaz(t.giris.kart) + (t.cikis.kart > 0 ? " (çıkış " + tlYaz(t.cikis.kart) + ")" : "");
     const havaleParca = t.giris.havale > 0 || t.cikis.havale > 0 ? " · Havale: " + tlYaz(t.giris.havale) : "";
     alt = kartParca + havaleParca;
-    satirEk = "Bugün giren − çıkan (kart dahil): " + tlYaz(t.net);
-  }
-  const ucret = beklenenUcret(veri, cariHareketler);
-  let satir = "Beklenen sıkım ücreti: " + YOK;
-  let satirAlt = "";
-  if (ucret !== null) {
-    satir = "Beklenen sıkım ücreti: " + tlYazi(ucret);
-    satirAlt = Number(ayar.ucret_kg).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " TL/kg · işlenen";
+    const gunOz = gunKazancHesapla({
+      gun: veri.gun,
+      veri,
+      kasaSatirlari,
+      cariHareketler,
+      bugunMu: true,
+    });
+    satir = "Alınan: " + tlYaz(gunOz.alinanKurus);
+    satirAlt = "Masraf: " + tlYaz(gunOz.masrafKurus);
+    satirEk = "Net (alınan − masraf): " + tlYaz(gunOz.netKurus);
   }
   return {
     id: "kasa",
@@ -207,6 +211,228 @@ function kasaMasrafKurus(satirlar) {
     }
   }
   return top;
+}
+
+/**
+ * YD17.4 (P4): Tek bir günün kasa defterinden net alınan (nakit+kart+havale, CARI düzeltme düşülmüş) ve masrafı.
+ * YALNIZ kasa satırlarından okur: cari TAHSILAT satırları ile çifte sayım asla yapılmaz.
+ */
+function kasaKazancKurus(satirlar) {
+  if (!Array.isArray(satirlar)) {
+    return { alinanKurus: null, masrafKurus: null, netKurus: null };
+  }
+  let giris = 0;
+  let cariDuzeltme = 0;
+  let masraf = 0;
+  for (const s of satirlar) {
+    if (!s || Number(s.iptal) === 1 || s.cozulemedi) {
+      continue;
+    }
+    const t = s.tutar_kurus;
+    if (!Number.isSafeInteger(t) || t < 0) {
+      continue;
+    }
+    if (s.yon === "G") {
+      giris += t;
+    } else if (s.yon === "C") {
+      if (s.kaynak === "CARI") {
+        cariDuzeltme += t;
+      } else {
+        masraf += t;
+      }
+    }
+  }
+  const alinan = giris - cariDuzeltme;
+  return {
+    alinanKurus: alinan,
+    masrafKurus: masraf,
+    netKurus: alinan - masraf,
+  };
+}
+
+/**
+ * YD17.4 (P4): Bir günde işlenen sıkım ücreti (kuruş).
+ * Her sira_id en çok bir kez sayılır: caride net SIKIM kaydı varsa o (indirim/yağla ödeme dahil),
+ * yoksa bugünün canlı biten satırından kg × (satır fiyatı ?? ayar fiyatı). Çifte sayım olmaz.
+ */
+function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu }) {
+  const ayar = (veri && veri.ayar) || {};
+  const gunBaslangic = ayar.gun_baslangic || "05:00";
+  const ayarFiyat = !bosMu(ayar.ucret_kg) && sayi(ayar.ucret_kg) > 0 ? sayi(ayar.ucret_kg) : null;
+  const cariVar = Array.isArray(cariHareketler);
+  const siraSikim = new Map();
+  let bagimsizSikim = 0;
+  if (cariVar && gun) {
+    const tersler = new Set();
+    for (const h of cariHareketler) {
+      if (h && Number(h.silindi) !== 1 && h.ters_id) {
+        tersler.add(Number(h.ters_id));
+      }
+    }
+    for (const h of cariHareketler) {
+      if (!h || Number(h.silindi) === 1 || h.cozulemedi) {
+        continue;
+      }
+      if (h.id !== undefined && tersler.has(Number(h.id))) {
+        continue;
+      }
+      const hGun = h.gun || (h.zaman !== undefined && h.zaman !== null ? yaghaneGunu(h.zaman, gunBaslangic) : null);
+      if (hGun !== gun) {
+        continue;
+      }
+      const tutar = h.tutar_kurus;
+      if (!Number.isSafeInteger(tutar) || tutar < 0) {
+        continue;
+      }
+      const kiloDuz = h.tur === "DUZELTME" && Boolean(h.kilo_duzeltme);
+      const sikimMi = h.tur === "SIKIM" && h.yon === "B";
+      if (!sikimMi && !kiloDuz) {
+        continue;
+      }
+      const ek = kiloDuz ? (h.yon === "B" ? tutar : -tutar) : tutar;
+      if (h.sira_id !== null && h.sira_id !== undefined && h.sira_id !== "") {
+        const sid = Number(h.sira_id);
+        siraSikim.set(sid, (siraSikim.get(sid) || 0) + ek);
+      } else {
+        bagimsizSikim += ek;
+      }
+    }
+  }
+  if (bugunMu && veri) {
+    const bitenler = bugunBitenler(veri);
+    let toplam = Math.max(0, bagimsizSikim);
+    const sayilanSira = new Set();
+    let herhangiFiyat = siraSikim.size > 0 || bagimsizSikim > 0 || ayarFiyat !== null;
+    for (const s of bitenler) {
+      const sid = Number(s.id);
+      if (siraSikim.has(sid)) {
+        toplam += Math.max(0, siraSikim.get(sid));
+        sayilanSira.add(sid);
+        continue;
+      }
+      const fiyat = !bosMu(s.ucret_kg) && sayi(s.ucret_kg) > 0 ? sayi(s.ucret_kg) : ayarFiyat;
+      if (fiyat !== null) {
+        toplam += Math.round(sayi(s.kg) * fiyat * 100);
+        herhangiFiyat = true;
+      }
+    }
+    for (const [sid, val] of siraSikim.entries()) {
+      if (!sayilanSira.has(sid) && val > 0) {
+        toplam += val;
+      }
+    }
+    return herhangiFiyat ? toplam : null;
+  }
+  if (cariVar) {
+    let toplam = Math.max(0, bagimsizSikim);
+    for (const val of siraSikim.values()) {
+      if (val > 0) {
+        toplam += val;
+      }
+    }
+    if (toplam > 0) {
+      return toplam;
+    }
+  }
+  const raporGun =
+    rapor && Array.isArray(rapor.gunler) && gun
+      ? rapor.gunler.find((g) => g && g.gun === gun) || null
+      : null;
+  if (raporGun && ayarFiyat !== null) {
+    return Math.round(sayi(raporGun.islenen_kg) * ayarFiyat * 100);
+  }
+  return cariVar ? 0 : null;
+}
+
+function gunKazancHesapla({ gun, veri, rapor = null, kasaSatirlari = null, cariHareketler = null, bugunMu = false }) {
+  const gunBaslangic = veri && veri.ayar && veri.ayar.gun_baslangic ? veri.ayar.gun_baslangic : "05:00";
+  const sikimUcretiKurus = gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu });
+  const kasa = kasaKazancKurus(kasaSatirlari);
+  const veresiyeKurus =
+    Array.isArray(cariHareketler) && gun
+      ? cariDonemOzeti(cariHareketler, gun, gun, gunBaslangic).veresiyeYazilan
+      : null;
+  return {
+    gun,
+    sikimUcretiKurus,
+    alinanKurus: kasa.alinanKurus,
+    veresiyeKurus,
+    masrafKurus: kasa.masrafKurus,
+    netKurus: kasa.netKurus,
+  };
+}
+
+function paraYazi(kurus) {
+  return kurus === null || kurus === undefined ? YOK : tlYaz(kurus);
+}
+
+/**
+ * YD17.4 (P4): Gösterge tek satır özet:
+ * "Sıkım ücreti (bugün işlenen) · Alınan (nakit + kart + havale) · Veresiyede kalan · Masraf · Net (alınan − masraf)"
+ * yanında dün ve geçen haftanın aynı günü. Aynı para iki kez sayılmaz.
+ */
+export function bugunKazancOzeti({
+  veri,
+  rapor = null,
+  bugunKasa = null,
+  dunKasa = null,
+  haftaKasa = null,
+  cariHareketler = null,
+} = {}) {
+  if (!veri || !veri.gun) {
+    return null;
+  }
+  const gun = veri.gun;
+  const dunGun = gunKaydir(gun, -1);
+  const haftaGun = gunKaydir(gun, -7);
+  const bugun = gunKazancHesapla({ gun, veri, rapor, kasaSatirlari: bugunKasa, cariHareketler, bugunMu: true });
+  const dun = gunKazancHesapla({ gun: dunGun, veri, rapor, kasaSatirlari: dunKasa, cariHareketler, bugunMu: false });
+  const gecenHafta = gunKazancHesapla({
+    gun: haftaGun,
+    veri,
+    rapor,
+    kasaSatirlari: haftaKasa,
+    cariHareketler,
+    bugunMu: false,
+  });
+  const kalemler = [
+    {
+      id: "sikim",
+      etiket: "Sıkım ücreti (bugün işlenen)",
+      deger: paraYazi(bugun.sikimUcretiKurus),
+      dun: paraYazi(dun.sikimUcretiKurus),
+      gecenHafta: paraYazi(gecenHafta.sikimUcretiKurus),
+    },
+    {
+      id: "alinan",
+      etiket: "Alınan (nakit + kart + havale)",
+      deger: paraYazi(bugun.alinanKurus),
+      dun: paraYazi(dun.alinanKurus),
+      gecenHafta: paraYazi(gecenHafta.alinanKurus),
+    },
+    {
+      id: "veresiye",
+      etiket: "Veresiyede kalan",
+      deger: paraYazi(bugun.veresiyeKurus),
+      dun: paraYazi(dun.veresiyeKurus),
+      gecenHafta: paraYazi(gecenHafta.veresiyeKurus),
+    },
+    {
+      id: "masraf",
+      etiket: "Masraf",
+      deger: paraYazi(bugun.masrafKurus),
+      dun: paraYazi(dun.masrafKurus),
+      gecenHafta: paraYazi(gecenHafta.masrafKurus),
+    },
+    {
+      id: "net",
+      etiket: "Net (alınan − masraf)",
+      deger: paraYazi(bugun.netKurus),
+      dun: paraYazi(dun.netKurus),
+      gecenHafta: paraYazi(gecenHafta.netKurus),
+    },
+  ];
+  return { bugun, dun, gecenHafta, kalemler };
 }
 
 export function patronTelefonOzeti({

@@ -3,6 +3,7 @@
 // Ek istek Kayıtlar'ın kullandığı /api/yaghane/rapor ucudur: sayfa açılırken ve günde bir kez (yeni yağhane günü
 // başlayınca); 15 sn'lik gün döngüsüne bağlanmaz, sayfa gizliyken atılmaz. Veri ekrana yalnız textContent ile yazılır.
 import { api, dugme, el, yagsizNotu } from "./ortak.js";
+import { gunKaydir } from "./raporHesap.js";
 import { hatDugmesi } from "./tazelik.js";
 import { DIKKAT_YOK, besBasamak, bugunToplami, dikkatUyarilari, haftaAraligi, haftalikSeri, hatDurumu, ozetKartlari, randimanEki, sonIslemler, uyariMetni } from "./ozet.js";
 
@@ -286,10 +287,10 @@ async function haftaYukle() {
     return;
   }
   const gun = g.veri.gun;
-  const a = haftaAraligi(gun);
+  const bas = gunKaydir(gun, -7);
   g.haftaIstekte = true;
   g.haftaSonDeneme = Date.now();
-  const r = await api("/api/yaghane/rapor?bas=" + a.bas + "&son=" + a.son).catch(() => null);
+  const r = await api("/api/yaghane/rapor?bas=" + bas + "&son=" + gun).catch(() => null);
   g.haftaIstekte = false;
   if (r && r.status === 200 && r.body) {
     g.hafta = r.body;

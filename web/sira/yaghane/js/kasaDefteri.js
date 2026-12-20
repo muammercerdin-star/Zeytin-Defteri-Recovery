@@ -1825,7 +1825,27 @@ function gostergeCiz(bilgi) {
   const netKart = ozetKart("Çekmecedeki nakit", cekmeceDeger, kartAlt, "panel-kasa-net");
   netKart.id = "ozet-kasa-net";
   if (t) {
-    netKart.append(el("p", "panel-ozet-alt", "Bugün giren − çıkan (kart dahil): " + tlYaz(t.net) + " (Giren " + tutarYaz(t.giris.toplam) + " · Çıkan " + tutarYaz(t.cikis.toplam) + ")"));
+    let cariCikis = 0;
+    let masrafCikis = 0;
+    for (const s of bilgi.satirlar) {
+      if (!s || Number(s.iptal) === 1 || s.cozulemedi || s.yon !== "C") {
+        continue;
+      }
+      if (s.kaynak === "CARI") {
+        cariCikis += Number(s.tutar_kurus) || 0;
+      } else {
+        masrafCikis += Number(s.tutar_kurus) || 0;
+      }
+    }
+    const alinan = t.giris.toplam - cariCikis;
+    const net = alinan - masrafCikis;
+    netKart.append(
+      el(
+        "p",
+        "panel-ozet-alt",
+        "Alınan: " + tlYaz(alinan) + " · Masraf: " + tlYaz(masrafCikis) + " · Net (alınan − masraf): " + tlYaz(net)
+      )
+    );
   }
   netKart.append(baglanti("#kasa", "Kasa →", "panel-ozet-git"));
   const tabloKart = kart("Bugünkü kasa hareketleri", "panel-kasa-son");

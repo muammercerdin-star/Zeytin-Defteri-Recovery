@@ -8,7 +8,7 @@ import { el } from "./ortak.js";
 import { gostergeHaftaSerisi, gostergeRaporVerisi } from "./gosterge.js";
 import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari, kasaGunSatirlari, kasaOncekiKapanis } from "./kasaDefteri.js";
 import { gunKaydir } from "./raporHesap.js";
-import { YOK, dikkatSeridi, kasaSekilOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
+import { YOK, bugunKazancOzeti, dikkatSeridi, kasaSekilOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
 const g = { kap: null, veri: null, anahtarDurumu: null, cari: null, gorunur: false, zamanlayici: 0 };
@@ -44,6 +44,13 @@ function ustKartlarKur() {
     yer.append(kart);
   }
   return yer;
+}
+
+function kazancSeridiKur() {
+  const serit = el("section", "v6-kazanc-serit");
+  serit.id = "v6-bugun-kazanc";
+  serit.setAttribute("aria-label", "Bugünün finans özeti");
+  return serit;
 }
 
 function dikkatKur() {
@@ -120,11 +127,12 @@ export function v6GostergeKur(kap) {
   const ozet = kap.querySelector(".panel-ozet");
   const patronOzet = patronOzetKur();
   const ust = ustKartlarKur();
+  const kazanc = kazancSeridiKur();
   const dikkat = dikkatKur();
   if (ozet) {
-    ozet.before(patronOzet, ust, dikkat);
+    ozet.before(patronOzet, ust, kazanc, dikkat);
   } else {
-    kap.append(patronOzet, ust, dikkat);
+    kap.append(patronOzet, ust, kazanc, dikkat);
   }
   bolumleriDuzenle();
   altIzgaraKur(kap);
@@ -280,6 +288,41 @@ function patronOzetCiz(kasaSatirlari) {
   yer.append(liste);
 }
 
+function kazancCiz(kasaSatirlari) {
+  const yer = $("v6-bugun-kazanc");
+  if (!yer) {
+    return;
+  }
+  yer.textContent = "";
+  const gun = g.veri && g.veri.gun ? g.veri.gun : null;
+  const dun = gun ? gunKaydir(gun, -1) : null;
+  const hafta = gun ? gunKaydir(gun, -7) : null;
+  const oz = bugunKazancOzeti({
+    veri: g.veri,
+    rapor: gostergeRaporVerisi(),
+    bugunKasa: kasaSatirlari,
+    dunKasa: dun ? kasaGunSatirlari(dun) : null,
+    haftaKasa: hafta ? kasaGunSatirlari(hafta) : null,
+    cariHareketler: g.cari,
+  });
+  yer.classList.toggle("gizli", !oz);
+  if (!oz) {
+    return;
+  }
+  const satir = el("div", "v6-kazanc-satir");
+  for (const k of oz.kalemler) {
+    const kutu = el("div", "v6-kazanc-kutu" + (k.id === "net" ? " net" : ""));
+    kutu.dataset.kalem = k.id;
+    kutu.append(
+      el("span", "v6-kazanc-ad", k.etiket),
+      el("strong", "v6-kazanc-deger", k.deger),
+      el("span", "v6-kazanc-kiyas", "Dün: " + k.dun + " · Geçen hafta: " + k.gecenHafta)
+    );
+    satir.append(kutu);
+  }
+  yer.append(satir);
+}
+
 function ciz() {
   if (!g.kap || !g.veri || !g.gorunur) {
     return;
@@ -287,6 +330,7 @@ function ciz() {
   const kasaSatirlari = kasaBugunSatirlari();
   patronOzetCiz(kasaSatirlari);
   kartlarCiz(kasaSatirlari);
+  kazancCiz(kasaSatirlari);
   dikkatCiz();
   randimanCiz();
   altCiz(kasaSatirlari);
