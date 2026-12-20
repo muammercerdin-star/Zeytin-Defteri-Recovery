@@ -9,7 +9,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
@@ -355,9 +355,11 @@ function kur() {
       if (!hedef || panel.kantarKilitli) {
         return;
       }
-      if (panel.sayfa !== SIRA_SAYFASI) {
-        history.pushState(null, "", "#" + SIRA_SAYFASI);
-        sayfaGoster(SIRA_SAYFASI, false);
+      // YD17.1 (E2): Büyük düğmeli ekranda form yerinde açılır (kâtip Canlı sıraya atılmaz); bkz. yeniAcHedefSayfa.
+      const hedefSayfa = yeniAcHedefSayfa(panel.sayfa, document.documentElement.classList.contains("saha-modu"));
+      if (hedefSayfa) {
+        history.pushState(null, "", "#" + hedefSayfa);
+        sayfaGoster(hedefSayfa, false);
       }
       menuAcKapat(false);
       window.scrollTo(0, 0);

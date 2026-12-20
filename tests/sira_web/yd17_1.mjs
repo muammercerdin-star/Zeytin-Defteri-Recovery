@@ -131,7 +131,7 @@ function esit(a, b, m) {
 {
   const pj = oku(js, "panel.js");
   check(
-    pj.includes('olay.target.closest("#yeni-ac")') && pj.includes('sayfaGoster(SIRA_SAYFASI, false)') && pj.includes("}, true);"),
+    pj.includes('olay.target.closest("#yeni-ac")') && pj.includes("sayfaGoster(hedefSayfa, false)") && pj.includes("}, true);"),
     "K4 panel.js capture dinleyicisi #yeni-ac tıkında önce #sira sayfasına geçer"
   );
   // Bütün hedef sayfalarda v6.css #yeni-form kuralının sayfa="sira"ya geçişle açıldığını doğrula
@@ -361,6 +361,20 @@ function esit(a, b, m) {
   const ofE1 = oku(js, "ofis.js");
   check(ofE1.includes("if (!zorla && kilit.aktif && kilit.biten) {") && ofE1.includes("if (zorla || !kilit.aktif) {\n    aktifTablo(aktifler, adMap, v);") && ofE1.includes("if (zorla || !kilit.biten) {\n    bitenTablo(bitenler, adMap);"), "E1 ciz() tabloları ayrı ayrı bekletir");
   check(!ofE1.includes("if (!zorla && (durum.acik || durum.duzenle || durum.menu || kantarSatirFormuVarMi() || acikOnay || tabloOdak))"), "E1 eski tek parça dondurma koruması kaldırıldı");
+}
+
+// ---------------------------------------------------------------- E2: Büyük düğmeli ekranda + Yeni müşteri yerinde açılır
+{
+  const PM = await yukle("panel-menu.js");
+  esit(PM.yeniAcHedefSayfa("ozet", false), "sira", "E2 olağan görünümde Gösterge'den + Yeni müşteri Canlı sıraya geçer (K4)");
+  esit(PM.yeniAcHedefSayfa("gunsonu", false), "sira", "E2 olağan görünümde Gün sonu'ndan Canlı sıraya geçer (K4)");
+  esit(PM.yeniAcHedefSayfa("sira", false), null, "E2 Canlı sıradayken sayfa değişmez");
+  esit(PM.yeniAcHedefSayfa("ozet", true), null, "E2 Büyük düğmeli ekranda form yerinde açılır, Sırayı başlat görünür kalır");
+  esit(PM.yeniAcHedefSayfa("gunsonu", true), null, "E2 Büyük düğmeli ekranda başka sayfada da form yerinde açılır");
+  const v6CssE2 = oku(yag, "v6.css");
+  check(v6CssE2.includes('html.yeni-panel.v6:not(.saha-modu):not([data-sayfa="sira"]) #yeni-form { display: none; }'), "E2 saha modunda form her sayfada görünür (CSS)");
+  const pjE2 = oku(js, "panel.js");
+  check(pjE2.includes('yeniAcHedefSayfa(panel.sayfa, document.documentElement.classList.contains("saha-modu"))'), "E2 panel.js sağ üst düğmede saha modunu dikkate alır");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");

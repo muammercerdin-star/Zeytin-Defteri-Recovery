@@ -105,6 +105,18 @@ export const VARSAYILAN_SAYFA = "ozet";
 /** Canlı sıra: Yeni müşteri formu ve arama sonuçları bu sayfada açılır. */
 export const SIRA_SAYFASI = "sira";
 
+/**
+ * YD17.1 (K4 + E2): Sağ üst "+ Yeni müşteri" basılınca formun açılacağı sayfa. Olağan görünümde form yalnız Canlı
+ * sırada görünür (v6.css), başka sayfadan Canlı sıraya geçilir. Büyük düğmeli ekranda (saha modu) form her sayfada
+ * görünür: yerinde açılır (null = sayfa değişmez), kayıttan sonra büyük düğmeli ekran görünür kalır.
+ */
+export function yeniAcHedefSayfa(sayfa, sahaModu) {
+  if (sahaModu || sayfa === SIRA_SAYFASI) {
+    return null;
+  }
+  return SIRA_SAYFASI;
+}
+
 /** Arama kutusunun süzdüğü sayfalar: başka sayfada aranırsa Canlı sıra açılır. */
 export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
 
