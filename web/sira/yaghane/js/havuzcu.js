@@ -11,6 +11,7 @@ import { yerYazisi } from "./okutmaHesap.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
 import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
 import { nobetEkranKur } from "./nobetEkran.js";
+import { CIKIS_IPTAL_METNI } from "./anahtarGuvenlik.js";
 import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
@@ -811,7 +812,11 @@ function basla() {
       }
       b.dataset.emin = "1";
       b.textContent = "Emin misin? Çık";
-      durum.cikisZamanlayici = setTimeout(cikisOnaySifirla, 6000);
+      // YD17 (M5): onay süresi dolunca ne olduğu yazılır.
+      durum.cikisZamanlayici = setTimeout(() => {
+        cikisOnaySifirla();
+        mesajGoster(CIKIS_IPTAL_METNI, "uyari");
+      }, 6000);
     });
   }
   document.addEventListener("keydown", (olay) => {

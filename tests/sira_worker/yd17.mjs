@@ -397,5 +397,71 @@ S.sutunOnbellegiSifirla();
   check(Math.abs(Number(saat.saat ?? saat) - 0.75) < 0.01, "M2: makine saati duraklamayı düşer (45 dk): " + JSON.stringify(saat));
 }
 
+// ================================================================ M5) fabrika anahtarı güvenliği
+{
+  const G = await import(join(dir, "src/guvenlik.mjs"));
+  const C5 = await import(join(dir, "src/cihaz.mjs"));
+  const izDegeri = await A.iz(sir, KISA);
+  const cerezAdi = O.Cookie.split("=")[0];
+  const ofisId = await sayi("SELECT id FROM kullanici WHERE kullanici_adi = 'ofis1'");
+  const yid = await sayi("SELECT id FROM yaghane WHERE kisa_ad = ?", KISA);
+  const cr = await db.prepare("INSERT INTO cihaz (yaghane_id, ad, rol, anahtarli, olusturma, son_gorulme) VALUES (?, 'Ofis tableti', 'ofis', 1, ?, ?)").bind(yid, simdi, simdi).run();
+  const cihazId = Number(cr.meta.last_row_id);
+  const CO = { Cookie: cerezAdi + "=" + (await G.cihazOturumuAc(db, ofisId, cihazId)) };
+  const ureticiYaz = async (B, ek) => {
+    const opId = op();
+    return istek("POST", "/api/yaghane/uretici", { op_id: opId, veri_sifreli: await sifrele("uretici", opId, { ad: "TEST Cihaz", koy: "", not: "" }) }, { ...B, ...(ek || {}) });
+  };
+
+  // (ii) cihaz oturumunda başlıksız şifreli yazım 409; eski sayfa sunucunun Türkçe mesajını gösterir.
+  const once = await sayi("SELECT COUNT(*) AS n FROM uretici");
+  const r1 = await ureticiYaz(CO);
+  esit([r1.status, r1.body && r1.body.hata, r1.body && r1.body.mesaj], [409, "ANAHTAR_IZI_YOK", "Bu sayfa eski sürüm, sayfayı yenileyin."], "M5-ii: cihaz oturumunda X-Anahtar-Izi yoksa şifreli yazım 409");
+  esit(await sayi("SELECT COUNT(*) AS n FROM uretici"), once, "M5-ii: 409'da hiçbir şey yazılmaz");
+  esit((await ureticiYaz(CO, { "X-Anahtar-Izi": izDegeri })).status, 201, "M5-ii: doğru başlıkla cihaz yazar");
+  esit((await ureticiYaz(CO, { "X-Anahtar-Izi": "yanlisizyan" })).body.hata, "ANAHTAR_UYUSMAZ", "M5-ii: yanlış başlık bugünkü gibi ANAHTAR_UYUSMAZ");
+  const sifresiz = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 3, kg: 90 }, CO);
+  esit(sifresiz.status, 201, "M5-ii: şifreli alan taşımayan cihaz yazımı başlıksız da geçer");
+  esit((await ureticiYaz(O)).status, 201, "M5-ii: parola oturumu (tarayıcı kullanıcı girişi / Android Patron) başlıksız yazımda bugünkü gibi");
+  // Saf denetim: cihaz_id yoksa başlıksızlık hiç sorun değildir (Android Patron parola oturumu açar).
+  const istekBas = (b) => new Request(SITE + "/x", { method: "POST", headers: b });
+  let atti = null;
+  try {
+    C5.anahtarIziDenetle(istekBas({}), { anahtar_izi: izDegeri, cihaz_id: null }, { veri_sifreli: "1.abc" }, class extends Error { constructor(s, k) { super(k); this.kod = k; } });
+  } catch (e) {
+    atti = e.kod;
+  }
+  esit(atti, null, "M5-ii: cihaz_id olmayan oturum başlıksız denetlenmez");
+
+  // Android Patron etkilenmez: parola girişiyle (/giris) oturum açar (cihaz_id yok) ve yazdığı uçlar şifreli alan taşımaz.
+  const java = readFileSync(join(root, "app/src/main/java/com/zeytindefteri/app/SiraPatronIstemci.java"), "utf8");
+  check(java.includes('"/api/yaghane/giris"') && !java.includes("/api/kur/"), "M5-ii: Android Patron parola girişi kullanır, cihaz eşleşmesi kullanmaz");
+  const yazimlar = [...java.matchAll(/oturumlu\("([^"]+)"\)[\s\S]{0,200}?\.(post|put|delete)\(/g)].map((m) => m[1].split("?")[0]);
+  esit([...new Set(yazimlar)].sort(), ["/api/yaghane/olaylar/okundu", "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz"], "M5-ii: Android Patron'un yazdığı uçlar");
+  check(![...java.matchAll(/\.put\("([^"]+)"/g)].some((m) => /sifreli|ad_maske/.test(m[1])), "M5-ii: Android Patron gövdelerinde şifreli alan yok");
+
+  // (i) yenileme fabrika adı ister; yanlış adla iz değişmez.
+  const izOnce = await sayi("SELECT COUNT(*) AS n FROM yaghane WHERE anahtar_izi = ?", izDegeri);
+  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "yenianahtar", yenile: true }, O)).body.hata, "FABRIKA_ADI_GEREKLI", "M5-i: fabrika adı olmadan yeni anahtar oluşmaz");
+  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "yenianahtar", yenile: true, fabrika_adi: "Başka Yağhane" }, O)).body.hata, "FABRIKA_ADI_GEREKLI", "M5-i: yanlış fabrika adıyla oluşmaz");
+  esit(await sayi("SELECT COUNT(*) AS n FROM yaghane WHERE anahtar_izi = ?", izDegeri), izOnce, "M5-i: iz değişmedi");
+
+  // Etki: yalnız sayılar ve anahtarlı cihazlar; şifreli içerik dönmez; yönetim kapısı.
+  const e = await istek("GET", "/api/yaghane/anahtar/etki", undefined, O);
+  esit(e.status, 200, "M5: GET /anahtar/etki");
+  esit(
+    [e.body.sayilar.uretici, e.body.sayilar.cari],
+    [await sayi("SELECT COUNT(*) AS n FROM uretici"), await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE silindi = 0")],
+    "M5: üretici ve cari sayıları"
+  );
+  check(Object.keys(e.body.sayilar).join(",") === "uretici,cari,kasa,arac,personel", "M5: beş sayı: " + Object.keys(e.body.sayilar));
+  check(Object.values(e.body.sayilar).every((x) => x === null || Number.isInteger(x)), "M5: değerler yalnız sayı (göç yoksa null)");
+  esit(e.body.cihazlar.map((c) => [c.ad, c.rol]), [["Ofis tableti", "ofis"]], "M5: anahtarlı cihazlar listelenir");
+  check(!/sifreli|"1\.[A-Za-z0-9_-]{20,}/.test(JSON.stringify(e.body)), "M5: etki cevabında şifreli içerik yok");
+  esit((await istek("GET", "/api/yaghane/anahtar/etki", undefined, H)).status, 403, "M5: havuzcu etkiyi göremez");
+  // Doğru adla yenilenir (son adım; sonrasında başka test yok).
+  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "yenianahtar", yenile: true, fabrika_adi: "  deneme  YAĞHANESİ " }, O)).status, 200, "M5-i: fabrika adı aynen (boşluk/büyük harf serbest) yazılınca yenilenir");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17 pilot öncesi düzeltmeler (sunucu)");
 process.exit(bad ? 1 : 0);

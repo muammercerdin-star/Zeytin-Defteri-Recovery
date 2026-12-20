@@ -11,7 +11,7 @@ import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi } from "./destekGorunum.js";
-import { anahtariKaydet, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
@@ -38,6 +38,10 @@ import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRo
 import { cihazPanelCiz } from "./cihazPanel.js";
 import { kurtarmaKartiBolumuEkle, kurtarmaKartiOkutEkle } from "./kurtarma.js";
 import { sihirbazDenetle } from "./sihirbaz.js";
+import {
+  CIKIS_IPTAL_METNI, KALDIR_DUGME_METNI, KALDIR_ONAY_METNI, KALDIR_SONUC_METNI, ONAY_SURE_MS,
+  cihazSatiri, etkiSatirlari, fabrikaAdiEsitMi, yenileOnayEtiketi,
+} from "./anahtarGuvenlik.js";
 import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili } from "./tazelik.js";
 
 const YENILEME_MS = 15000;
@@ -1201,11 +1205,16 @@ function qrCiz(metin) {
   return canvas;
 }
 
-async function anahtarOlustur(yenile) {
+async function anahtarOlustur(yenile, fabrikaAdi) {
   const v = durum.veri;
   const sir = yeniSir();
   const parola = parolaYaz(sir);
-  const r = await api("/api/yaghane/anahtar", "PUT", { iz: await iz(sir, v.yaghane.kisa_ad), yenile });
+  const govde = { iz: await iz(sir, v.yaghane.kisa_ad), yenile };
+  if (yenile) {
+    // YD17 (M5-i): sunucu yenilemede fabrika adını ister (ikinci onay).
+    govde.fabrika_adi = String(fabrikaAdi || "");
+  }
+  const r = await api("/api/yaghane/anahtar", "PUT", govde);
   if (!r || r.status !== 200) {
     mesajGoster((r && r.body && r.body.mesaj) || "Anahtar kaydedilemedi.", "hata");
     return;
@@ -1319,19 +1328,103 @@ function anahtarCiz() {
     },
     mesajGoster,
   });
-  kutu.append(yenileDugmesi());
+  kutu.append(kaldirDugmesi(), yenileDugmesi());
 }
 
-function yenileDugmesi() {
-  const b = dugme("Anahtarı yenile", "tehlike", () => {
+/** YD17 (M5): onaylı "Anahtarı bu cihazdan kaldır" (yalnız bu cihazın yerel deposu; sunucuya bir şey gitmez). */
+function kaldirDugmesi() {
+  let zamanlayici = null;
+  const b = dugme(KALDIR_DUGME_METNI, "tehlike", async () => {
     if (b.dataset.emin === "1") {
-      anahtarOlustur(true);
+      clearTimeout(zamanlayici);
+      anahtariSil(d, durum.veri.yaghane.kisa_ad);
+      durum.parola = null;
+      durum.qr = false;
+      durum.veri = null;
+      await yukle();
+      mesajGoster(KALDIR_SONUC_METNI, "uyari");
       return;
     }
     b.dataset.emin = "1";
-    b.textContent = "Emin misin? Bugünkü isimler okunamaz olur, havuzcuya yeniden aktarman gerekir";
+    b.textContent = KALDIR_ONAY_METNI;
+    zamanlayici = setTimeout(() => {
+      delete b.dataset.emin;
+      b.textContent = KALDIR_DUGME_METNI;
+    }, ONAY_SURE_MS);
   });
+  b.id = "anahtar-kaldir";
   const kap = el("div", "dugmeler");
+  kap.append(b);
+  return kap;
+}
+
+/**
+ * YD17 (M5): "Anahtarı yenile" önce etkiyi gösterir: okunamaz olacak kayıt SAYILARI (GET /anahtar/etki; içerik yok) ve
+ * anahtarı yeniden aktarılacak cihazlar. Fabrika adı aynen yazılmadan "Yeni anahtar oluştur" açılmaz; sunucu da adı ister.
+ */
+async function yenilemeOnayiCiz(kap) {
+  const v = durum.veri;
+  kap.textContent = "";
+  const kutu = el("div", "kart uyari anahtar-etki");
+  kutu.id = "anahtar-etki";
+  kap.append(kutu);
+  const vazgec = dugme("Vazgeç", "", () => {
+    kap.replaceWith(yenileDugmesi());
+  });
+  kutu.append(el("p", null, "Etki hesaplanıyor…"));
+  const r = await api("/api/yaghane/anahtar/etki").catch(() => null);
+  kutu.textContent = "";
+  if (!r || r.status !== 200) {
+    kutu.append(el("p", null, "Etki bilgisi alınamadı; anahtar yenilenmedi. " + ((r && r.body && r.body.mesaj) || "İnternet bağlantısını denetle.")), vazgec);
+    return;
+  }
+  kutu.append(el("p", null, "Anahtar yenilenirse şu kayıtlar bu fabrikada okunamaz olur:"));
+  const liste = el("ul");
+  for (const satir of etkiSatirlari(r.body.sayilar)) {
+    liste.append(el("li", null, satir));
+  }
+  kutu.append(liste);
+  const cihazlar = r.body.cihazlar || [];
+  kutu.append(el("p", null, cihazlar.length ? "Anahtarı olan cihazlar (yeniden eşlenmeleri gerekir):" : "Anahtarlı eşlenmiş cihaz yok."));
+  if (cihazlar.length) {
+    const cl = el("ul");
+    for (const c of cihazlar) {
+      cl.append(el("li", null, cihazSatiri(c)));
+    }
+    kutu.append(cl);
+  }
+  const etiket = el("label", null, yenileOnayEtiketi(v.yaghane.ad));
+  const giris = el("input");
+  giris.id = "anahtar-yenile-ad";
+  giris.autocomplete = "off";
+  etiket.htmlFor = giris.id;
+  const onay = dugme("Yeni anahtar oluştur", "tehlike", async () => {
+    if (!fabrikaAdiEsitMi(giris.value, v.yaghane.ad)) {
+      return;
+    }
+    onay.disabled = true;
+    await anahtarOlustur(true, giris.value);
+    onay.disabled = false;
+  });
+  onay.id = "anahtar-yenile-onay";
+  onay.disabled = true;
+  giris.addEventListener("input", () => {
+    onay.disabled = !fabrikaAdiEsitMi(giris.value, v.yaghane.ad);
+  });
+  const dugmeler = el("div", "dugmeler");
+  dugmeler.append(onay, vazgec);
+  kutu.append(etiket, giris, dugmeler);
+  giris.focus();
+}
+
+function yenileDugmesi() {
+  const kap = el("div", "dugmeler");
+  // YD17 (M5): tek dokunuşla "Emin misin?" yerine önce etki ve fabrika adıyla ikinci onay.
+  const b = dugme("Anahtarı yenile", "tehlike", () => {
+    b.disabled = true;
+    yenilemeOnayiCiz(kap);
+  });
+  b.id = "anahtar-yenile";
   kap.append(b);
   return kap;
 }
@@ -1701,7 +1794,11 @@ function basla() {
       }
       b.dataset.emin = "1";
       b.textContent = "Emin misin? Çık";
-      durum.cikisZamanlayici = setTimeout(cikisOnaySifirla, 6000);
+      // YD17 (M5): onay süresi dolunca sessizce geri dönmez; ne olduğu yazılır.
+      durum.cikisZamanlayici = setTimeout(() => {
+        cikisOnaySifirla();
+        mesajGoster(CIKIS_IPTAL_METNI, "uyari");
+      }, 6000);
     });
   }
   const yenilemePlanla = () => {

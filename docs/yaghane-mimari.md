@@ -893,3 +893,20 @@ ambalaj/ücret satırı olarak hazır gelmesi.
   `html.yeni-panel .panel-kart-borclu` zeminini eziyordu (özgüllük 0,3,1 > 0,2,1); yazı beyaz kalıp okunmuyordu (1:1).
   `v6.css`'te aynı özgüllükte ve ondan sonra gelen `html.yeni-panel.v6 .panel-kart-borclu` zemini geri getirir: beyaz /
   `#9A3412` = 7,31:1 (test hesaplar ve yazdırır).
+- **M5 — Fabrika anahtarı güvenliği** (`js/anahtarGuvenlik.js` saf metinler/karşılaştırmalar):
+  - Anahtar sayfasında onaylı **"Anahtarı bu cihazdan kaldır"** (`#anahtar-kaldir`, ikinci dokunuş 8 sn içinde): yalnız
+    bu cihazın yerel anahtarını siler (`anahtariSil`, izi de başlıktan düşer); sunucuya istek gitmez. Sonra bu cihazda
+    isimlerin okunamayacağı ve parola/kurtarma kartıyla geri getirileceği yazılır.
+  - Çıkış onayı (6 sn) dolunca "Çıkış iptal oldu, yeniden bas." yazar (ofis ve havuzcu). `/cikis` isteği 5 sn'de kesilir;
+    yerel silme beklemez. Giriş ekranı bir kez "Çıkış yapıldı. Fabrika anahtarı bu cihazdan silindi." gösterir
+    (`sessionStorage` `zd_cikis_bilgi`; sunucuya gitmez).
+  - "Anahtarı yenile" önce `GET /api/yaghane/anahtar/etki` ile okunamaz olacak kayıtların YALNIZ SAYILARINI (üretici, cari,
+    kasa, araç, personel; göçü olmayan `null`) ve anahtarlı eşlenmiş cihazları (ad, rol; sunucuda zaten düz) gösterir;
+    fabrika adı aynen yazılmadan "Yeni anahtar oluştur" açılmaz. Uç yönetim kapısının arkasındadır, şifreli içerik dönmez.
+  - Sunucu kuralı (i): `PUT /anahtar` anahtar izi varken yenilemede `fabrika_adi` ister (boşluk ve Türkçe büyük/küçük harf
+    serbest); yoksa 400 `FABRIKA_ADI_GEREKLI`, iz değişmez. Yeni düz veri saklanmaz (ad sunucuda zaten vardır).
+  - Sunucu kuralı (ii): anahtar izi varken CİHAZ oturumunda (`oturum.cihaz_id`) `X-Anahtar-Izi` başlığı olmayan şifreli
+    yazım 409 `ANAHTAR_IZI_YOK` alır, mesajı "Bu sayfa eski sürüm, sayfayı yenileyin." (eski sayfa sunucu mesajını gösterir).
+    Parola oturumları (tarayıcıda kullanıcı adıyla giriş, Android Patron) değişmez: Android Patron `/giris` ile oturum açar
+    (`cihaz_id` yok) ve yazdığı uçlar (`olaylar/okundu`, `patron/cihaz`, `patron/ayar`) şifreli alan taşımaz (test kaynaktan
+    doğrular). Yeni kaydedilen anahtarın izi bir sonraki `/gun`'u beklemeden ilk şifreli yazımda hesaplanır.

@@ -39,6 +39,8 @@ export const KUR_PENCERE_MS = 10 * DAKIKA;
 export const KUR_IP_SINIRI = 30;
 export const CIHAZ_YASAK_MESAJ = "Bu cihaz bu işlemi yapamaz.";
 export const ANAHTAR_UYUSMAZ_MESAJ = "Bu cihazın anahtarı eski. Patrondan yeniden eşleme isteyin.";
+/** YD17 (M5-ii): cihaz oturumunda X-Anahtar-Izi başlığı olmadan şifreli yazım (eski sayfa sürümü). Eski sayfa bu metni gösterir. */
+export const ANAHTAR_IZI_YOK_MESAJ = "Bu sayfa eski sürüm, sayfayı yenileyin.";
 export const GOC_CIHAZ = "Cihaz kurulumu için veritabanı güncellemesi (goc-cihaz.sql) henüz uygulanmadı.";
 
 const BELIRTEC_DESENI = /^[A-Za-z0-9_-]{43}$/;
@@ -258,7 +260,10 @@ export function sifreliAlanVarMi(deger, derinlik = 0) {
 
 /**
  * K7 + S4: Şifreli alan yazan istekte X-Anahtar-Izi başlığı varsa yaghane.anahtar_izi ile tam karşılaştırır
- * (slice yok). Başlık hiç gelmezse (eski istemci) ya da şifreli alan yoksa bugünkü davranış sürer.
+ * (slice yok). Şifreli alan yoksa bugünkü davranış sürer.
+ * YD17 (M5-ii): başlık hiç gelmezse CİHAZ oturumunda (o.cihaz_id) şifreli yazım 409 ANAHTAR_IZI_YOK alır: eski sayfa
+ * yanlış anahtarla şifreleyip veriyi okunamaz yapmasın. Parola oturumları (tarayıcıda kullanıcı adıyla giriş ve Android
+ * Patron; ikisinde de cihaz_id yoktur) bugünkü gibi: başlıksız yazım denetlenmez.
  */
 export function anahtarIziDenetle(request, o, veri, Hata) {
   if (!request || !o || !o.anahtar_izi) {
@@ -266,6 +271,9 @@ export function anahtarIziDenetle(request, o, veri, Hata) {
   }
   const gelen = request.headers.get("X-Anahtar-Izi");
   if (!gelen) {
+    if (o.cihaz_id && sifreliAlanVarMi(veri)) {
+      throw new Hata(409, "ANAHTAR_IZI_YOK", ANAHTAR_IZI_YOK_MESAJ);
+    }
     return;
   }
   if (!sifreliAlanVarMi(veri)) {

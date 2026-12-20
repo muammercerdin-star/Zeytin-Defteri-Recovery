@@ -9,8 +9,11 @@ import { DESTEK_YASAK_METNI, destekGunGeldi, destekYasakIstek, destekYasakMesaji
 import { destekEkraniGunGeldi } from "./destekEkrani.js";
 import { ANAHTAR_UYUSMAZ_MESAJ, anahtarUyusmazGoster, anahtarUyusmazMi, apiCihazIptalDenetle } from "./cihazEkran.js";
 import { SURUM } from "./surum.js";
+import { CIKIS_BILGI_ANAHTARI, CIKIS_ZAMAN_ASIMI_MS, cikisBilgisi } from "./anahtarGuvenlik.js";
 
 let yerelAnahtarIzi = "";
+/** YD17 (M5): izin hesaplandığı fabrikanın kısa adı; iz henüz yoksa şifreli yazımdan önce yeniden hesaplanır. */
+let izKisaAd = "";
 
 function sifreliGovdeMi(deger, derinlik = 0) {
   if (!deger || typeof deger !== "object" || derinlik > 3) {
@@ -36,6 +39,7 @@ export async function yerelIziGuncelle(d, kisaAd) {
     yerelAnahtarIzi = "";
     return "";
   }
+  izKisaAd = kisaAd;
   const kayitli = d.getItem(ANAHTAR_ON_EK + kisaAd);
   if (!kayitli) {
     yerelAnahtarIzi = "";
@@ -103,6 +107,11 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
   if (anahtarUyusmazMi() && govde !== undefined && sifreliGovdeMi(govde)) {
     anahtarUyusmazGoster();
     return { status: 409, body: { hata: "ANAHTAR_UYUSMAZ", mesaj: ANAHTAR_UYUSMAZ_MESAJ } };
+  }
+  // YD17 (M5-ii): cihaz oturumunda başlıksız şifreli yazım 409 alır. Anahtar yeni kaydedildiyse (parola, kurtarma kartı,
+  // yenileme) iz bir sonraki /gun'u beklemeden burada hesaplanır.
+  if (!yerelAnahtarIzi && izKisaAd && govde !== undefined && sifreliGovdeMi(govde)) {
+    await yerelIziGuncelle(depo(), izKisaAd).catch(() => {});
   }
   const init = { method: yontem, credentials: "same-origin", headers: {} };
   if (govde !== undefined) {
@@ -680,22 +689,40 @@ export async function parolaKaydet(d, kisaAd, sunucuIzi, yazilan) {
   if ((await iz(sir, kisaAd)) !== sunucuIzi) {
     return "Bu parola bu fabrikanın anahtarı değil.";
   }
-  d.setItem(ANAHTAR_ON_EK + kisaAd, parolaYaz(sir));
+  anahtariKaydet(d, kisaAd, parolaYaz(sir));
   return null;
 }
 
 export function anahtariKaydet(d, kisaAd, parola) {
   d.setItem(ANAHTAR_ON_EK + kisaAd, parola);
+  // YD17 (M5): yeni anahtarın izi sonraki şifreli yazımda hesaplanır (eski iz başlıkta gitmesin).
+  yerelAnahtarIzi = "";
 }
 
+/** Bu cihazdaki fabrika anahtarını siler (YD17 M5: "Anahtarı bu cihazdan kaldır" ve çıkış). */
 export function anahtariSil(d, kisaAd) {
   d.removeItem(ANAHTAR_ON_EK + kisaAd);
+  yerelAnahtarIzi = "";
 }
 
-/** Çıkış: bu cihazdaki oturum biter; anahtar ve telefonlar da silinir (ortak bilgisayarda iz kalmasın). */
+/** Bu cihazda bu fabrikanın anahtarı kayıtlı mı. */
+export function anahtarKayitliMi(d, kisaAd) {
+  return Boolean(d && kisaAd && d.getItem(ANAHTAR_ON_EK + kisaAd));
+}
+
+/**
+ * Çıkış: bu cihazdaki oturum biter; anahtar ve telefonlar da silinir (ortak bilgisayarda iz kalmasın).
+ * YD17 (M5): istek 5 sn'de kesilir (yerel silme beklemez); giriş ekranında "Fabrika anahtarı bu cihazdan silindi" yazar.
+ */
 export async function cikisYap(d, kisaAd) {
-  await api("/api/yaghane/cikis", "POST", {}).catch(() => null);
+  const anahtarVardi = anahtarKayitliMi(d, kisaAd);
+  await api("/api/yaghane/cikis", "POST", {}, { zamanAsimiMs: CIKIS_ZAMAN_ASIMI_MS }).catch(() => null);
   anahtariSil(d, kisaAd);
+  try {
+    sessionStorage.setItem(CIKIS_BILGI_ANAHTARI, cikisBilgisi(anahtarVardi));
+  } catch {
+    // özel tarama kipi: bilgi gösterilmez, çıkış yine tamamlanır
+  }
   const sil = [];
   for (let i = 0; i < d.length; i++) {
     const k = d.key(i);

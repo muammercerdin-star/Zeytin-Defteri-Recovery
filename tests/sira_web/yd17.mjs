@@ -287,5 +287,96 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   }
 }
 
+// ================================================================ M5) fabrika anahtarı güvenliği
+{
+  const AG = await import(join(js, "anahtarGuvenlik.js"));
+  const O = await import(join(js, "ortak.js"));
+  const SUNUCU = await import(join(root, "cloud/zeytin-sira/src/api.mjs"));
+
+  // Fabrika adı onayı tarayıcı ve sunucuda aynı kural.
+  const adOrnekleri = [["Deneme Yağhanesi", "deneme  yağhanesi "], ["Deneme Yağhanesi", "DENEME YAĞHANESİ"], ["İzmir Yağ", "izmir yağ"], ["Işık Yağ", "ışık yağ"], ["Işık Yağ", "isik yag"], ["Deneme", ""], ["Deneme", "Deneme2"]];
+  for (const [ad, yazilan] of adOrnekleri) {
+    esit(AG.fabrikaAdiEsitMi(yazilan, ad), SUNUCU.fabrikaAdiEsitMi(yazilan, ad), "M5: ad karşılaştırması sunucuyla aynı: " + JSON.stringify([ad, yazilan]));
+  }
+  esit([AG.fabrikaAdiEsitMi("deneme  yağhanesi ", "Deneme Yağhanesi"), AG.fabrikaAdiEsitMi("isik yag", "Işık Yağ"), AG.fabrikaAdiEsitMi("", "")], [true, false, false], "M5: boşluk/harf serbest, harf farkı ve boş ad reddedilir");
+  esit(AG.etkiSatirlari({ uretici: 12, cari: 1340, kasa: 0, arac: null, personel: 3 }), ["12 üretici kaydı", "1.340 cari satırı", "0 kasa satırı", "3 personel kaydı"], "M5: etki sayıları (göçsüz kalem yazılmaz)");
+  esit(AG.cihazSatiri({ ad: "Kantar tableti", rol: "kantar" }), "Kantar tableti · kantar", "M5: anahtarlı cihaz satırı");
+  esit([AG.cikisBilgisi(true), AG.cikisBilgisi(false)], ["Çıkış yapıldı. Fabrika anahtarı bu cihazdan silindi.", "Çıkış yapıldı."], "M5: çıkış bilgisi");
+  esit(AG.CIKIS_IPTAL_METNI, "Çıkış iptal oldu, yeniden bas.", "M5: çıkış onayı süresi dolunca metin");
+  esit(AG.CIKIS_ZAMAN_ASIMI_MS, 5000, "M5: çıkış isteği 5 sn'de kesilir");
+  check(/okunamaz/.test(AG.KALDIR_SONUC_METNI) && /isim/.test(AG.KALDIR_SONUC_METNI), "M5: kaldırınca isimlerin okunamayacağı söylenir");
+
+  // "Kaldır" yerel anahtarı siler ve izi başlıktan düşürür; yeniden kaydedilen anahtarın izi ilk şifreli yazımda gider.
+  const depoYap = () => {
+    const m = new Map();
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; }, m };
+  };
+  const dd = depoYap();
+  const sir = A.yeniSir();
+  const KISA = "deneme";
+  const beklenenIz = await A.iz(sir, KISA);
+  O.anahtariKaydet(dd, KISA, A.parolaYaz(sir));
+  esit(await O.yerelIziGuncelle(dd, KISA), beklenenIz, "M5: yerel iz hesaplanır");
+  const basliklar = [];
+  const eskiFetch = globalThis.fetch;
+  globalThis.fetch = async (_yol, init) => {
+    basliklar.push((init && init.headers && init.headers["X-Anahtar-Izi"]) || null);
+    return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  await O.api("/api/yaghane/uretici", "POST", { op_id: "x", veri_sifreli: "1.abc" });
+  check(O.anahtarKayitliMi(dd, KISA), "M5: kaldırmadan önce anahtar kayıtlı");
+  O.anahtariSil(dd, KISA);
+  check(!O.anahtarKayitliMi(dd, KISA) && dd.getItem("zs_anahtar_" + KISA) === null, "M5: Kaldır yerel anahtarı siler");
+  await O.api("/api/yaghane/uretici", "POST", { op_id: "y", veri_sifreli: "1.abc" });
+  esit(basliklar, [beklenenIz, null], "M5: kaldırınca X-Anahtar-Izi gitmez (eski iz kullanılmaz)");
+  // Anahtar yeniden kaydedilince /gun beklenmeden iz hesaplanıp başlıkta gider (depo() gerçek tarayıcıda localStorage).
+  const pencereOnce = globalThis.window;
+  globalThis.window = { ...(pencereOnce || {}), localStorage: dd };
+  O.anahtariKaydet(dd, KISA, A.parolaYaz(sir));
+  await O.api("/api/yaghane/uretici", "POST", { op_id: "z", veri_sifreli: "1.abc" });
+  esit(basliklar[2], beklenenIz, "M5: yeniden kaydedilen anahtarın izi /gun beklenmeden ilk şifreli yazımda gider");
+  globalThis.window = pencereOnce;
+
+  // Çıkış: istek 5 sn'de kesilir, yerel anahtar silinir, giriş ekranı için bilgi bırakılır.
+  const oturumDepo = depoYap();
+  const eskiWindow = globalThis.window;
+  const eskiSession = globalThis.sessionStorage;
+  globalThis.sessionStorage = oturumDepo;
+  globalThis.window = { ...(eskiWindow || {}), location: { href: "/yaghane/ofis.html", pathname: "/yaghane/ofis.html", search: "", hash: "" }, sessionStorage: oturumDepo };
+  globalThis.fetch = (_yol, init) =>
+    new Promise((_, red) => {
+      if (init && init.signal) {
+        init.signal.addEventListener("abort", () => red(new Error("abort")));
+      }
+    });
+  O.anahtariKaydet(dd, KISA, A.parolaYaz(sir));
+  dd.setItem("zs_tel_1", "05xx");
+  const bas = Date.now();
+  await Promise.race([O.cikisYap(dd, KISA), new Promise((_, red) => setTimeout(() => red(new Error("çıkış takıldı")), 9000))]).catch((e) => check(false, "M5: " + e.message));
+  const sure = Date.now() - bas;
+  check(sure >= 4500 && sure < 8000, "M5: sunucu cevap vermezse çıkış ~5 sn'de tamamlanır (" + sure + " ms)");
+  check(!O.anahtarKayitliMi(dd, KISA) && dd.getItem("zs_tel_1") === null, "M5: çıkışta anahtar ve zs_ kayıtları silinir");
+  esit(oturumDepo.getItem(AG.CIKIS_BILGI_ANAHTARI), "Çıkış yapıldı. Fabrika anahtarı bu cihazdan silindi.", "M5: giriş ekranı için 'anahtar silindi' bilgisi");
+  esit(globalThis.window.location.href, "/yaghane/", "M5: çıkıştan sonra giriş ekranı");
+  globalThis.fetch = eskiFetch;
+  globalThis.window = eskiWindow;
+  globalThis.sessionStorage = eskiSession;
+
+  // Ekran bağlantıları.
+  const ofis = kaynak("ofis.js");
+  check(/function kaldirDugmesi\(\)/.test(ofis) && /kutu\.append\(kaldirDugmesi\(\), yenileDugmesi\(\)\)/.test(ofis), "M5: anahtar sayfasında Kaldır düğmesi");
+  check(/if \(b\.dataset\.emin === "1"\) \{\s*\n\s*clearTimeout\(zamanlayici\);\s*\n\s*anahtariSil\(d, durum\.veri\.yaghane\.kisa_ad\);/.test(ofis), "M5: Kaldır ikinci dokunuşta (onaylı) siler");
+  check(/mesajGoster\(KALDIR_SONUC_METNI, "uyari"\)/.test(ofis), "M5: kaldırınca isimlerin okunamayacağı yazılır");
+  check(/api\("\/api\/yaghane\/anahtar\/etki"\)/.test(ofis) && /etkiSatirlari\(r\.body\.sayilar\)/.test(ofis) && /cihazSatiri\(c\)/.test(ofis), "M5: yenilemeden önce sayılar ve anahtarlı cihazlar");
+  check(/onay\.disabled = !fabrikaAdiEsitMi\(giris\.value, v\.yaghane\.ad\)/.test(ofis) && /onay\.disabled = true;/.test(ofis), "M5: fabrika adı yazılmadan Yeni anahtar oluştur kapalı");
+  check(/govde\.fabrika_adi = String\(fabrikaAdi \|\| ""\)/.test(ofis), "M5: yenileme isteği fabrika adını taşır");
+  check(!/anahtarOlustur\(true\)\s*;/.test(ofis), "M5: tek dokunuşla yenileme kalmadı");
+  for (const ad of ["ofis.js", "havuzcu.js"]) {
+    check(/cikisOnaySifirla\(\);\s*\n\s*mesajGoster\(CIKIS_IPTAL_METNI, "uyari"\);/.test(kaynak(ad)), "M5: " + ad + " çıkış onayı dolunca bilgi verir");
+  }
+  check(/cikisBilgisiGoster\(form\)/.test(kaynak("giris.js")), "M5: giriş ekranı çıkış bilgisini gösterir");
+  check(/"\/yaghane\/js\/anahtarGuvenlik\.js"/.test(readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8")), "M5: anahtarGuvenlik.js service worker listesinde");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17 pilot öncesi düzeltmeler (web)");
 process.exit(bad ? 1 : 0);

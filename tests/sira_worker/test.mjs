@@ -613,7 +613,10 @@ const m = [];
   esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "abcdefghijk" }, H)).status, 403, "havuzcu anahtar kuramaz");
   esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "abcdefghijk" }, O)).status, 200, "ofis anahtar izini yazar");
   esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "zzzzzzzzzzz" }, O)).status, 409, "anahtar kazara değişmez");
-  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "zzzzzzzzzzz", yenile: true }, O)).status, 200, "bilerek yenilenir");
+  // YD17 (M5-i): yenileme fabrika adıyla ikinci onay ister.
+  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "zzzzzzzzzzz", yenile: true }, O)).body.hata, "FABRIKA_ADI_GEREKLI", "fabrika adı yazılmadan yenilenmez");
+  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "zzzzzzzzzzz", yenile: true, fabrika_adi: "[fabrika  adi]" }, O)).body.hata, "FABRIKA_ADI_GEREKLI", "yanlış ad (İ/i farkı Türkçe) ile yenilenmez");
+  esit((await istek("PUT", "/api/yaghane/anahtar", { iz: "zzzzzzzzzzz", yenile: true, fabrika_adi: " [fabrika  adı] " }, O)).status, 200, "bilerek yenilenir (fabrika adı aynen; boşluk/harf büyüklüğü fark etmez)");
   esit((await istek("GET", "/api/yaghane/gun", undefined, H)).body.ayar.anahtar_izi, "zzzzzzzzzzz", "cihazlar izi görür");
 }
 

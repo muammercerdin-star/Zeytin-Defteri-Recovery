@@ -1,5 +1,6 @@
 import { api, depo, qrAnahtariniAl } from "./ortak.js";
 import { cihazHedefi } from "./cihazEkran.js";
+import { CIKIS_BILGI_ANAHTARI } from "./anahtarGuvenlik.js";
 
 const IZINLI_DON = new Set(["/yaghane/tv.html", "/yaghane/ofis.html"]);
 
@@ -22,6 +23,26 @@ export function girisHedefi(rol, arama = "", cihaz = null) {
   return "/yaghane/ofis.html";
 }
 
+/** YD17 (M5): çıkıştan sonra bir kez "Çıkış yapıldı. Fabrika anahtarı bu cihazdan silindi." (sessionStorage; sunucuya gitmez). */
+function cikisBilgisiGoster(form) {
+  let metin = null;
+  try {
+    metin = window.sessionStorage.getItem(CIKIS_BILGI_ANAHTARI);
+    window.sessionStorage.removeItem(CIKIS_BILGI_ANAHTARI);
+  } catch {
+    metin = null;
+  }
+  if (!metin || !form) {
+    return;
+  }
+  const p = document.createElement("p");
+  p.className = "bilgilendirme";
+  p.id = "cikis-bilgi";
+  p.setAttribute("role", "status");
+  p.textContent = metin;
+  form.before(p);
+}
+
 async function basla() {
   qrAnahtariniAl();
   const arama = window.location.search;
@@ -33,6 +54,7 @@ async function basla() {
   const form = document.getElementById("form");
   const mesaj = document.getElementById("mesaj");
   const gir = document.getElementById("gir");
+  cikisBilgisiGoster(form);
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
     mesaj.classList.add("gizli");

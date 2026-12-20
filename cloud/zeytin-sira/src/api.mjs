@@ -3756,6 +3756,52 @@ async function ayarDegistir(request, env, simdi) {
   return json(sonuc);
 }
 
+/** Fabrika adı onayı: boşluklar sadeleşir, büyük/küçük harf (Türkçe) ayırt edilmez. */
+export function fabrikaAdiEsitMi(yazilan, ad) {
+  const sade = (x) => String(x || "").normalize("NFC").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr");
+  return typeof yazilan === "string" && sade(yazilan) !== "" && sade(yazilan) === sade(ad);
+}
+
+/**
+ * YD17 (M5): GET /api/yaghane/anahtar/etki — anahtar yenilenirse okunamaz olacak kayıtların YALNIZ SAYILARI ve anahtarlı
+ * cihazlar (adı, rolü; ikisi de sunucuda zaten düz). Şifreli içerik dönmez. Göçü olmayan tablo null döner.
+ */
+async function anahtarEtkisi(request, env, simdi) {
+  const o = await oturumGerekli(request, env, simdi);
+  ofisGerekli(o);
+  await yonetimGerekli(env.DB, o, Hata);
+  const say = async (sql) => {
+    try {
+      const r = await env.DB.prepare(sql).bind(o.yaghane_id).first();
+      return Number(r && r.n) || 0;
+    } catch (e) {
+      if (/no such table|no such column|has no column/i.test(String(e && e.message))) {
+        return null;
+      }
+      throw e;
+    }
+  };
+  const sayilar = {
+    uretici: await say("SELECT COUNT(*) AS n FROM uretici WHERE yaghane_id = ?"),
+    cari: await say("SELECT COUNT(*) AS n FROM cari_hareket WHERE yaghane_id = ? AND silindi = 0"),
+    kasa: await say("SELECT COUNT(*) AS n FROM kasa_hareket WHERE yaghane_id = ? AND iptal = 0"),
+    arac: await say("SELECT COUNT(*) AS n FROM arac WHERE yaghane_id = ?"),
+    personel: await say("SELECT COUNT(*) AS n FROM personel WHERE yaghane_id = ?"),
+  };
+  let cihazlar = [];
+  try {
+    const r = await env.DB.prepare(
+      "SELECT id, ad, rol, son_gorulme FROM cihaz WHERE yaghane_id = ? AND iptal_zaman IS NULL AND anahtarli = 1 ORDER BY id"
+    ).bind(o.yaghane_id).all();
+    cihazlar = (r.results || []).map((c) => ({ id: c.id, ad: c.ad, rol: c.rol, son_gorulme: c.son_gorulme }));
+  } catch (e) {
+    if (!/no such table|no such column|has no column/i.test(String(e && e.message))) {
+      throw e;
+    }
+  }
+  return json({ anahtar_var: Boolean(o.anahtar_izi), sayilar, cihazlar });
+}
+
 async function anahtarIzi(request, env, simdi) {
   const o = await oturumGerekli(request, env, simdi);
   ofisGerekli(o);
@@ -3766,6 +3812,11 @@ async function anahtarIzi(request, env, simdi) {
   }
   if (o.anahtar_izi && veri.yenile !== true) {
     throw new Hata(409, "ANAHTAR_VAR", "Fabrika anahtarı zaten var.");
+  }
+  // YD17 (M5-i): anahtar izi varken yenileme ikinci onay ister: fabrika adı aynen yazılmalı (sunucu adı zaten bilir;
+  // yeni düz veri saklanmaz). Yanlış dokunuşla bütün isimler okunamaz olmasın.
+  if (o.anahtar_izi && !fabrikaAdiEsitMi(veri.fabrika_adi, o.ad)) {
+    throw new Hata(400, "FABRIKA_ADI_GEREKLI", "Anahtarı yenilemek için fabrika adını aynen yazın.");
   }
   if (await sutunVar(env.DB, "yaghane", "kurtarma_karti_zaman")) {
     await env.DB.prepare("UPDATE yaghane SET anahtar_izi = ?, kurtarma_karti_zaman = NULL WHERE id = ?")
@@ -4547,6 +4598,9 @@ async function apiYonlendir(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/anahtar" && yontem === "PUT") {
       return await anahtarIzi(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/anahtar/etki" && yontem === "GET") {
+      return await anahtarEtkisi(request, env, simdi);
     }
     const maske = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/maske$/.exec(yol);
     if (maske && yontem === "PUT") {

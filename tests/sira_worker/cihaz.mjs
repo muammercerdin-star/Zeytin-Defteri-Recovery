@@ -453,9 +453,9 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
     { "X-Anahtar-Izi": "ESKIANAH123" }
   );
   esit(k7Sifresiz.status, 201, "K7 şifresiz POST /sira etkilenmez (201)");
-  // Başlıksız istek (eski istemci) eskisi gibi geçer
+  // YD17 (M5-ii): cihaz oturumunda başlıksız şifreli yazım (eski sayfa) artık 409; eski sayfa Türkçe mesajı gösterir.
   const k7Basliksiz = await o.cagir("/api/yaghane/sira", "POST", { op_id: "op-k7-eski", kasa: 2, kg: 180, ad_sifreli: adSif }, cOfis.cerez);
-  esit(k7Basliksiz.status, 201, "K7 başlıksız şifreli yazım eskisi gibi 201");
+  esit([k7Basliksiz.status, k7Basliksiz.body && k7Basliksiz.body.hata, k7Basliksiz.body && k7Basliksiz.body.mesaj], [409, "ANAHTAR_IZI_YOK", "Bu sayfa eski sürüm, sayfayı yenileyin."], "K7 + YD17: cihazda başlıksız şifreli yazım 409");
 
   // ===================================================================== 6) K6 KURTARMA KARTI VE K8 FABRİKA ADI
   const gOnce = await o.cagir("/api/yaghane/gun", "GET", undefined, patron);
@@ -470,7 +470,7 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   esit(adDeg.body.ad, "Ortahan Zeytinyağı", "K8 yeni fabrika adı döndü");
   // Anahtar yenilenince kurtarma_karti_zaman sıfırlanır
   const yeniIz = await iz(yeniSir(), "ortahan");
-  esit((await o.cagir("/api/yaghane/anahtar", "PUT", { iz: yeniIz, yenile: true }, patron)).status, 200, "anahtar yenilendi");
+  esit((await o.cagir("/api/yaghane/anahtar", "PUT", { iz: yeniIz, yenile: true, fabrika_adi: "Ortahan Zeytinyağı" }, patron)).status, 200, "anahtar yenilendi (YD17: fabrika adıyla)");
   esit((await o.cagir("/api/yaghane/gun", "GET", undefined, patron)).body.kurtarma_karti_zaman, null, "anahtar yenilenince kurtarma_karti_zaman sıfırlandı");
 
   // ===================================================================== 7) K5 + S2: İPTAL (401 CIHAZ_IPTAL) VE 60 GÜN TEMİZLİĞİ
