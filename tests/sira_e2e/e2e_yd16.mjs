@@ -360,6 +360,9 @@ try {
   // 3) Ofis doğrulamaları: etiket kuyruğu (7 yağ etiketi), teslim ön doldurma (2 teneke), İz kaydı, Dolum ayar kartı
   await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#sira");
   await patron.waitForSelector("#etiket-kuyrugu:not(.gizli)");
+  // YD17.1 (K3): etiket kuyruğu artık kapalı tek satır ("Basılacak etiket: N [göster]"); önce "göster"e basılır.
+  await patron.click('#etiket-kuyrugu-ac[aria-expanded="false"]');
+  await patron.waitForSelector('#etiket-kuyrugu-ac[aria-expanded="true"]');
   const s1EtiketSayisi = await patron.locator('[data-yag-etiket^="' + s1.kod + ':yag:"]').count();
   check(s1EtiketSayisi === 7, "Ofis etiket kuyruğunda Sıra 1 için 7 yağ etiketi var (" + s1EtiketSayisi + ")");
 

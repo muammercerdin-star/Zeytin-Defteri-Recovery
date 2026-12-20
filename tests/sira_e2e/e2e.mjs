@@ -338,7 +338,8 @@ try {
   check(/\d+ işlemde ort\. ±\d+ dk/.test(isabetMetni), "başlatılan işlemlerden sonra ofis tahmin isabetini ölçer: " + isabetMetni);
 
   // ------------------------------------------------ T1: yeni panel görünümü (sol menü)
-  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni");
+  // YD17.1 (K6): Büyük düğmeli ekran artık varsayılan açık; T1 olağan görünümü sınar (saha=0 bu tarayıcıda saklanır).
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0");
   await ofis.waitForSelector("html.panel-hazir #panel-nav a");
   await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
   check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Gösterge paneli")), "yeni görünüm Gösterge paneli ile açılır (T2)");
@@ -358,7 +359,8 @@ try {
   await ofis.locator("body").click({ position: { x: 900, y: 860 } });
   await ofis.keyboard.press("F2");
   await ofis.waitForSelector("#yeni-form:not(.gizli)");
-  check(await ofis.evaluate(() => document.activeElement && document.activeElement.id === "y-kasa"), "F2 formu açar, kasa alanına odaklanır");
+  // YD17.1 (K5): form İsim → nasıl geldi → çuval → kilo sırasında; F2 isim alanına odaklanır.
+  check(await ofis.evaluate(() => document.activeElement && document.activeElement.id === "y-ad"), "F2 formu açar, isim alanına odaklanır");
   await ofis.fill("#y-kasa", "4");
   await ofis.fill("#y-kg", "150");
   await ofis.click("#yeni-form button[type=submit]");
@@ -980,7 +982,8 @@ try {
   check(sutunlar[1] > sutunlar[0] + 200, "masaüstünde iki sütun yan yana: " + JSON.stringify(sutunlar));
   await ofis.fill("#y-kg", "850");
   await ofis.waitForFunction(() => document.getElementById("v6-yeni-net").textContent === "850 kg");
-  check((await ofis.textContent("#v6-yeni-sira")).startsWith("#"), "verilecek sıra önizlemesi");
+  // YD17.1 (K5): "Verilecek sıra #N" satırı kaldırıldı (her seferinde yanlıştı); önizlemede artık yok.
+  check(await ofis.locator("#v6-yeni-sira").count() === 0, "verilecek sıra önizlemesi kaldırıldı (K5)");
   await ofis.screenshot({ path: cikti + "/v6-02-yeni-musteri.png", fullPage: true });
   await ofis.fill("#y-kg", "");
   await ofis.click("#yeni-vazgec");

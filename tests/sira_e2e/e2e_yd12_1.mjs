@@ -316,6 +316,9 @@ try {
   });
   await ofis.goto(SITE + "/yaghane/ofis.html");
   await ofis.waitForSelector("#etiket-kuyrugu:not(.gizli)", { timeout: 15000 });
+  // YD17.1 (K3): etiket kuyruğu artık kapalı tek satır ("Basılacak etiket: N [göster]"); önce "göster"e basılır.
+  await ofis.click('#etiket-kuyrugu-ac[aria-expanded="false"]');
+  await ofis.waitForSelector('#etiket-kuyrugu-ac[aria-expanded="true"]');
   const kuyrukMetin = await ofis.textContent("#etiket-kuyrugu");
   check(kuyrukMetin.includes("Ali Kaya") && kuyrukMetin.includes("Veli Yılmaz"), "Ofis: Basılacak etiketler listesinde Ali Kaya ve Veli Yılmaz var");
   await ofis.click('#etiket-kuyrugu .etiket-kuyrugu-satir:has-text("Ali Kaya") button');
