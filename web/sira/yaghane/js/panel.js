@@ -9,7 +9,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, menuFormuKapatir, sayfaCoz, yeniAcHedefSayfa } from "./panel-menu.js";
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
@@ -539,7 +539,12 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   v6Sayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
-    if ($("panel-baslik")) {
+    // YD17.1 (E4): Yeni müşteri formunda yazılırken gelen gecikmiş adres değişimi (ör. tıklanan "#sira" bağlantısı
+    // F2'den sonra işlenince) odağı sayfa başlığına çalmaz; isim kutusundaki imleç yerinde kalır.
+    const form = $("yeni-form");
+    const aktif = document.activeElement;
+    const formdaOdak = Boolean(form && !form.classList.contains("gizli") && aktif && aktif !== document.body && form.contains(aktif));
+    if (baslikOdaklanir(odakla, formdaOdak) && $("panel-baslik")) {
       $("panel-baslik").focus({ preventScroll: true });
     }
   }

@@ -110,6 +110,14 @@ export const SIRA_SAYFASI = "sira";
  * değiştirirken olur; "Yeni müşteri" ögesi (formu açar) ve dış bağlantı (TV, yeni sekme) formu kapatmaz.
  * Sayfa geçişinin kendisi (sayfaGoster, adres değişimi, F2, "+ Yeni müşteri") formu kapatmaz.
  */
+/**
+ * YD17.1 (E4): Sayfa geçişinde odak başlığa taşınır mı. Açık Yeni müşteri formunda bir alan odaktaysa taşınmaz
+ * (F2 / "+ Yeni müşteri" sonrası isim kutusu odakta kalır).
+ */
+export function baslikOdaklanir(odakla, yeniFormdaOdak) {
+  return Boolean(odakla) && !yeniFormdaOdak;
+}
+
 export function menuFormuKapatir(ogeId, dis) {
   return !dis && ogeId !== "yeni";
 }

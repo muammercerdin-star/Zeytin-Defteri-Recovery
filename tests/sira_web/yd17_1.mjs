@@ -387,13 +387,29 @@ function esit(a, b, m) {
   esit(PM.menuFormuKapatir("tv", true), false, "E3 dış bağlantı (TV) formu kapatmaz");
   const pj = oku(js, "panel.js");
   const sayfaGosterGovde = (pj.match(/function sayfaGoster\(sayfa, odakla, kimlik\) \{[\s\S]*?\n\}/) || [""])[0];
-  check(sayfaGosterGovde.length > 0 && !sayfaGosterGovde.includes("yeni-form"), "E3 sayfaGoster formu kapatmaz: F2 / + Yeni müşteri ile Canlı sırada açılan form açık kalır");
+  check(sayfaGosterGovde.length > 0 && !sayfaGosterGovde.includes('classList.add("gizli")'), "E3 sayfaGoster formu kapatmaz: F2 / + Yeni müşteri ile Canlı sırada açılan form açık kalır");
   // F2 akışı: yeniMusteri() Canlı sıraya geçer (sayfaGoster) sonra #yeni-ac'a basar; ardından gelen adres değişimi
   // (hashchange → yonlendir → sayfaGoster) formu artık kapatmaz.
   const yeniMusteriGovde = (pj.match(/function yeniMusteri\(secim\) \{[\s\S]*?\n\}/) || [""])[0];
   check(yeniMusteriGovde.indexOf("sayfaGoster(SIRA_SAYFASI, false)") < yeniMusteriGovde.indexOf('$("yeni-ac").click()'), "E3 F2 önce Canlı sıraya geçer, sonra formu açar");
   const vg = oku(js, "v6Gunluk.js");
   check(vg.includes('if (document.documentElement.dataset.sayfa === "sira") {\n        olay.preventDefault();'), "E3 Canlı sıraya git formu kapatır; başka sayfadaysa Canlı sıraya da gider");
+}
+
+// ---------------------------------------------------------------- E4: F2 sonrası odak isim kutusunda; öneri şeridi kapalı
+{
+  const PM = await yukle("panel-menu.js");
+  esit(PM.baslikOdaklanir(true, true), false, "E4 Yeni müşteri formunda odak varken gecikmiş sayfa geçişi odağı başlığa çalmaz");
+  esit(PM.baslikOdaklanir(true, false), true, "E4 form kapalıyken menüden geçişte odak başlığa gider (erişilebilirlik)");
+  esit(PM.baslikOdaklanir(false, false), false, "E4 odakla=false iken odak taşınmaz");
+  const pj = oku(js, "panel.js");
+  check(pj.includes("if (baslikOdaklanir(odakla, formdaOdak) && $(\"panel-baslik\")) {"), "E4 sayfaGoster başlık odağını baslikOdaklanir ile verir");
+  const ofE4 = oku(js, "ofis.js");
+  check(ofE4.includes('$("yeni-form").classList.remove("gizli");\n      if (!kantarFormOdakla() && $("y-ad")) {\n        $("y-ad").focus();'), "E4 + Yeni müşteri / F2 formu açınca isim kutusuna odaklanır");
+  const bos = { getItem: () => null, setItem() {} };
+  esit(SH.oneriGosterilsinMi(true, false, 1024, bos), false, "E4 saha kapalı tablette (1024 px) öneri şeridi gösterilmez");
+  esit(SH.oneriGosterilsinMi(true, false, 390, bos), false, "E4 saha kapalı telefonda öneri şeridi gösterilmez");
+  esit(SH.SAHA_ONERI_ACIK, false, "E4 öneri şeridi kapalı (YD17.1 kararı)");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");

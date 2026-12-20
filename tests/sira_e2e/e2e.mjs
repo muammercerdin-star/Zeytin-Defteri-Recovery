@@ -993,6 +993,8 @@ try {
   check((await ofis.textContent("#panel-baslik")).trim() === "Yeni müşteri" && await ofis.getAttribute('#panel-nav a[data-oge="yeni"]', "aria-current") === "page", "v6 yeni müşteri: başlık ve menü seçili");
   // YD17.1 (K5): iki sütun kalktı; tek sütun doğal sıra: İsim → nasıl geldi → kaç kasa/çuval → kilo → net → telefon.
   check(!(await ofis.locator("#tablo").isVisible()), "v6 yeni müşteri: sıra tablosu gizli");
+  // Odak, F2'nin ardından gelen işlerden sonra ölçülür (anlık ölçüm yarışa açık).
+  await ofis.waitForFunction(() => document.activeElement && document.activeElement.id === "y-ad", null, { timeout: 3000 }).catch(() => null);
   const yerlesim = await ofis.evaluate(() => {
     const alanlar = [["isim", "#y-ad"], ["nasıl geldi", "#yeni-form .kap-sec"], ["sayı", "#y-kasa"], ["kilo", "#y-kg"], ["net", "#v6-yeni-onizleme"], ["telefon", "#y-tel"]].map(([ad, sec]) => {
       const e = document.querySelector(sec);

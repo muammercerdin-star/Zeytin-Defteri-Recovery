@@ -1640,8 +1640,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(SH.oneriGosterilsinMi(true, false, 1366, dOneri), false, "öneri: masaüstünde (>1024 px) yok");
   esit(SH.oneriGosterilsinMi(true, false, 1025, dOneri), false, "öneri: 1025 px'te yok");
   esit(SH.oneriGosterilsinMi(true, true, 1024, dOneri), false, "öneri: saha modu zaten açıkken yok");
-  esit(SH.oneriGosterilsinMi(true, false, 1024, dOneri), true, "öneri: 1024 px'te görünür");
-  esit(SH.oneriGosterilsinMi(true, false, 390, dOneri), true, "öneri: 390 px'te görünür");
+  // YD17.1: Büyük düğmeli ekran varsayılan açık; öneri şeridi hiç gösterilmez (saha kapatılmış tablette de).
+  esit(SH.oneriGosterilsinMi(true, false, 1024, dOneri), false, "öneri: 1024 px'te de gösterilmez (YD17.1)");
+  esit(SH.oneriGosterilsinMi(true, false, 390, dOneri), false, "öneri: 390 px'te de gösterilmez (YD17.1)");
   SH.oneriyiKapat(dOneri);
   esit(dOneri.getItem("zd_saha_oneri_kapali"), "1", "öneri kapatma kaydedilir");
   esit(SH.oneriGosterilsinMi(true, false, 768, dOneri), false, "öneri kapatılınca bir daha sorulmaz");
