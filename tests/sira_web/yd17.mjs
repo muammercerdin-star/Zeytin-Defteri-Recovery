@@ -248,5 +248,44 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   check(ofis.includes('el("span", "durum teslim", "Teslim edildi")') && /"durum bitti" \+/.test(ofis), "M3: teslim sayfası ve v6 süzgeç sınıfları korunur");
 }
 
+// ================================================================ M4) borçlu bakiye kutusu okunur
+{
+  const yag = join(root, "web/sira/yaghane");
+  const v6 = readFileSync(join(yag, "v6.css"), "utf8");
+  const panelCss = readFileSync(join(yag, "panel.css"), "utf8");
+  // Basit özgüllük: (kimlik, sınıf+öznitelik, öğe) — seçicilerde yalnız html, .sınıf ve #kimlik kullanılıyor.
+  const ozgulluk = (sec) => [(sec.match(/#[\w-]+/g) || []).length, (sec.match(/\.[\w-]+|\[[^\]]+\]/g) || []).length, (sec.match(/(^|\s)[a-z]+(?=[.#\s[]|$)/g) || []).length];
+  const buyukEsit = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
+  const ezenSec = "html.yeni-panel.v6 .panel-ozet-kart";
+  const borcluSec = "html.yeni-panel.v6 .panel-kart-borclu";
+  const ezenYer = v6.indexOf(ezenSec + " {");
+  const borcluYer = v6.indexOf(borcluSec + " {");
+  check(ezenYer >= 0 && borcluYer > ezenYer, "M4: v6'da borçlu kuralı beyaz kart kuralından sonra");
+  check(buyukEsit(ozgulluk(borcluSec), ozgulluk(ezenSec)), "M4: borçlu kuralı en az aynı özgüllükte: " + ozgulluk(borcluSec) + " / " + ozgulluk(ezenSec));
+  const kural = v6.slice(borcluYer, v6.indexOf("}", borcluYer));
+  const zemin = (kural.match(/background:\s*(#[0-9A-Fa-f]{6})/) || [])[1];
+  // Yazı rengi: panel.css'teki borçlu kartın yazı kuralı; v6 bunu ezmez.
+  const yaziKurali = panelCss.match(/html\.yeni-panel \.panel-kart-borclu \.panel-ozet-deger[^{]*\{\s*color:\s*(#[0-9A-Fa-f]{6})/);
+  const yazi = yaziKurali ? yaziKurali[1] : null;
+  check(!/panel-ozet-deger[^{]*\{[^}]*color/.test(v6) && !/panel-ozet-kart-ad[^{]*\{[^}]*color/.test(v6), "M4: v6 kart yazı rengini ezmiyor");
+  const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const oran = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  const k = zemin && yazi ? oran(zemin, yazi) : 0;
+  console.log("M4 kontrast: yazı " + yazi + " / zemin " + zemin + " = " + k.toFixed(2) + ":1 (en az 4,5:1)");
+  check(k >= 4.5, "M4: borçlu kutusu kontrastı ≥ 4,5:1 (" + k.toFixed(2) + ")");
+  // Önceki (hatalı) durumun ölçüsü: beyaz yazı / v6 beyaz kart.
+  esit(Number(oran("#FFFFFF", "#FFFFFF").toFixed(2)), 1, "M4: düzeltme öncesi beyaz üstüne beyaz 1:1 idi");
+  // M3 rozet renkleri de okunur.
+  for (const [ad, z, y] of [["Ödenmedi", "#FFF1DC", "#7A4300"], ["Ödendi", "#E6EFFA", "#1D4A85"], ["Veresiye", "#FCE8E7", "#9B1F1A"]]) {
+    check(oran(z, y) >= 4.5, "M3/M4: " + ad + " rozeti kontrastı " + oran(z, y).toFixed(2));
+  }
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17 pilot öncesi düzeltmeler (web)");
 process.exit(bad ? 1 : 0);

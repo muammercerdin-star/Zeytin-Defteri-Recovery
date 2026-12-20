@@ -889,3 +889,7 @@ ambalaj/ücret satırı olarak hazır gelmesi.
     Kasa kapalı, anahtar yok, cari yüklenmemiş ya da çözülemeyen satır varsa yalnız "Teslim edildi" (teslimsizde "Bitti").
     İlk rozet `durum bitti` / `durum teslim` sınıfını korur (teslim sayfası ve v6 süzgeçleri). Cari yüklenince liste yeniden
     çizilir; başka cihazın yaptığı tahsilat bu cihazda cari yeniden yüklenince (teslim, sayfa açılışı) görünür.
+- **M4 — Borçlu bakiye kutusu:** v6'daki `html.yeni-panel.v6 .panel-ozet-kart` (beyaz zemin) `panel.css`'teki
+  `html.yeni-panel .panel-kart-borclu` zeminini eziyordu (özgüllük 0,3,1 > 0,2,1); yazı beyaz kalıp okunmuyordu (1:1).
+  `v6.css`'te aynı özgüllükte ve ondan sonra gelen `html.yeni-panel.v6 .panel-kart-borclu` zemini geri getirir: beyaz /
+  `#9A3412` = 7,31:1 (test hesaplar ve yazdırır).

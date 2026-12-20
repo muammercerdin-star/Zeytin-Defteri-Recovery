@@ -397,6 +397,9 @@ html.yeni-panel.v6 .v6-sayfa-gunsonu .panel-kasa-sag > .not { flex: 1 1 360px; m
 html.yeni-panel:not(.v6) .panel-kasa-suz [data-filtre="banka"] { display: none; }
 /* v6'nın beyaz kart zemini (.panel-ozet-kart) koyu nakit kartını ezmesin (v6-10: koyu kart). */
 html.yeni-panel.v6 .panel-ozet-kart.koyu { background: var(--p-menu); border-color: var(--p-menu); }
+/* YD17 (M4): v6'nın beyaz kart zemini (.panel-ozet-kart, aynı özgüllük) borçlu bakiye kutusunu da eziyordu; yazı beyaz
+   kalıp okunmuyordu. Aynı özgüllükte ve ondan sonra gelen kural zemini geri getirir (beyaz yazı / #9A3412, ≥ 4,5:1). */
+html.yeni-panel.v6 .panel-kart-borclu { background: #9A3412; border-color: #9A3412; }
 html.yeni-panel.v6 .v6-kasa-devir { margin: -8px 0 16px; }
 html.yeni-panel.v6 .v6-sayfa-kasa .panel-kasa-suz button,
 html.yeni-panel.v6 .v6-sayfa-kasa .panel-cip-dugme {
