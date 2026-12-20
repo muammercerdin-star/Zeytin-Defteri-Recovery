@@ -635,12 +635,119 @@ export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
   dugmeYeri.append(b);
 }
 
-/** Randıman: 1 litre yağ için kaç kg zeytin gitti (örn. "5,3"). */
-export function randiman(zeytinKg, yagLt) {
-  if (!yagLt) {
+function randimanDegerKur(yagliKg, yag, ondalik, minOndalik) {
+  if (!(yag > 0) || !(yagliKg > 0)) {
+    return { deger: null, metin: "" };
+  }
+  const carpan = Math.pow(10, ondalik);
+  const deger = Math.round((yagliKg / yag) * carpan + 1e-9) / carpan;
+  const metin = deger.toLocaleString("tr-TR", {
+    minimumFractionDigits: minOndalik,
+    maximumFractionDigits: ondalik,
+  });
+  return { deger, metin };
+}
+
+/**
+ * YD17.4 (P1): Tek ortak randıman hesabı — bütün ekranlar bu fonksiyonu kullanır.
+ * YALNIZ yağı yazılmış (yag > 0) ve kilosu geçerli (kg > 0) kayıtlardan hesaplar;
+ * yağı yazılmamış kayıtlar randıman payına girmez, yagsiz sayacında döner.
+ */
+export function randimanHesapla(kayitlar, secenek = {}) {
+  const liste = Array.isArray(kayitlar) ? kayitlar : [];
+  const ondalik = Number.isInteger(secenek.ondalik) && secenek.ondalik >= 0 ? secenek.ondalik : 1;
+  const minOndalik = Number.isInteger(secenek.minOndalik) && secenek.minOndalik >= 0 ? secenek.minOndalik : 0;
+  let toplamKg = 0;
+  let yagliKg = 0;
+  let yag = 0;
+  let yagliSayisi = 0;
+  let yagsiz = 0;
+  for (const s of liste) {
+    if (!s) {
+      continue;
+    }
+    const z = Number(s.kg);
+    const kgGecerli = Number.isFinite(z) && z > 0 ? z : 0;
+    const yHam = s.yag_kg !== undefined ? s.yag_kg : s.yag;
+    const y = Number(yHam);
+    const yagVar = yHam !== null && yHam !== undefined && yHam !== "" && Number.isFinite(y) && y > 0;
+    toplamKg += kgGecerli;
+    if (yagVar) {
+      yag += y;
+      if (kgGecerli > 0) {
+        yagliKg += kgGecerli;
+      }
+      yagliSayisi += 1;
+    } else {
+      yagsiz += 1;
+    }
+  }
+  const sonuc = randimanDegerKur(yagliKg, yag, ondalik, minOndalik);
+  return {
+    deger: sonuc.deger,
+    metin: sonuc.metin,
+    toplamKg,
+    yagliKg,
+    yag,
+    yagliSayisi,
+    yagsiz,
+  };
+}
+
+/**
+ * YD17.4 (P1): Gün toplam satırlarından (rapor, haftalık grafik, Gösterge) tek ortak randıman hesabı.
+ * YALNIZ yağı yazılmış kayıtların kilosunu (yagli_kg) ve yağını (yag_kg > 0) kullanır; yagsiz sayısını toplar.
+ */
+export function randimanGunlerden(gunler, secenek = {}) {
+  const liste = Array.isArray(gunler) ? gunler : [];
+  const ondalik = Number.isInteger(secenek.ondalik) && secenek.ondalik >= 0 ? secenek.ondalik : 1;
+  const minOndalik = Number.isInteger(secenek.minOndalik) && secenek.minOndalik >= 0 ? secenek.minOndalik : 0;
+  let toplamKg = 0;
+  let yagliKg = 0;
+  let yag = 0;
+  let yagsiz = 0;
+  for (const g of liste) {
+    if (!g) {
+      continue;
+    }
+    const tKg = Number(g.islenen_kg !== undefined ? g.islenen_kg : g.islenenKg);
+    const yDeger = Number(g.yag_kg !== undefined ? g.yag_kg : g.yag);
+    const yKg = Number(g.yagli_kg !== undefined ? g.yagli_kg : g.yagliKg);
+    const yagsizN = Number(g.yagsiz);
+    if (Number.isFinite(tKg) && tKg > 0) {
+      toplamKg += tKg;
+    }
+    if (Number.isFinite(yDeger) && yDeger > 0 && Number.isFinite(yKg) && yKg > 0) {
+      yag += yDeger;
+      yagliKg += yKg;
+    }
+    if (Number.isFinite(yagsizN) && yagsizN > 0) {
+      yagsiz += Math.round(yagsizN);
+    }
+  }
+  const sonuc = randimanDegerKur(yagliKg, yag, ondalik, minOndalik);
+  return {
+    deger: sonuc.deger,
+    metin: sonuc.metin,
+    toplamKg,
+    yagliKg,
+    yag,
+    yagsiz,
+  };
+}
+
+/** YD17.4 (P1): Yağı yazılmamış kayıt notu: N > 0 ise "yağı yazılmamış N kayıt", değilse "". */
+export function yagsizNotu(sayi) {
+  const n = Math.floor(Number(sayi) || 0);
+  if (!(n > 0)) {
     return "";
   }
-  return (Number(zeytinKg) / Number(yagLt)).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  return "yağı yazılmamış " + n + " kayıt";
+}
+
+/** Randıman: 1 litre yağ için kaç kg zeytin gitti (örn. "5,3"). Tek ortak randimanHesapla kullanır. */
+export function randiman(zeytinKg, yagLt, ondalik = 1) {
+  return randimanHesapla([{ kg: zeytinKg, yag_kg: yagLt }], { ondalik }).metin;
 }
 
 // ---------------------------------------------------------------- fabrika anahtarı (bu cihazda)

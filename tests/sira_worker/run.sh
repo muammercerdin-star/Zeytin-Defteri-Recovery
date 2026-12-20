@@ -62,3 +62,5 @@ node --no-warnings tests/sira_worker/yd17.mjs
 node --no-warnings tests/sira_worker/yd17_1.mjs
 # YD17.3: H6 çiftçi bulma (yağhane adı esnek eşleşme, dökme kilo, ortak 404 güvenlik kuralı ve IP sınırı).
 node --no-warnings tests/sira_worker/yd17_3.mjs
+# YD17.4: patronun güvenini sarsan rakamlar ve patron ekranı (P1..P7).
+node --no-warnings tests/sira_worker/yd17_4.mjs

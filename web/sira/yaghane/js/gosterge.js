@@ -2,7 +2,7 @@
 // "Bitti · yağı yaz" düğmesinin ofis.js'teki mevcut işleme bağlanması ve "Son 7 gün" için tek ek istek var.
 // Ek istek Kayıtlar'ın kullandığı /api/yaghane/rapor ucudur: sayfa açılırken ve günde bir kez (yeni yağhane günü
 // başlayınca); 15 sn'lik gün döngüsüne bağlanmaz, sayfa gizliyken atılmaz. Veri ekrana yalnız textContent ile yazılır.
-import { api, dugme, el } from "./ortak.js";
+import { api, dugme, el, yagsizNotu } from "./ortak.js";
 import { hatDugmesi } from "./tazelik.js";
 import { DIKKAT_YOK, besBasamak, bugunToplami, dikkatUyarilari, haftaAraligi, haftalikSeri, hatDurumu, ozetKartlari, randimanEki, sonIslemler, uyariMetni } from "./ozet.js";
 
@@ -178,13 +178,21 @@ function haftaCiz() {
     sutun.append(kuyu, el("span", "panel-cubuk-ad", gun.etiket), el("span", "panel-cubuk-rand", gun.randiman || "–"));
     cubuklar.append(sutun);
     const tr = el("tr");
-    tr.append(el("th", null, gun.etiket + (gun.bugun ? " (bugün)" : "")), el("td", null, gun.kgYazi), el("td", null, gun.randiman || "yağ yazılmadı"));
+    const gunYagsiz = yagsizNotu(gun.yagsiz);
+    const randHucre = gun.randiman
+      ? gun.randiman + (gunYagsiz ? " (" + gunYagsiz + ")" : "")
+      : gunYagsiz || "yağ yazılmadı";
+    tr.append(el("th", null, gun.etiket + (gun.bugun ? " (bugün)" : "")), el("td", null, gun.kgYazi), el("td", null, randHucre));
     tbody.append(tr);
   }
   tablo.append(baslik, thead, tbody);
   let ozet = "Toplam " + seri.toplamYazi;
   if (seri.ortalama) {
     ozet += " · ortalama randıman " + seri.ortalama + randimanEki(g.veri) + " (alt satır: günlük randıman)";
+  }
+  const haftaYagsiz = yagsizNotu(seri.yagsiz);
+  if (haftaYagsiz) {
+    ozet += " · " + haftaYagsiz;
   }
   const alt = el("figcaption", "panel-hafta-ozet", ozet);
   sekil.append(cubuklar, tablo, alt);

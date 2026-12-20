@@ -1009,11 +1009,11 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     ozet: { islenen_kg: 3200, yag_kg: 640 },
     sira: [satir(1, "bitti", { kg: 1600, yag_kg: 320, baslama: T - 300 * DK, bitis: T - 200 * DK }), satir(2, "bitti", { kg: 1600, yag_kg: 320, baslama: T - 200 * DK, bitis: T - 100 * DK }), satir(3, "bitti", { kg: 500, yag_kg: null, baslama: T - 100 * DK, bitis: T - 50 * DK })],
   });
-  esit(kartOf(yagli("litre"), "yag"), { id: "yag", baslik: "Çıkan yağ", deger: "640 lt", alt: "randıman 5 kg/lt" }, "çıkan yağ litre; randıman yalnız yağı yazılmış zeytinden (Kayıtlar gibi)");
-  esit(kartOf(yagli("kg"), "yag"), { id: "yag", baslik: "Çıkan yağ", deger: "640 kg", alt: "randıman 5 kg/kg" }, "çıkan yağ kg biriminde");
+  esit(kartOf(yagli("litre"), "yag"), { id: "yag", baslik: "Çıkan yağ", deger: "640 lt", alt: "randıman 5 kg/lt · yağı yazılmamış 1 kayıt" }, "çıkan yağ litre; randıman yalnız yağı yazılmış zeytinden ve yağsız notu (P1)");
+  esit(kartOf(yagli("kg"), "yag"), { id: "yag", baslik: "Çıkan yağ", deger: "640 kg", alt: "randıman 5 kg/kg · yağı yazılmamış 1 kayıt" }, "çıkan yağ kg biriminde ve yağsız notu (P1)");
   check(kartOf(yagli("litre"), "yag").deger === O.yagMiktar(640, "litre") && kartOf(yagli("kg"), "yag").deger === O.yagMiktar(640, "kg"), "yağ değeri ofisteki yagMiktar ile aynı");
   esit(kartOf(yagli("litre"), "islenen"), { id: "islenen", baslik: "Bugün işlenen", deger: "3.200 kg", alt: "3 müşteri" }, "bugün işlenen: kg (ozet) + müşteri sayısı");
-  esit(Z.bugunToplami(yagli("litre")), { islenen: 3, islenen_kg: 3200, yag_kg: 640, yagli_kg: 3200 }, "bugünün toplamı Kayıtlar alan adlarıyla");
+  esit(Z.bugunToplami(yagli("litre")), { islenen: 3, islenen_kg: 3200, yag_kg: 640, yagli_kg: 3200, yagsiz: 1 }, "bugünün toplamı Kayıtlar alan adlarıyla (P1: yagsiz dahil)");
 
   // Ücret kartı: yokken gizli, varken işlenen kg × ücret (satırda dondurulmuş fiyat önce)
   const ucretli = (ucret) => gunVerisi({ ayar: { ucret_kg: ucret }, ozet: { islenen_kg: 3200 }, sira: [satir(1, "bitti", { kg: 2000, ucret_kg: 5 }), satir(2, "bitti", { kg: 1200 })] });

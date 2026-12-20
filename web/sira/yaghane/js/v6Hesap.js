@@ -4,7 +4,7 @@
 // Veri yoksa değer "—" olur (uç uydurulmaz).
 import { teslimBekliyor } from "./panel-menu.js";
 import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari, ilerlemeYuzdesi, kisaGunTarih, randimanEki, satirBeklenenUcret, siraCariHaritasi } from "./ozet.js";
-import { kg, randiman, sikimUcreti, tlYazi, yagMiktar } from "./ortak.js";
+import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
 import { tlYaz } from "./cari.js";
@@ -87,11 +87,32 @@ function siraKarti(veri) {
   };
 }
 
+function sezonRandimanMetni(veri) {
+  const ozet = (veri && veri.ozet) || {};
+  const kabul = veri && veri.ayar && veri.ayar.kabul ? veri.ayar.kabul : null;
+  const ham =
+    ozet.sezon_randiman !== undefined && ozet.sezon_randiman !== null
+      ? ozet.sezon_randiman
+      : kabul && kabul.sezon_randiman !== undefined && kabul.sezon_randiman !== null
+        ? kabul.sezon_randiman
+        : null;
+  const deger = Number(ham);
+  const yagsiz = yagsizNotu(ozet.sezon_yagsiz);
+  if (ham === null || !Number.isFinite(deger) || !(deger > 0)) {
+    return yagsiz ? "Sezon ortalaması: " + YOK + " (" + yagsiz + ")" : "Sezon ortalaması: " + YOK;
+  }
+  const metin = deger.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+  return "Sezon ortalaması: " + metin + randimanEki(veri) + (yagsiz ? " (" + yagsiz + ")" : "");
+}
+
 function uretimKarti(veri) {
   const birim = birimOf(veri);
   const t = bugunToplami(veri);
   const yag = t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK;
-  const ort = t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + randimanEki(veri) : YOK;
+  const hesap = randimanGunlerden([t]);
+  const ort = hesap.metin ? hesap.metin + randimanEki(veri) : YOK;
+  const yagsiz = yagsizNotu(t.yagsiz);
+  const satirAlt = yagsiz ? t.islenen + " müşteri · " + yagsiz : t.islenen + " müşteri";
   return {
     id: "uretim",
     etiket: "Üretim & randıman",
@@ -99,8 +120,8 @@ function uretimKarti(veri) {
     alt: "",
     rozet: "",
     satir: "Ortalama randıman: " + ort,
-    satirAlt: t.islenen + " müşteri",
-    satirEk: "Sezon ortalaması: " + YOK,
+    satirAlt,
+    satirEk: sezonRandimanMetni(veri),
     baglanti: null,
   };
 }
@@ -327,16 +348,10 @@ export function teslimOzeti(veri, cariHareketler = null) {
     }
     return sayi(a.sira_no) - sayi(b.sira_no);
   });
-  let yag = 0;
-  let yagliKg = 0;
-  let toplamKg = 0;
-  for (const s of liste) {
-    toplamKg += sayi(s.kg);
-    if (!bosMu(s.yag_kg)) {
-      yag += sayi(s.yag_kg);
-      yagliKg += sayi(s.kg);
-    }
-  }
+  const hesap = randimanHesapla(liste);
+  const yag = hesap.yag;
+  const toplamKg = hesap.toplamKg;
+  const yagsiz = yagsizNotu(hesap.yagsiz);
   const ucret = ucretToplami(liste, ayarUcret, cariHareketler);
   let ilk = "teslim bekleyen yok";
   if (liste.length) {
@@ -344,13 +359,21 @@ export function teslimOzeti(veri, cariHareketler = null) {
     const eskiTarih = !bugunMu(s0) ? kisaGunTarih(s0.gun) : "";
     ilk = siraKimligi(s0) + (eskiTarih ? " · " + eskiTarih : "") + (liste.length > 1 ? " · +" + (liste.length - 1) + " kişi" : "");
   }
+  const yagAltParca = [];
+  if (hesap.metin) {
+    yagAltParca.push("Randıman: " + hesap.metin + randimanEki(veri));
+  }
+  yagAltParca.push(kg(toplamKg) + " zeytin");
+  if (yagsiz) {
+    yagAltParca.push(yagsiz);
+  }
   return [
     { id: "teslim-kisi", etiket: "Teslim bekleyen", deger: liste.length + " kişi", alt: ilk },
     {
       id: "teslim-yag",
       etiket: "Teslim edilecek yağ",
       deger: yag ? yagMiktar(Math.round(yag * 100) / 100, birim) : YOK,
-      alt: (yag ? "Randıman: " + randiman(yagliKg, yag) + randimanEki(veri) + " · " : "") + kg(toplamKg) + " zeytin",
+      alt: yagAltParca.join(" · "),
     },
     { id: "teslim-ucret", etiket: "Beklenen sıkım ücreti", deger: ucret === null ? YOK : tlYazi(ucret), alt: "" },
   ];
@@ -385,13 +408,16 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null) {
   } else if (kasaDurum === "hata") {
     tahsilatAlt = "kasa okunamadı";
   }
+  const tRand = randimanGunlerden([t]);
+  const tYagsiz = yagsizNotu(t.yagsiz);
+  const bitenAlt = "Ort. randıman: " + (tRand.metin ? tRand.metin + randimanEki(veri) : YOK) + (tYagsiz ? " · " + tYagsiz : "");
   return [
     { id: "biten-kisi", etiket: "Tamamlanan müşteri", deger: teslimEdilen + " kişi", alt: "teslimi yapılan · " + bitenler.length + " biten" },
     {
       id: "biten-yag",
       etiket: "Toplam işlenen & yağ",
       deger: kg(t.islenen_kg) + " → " + (t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK),
-      alt: "Ort. randıman: " + (t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + randimanEki(veri) : YOK),
+      alt: bitenAlt,
     },
     { id: "biten-tahsilat", etiket: "Kapanan tahsilat", deger: tahsilat, alt: tahsilatAlt },
     { id: "biten-hak", etiket: "Hak yağı / emanet", deger: yagMiktar(Math.round(hak * 100) / 100, birim), alt: "hak yağı · emanet: " + YOK },

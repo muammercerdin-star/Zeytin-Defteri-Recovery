@@ -40,3 +40,5 @@ node --no-warnings tests/sira_web/yd17_1.mjs
 node --no-warnings tests/sira_web/yd17_2.mjs
 # YD17.3: pilot öncesi 7 kritik düzeltme (H1–H7; zs-54).
 node --no-warnings tests/sira_web/yd17_3.mjs
+# YD17.4: patronun güvenini sarsan rakamlar ve patron ekranı (P1..P7).
+node --no-warnings tests/sira_web/yd17_4.mjs

@@ -25,7 +25,7 @@ import {
 } from "./kantarPanel.js";
 import { ureticiListesiAl, ureticilerYukle } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
-import { api, dugme, el, kg, saat, tartimYazi } from "./ortak.js";
+import { api, dugme, el, kg, saat, tartimYazi, yagsizNotu } from "./ortak.js";
 import { smsKayitGonderKabul } from "./sms.js";
 import { smsAcikMi } from "./smsHesap.js";
 import { telefonOzelligiAcik, ureticiTelefonKaydet } from "./ureticiTelefon.js";
@@ -1061,8 +1061,14 @@ function bolumIcerigiCiz(kap, onek, zorla) {
   if (ayar.box_dara_kg !== null && ayar.box_dara_kg !== undefined) {
     notParca.push("Box darası: " + sayiMetin(ayar.box_dara_kg) + " kg");
   }
-  if (ayar.sezon_randiman) {
-    notParca.push("Sezon ort. randıman: " + sayiMetin(ayar.sezon_randiman) + " kg/lt");
+  const sezonRandiman =
+    kb.veri && kb.veri.ozet && kb.veri.ozet.sezon_randiman !== undefined && kb.veri.ozet.sezon_randiman !== null
+      ? kb.veri.ozet.sezon_randiman
+      : ayar.sezon_randiman;
+  const sezonYagsiz = kb.veri && kb.veri.ozet ? Number(kb.veri.ozet.sezon_yagsiz || 0) : 0;
+  if (sezonRandiman) {
+    const yagsizEk = yagsizNotu(sezonYagsiz);
+    notParca.push("Sezon ort. randıman: " + sayiMetin(sezonRandiman) + " kg/lt" + (yagsizEk ? " (" + yagsizEk + ")" : ""));
   }
   if (notParca.length) {
     ust.append(el("span", "not", notParca.join(" · ")));

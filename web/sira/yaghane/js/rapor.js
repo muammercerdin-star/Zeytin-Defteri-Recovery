@@ -1,6 +1,6 @@
 // Ofis "Kayıtlar" bölümü: gün gün gelen müşteri, zeytin, işlenen, yağ, randıman, bekleme.
 // Kayıtlarda isim, kod ya da link yoktur. Saf yardımcılar (aralık, süre, CSV) testte DOM'suz çalışır.
-import { api, dugme, el, kg, litre, randiman } from "./ortak.js";
+import { api, dugme, el, kg, litre, randimanGunlerden, yagsizNotu } from "./ortak.js";
 
 export const ARALIKLAR = [
   { tur: "bugun", ad: "Bugün" },
@@ -60,7 +60,7 @@ export function csvOlustur(veri) {
   const baslik = ["Gün", "Gelen müşteri", "Gelen zeytin kg", "İşlenen müşteri", "İşlenen zeytin kg", "Çıkan yağ lt", "Randıman (kg zeytin / 1 lt yağ)", "Ort. bekleme dk", "İptal"];
   const satirlar = [baslik];
   const ekle = (g, ad) => {
-    const rand = g.yag_kg ? Number(g.yagli_kg) / Number(g.yag_kg) : null;
+    const rand = randimanGunlerden([g], { ondalik: 1 }).deger;
     const bekleme = g.baslayan ? Number(g.bekleme_ms) / Number(g.baslayan) / 60000 : null;
     satirlar.push([ad, sayiCsv(g.gelen), sayiCsv(g.gelen_kg), sayiCsv(g.islenen), sayiCsv(g.islenen_kg), sayiCsv(g.yag_kg), sayiCsv(rand), sayiCsv(bekleme), sayiCsv(g.iptal)]);
   };
@@ -96,12 +96,17 @@ function ciz() {
   }
   const t = v.toplam;
   const eskiVar = v.gunler.some((g) => g.ozet);
+  const tRand = randimanGunlerden([t]);
+  const tYagsiz = yagsizNotu(t.yagsiz);
+  const tRandMetin = tRand.metin
+    ? tRand.metin + " kg / 1 lt yağ" + (tYagsiz ? " (" + tYagsiz + ")" : "")
+    : tYagsiz || "–";
   ust.append(
     kutu("Gelen müşteri", eskiVar ? String(t.gelen) + "+" : String(t.gelen)),
     kutu("Gelen zeytin", kg(t.gelen_kg)),
     kutu("İşlenen zeytin", kg(t.islenen_kg)),
     kutu("Çıkan yağ", litre(t.yag_kg)),
-    kutu("Randıman", t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + " kg / 1 lt yağ" : "–"),
+    kutu("Randıman", tRandMetin),
     kutu("Ort. bekleme", sureYaz(t.bekleme_ms, t.baslayan))
   );
   if (!v.gunler.length) {
@@ -114,13 +119,18 @@ function ciz() {
   for (const g of v.gunler) {
     const tr = el("tr");
     const bos = (x) => (x === null || x === undefined ? "–" : x);
+    const gRand = randimanGunlerden([g]);
+    const gYagsiz = yagsizNotu(g.yagsiz);
+    const gRandMetin = gRand.metin
+      ? gRand.metin + (gYagsiz ? " (" + gYagsiz + ")" : "")
+      : gYagsiz || "–";
     tr.append(
       el("td", "", gunYaz(g.gun)),
       el("td", "", bos(g.gelen === null ? null : String(g.gelen))),
       el("td", "", g.gelen_kg === null ? "–" : kg(g.gelen_kg)),
       el("td", "", String(g.islenen) + " · " + kg(g.islenen_kg)),
       el("td", "", g.yag_kg ? litre(g.yag_kg) : "–"),
-      el("td", "", g.yag_kg ? randiman(g.yagli_kg, g.yag_kg) : "–"),
+      el("td", "", gRandMetin),
       el("td", "", sureYaz(g.bekleme_ms, g.baslayan)),
       el("td", "", bos(g.iptal === null ? null : String(g.iptal)))
     );

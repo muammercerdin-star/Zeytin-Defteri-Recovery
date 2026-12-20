@@ -6,7 +6,7 @@ import { teslimBekliyor } from "./panel-menu.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { aralikHesapla } from "./rapor.js";
-import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randiman, saat, takiliDakika, tlYazi, yagMiktar } from "./ortak.js";
+import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randimanGunlerden, randimanHesapla, saat, takiliDakika, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { smsDikkatUyarilari } from "./smsHesap.js";
 
 /** Dikkat kartı: tahmin isabeti en az bu kadar işlemde ölçülmüş olmalı (azında ortalama gürültüdür). */
@@ -140,21 +140,17 @@ export function satirBeklenenUcret(s, ayarUcret, siraHarita) {
   return Math.round(sayi(s.kg) * fiyat * 100) / 100;
 }
 
-/** Bugünün işlenen, yağ ve yağı yazılmış zeytin toplamı (Kayıtlar'ın gün satırıyla aynı alan adları). */
+/** Bugünün işlenen, yağ, yağı yazılmış zeytin toplamı ve yağı yazılmamış kayıt sayısı (Kayıtlar'la aynı alanlar). */
 export function bugunToplami(veri) {
   const bitenler = bugunBitenler(veri);
-  let yagliKg = 0;
-  for (const s of bitenler) {
-    if (!bosMu(s.yag_kg)) {
-      yagliKg += sayi(s.kg);
-    }
-  }
+  const hesap = randimanHesapla(bitenler);
   const ozet = (veri && veri.ozet) || {};
   return {
     islenen: bitenler.length,
     islenen_kg: sayi(ozet.islenen_kg),
     yag_kg: sayi(ozet.yag_kg),
-    yagli_kg: yagliKg,
+    yagli_kg: hesap.yagliKg,
+    yagsiz: hesap.yagsiz,
   };
 }
 
@@ -211,9 +207,16 @@ export function ozetKartlari(veri, cariHareketler = null) {
   kartlar.push(kart("islenen", "Bugün işlenen", kg(bugun.islenen_kg), bugun.islenen + " müşteri"));
   let yag = "–";
   let yagAlt = "";
+  const bugunRand = randimanGunlerden([bugun]);
+  const yagsiz = yagsizNotu(bugun.yagsiz);
   if (bugun.yag_kg) {
     yag = yagMiktar(bugun.yag_kg, birim);
-    yagAlt = "randıman " + randiman(bugun.yagli_kg, bugun.yag_kg) + randimanBirimi(birim);
+    yagAlt = bugunRand.metin ? "randıman " + bugunRand.metin + randimanBirimi(birim) : "";
+    if (yagsiz) {
+      yagAlt = yagAlt ? yagAlt + " · " + yagsiz : yagsiz;
+    }
+  } else if (yagsiz) {
+    yagAlt = yagsiz;
   }
   kartlar.push(kart("yag", "Çıkan yağ", yag, yagAlt));
   const ucret = beklenenUcret(veri, cariHareketler);
@@ -345,36 +348,34 @@ export function haftalikSeri(rapor, bugun, canli) {
     kayit.set(bugun, { gun: bugun, ...canli });
   }
   const gunler = [];
-  let toplamKg = 0;
-  let toplamYag = 0;
-  let toplamYagli = 0;
+  const hamGunler = [];
   for (let gun = a.bas; gun <= a.son; gun = gunEkle(gun, 1)) {
     const g = kayit.get(gun) || {};
     const kgDeger = sayi(g.islenen_kg);
-    const yag = sayi(g.yag_kg);
-    const yagli = sayi(g.yagli_kg);
-    toplamKg += kgDeger;
-    toplamYag += yag;
-    toplamYagli += yagli;
+    const gunRand = randimanGunlerden([g]);
+    hamGunler.push(g);
     gunler.push({
       gun,
       etiket: gunEtiketi(gun),
       kg: kgDeger,
       kgYazi: kg(kgDeger),
-      randiman: yag ? randiman(yagli, yag) : "",
+      randiman: gunRand.metin,
+      yagsiz: gunRand.yagsiz,
       bugun: gun === bugun,
       yukseklik: 0,
     });
   }
+  const toplamRand = randimanGunlerden(hamGunler);
   const enCok = Math.max(0, ...gunler.map((g) => g.kg));
   for (const g of gunler) {
     g.yukseklik = enCok > 0 ? besBasamak((g.kg / enCok) * 100) : 0;
   }
   return {
     gunler,
-    toplamKg,
-    toplamYazi: kg(toplamKg),
-    ortalama: toplamYag ? randiman(toplamYagli, toplamYag) : "",
+    toplamKg: toplamRand.toplamKg,
+    toplamYazi: kg(toplamRand.toplamKg),
+    ortalama: toplamRand.metin,
+    yagsiz: toplamRand.yagsiz,
   };
 }
 

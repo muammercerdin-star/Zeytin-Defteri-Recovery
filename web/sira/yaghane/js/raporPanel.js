@@ -6,7 +6,7 @@ import { kayitCoz, yerCoz } from "./anahtar.js";
 import { tlYaz } from "./cari.js";
 import { a4RaporYazdir } from "./fis.js";
 import { yerRaporuHesapla } from "./kabulHesap.js";
-import { api, dugme, el } from "./ortak.js";
+import { api, dugme, el, yagsizNotu } from "./ortak.js";
 import {
   DONEMLER,
   a4RaporVerisi,
@@ -462,14 +462,15 @@ function isletmeBolumu(oz) {
   const bolum = el("section", "panel-rapor-bolum");
   const iz = oz.isletme;
   const kartlar = el("div", "panel-ozet-kartlar panel-rapor-kartlar");
+  const donemYagsiz = yagsizNotu(iz.yagsizSayisi);
+  let randAlt = iz.ortalamaRandiman !== null ? randimanBirimi(oz.yagBirimi) : "Yağ girilmiş sıkım yok";
+  if (donemYagsiz) {
+    randAlt += " · " + donemYagsiz;
+  }
   kartlar.append(
     kartKutusu("İşlenen zeytin", kgYaz(iz.islenenKg), iz.gelenKg > 0 ? "Gelen " + kgYaz(iz.gelenKg) : null),
     kartKutusu("Çıkan yağ", yagYaz(iz.yag, oz.yagBirimi), "Birim: " + birimEtiketi(oz.yagBirimi)),
-    kartKutusu(
-      "Ortalama randıman",
-      randimanYaz(iz.ortalamaRandiman),
-      iz.ortalamaRandiman !== null ? randimanBirimi(oz.yagBirimi) : "Yağ girilmiş sıkım yok"
-    ),
+    kartKutusu("Ortalama randıman", randimanYaz(iz.ortalamaRandiman), randAlt),
     kartKutusu(
       "Müşteri sayısı",
       String(iz.musteriSayisi),
@@ -496,7 +497,8 @@ function isletmeBolumu(oz) {
       kgCubuk.title = g.kisaTarih + " · İşlenen " + kgYaz(g.islenenKg);
       const randCubuk = el("span", "panel-rapor-cubuk randiman panel-y-" + g.randimanBasamak);
       randCubuk.setAttribute("aria-hidden", "true");
-      randCubuk.title = g.kisaTarih + " · Randıman " + randimanYaz(g.randiman, oz.yagBirimi);
+      const gunYagsiz = yagsizNotu(g.yagsiz);
+      randCubuk.title = g.kisaTarih + " · Randıman " + randimanYaz(g.randiman, oz.yagBirimi) + (gunYagsiz ? " (" + gunYagsiz + ")" : "");
       ikili.append(kgCubuk, randCubuk);
       kuyu.append(ikili);
       sutun.append(
@@ -512,6 +514,9 @@ function isletmeBolumu(oz) {
     const kgGoster = el("span", "panel-rapor-renk kg", "■");
     const randGoster = el("span", "panel-rapor-renk randiman", "■");
     aciklama.append(kgGoster, " İşlenen zeytin (kg) · ", randGoster, " Günlük randıman (" + randimanBirimi(oz.yagBirimi) + ")");
+    if (donemYagsiz) {
+      aciklama.append(" · " + donemYagsiz);
+    }
     grafikKart.append(kaydir, aciklama);
   }
   bolum.append(grafikKart);
@@ -666,12 +671,14 @@ function gunlukTabloBolumu(oz) {
   for (const g of oz.isletme.gunler) {
     const tr = el("tr");
     const musteri = g.gelen === null ? String(g.islenen) + "*" : String(g.gelen);
+    const gunYagsiz = yagsizNotu(g.yagsiz);
+    const randHucre = randimanYaz(g.randiman) + (gunYagsiz ? " (" + gunYagsiz + ")" : "");
     tr.append(
       el("td", "tarih", tarihTamYaz(g.gun)),
       el("td", null, musteri + " (" + g.islenen + " işl.)"),
       el("td", "tutar", kgYaz(g.islenenKg)),
       el("td", "tutar", g.yag > 0 ? yagYaz(g.yag, oz.yagBirimi) : "–"),
-      el("td", "tutar", randimanYaz(g.randiman)),
+      el("td", "tutar", randHucre),
       el("td", "tutar", beklemeYaz(g.beklemeDk)),
       el("td", "tutar", g.iptal === null ? "–" : String(g.iptal))
     );

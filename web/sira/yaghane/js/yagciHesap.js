@@ -3,6 +3,7 @@
 // TV 60 sn sıralı çağrı hesabı, 10 dk düzeltme penceresi ve çevrimdışı kuyruk hata kararı.
 // DOM, ağ ve depolama yok; tarayıcı ve Node testleri aynı kodu çalıştırır.
 import { fabrikaKisalt, smsAdTemizle, smsKgBicimi, smsSayfaSayisi } from "./kabulHesap.js";
+import { randimanHesapla } from "./ortak.js";
 
 export const TENEKE16_LT = 16;
 export const BIDON5_LT = 5;
@@ -68,15 +69,12 @@ export function randimanEki(sonRakam) {
  * Geçersiz değerde "" döner.
  */
 export function randimanYazisi(zeytinKg, yagLt) {
-  const z = Number(zeytinKg);
-  const y = Number(yagLt);
-  if (!Number.isFinite(z) || !Number.isFinite(y) || !(z > 0) || !(y > 0)) {
+  const hesap = randimanHesapla([{ kg: zeytinKg, yag_kg: yagLt }], { ondalik: 1, minOndalik: 1 });
+  if (!hesap.metin) {
     return "";
   }
-  const oran = Math.round((z / y) * 10) / 10;
-  const deger = oran.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const son = deger.slice(-1);
-  return deger + randimanEki(son) + " çıktı";
+  const son = hesap.metin.slice(-1);
+  return hesap.metin + randimanEki(son) + " çıktı";
 }
 
 /** Tutmama eşiği: max(2 lt, tankın %1'i). */
@@ -402,14 +400,12 @@ export function yagciBekleyenListesi(sira) {
   return [...isleniyor, ...sirada];
 }
 
-/** Y1 alt özet şeridi: bugünün toplam yağı (lt), ağırlıklı ortalama randımanı ve teslim sayısı. */
+/** Y1 alt özet şeridi: bugünün toplam yağı (lt), ağırlıklı ortalama randımanı (yalnız yağı yazılmışlar) ve teslim sayısı. */
 export function yagciGunOzeti(sira, gun) {
   if (!Array.isArray(sira)) {
-    return { toplamYagLt: 0, ortalamaRandiman: null, ortalamaRandimanMetni: "–", bitenSayisi: 0, teslimSayisi: 0 };
+    return { toplamYagLt: 0, ortalamaRandiman: null, ortalamaRandimanMetni: "–", bitenSayisi: 0, yagsiz: 0, teslimSayisi: 0 };
   }
-  let toplamYagLt = 0;
-  let toplamKg = 0;
-  let bitenSayisi = 0;
+  const bitenler = [];
   let teslimSayisi = 0;
   for (const s of sira) {
     if (!s || s.durum !== "bitti") {
@@ -418,26 +414,18 @@ export function yagciGunOzeti(sira, gun) {
     if (gun && s.gun && s.gun !== gun) {
       continue;
     }
-    if (Number(s.yag_kg) > 0) {
-      toplamYagLt += Number(s.yag_kg);
-      toplamKg += Number(s.kg || 0);
-      bitenSayisi += 1;
-    }
+    bitenler.push(s);
     if (s.teslim) {
       teslimSayisi += 1;
     }
   }
-  const yagYuvarli = yuvarla2(toplamYagLt);
-  const ortalamaRandiman = yagYuvarli > 0 ? Math.round((toplamKg / yagYuvarli) * 10) / 10 : null;
-  const ortalamaRandimanMetni =
-    ortalamaRandiman !== null
-      ? ortalamaRandiman.toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-      : "–";
+  const hesap = randimanHesapla(bitenler, { ondalik: 1, minOndalik: 1 });
   return {
-    toplamYagLt: yagYuvarli,
-    ortalamaRandiman,
-    ortalamaRandimanMetni,
-    bitenSayisi,
+    toplamYagLt: yuvarla2(hesap.yag),
+    ortalamaRandiman: hesap.deger,
+    ortalamaRandimanMetni: hesap.metin || "–",
+    bitenSayisi: hesap.yagliSayisi,
+    yagsiz: hesap.yagsiz,
     teslimSayisi,
   };
 }

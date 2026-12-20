@@ -137,48 +137,67 @@ export function sezonBaslangici(bugun) {
   return sezonYili + "-09-01";
 }
 
-/** Fabrikanın sezon ortalama randımanı (Σkg ÷ Σyağ, 2 ondalık). Yağ girilmiş sıkım yoksa null. */
-export async function sezonOrtalamaRandiman(db, yaghaneId, bugun) {
+/**
+ * Fabrikanın sezon ortalama randımanı (Σyağlı_kg ÷ Σyağ, 2 ondalık) ve yağı yazılmamış kayıt sayısı.
+ * YALNIZ yağı yazılmış (yag_kg > 0) kayıtlar randımana girer; yağı yazılmamışlar yagsiz sayacında döner.
+ * Tek UNION ALL sorgusu: /gun K10b bütçesini korur.
+ */
+export async function sezonRandimanOzeti(db, yaghaneId, bugun) {
   if (!bugun || !GUN_DESENI.test(bugun)) {
-    return null;
+    return { randiman: null, yagsiz: 0, yagli_kg: 0, yag_kg: 0 };
   }
   const bas = sezonBaslangici(bugun);
-  const canli = (
+  const satirlar = (
     await db
       .prepare(
-        "SELECT gun, SUM(kg) AS k, SUM(yag_kg) AS y FROM sira " +
-          "WHERE yaghane_id = ? AND gun >= ? AND gun <= ? AND durum = 'bitti' AND yag_kg IS NOT NULL AND yag_kg > 0 " +
-          "GROUP BY gun"
+        "SELECT 'canli' AS kaynak, gun, " +
+          "SUM(CASE WHEN yag_kg IS NOT NULL AND yag_kg > 0 THEN kg ELSE 0 END) AS k, " +
+          "SUM(CASE WHEN yag_kg IS NOT NULL AND yag_kg > 0 THEN yag_kg ELSE 0 END) AS y, " +
+          "SUM(CASE WHEN yag_kg IS NULL OR yag_kg <= 0 THEN 1 ELSE 0 END) AS yagsiz " +
+          "FROM sira WHERE yaghane_id = ? AND gun >= ? AND gun <= ? AND durum = 'bitti' GROUP BY gun " +
+          "UNION ALL " +
+          "SELECT 'ozet' AS kaynak, gun, toplam_kg AS k, toplam_yag_kg AS y, 0 AS yagsiz " +
+          "FROM gun_ozet WHERE yaghane_id = ? AND gun >= ? AND gun <= ? AND toplam_yag_kg > 0"
       )
-      .bind(yaghaneId, bas, bugun)
-      .all()
-  ).results || [];
-  const eski = (
-    await db
-      .prepare(
-        "SELECT gun, toplam_kg AS k, toplam_yag_kg AS y FROM gun_ozet " +
-          "WHERE yaghane_id = ? AND gun >= ? AND gun <= ? AND toplam_yag_kg > 0"
-      )
-      .bind(yaghaneId, bas, bugun)
+      .bind(yaghaneId, bas, bugun, yaghaneId, bas, bugun)
       .all()
   ).results || [];
   const gunler = new Map();
-  for (const g of eski) {
-    gunler.set(g.gun, { k: Number(g.k || 0), y: Number(g.y || 0) });
+  for (const g of satirlar) {
+    if (g.kaynak === "ozet") {
+      gunler.set(g.gun, { k: Number(g.k || 0), y: Number(g.y || 0), yagsiz: 0 });
+    }
   }
-  for (const g of canli) {
-    gunler.set(g.gun, { k: Number(g.k || 0), y: Number(g.y || 0) });
+  for (const g of satirlar) {
+    if (g.kaynak === "canli") {
+      gunler.set(g.gun, {
+        k: Number(g.k || 0),
+        y: Number(g.y || 0),
+        yagsiz: Math.round(Number(g.yagsiz || 0)),
+      });
+    }
   }
   let topKg = 0;
   let topYag = 0;
+  let topYagsiz = 0;
   for (const g of gunler.values()) {
     topKg += g.k;
     topYag += g.y;
+    topYagsiz += g.yagsiz;
   }
-  if (!(topKg > 0) || !(topYag > 0)) {
-    return null;
-  }
-  return yuvarla2(topKg / topYag);
+  const randiman = topKg > 0 && topYag > 0 ? yuvarla2(topKg / topYag) : null;
+  return {
+    randiman,
+    yagsiz: topYagsiz,
+    yagli_kg: yuvarla2(topKg),
+    yag_kg: yuvarla2(topYag),
+  };
+}
+
+/** Fabrikanın sezon ortalama randımanı (Σkg ÷ Σyağ, 2 ondalık). Yağ girilmiş sıkım yoksa null. */
+export async function sezonOrtalamaRandiman(db, yaghaneId, bugun) {
+  const oz = await sezonRandimanOzeti(db, yaghaneId, bugun);
+  return oz.randiman;
 }
 
 /** Mal kabul akışı açık mı? Göç yoksa false. */
@@ -203,14 +222,16 @@ async function kabulAcikGerekli(db, yaghaneId, Hata) {
 }
 
 /** /gun → ayar.kabul: { goc, acik, box_dara_kg, sezon_randiman }. Kişisel veri yok. */
-export async function kabulAyari(db, yaghaneId, bugun, ySatir = null) {
+export async function kabulAyari(db, yaghaneId, bugun, ySatir = null, sezonOzet = null) {
   if (!(await gocKabulVar(db))) {
     return { goc: false, acik: false, box_dara_kg: null, sezon_randiman: null };
   }
   const r = ySatir || (await db.prepare("SELECT kabul_acik, box_dara_kg FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   const acik = Boolean(r && Number(r.kabul_acik) === 1);
   const boxDara = r && !bosIse(r.box_dara_kg) ? Number(r.box_dara_kg) : null;
-  const sezonRandiman = acik ? await sezonOrtalamaRandiman(db, yaghaneId, bugun) : null;
+  const sezonRandiman = acik
+    ? (sezonOzet ? sezonOzet.randiman : await sezonOrtalamaRandiman(db, yaghaneId, bugun))
+    : null;
   return {
     goc: true,
     acik,

@@ -3,6 +3,7 @@
 // Android Patron uygulamasındaki RaporModel.java aynı hesapları yapar ve ortak örnek veriyle birebir eşlenir.
 import { tlYaz } from "./cari.js";
 import { KASA_SEKILLERI, kategoriAdi, sayilirMi } from "./kasaHesap.js";
+import { randimanGunlerden, yagsizNotu } from "./ortak.js";
 import { TANK_TURLERI } from "./stokHesap.js";
 
 export const DONEMLER = [
@@ -287,9 +288,12 @@ function isletmeHesapla(gunlerHam, bas, son, bugun) {
     const islenenKg = yuvarla1(g.islenen_kg || 0);
     const yag = yuvarla2(g.yag_kg || 0);
     const yagliKg = yuvarla1(g.yagli_kg || 0);
+    const yagsizHam = g.yagsiz !== undefined && g.yagsiz !== null ? Math.round(Number(g.yagsiz) || 0) : (!ozet && islenen > 0 && !(yag > 0) ? islenen : 0);
+    const yagsiz = Math.max(0, yagsizHam);
     const baslayan = Math.round(Number(g.baslayan) || 0);
     const beklemeMs = Math.round(Number(g.bekleme_ms) || 0);
-    const randiman = yag > 0 && yagliKg > 0 ? yuvarla2(yagliKg / yag) : null;
+    const gunRand = randimanGunlerden([{ islenen_kg: islenenKg, yag_kg: yag, yagli_kg: yagliKg, yagsiz }], { ondalik: 2 });
+    const randiman = gunRand.deger;
     const beklemeDk = baslayan > 0 ? Math.round(beklemeMs / baslayan / 60000) : null;
     gunler.push({
       gun: g.gun,
@@ -301,6 +305,7 @@ function isletmeHesapla(gunlerHam, bas, son, bugun) {
       islenenKg,
       yag,
       yagliKg,
+      yagsiz,
       baslayan,
       beklemeMs,
       randiman,
@@ -316,6 +321,7 @@ function isletmeHesapla(gunlerHam, bas, son, bugun) {
   let islenenKgToplam = 0;
   let yagToplam = 0;
   let yagliKgToplam = 0;
+  let yagsizToplam = 0;
   let baslayanToplam = 0;
   let beklemeMsToplam = 0;
   let musteriSayisi = 0;
@@ -341,6 +347,7 @@ function isletmeHesapla(gunlerHam, bas, son, bugun) {
     islenenKgToplam += g.islenenKg;
     yagToplam += g.yag;
     yagliKgToplam += g.yagliKg;
+    yagsizToplam += g.yagsiz;
     baslayanToplam += g.baslayan;
     beklemeMsToplam += g.beklemeMs;
   }
@@ -349,7 +356,11 @@ function isletmeHesapla(gunlerHam, bas, son, bugun) {
   gelenKgToplam = yuvarla1(gelenKgToplam);
   yagToplam = yuvarla2(yagToplam);
   yagliKgToplam = yuvarla1(yagliKgToplam);
-  const ortalamaRandiman = yagToplam > 0 && yagliKgToplam > 0 ? yuvarla2(yagliKgToplam / yagToplam) : null;
+  const donemRand = randimanGunlerden(
+    [{ islenen_kg: islenenKgToplam, yag_kg: yagToplam, yagli_kg: yagliKgToplam, yagsiz: yagsizToplam }],
+    { ondalik: 2 }
+  );
+  const ortalamaRandiman = donemRand.deger;
   const ortalamaBeklemeDk = baslayanToplam > 0 ? Math.round(beklemeMsToplam / baslayanToplam / 60000) : null;
 
   const grafik = grafikGunleriKur(gunler, bugun);
@@ -364,6 +375,7 @@ function isletmeHesapla(gunlerHam, bas, son, bugun) {
     islenenKg: islenenKgToplam,
     yag: yagToplam,
     yagliKg: yagliKgToplam,
+    yagsizSayisi: yagsizToplam,
     baslayanSayisi: baslayanToplam,
     beklemeMs: beklemeMsToplam,
     ortalamaRandiman,
@@ -394,6 +406,7 @@ function grafikGunleriKur(gunlerAzalan, bugun) {
       kisaTarih: tarihKisaYaz(g.gun),
       islenenKg: g.islenenKg,
       yag: g.yag,
+      yagsiz: g.yagsiz,
       randiman: g.randiman,
       kgBasamak: besBasamak(kgYuzde),
       randimanBasamak: besBasamak(randYuzde),
@@ -858,10 +871,14 @@ export function a4RaporVerisi(ozet, bilgi) {
   const aralikMetni = ozet.bas === ozet.son ? tarihTamYaz(ozet.bas) : tarihTamYaz(ozet.bas) + " – " + tarihTamYaz(ozet.son);
   const baslik = b.gunSonu ? "Gün sonu raporu · " + tarihTamYaz(ozet.son) : ozet.donemAdi + " raporu · " + aralikMetni;
   const isletme = ozet.isletme;
+  const donemYagsizNot = yagsizNotu(isletme.yagsizSayisi);
   const ozetSatirlari = [
     ["İşlenen zeytin", kgYaz(isletme.islenenKg)],
     ["Çıkan yağ", yagYaz(isletme.yag, ozet.yagBirimi)],
-    ["Ortalama randıman", randimanYaz(isletme.ortalamaRandiman, ozet.yagBirimi)],
+    [
+      "Ortalama randıman",
+      randimanYaz(isletme.ortalamaRandiman, ozet.yagBirimi) + (donemYagsizNot ? " (" + donemYagsizNot + ")" : ""),
+    ],
     ["Müşteri sayısı", String(isletme.musteriSayisi) + " (" + isletme.islenenSayisi + " işlendi)"],
     ["Ortalama bekleme", beklemeYaz(isletme.ortalamaBeklemeDk)],
   ];
@@ -909,14 +926,17 @@ export function a4RaporVerisi(ozet, bilgi) {
     "Randıman",
     "Ort. bekleme",
   ];
-  const gunSatirlari = isletme.gunler.map((g) => [
-    tarihTamYaz(g.gun),
-    g.gelen === null ? String(g.islenen) : String(g.gelen),
-    kgYaz(g.islenenKg),
-    g.yag > 0 ? yagYaz(g.yag, ozet.yagBirimi) : "–",
-    randimanYaz(g.randiman),
-    beklemeYaz(g.beklemeDk),
-  ]);
+  const gunSatirlari = isletme.gunler.map((g) => {
+    const gunYagsiz = yagsizNotu(g.yagsiz);
+    return [
+      tarihTamYaz(g.gun),
+      g.gelen === null ? String(g.islenen) : String(g.gelen),
+      kgYaz(g.islenenKg),
+      g.yag > 0 ? yagYaz(g.yag, ozet.yagBirimi) : "–",
+      randimanYaz(g.randiman) + (gunYagsiz ? " (" + gunYagsiz + ")" : ""),
+      beklemeYaz(g.beklemeDk),
+    ];
+  });
 
   return {
     fabrika: b.fabrika || "Yağhane",

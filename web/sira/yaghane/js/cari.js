@@ -5,6 +5,7 @@
 // borçlu), < 0 → "A" (fabrika borçlu). Kayıt silinmez; düzeltme ters kayıttır (aynı tutar, ters yön).
 import { telefonAramasi } from "./telefonHesap.js";
 import { kisaGunTarih } from "./ozet.js";
+import { randimanHesapla } from "./ortak.js";
 
 /** Hareket türleri (şifreli içerikte). TENEKE fabrikadan verilen kabın (16 lt teneke ya da 5 lt bidon) ücretidir. */
 export const TURLER = ["SIKIM", "TENEKE", "TAHSILAT", "ODEME", "DUZELTME"];
@@ -307,7 +308,24 @@ export function sezonBaslangici(ms) {
 export function ureticiOzeti(hareketler, simdi) {
   const satirlar = ekstre(hareketler);
   const sezon = sezonBaslangici(simdi);
-  const oz = { bakiye: 0, sonOdeme: null, sikim: 0, kg: 0, yag: 0, randiman: null, para: 0, yagIle: 0, karisik: 0, hakYag: 0, sezon: sezon.yil, eksik: 0 };
+  const oz = {
+    bakiye: 0,
+    sonOdeme: null,
+    sikim: 0,
+    kg: 0,
+    yag: 0,
+    yagsiz: 0,
+    randiman: null,
+    para: 0,
+    yagIle: 0,
+    karisik: 0,
+    hakYag: 0,
+    sezon: sezon.yil,
+    eksik: 0,
+  };
+  const sikimKayitlari = [];
+  const kiloFarklari = new Map();
+  let siraDisiFark = 0;
   for (const s of satirlar) {
     const h = s.h;
     if (h.cozulemedi) {
@@ -319,7 +337,14 @@ export function ureticiOzeti(hareketler, simdi) {
     }
     // YD17: kilo düzeltmesi sezonun zeytin kilosunu da düzeltir (sıkım satırı değişmez, fark ayrı satırdadır).
     if (h.tur === "DUZELTME" && h.kilo_duzeltme && Number(h.zaman) >= sezon.ms) {
-      oz.kg += Number(h.kg_fark) || 0;
+      const fark = Number(h.kg_fark) || 0;
+      oz.kg += fark;
+      if (h.sira_id !== null && h.sira_id !== undefined) {
+        const sid = Number(h.sira_id);
+        kiloFarklari.set(sid, (kiloFarklari.get(sid) || 0) + fark);
+      } else {
+        siraDisiFark += fark;
+      }
       continue;
     }
     if (h.tur !== "SIKIM" || s.duzeltildi || Number(h.zaman) < sezon.ms) {
@@ -329,6 +354,7 @@ export function ureticiOzeti(hareketler, simdi) {
     oz.kg += Number(h.kg) || 0;
     oz.yag += Number(h.yag) || 0;
     oz.hakYag += Number(h.hak_lt) || 0;
+    sikimKayitlari.push({ sira_id: h.sira_id, kg: Number(h.kg) || 0, yag: Number(h.yag) || 0 });
     if (h.ucret_sekli === "yag") {
       oz.yagIle++;
     } else if (h.ucret_sekli === "karisik") {
@@ -337,11 +363,20 @@ export function ureticiOzeti(hareketler, simdi) {
       oz.para++;
     }
   }
+  const randKayit = sikimKayitlari.map((k) => {
+    const ek = k.sira_id !== null && k.sira_id !== undefined ? kiloFarklari.get(Number(k.sira_id)) || 0 : 0;
+    return { kg: k.kg + ek, yag_kg: k.yag };
+  });
+  if (siraDisiFark !== 0 && randKayit.length > 0 && randKayit.every((k) => k.yag_kg > 0)) {
+    randKayit[0].kg += siraDisiFark;
+  }
+  const rand = randimanHesapla(randKayit, { ondalik: 1 });
   oz.bakiye = bakiye(hareketler).kurus;
   oz.kg = yuvarla2(oz.kg);
   oz.yag = yuvarla2(oz.yag);
   oz.hakYag = yuvarla2(oz.hakYag);
-  oz.randiman = oz.yag > 0 ? Math.round((oz.kg / oz.yag) * 10) / 10 : null;
+  oz.yagsiz = rand.yagsiz;
+  oz.randiman = rand.deger;
   return oz;
 }
 

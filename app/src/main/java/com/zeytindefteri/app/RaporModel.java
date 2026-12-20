@@ -68,13 +68,14 @@ final class RaporModel {
         final double islenenKg;
         final double yag;
         final double yagliKg;
+        final int yagsiz;
         final int baslayan;
         final long beklemeMs;
         final Double randiman;
         final Integer beklemeDk;
 
         GunSatir(String gun, boolean ozet, Integer gelen, Integer iptal, Double gelenKg,
-                int islenen, double islenenKg, double yag, double yagliKg, int baslayan,
+                int islenen, double islenenKg, double yag, double yagliKg, int yagsiz, int baslayan,
                 long beklemeMs, Double randiman, Integer beklemeDk) {
             this.gun = gun;
             this.ozet = ozet;
@@ -85,6 +86,7 @@ final class RaporModel {
             this.islenenKg = islenenKg;
             this.yag = yag;
             this.yagliKg = yagliKg;
+            this.yagsiz = yagsiz;
             this.baslayan = baslayan;
             this.beklemeMs = beklemeMs;
             this.randiman = randiman;
@@ -97,17 +99,19 @@ final class RaporModel {
         final String kisaTarih;
         final double islenenKg;
         final double yag;
+        final int yagsiz;
         final Double randiman;
         final int kgBasamak;
         final int randimanBasamak;
         final boolean bugunMu;
 
-        GrafikGun(String gun, String kisaTarih, double islenenKg, double yag, Double randiman,
+        GrafikGun(String gun, String kisaTarih, double islenenKg, double yag, int yagsiz, Double randiman,
                 int kgBasamak, int randimanBasamak, boolean bugunMu) {
             this.gun = gun;
             this.kisaTarih = kisaTarih;
             this.islenenKg = islenenKg;
             this.yag = yag;
+            this.yagsiz = yagsiz;
             this.randiman = randiman;
             this.kgBasamak = kgBasamak;
             this.randimanBasamak = randimanBasamak;
@@ -126,6 +130,7 @@ final class RaporModel {
         final double islenenKg;
         final double yag;
         final double yagliKg;
+        final int yagsizSayisi;
         final int baslayanSayisi;
         final long beklemeMs;
         final Double ortalamaRandiman;
@@ -135,7 +140,7 @@ final class RaporModel {
 
         IsletmeOzet(int gunSayisi, boolean eskiOzetVar, int musteriSayisi, int gelenSayisi,
                 int iptalSayisi, double gelenKg, int islenenSayisi, double islenenKg, double yag,
-                double yagliKg, int baslayanSayisi, long beklemeMs, Double ortalamaRandiman,
+                double yagliKg, int yagsizSayisi, int baslayanSayisi, long beklemeMs, Double ortalamaRandiman,
                 Integer ortalamaBeklemeDk, List<GunSatir> gunler, List<GrafikGun> grafikGunler) {
             this.gunSayisi = gunSayisi;
             this.eskiOzetVar = eskiOzetVar;
@@ -147,6 +152,7 @@ final class RaporModel {
             this.islenenKg = islenenKg;
             this.yag = yag;
             this.yagliKg = yagliKg;
+            this.yagsizSayisi = yagsizSayisi;
             this.baslayanSayisi = baslayanSayisi;
             this.beklemeMs = beklemeMs;
             this.ortalamaRandiman = ortalamaRandiman;
@@ -672,6 +678,15 @@ final class RaporModel {
                 double islenenKg = yuvarla1(sayiYedek(g, "islenen_kg"));
                 double yag = yuvarla2(sayiYedek(g, "yag_kg"));
                 double yagliKg = yuvarla1(sayiYedek(g, "yagli_kg"));
+                Integer yagsizHam = opsiyonelTamSayi(g, "yagsiz");
+                int yagsiz;
+                if (yagsizHam != null) {
+                    yagsiz = Math.max(0, yagsizHam);
+                } else if (!ozet && islenen > 0 && !(yag > 0.0)) {
+                    yagsiz = islenen;
+                } else {
+                    yagsiz = 0;
+                }
                 int baslayan = (int) Math.round(sayiYedek(g, "baslayan"));
                 long beklemeMs = Math.round(sayiYedek(g, "bekleme_ms"));
                 Double randiman = (yag > 0.0 && yagliKg > 0.0) ? yuvarla2(yagliKg / yag) : null;
@@ -680,7 +695,7 @@ final class RaporModel {
                         : null;
                 gunler.add(new GunSatir(
                         gun, ozet, gelen, iptal, gelenKg, islenen, islenenKg,
-                        yag, yagliKg, baslayan, beklemeMs, randiman, beklemeDk
+                        yag, yagliKg, yagsiz, baslayan, beklemeMs, randiman, beklemeDk
                 ));
             }
         }
@@ -698,6 +713,7 @@ final class RaporModel {
         double islenenKgToplam = 0.0;
         double yagToplam = 0.0;
         double yagliKgToplam = 0.0;
+        int yagsizToplam = 0;
         int baslayanToplam = 0;
         long beklemeMsToplam = 0L;
         int musteriSayisi = 0;
@@ -723,6 +739,7 @@ final class RaporModel {
             islenenKgToplam += g.islenenKg;
             yagToplam += g.yag;
             yagliKgToplam += g.yagliKg;
+            yagsizToplam += g.yagsiz;
             baslayanToplam += g.baslayan;
             beklemeMsToplam += g.beklemeMs;
         }
@@ -750,6 +767,7 @@ final class RaporModel {
                 islenenKgToplam,
                 yagToplam,
                 yagliKgToplam,
+                yagsizToplam,
                 baslayanToplam,
                 beklemeMsToplam,
                 ortalamaRandiman,
@@ -786,6 +804,7 @@ final class RaporModel {
                     tarihKisaYaz(g.gun),
                     g.islenenKg,
                     g.yag,
+                    g.yagsiz,
                     g.randiman,
                     besBasamak(kgYuzde),
                     besBasamak(randYuzde),

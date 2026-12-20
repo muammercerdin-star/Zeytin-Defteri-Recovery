@@ -3,7 +3,7 @@
 // stok.js'in salt okunur özetinden gelir, yalnız ekrana yazılacak biçime getirilir. Veri yoksa değer "—" olur.
 import { teslimBekliyor } from "./panel-menu.js";
 import { bugunBitenler, bugunToplami, randimanEki } from "./ozet.js";
-import { kg, randiman, yagMiktar } from "./ortak.js";
+import { kg, randimanGunlerden, yagMiktar, yagsizNotu } from "./ortak.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { AMBALAJ_TURLERI, litreMetni, tankDurumu, tonMetni } from "./stokHesap.js";
@@ -160,7 +160,9 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
   const gunBaslangic = veri.ayar && veri.ayar.gun_baslangic;
   const t = bugunToplami(veri);
   const yag = t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK;
-  const ort = t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + randimanEki(veri) : YOK;
+  const hesap = randimanGunlerden([t]);
+  const ort = hesap.metin ? hesap.metin + randimanEki(veri) : YOK;
+  const yagsiz = yagsizNotu(t.yagsiz);
   const hak = bugunBitenler(veri).reduce((top, s) => top + sayi(s.hak_yag), 0);
   const emanet = stok && stok.depo ? litreMetni(stok.depo.emanet_toplam_lt) : YOK;
   const stokAmb = bugunTeslimAmbalaji(stok && stok.ambalaj, veri.gun, gunBaslangic);
@@ -207,8 +209,9 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
       { etiket: farkEtiket, deger: farkDeger, sinif: farkSinif },
     ];
   }
+  const uretimAlt = "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan" + (yagsiz ? " · " + yagsiz : "");
   const degerler = [
-    [kg(t.islenen_kg) + " → " + yag, "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan", null],
+    [kg(t.islenen_kg) + " → " + yag, uretimAlt, null],
     [yagMiktar(Math.round(hak * 100) / 100, birim) + " hak yağı", "Depodaki üretici emaneti: " + emanet, null],
     [ambDeger, ambAlt, null],
     [cariDeger, cariAlt, cariSatir],

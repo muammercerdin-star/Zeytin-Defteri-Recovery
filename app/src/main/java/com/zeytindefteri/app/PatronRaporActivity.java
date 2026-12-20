@@ -303,6 +303,9 @@ public final class PatronRaporActivity extends Activity {
         if (iz.ortalamaRandiman != null) {
             satirEkle(kart, "Randıman birimi", RaporModel.randimanBirimi(model.yagBirimi), YaghaneUi.MUTED);
         }
+        if (iz.yagsizSayisi > 0) {
+            satirEkle(kart, "Randıman notu", "yağı yazılmamış " + iz.yagsizSayisi + " kayıt", YaghaneUi.MUTED);
+        }
         if (iz.iptalSayisi > 0) {
             satirEkle(kart, "İptal", String.valueOf(iz.iptalSayisi), YaghaneUi.MUTED);
         }

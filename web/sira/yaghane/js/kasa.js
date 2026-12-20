@@ -19,7 +19,7 @@ import { islemKimligi } from "./kuyruk.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { kabulTeslimOzeti } from "./kabulPanel.js";
 import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
-import { api, asitYazi, dugme, el, kg, randiman, saat, yagMiktar } from "./ortak.js";
+import { api, asitYazi, dugme, el, kg, randiman, randimanHesapla, saat, yagMiktar, yagsizNotu } from "./ortak.js";
 import { telAlanlari, telefonAyarBolumu, telefonMaskesi, telefonuKoru, ureticiTelefonKarti } from "./ureticiTelefon.js";
 
 /** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR ile aynı). */
@@ -1094,18 +1094,11 @@ function sonucKarti(s) {
 
 function gununRandimani() {
   const v = k.veri;
-  if (!v) {
+  if (!v || !Array.isArray(v.sira)) {
     return "";
   }
-  let zeytin = 0;
-  let yag = 0;
-  for (const s of v.sira) {
-    if (s.durum === "bitti" && s.gun === v.gun && s.yag_kg) {
-      zeytin += Number(s.kg);
-      yag += Number(s.yag_kg);
-    }
-  }
-  return yag > 0 ? randiman(zeytin, yag) : "";
+  const bitenler = v.sira.filter((s) => s.durum === "bitti" && s.gun === v.gun);
+  return randimanHesapla(bitenler).metin;
 }
 
 function ureticiKarti(s) {
@@ -2200,10 +2193,14 @@ function ureticiKartCiz(kap, id) {
     }
     return a;
   };
+  const ozYagsiz = yagsizNotu(oz.yagsiz);
+  const yagAlt = oz.randiman
+    ? "ort. randıman " + String(oz.randiman).replace(".", ",") + (ozYagsiz ? " · " + ozYagsiz : "")
+    : ozYagsiz || "–";
   kartlar.append(
     kart("Bakiye", bakiyeCumlesi(oz.bakiye), oz.sonOdeme ? "son ödeme " + uzunTarih(oz.sonOdeme) : "ödeme yok", oz.bakiye > 0 ? "panel-kart-borclu" : ""),
     kart("Bu sezon sıkım", oz.sikim + " kez", kg(oz.kg) + " zeytin"),
-    kart("Toplam yağ", litreYaz(oz.yag), oz.randiman ? "ort. randıman " + String(oz.randiman).replace(".", ",") : "–"),
+    kart("Toplam yağ", litreYaz(oz.yag), yagAlt),
     kart("Ödeme şekli", odemeSekliYazi(oz), oz.hakYag ? "hak yağı " + litreYaz(oz.hakYag) : "–")
   );
   kap.append(kartlar);

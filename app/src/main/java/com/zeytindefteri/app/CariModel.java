@@ -163,6 +163,7 @@ final class CariModel {
         double kg;
         double yag;
         double hakYag;
+        int yagsiz;
         Double randiman;
         int para;
         int yagIle;
@@ -560,6 +561,7 @@ final class CariModel {
         long[] sezon = sezonBaslangici(simdi);
         Ozet oz = new Ozet();
         oz.sezon = (int) sezon[0];
+        double yagliKg = 0.0;
         for (EkstreSatiri s : satirlar) {
             Hareket h = s.h;
             if (h.cozulemedi) {
@@ -576,6 +578,13 @@ final class CariModel {
             oz.kg += h.kg;
             oz.yag += h.yag;
             oz.hakYag += h.hakLt;
+            if (h.yag > 0.0) {
+                if (h.kg > 0.0) {
+                    yagliKg += h.kg;
+                }
+            } else {
+                oz.yagsiz++;
+            }
             if ("yag".equals(h.ucretSekli)) {
                 oz.yagIle++;
             } else if ("karisik".equals(h.ucretSekli)) {
@@ -588,7 +597,9 @@ final class CariModel {
         oz.kg = yuvarla2(oz.kg);
         oz.yag = yuvarla2(oz.yag);
         oz.hakYag = yuvarla2(oz.hakYag);
-        oz.randiman = oz.yag > 0 ? Math.round((oz.kg / oz.yag) * 10) / 10.0 : null;
+        oz.randiman = (oz.yag > 0.0 && yagliKg > 0.0)
+                ? Math.round((yagliKg / oz.yag) * 10.0) / 10.0
+                : null;
         return oz;
     }
 

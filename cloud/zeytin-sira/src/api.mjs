@@ -53,7 +53,7 @@ import {
   yesilBidonLtOku,
 } from "./dolum.mjs";
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
-import { kabulAcikMi, kabulAyari, kabulAyariYaz, kabulBilgisiEkle, kabulGunAlani, kabulIstegi, kabulRaporYerSatirlari, kabulSatiriEkle, kokpitKabulEkle } from "./kabul.mjs";
+import { kabulAcikMi, kabulAyari, kabulAyariYaz, kabulBilgisiEkle, kabulGunAlani, kabulIstegi, kabulRaporYerSatirlari, kabulSatiriEkle, kokpitKabulEkle, sezonRandimanOzeti } from "./kabul.mjs";
 import { aracAyari, aracIstegi } from "./arac.mjs";
 import { smsBekleyenIptal, smsGonderildiMi, smsGunAlani, smsHazirBilgisiEkle, smsIstegi, smsNetKesinlesti, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
@@ -429,11 +429,12 @@ async function gunListesi(request, env, ctx, simdi) {
   const [, o] = await Promise.all([semaHazirla(env.DB), oturumGerekli(request, env, simdi)]);
   const gun = yaghaneGunu(simdi, o.gun_baslangic);
   const ekHarita = new Map();
-  const [ySatir, satirlar, sayac, isabet] = await Promise.all([
+  const [ySatir, satirlar, sayac, isabet, sezonOzet] = await Promise.all([
     env.DB.prepare("SELECT * FROM yaghane WHERE id = ?").bind(o.yaghane_id).first(),
     gorunenSatirlar(env.DB, o, gun, ekHarita),
     env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first(),
     isabetOzeti(env.DB, o.yaghane_id, gun),
+    sezonRandimanOzeti(env.DB, o.yaghane_id, gun),
   ]);
   const h = await gunHesabi(env.DB, o, gun, satirlar, simdi, ySatir);
   const [kasaAyar, bidonYesilKurus] = await Promise.all([
@@ -473,7 +474,7 @@ async function gunListesi(request, env, ctx, simdi) {
     kantarAyari(env.DB, o.yaghane_id, ySatir),
     kasaGunuAyari(env.DB, o, simdi),
     istasyonAyari(env.DB, o.yaghane_id, ySatir),
-    kabulAyari(env.DB, o.yaghane_id, gun, ySatir),
+    kabulAyari(env.DB, o.yaghane_id, gun, ySatir, sezonOzet),
     aracAyari(env.DB),
     izAyari(env.DB),
     yetkiDurumu(env.DB, o, ySatir),
@@ -513,6 +514,8 @@ async function gunListesi(request, env, ctx, simdi) {
       islenen_kg: h.islenenKg,
       yag_kg: h.yagKg,
       biter: h.biter,
+      sezon_randiman: sezonOzet.randiman,
+      sezon_yagsiz: sezonOzet.yagsiz,
     },
     istek_bugun: Number(sayac?.n || 0),
     isabet,
@@ -591,7 +594,7 @@ function kokpitOzeti(h, satirlar, gun, teslimVar) {
       continue;
     }
     oz.bitti_sayi++;
-    const yagVar = !bosIse(s.yag_kg);
+    const yagVar = !bosIse(s.yag_kg) && Number(s.yag_kg) > 0;
     if (yagVar) {
       yagliKg += Number(s.kg);
     }
@@ -4002,8 +4005,9 @@ async function rapor(request, env, simdi) {
     "SUM(CASE WHEN durum != 'iptal' THEN kg ELSE 0 END) AS gelen_kg, " +
     "SUM(CASE WHEN durum = 'bitti' THEN 1 ELSE 0 END) AS islenen, " +
     "SUM(CASE WHEN durum = 'bitti' THEN kg ELSE 0 END) AS islenen_kg, " +
-    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL THEN yag_kg ELSE 0 END) AS yag_kg, " +
-    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL THEN kg ELSE 0 END) AS yagli_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL AND yag_kg > 0 THEN yag_kg ELSE 0 END) AS yag_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL AND yag_kg > 0 THEN kg ELSE 0 END) AS yagli_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' AND (yag_kg IS NULL OR yag_kg <= 0) THEN 1 ELSE 0 END) AS yagsiz, " +
     "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN 1 ELSE 0 END) AS baslayan, " +
     "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN baslama - gelis ELSE 0 END) AS bekleme_ms " +
     "FROM sira WHERE yaghane_id = ? AND gun >= ? AND gun <= ? GROUP BY gun";
@@ -4016,18 +4020,18 @@ async function rapor(request, env, simdi) {
     gunler.set(g.gun, {
       gun: g.gun, ozet: true, gelen: null, iptal: null, gelen_kg: null,
       islenen: Number(g.islem_sayisi), islenen_kg: Number(g.toplam_kg), yag_kg: Number(g.toplam_yag_kg),
-      yagli_kg: Number(g.toplam_yag_kg) > 0 ? Number(g.toplam_kg) : 0, baslayan: 0, bekleme_ms: 0,
+      yagli_kg: Number(g.toplam_yag_kg) > 0 ? Number(g.toplam_kg) : 0, yagsiz: 0, baslayan: 0, bekleme_ms: 0,
     });
   }
   for (const g of canli) {
     const satir = { gun: g.gun, ozet: false };
-    for (const k of ["gelen", "iptal", "gelen_kg", "islenen", "islenen_kg", "yag_kg", "yagli_kg", "baslayan", "bekleme_ms"]) {
+    for (const k of ["gelen", "iptal", "gelen_kg", "islenen", "islenen_kg", "yag_kg", "yagli_kg", "yagsiz", "baslayan", "bekleme_ms"]) {
       satir[k] = Number(g[k] || 0);
     }
     gunler.set(g.gun, satir);
   }
   const liste = [...gunler.values()].sort((a, b) => (a.gun < b.gun ? 1 : -1));
-  const toplam = { gun_sayisi: liste.length, gelen: 0, iptal: 0, gelen_kg: 0, islenen: 0, islenen_kg: 0, yag_kg: 0, yagli_kg: 0, baslayan: 0, bekleme_ms: 0 };
+  const toplam = { gun_sayisi: liste.length, gelen: 0, iptal: 0, gelen_kg: 0, islenen: 0, islenen_kg: 0, yag_kg: 0, yagli_kg: 0, yagsiz: 0, baslayan: 0, bekleme_ms: 0 };
   for (const g of liste) {
     for (const k of Object.keys(toplam)) {
       if (k !== "gun_sayisi") {
