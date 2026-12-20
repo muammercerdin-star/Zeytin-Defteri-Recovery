@@ -262,3 +262,8 @@ export async function gocDolum2Var(db) {
   }
   return true;
 }
+
+/** goc-duzeltme-sebep.sql (YD17) uygulanmış mı: kilo düzeltmesinin şifreli sebebi iz kaydına (olay) yazılır. */
+export async function gocDuzeltmeSebepVar(db) {
+  return sutunVar(db, "olay", "sebep_sifreli");
+}

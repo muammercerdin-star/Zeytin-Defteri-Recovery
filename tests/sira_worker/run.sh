@@ -55,3 +55,5 @@ node --no-warnings tests/sira_worker/iz.mjs
 node --no-warnings tests/sira_worker/iz_dokum.mjs
 # YD16: yağcı istasyonu, sira_dolum göçü, kırılım/fark, 10 dk dolum düzeltme, litreli SMS, fiyat gizleme ve D1 dökümü.
 node --no-warnings tests/sira_worker/dolum.mjs
+# YD17: pilot öncesi düzeltmeler (M1 kilo düzeltmesi + cari düzeltme satırı + şifreli sebep, goc-duzeltme-sebep.sql).
+node --no-warnings tests/sira_worker/yd17.mjs

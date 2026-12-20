@@ -36,7 +36,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { gocCariVar, gocDolum2Var, gocDolumVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { gocCariVar, gocDolum2Var, gocDolumVar, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
   dolumAyari,
@@ -60,6 +60,7 @@ import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyon
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { hataBildirimi } from "./hata.mjs";
+import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
 import {
@@ -2486,7 +2487,8 @@ async function randimanYaz(env, o, id, simdi, yazilanOlaylar) {
 async function durumIslemi(request, env, simdi, id, islem, ctx) {
   const o = await oturumGerekli(request, env, simdi);
   // Kasalı teslim (T3a) şifreli cari satırları taşır: yalnız teslimde gövde sınırı daha geniştir.
-  const veri = await govdeOku(request, islem === "teslim" ? CARI_GOVDE_SINIRI : GOVDE_SINIRI);
+  // YD17: kilo düzeltmesi şifreli cari düzeltme satırı ve şifreli sebep taşıyabilir; gövde sınırı teslimdeki gibidir.
+  const veri = await govdeOku(request, islem === "teslim" || islem === "duzelt" ? CARI_GOVDE_SINIRI : GOVDE_SINIRI);
   destekGovdeDenetle(o, islem, veri, Hata);
   cihazGovdeDenetle(o, islem, veri, Hata);
   anahtarIziDenetle(request, o, veri, Hata);
@@ -2739,6 +2741,66 @@ function duzeltmeBayraklari(b) {
     parcalar.push("diger");
   }
   return parcalar.join("_");
+}
+
+const SEBEP_DESENI = /^1\.[A-Za-z0-9_-]{38,598}$/;
+
+/**
+ * YD17 (M1): kilo değişikliğinde cari düzeltme satırı. Sıranın geri alınmamış cari satırı varken kilo değişirse
+ * {op_id, uretici_id, veri_sifreli} zorunludur (yoksa 409 CARI_DUZELTME_GEREKLI, hiçbir şey yazılmaz). Tutar ve yön
+ * şifrelidir; sunucu yalnız üreticinin sıranın cari satırlarındaki üreticiyle aynı olduğunu denetler.
+ */
+async function kiloCariDuzeltmeOku(db, o, veri, siraId, kiloDegisti) {
+  const geldi = veri.cari_duzeltme !== undefined && veri.cari_duzeltme !== null;
+  const cariVar = kiloDegisti || geldi ? await siraCariSatiriVar(db, o.yaghane_id, siraId) : false;
+  if (!geldi) {
+    if (kiloDegisti && cariVar) {
+      throw new Hata(409, "CARI_DUZELTME_GEREKLI", CARI_DUZELTME_GEREKLI_MESAJI);
+    }
+    return null;
+  }
+  const c = veri.cari_duzeltme;
+  if (typeof c !== "object" || Array.isArray(c)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Cari düzeltme satırı geçersiz.");
+  }
+  if (!kiloDegisti || !cariVar) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Cari düzeltme satırı yalnız cari kaydı olan bir sırada kilo değişince yazılır.");
+  }
+  if (o.rol !== "ofis" || (o.cihaz_rol && o.cihaz_rol !== "ofis")) {
+    throw new Hata(403, "YETKI_YOK", "Cari düzeltmesini yalnız ofis yazar.");
+  }
+  const op = opOku(c.op_id);
+  if (op === veri.op_id) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Aynı işlem kimliği iki kez gönderildi.");
+  }
+  const ureticiId = kimlikOku(c.uretici_id, "Üretici");
+  const sahip = await db
+    .prepare("SELECT uretici_id FROM cari_hareket WHERE yaghane_id = ? AND sira_id = ? AND silindi = 0 ORDER BY id ASC LIMIT 1")
+    .bind(o.yaghane_id, siraId)
+    .first();
+  if (ureticiId === null || !sahip || Number(sahip.uretici_id) !== ureticiId) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Düzeltme, sıranın cari kayıtlarındaki üreticiye yazılır.");
+  }
+  return { op, ureticiId, veriSifreli: veriOku(c.veri_sifreli) };
+}
+
+/**
+ * YD17 (M1): kilo düzeltmesinin şifreli sebebi. İstemci (ofis formu) her kilo değişikliğinde gönderir; kantar
+ * istasyonu göndermez (karar: kantarda sebep yok), bu yüzden sunucu zorunlu tutmaz. Göç (goc-duzeltme-sebep.sql) ya da
+ * iz kaydı (goc-iz.sql) yoksa ya da kilo değişmediyse yok sayılır.
+ */
+async function duzeltmeSebebiOku(db, veri, kiloDegisti, izVar) {
+  const ham = veri.sebep_sifreli;
+  if (ham === undefined || ham === null || ham === "") {
+    return null;
+  }
+  if (typeof ham !== "string" || !SEBEP_DESENI.test(ham)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Düzeltme sebebi şifreli gelmeli.");
+  }
+  if (!kiloDegisti || !izVar || !(await gocDuzeltmeSebepVar(db))) {
+    return null;
+  }
+  return ham;
 }
 
 /** Düzeltme isteğindeki kap ve kasa sayısını okur ('box' desteği dahil). */
@@ -2998,7 +3060,9 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
   const ek = await duzeltmeEkAlanlarOku(env, o, veri, s, kabulVar);
 
   const eskiKg = Number(s.kg);
-  const kiloDegisti = Math.abs(eskiKg - kg) > 0.0001;
+  const kiloDegisti = kiloFarkli(eskiKg, kg);
+  const cariDuzeltme = await kiloCariDuzeltmeOku(env.DB, o, veri, id, kiloDegisti);
+  const sebepSifreli = await duzeltmeSebebiOku(env.DB, veri, kiloDegisti, izVar);
   const eskiKap = s.kap_turu || s.kap || "kasa";
   const detayDegisti =
     eskiKap !== kap ||
@@ -3052,8 +3116,24 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
         eski: eskiKg,
         yeni: kg,
         islem: bayraklar,
+        sebep_sifreli: sebepSifreli,
       })
     );
+  }
+  let cariOlayYeri = -1;
+  if (cariDuzeltme) {
+    // YD17 (M1): eski cari satırlarına dokunulmaz; fark ayrı bir düzeltme satırıdır (ters_id yok, kasa satırı yok:
+    // para hareketi değil, borç ya da alacaktır). Kilo ile aynı batch'te yazılır: biri yazılıp öteki kalamaz.
+    sorgular.push(
+      env.DB.prepare(
+        "INSERT INTO cari_hareket (yaghane_id, uretici_id, sira_id, zaman, veri_sifreli, ters_id, kullanici_id, silindi, op_id) " +
+          "VALUES (?, ?, ?, ?, ?, NULL, ?, 0, ?)"
+      ).bind(o.yaghane_id, cariDuzeltme.ureticiId, id, simdi, cariDuzeltme.veriSifreli, o.kullanici_id, cariDuzeltme.op)
+    );
+    if (olayVar) {
+      cariOlayYeri = sorgular.length;
+      sorgular.push(await olayEkleSorgusu(env.DB, o, { simdi, kod: "CARI_DUZELTME", sira_id: id }));
+    }
   }
   if (izVar) {
     sorgular.push(
@@ -3117,7 +3197,18 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
     );
   }
 
-  const sonuclar = await env.DB.batch(sorgular);
+  let sonuclar;
+  try {
+    sonuclar = await env.DB.batch(sorgular);
+  } catch (e) {
+    if (cariDuzeltme && kisitHatasi(e)) {
+      throw new Hata(409, "CAKISMA", "Cari düzeltme satırı yazılamadı (kullanılmış işlem kimliği); hiçbir şey değişmedi.");
+    }
+    throw e;
+  }
+  if (cariOlayYeri >= 0 && sonuclar[cariOlayYeri].meta.changes === 1 && yazilanOlaylar) {
+    yazilanOlaylar.push("CARI_DUZELTME");
+  }
   if (!smsGonderilmisti && veri.sms_iptal === true) {
     await smsBekleyenIptal(env.DB, o.yaghane_id, id);
   }

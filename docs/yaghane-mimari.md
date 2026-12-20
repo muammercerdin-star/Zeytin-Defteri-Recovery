@@ -841,6 +841,23 @@ ambalaj/ücret satırı olarak hazır gelmesi.
     göç gerektirdiğinden yeşil bidon stok düşümü bu iş emrinde yapılmadı, sonraya bırakıldı.
 - **Hasat kuralı & sürüm:** Fiyat boş, getirilen bilgisi yok ve işaretlenmemişse tüm ekranlar YD16 ile aynıdır. Web sürümü `zs-50`.
 
+### Pilot öncesi düzeltmeler (YD17, 20 Aralık 2026)
 
+19 Aralık 2026 pilot denemesinde bulunan beş hata. Kullanıcının gördüğü davranış yalnız bu maddelerde değişir. Web sürümü `zs-51`.
 
-
+- **M1 — Ödemeli kayıtta kilo düzeltmesi:**
+  - Cari satırı (geri alınmamış `cari_hareket`, `sira_id` ile) olan sırada kilo değişirse eski satırlar değişmez/silinmez; fark
+    ayrı bir şifreli `DUZELTME` satırı olarak yazılır (`kilo_duzeltme: true`, `kg_eski`, `kg_yeni`, `kg_fark`, `sebep`; artışta
+    `B` borç, azalışta `A` alacak; `ters_id` yok, kasa satırı yok). Fark tarayıcıda hesaplanır: sıranın sıkım ücreti (SIKIM +
+    önceki kilo düzeltmeleri) kiloyla orantılı ölçeklenir (`cari.js` → `kiloDuzeltmeHesabi`); teneke kiloya bağlı değildir.
+  - Satır `POST /sira/:id/duzelt` gövdesinde `cari_duzeltme {op_id, uretici_id, veri_sifreli}` olarak gelir ve kilo ile AYNI
+    `db.batch`'te yazılır; `CARI_DUZELTME` olayı düşer. Üretici sıranın cari satırlarındaki üretici olmalı.
+  - Cari satırı varken kiloyu değiştiren ve düzeltme satırı taşımayan `/duzelt`, `/tartim`, `/parca` istekleri 409
+    `CARI_DUZELTME_GEREKLI` alır, hiçbir şey yazılmaz (`src/kiloCari.mjs`). Kilo değişmiyorsa bugünkü davranış.
+  - Sebep: "Yazım hatası" / "Yeniden tartıldı" / "Diğer" (+ kısa metin). Ofis formunda her kilo değişikliğinde zorunlu;
+    kantar istasyonunda yok (sunucu zorunlu tutmaz). Tarayıcıda veri anahtarıyla şifrelenir (tablo `olay`, op
+    `sebep:<sira_id>`, içerik `{sira_id, kod, not?}`) ve `KAYIT_DUZELTILDI` olayının `sebep_sifreli` sütununa yazılır
+    (`goc-duzeltme-sebep.sql`; göç yoksa yok sayılır). İz kaydı ekranı çözer.
+  - Form: tartılmış satırda brüt ve dara (net = brüt − dara) düzeltilir; ödemeli kayıtta önce onay ("Ücret 2.400 → 2.640 TL.
+    +240 TL müşterinin carisine borç yazılacak."), Kaydet'e basınca hemen "Kaydediliyor…". Cari yalnız yeni görünümde ve
+    kasa açıkken yüklenir; eski görünümde ödemeli kaydın kilosu 409 ile korunur ve yeni görünüme yönlendirilir.

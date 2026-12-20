@@ -1,5 +1,6 @@
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
-import { adCoz, iz, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
+import { adCoz, iz, kayitSifrele, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
+import { SEBEP_SECENEKLERI, sebepNesnesi, tlYaz } from "./cari.js";
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
@@ -18,7 +19,7 @@ import { destekIzniCiz } from "./destekIzni.js";
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi } from "./kantarPanel.js";
-import { kasaVerisi, kasaYardimi } from "./kasa.js";
+import { cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
@@ -460,7 +461,52 @@ function etiketli(baslik, giris) {
   return l;
 }
 
-/** Kayıt düzeltme formu: isim bu bilgisayarda yeniden şifrelenir (maske de); kasa ve kilo düz gider. */
+/** "2400,5" → 2400.5 (Kilo kutusuyla aynı kural: virgül ondalıktır); boş ya da geçersizse NaN. */
+function kiloOku(metin) {
+  const ham = String(metin === undefined || metin === null ? "" : metin).trim().replace(",", ".");
+  return ham === "" ? NaN : Number(ham);
+}
+
+/** Satır kantarla tartılmış mı (brüt ve dara ikisi de var): düzeltme brüt/dara ile yapılır, net = brüt − dara. */
+function tartimliSatir(s) {
+  return s.brut_kg !== null && s.brut_kg !== undefined && s.dara_kg !== null && s.dara_kg !== undefined;
+}
+
+function kiloMetni(n) {
+  return String(n).replace(".", ",");
+}
+
+/** Sebep seçimi: hazır seçenekler + "Diğer"de kısa metin (yalnız Diğer seçilince görünür). */
+function sebepAlanlari(s) {
+  const sec = el("select");
+  sec.setAttribute("aria-label", "Düzeltme sebebi, kod " + s.kod);
+  const bos = el("option", null, "Seç (kilo değişirse zorunlu)");
+  bos.value = "";
+  sec.append(bos);
+  for (const [deger, ad] of SEBEP_SECENEKLERI) {
+    const o = el("option", null, ad);
+    o.value = deger;
+    sec.append(o);
+  }
+  const not = el("input");
+  not.maxLength = 80;
+  not.autocomplete = "off";
+  not.placeholder = "Kısa açıklama";
+  not.setAttribute("aria-label", "Diğer sebep açıklaması, kod " + s.kod);
+  const notEtiket = etiketli("Açıklama", not);
+  notEtiket.classList.add("gizli");
+  sec.addEventListener("change", () => {
+    notEtiket.classList.toggle("gizli", sec.value !== "diger");
+  });
+  return { sec, not, alanlar: [etiketli("Düzeltme sebebi", sec), notEtiket] };
+}
+
+/**
+ * Kayıt düzeltme formu: isim bu bilgisayarda yeniden şifrelenir (maske de); kasa ve kilo düz gider.
+ * YD17 (M1): tartılmış satırda brüt ve dara düzeltilir (net = brüt − dara). Kilo değişirse sebep zorunludur ve
+ * fabrika anahtarıyla şifreli gider. Ödemesi / cari kaydı yazılmış kayıtta fark cariye ayrı düzeltme satırı olarak
+ * yazılır; önce onay istenir. Kaydet'e basınca hemen "Kaydediliyor…" görünür.
+ */
 function duzenleFormu(s, ad, yol) {
   const form = el("form", "duzenle-form");
   const adGiris = el("input");
@@ -486,42 +532,172 @@ function duzenleFormu(s, ad, yol) {
   kasaGiris.inputMode = "numeric";
   kasaGiris.value = String(s.kasa);
   kasaGiris.setAttribute("aria-label", "Adet (kasa ya da çuval), kod " + s.kod);
+  const tartimli = tartimliSatir(s);
   const kgGiris = el("input");
   kgGiris.inputMode = "decimal";
-  kgGiris.value = String(s.kg).replace(".", ",");
+  kgGiris.value = kiloMetni(s.kg);
   kgGiris.setAttribute("aria-label", "Kilo, kod " + s.kod);
+  const brutGiris = el("input");
+  brutGiris.inputMode = "decimal";
+  brutGiris.value = tartimli ? kiloMetni(s.brut_kg) : "";
+  brutGiris.setAttribute("aria-label", "Brüt kilo, kod " + s.kod);
+  const daraGiris = el("input");
+  daraGiris.inputMode = "decimal";
+  daraGiris.value = tartimli ? kiloMetni(s.dara_kg) : "";
+  daraGiris.setAttribute("aria-label", "Dara kilo, kod " + s.kod);
+  const netYazi = el("span", "duzenle-net");
+  const netGuncelle = () => {
+    const net = kiloOku(brutGiris.value) - kiloOku(daraGiris.value);
+    netYazi.textContent = Number.isFinite(net) && net > 0 ? "Net " + kg(Math.round(net * 100) / 100) : "Net –";
+  };
+  brutGiris.addEventListener("input", netGuncelle);
+  daraGiris.addEventListener("input", netGuncelle);
+  netGuncelle();
+  const sebep = sebepAlanlari(s);
+  const onayYazi = el("p", "duzenle-onay uyari gizli");
+  onayYazi.setAttribute("role", "status");
   const kaydet = el("button", "ana kucuk", "Kaydet");
   kaydet.type = "submit";
   const vazgec = dugme("Vazgeç", "kucuk", () => {
     durum.duzenle = null;
+    durum.kiloOnay = null;
     ciz(true);
   });
-  form.append(etiketli("İsim", adGiris), etiketli("Kap", kapSec), etiketli("Adet", kasaGiris), etiketli("Kilo", kgGiris), kaydet, vazgec);
+  form.append(etiketli("İsim", adGiris), etiketli("Kap", kapSec), etiketli("Adet", kasaGiris));
+  if (tartimli) {
+    form.append(etiketli("Brüt", brutGiris), etiketli("Dara", daraGiris), netYazi);
+  } else {
+    form.append(etiketli("Kilo", kgGiris));
+  }
+  form.append(...sebep.alanlar, onayYazi, kaydet, vazgec);
+  const kaydediliyor = (acik) => {
+    kaydet.disabled = acik;
+    vazgec.disabled = acik;
+    kaydet.textContent = acik ? "Kaydediliyor…" : "Kaydet";
+    form.setAttribute("aria-busy", acik ? "true" : "false");
+  };
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
-    const v = durum.veri;
-    const g = await duzeltGovdesi(
-      { ad: adGiris.value, kap: kapSec.value, kasa: kasaGiris.value, kg: kgGiris.value },
-      ad || "",
-      durum.anahtar,
-      v.yaghane.kisa_ad,
-      islemKimligi(),
-      durum.listeHam
-    );
-    if (g.hata) {
-      mesajGoster(g.hata, "hata");
+    if (kaydet.disabled) {
       return;
     }
-    const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
-    if (uyari && !onaylandiMi(durum.onay, "duzelt-" + s.id, g.govde.kasa + "|" + g.govde.kg)) {
-      mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
-      return;
+    kaydediliyor(true);
+    let gonderildi = false;
+    try {
+      gonderildi = await duzeltGonder(s, ad, yol, {
+        adGiris, kapSec, kasaGiris, kgGiris, brutGiris, daraGiris, tartimli, sebep, onayYazi, kaydet,
+      });
+    } finally {
+      if (!gonderildi && form.isConnected) {
+        kaydediliyor(false);
+        if (durum.kiloOnay && durum.kiloOnay.id === s.id) {
+          kaydet.textContent = "Evet, kaydet";
+        }
+      }
     }
-    durum.duzenle = null;
-    islem(yol + "duzelt", g.govde, "Düzelt · kod " + s.kod);
   });
   setTimeout(() => kasaGiris.focus(), 0);
   return form;
+}
+
+/**
+ * Düzeltme formunun gönderimi. Gönderildiyse true (form kapanır); doğrulama hatası ya da onay bekliyorsa false.
+ * Onay: ödemeli kayıtta ilk Kaydet farkı gösterir, aynı değerlerle ikinci Kaydet yazar.
+ */
+async function duzeltGonder(s, ad, yol, f) {
+  const v = durum.veri;
+  let kgMetni = f.kgGiris.value;
+  let tartim = null;
+  if (f.tartimli) {
+    const brut = kiloOku(f.brutGiris.value);
+    const dara = kiloOku(f.daraGiris.value);
+    if (!(brut > 0) || !(dara >= 0) || !(dara < brut)) {
+      mesajGoster("Brüt ve darayı yaz; dara brütten küçük olmalı.", "hata");
+      return false;
+    }
+    tartim = { brut, dara };
+    kgMetni = String(Math.round((brut - dara) * 100) / 100);
+  }
+  const g = await duzeltGovdesi(
+    { ad: f.adGiris.value, kap: f.kapSec.value, kasa: f.kasaGiris.value, kg: kgMetni },
+    ad || "",
+    durum.anahtar,
+    v.yaghane.kisa_ad,
+    islemKimligi(),
+    durum.listeHam
+  );
+  if (g.hata) {
+    mesajGoster(g.hata, "hata");
+    return false;
+  }
+  if (tartim && (tartim.brut !== Number(s.brut_kg) || tartim.dara !== Number(s.dara_kg))) {
+    g.govde.brut_kg = tartim.brut;
+    g.govde.dara_kg = tartim.dara;
+  }
+  const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
+  if (uyari && !onaylandiMi(durum.onay, "duzelt-" + s.id, g.govde.kasa + "|" + g.govde.kg)) {
+    mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
+    return false;
+  }
+  const kiloDegisti = Math.abs(Number(g.govde.kg) - Number(s.kg)) > 0.0001;
+  let cariOzet = null;
+  if (kiloDegisti) {
+    const sb = sebepNesnesi(s.id, f.sebep.sec.value, f.sebep.not.value);
+    if (sb.hata) {
+      mesajGoster(sb.hata, "hata");
+      f.sebep.sec.focus();
+      return false;
+    }
+    if (durum.veriAnahtar) {
+      g.govde.sebep_sifreli = await kayitSifrele(durum.veriAnahtar, v.yaghane.kisa_ad, "olay", "sebep:" + s.id, sb.nesne);
+    }
+    const cari = await kiloDuzeltmeCarisi(s.id);
+    if (cari.durum === "var") {
+      const imza = s.id + "|" + g.govde.kg + "|" + sb.yazi;
+      if (!durum.kiloCariOp || durum.kiloCariOp.imza !== imza) {
+        durum.kiloCariOp = { imza, op: islemKimligi() };
+      }
+      const satir = await kiloDuzeltmeSatiri({
+        siraId: s.id,
+        siraNo: s.sira_no,
+        eskiKg: Number(s.kg),
+        yeniKg: Number(g.govde.kg),
+        sebep: sb.yazi,
+        opId: durum.kiloCariOp.op,
+        ureticiId: cari.ureticiId,
+        hareketler: cari.hareketler,
+      });
+      if (satir.hata) {
+        mesajGoster(satir.hata, "hata");
+        return false;
+      }
+      if (!durum.kiloOnay || durum.kiloOnay.id !== s.id || durum.kiloOnay.imza !== imza) {
+        durum.kiloOnay = { id: s.id, imza };
+        f.onayYazi.textContent = satir.onay + " Doğruysa \"Evet, kaydet\"e bas.";
+        f.onayYazi.classList.remove("gizli");
+        return false;
+      }
+      g.govde.cari_duzeltme = satir.cari;
+      cariOzet = satir.hesap;
+    }
+  }
+  durum.kiloOnay = null;
+  const r = await islem(yol + "duzelt", g.govde, "Düzelt · kod " + s.kod);
+  if (r && r.status === 200 && cariOzet) {
+    durum.kiloCariOp = null;
+    const fark = cariOzet.farkKurus;
+    let ek = "kilo farkı cariye not olarak yazıldı.";
+    if (fark > 0) {
+      ek = "+" + tlYaz(fark) + " müşterinin carisine borç yazıldı.";
+    } else if (fark < 0) {
+      ek = "−" + tlYaz(-fark) + " müşterinin carisine alacak yazıldı.";
+    }
+    mesajGoster("Düzelt · kod " + s.kod + " · " + ek, "bilgilendirme");
+    await cariOnbellekTemizle();
+  } else if (r && r.status === 409 && r.body && r.body.hata === "CARI_DUZELTME_GEREKLI" && !document.documentElement.classList.contains("yeni-panel")) {
+    mesajGoster("Bu kaydın ödemesi alınmış: kilo düzeltmesini \"Yeni panel görünümü\"nde (kasa açıkken) yap; fark orada cariye yazılır.", "uyari");
+  }
+  return true;
 }
 
 function islemHucresi(s, ilk, son, ad) {

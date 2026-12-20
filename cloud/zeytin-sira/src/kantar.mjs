@@ -8,6 +8,7 @@ import { yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 import { kabulAcikMi, kabulDaraGuncelle } from "./kabul.mjs";
 import { smsNetKesinlesti } from "./sms.mjs";
+import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 
 export const GOC_KANTAR = "Kantar tartımı için veritabanı güncellemesi (goc-kantar.sql) henüz uygulanmadı.";
 const GOC_PATRON_MESAJ = "Bu özellik için veritabanı güncellemesi (goc-patron.sql) henüz uygulanmadı.";
@@ -289,6 +290,19 @@ export function kantarSatiriEkle(satir, s) {
  * POST /api/yaghane/sira/:id/tartim: 2. tartım (dara) ya da brüt/ara tamamlama.
  * Yalnız ofis, kantar_acik=1 ve göç varken; KILO_DEGISTI olayı üretmez (yalnız elle düzeltmede üretilir).
  */
+/**
+ * YD17 (M1): cari satırı yazılmış sırada tartım kiloyu değiştiremez (fark cariye sessizce kaybolmasın); 409
+ * CARI_DUZELTME_GEREKLI, hiçbir şey yazılmaz. Kilo değişmiyorsa (yalnız plaka, isim, üretici) tartım bugünkü gibi.
+ */
+async function kiloCariKoru(db, yaghaneId, siraId, eskiKg, yeniKg) {
+  if (!kiloFarkli(eskiKg, yeniKg)) {
+    return;
+  }
+  if (await siraCariSatiriVar(db, yaghaneId, siraId)) {
+    throw new KantarHata(409, "CARI_DUZELTME_GEREKLI", CARI_DUZELTME_GEREKLI_MESAJI);
+  }
+}
+
 export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
   if (o.rol !== "ofis") {
     throw new KantarHata(403, "YETKI_YOK", "Kantar tartımı yalnız ofisten yapılır.");
@@ -412,6 +426,7 @@ export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
   if (!bosIse(s.yag_kg) && Number(s.yag_kg) > netKg) {
     throw new KantarHata(400, "GECERSIZ_ISTEK", "Net zeytin kilosu yazılan yağdan az olamaz.");
   }
+  await kiloCariKoru(env.DB, o.yaghane_id, id, s.kg, netKg);
   await env.DB.prepare(
     "UPDATE sira SET kg = ?, brut_kg = ?, ara_kg = ?, dara_kg = ?, plaka_sifreli = ?, tartim_kaynak = ? WHERE id = ? AND yaghane_id = ?"
   ).bind(netKg, brut, ara, dara, plaka, kaynak, id, o.yaghane_id).run();
@@ -515,6 +530,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
   if (!bosIse(s.yag_kg) && Number(s.yag_kg) > netKg) {
     throw new KantarHata(400, "GECERSIZ_ISTEK", "Net zeytin kilosu yazılan yağdan az olamaz.");
   }
+  await kiloCariKoru(env.DB, o.yaghane_id, id, s.kg, netKg);
   const kaynak = veri.tartim_kaynak !== undefined ? kaynakOku(veri.tartim_kaynak) : (s.tartim_kaynak || "ELLE");
   const ilkGuncelle = env.DB.prepare(
     "UPDATE sira SET kg = ?, ara_kg = ?, dara_kg = ?, tartim_kaynak = ? WHERE id = ? AND yaghane_id = ? AND dara_kg IS NULL"

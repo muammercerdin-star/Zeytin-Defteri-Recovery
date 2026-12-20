@@ -1,0 +1,313 @@
+// YD17 sunucu testleri (pilot öncesi düzeltmeler). M1: ödemeli kayıtta kilo düzeltmesi cariye ayrı DÜZELTME satırı yazar
+// (eski satırlar değişmez), sebep iz kaydına şifreli girer (goc-duzeltme-sebep.sql), cari satırı varken düzeltme satırsız
+// ya da tartımla kilo değişemez (409 CARI_DUZELTME_GEREKLI). Gerçek şifreleme (web/sira/yaghane/js/anahtar.js + cari.js).
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { D1 } from "./d1.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const dir = join(root, "cloud/zeytin-sira");
+const { handle } = await import(join(dir, "worker.js"));
+const S = await import(join(dir, "src/sema.mjs"));
+const A = await import(join(root, "web/sira/yaghane/js/anahtar.js"));
+const CR = await import(join(root, "web/sira/yaghane/js/cari.js"));
+const tohum = await import(join(dir, "tohum.mjs"));
+
+let n = 0;
+let bad = 0;
+function check(ok, m) {
+  n++;
+  if (!ok) {
+    bad++;
+    console.log("FAIL " + m);
+  }
+}
+function esit(a, b, m) {
+  check(JSON.stringify(a) === JSON.stringify(b), m + ": " + JSON.stringify(a) + " beklenen " + JSON.stringify(b));
+}
+
+const SITE = "https://sira.zeytindefteri.tr";
+const TUZ = "yd17-test-gizli-tuz-0123456789abcdef0123456789";
+const T = Date.parse("2026-12-19T18:00:00Z"); // 21:00 Türkiye
+const KISA = "deneme";
+let simdi = T;
+let env = null;
+let opSayac = 0;
+function op() {
+  opSayac++;
+  return "op-yd17-" + String(opSayac).padStart(4, "0");
+}
+
+const GOCLER = [
+  "goc-sms.sql",
+  "goc-istasyon.sql",
+  "goc-yetki.sql",
+  "goc-stok.sql",
+  "goc-destek.sql",
+  "goc-cihaz.sql",
+  "goc-kabul.sql",
+  "goc-arac.sql",
+  "goc-iz.sql",
+  "goc-dolum.sql",
+  "goc-dolum-2.sql",
+];
+
+S.sutunOnbellegiSifirla();
+const db = new D1();
+db.exec(readFileSync(join(dir, "schema.sql"), "utf8"));
+for (const g of GOCLER) {
+  db.exec(readFileSync(join(dir, g), "utf8"));
+}
+{
+  const a = tohum.argumanlar(["--fabrika", "Deneme Yağhanesi", "--kisa", KISA, "--ofis", "ofis1", "--havuzcu", "havuz1", "--tekrar", "2000"]);
+  db.exec(await tohum.tohumSql(a, { ofis: "ofis-sifresi-1", havuzcu: "havuz-sifresi-1" }, T));
+  db.exec("UPDATE kullanici SET patron = 1 WHERE kullanici_adi = 'ofis1'");
+}
+env = { DB: db, GIZLI_TUZ: TUZ, SITE_ORIGIN: SITE };
+
+async function istek(yontem, yol, govde, B) {
+  const headers = { "CF-Connecting-IP": "198.51.100.17", Origin: SITE, ...(B || {}) };
+  const init = { method: yontem, headers };
+  if (govde !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(govde);
+  }
+  const arka = [];
+  const res = await handle(new Request(SITE + yol, init), env, { waitUntil(p) { arka.push(p); } }, simdi);
+  const text = await res.text();
+  await Promise.allSettled(arka);
+  return { status: res.status, body: text ? JSON.parse(text) : null, cerez: res.headers.get("set-cookie") || "" };
+}
+async function giris(ad, sifre) {
+  const r = await istek("POST", "/api/yaghane/giris", { kullanici_adi: ad, sifre });
+  return { Cookie: r.cerez.split(";")[0] };
+}
+async function sayi(sql, ...bag) {
+  const r = await db.prepare(sql).bind(...bag).first();
+  return Number(Object.values(r)[0]);
+}
+const yolS = (id, islem) => "/api/yaghane/sira/" + id + "/" + islem;
+
+const O = await giris("ofis1", "ofis-sifresi-1");
+const H = await giris("havuz1", "havuz-sifresi-1");
+const sir = A.yeniSir();
+const veriA = await A.veriAnahtari(sir, KISA);
+esit((await istek("PUT", "/api/yaghane/anahtar", { iz: await A.iz(sir, KISA) }, O)).status, 200, "fabrika anahtarı izi yazıldı");
+esit((await istek("PUT", "/api/yaghane/ayar", { ucret_kg: 4, kasa_acik: 1, kantar_acik: 1 }, O)).status, 200, "tarife 4 TL/kg, kasa ve kantar açık");
+const sifrele = (tablo, opId, nesne) => A.kayitSifrele(veriA, KISA, tablo, opId, nesne);
+
+const U1 = (await istek("POST", "/api/yaghane/uretici", { op_id: "op-yd17-uretici-1", veri_sifreli: await sifrele("uretici", "op-yd17-uretici-1", { ad: "TEST Ahmet", koy: "", not: "" }) }, O)).body.uretici.id;
+const U2 = (await istek("POST", "/api/yaghane/uretici", { op_id: "op-yd17-uretici-2", veri_sifreli: await sifrele("uretici", "op-yd17-uretici-2", { ad: "TEST Mehmet", koy: "", not: "" }) }, O)).body.uretici.id;
+
+/** 600 kg gelmiş, bitmiş, 110 lt yağı yazılmış sıra. */
+async function bitenSatir(kgDeger = 600) {
+  const m = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 20, kg: kgDeger }, H);
+  await istek("POST", yolS(m.body.id, "baslat"), { op_id: op() }, O);
+  await istek("POST", yolS(m.body.id, "bitti"), { op_id: op(), yag_kg: 110 }, O);
+  return m.body.id;
+}
+
+/** Ödemeli teslim: 600 kg × 4 TL = 2.400 TL sıkım (borç) + 2.400 TL nakit tahsilat (alacak) ve kasa satırı. */
+async function odemeliTeslim(siraId, ureticiId) {
+  const sikimOp = op();
+  const tahOp = op();
+  const kasaOp = op();
+  const sikim = { tur: "SIKIM", tutar_kurus: 240000, yon: "B", sekil: null, aciklama: "Sıkım ücreti · 600 kg × 4 TL", kg: 600, yag: 110, ucret_sekli: "para", hak_lt: 0, uygulanan_kg: 4 };
+  const tah = { tur: "TAHSILAT", tutar_kurus: 240000, yon: "A", sekil: "nakit", aciklama: "Nakit tahsilat" };
+  const govde = {
+    op_id: op(),
+    uretici_id: ureticiId,
+    hareketler: [
+      { op_id: sikimOp, veri_sifreli: await sifrele("cari_hareket", sikimOp, sikim), tahsilat: false },
+      { op_id: tahOp, veri_sifreli: await sifrele("cari_hareket", tahOp, tah), tahsilat: true },
+    ],
+    kasa: [{ op_id: kasaOp, cari_op: tahOp, veri_sifreli: await sifrele("kasa_hareket", kasaOp, { yon: "G", kategori: "tahsilat", tutar_kurus: 240000, sekil: "nakit", aciklama: "" }) }],
+    uygulanan_kg_ucret: 4,
+  };
+  const r = await istek("POST", yolS(siraId, "teslim"), govde, O);
+  return r;
+}
+
+/** Sıranın çözülmüş cari satırları (tarayıcının yaptığı gibi). */
+async function siraCarisi(siraId) {
+  const r = await istek("GET", "/api/yaghane/cari?sonra=0&limit=500", undefined, O);
+  const out = [];
+  for (const h of r.body.hareketler) {
+    if (Number(h.sira_id) !== Number(siraId)) {
+      continue;
+    }
+    const nesne = await A.kayitCoz(veriA, KISA, "cari_hareket", h.op_id, h.veri_sifreli);
+    out.push(nesne ? { ...nesne, ...h } : { ...h, cozulemedi: true });
+  }
+  return out;
+}
+
+/** Tarayıcının kurduğu düzeltme gövdesi: sebep şifreli, ödemeliyse şifreli cari düzeltme satırı. */
+async function duzeltGovdesi(siraId, eskiKg, yeniKg, sebepKod, ureticiId) {
+  const sb = CR.sebepNesnesi(siraId, sebepKod, sebepKod === "diger" ? "çuval eksik sayılmış" : "");
+  const govde = { op_id: op(), kap: "kasa", kasa: 20, kg: yeniKg, sebep_sifreli: await sifrele("olay", "sebep:" + siraId, sb.nesne) };
+  let hesap = null;
+  if (ureticiId) {
+    const hs = await siraCarisi(siraId);
+    hesap = CR.kiloDuzeltmeHesabi(hs, eskiKg, yeniKg);
+    const nesne = CR.kiloDuzeltmeKaydi({ siraNo: 1, eskiKg, yeniKg, farkKurus: hesap.farkKurus, sebep: sb.yazi });
+    const cop = op();
+    govde.cari_duzeltme = { op_id: cop, uretici_id: ureticiId, veri_sifreli: await sifrele("cari_hareket", cop, nesne) };
+  }
+  return { govde, hesap };
+}
+
+// ---------------------------------------------------------------- 1) göç öncesi: ödemesiz kayıtta eski davranış
+const R0 = await bitenSatir();
+{
+  check(!(await S.gocDuzeltmeSebepVar(db)), "goc-duzeltme-sebep yokken gocDuzeltmeSebepVar false");
+  const { govde } = await duzeltGovdesi(R0, 600, 660, "yazim", null);
+  const r = await istek("POST", yolS(R0, "duzelt"), govde, O);
+  esit([r.status, r.body.kg], [200, 660], "göç yok + ödemesiz kayıt: 600 → 660 bugünkü gibi yazılır (şifreli sebep yok sayılır)");
+  esit(await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ?", R0), 0, "ödemesiz kayıtta cari satırı açılmaz");
+  esit(await sayi("SELECT COUNT(*) AS n FROM olay WHERE kod = 'KILO_DEGISTI' AND sira_id = ?", R0), 1, "KILO_DEGISTI olayı bugünkü gibi");
+  const iz = await istek("GET", "/api/yaghane/iz", undefined, O);
+  const k = iz.body.kayitlar.find((x) => x.kod === "KAYIT_DUZELTILDI" && x.sira_id === R0);
+  esit([iz.status, Boolean(k), k && k.sebep_sifreli], [200, true, null], "göç yokken iz kaydı çalışır, sebep alanı boş");
+}
+
+// ---------------------------------------------------------------- 2) göç
+db.exec(readFileSync(join(dir, "goc-duzeltme-sebep.sql"), "utf8"));
+check(await S.gocDuzeltmeSebepVar(db), "goc-duzeltme-sebep sonrası gocDuzeltmeSebepVar true");
+{
+  let hata = "";
+  try {
+    db.exec(readFileSync(join(dir, "goc-duzeltme-sebep.sql"), "utf8"));
+  } catch (e) {
+    hata = String(e && e.message);
+  }
+  check(/duplicate column/i.test(hata), "göç ikinci çalıştırmada duplicate column ile durur, veriye dokunmaz");
+  const sql = (await db.prepare("SELECT sql FROM sqlite_master WHERE name = 'olay'").first()).sql;
+  check(/sebep_sifreli TEXT CHECK/.test(sql) && !/sebep TEXT|sebep_kod/.test(sql), "olay tablosunda yalnız şifreli sebep sütunu var");
+}
+
+// ---------------------------------------------------------------- 3) ödemeli kayıt: 600 → 660 (+240 TL borç)
+const R1 = await bitenSatir();
+{
+  const t = await odemeliTeslim(R1, U1);
+  esit(t.status, 200, "ödemeli teslim yazıldı (2.400 TL sıkım, 2.400 TL nakit)");
+  const onceSatirlar = (await db.prepare("SELECT id, veri_sifreli, silindi FROM cari_hareket WHERE sira_id = ? ORDER BY id").bind(R1).all()).results;
+  const bakiyeOnce = CR.bakiye(await siraCarisi(R1)).kurus;
+  esit(bakiyeOnce, 0, "teslim sonrası bakiye: borcu yok");
+
+  // Satırsız düzeltme (eski sayfa ya da başka cihaz): reddedilir, hiçbir şey değişmez.
+  const eski = await istek("POST", yolS(R1, "duzelt"), { op_id: op(), kap: "kasa", kasa: 20, kg: 660 }, O);
+  esit([eski.status, eski.body.hata], [409, "CARI_DUZELTME_GEREKLI"], "cari satırı olan kayıtta satırsız kilo düzeltmesi 409 CARI_DUZELTME_GEREKLI");
+  esit(await sayi("SELECT kg FROM sira WHERE id = ?", R1), 600, "409'da kilo değişmedi");
+  esit(await sayi("SELECT COUNT(*) AS n FROM olay WHERE sira_id = ? AND kod IN ('KILO_DEGISTI', 'KAYIT_DUZELTILDI')", R1), 0, "409'da olay yazılmadı");
+  // Kilo değişmeyen düzeltme (yalnız adet) satırsız da geçer.
+  const adet = await istek("POST", yolS(R1, "duzelt"), { op_id: op(), kap: "kasa", kasa: 20, kg: 600 }, O);
+  esit(adet.status, 200, "kilo değişmeyen düzeltme (aynı değerler) cari satırsız çalışır");
+
+  // Yanlış üreticiye düzeltme satırı reddedilir.
+  const yanlis = await duzeltGovdesi(R1, 600, 660, "yeniden_tartim", U2);
+  const ry = await istek("POST", yolS(R1, "duzelt"), yanlis.govde, O);
+  esit([ry.status, ry.body.hata], [400, "GECERSIZ_ISTEK"], "başka üreticiye düzeltme satırı 400");
+
+  const { govde, hesap } = await duzeltGovdesi(R1, 600, 660, "yeniden_tartim", U1);
+  esit([hesap.eskiKurus, hesap.yeniKurus, hesap.farkKurus, hesap.yon], [240000, 264000, 24000, "B"], "fark hesabı: 2.400 → 2.640 TL, +240 TL borç");
+  esit(CR.kiloDuzeltmeOnayMetni(hesap), "Ücret 2.400 → 2.640 TL. +240 TL müşterinin carisine borç yazılacak.", "onay metni iş emrindeki gibi");
+  const r = await istek("POST", yolS(R1, "duzelt"), govde, O);
+  esit([r.status, r.body.kg], [200, 660], "ödemeli 600 → 660 düzeltmesi yazıldı");
+  const sonraSatirlar = (await db.prepare("SELECT id, veri_sifreli, silindi FROM cari_hareket WHERE sira_id = ? ORDER BY id").bind(R1).all()).results;
+  esit(sonraSatirlar.slice(0, onceSatirlar.length), onceSatirlar, "eski cari satırları değişmedi, silinmedi");
+  esit(sonraSatirlar.length, onceSatirlar.length + 1, "cariye tek yeni satır eklendi");
+  const hs = await siraCarisi(R1);
+  const d = hs.find((h) => h.kilo_duzeltme);
+  esit(d && [d.tur, d.tutar_kurus, d.yon, d.kg_eski, d.kg_yeni, d.kg_fark, d.sebep, d.ters_id], ["DUZELTME", 24000, "B", 600, 660, 60, "Yeniden tartıldı", null], "düzeltme satırı: +240 TL borç, 600 → 660 kg, sebep");
+  esit(CR.bakiye(hs).kurus, 24000, "üretici bakiyesi: 240 TL borçlu");
+  esit(CR.bakiyeCumlesi(CR.bakiye(hs).kurus), "240 TL borçlu", "kart cümlesi");
+  esit(CR.ureticiOzeti(hs, simdi).kg, 660, "üretici kartında sezon kilosu 660");
+  esit(await sayi("SELECT COUNT(*) AS n FROM kasa_hareket WHERE cari_id = ?", sonraSatirlar[sonraSatirlar.length - 1].id), 0, "düzeltme satırı kasaya yazılmaz (para hareketi değil)");
+  esit(await sayi("SELECT COUNT(*) AS n FROM olay WHERE sira_id = ? AND kod = 'CARI_DUZELTME'", R1), 1, "CARI_DUZELTME olayı yazıldı");
+  // İz kaydı: kod, eski/yeni ve şifreli sebep.
+  const iz = await istek("GET", "/api/yaghane/iz", undefined, O);
+  const k = iz.body.kayitlar.find((x) => x.kod === "KAYIT_DUZELTILDI" && x.sira_id === R1 && x.yeni === 660);
+  esit(k && [k.eski, k.yeni, k.islem], [600, 660, "kilo"], "iz kaydı: KAYIT_DUZELTILDI 600 → 660");
+  const sb = k && (await A.kayitCoz(veriA, KISA, "olay", "sebep:" + R1, k.sebep_sifreli));
+  esit(sb, { sira_id: R1, kod: "yeniden_tartim" }, "iz kaydındaki sebep tarayıcıda çözülür");
+  check(k && !/yeniden|tart/i.test(k.sebep_sifreli), "sebep sunucuda düz değil");
+  // Aynı istek tekrarı (op_id) ikinci satır açmaz.
+  const tekrar = await istek("POST", yolS(R1, "duzelt"), govde, O);
+  esit([tekrar.status, await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ?", R1)], [200, sonraSatirlar.length], "aynı işlemin tekrarı ikinci düzeltme satırı açmaz");
+  // İkinci düzeltme bir öncekinin üstüne hesaplanır: 660 → 600 geri dönüş −240 TL.
+  const geri = await duzeltGovdesi(R1, 660, 600, "yazim", U1);
+  esit(geri.hesap.farkKurus, -24000, "660 → 600 ikinci düzeltme −240 TL");
+  esit((await istek("POST", yolS(R1, "duzelt"), geri.govde, O)).status, 200, "ikinci düzeltme yazıldı");
+  esit(CR.bakiye(await siraCarisi(R1)).kurus, 0, "iki düzeltme sonrası bakiye yine 0");
+}
+
+// ---------------------------------------------------------------- 4) ödemeli kayıt: 600 → 540 (−240 TL alacak)
+const R2 = await bitenSatir();
+{
+  esit((await odemeliTeslim(R2, U2)).status, 200, "ikinci ödemeli teslim");
+  const { govde, hesap } = await duzeltGovdesi(R2, 600, 540, "diger", U2);
+  esit([hesap.farkKurus, hesap.yon], [-24000, "A"], "600 → 540: −240 TL alacak");
+  esit(CR.kiloDuzeltmeOnayMetni(hesap), "Ücret 2.400 → 2.160 TL. −240 TL müşterinin carisine alacak yazılacak.", "azalış onay metni");
+  esit((await istek("POST", yolS(R2, "duzelt"), govde, O)).status, 200, "600 → 540 yazıldı");
+  const hs = await siraCarisi(R2);
+  const d = hs.find((h) => h.kilo_duzeltme);
+  esit([d.tutar_kurus, d.yon, d.sebep], [24000, "A", "Diğer: çuval eksik sayılmış"], "düzeltme satırı: 240 TL alacak, Diğer sebebi");
+  esit(CR.bakiyeCumlesi(CR.bakiye(hs).kurus), "240 TL alacaklı", "üretici 240 TL alacaklı");
+}
+
+// ---------------------------------------------------------------- 5) ödemesiz kayıt: eski davranış (göç varken)
+const R3 = await bitenSatir();
+{
+  const { govde } = await duzeltGovdesi(R3, 600, 660, "yazim", null);
+  const r = await istek("POST", yolS(R3, "duzelt"), govde, O);
+  esit([r.status, r.body.kg], [200, 660], "ödemesiz kayıtta 600 → 660 bugünkü gibi");
+  esit(await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ?", R3), 0, "ödemesiz kayıtta cari satırı yok");
+  const k = (await istek("GET", "/api/yaghane/iz", undefined, O)).body.kayitlar.find((x) => x.kod === "KAYIT_DUZELTILDI" && x.sira_id === R3);
+  esit(await A.kayitCoz(veriA, KISA, "olay", "sebep:" + R3, k.sebep_sifreli), { sira_id: R3, kod: "yazim" }, "ödemesiz düzeltmede de sebep iz kaydında");
+  const fazla = await duzeltGovdesi(R3, 660, 700, "yazim", U1);
+  const rf = await istek("POST", yolS(R3, "duzelt"), fazla.govde, O);
+  esit([rf.status, rf.body.hata], [400, "GECERSIZ_ISTEK"], "cari kaydı olmayan sırada düzeltme satırı 400");
+  const bozuk = await istek("POST", yolS(R3, "duzelt"), { op_id: op(), kap: "kasa", kasa: 20, kg: 650, sebep_sifreli: "yazım hatası" }, O);
+  esit([bozuk.status, bozuk.body.hata], [400, "GECERSIZ_ISTEK"], "düz metin sebep reddedilir");
+}
+
+// ---------------------------------------------------------------- 6) tartım ve parça: cari satırı varken kilo değişmez
+const R4 = await bitenSatir();
+{
+  // "Yalnız kaydet": teslimsiz veresiye sıkım satırı.
+  const cop = op();
+  const yaz = await istek("POST", "/api/yaghane/cari", {
+    op_id: cop,
+    uretici_id: U1,
+    sira_id: R4,
+    tahsilat: false,
+    veri_sifreli: await sifrele("cari_hareket", cop, { tur: "SIKIM", tutar_kurus: 240000, yon: "B", sekil: null, aciklama: "Sıkım", kg: 600 }),
+  }, O);
+  esit(yaz.status, 201, "yalnız kaydet: cari satırı yazıldı, teslim yok");
+  const t = await istek("POST", yolS(R4, "tartim"), { op_id: op(), brut_kg: 2400, dara_kg: 1740 }, O);
+  esit([t.status, t.body && t.body.hata], [409, "CARI_DUZELTME_GEREKLI"], "cari satırı olan kayıtta tartım kiloyu değiştiremez (409)");
+  esit(await sayi("SELECT kg FROM sira WHERE id = ?", R4), 600, "409'da kilo aynı");
+  const ayni = await istek("POST", yolS(R4, "tartim"), { op_id: op(), brut_kg: 2400, dara_kg: 1800 }, O);
+  esit(ayni.status, 200, "kiloyu değiştirmeyen tartım (2.400 − 1.800 = 600) bugünkü gibi");
+  const R5 = await bitenSatir();
+  const t5 = await istek("POST", yolS(R5, "tartim"), { op_id: op(), brut_kg: 2400, dara_kg: 1740 }, O);
+  esit([t5.status, await sayi("SELECT kg FROM sira WHERE id = ?", R5)], [200, 660], "cari satırı olmayan kayıtta tartım bugünkü gibi kiloyu değiştirir");
+}
+
+// ---------------------------------------------------------------- 7) D1 dökümünde düz sebep, tutar ya da isim yok
+{
+  const tablolar = ["olay", "cari_hareket", "kasa_hareket", "sira", "uretici"];
+  let dokum = "";
+  for (const t of tablolar) {
+    const r = await db.prepare("SELECT * FROM " + t).all();
+    dokum += JSON.stringify(r.results);
+  }
+  for (const yasak of ["Yeniden tartıldı", "yeniden_tartim", "Yazım hatası", "çuval eksik", "TEST Ahmet", "Kilo düzeltmesi", "24000", "240000", "2.640"]) {
+    check(!dokum.includes(yasak), "D1 dökümünde düz '" + yasak + "' yok");
+  }
+}
+
+console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17 pilot öncesi düzeltmeler (sunucu)");
+process.exit(bad ? 1 : 0);

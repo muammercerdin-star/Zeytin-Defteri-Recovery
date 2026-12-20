@@ -32,3 +32,5 @@ node --no-warnings tests/sira_web/arac.mjs
 node --no-warnings tests/sira_web/iz.mjs
 # YD16: yağcı istasyonu (Y1–Y5), randıman ekleri, kırılım, litreli SMS eşliği, bidon etiketi, TV çağrısı, ofis ön doldurma, çevrimdışı kuyruk 400/403 hatası (zs-48).
 node --no-warnings tests/sira_web/yagci.mjs
+# YD17: pilot öncesi düzeltmeler (M1 kilo düzeltmesi formu, cari farkı, sebep; zs-51).
+node --no-warnings tests/sira_web/yd17.mjs

@@ -176,6 +176,10 @@ td.tartim-h { white-space: nowrap; }
 .duzenle-form input { font-size: 16px; min-height: 44px; padding: 6px 12px; width: 92px; }
 .duzenle-form label.mini:first-child input { width: 180px; }
 .duzenle-form > button { align-self: flex-end; }
+/* YD17 (M1): kilo düzeltmesinde net kilo, sebep seçimi ve cari farkı onayı. */
+.duzenle-form select { font-size: 16px; min-height: 44px; }
+.duzenle-form .duzenle-net { align-self: flex-end; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.duzenle-form .duzenle-onay { flex-basis: 100%; margin: 0; padding: 8px 12px; background: #FFF7ED; color: #431407; border-left: 4px solid #9A3412; font-weight: 700; text-align: left; }
 /* Duraklama bandı: belirgin, "Devam et" yanında. */
 .durakla-bant { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   border: 2px solid var(--kehribar); font-weight: 700; }

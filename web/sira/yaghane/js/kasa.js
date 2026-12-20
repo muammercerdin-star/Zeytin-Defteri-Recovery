@@ -9,6 +9,7 @@ import {
   bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz, borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku,
   odemeSekliYazi, tahsilatKaydi, tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra,
   ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, varsayilanDagitim, yagDagitimi, yuvarla2,
+  kiloDuzeltmeHesabi, kiloDuzeltmeKaydi, kiloDuzeltmeOnayMetni,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
@@ -390,6 +391,50 @@ export function kasaBorcluSayisi() {
     return 0;
   }
   return borclular(k.ureticiler, k.hareketler).liste.length;
+}
+
+/**
+ * YD17 (M1): kilo düzeltmesinden önce sıranın cari durumu. Cari bu bilgisayarda yüklenemiyorsa (kasa kapalı, anahtar
+ * yok, eski görünüm) { durum: "bilinmiyor" } döner; sunucu cari satırı varsa 409 CARI_DUZELTME_GEREKLI ile korur.
+ * Dönen: { durum: "yok" } | { durum: "var", ureticiId, hareketler } | { durum: "bilinmiyor" }.
+ */
+export async function kiloDuzeltmeCarisi(siraId) {
+  if (!kasaHazir()) {
+    return { durum: "bilinmiyor" };
+  }
+  if (!k.yuklendi) {
+    const ok = await cariYukle();
+    if (!ok) {
+      return { durum: "bilinmiyor" };
+    }
+  }
+  const hs = siraHareketleri(siraId);
+  if (!hs.length) {
+    return { durum: "yok" };
+  }
+  return { durum: "var", ureticiId: Number(hs[0].uretici_id), hareketler: hs };
+}
+
+/**
+ * YD17 (M1): /duzelt gövdesine eklenecek şifreli cari düzeltme satırı. g: { siraId, siraNo, eskiKg, yeniKg, sebep,
+ * opId, ureticiId, hareketler }. Dönen: { cari: {op_id, uretici_id, veri_sifreli}, hesap, onay } ya da { hata }.
+ */
+export async function kiloDuzeltmeSatiri(g) {
+  const anahtar = veriAnahtari();
+  if (!anahtar) {
+    return { hata: "Bu bilgisayarda fabrika anahtarı yok; ödemeli kaydın kilosu düzeltilemez." };
+  }
+  const hesap = kiloDuzeltmeHesabi(g.hareketler, g.eskiKg, g.yeniKg);
+  if (hesap.hata) {
+    return { hata: hesap.hata };
+  }
+  const nesne = kiloDuzeltmeKaydi({ siraNo: g.siraNo, eskiKg: g.eskiKg, yeniKg: g.yeniKg, farkKurus: hesap.farkKurus, sebep: g.sebep });
+  const veriSifreli = await kayitSifrele(anahtar, kisaAd(), "cari_hareket", g.opId, nesne);
+  return {
+    cari: { op_id: g.opId, uretici_id: g.ureticiId, veri_sifreli: veriSifreli },
+    hesap,
+    onay: kiloDuzeltmeOnayMetni(hesap),
+  };
 }
 
 /** Kasa defteri (T4a) için: üreticinin bu bilgisayarda çözülmüş adı (yoksa null). */
