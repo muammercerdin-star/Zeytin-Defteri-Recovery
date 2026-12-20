@@ -78,6 +78,7 @@ const durum = {
   ilkOkumaTamam: false,
   ilkYenidenZamanlayici: null,
   sonBenPatron: null,
+  zorlaCiz: false,
 };
 const $ = (id) => document.getElementById(id);
 
@@ -312,6 +313,7 @@ async function islem(yol, govde, ozet, dugmeEl = null) {
     } else if (yol.endsWith("/teslim")) {
       mesajGoster(ozet + " · yağ teslim edildi. (30 dk geri alınabilir)", "bilgilendirme", { href: "#bitenler", etiket: "Bitenler · Geri al" });
     }
+    durum.zorlaCiz = true;
     await yukle();
     return r;
   } finally {
@@ -508,6 +510,7 @@ function teslimGeriDugmesi(s, yol) {
   const dk = teslimGeriKalanDk(s, Date.now());
   const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk destek-yasak", async () => {
     if (b.dataset.emin === "1") {
+      delete b.dataset.emin;
       const r = await islem(yol + "geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod, b);
       if (r && r.status === 200 && durum.panelArayuz && durum.panelArayuz.teslimGeri) {
         await durum.panelArayuz.teslimGeri();
@@ -558,6 +561,7 @@ function geriDugmesi(s, yol) {
   }
   const b = dugme(geriAlMetni(s), "kucuk", () => {
     if (b.dataset.emin === "1") {
+      delete b.dataset.emin;
       islem(yol + "geri", { beklenen: s.durum }, geriAlMetni(s) + " · kod " + s.kod, b);
       return;
     }
@@ -880,6 +884,7 @@ function islemHucresi(s, ilk, son, ad) {
     }
     const iptal = dugme("İptal", "kucuk tehlike destek-yasak", () => {
       if (iptal.dataset.emin === "1") {
+        delete iptal.dataset.emin;
         islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal);
         return;
       }
@@ -995,9 +1000,12 @@ function yagFormu(s, yol) {
       mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
       return;
     }
+    const aktifEl = document.activeElement;
+    if (aktifEl && form.contains(aktifEl) && typeof aktifEl.blur === "function") {
+      aktifEl.blur();
+    }
     islem(yol + "yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod, kaydet);
   });
-  setTimeout(() => giris.focus(), 0);
   return form;
 }
 
@@ -1007,6 +1015,8 @@ function yagFormu(s, yol) {
  * "Yağ yaz" formu hiç açılmıyordu.
  */
 async function ciz(zorla = false) {
+  zorla = Boolean(zorla || durum.zorlaCiz);
+  durum.zorlaCiz = false;
   const v = durum.veri;
   if (!v || durum.kantarCihazi || !$("tablo")) {
     return;

@@ -14,6 +14,7 @@ const PM = await yukle("panel-menu.js");
 const VH = await yukle("v6Hesap.js");
 const SH = await yukle("sahaHesap.js");
 const CR = await yukle("cari.js");
+const OR = await yukle("ortak.js");
 
 let n = 0;
 let bad = 0;
@@ -160,6 +161,44 @@ function esit(a, b, m) {
       kasaJs.includes('"3 · Ödeme"'),
     "H2 teslim ekranındaki 1-2-3 düzeni korunur"
   );
+}
+
+// ---------------------------------------------------------------- H3: Yağ yazıp Enter ve ⋯ → Evet, iptal anında yenileme
+{
+  const ofJs = oku(js, "ofis.js");
+  check(
+    ofJs.includes("zorla = Boolean(zorla || durum.zorlaCiz);") && ofJs.includes("durum.zorlaCiz = false;"),
+    "H3 ciz() tek seferlik zorlaCiz bayrağını işler; periyodik yenilemede false (E1 korunur)"
+  );
+  const islemGovde = (ofJs.match(/async function islem\([\s\S]*?\n\}/) || [""])[0];
+  check(
+    islemGovde.includes("durum.acik = null;") &&
+      islemGovde.includes("durum.menu = null;") &&
+      islemGovde.includes("durum.zorlaCiz = true;") &&
+      islemGovde.includes("await yukle();"),
+    "H3 islem() sonrası durum kapanır ve zorlaCiz ile tablo anında yenilenir"
+  );
+  const yagGovde = (ofJs.match(/function yagFormu\(s, yol\) \{[\s\S]*?\n\}/) || [""])[0];
+  check(
+    yagGovde.includes('form.addEventListener("submit"') &&
+      yagGovde.includes("aktifEl.blur()") &&
+      yagGovde.includes('islem(yol + "yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod, kaydet);'),
+    "H3 yağ formunda Enter ve Kaydet aynı submit yolunu kullanır, gönderim öncesi input odağı kaldırılır"
+  );
+  check(
+    ofJs.includes('if (iptal.dataset.emin === "1") {\n        delete iptal.dataset.emin;\n        islem(yol + "iptal"'),
+    "H3 Evet, iptal tıklandığında data-emin temizlenir, satır kilitte kalmaz"
+  );
+  check(
+    ofJs.includes('if (b.dataset.emin === "1") {\n      delete b.dataset.emin;\n      islem(yol + "geri"') &&
+      ofJs.includes('if (b.dataset.emin === "1") {\n      delete b.dataset.emin;\n      const r = await islem(yol + "geri"'),
+    "H3 geri al onay düğmelerinde de data-emin temizlenir"
+  );
+  // Enter sonrası blur + durum.acik=null iken cizimKilitleri biten tablosunu kilitlemez; arka plan yenileme hâlâ kilitler
+  const sira = [{ id: 1, durum: "bitti" }, { id: 2, durum: "sirada" }];
+  esit(OR.cizimKilitleri({ sira, acik: 1, odak: { aktif: false, biten: true } }), { aktif: false, biten: true }, "H3 yazarken arka plan yenilemesi hâlâ Bitenler'i korur");
+  esit(OR.cizimKilitleri({ sira, acik: null, odak: { aktif: false, biten: false } }), { aktif: false, biten: false }, "H3 submit + blur sonrası Bitenler kilitsiz yenilenir");
+  esit(OR.cizimKilitleri({ sira, menu: null, onay: { aktif: false, biten: false } }), { aktif: false, biten: false }, "H3 iptal + data-emin temizliği sonrası Canlı sıra kilitsiz yenilenir");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");
