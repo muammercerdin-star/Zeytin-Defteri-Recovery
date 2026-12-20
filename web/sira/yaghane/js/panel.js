@@ -7,7 +7,7 @@ import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
-import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
+import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
 import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, aramaHedefSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
@@ -275,6 +275,7 @@ function sayfalariKur(main, p) {
   panel.kaplar.get("ayarlar").append(aracAyarKabi());
   panel.kaplar.get("ayarlar").append(personelAyarKabi());
   panel.kaplar.get("ayarlar").append(bakimAyarKabi());
+  panel.kaplar.get("ayarlar").append(stokAyarKabi());
   panel.kaplar.get("ozet").append(stokGostergeKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));

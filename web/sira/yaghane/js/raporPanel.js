@@ -615,7 +615,7 @@ function stokBolumu(sonuc) {
 
   const kartlar = el("div", "panel-ozet-kartlar panel-kasa-kartlar");
   kartlar.append(
-    kartKutusu("Tank girişi", ltYaz(s.tankGirisLt), s.tankHareketSayisi + " hareket", "giris"),
+    kartKutusu("Tank girişi", ltYaz(s.tankGirisLt), s.tankHareketSayisi + " hareket · hak yağı " + ltYaz(s.hakYagGirisLt), "giris"),
     kartKutusu("Tank çıkışı", ltYaz(s.tankCikisLt), null, "cikis"),
     kartKutusu("Tank net hareket", (s.tankNetLt > 0 ? "+" : "") + ltYaz(s.tankNetLt), s.depoMevcutLt !== null ? "Anlık depo " + ltYaz(s.depoMevcutLt) : null),
     kartKutusu("Pirina", tonYaz(s.pirinaTon), s.pirinaGunSayisi + " günde kayıtlı")

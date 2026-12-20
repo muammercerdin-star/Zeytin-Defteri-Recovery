@@ -4,7 +4,7 @@
 import { tlYaz } from "./cari.js";
 import { KASA_SEKILLERI, kategoriAdi, sayilirMi } from "./kasaHesap.js";
 import { randimanGunlerden, yagsizNotu } from "./ortak.js";
-import { TANK_TURLERI } from "./stokHesap.js";
+import { TANK_TURLERI, hakYagiHareketiMi } from "./stokHesap.js";
 
 export const DONEMLER = [
   { id: "gun", ad: "Gün" },
@@ -685,6 +685,7 @@ function stokHesapla(depoHareketler, tanklar, pirinaGunler, bas, son, gunBaslang
   const turToplam = new Map();
   let tankGirisLt = 0;
   let tankCikisLt = 0;
+  let hakYagGirisLt = 0;
   let tankHareketSayisi = 0;
 
   for (const h of depoHareketler || []) {
@@ -707,6 +708,9 @@ function stokHesapla(depoHareketler, tanklar, pirinaGunler, bas, son, gunBaslang
     if (h.yon === "GIRIS") {
       tankGirisLt += lt;
       k.girisLt += lt;
+      if (hakYagiHareketiMi(h, tankTurHarita)) {
+        hakYagGirisLt += lt;
+      }
     } else {
       tankCikisLt += lt;
       k.cikisLt += lt;
@@ -718,6 +722,7 @@ function stokHesapla(depoHareketler, tanklar, pirinaGunler, bas, son, gunBaslang
 
   tankGirisLt = yuvarla2(tankGirisLt);
   tankCikisLt = yuvarla2(tankCikisLt);
+  hakYagGirisLt = yuvarla2(hakYagGirisLt);
   const tankNetLt = yuvarla2(tankGirisLt - tankCikisLt);
 
   const tankTurleri = [];
@@ -757,6 +762,7 @@ function stokHesapla(depoHareketler, tanklar, pirinaGunler, bas, son, gunBaslang
     tankGirisLt,
     tankCikisLt,
     tankNetLt,
+    hakYagGirisLt,
     tankHareketSayisi,
     tankTurleri,
     depoMevcutLt,
@@ -922,6 +928,7 @@ export function raporCsvOlustur(ozet, bilgi) {
     satirlar.push([]);
     satirlar.push(["STOK VE PİRİNA", "Değer"]);
     satirlar.push(["Tank girişi (lt)", csvSayi(ozet.stok.tankGirisLt, 2)]);
+    satirlar.push(["Alınan hak yağı (lt)", csvSayi(ozet.stok.hakYagGirisLt, 2)]);
     satirlar.push(["Tank çıkışı (lt)", csvSayi(ozet.stok.tankCikisLt, 2)]);
     satirlar.push(["Tank net değişim (lt)", csvSayi(ozet.stok.tankNetLt, 2)]);
     satirlar.push(["Pirina (ton)", csvSayi(ozet.stok.pirinaTon, 2)]);
@@ -1018,6 +1025,7 @@ export function a4RaporVerisi(ozet, bilgi) {
   if (ozet.stok) {
     const s = ozet.stok;
     stokSatirlari.push(["Tank girişi", ltYaz(s.tankGirisLt)]);
+    stokSatirlari.push(["Alınan hak yağı", ltYaz(s.hakYagGirisLt)]);
     stokSatirlari.push(["Tank çıkışı", ltYaz(s.tankCikisLt)]);
     stokSatirlari.push(["Tank net hareket", (s.tankNetLt > 0 ? "+" : "") + ltYaz(s.tankNetLt)]);
     for (const t of s.tankTurleri) {

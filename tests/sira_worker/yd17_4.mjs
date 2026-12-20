@@ -9,6 +9,7 @@ const dir = join(root, "cloud/zeytin-sira");
 const { handle } = await import(join(dir, "worker.js"));
 const API = await import(join(dir, "src/api.mjs"));
 const S = await import(join(dir, "src/sema.mjs"));
+const A = await import(join(root, "web/sira/yaghane/js/anahtar.js"));
 const tohum = await import(join(dir, "tohum.mjs"));
 
 let n = 0;
@@ -51,12 +52,12 @@ function op() {
   return "op-yd174-" + opSayac + "-abcdef123456";
 }
 
-async function ortamKur(basZaman) {
+async function ortamKur(basZaman, ekGocler = []) {
   API.kapOnbellegiSifirla();
   S.sutunOnbellegiSifirla();
   const db = new D1();
   db.exec(readFileSync(join(dir, "schema.sql"), "utf8"));
-  for (const g of TUM_GOCLER) {
+  for (const g of [...TUM_GOCLER, ...ekGocler]) {
     db.exec(readFileSync(join(dir, g), "utf8"));
   }
   const a = tohum.argumanlar([
@@ -175,6 +176,144 @@ async function ortamKur(basZaman) {
   const gun2 = await o.istek("GET", "/api/yaghane/gun", undefined, P);
   esit(gun2.body.ayar.kabul.sezon_randiman, gun2.body.ozet.sezon_randiman, "P1: Kantar sezon ortalaması ile Gösterge sezon ortalaması aynı kaynak");
   esit(gun2.body.ozet.sezon_yagsiz, 5, "P1: kabul açıkken de sezon_yagsiz = 5");
+}
+
+// ===================================================================== P5: Hak yağı deposu, goc-hak-tank.sql, karışık ödeme ve geri alma
+{
+  const T20 = Date.parse("2026-12-20T09:00:00Z");
+
+  // 1) Göçsüz veritabanında varsayilan_hak_tank_id 503 GOC_GEREKLI döner, diğer ayarlar çalışır
+  const o0 = await ortamKur(T20, []);
+  const P0 = await o0.giris("patron1", "patron-sifresi-1");
+  const r503 = await o0.istek("PUT", "/api/yaghane/ayar", { varsayilan_hak_tank_id: 1 }, P0);
+  esit([r503.status, r503.body.hata], [503, "GOC_GEREKLI"], "P5 göçsüz: varsayilan_hak_tank_id 503 GOC_GEREKLI");
+
+  // 2) goc-hak-tank.sql uygulanmış ortam + tekrar çalıştırma güvenliği
+  const o = await ortamKur(T20, ["goc-hak-tank.sql"]);
+  let ikinciHata = false;
+  try {
+    o.db.exec(readFileSync(join(dir, "goc-hak-tank.sql"), "utf8"));
+  } catch {
+    ikinciHata = true;
+  }
+  check(ikinciHata, "P5: goc-hak-tank.sql ikinci kez çalıştırıldığında duplicate column ile durur");
+
+  const P = await o.giris("patron1", "patron-sifresi-1");
+  const sir = A.yeniSir();
+  const izDeger = await A.iz(sir, "ortahan");
+  const vk = await A.veriAnahtari(sir, "ortahan");
+  const hBaslik = { ...P, "X-Anahtar-Izi": izDeger };
+  esit((await o.istek("PUT", "/api/yaghane/anahtar", { iz: izDeger }, P)).status, 200, "P5: anahtar izi yazıldı");
+  esit((await o.istek("PUT", "/api/yaghane/ayar", { kasa_acik: 1, hak_orani: 10, ucret_kg: 5 }, P)).status, 200, "P5: kasa + hak %10 + 5 TL/kg açıldı");
+
+  // Tanklar: 1 pasif HAK tankı, 1 aktif EMANET tankı, 1 aktif ALIM tankı (varsayılan seçilecek)
+  const tHakPasif = await o.istek("POST", "/api/yaghane/depo", { islem: "tank_ekle", ad: "Eski Hak", tur: "HAK", kapasite_lt: 2000, aktif: 0 }, P);
+  const tEmanet = await o.istek("POST", "/api/yaghane/depo", { islem: "tank_ekle", ad: "Emanet 1", tur: "EMANET", kapasite_lt: 2000, aktif: 1 }, P);
+  const tVarsayilan = await o.istek("POST", "/api/yaghane/depo", { islem: "tank_ekle", ad: "Ana Tank", tur: "ALIM", kapasite_lt: 5000, aktif: 1 }, P);
+  esit([tHakPasif.status, tEmanet.status, tVarsayilan.status], [201, 201, 201], "P5: 3 tank oluşturuldu");
+
+  // Pasif veya EMANET tank varsayılan seçilemez
+  esit((await o.istek("PUT", "/api/yaghane/ayar", { varsayilan_hak_tank_id: tHakPasif.body.tank.id }, P)).status, 409, "P5: pasif tank varsayılan seçilemez");
+  esit((await o.istek("PUT", "/api/yaghane/ayar", { varsayilan_hak_tank_id: tEmanet.body.tank.id }, P)).status, 409, "P5: EMANET tankı varsayılan seçilemez");
+  const aySec = await o.istek("PUT", "/api/yaghane/ayar", { varsayilan_hak_tank_id: tVarsayilan.body.tank.id }, P);
+  esit([aySec.status, aySec.body.varsayilan_hak_tank_id], [200, tVarsayilan.body.tank.id], "P5: aktif Ana Tank varsayılan hak tankı seçildi");
+
+  // Üretici aç
+  const uOp = op();
+  const uRes = await o.istek(
+    "POST",
+    "/api/yaghane/uretici",
+    { op_id: uOp, veri_sifreli: await A.kayitSifrele(vk, "ortahan", "uretici", uOp, { ad: "Ali Çiftçi", koy: "Kırkağaç" }) },
+    hBaslik
+  );
+  esit(uRes.status, 201, "P5: üretici açıldı");
+  const uid = uRes.body.uretici.id;
+
+  // Sıra 1: 450 lt yağ çıktı (teorik sira.hak_yag = 45 lt!), ama NAKİT ödendi (stok.hak_lt = 0)
+  const s1 = await o.istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "dokme", kasa: 0, kg: 2250 }, P);
+  await o.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/baslat", { op_id: op() }, P);
+  await o.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/bitti", { op_id: op() }, P);
+  await o.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/yag", { op_id: op(), yag_kg: 450 }, P);
+  const t1Op = op();
+  const c1Op = op();
+  const tes1 = await o.istek(
+    "POST",
+    "/api/yaghane/sira/" + s1.body.id + "/teslim",
+    {
+      op_id: t1Op,
+      uretici_id: uid,
+      hareketler: [
+        {
+          op_id: c1Op,
+          tahsilat: false,
+          veri_sifreli: await A.kayitSifrele(vk, "ortahan", "cari_hareket", c1Op, {
+            yon: "B",
+            tur: "SIKIM",
+            tutar_kurus: 1125000,
+            kg: 2250,
+            yag: 450,
+            hak_lt: 0,
+            ucret_sekli: "para",
+          }),
+        },
+      ],
+      kasa: [],
+      stok: { hak_lt: 0, emanet_lt: 0, teneke16: 0, bidon5: 0 },
+    },
+    hBaslik
+  );
+  esit(tes1.status, 200, "P5: nakit/veresiye teslim başarılı");
+  const gunNakit = await o.istek("GET", "/api/yaghane/gun", undefined, P);
+  esit(gunNakit.body.ayar.bugun_hak_yag_lt, 0, "P5: teorik sira.hak_yag=45 olsa da para ödemesinde bugun_hak_yag_lt = 0");
+  esit(gunNakit.body.ayar.varsayilan_hak_tank_id, tVarsayilan.body.tank.id, "P5: /gun varsayilan_hak_tank_id döndürür");
+
+  // Sıra 2: karışık ödeme → 25 lt hak yağı alındı; aktif HAK tankı olmadığı için varsayılan Ana Tank'a girmeli!
+  const s2 = await o.istek("POST", "/api/yaghane/sira", { op_id: op(), kap: "dokme", kasa: 0, kg: 1500 }, P);
+  await o.istek("POST", "/api/yaghane/sira/" + s2.body.id + "/baslat", { op_id: op() }, P);
+  await o.istek("POST", "/api/yaghane/sira/" + s2.body.id + "/bitti", { op_id: op() }, P);
+  await o.istek("POST", "/api/yaghane/sira/" + s2.body.id + "/yag", { op_id: op(), yag_kg: 300 }, P);
+  const t2Op = op();
+  const c2Op = op();
+  const tes2 = await o.istek(
+    "POST",
+    "/api/yaghane/sira/" + s2.body.id + "/teslim",
+    {
+      op_id: t2Op,
+      uretici_id: uid,
+      hareketler: [
+        {
+          op_id: c2Op,
+          tahsilat: false,
+          veri_sifreli: await A.kayitSifrele(vk, "ortahan", "cari_hareket", c2Op, {
+            yon: "B",
+            tur: "SIKIM",
+            tutar_kurus: 125000,
+            kg: 1500,
+            yag: 300,
+            hak_lt: 25,
+            ucret_sekli: "karisik",
+          }),
+        },
+      ],
+      kasa: [],
+      stok: { hak_lt: 25, hak_op_id: t2Op + "-sh", emanet_lt: 0, teneke16: 0, bidon5: 0 },
+    },
+    hBaslik
+  );
+  esit(tes2.status, 200, "P5: karışık teslim varsayılan tanka hak yağı yazdı");
+  const depo2 = await o.istek("GET", "/api/yaghane/depo", undefined, P);
+  const anaTank = depo2.body.tanklar.find((x) => x.id === tVarsayilan.body.tank.id);
+  esit(anaTank.dolu_lt, 25, "P5: 25 lt hak yağı Ayarlar'daki varsayılan Ana Tank'a girdi");
+  const gunKarisik = await o.istek("GET", "/api/yaghane/gun", undefined, P);
+  esit(gunKarisik.body.ayar.bugun_hak_yag_lt, 25, "P5: /gun bugun_hak_yag_lt = 25 lt (varsayılan tanktan)");
+
+  // 30 dk içinde teslimi geri alma: stok girişi geri alınır ve bugun_hak_yag_lt tekrar 0 olur!
+  const geri = await o.istek("POST", "/api/yaghane/sira/" + s2.body.id + "/geri", { op_id: op(), beklenen: "teslim" }, P);
+  esit(geri.status, 200, "P5: teslim geri alındı");
+  const depoGeri = await o.istek("GET", "/api/yaghane/depo", undefined, P);
+  esit(depoGeri.body.tanklar.find((x) => x.id === tVarsayilan.body.tank.id).dolu_lt, 0, "P5: teslim geri alınınca depodaki hak yağı 0 lt");
+  const gunGeri = await o.istek("GET", "/api/yaghane/gun", undefined, P);
+  esit(gunGeri.body.ayar.bugun_hak_yag_lt, 0, "P5: teslim geri alınınca /gun bugun_hak_yag_lt = 0 lt");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (sunucu)");

@@ -304,3 +304,60 @@ export function teslimStokPlani(girdi) {
   }
   return plan;
 }
+
+const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
+const SAAT_DESENI = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
+
+function stokYaghaneGunu(ms, gunBaslangic) {
+  const m = SAAT_DESENI.exec(String(gunBaslangic || ""));
+  const dk = m ? Number(m[1]) * 60 + Number(m[2]) : 5 * 60;
+  return new Date(Number(ms) + TR_OFFSET_MS - dk * 60000).toISOString().slice(0, 10);
+}
+
+/**
+ * YD17.4 (P5): Bir stok hareketi gerçek hak yağı girişi mi?
+ * Geri alınmış (silindi = 1) ya da çıkış hareketleri hariç; hem HAK türündeki tanka girişleri hem de
+ * teslimde varsayılan tanka yazılan hak yağı girişlerini (sira_id dolu ve op_id "-sh" ile biten) kapsar.
+ */
+export function hakYagiHareketiMi(h, tankTurHarita = null) {
+  if (!h || Number(h.silindi) === 1 || h.yon !== "GIRIS") {
+    return false;
+  }
+  const tur = h.tank_tur || (tankTurHarita && tankTurHarita.get(Number(h.tank_id))) || null;
+  if (tur === "HAK") {
+    return true;
+  }
+  const op = typeof h.op_id === "string" ? h.op_id : "";
+  return h.sira_id !== null && h.sira_id !== undefined && op.endsWith("-sh");
+}
+
+/**
+ * YD17.4 (P5): [bas, son] aralığındaki gerçek hak yağı girişleri toplamı (lt), geri almalar düşülmüş.
+ * Teorik sira.hak_yag değil, stok_hareket tablosundaki gerçek girişleri kullanır.
+ */
+export function gercekHakYagiLt(hareketler, bas, son, gunBaslangic = "05:00", tanklar = null) {
+  const tankTurHarita = new Map();
+  for (const t of Array.isArray(tanklar) ? tanklar : []) {
+    if (t && t.id !== undefined && t.id !== null) {
+      tankTurHarita.set(Number(t.id), t.tur || "DIGER");
+    }
+  }
+  let toplam = 0;
+  for (const h of Array.isArray(hareketler) ? hareketler : []) {
+    if (!hakYagiHareketiMi(h, tankTurHarita)) {
+      continue;
+    }
+    const lt = Number(h.lt);
+    if (!Number.isFinite(lt) || lt <= 0) {
+      continue;
+    }
+    if (bas || son) {
+      const hGun = h.gun || (h.zaman !== undefined && h.zaman !== null ? stokYaghaneGunu(h.zaman, gunBaslangic) : null);
+      if (!hGun || (bas && hGun < bas) || (son && hGun > son)) {
+        continue;
+      }
+    }
+    toplam += lt;
+  }
+  return yuvarla2(toplam);
+}

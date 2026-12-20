@@ -361,6 +361,7 @@ public final class PatronRaporActivity extends Activity {
         LinearLayout kart = YaghaneUi.card(this);
         kart.addView(YaghaneUi.text(this, "STOK VE PİRİNA", 12, YaghaneUi.MUTED, true));
         satirEkle(kart, "Tank girişi", "+" + RaporModel.ltYaz(s.tankGirisLt), YaghaneUi.GREEN);
+        satirEkle(kart, "Alınan hak yağı", RaporModel.ltYaz(s.hakYagGirisLt), YaghaneUi.AMBER);
         satirEkle(kart, "Tank çıkışı", "−" + RaporModel.ltYaz(s.tankCikisLt), YaghaneUi.CORAL);
         String netMetin = (s.tankNetLt > 0.0 ? "+" : "") + RaporModel.ltYaz(s.tankNetLt);
         satirEkle(kart, "Tank net hareket", netMetin, YaghaneUi.TEXT);

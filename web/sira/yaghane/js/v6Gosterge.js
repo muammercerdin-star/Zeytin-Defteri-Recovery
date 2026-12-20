@@ -8,7 +8,8 @@ import { el } from "./ortak.js";
 import { gostergeHaftaSerisi, gostergeRaporVerisi } from "./gosterge.js";
 import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari, kasaGunSatirlari, kasaOncekiKapanis } from "./kasaDefteri.js";
 import { gunKaydir } from "./raporHesap.js";
-import { YOK, bugunKazancOzeti, dikkatSeridi, kasaSekilOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
+import { stokV6Ozeti } from "./stok.js";
+import { YOK, bugunAlinanHakYagi, bugunKazancOzeti, dikkatSeridi, kasaSekilOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
 const g = { kap: null, veri: null, anahtarDurumu: null, cari: null, gorunur: false, zamanlayici: 0 };
@@ -174,8 +175,8 @@ function kartCiz(k) {
   kart.append(alt);
 }
 
-function kartlarCiz(kasaSatirlari) {
-  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri(), g.cari);
+function kartlarCiz(kasaSatirlari, stok) {
+  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri(), g.cari, stok);
   for (const k of kartlar) {
     kartCiz(k);
   }
@@ -221,7 +222,7 @@ function randimanCiz() {
   }
 }
 
-function altCiz(kasaSatirlari) {
+function altCiz(kasaSatirlari, stok) {
   const ayar = (g.veri && g.veri.ayar) || {};
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
   const kasaBos = $("v6-kasa-bos");
@@ -231,7 +232,9 @@ function altCiz(kasaSatirlari) {
   }
   const sekil = $("v6-kasa-sekil");
   if (sekil) {
-    const parcalar = kasaSekilOzeti(kasaSatirlari);
+    const birim = ayar.yag_birimi === "kg" ? "kg" : "litre";
+    const bugunHak = bugunAlinanHakYagi(g.veri, stok);
+    const parcalar = kasaSekilOzeti(kasaSatirlari, bugunHak, birim);
     sekil.textContent = parcalar ? parcalar.join(" · ") : YOK;
     sekil.classList.toggle("gizli", !defter);
   }
@@ -328,12 +331,13 @@ function ciz() {
     return;
   }
   const kasaSatirlari = kasaBugunSatirlari();
+  const stok = stokV6Ozeti();
   patronOzetCiz(kasaSatirlari);
-  kartlarCiz(kasaSatirlari);
+  kartlarCiz(kasaSatirlari, stok);
   kazancCiz(kasaSatirlari);
   dikkatCiz();
   randimanCiz();
-  altCiz(kasaSatirlari);
+  altCiz(kasaSatirlari, stok);
 }
 
 /** Kasa satırları ve haftalık rapor kendi modüllerinde eşzamansız gelir; kısa bir gecikmeyle bir kez daha çizilir. */

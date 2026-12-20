@@ -214,6 +214,7 @@ public final class RaporModelTest {
                 esitDouble(st.tankGirisLt, bs.getDouble("tankGirisLt"), ad + ": tankGirisLt");
                 esitDouble(st.tankCikisLt, bs.getDouble("tankCikisLt"), ad + ": tankCikisLt");
                 esitDouble(st.tankNetLt, bs.getDouble("tankNetLt"), ad + ": tankNetLt");
+                esitDouble(st.hakYagGirisLt, bs.getDouble("hakYagGirisLt"), ad + ": hakYagGirisLt");
                 esit(st.tankHareketSayisi, bs.getInt("tankHareketSayisi"), ad + ": tankHareketSayisi");
                 esitDouble(st.depoMevcutLt, opsDouble(bs, "depoMevcutLt"), ad + ": depoMevcutLt");
                 esitDouble(st.pirinaTon, bs.getDouble("pirinaTon"), ad + ": pirinaTon");

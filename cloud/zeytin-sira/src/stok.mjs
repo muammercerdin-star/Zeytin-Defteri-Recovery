@@ -2,7 +2,7 @@
 // Litre, adet ve günlük pirina tonu düz (anonim işletme sayısı); açıklama, düzeltme sebebi, tedarikçi, birim fiyat,
 // tutar ve not tarayıcıda fabrika anahtarıyla şifrelenir (aciklama_sifreli: "1." + b64u(iv || şifreli)).
 // Sunucu şifreli içeriği okuyamaz ve hiçbir şeyi loglamaz. Telefon numarası kabul edilmez.
-import { gocOlayVar, gocStokVar, gocStokYesilVar, sutunVar } from "./sema.mjs";
+import { gocHakTankVar, gocOlayVar, gocStokVar, gocStokYesilVar, sutunVar } from "./sema.mjs";
 import { gunBasiMs, sonrakiGun, yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 
@@ -20,6 +20,7 @@ export const PIRINA_LIMIT_EN_COK = 365;
 
 const GOC_STOK = "Yağ deposu ve stok takibi için veritabanı güncellemesi (goc-stok.sql) henüz uygulanmadı.";
 const GOC_STOK_YESIL = "Yeşil bidon stok takibi için veritabanı güncellemesi (goc-stok-2.sql) henüz uygulanmadı.";
+const GOC_HAK_TANK = "Varsayılan hak yağı tankı için veritabanı güncellemesi (goc-hak-tank.sql) henüz uygulanmadı.";
 const AD_EN_COK = 60;
 const KAPASITE_EN_COK = 1000000;
 const LITRE_EN_COK = 1000000;
@@ -397,15 +398,72 @@ export async function stokOlayBilgisiEkle(db, o, liste) {
   }
 }
 
+async function bugunHakYagiHesapla(db, yaghaneId, gun, gunBaslangic) {
+  if (!gun) {
+    return 0;
+  }
+  const basMs = gunBasiMs(gun, gunBaslangic);
+  const sonMs = gunBasiMs(sonrakiGun(gun), gunBaslangic);
+  const r = await db.prepare(
+    "SELECT COALESCE(SUM(h.lt), 0) AS toplam FROM stok_hareket h " +
+      "LEFT JOIN tank t ON t.id = h.tank_id AND t.yaghane_id = h.yaghane_id " +
+      "WHERE h.yaghane_id = ? AND h.silindi = 0 AND h.yon = 'GIRIS' " +
+      "AND h.zaman >= ? AND h.zaman < ? " +
+      "AND (t.tur = 'HAK' OR (h.sira_id IS NOT NULL AND h.op_id LIKE '%-sh'))"
+  ).bind(yaghaneId, basMs, sonMs).first();
+  return yuvarla2(Number(r && r.toplam) || 0);
+}
+
+/** PUT /api/yaghane/ayar: varsayilan_hak_tank_id (null | aktif EMANET olmayan tank kimliği). Göç yoksa 503 GOC_GEREKLI. */
+export async function stokHakTankAyariYaz(db, o, veri, sonuc, Hata) {
+  if (veri.varsayilan_hak_tank_id === undefined) {
+    return;
+  }
+  if (!(await gocHakTankVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_HAK_TANK);
+  }
+  if (!(await gocStokVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_STOK);
+  }
+  let yeniId = null;
+  if (veri.varsayilan_hak_tank_id !== null && veri.varsayilan_hak_tank_id !== "") {
+    const tid = tamSayi(veri.varsayilan_hak_tank_id, 1, Number.MAX_SAFE_INTEGER);
+    if (tid === null) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Varsayılan hak yağı tankı kimliği geçersiz.");
+    }
+    const tank = await db.prepare("SELECT id, tur, aktif FROM tank WHERE id = ? AND yaghane_id = ?")
+      .bind(tid, o.yaghane_id)
+      .first();
+    if (!tank) {
+      throw new Hata(404, "YOK", "Seçilen tank bulunamadı.");
+    }
+    if (Number(tank.aktif) !== 1) {
+      throw new Hata(409, "PASIF_TANK", "Pasif tank varsayılan hak yağı tankı seçilemez.");
+    }
+    if (tank.tur === "EMANET") {
+      throw new Hata(409, "TANK_UYGUN_DEGIL", "Üretici emanet tankı hak yağı tankı olarak seçilemez.");
+    }
+    yeniId = Number(tank.id);
+  }
+  await db.prepare("UPDATE yaghane SET varsayilan_hak_tank_id = ? WHERE id = ?")
+    .bind(yeniId, o.yaghane_id)
+    .run();
+  sonuc.varsayilan_hak_tank_id = yeniId;
+}
+
 /** GET /api/yaghane/gun ayar.stok_* alanları (K10b: tek oturum, tek yaghane satırı ve paralel sorgu). */
-export async function stokGunAlani(db, yaghaneId, kasaAcik, ySatir = null) {
+export async function stokGunAlani(db, yaghaneId, kasaAcik, ySatir = null, gun = null, gunBaslangic = "05:00") {
   const acik = Boolean(kasaAcik && (await gocStokVar(db)));
   if (!acik) {
     return { stok_acik: false, depo_uyari_sayisi: 0, ambalaj_uyari_sayisi: 0 };
   }
-  const [tanklar, ambalaj] = await Promise.all([
+  const hakTankGoc = ySatir
+    ? Object.prototype.hasOwnProperty.call(ySatir, "varsayilan_hak_tank_id")
+    : await gocHakTankVar(db);
+  const [tanklar, ambalaj, bugunHakLt] = await Promise.all([
     tanklariHesapla(db, yaghaneId),
     ambalajDurumuHesapla(db, yaghaneId, ySatir),
+    bugunHakYagiHesapla(db, yaghaneId, gun, gunBaslangic),
   ]);
   const depoUyari = tanklar.filter((t) => t.uyari).length;
   let ambUyari = 0;
@@ -418,11 +476,23 @@ export async function stokGunAlani(db, yaghaneId, kasaAcik, ySatir = null) {
   if (ambalaj.stok.BIDON_YESIL && ambalaj.stok.BIDON_YESIL.uyari) {
     ambUyari++;
   }
-  return {
+  const alan = {
     stok_acik: true,
     depo_uyari_sayisi: depoUyari,
     ambalaj_uyari_sayisi: ambUyari,
+    bugun_hak_yag_lt: bugunHakLt,
   };
+  if (hakTankGoc) {
+    let varsayilan = null;
+    if (ySatir && Object.prototype.hasOwnProperty.call(ySatir, "varsayilan_hak_tank_id")) {
+      varsayilan = bosIse(ySatir.varsayilan_hak_tank_id) ? null : Number(ySatir.varsayilan_hak_tank_id);
+    } else {
+      const yr = await db.prepare("SELECT varsayilan_hak_tank_id FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+      varsayilan = yr && !bosIse(yr.varsayilan_hak_tank_id) ? Number(yr.varsayilan_hak_tank_id) : null;
+    }
+    alan.varsayilan_hak_tank_id = varsayilan;
+  }
+  return alan;
 }
 
 /** GET /api/yaghane/gun yanıtına ayar.stok_acik ve stok_uyari sayısını ekler (0 satır silme sarmalayıcısı). */
@@ -441,6 +511,13 @@ export async function stokGunYaniti(request, env, simdi, bakimGunYanitiFn, gunLi
 // ---------------------------------------------------------------- Teslim ve 30 dk geri alma entegrasyonu
 
 async function otomatikTankBulVeyaAc(db, yaghaneId, tur, istenenId, Hata) {
+  let varsayilanHakId = null;
+  if (tur === "HAK" && (await gocHakTankVar(db))) {
+    const yr = await db.prepare("SELECT varsayilan_hak_tank_id FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+    if (yr && !bosIse(yr.varsayilan_hak_tank_id)) {
+      varsayilanHakId = Number(yr.varsayilan_hak_tank_id);
+    }
+  }
   if (istenenId !== undefined && istenenId !== null) {
     const tid = tamSayi(istenenId, 1, Number.MAX_SAFE_INTEGER);
     if (tid === null) {
@@ -449,7 +526,8 @@ async function otomatikTankBulVeyaAc(db, yaghaneId, tur, istenenId, Hata) {
     const secili = await db.prepare("SELECT id, tur, aktif FROM tank WHERE id = ? AND yaghane_id = ?")
       .bind(tid, yaghaneId)
       .first();
-    if (!secili || secili.tur !== tur || Number(secili.aktif) !== 1) {
+    const turUygun = secili && (secili.tur === tur || (tur === "HAK" && varsayilanHakId === tid && secili.tur !== "EMANET"));
+    if (!secili || !turUygun || Number(secili.aktif) !== 1) {
       throw new Hata(409, "TANK_UYGUN_DEGIL", "Seçilen tank bu işlem için aktif değil.");
     }
     return Number(secili.id);
@@ -459,6 +537,14 @@ async function otomatikTankBulVeyaAc(db, yaghaneId, tur, istenenId, Hata) {
   ).bind(yaghaneId, tur).first();
   if (mevcut) {
     return Number(mevcut.id);
+  }
+  if (tur === "HAK" && varsayilanHakId !== null) {
+    const varsayilan = await db.prepare(
+      "SELECT id FROM tank WHERE id = ? AND yaghane_id = ? AND aktif = 1 AND tur != 'EMANET'"
+    ).bind(varsayilanHakId, yaghaneId).first();
+    if (varsayilan) {
+      return Number(varsayilan.id);
+    }
   }
   const hicVar = await db.prepare("SELECT 1 AS x FROM tank WHERE yaghane_id = ? AND tur = ? LIMIT 1")
     .bind(yaghaneId, tur)

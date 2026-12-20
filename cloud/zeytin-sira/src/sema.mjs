@@ -196,6 +196,11 @@ export async function gocStokYesilVar(db) {
   return sutunVar(db, "yaghane", "bidon_yesil_esik");
 }
 
+/** goc-hak-tank.sql (YD17.4 P5) uygulanmış mı: fabrikanın varsayılan hak yağı tankı. */
+export async function gocHakTankVar(db) {
+  return sutunVar(db, "yaghane", "varsayilan_hak_tank_id");
+}
+
 /** goc-kantar.sql'in eklediği sira sütunları (T8: brüt / ara / dara tartım, şifreli plaka, kaynak). */
 export const GOC_KANTAR_SUTUNLARI = [
   ["sira", "brut_kg"],

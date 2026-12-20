@@ -6,7 +6,7 @@ import { bugunBitenler, bugunToplami, randimanEki } from "./ozet.js";
 import { kg, randimanGunlerden, yagMiktar, yagsizNotu } from "./ortak.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
-import { AMBALAJ_TURLERI, litreMetni, tankDurumu, tonMetni } from "./stokHesap.js";
+import { AMBALAJ_TURLERI, gercekHakYagiLt, litreMetni, tankDurumu, tonMetni } from "./stokHesap.js";
 import { cariDonemOzeti, yaghaneGunu } from "./raporHesap.js";
 import { tlYaz } from "./cari.js";
 
@@ -167,7 +167,12 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
   const hesap = randimanGunlerden([t]);
   const ort = hesap.metin ? hesap.metin + randimanEki(veri) : YOK;
   const yagsiz = yagsizNotu(t.yagsiz);
-  const hak = bugunBitenler(veri).reduce((top, s) => top + sayi(s.hak_yag), 0);
+  let gercekHak = null;
+  if (stok && stok.depo && Array.isArray(stok.depo.hareketler)) {
+    gercekHak = gercekHakYagiLt(stok.depo.hareketler, veri.gun, veri.gun, gunBaslangic, stok.depo.tanklar);
+  } else if (veri.ayar && veri.ayar.bugun_hak_yag_lt !== undefined && veri.ayar.bugun_hak_yag_lt !== null) {
+    gercekHak = Math.round(sayi(veri.ayar.bugun_hak_yag_lt) * 100) / 100;
+  }
   const emanet = stok && stok.depo ? litreMetni(stok.depo.emanet_toplam_lt) : YOK;
   const stokAmb = bugunTeslimAmbalaji(stok && stok.ambalaj, veri.gun, gunBaslangic);
   const cariAmb = bugunCariAmbalaj(cariSatirlari, veri.gun, gunBaslangic);
@@ -216,9 +221,10 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
     ];
   }
   const uretimAlt = "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan" + (yagsiz ? " · " + yagsiz : "");
+  const hakDeger = gercekHak !== null ? yagMiktar(gercekHak, birim) + " hak yağı" : YOK;
   const degerler = [
     [kg(t.islenen_kg) + " → " + yag, uretimAlt, null],
-    [yagMiktar(Math.round(hak * 100) / 100, birim) + " hak yağı", "Depodaki üretici emaneti: " + emanet, null],
+    [hakDeger, "Depodaki üretici emaneti: " + emanet, null],
     [ambDeger, ambAlt, null],
     [cariDeger, cariAlt, cariSatir],
   ];

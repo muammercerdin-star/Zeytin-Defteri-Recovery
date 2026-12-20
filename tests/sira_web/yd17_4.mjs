@@ -13,6 +13,7 @@ const VP = await import(join(js, "v6ParaHesap.js"));
 const RH = await import(join(js, "raporHesap.js"));
 const C = await import(join(js, "cari.js"));
 const YH = await import(join(js, "yagciHesap.js"));
+const SH = await import(join(js, "stokHesap.js"));
 
 let n = 0;
 let bad = 0;
@@ -401,6 +402,57 @@ function esit(a, b, m) {
   check(!kdJs.includes("Bugün giren − çıkan (kart dahil)"), 'P4: eski "Bugün giren − çıkan (kart dahil)" kasaDefteri Gösterge kartından kaldırıldı');
   check(!v6hJs.includes('"Beklenen sıkım ücreti: "'), 'P4: Gösterge kasa kartından eski "Beklenen sıkım ücreti" kaldırıldı');
   check(v6gJs.includes('serit.id = "v6-bugun-kazanc"'), "P4: Gösterge tek satır kazanç şeridi (#v6-bugun-kazanc) eklendi");
+}
+
+// ===================================================================== P5: Hak yağı gerçek stok hareketinden (teorik sira.hak_yag değil)
+{
+  const GUN = "2026-12-20";
+  const MS = Date.parse("2026-12-20T09:00:00Z");
+  // Sırada teorik hak_yag = 45 lt görünüyor, ama nakit ödendiği için depoya giren 0 lt!
+  const veriTeorik = {
+    gun: GUN,
+    ayar: { yag_birimi: "litre", gun_baslangic: "05:00", kasa_acik: 1, kasa_gunu: GUN, stok_acik: true, bugun_hak_yag_lt: 0 },
+    ozet: { bekleyen: 0, bekleyen_kg: 0, islenen_kg: 2250, yag_kg: 450, biter: null },
+    sira: [{ id: 1, sira_no: 1, kod: "1111", gun: GUN, durum: "bitti", teslim: MS, kg: 2250, yag_kg: 450, hak_yag: 45 }],
+  };
+  const bosDepo = { depo: { tanklar: [{ id: 1, ad: "Hak Tankı", tur: "HAK", dolu_lt: 0, kapasite_lt: 5000, aktif: 1 }], hareketler: [], emanet_toplam_lt: 0 } };
+
+  const gsBos = VP.gunSonuKartlari(veriTeorik, bosDepo, true, []);
+  esit(gsBos[1].deger, "0 lt hak yağı", "P5 Gün sonu: teorik sira.hak_yag=45 olsa da gerçek giriş 0 → 0 lt hak yağı");
+  const bitenBos = V6.bitenlerOzeti(veriTeorik, [], "hazir", bosDepo);
+  esit(bitenBos[3].deger, "0 lt", "P5 Bitenler: teorik 45 değil gerçek 0 lt");
+  esit(V6.kasaSekilOzeti([], 0, "litre")[3], "Bugün alınan hak yağı: 0 lt", "P5 Gösterge: Bugün alınan hak yağı 0 lt");
+
+  // Gerçek hak yağı girişleri: 25 lt HAK tankına + 20 lt varsayılan ALIM tankına (-sh) + 10 lt geri alınmış (silindi=1) + 50 lt emanet (sayılmaz)
+  const hareketler = [
+    { id: 1, tank_id: 1, tank_tur: "HAK", yon: "GIRIS", lt: 25, sira_id: 1, op_id: "op-t1-sh", zaman: MS, silindi: 0 },
+    { id: 2, tank_id: 2, tank_tur: "ALIM", yon: "GIRIS", lt: 20, sira_id: 2, op_id: "op-t2-sh", zaman: MS + 1000, silindi: 0 },
+    { id: 3, tank_id: 1, tank_tur: "HAK", yon: "GIRIS", lt: 10, sira_id: 3, op_id: "op-t3-sh", zaman: MS + 2000, silindi: 1 }, // geri alınmış
+    { id: 4, tank_id: 3, tank_tur: "EMANET", yon: "GIRIS", lt: 50, sira_id: 4, op_id: "op-t4-se", zaman: MS + 3000, silindi: 0 }, // emanet, hak değil
+    { id: 5, tank_id: 1, tank_tur: "HAK", yon: "GIRIS", lt: 30, sira_id: 5, op_id: "op-dun-sh", zaman: MS - 86400000, silindi: 0 }, // dün hariç
+  ];
+  const tanklar = [
+    { id: 1, ad: "Hak Tankı", tur: "HAK", dolu_lt: 55, kapasite_lt: 5000, aktif: 1 },
+    { id: 2, ad: "Ana Tank", tur: "ALIM", dolu_lt: 20, kapasite_lt: 5000, aktif: 1 },
+    { id: 3, ad: "Emanet", tur: "EMANET", dolu_lt: 50, kapasite_lt: 5000, aktif: 1 },
+  ];
+  const doluStok = { depo: { tanklar, hareketler, emanet_toplam_lt: 50 } };
+
+  esit(SH.gercekHakYagiLt(hareketler, GUN, GUN, "05:00", tanklar), 45, "P5 gercekHakYagiLt: 25 + 20 = 45 lt (geri alınan 10 ve dün 30 hariç)");
+  esit(VP.gunSonuKartlari(veriTeorik, doluStok, true, [])[1].deger, "45 lt hak yağı", "P5 Gün sonu: gerçek 45 lt hak yağı");
+  esit(V6.bitenlerOzeti(veriTeorik, [], "hazir", doluStok)[3].deger, "45 lt", "P5 Bitenler: gerçek 45 lt");
+  esit(V6.v6UstKartlar(veriTeorik, [], false, null, null, doluStok)[1].alt, "Bugün alınan hak yağı: 45 lt", "P5 Gösterge üst kart: Bugün alınan hak yağı 45 lt");
+  const rap = RH.raporHesapla({
+    donem: "gun",
+    bugun: GUN,
+    gunBaslangic: "05:00",
+    raporGunler: [],
+    stokAcik: true,
+    depoHareketler: hareketler,
+    tanklar,
+    pirinaGunler: [],
+  });
+  esit(rap.stok.hakYagGirisLt, 45, "P5 Raporlar: gerçek alınan hak yağı 45 lt");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");

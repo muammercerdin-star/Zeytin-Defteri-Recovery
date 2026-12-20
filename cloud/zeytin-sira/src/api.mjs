@@ -30,7 +30,7 @@ import {
 } from "./guvenlik.mjs";
 import { bakimAyari, bakimAyariYaz, bakimGunYaniti, bakimIstegi, bakimOlayAdlariEkle } from "./bakim.mjs";
 import {
-  stokGunAlani, stokGunYaniti, stokIstegi, stokOlayBilgisiEkle, teslimGeriAlStokSorgulari, teslimStokHazirla, teslimStokSonrasi,
+  stokGunAlani, stokGunYaniti, stokHakTankAyariYaz, stokIstegi, stokOlayBilgisiEkle, teslimGeriAlStokSorgulari, teslimStokHazirla, teslimStokSonrasi,
 } from "./stok.mjs";
 import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
@@ -482,7 +482,7 @@ async function gunListesi(request, env, ctx, simdi) {
     smsGunAlani(env, o, satirlar, simdi, ySatir),
     destekGunAlani(env, o, request, simdi, ctx, siteOrigin(env, request), ySatir),
     bakimAyari(env.DB, o.yaghane_id, simdi, o.gun_baslangic, ySatir),
-    stokGunAlani(env.DB, o.yaghane_id, kasaAyar.kasa_acik, ySatir),
+    stokGunAlani(env.DB, o.yaghane_id, kasaAyar.kasa_acik, ySatir, gun, o.gun_baslangic),
   ]);
   const govde = {
     gun,
@@ -3897,6 +3897,7 @@ async function ayarDegistir(request, env, simdi) {
   await istasyonAyariYaz(env.DB, o, veri, sonuc, Hata);
   await kabulAyariYaz(env.DB, o, veri, sonuc, Hata);
   await dolumAyariYaz(env.DB, o, veri, sonuc, Hata);
+  await stokHakTankAyariYaz(env.DB, o, veri, sonuc, Hata);
   await yonetimAyariYaz(env.DB, o, veri, sonuc);
   await destekIzniYaz(env.DB, o, veri, sonuc, simdi);
   return json(sonuc);

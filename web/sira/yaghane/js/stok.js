@@ -6,6 +6,7 @@ import { kayitCoz, kayitSifrele } from "./anahtar.js";
 import { kurusOku, tlYaz } from "./cari.js";
 import { islemKimligi } from "./kuyruk.js";
 import { api, dugme, el } from "./ortak.js";
+import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
 import {
   AMBALAJ_TURLERI,
   TANK_TURLERI,
@@ -27,6 +28,7 @@ const s = {
   ozetGorunur: false,
   kaplar: new Map(),
   ozetKap: null,
+  ayarKap: null,
   yukleniyor: false,
   yuklendi: false,
   yukGun: null,
@@ -178,6 +180,96 @@ export function stokGostergeKabi() {
   return kap;
 }
 
+/** YD17.4 (P5): Ayarlar sayfası için varsayılan hak yağı tankı kartı (goc-hak-tank.sql varken görünür). */
+export function stokAyarKabi() {
+  const kap = el("section", "kart panel-stok-ayar gizli");
+  kap.id = "stok-ayar-kart";
+  kap.setAttribute("aria-labelledby", "stok-ayar-baslik");
+  s.ayarKap = kap;
+  ayarKartiCiz();
+  return kap;
+}
+
+function ayarKartiCiz() {
+  const kap = s.ayarKap;
+  if (!kap) {
+    return;
+  }
+  const a = ayar();
+  const gocVar = a.stok_acik && Object.prototype.hasOwnProperty.call(a, "varsayilan_hak_tank_id");
+  kap.classList.toggle("gizli", !gocVar);
+  if (!gocVar) {
+    kap.textContent = "";
+    return;
+  }
+  const odak = typeof document !== "undefined" ? document.activeElement : null;
+  if (odak && kap.contains(odak) && odak.tagName === "SELECT") {
+    return;
+  }
+  const kisitli = yetkiKisitliMi(s.veri);
+  kap.textContent = "";
+  const baslik = el("h2", null, "Yağ deposu · varsayılan hak yağı tankı");
+  baslik.id = "stok-ayar-baslik";
+  kap.append(
+    baslik,
+    el(
+      "p",
+      "not",
+      "Yağla veya karışık ödenen teslimde alınan hak yağı önce aktif hak yağı tankına, yoksa burada seçili varsayılan tanka giriş yazılır."
+    )
+  );
+  if (kisitli) {
+    kap.append(el("p", "not yetki-not", YETKI_MESAJI));
+  }
+  const form = el("form", "panel-stok-ayar-form");
+  form.noValidate = true;
+  const tanklar = (s.depo && Array.isArray(s.depo.tanklar) ? s.depo.tanklar : []).filter(
+    (t) => t && Number(t.aktif) !== 0 && t.tur !== "EMANET"
+  );
+  const secenekler = [["", "Otomatik (Hak yağı tankı)"]];
+  for (const t of tanklar) {
+    secenekler.push([String(t.id), t.ad + " (" + tankTuruAdi(t.tur) + ")"]);
+  }
+  const mevcut = a.varsayilan_hak_tank_id ? String(a.varsayilan_hak_tank_id) : "";
+  if (mevcut && !secenekler.some(([v]) => v === mevcut)) {
+    secenekler.push([mevcut, "Tank #" + mevcut]);
+  }
+  const alan = secimAlani("Varsayılan hak yağı tankı", "ayar-hak-tank", secenekler, mevcut);
+  alan.secim.disabled = kisitli;
+  const dugmeler = el("div", "dugmeler");
+  const kaydet = el("button", "ana", "Kaydet");
+  kaydet.type = "submit";
+  kaydet.disabled = kisitli;
+  if (kisitli) {
+    kaydet.setAttribute("aria-disabled", "true");
+    kaydet.title = YETKI_MESAJI;
+  }
+  dugmeler.append(kaydet);
+  form.append(alan.kutu, dugmeler);
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    if (kisitli) {
+      return;
+    }
+    const secilen = alan.secim.value ? Number(alan.secim.value) : null;
+    kaydet.disabled = true;
+    try {
+      const r = await api("/api/yaghane/ayar", "PUT", { varsayilan_hak_tank_id: secilen }).catch(() => null);
+      if (!r || r.status !== 200) {
+        mesaj((r && r.body && r.body.mesaj) || "Varsayılan hak yağı tankı kaydedilemedi.", "hata");
+        return;
+      }
+      mesaj("Varsayılan hak yağı tankı kaydedildi.");
+      if (s.yardim.yenile) {
+        await s.yardim.yenile();
+      }
+    } finally {
+      kaydet.disabled = false;
+    }
+  });
+  kap.append(form);
+}
+
 export function stokYardimi(yardim) {
   s.yardim = yardim || {};
 }
@@ -241,8 +333,11 @@ export function stokGorunur(gorunur) {
 
 export function stokSayfa(sayfa) {
   s.sayfa = sayfa;
-  if (sayfa === "gunsonu" && stokAcikMi()) {
+  if ((sayfa === "gunsonu" || sayfa === "ayarlar") && stokAcikMi()) {
     void verileriYukle(false);
+    if (sayfa === "ayarlar") {
+      ayarKartiCiz();
+    }
     return;
   }
   if (s.kaplar.has(sayfa)) {
@@ -272,13 +367,15 @@ export function stokVerisi(veri, anahtarDurumu) {
     s.pirina = null;
     s.yuklendi = false;
     ozetKartiCiz();
+    ayarKartiCiz();
     return;
   }
   const gun = veri ? veri.gun : null;
-  if ((s.ozetGorunur || s.kaplar.has(s.sayfa)) && (!s.yuklendi || (gun && gun !== s.yukGun))) {
+  if ((s.ozetGorunur || s.sayfa === "ayarlar" || s.kaplar.has(s.sayfa)) && (!s.yuklendi || (gun && gun !== s.yukGun))) {
     void verileriYukle(false);
   }
   ozetKartiCiz();
+  ayarKartiCiz();
   if (s.kaplar.has(s.sayfa)) {
     aktifSayfayiCiz();
   }
@@ -374,6 +471,7 @@ async function verileriYukle(zorla) {
     s.yukleniyor = false;
     rozetYenile();
     ozetKartiCiz();
+    ayarKartiCiz();
     aktifSayfayiCiz();
     if (s.yardim.stokGuncellendi) {
       s.yardim.stokGuncellendi();

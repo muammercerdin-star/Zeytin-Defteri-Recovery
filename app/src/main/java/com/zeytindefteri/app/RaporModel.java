@@ -260,17 +260,20 @@ final class RaporModel {
         final double tankGirisLt;
         final double tankCikisLt;
         final double tankNetLt;
+        final double hakYagGirisLt;
         final int tankHareketSayisi;
         final List<TankTurOzet> tankTurleri;
         final Double depoMevcutLt;
         final double pirinaTon;
         final int pirinaGunSayisi;
 
-        StokOzet(double tankGirisLt, double tankCikisLt, double tankNetLt, int tankHareketSayisi,
-                List<TankTurOzet> tankTurleri, Double depoMevcutLt, double pirinaTon, int pirinaGunSayisi) {
+        StokOzet(double tankGirisLt, double tankCikisLt, double tankNetLt, double hakYagGirisLt,
+                int tankHareketSayisi, List<TankTurOzet> tankTurleri, Double depoMevcutLt,
+                double pirinaTon, int pirinaGunSayisi) {
             this.tankGirisLt = tankGirisLt;
             this.tankCikisLt = tankCikisLt;
             this.tankNetLt = tankNetLt;
+            this.hakYagGirisLt = hakYagGirisLt;
             this.tankHareketSayisi = tankHareketSayisi;
             this.tankTurleri = Collections.unmodifiableList(tankTurleri);
             this.depoMevcutLt = depoMevcutLt;
@@ -1116,6 +1119,7 @@ final class RaporModel {
         Map<String, TurToplam> turToplamlar = new LinkedHashMap<>();
         double tankGirisLt = 0.0;
         double tankCikisLt = 0.0;
+        double hakYagGirisLt = 0.0;
         int tankHareketSayisi = 0;
 
         JSONArray hareketler = depoObj == null ? null : depoObj.optJSONArray("hareketler");
@@ -1150,6 +1154,11 @@ final class RaporModel {
                 if ("GIRIS".equals(yon)) {
                     tankGirisLt += lt;
                     k.girisLt += lt;
+                    String opId = h.optString("op_id", "");
+                    boolean hakMi = "HAK".equals(tur) || (opsiyonelLong(h, "sira_id") != null && opId.endsWith("-sh"));
+                    if (hakMi) {
+                        hakYagGirisLt += lt;
+                    }
                 } else {
                     tankCikisLt += lt;
                     k.cikisLt += lt;
@@ -1161,6 +1170,7 @@ final class RaporModel {
 
         tankGirisLt = yuvarla2(tankGirisLt);
         tankCikisLt = yuvarla2(tankCikisLt);
+        hakYagGirisLt = yuvarla2(hakYagGirisLt);
         double tankNetLt = yuvarla2(tankGirisLt - tankCikisLt);
 
         List<TankTurOzet> tankTurleri = new ArrayList<>();
@@ -1208,6 +1218,7 @@ final class RaporModel {
                 tankGirisLt,
                 tankCikisLt,
                 tankNetLt,
+                hakYagGirisLt,
                 tankHareketSayisi,
                 tankTurleri,
                 depoMevcutLt,

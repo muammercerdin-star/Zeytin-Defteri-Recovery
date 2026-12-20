@@ -8,6 +8,7 @@ import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar,
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
 import { cariDonemOzeti, gunKaydir, yaghaneGunu } from "./raporHesap.js";
+import { gercekHakYagiLt } from "./stokHesap.js";
 import { tlYaz } from "./cari.js";
 
 /** Veri olmayan alanın yazısı. */
@@ -106,7 +107,21 @@ function sezonRandimanMetni(veri) {
   return "Sezon ortalaması: " + metin + randimanEki(veri) + (yagsiz ? " (" + yagsiz + ")" : "");
 }
 
-function uretimKarti(veri) {
+/** YD17.4 (P5): Bugün gerçekten depoya giren hak yağı (lt), geri almalar düşülmüş. Teorik sira.hak_yag kullanılmaz. */
+export function bugunAlinanHakYagi(veri, stok = null) {
+  const gun = veri && veri.gun ? veri.gun : null;
+  const gunBaslangic = veri && veri.ayar && veri.ayar.gun_baslangic ? veri.ayar.gun_baslangic : "05:00";
+  if (stok && stok.depo && Array.isArray(stok.depo.hareketler)) {
+    return gercekHakYagiLt(stok.depo.hareketler, gun, gun, gunBaslangic, stok.depo.tanklar);
+  }
+  const ayar = veri && veri.ayar ? veri.ayar : null;
+  if (ayar && ayar.bugun_hak_yag_lt !== undefined && ayar.bugun_hak_yag_lt !== null) {
+    return Math.round(sayi(ayar.bugun_hak_yag_lt) * 100) / 100;
+  }
+  return null;
+}
+
+function uretimKarti(veri, stok = null) {
   const birim = birimOf(veri);
   const t = bugunToplami(veri);
   const yag = t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK;
@@ -114,11 +129,13 @@ function uretimKarti(veri) {
   const ort = hesap.metin ? hesap.metin + randimanEki(veri) : YOK;
   const yagsiz = yagsizNotu(t.yagsiz);
   const satirAlt = yagsiz ? t.islenen + " müşteri · " + yagsiz : t.islenen + " müşteri";
+  const hakLt = bugunAlinanHakYagi(veri, stok);
+  const alt = hakLt !== null && hakLt > 0 ? "Bugün alınan hak yağı: " + yagMiktar(hakLt, birim) : "";
   return {
     id: "uretim",
     etiket: "Üretim & randıman",
     deger: kg(t.islenen_kg) + " zeytin → " + yag + " yağ",
-    alt: "",
+    alt,
     rozet: "",
     satir: "Ortalama randıman: " + ort,
     satirAlt,
@@ -171,11 +188,11 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
  * Göstergenin üç üst kartı (sırasıyla sira, uretim, kasa). kasaSatirlari: kasa defterinin bugünkü çözülmüş satırları
  * (önbellekten; yoksa null → "—"). gunSonuAcik: kasaDefteri.gunSonuAcikMi(). gunDevri: kasaDefteri.kasaBugunDevri().
  */
-export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null) {
+export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null, stok = null) {
   if (!veri || !veri.ozet) {
     return [];
   }
-  return [siraKarti(veri), uretimKarti(veri), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler)];
+  return [siraKarti(veri), uretimKarti(veri, stok), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler)];
 }
 
 /**
@@ -542,17 +559,18 @@ export function patronTelefonOzeti({
   ];
 }
 
-/** Kasa kartının alt satırı: nakit / kart / havale girişleri (kuruş → TL); kasa yoksa null. */
-export function kasaSekilOzeti(kasaSatirlari) {
+/** Kasa kartının alt satırı: nakit / kart / havale girişleri ve bugün alınan gerçek hak yağı; kasa yoksa null. */
+export function kasaSekilOzeti(kasaSatirlari, bugunHakLt = null, birim = "litre") {
   if (!Array.isArray(kasaSatirlari)) {
     return null;
   }
   const t = gunToplami(kasaSatirlari);
+  const hakMetin = bugunHakLt !== null && bugunHakLt !== undefined ? yagMiktar(bugunHakLt, birim) : YOK;
   return [
     "Nakit: " + tlYaz(t.giris.nakit),
     "Kart: " + tlYaz(t.giris.kart),
     "IBAN / Havale: " + tlYaz(t.giris.havale),
-    "Hak yağı kesintisi: " + YOK,
+    "Bugün alınan hak yağı: " + hakMetin,
   ];
 }
 
@@ -749,18 +767,15 @@ export function teslimOzeti(veri, cariHareketler = null) {
 }
 
 /**
- * Bitenler sayfasının dört kartı. Kapanan tahsilat: kasa defterinin bugünkü CARI kaynaklı girişleri (önbellekten;
- * yoksa "—"). Emanet verisi /gun'da yok → "—".
+ * Bitenler sayfasının dört kartı. Kapanan tahsilat: kasa defterinin bugünkü CARI kaynaklı girişleri.
+ * Hak yağı (P5): teorik sira.hak_yag değil, gerçek stok_hareket hak yağı girişleri (geri almalar düşülmüş).
  */
-export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null) {
+export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null, stok = null) {
   const birim = birimOf(veri);
   const bitenler = bugunBitenler(veri);
   const teslimEdilen = bitenler.filter((s) => s.teslim).length;
   const t = bugunToplami(veri);
-  let hak = 0;
-  for (const s of bitenler) {
-    hak += sayi(s.hak_yag);
-  }
+  const gercekHak = bugunAlinanHakYagi(veri, stok);
   let tahsilat = YOK;
   let tahsilatAlt = "kasa defteri kapalı ya da okunamadı";
   if (Array.isArray(kasaSatirlari)) {
@@ -780,6 +795,7 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null) {
   const tRand = randimanGunlerden([t]);
   const tYagsiz = yagsizNotu(t.yagsiz);
   const bitenAlt = "Ort. randıman: " + (tRand.metin ? tRand.metin + randimanEki(veri) : YOK) + (tYagsiz ? " · " + tYagsiz : "");
+  const emanetMetin = stok && stok.depo ? yagMiktar(stok.depo.emanet_toplam_lt, birim) : YOK;
   return [
     { id: "biten-kisi", etiket: "Tamamlanan müşteri", deger: teslimEdilen + " kişi", alt: "teslimi yapılan · " + bitenler.length + " biten" },
     {
@@ -789,7 +805,12 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null) {
       alt: bitenAlt,
     },
     { id: "biten-tahsilat", etiket: "Kapanan tahsilat", deger: tahsilat, alt: tahsilatAlt },
-    { id: "biten-hak", etiket: "Hak yağı / emanet", deger: yagMiktar(Math.round(hak * 100) / 100, birim), alt: "hak yağı · emanet: " + YOK },
+    {
+      id: "biten-hak",
+      etiket: "Hak yağı / emanet",
+      deger: gercekHak !== null ? yagMiktar(gercekHak, birim) : YOK,
+      alt: "alınan hak yağı · emanet: " + emanetMetin,
+    },
   ];
 }
 

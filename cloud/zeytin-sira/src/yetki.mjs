@@ -39,6 +39,8 @@ export const KISITLI_AYAR_ALANLARI = [
   ["skt_ay", "sayi"],
   // YD16.1 (goc-dolum-2.sql): fabrikadan verilen yeşil bidon fiyatı.
   ["bidon_yesil_kurus", "sayi"],
+  // YD17.4 (goc-hak-tank.sql): varsayılan hak yağı tankı.
+  ["varsayilan_hak_tank_id", "sayi"],
 ];
 
 const GECERSIZ = "gecersiz";

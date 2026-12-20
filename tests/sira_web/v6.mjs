@@ -158,7 +158,7 @@ function ornek() {
   const k2 = H.v6UstKartlar(v, kasaSatir, true)[2];
   // YD17.1 (K8b): Göstergede "Çekmecedeki nakit" ve "Kart" ayrı satır (4.500 nakit - 100 nakit masraf = 4.400; 0 kart; 400 havale).
   esit([k2.deger, k2.alt, k2.rozet, k2.baglanti.href], ["Çekmecedeki nakit: 4.400 TL", "Kart: 0 TL · Havale: 400 TL", "Gün sonu açık", "#kasa"], "kasa kartı (iptal sayılmaz, nakit ve kart ayrı)");
-  esit(H.kasaSekilOzeti(kasaSatir), ["Nakit: 4.500 TL", "Kart: 0 TL", "IBAN / Havale: 400 TL", "Hak yağı kesintisi: —"], "kasa şekil özeti");
+  esit(H.kasaSekilOzeti(kasaSatir), ["Nakit: 4.500 TL", "Kart: 0 TL", "IBAN / Havale: 400 TL", "Bugün alınan hak yağı: —"], "kasa şekil özeti (P5)");
   esit(H.kasaSekilOzeti(null), null, "kasa yoksa şekil özeti yok");
   const kapali = ornek();
   kapali.ayar.kasa_acik = 0;
@@ -325,8 +325,8 @@ function ornek() {
   const v = ornek();
   const k = H.bitenlerOzeti(v, null);
   esit(k.map((x) => x.id), ["biten-kisi", "biten-yag", "biten-tahsilat", "biten-hak"], "bitenler kart sırası");
-  esit(k.map((x) => x.deger), ["1 kişi", "900 kg → 150 lt", "—", "15 lt"], "bitenler kartları (kasa yok → tahsilat —)");
-  esit(k[3].alt, "hak yağı · emanet: —", "emanet verisi yok → —");
+  esit(k.map((x) => x.deger), ["1 kişi", "900 kg → 150 lt", "—", "—"], "bitenler kartları (P5: kasa ve stok yok → tahsilat ve hak yağı —)");
+  esit(k[3].alt, "alınan hak yağı · emanet: —", "emanet verisi yok → — (P5)");
   const kasa = [
     { yon: "G", tutar_kurus: 490000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
     { yon: "G", tutar_kurus: 20000, sekil: "nakit", kaynak: "GIRIS", iptal: 0 },
