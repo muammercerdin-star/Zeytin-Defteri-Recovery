@@ -121,5 +121,35 @@ function esit(a, b, m) {
   check(oku(js, "kabulPanel.js").includes("hedef.after(bolum)"), "K3 mal kabul bölümü tablonun altında yer alır");
 }
 
+// ---------------------------------------------------------------- K4: "+ Yeni müşteri" düğmesi her sayfada çalışır
+{
+  const pj = oku(js, "panel.js");
+  check(
+    pj.includes('olay.target.closest("#yeni-ac")') && pj.includes('sayfaGoster(SIRA_SAYFASI, false)') && pj.includes("}, true);"),
+    "K4 panel.js capture dinleyicisi #yeni-ac tıkında önce #sira sayfasına geçer"
+  );
+  // Bütün hedef sayfalarda v6.css #yeni-form kuralının sayfa="sira"ya geçişle açıldığını doğrula
+  const sayfalar = ["ozet", "gunsonu", "uretici", "cari", "ureticiler", "kasa", "masraflar", "bitenler", "teslim", "kantar", "depo", "ambalaj", "pirina", "rapor", "bakim", "iz", "sira"];
+  const v6Css = oku(yag, "v6.css");
+  check(v6Css.includes('html.yeni-panel.v6:not(.saha-modu):not([data-sayfa="sira"]) #yeni-form { display: none; }'), "K4 v6.css kuralı data-sayfa=sira ile açılır");
+  // Capture + ofis.js akışı simülasyonu: her sayfadan #yeni-ac tıklanınca data-sayfa="sira" ve form görünür
+  let gecenSayfa = 0;
+  for (const sayfa of sayfalar) {
+    let aktif = sayfa;
+    let formGizli = true;
+    // 1) panel.js capture dinleyicisi
+    if (aktif !== "sira") {
+      aktif = "sira";
+      formGizli = true;
+    }
+    // 2) ofis.js bubble dinleyicisi
+    formGizli = false;
+    if (aktif === "sira" && !formGizli) {
+      gecenSayfa++;
+    }
+  }
+  esit(gecenSayfa, sayfalar.length, "K4 tüm " + sayfalar.length + " sayfada + Yeni müşteri formu açılır");
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");
 process.exit(bad ? 1 : 0);

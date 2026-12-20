@@ -346,6 +346,22 @@ function kur() {
   window.addEventListener("hashchange", () => yonlendir(true));
   document.addEventListener("keydown", kisayol);
   $("ara").addEventListener("input", aramaSayfasi);
+  // YD17.1 (K4): Sağ üst "+ Yeni müşteri" düğmesi her sayfada menüdeki "Yeni müşteri" ile aynı formu açar.
+  const araclar = document.querySelector(".panel-araclar");
+  if (araclar) {
+    araclar.addEventListener("click", (olay) => {
+      const hedef = olay.target && olay.target.closest ? olay.target.closest("#yeni-ac") : null;
+      if (!hedef || panel.kantarKilitli) {
+        return;
+      }
+      if (panel.sayfa !== SIRA_SAYFASI) {
+        history.pushState(null, "", "#" + SIRA_SAYFASI);
+        sayfaGoster(SIRA_SAYFASI, false);
+      }
+      menuAcKapat(false);
+      window.scrollTo(0, 0);
+    }, true);
+  }
   yonlendir(false);
   document.documentElement.classList.add("panel-hazir");
 }
