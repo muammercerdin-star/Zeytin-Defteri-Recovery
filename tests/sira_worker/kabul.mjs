@@ -551,7 +551,10 @@ async function tumDbDokumu(db) {
     "POST",
     "/api/yaghane/kabul/" + kantarKabul.body.kabul.id + "/parca",
     { op_id: op(), ad_sifreli: await anahtar.adSifrele(AD_KEY, KISA, "Mehmet Kaya") },
-    cOfis
+    cOfis,
+    undefined,
+    // YD17 (M5-ii): cihaz oturumunda şifreli yazım X-Anahtar-Izi ile gelir (gerçek sayfa gönderir).
+    { "X-Anahtar-Izi": ANAHTAR_IZI }
   );
   esit(ofisParca.status, 201, "ofis cihazı POST /kabul/:id/parca 201 izinli");
 
