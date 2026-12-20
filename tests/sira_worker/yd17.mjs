@@ -309,5 +309,93 @@ const R4 = await bitenSatir();
   }
 }
 
+// ================================================================ M2) bayat liste, çift dokunuş, duraklama
+const DK = 60 * 1000;
+const yeniSira = async (kgDeger = 600) => (await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 20, kg: kgDeger }, H)).body.id;
+const satirOku = (id) => db.prepare("SELECT * FROM sira WHERE id = ?").bind(id).first();
+const bitir = (id) => istek("POST", yolS(id, "bitti"), { op_id: op(), yag_kg: 110 }, O);
+
+// ---------------------------------------------------------------- 8) hat_bos: hatta işlenen varken başlatma uygulanmaz
+{
+  // Önceki bölümlerden işlenen kalmasın (hat boş başlansın).
+  await db.prepare("UPDATE sira SET durum = 'bitti', bitis = ? WHERE durum = 'isleniyor'").bind(simdi).run();
+  const a = await yeniSira();
+  const b = await yeniSira();
+  const r1 = await istek("POST", yolS(a, "baslat"), { op_id: op(), hat_bos: true }, O);
+  esit(r1.status, 200, "M2: hat boşken hat_bos ile başlatma uygulanır");
+  const r2 = await istek("POST", yolS(b, "baslat"), { op_id: op(), hat_bos: true }, O);
+  esit([r2.status, r2.body && r2.body.hata], [409, "HAT_DOLU"], "M2: hatta işlenen varken (bayat liste / çift dokunuş) 409 HAT_DOLU");
+  esit((await satirOku(b)).durum, "sirada", "M2: 409'da ikinci satır sırada kalır");
+  esit(await sayi("SELECT COUNT(*) AS n FROM sira WHERE durum = 'isleniyor'"), 1, "M2: hatta tek işlenen var");
+  const r3 = await istek("POST", yolS(b, "baslat"), { op_id: op() }, O);
+  esit(r3.status, 200, "M2: hat_bos göndermeyen istemci (çok havuzlu akış) bugünkü gibi başlatır");
+  const r4 = await istek("POST", yolS(a, "baslat"), { op_id: op(), hat_bos: true }, O);
+  check(r4.status === 409 && r4.body.hata !== "HAT_DOLU", "M2: zaten işlenen satır bugünkü çakışma cevabını alır: " + JSON.stringify(r4.body));
+  await bitir(a);
+  await bitir(b);
+}
+
+// ---------------------------------------------------------------- 9) göç yokken duraklama: eski davranış (baslama kayar)
+const durakla = (deger) => istek("POST", "/api/yaghane/durakla", { durakla: deger }, O);
+{
+  check(!(await S.gocDurakla2Var(db)), "M2: goc-durakla-2 yokken gocDurakla2Var false");
+  const a = await yeniSira();
+  await istek("POST", yolS(a, "baslat"), { op_id: op() }, O);
+  const bas0 = Number((await satirOku(a)).baslama);
+  esit((await durakla(true)).status, 200, "M2: göçsüz duraklat");
+  simdi += 10 * DK;
+  esit((await durakla(false)).status, 200, "M2: göçsüz devam");
+  esit(Number((await satirOku(a)).baslama) - bas0, 10 * DK, "M2: göç yokken baslama ara süresi kadar ileri alınır (eski davranış)");
+  await bitir(a);
+}
+
+// ---------------------------------------------------------------- 10) goc-durakla-2: gerçek başlama değişmez, durak_ms birikir
+db.exec(readFileSync(join(dir, "goc-durakla-2.sql"), "utf8"));
+S.sutunOnbellegiSifirla();
+{
+  check(await S.gocDurakla2Var(db), "M2: goc-durakla-2 sonrası gocDurakla2Var true");
+  const t0 = simdi;
+  const a = await yeniSira();
+  await istek("POST", yolS(a, "baslat"), { op_id: op() }, O);
+  simdi += 5 * DK;
+  await durakla(true);
+  simdi += 3 * DK;
+  const b = await yeniSira();
+  await istek("POST", yolS(b, "baslat"), { op_id: op() }, O); // ara sırasında başlatıldı
+  simdi += 7 * DK;
+  await durakla(false);
+  const sa = await satirOku(a);
+  const sb = await satirOku(b);
+  esit([Number(sa.baslama), Number(sa.durak_ms)], [t0, 10 * DK], "M2: devamda gerçek başlama aynı, durak_ms = 10 dk");
+  esit([Number(sb.baslama), Number(sb.durak_ms)], [t0 + 8 * DK, 7 * DK], "M2: ara sırasında başlayan satıra yalnız örtüşen 7 dk eklenir");
+  const gun = await istek("GET", "/api/yaghane/gun", undefined, O);
+  const ga = (gun.body.sira || []).find((x) => Number(x.id) === Number(a));
+  esit(ga && [Number(ga.baslama), Number(ga.durak_ms)], [t0, 10 * DK], "M2: /gun durak_ms'i ve gerçek başlamayı verir");
+
+  // Yanlış başlatma geri alınınca durak_ms sıfırlanır; yeniden başlatmaya taşınmaz.
+  const g = await istek("POST", yolS(b, "geri"), { op_id: op(), beklenen: "isleniyor" }, O);
+  esit(g.status, 200, "M2: yanlış başlatma geri alınır");
+  const sb2 = await satirOku(b);
+  esit([sb2.durum, sb2.baslama, Number(sb2.durak_ms)], ["sirada", null, 0], "M2: geri almada baslama ve durak_ms sıfırlanır");
+  await bitir(a);
+}
+
+// ---------------------------------------------------------------- 11) tahmin ve makine saati etkin başlamayı kullanır
+{
+  const TH = await import(join(dir, "src/tahmin.mjs"));
+  const BK = await import(join(dir, "src/bakim.mjs"));
+  const s0 = Date.parse("2026-12-19T19:00:00Z");
+  const satir = { id: 1, durum: "isleniyor", kg: 1000, baslama: s0, durak_ms: 20 * DK };
+  esit(TH.etkinBaslama(satir, s0), s0 + 20 * DK, "M2: etkin başlama = baslama + durak_ms");
+  esit(TH.etkinBaslama({ baslama: s0 }, s0), s0, "M2: durak_ms yokken (göçsüz) baslama aynen");
+  // 1000 kg/saat: 30 dk geçti, 20 dk duraklama → 10 dk işlendi → 833 kg kaldı.
+  esit(Math.round(TH.kalanKg(satir, 1000, s0 + 30 * DK)), 833, "M2: kalan kilo duraklama süresini saymaz");
+  const t = TH.tahminEt([satir], 1000, s0 + 30 * DK);
+  esit(t.byId ? t.byId[1].baslangic : (t[1] && t[1].baslangic), s0, "M2: tahminde görünen başlangıç gerçek başlama");
+  const m = { sayac_baz_saat: 0, sayac_baz_zaman: 0 };
+  const saat = BK.makineSaatHesapla(m, [{ baslama: s0, bitis: s0 + 60 * DK, durak_ms: 15 * DK }], null);
+  check(Math.abs(Number(saat.saat ?? saat) - 0.75) < 0.01, "M2: makine saati duraklamayı düşer (45 dk): " + JSON.stringify(saat));
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17 pilot öncesi düzeltmeler (sunucu)");
 process.exit(bad ? 1 : 0);

@@ -6,7 +6,7 @@
 import { bakimDenetle } from "./bakim.mjs";
 import { stokDenetle } from "./stok.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
-import { gocIzVar, gocOlayVar, gocPatronVar, patronCihazVar } from "./sema.mjs";
+import { gocDurakla2Var, gocIzVar, gocOlayVar, gocPatronVar, patronCihazVar } from "./sema.mjs";
 import { islemEtiketi, olayKimlik } from "./iz.mjs";
 import { DAKIKA, GUN_MS, geceMi } from "./zaman.mjs";
 
@@ -162,8 +162,11 @@ export async function hatDenetleTek(db, y, simdi) {
   if (!aktif) {
     return false;
   }
+  // YD17: goc-durakla-2.sql varken baslama gerçek saattir; duraklama süresi (durak_ms) eklenerek eski davranışla aynı
+  // "son hareket" bulunur (devamdan hemen sonra hat durdu sayılmasın).
+  const basAlani = (await gocDurakla2Var(db)) ? "baslama + durak_ms" : "baslama";
   const h = await db.prepare(
-    "SELECT MAX(COALESCE(baslama, 0)) AS b, MAX(COALESCE(bitis, 0)) AS t, " +
+    "SELECT MAX(COALESCE(" + basAlani + ", 0)) AS b, MAX(COALESCE(bitis, 0)) AS t, " +
       "(SELECT MIN(gelis) FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF + ") AS g " +
       "FROM sira WHERE yaghane_id = ?"
   ).bind(y.id, y.id).first();

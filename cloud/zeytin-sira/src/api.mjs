@@ -36,7 +36,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { gocCariVar, gocDolum2Var, gocDolumVar, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
   dolumAyari,
@@ -311,7 +311,7 @@ function gunEksi(gun, n) {
 
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
 async function gorunenSatirlar(db, o, gun) {
-  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db)) + (await istasyonSutunlari(db, ""));
+  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + (await durakSutunu(db)) + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db)) + (await istasyonSutunlari(db, ""));
   // Önceki günden devreden ve gün içinde biten (teslim edilmemiş) satır da listede kalır; yoksa gece yarısını /
   // gün başını geçen sıkım bitince ofisin Teslim ve tahsilat ekranından kayboluyordu. Pencere son 7 gün.
   const devirVar = await sutunVar(db, "sira", "teslim");
@@ -960,7 +960,7 @@ async function yeniMusteri(request, env, simdi) {
     }
     const gun = yaghaneGunu(simdi, o.gun_baslangic);
     // Çiftçiye söylenen tahmini başlama: kuyruğun o anki sonu (bu müşteri eklenmeden önce). İsabet ölçümü için saklanır.
-    const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+    const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
       .bind(o.yaghane_id)
       .all();
     // Sıra duraklatılmışken söylenen saat yoktur: isabet ölçümüne yanlış veri girmesin.
@@ -2502,14 +2502,24 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         .first();
       // YD3: isteğe bağlı havuz / malaksör gözü (goc-istasyon.sql). Denetim yazımdan önce; göç yoksa yok sayılır.
       const yer = await baslatYeriOku(env.DB, o, veri, Hata);
+      // YD17 (M2): panel hattı boş görüyorsa hat_bos: true gönderir; o anda işlenen varsa (bayat liste, çift dokunuş)
+      // başlatma uygulanmaz (409 HAT_DOLU). Koşul aynı UPDATE içinde: arada başka başlatma araya giremez.
+      // hat_bos göndermeyen istemci (havuzcu, istasyon, çok havuzlu akış) bugünkü gibi çalışır.
+      const hatBos = veri.hat_bos === true;
+      const hatKosulu = hatBos ? " AND NOT EXISTS (SELECT 1 FROM sira h WHERE h.yaghane_id = ? AND h.durum = 'isleniyor')" : "";
+      const hatBag = hatBos ? [o.yaghane_id] : [];
       const r = yer
         ? await env.DB.prepare(
-            "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
-          ).bind(simdi, yer.havuz_no, yer.goz_no, id, o.yaghane_id).run()
+            "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
+          ).bind(simdi, yer.havuz_no, yer.goz_no, id, o.yaghane_id, ...hatBag).run()
         : await env.DB.prepare(
-            "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'"
-          ).bind(simdi, id, o.yaghane_id).run();
+            "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
+          ).bind(simdi, id, o.yaghane_id, ...hatBag).run();
       if (r.meta.changes !== 1) {
+        const once = await satirGetir(env.DB, o, id);
+        if (hatBos && once && once.durum === "sirada") {
+          throw new Hata(409, "HAT_DOLU", "Hatta işlenen var; başlatma uygulanmadı. Liste yenilendi.");
+        }
         await cakisma(env.DB, o, id);
       }
       // İsabet: çiftçiye söylenen başlama ile gerçek başlama farkı (op_id ile korunduğu için iki kez sayılmaz).
@@ -3485,7 +3495,9 @@ export async function duraklamaOku(db, yaghaneId) {
 
 /**
  * Duraklat / devam et (ofis ve havuzcu). Duraklarken tahminler gösterilmez, çiftçiye "kısa ara" denir.
- * Devamda işlenen satırların başlama anı ara süresi kadar ileri alınır: kalan kilo ve takılı uyarısı doğru kalır.
+ * Devamda ara süresi işlenen satırların durak_ms'ine eklenir (YD17, goc-durakla-2.sql): gerçek başlama saati değişmez,
+ * kalan kilo ve takılı uyarısı etkin başlamadan (baslama + durak_ms) hesaplanır. Göç yoksa eski davranış: başlama anı
+ * ara süresi kadar ileri alınır.
  */
 async function duraklat(request, env, simdi, ctx) {
   const o = await oturumGerekli(request, env, simdi);
@@ -3511,9 +3523,16 @@ async function duraklat(request, env, simdi, ctx) {
   }
   if (once) {
     const fark = Math.max(0, simdi - once);
+    // durak_ms'e yalnız satırın duraklamayla örtüşen kısmı eklenir: ara sırasında başlatılan satır, başlamadan önceki
+    // ara süresini taşımaz.
+    const kaydirma = (await gocDurakla2Var(env.DB))
+      ? env.DB.prepare(
+          "UPDATE sira SET durak_ms = durak_ms + MAX(0, ? - MAX(baslama, ?)) WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL"
+        ).bind(simdi, once, o.yaghane_id)
+      : env.DB.prepare("UPDATE sira SET baslama = baslama + ? WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL")
+        .bind(fark, o.yaghane_id);
     await env.DB.batch([
-      env.DB.prepare("UPDATE sira SET baslama = baslama + ? WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL")
-        .bind(fark, o.yaghane_id),
+      kaydirma,
       env.DB.prepare("UPDATE yaghane SET duraklama = NULL WHERE id = ?").bind(o.yaghane_id),
     ]);
     // Sıra yeniden akınca eşiğe inen çiftçilere haber gider.
@@ -3579,7 +3598,9 @@ async function geriAl(env, o, veri, id, simdi) {
     sql = "UPDATE sira SET durum = '" + yeni + "', bitis = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'iptal'";
   } else {
     yeni = "sirada";
-    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
+    // YD17 (M2): yanlış başlatma geri alınınca biriken duraklama süresi de sıfırlanır (yeniden başlatmaya taşınmaz).
+    const durakSifir = (await gocDurakla2Var(env.DB)) ? ", durak_ms = 0" : "";
+    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL" + durakSifir + " WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
   }
   const r = await env.DB.prepare(sql).bind(id, o.yaghane_id).run();
   if (r.meta.changes !== 1) {
@@ -3868,7 +3889,7 @@ async function ciftciDurumu(env, token, simdi) {
     throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
   }
   // Tahmin için yalnız sayılar okunur: başka satırların adı, kodu ya da kilosu cevaba girmez.
-  const aktif = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+  const aktif = await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
     .bind(s.yaghane_id)
     .all();
   const satirlar = aktif.results || [];
@@ -3927,7 +3948,7 @@ async function ciftciListesi(env, token, simdi) {
   if (!s) {
     throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
   }
-  const temel = "SELECT id, durum, konum, kg, baslama, sira_no";
+  const temel = "SELECT id, durum, konum, kg, baslama, sira_no" + (await durakSutunu(env.DB));
   const kosul = " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF;
   let r;
   try {

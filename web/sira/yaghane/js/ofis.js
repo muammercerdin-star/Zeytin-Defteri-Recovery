@@ -6,7 +6,7 @@ import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { panelBagla, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
-import { sahaAgHatasi, sahaBaslat } from "./saha.js";
+import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
@@ -38,8 +38,12 @@ import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRo
 import { cihazPanelCiz } from "./cihazPanel.js";
 import { kurtarmaKartiBolumuEkle, kurtarmaKartiOkutEkle } from "./kurtarma.js";
 import { sihirbazDenetle } from "./sihirbaz.js";
+import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili } from "./tazelik.js";
 
 const YENILEME_MS = 15000;
+// YD17 (M2): /gun okuması bu süreyi aşarsa kesilir; yenileme döngüsü takılı kalmaz ("son güncelleme" eskir, rozet düşer).
+const GUN_ZAMAN_ASIMI_MS = 10000;
+const TAZELIK_DENETIM_MS = 5000;
 const UCRETSIZ_SINIR = 100000;
 const d = depo();
 const durum = {
@@ -122,7 +126,7 @@ function defter() {
 }
 
 async function yukle() {
-  const r = await api("/api/yaghane/gun").catch(() => null);
+  const r = await api("/api/yaghane/gun", "GET", undefined, { zamanAsimiMs: GUN_ZAMAN_ASIMI_MS }).catch(() => null);
   if (r && r.status === 401) {
     if (cihazIptalCevabiMi(r.status, r.body)) {
       return;
@@ -136,8 +140,11 @@ async function yukle() {
   }
   if (!r || r.status !== 200) {
     mesajGoster("Sunucuya ulaşılamadı; liste birazdan yeniden denenecek.", "uyari");
+    tazelikDenetle();
     return;
   }
+  okumaBasarili();
+  tazelikDenetle();
   const cihaz = cihazOturumuUygula(r.body, "ofis", d);
   if (cihaz && cihaz.rol !== "ofis" && cihaz.rol !== "kantar") {
     return;
@@ -225,17 +232,31 @@ async function islem(yol, govde, ozet) {
     return null;
   }
   durum.islemKilit.add(yol);
+  // YD17 (M2): Başlat / Bitti hat düğmelerini kısa süre kilitler (gönderirken ve cevap gelince yeniden).
+  const hatIslemi = /\/(baslat|bitti)$/.test(yol);
+  if (hatIslemi) {
+    hatKilitle();
+    hatDugmeleriniGuncelle();
+  }
   try {
     govde.op_id = islemKimligi();
     const r = await api(yol, "POST", govde).catch(() => null);
     durum.acik = null;
     durum.menu = null;
     durum.duzenle = null;
+    if (hatIslemi) {
+      hatKilitle();
+    }
     if (!r && document.documentElement.classList.contains("saha-modu")) {
-      return sahaAgHatasi(yol, govde, ozet);
+      // Çevrimdışı kuyruğa "hat boş" varsayımı girmez: bağlantı gelince gönderilen başlatma bugünkü gibi uygulanır.
+      const kuyrukGovde = { ...govde };
+      delete kuyrukGovde.hat_bos;
+      return sahaAgHatasi(yol, kuyrukGovde, ozet);
     }
     if (!r) {
       mesajGoster("İnternet yok: " + ozet + " uygulanmadı.", "hata");
+    } else if (r.status === 409 && r.body && r.body.hata === "HAT_DOLU") {
+      mesajGoster("Hatta işlenen var, liste yenilendi.", "uyari");
     } else if (r.status >= 400) {
       mesajGoster("Uygulanmadı: " + ozet + ". " + ((r.body && r.body.mesaj) || ""), "uyari");
     } else if (yol.endsWith("/teslim")) {
@@ -246,6 +267,49 @@ async function islem(yol, govde, ozet) {
   } finally {
     durum.islemKilit.delete(yol);
   }
+}
+
+/**
+ * Canlı sıradaki ve saha kartındaki "Başlat". YD17 (M2): panel hattı boş görüyorsa hat_bos: true gönderir; sunucu o anda
+ * işlenen varsa (bayat liste, başka cihaz) 409 HAT_DOLU verir ve liste yeniden okunur. Hatta işlenen görünüyorsa (çok
+ * havuzlu çalışma) gövde bugünkü gibidir.
+ */
+function baslatYap(s) {
+  const yol = "/api/yaghane/sira/" + s.id + "/baslat";
+  const hatBos = !(durum.veri && Array.isArray(durum.veri.sira) && durum.veri.sira.some((x) => x.durum === "isleniyor"));
+  return islem(yol, hatBos ? { hat_bos: true } : {}, "Başlat · kod " + s.kod);
+}
+
+/**
+ * YD17 (M2): bağlantı bandı JS'te, #durakla-bant'ın hemen arkasına kurulur (eski görünümün ofis.html gövdesi aynı kalır).
+ * panelBagla'dan önce çağrılmalı: yeni görünüm uyarıları kurarken bandı yerinde bulur.
+ */
+function baglantiBandiKur() {
+  if ($("baglanti-bant")) {
+    return;
+  }
+  const bant = document.createElement("div");
+  bant.id = "baglanti-bant";
+  bant.className = "uyari gizli";
+  bant.setAttribute("role", "status");
+  const once = $("durakla-bant");
+  if (once && once.parentNode) {
+    once.after(bant);
+  } else if (document.body) {
+    document.body.prepend(bant);
+  }
+}
+
+/** Bağlantı bandı ve hat düğmeleri: son başarılı okuma 30 sn'den eskiyse bant görünür, Başlat / Bitti pasif olur. */
+function tazelikDenetle() {
+  const metin = bayatsaMetin();
+  const bant = $("baglanti-bant");
+  if (bant) {
+    bant.textContent = metin ? metin + " — " + BAYAT_NEDEN : "";
+    bant.classList.toggle("gizli", !metin);
+  }
+  hatDugmeleriniGuncelle();
+  sahaTazelikCiz();
 }
 
 /** Canlı sıradaki "Bitti" (tek dokunuş). Gösterge panelindeki "Bitti · yağı yaz" da bunu çağırır. */
@@ -722,7 +786,7 @@ function islemHucresi(s, ilk, son, ad) {
     asagi.setAttribute("aria-label", "Aşağı taşı");
     asagi.disabled = son;
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
-    kutu.append(dugme("Başlat", "ana kucuk", () => islem(yol + "baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi);
+    kutu.append(hatDugmesi(dugme("Başlat", "ana kucuk", () => baslatYap(s))), yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
     const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
@@ -744,7 +808,7 @@ function islemHucresi(s, ilk, son, ad) {
   }
   if (s.durum === "isleniyor") {
     // Tek dokunuş: yağ litresi bitenler satırından sonra yazılır.
-    kutu.append(dugme("Bitti", "ana kucuk", () => bittiYap(s)));
+    kutu.append(hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYap(s))));
     const geri = geriDugmesi(s, yol);
     if (geri) {
       kutu.append(geri);
@@ -1558,6 +1622,7 @@ function acikOlanlariKapat() {
 }
 
 function basla() {
+  baglantiBandiKur();
   qrAnahtariniAl();
   if (kilitliCihazRoluOku(d) === "kantar") {
     durum.kantarCihazi = true;
@@ -1626,13 +1691,20 @@ function basla() {
   const yenilemePlanla = () => {
     const sure = durum.kantarIstasyon && durum.kantarIstasyon.aktifMi() ? KANTAR_YENILEME_MS : YENILEME_MS;
     durum.yenilemeZamanlayici = setTimeout(async () => {
-      if (document.visibilityState === "visible") {
-        await yukle();
+      // YD17 (M2): yukle hata fırlatsa da döngü durmaz (önceden takılan istek yenilemeyi dakikalarca kesiyordu).
+      try {
+        if (document.visibilityState === "visible") {
+          await yukle();
+        }
+      } catch {
+        tazelikDenetle();
+      } finally {
+        yenilemePlanla();
       }
-      yenilemePlanla();
     }, sure);
   };
   yenilemePlanla();
+  setInterval(tazelikDenetle, TAZELIK_DENETIM_MS);
   // Yeni görünüm (T2) veya kantar istasyonu: sekme yeniden görünür olunca beklemeden yenilenir.
   if (document.documentElement.classList.contains("yeni-panel") || durum.kantarCihazi) {
     document.addEventListener("visibilitychange", () => {
@@ -1665,7 +1737,7 @@ function basla() {
     });
   }
   if (!durum.kantarCihazi && document.documentElement.classList.contains("saha-modu")) {
-    sahaBaslat({ d, durum, adOf, islem, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
+    sahaBaslat({ d, durum, adOf, islem, baslatYap, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
   }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });

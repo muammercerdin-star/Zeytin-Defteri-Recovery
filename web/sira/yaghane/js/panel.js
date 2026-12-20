@@ -200,7 +200,7 @@ function parcalariTopla(main) {
     duraklaYer: $("durakla-yer"),
     yeniAc: $("yeni-ac"),
     tvAdres: tv ? tv.getAttribute("href") : "/yaghane/tv.html",
-    uyarilar: [$("mesajlar"), $("anahtar-uyari"), $("durakla-bant"), $("takili-uyari")],
+    uyarilar: [$("mesajlar"), $("anahtar-uyari"), $("durakla-bant"), $("baglanti-bant"), $("takili-uyari")],
     ortak: [$("ara-sonuc"), $("yeni-form"), $("qr-panel")],
     sira: [main.querySelector(".ofis-ust.alti"), main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu")],
     bitenler: $("bitenler"),
@@ -225,7 +225,7 @@ function sayfalariKur(main, p) {
   if (sahaPara) {
     uyarilar.append(sahaPara);
   }
-  uyarilar.append(...p.uyarilar);
+  uyarilar.append(...p.uyarilar.filter(Boolean));
   // Yeni müşteri formu ve QR paneli her sayfanın üstünde açılabilir (üst bölüm).
   const ortak = yeni("div", "panel-ortak");
   ortak.append(...p.ortak);

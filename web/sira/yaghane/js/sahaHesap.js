@@ -194,16 +194,19 @@ export function sahaKartVerisi(veri, adlar) {
 
 /**
  * Bağlantı durumu rozeti metni ve "Tekrar gönder" düğmesi görünürlüğü.
+ * YD17 (M2): bayatMetin verilirse (son başarılı liste okuması 30 sn'den eski; tazelik.js) rozet "Çevrimiçi" demez:
+ * "● Bağlantı yok · son güncelleme SS:DD" yazar. Verilmezse bugünkü davranış.
  */
-export function baglantiRozeti(cevrimici, bekleyenSayi, basarisiz) {
+export function baglantiRozeti(cevrimici, bekleyenSayi, basarisiz, bayatMetin = null) {
   const n = Math.max(0, Math.floor(sayi(bekleyenSayi)));
-  const durum = cevrimici ? "acik" : "kapali";
-  const bas = cevrimici ? "● Çevrimiçi" : "● Çevrimdışı";
+  const bayat = typeof bayatMetin === "string" && bayatMetin.length > 0;
+  const durum = cevrimici && !bayat ? "acik" : "kapali";
+  const bas = bayat ? "● " + bayatMetin : cevrimici ? "● Çevrimiçi" : "● Çevrimdışı";
   let metin = bas;
   if (n > 0) {
     metin = bas + " · " + n + " kayıt gönderilmeyi bekliyor";
   }
-  const tekrarGonder = n > 0 && Boolean(basarisiz || !cevrimici);
+  const tekrarGonder = n > 0 && Boolean(basarisiz || !cevrimici || bayat);
   return { durum, metin, bekleyen: n, tekrarGonder };
 }
 

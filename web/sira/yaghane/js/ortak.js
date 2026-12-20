@@ -87,7 +87,11 @@ function anMs() {
   return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
 }
 
-export async function api(yol, yontem = "GET", govde) {
+/**
+ * secenek.zamanAsimiMs (YD17, M2): istek (gövde okuması dahil) bu süreyi aşarsa kesilir ve hata fırlatır; çağıranın
+ * .catch(() => null) yolu "sunucuya ulaşılamadı" olarak işler. Verilmezse bugünkü gibi süresiz.
+ */
+export async function api(yol, yontem = "GET", govde, secenek = {}) {
   // YD9.1-D2: destek oturumunda yasak uca istek hiç gitmez (sunucu zaten 403 verir); yazma işlerinde uyarı çıkar.
   if (destekYasakIstek(yol, yontem, govde)) {
     if (String(yontem).toUpperCase() !== "GET") {
@@ -113,11 +117,23 @@ export async function api(yol, yontem = "GET", govde) {
     init.headers["X-ZS-Surum"] = SURUM;
     init.headers["X-ZS-Sayfa"] = buSayfa().sayfa;
   }
+  let kesici = null;
+  let zamanlayici = null;
+  if (secenek && secenek.zamanAsimiMs > 0 && typeof AbortController === "function") {
+    kesici = new AbortController();
+    init.signal = kesici.signal;
+    zamanlayici = setTimeout(() => kesici.abort(), secenek.zamanAsimiMs);
+  }
   istekBasladi();
   let res;
   const bas = anMs();
   try {
     res = await fetch(yol, init);
+  } catch (e) {
+    if (zamanlayici) {
+      clearTimeout(zamanlayici);
+    }
+    throw e;
   } finally {
     istekBitti();
   }
@@ -126,8 +142,15 @@ export async function api(yol, yontem = "GET", govde) {
   let body = null;
   try {
     body = await res.json();
-  } catch {
+  } catch (e) {
+    if (kesici && kesici.signal.aborted) {
+      throw e;
+    }
     body = null;
+  } finally {
+    if (zamanlayici) {
+      clearTimeout(zamanlayici);
+    }
   }
   // YD9-A: 5xx ve JSON olmayan beklenmedik cevap isimsiz bildirilir (ağ reddi ve 4xx bildirilmez).
   if (res.status >= 500) {
@@ -341,7 +364,8 @@ export function takiliDakika(s, kapasite, simdi) {
   if (!s || s.durum !== "isleniyor" || !s.baslama) {
     return 0;
   }
-  const gecen = Math.floor((Number(simdi) - Number(s.baslama)) / DAKIKA_MS);
+  // YD17 (M2): duraklamada geçen süre (durak_ms, goc-durakla-2.sql) işleme süresinden düşülür; baslama gerçek saattir.
+  const gecen = Math.floor((Number(simdi) - Number(s.baslama) - (Number(s.durak_ms) || 0)) / DAKIKA_MS);
   const beklenen = beklenenDakika(s.kg, kapasite);
   const esik = Math.max(TAKILI_EN_AZ_DK, beklenen + 30);
   if (gecen < esik) {
@@ -514,8 +538,16 @@ export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
       const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
       if (!r || r.status !== 200) {
         mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
+        if (hedef && hedef.dataset.emin === "1") {
+          // Onay açık kalmasın: panel yenilemesi düğmeyi yeniden çizebilsin.
+          delete hedef.dataset.emin;
+          hedef.textContent = "Duraklat (arıza/mola)";
+        }
         return;
       }
+      // YD17 (M2): onay düğmesi ("Evet, duraklat") burada kalırsa panel "onay açık" sanıp bandı yeniden çizmiyordu;
+      // başarıda düğme yeri boşaltılır, durum hemen sunucudan yeniden okunur ve bant / "Devam et" çizilir.
+      dugmeYeri.textContent = "";
       await yenile();
     } finally {
       gonderiliyor = false;
@@ -534,13 +566,20 @@ export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
     return;
   }
   bant.classList.add("gizli");
+  const vazgec = dugme("Vazgeç", "kucuk", () => {
+    delete b.dataset.emin;
+    b.textContent = "Duraklat (arıza/mola)";
+    vazgec.remove();
+  });
   const b = dugme("Duraklat (arıza/mola)", "", () => {
     if (b.dataset.emin === "1") {
+      vazgec.remove();
       gonder(true, b);
       return;
     }
     b.dataset.emin = "1";
     b.textContent = "Evet, duraklat";
+    b.after(vazgec);
   });
   b.title = "Makine durduysa: çiftçilere kısa ara denir, tahmini saatler gizlenir.";
   dugmeYeri.append(b);

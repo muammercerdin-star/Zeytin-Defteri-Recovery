@@ -1,7 +1,7 @@
 // İsteğe bağlı kantar tartımı (T8): brüt / ara / dara tartım, net kilo hesabı ve fabrika anahtarıyla şifreli plaka.
 // kantar_acik = 0 veya goc-kantar.sql uygulanmamışken mevcut elle kilo girişi ve tüm eski akışlar aynen çalışır.
 import { bulOzeti, b64u, kodBicimi, rastgele, tokenBicimi, yeniToken } from "./guvenlik.mjs";
-import { gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
 import { izOlayiYaz, olayKimlik } from "./iz.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
@@ -593,7 +593,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
     ? plakaOku(sonraki.plaka_sifreli)
     : (s.plaka_sifreli || null);
   const gun = yaghaneGunu(simdi, o.gun_baslangic);
-  const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+  const kuyruk = await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
     .bind(o.yaghane_id)
     .all();
   const durakli = await ekYardim.duraklamaOku(env.DB, o.yaghane_id);

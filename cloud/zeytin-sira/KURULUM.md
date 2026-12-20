@@ -145,6 +145,8 @@ veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bi
 
 1. **Göç sırası:** 4g'deki zincirden SONRA → **`goc-duzeltme-sebep.sql`** (M1: `olay.sebep_sifreli`, şifreli kilo düzeltme sebebi).
    Tablo kopyalamaz; yalnız bir `ALTER TABLE` içerir. İkinci çalıştırma `duplicate column` ile durur, veriye dokunmaz.
+   Ardından **`goc-durakla-2.sql`** (M2: `sira.durak_ms`; ön koşul `goc-durakla.sql`). O da tek `ALTER TABLE`'dır, mevcut
+   satırlar 0 alır. Uygulanmamışsa "Devam et" bugünkü gibi işlenen satırların başlama saatini ara süresi kadar ileri alır.
 2. Göç uygulanmadan da sistem çalışır: kilo düzeltmesi bugünkü gibi yazılır, yalnız sebep iz kaydına girmez (ödemeli kayıtta
    sebep şifreli cari düzeltme satırında yine durur). Ödemeli kayıtta cari düzeltme satırı göç istemez (`cari_hareket` aynen).
 3. Canlıda göçler yalnız elle tetiklenen `sira-goc` akışıyla çalıştırılır; Worker'dan ÖNCE uygulanması gerekmez.

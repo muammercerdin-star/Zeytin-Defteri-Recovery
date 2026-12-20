@@ -267,3 +267,13 @@ export async function gocDolum2Var(db) {
 export async function gocDuzeltmeSebepVar(db) {
   return sutunVar(db, "olay", "sebep_sifreli");
 }
+
+/** goc-durakla-2.sql (YD17) uygulanmış mı: duraklama süresi sira.durak_ms'te birikir, baslama değişmez. */
+export async function gocDurakla2Var(db) {
+  return sutunVar(db, "sira", "durak_ms");
+}
+
+/** Tahmine giren SELECT'lere eklenecek durak_ms sütunu (göç yoksa boş). onek: "s." gibi tablo takma adı. */
+export async function durakSutunu(db, onek = "") {
+  return (await gocDurakla2Var(db)) ? ", " + onek + "durak_ms" : "";
+}

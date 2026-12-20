@@ -98,5 +98,108 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   check(/sebepleriCoz\(iz\.kayitlar\)/.test(kaynak("izPanel.js")), "M1: iz kaydı sebebi çözer");
 }
 
+// ================================================================ M2) bayat liste, hat düğmesi kilidi, duraklama
+{
+  const TZ = await import(join(js, "tazelik.js"));
+  const SH = await import(join(js, "sahaHesap.js"));
+  const O = await import(join(js, "ortak.js"));
+  const Z = await import(join(js, "ozet.js"));
+  const DK = 60 * 1000;
+  const t = Date.parse("2026-12-19T18:47:00Z"); // 21:47 Türkiye
+
+  // Bayatlık son BAŞARILI okumaya bağlı (navigator.onLine'a değil).
+  esit(TZ.BAYAT_ESIK_MS, 30000, "M2: bayat eşiği 30 sn");
+  esit(TZ.listeBayatMi(0, t), false, "M2: hiç okuma yokken (sayfa açılıyor) bayat sayılmaz");
+  esit(TZ.listeBayatMi(t, t + 30000), false, "M2: 30 sn tam: henüz bayat değil");
+  esit(TZ.listeBayatMi(t, t + 30001), true, "M2: 30 sn'den eski okuma bayat");
+  esit(TZ.bayatMetni(t), "Bağlantı yok · son güncelleme 21:47", "M2: bayat metni Türkiye saatiyle");
+  esit(TZ.hatDugmeDurumu({ sonOkuma: t, simdi: t + 1000, kilitBitis: 0 }), { pasif: false, neden: "", bayat: false }, "M2: taze liste, kilit yok: düğmeler açık");
+  esit(TZ.hatDugmeDurumu({ sonOkuma: t, simdi: t + 1000, kilitBitis: t + 1500 }).neden, TZ.KILIT_NEDEN, "M2: Başlat/Bitti sonrası kısa kilit");
+  const bayatDurum = TZ.hatDugmeDurumu({ sonOkuma: t, simdi: t + 60000, kilitBitis: t + 70000 });
+  esit([bayatDurum.pasif, bayatDurum.bayat, bayatDurum.neden], [true, true, TZ.BAYAT_NEDEN], "M2: bayatlık kilitten önce gelir, neden yazılı");
+
+  // Modül durumu ve düğme işaretleme (sahte DOM).
+  TZ.tazelikSifirla();
+  const sahte = () => {
+    const at = {};
+    return { dataset: {}, disabled: false, title: "", setAttribute(k, v) { at[k] = v; }, removeAttribute(k) { delete at[k]; if (k === "title") this.title = ""; }, at };
+  };
+  const b1 = TZ.hatDugmesi(sahte());
+  esit([b1.dataset.hatDugme, b1.disabled], ["1", false], "M2: yeni hat düğmesi işaretlenir, okuma yokken açık");
+  TZ.okumaBasarili(Date.now() - 60000);
+  check(/^Bağlantı yok · son güncelleme \d\d:\d\d$/.test(TZ.bayatsaMetin() || ""), "M2: 60 sn önceki okuma: bayat metni döner");
+  const b2 = sahte();
+  const b3 = sahte();
+  b3.dataset.gonderiliyor = "1";
+  b3.disabled = true;
+  const kok = { querySelectorAll: () => [b1, b2, b3] };
+  TZ.hatDugmeleriniGuncelle(kok);
+  esit([b1.disabled, b1.title, b1.at["aria-disabled"], b2.disabled], [true, TZ.BAYAT_NEDEN, "true", true], "M2: bayat listede Başlat/Bitti pasif ve nedeni title'da");
+  TZ.okumaBasarili(Date.now());
+  TZ.hatDugmeleriniGuncelle(kok);
+  esit([b1.disabled, b1.title, "aria-disabled" in b1.at], [false, "", false], "M2: okuma gelince düğmeler kendiliğinden açılır");
+  esit(b3.disabled, true, "M2: gönderilmekte olan düğmeye dokunulmaz");
+  TZ.hatKilitle(Date.now());
+  TZ.hatDugmeleriniGuncelle(kok);
+  esit([b1.disabled, b1.title], [true, TZ.KILIT_NEDEN], "M2: Başlat/Bitti sonrası çift dokunuş kilidi");
+  TZ.tazelikSifirla();
+
+  // Saha rozeti "Çevrimiçi" demez.
+  const rz = SH.baglantiRozeti(true, 0, false, "Bağlantı yok · son güncelleme 21:47");
+  esit([rz.durum, rz.metin], ["kapali", "● Bağlantı yok · son güncelleme 21:47"], "M2: bayat listede rozet bağlantı yok der");
+  esit(SH.baglantiRozeti(true, 0, false).metin, "● Çevrimiçi", "M2: taze listede rozet bugünkü gibi");
+  esit(SH.baglantiRozeti(true, 2, false, "Bağlantı yok · son güncelleme 21:47").tekrarGonder, true, "M2: bayat + bekleyen kayıt: Tekrar gönder görünür");
+
+  // Duraklama: gerçek başlama değişmez, geçen süreden durak_ms düşülür.
+  const isl = { durum: "isleniyor", kg: 1200, baslama: t, durak_ms: 0 };
+  esit(O.takiliDakika({ ...isl }, 1200, t + 120 * DK), 120, "M2: duraklamasız 120 dk takılı");
+  esit(O.takiliDakika({ ...isl, durak_ms: 60 * DK }, 1200, t + 120 * DK), 0, "M2: 60 dk duraklama düşülünce takılı değil");
+  esit(Z.ilerlemeYuzdesi({ ...isl, durak_ms: 30 * DK }, 1200, t + 60 * DK), 50, "M2: ilerleme yüzdesi duraklamayı saymaz");
+
+  // /gun okuması zaman aşımıyla kesilir (takılı istek yenileme döngüsünü durdurmaz).
+  const eskiFetch = globalThis.fetch;
+  globalThis.fetch = (_yol, init) =>
+    new Promise((_, red) => {
+      if (init && init.signal) {
+        init.signal.addEventListener("abort", () => red(new Error("abort")));
+      }
+    });
+  let kesildi = false;
+  try {
+    await Promise.race([
+      O.api("/api/yaghane/gun", "GET", undefined, { zamanAsimiMs: 30 }),
+      new Promise((_, red) => setTimeout(() => red(new Error("kesilmedi")), 1000)),
+    ]);
+  } catch (e) {
+    kesildi = String(e && e.message) === "abort";
+  }
+  globalThis.fetch = eskiFetch;
+  check(kesildi, "M2: api zamanAsimiMs ile takılan istek kesilir");
+
+  // Ekran bağlantıları (kaynak denetimi).
+  const ofis = kaynak("ofis.js");
+  check(/api\("\/api\/yaghane\/gun", "GET", undefined, \{ zamanAsimiMs: GUN_ZAMAN_ASIMI_MS \}\)/.test(ofis), "M2: /gun okuması zaman aşımlı");
+  check(/okumaBasarili\(\);\s*\n\s*tazelikDenetle\(\);/.test(ofis), "M2: başarılı okumada tazelik güncellenir");
+  check(/\} finally \{\s*\n\s*yenilemePlanla\(\);/.test(ofis), "M2: yenileme döngüsü hata olsa da sürer");
+  check(/setInterval\(tazelikDenetle, TAZELIK_DENETIM_MS\)/.test(ofis), "M2: tazelik okuma olmasa da düzenli denetlenir");
+  check(/hatBos \? \{ hat_bos: true \} : \{\}/.test(ofis), "M2: panel hattı boş görüyorsa hat_bos gönderir");
+  check(/delete kuyrukGovde\.hat_bos/.test(ofis), "M2: çevrimdışı kuyruğa hat_bos girmez");
+  check(/"HAT_DOLU"/.test(ofis) && /Hatta işlenen var, liste yenilendi\./.test(ofis), "M2: 409 HAT_DOLU mesajı");
+  check(/hatDugmesi\(dugme\("Başlat", "ana kucuk"/.test(ofis) && /hatDugmesi\(dugme\("Bitti", "ana kucuk"/.test(ofis), "M2: canlı sıradaki Başlat/Bitti kilitli düğme");
+  check(/hatDugmesi\(dugme\("Bitti · yağı yaz"/.test(kaynak("gosterge.js")), "M2: gösterge panelindeki Bitti kilitli düğme");
+  const saha = kaynak("saha.js");
+  check(/s\.ofis\.baslatYap\(/.test(saha), "M2: saha Başlat ofis baslatYap'ı kullanır (hat_bos)");
+  check(/dugmeEl\.dataset\.gonderiliyor = "1"/.test(saha) && /delete dugmeEl\.dataset\.gonderiliyor/.test(saha), "M2: saha gönderimi sürerken düğme açılmaz");
+  check(/baglantiRozeti\(s\.cevrimici, kuyrukSayisi\(\), s\.basarisiz, bayatsaMetin\(\)\)/.test(saha), "M2: saha rozeti son okumaya bağlı");
+  const html = readFileSync(join(root, "web/sira/yaghane/ofis.html"), "utf8");
+  check(!/baglanti-bant/.test(html) && /function basla\(\) \{\s*\n\s*baglantiBandiKur\(\);/.test(ofis), "M2: bağlantı bandı JS'te kurulur (eski görünüm gövdesi aynı)");
+  check(/\$\("baglanti-bant"\)/.test(kaynak("panel.js")) && /p\.uyarilar\.filter\(Boolean\)/.test(kaynak("panel.js")), "M2: yeni panel bandı uyarılara taşır");
+  check(/"\/yaghane\/js\/tazelik\.js"/.test(readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8")), "M2: tazelik.js service worker listesinde");
+  // Duraklat onayı: başarıda düğme yeri boşalır (bant çizilir), "Vazgeç" var, hatada onay kapanır.
+  const ortak = kaynak("ortak.js");
+  check(/dugmeYeri\.textContent = "";\s*\n\s*await yenile\(\);/.test(ortak), "M2: duraklatma başarılıysa onay düğmesi kalkar ve durum yeniden okunur");
+  check(/dugme\("Vazgeç", "kucuk"/.test(ortak), "M2: duraklatma onayında Vazgeç");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17 pilot öncesi düzeltmeler (web)");
 process.exit(bad ? 1 : 0);

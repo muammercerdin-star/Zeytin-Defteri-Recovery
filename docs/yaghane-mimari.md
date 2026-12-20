@@ -861,3 +861,20 @@ ambalaj/ücret satırı olarak hazır gelmesi.
   - Form: tartılmış satırda brüt ve dara (net = brüt − dara) düzeltilir; ödemeli kayıtta önce onay ("Ücret 2.400 → 2.640 TL.
     +240 TL müşterinin carisine borç yazılacak."), Kaydet'e basınca hemen "Kaydediliyor…". Cari yalnız yeni görünümde ve
     kasa açıkken yüklenir; eski görünümde ödemeli kaydın kilosu 409 ile korunur ve yeni görünüme yönlendirilir.
+- **M2 — Bayat liste, çift dokunuş ve duraklama:**
+  - Panelin bağlantı durumu `navigator.onLine`'a değil son BAŞARILI `/gun` okumasına bağlıdır (`js/tazelik.js`). Okuma
+    30 sn'den eskiyse ofiste `#baglanti-bant` (JS'te `#durakla-bant`'ın arkasına kurulur; eski görünümün `ofis.html` gövdesi
+    değişmez), sahada rozet "Bağlantı yok · son güncelleme SS:DD" yazar; Başlat / Bitti pasif olur ve nedeni yazılır. Okuma
+    gelince kendiliğinden düzelir. `/gun` isteği 10 sn'de kesilir (`api(..., { zamanAsimiMs })`); yenileme döngüsü hata
+    olsa da sürer.
+  - Başlat / Bitti'den sonra hat düğmeleri 1,5 sn kilitlidir (gönderirken ve cevap gelince yeniden); sahada istek sürerken
+    düğme kilit dolsa da açılmaz. Yeniden çizilen listede sıradakinin düğmesi parmağın altına gelse de ikinci kişi başlamaz.
+  - Panel hattı boş görüyorsa `/baslat` gövdesine `hat_bos: true` koyar; sunucu o anda işlenen varsa başlatmayı uygulamaz
+    (koşul aynı `UPDATE` içinde) ve 409 `HAT_DOLU` döner ("Hatta işlenen var, liste yenilendi."). `hat_bos` göndermeyen
+    istemci (havuzcu, istasyon, çok havuzlu akış) ve çevrimdışı kuyruk bugünkü gibi çalışır.
+  - `goc-durakla-2.sql` → `sira.durak_ms`: "Devam et" gerçek başlama saatini değiştirmez; işlenen satırların `durak_ms`'ine
+    yalnız duraklamayla örtüşen süre eklenir (ara sırasında başlayan satır önceki kısmı taşımaz). Tahmin, kalan kilo, takılı
+    uyarısı, ilerleme yüzdesi, ölçülen hız, makine saati ve hat denetimi etkin başlamayı (`baslama + durak_ms`) kullanır.
+    Yanlış başlatma geri alınınca `durak_ms` sıfırlanır. Göç yoksa eski davranış (başlama ara süresi kadar ileri alınır).
+  - Duraklat onayında "Vazgeç" vardır; başarıda onay düğmesi kalkar ve durum hemen yeniden okunur (önceden "Evet,
+    duraklat" ekranda kalıp bant çizilmiyordu); hatada onay kapanır.
