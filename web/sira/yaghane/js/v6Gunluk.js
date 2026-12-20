@@ -68,7 +68,16 @@ function yeniKur() {
   const yazi = el("span", null, YOK);
   yazi.id = "v6-sira-ozeti-yazi";
   metin.append(el("strong", null, "Bugünkü sıra özeti: "), yazi);
-  ozet.append(metin, baglanti("#sira", "Canlı sıraya git →"));
+  const canliGit = baglanti("#sira", "Canlı sıraya git →");
+  canliGit.id = "v6-canli-sira-git";
+  canliGit.addEventListener("click", (olay) => {
+    const f = $("yeni-form");
+    if (f && !f.classList.contains("gizli")) {
+      olay.preventDefault();
+      f.classList.add("gizli");
+    }
+  });
+  ozet.append(metin, canliGit);
   form.after(ozet);
   // Yalnız okuma: alanlar değişince önizleme yeniden yazılır; form gönderimine ve alanlara dokunulmaz.
   form.addEventListener("input", onizlemeCiz);

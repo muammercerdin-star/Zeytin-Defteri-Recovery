@@ -202,7 +202,7 @@ function parcalariTopla(main) {
     tvAdres: tv ? tv.getAttribute("href") : "/yaghane/tv.html",
     uyarilar: [$("mesajlar"), $("anahtar-uyari"), $("durakla-bant"), $("baglanti-bant"), $("takili-uyari")],
     ortak: [$("ara-sonuc"), $("yeni-form"), $("qr-panel")],
-    sira: [main.querySelector(".ofis-ust.alti"), main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu")],
+    sira: [main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu"), main.querySelector(".ofis-ust.alti")],
     bitenler: $("bitenler"),
     raporKart,
     ayarForm: $("ayar-form"),
@@ -388,7 +388,16 @@ function ogeCiz(o, ayar) {
     n.append(yeni("span", "gizli-etiket", "(uyarı: anahtar yok)"));
     a.append(n);
   }
-  a.addEventListener("click", () => menuAcKapat(false));
+  a.addEventListener("click", (olay) => {
+    menuAcKapat(false);
+    if (o.id === SIRA_SAYFASI && $("yeni-form") && !$("yeni-form").classList.contains("gizli")) {
+      $("yeni-form").classList.add("gizli");
+      if (panel.sayfa === SIRA_SAYFASI) {
+        olay.preventDefault();
+        sayfaGoster(SIRA_SAYFASI, false);
+      }
+    }
+  });
   return a;
 }
 
@@ -482,6 +491,9 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   }
   panel.sayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
   panel.kimlik = kimlik === undefined ? null : kimlik;
+  if (panel.sayfa === SIRA_SAYFASI && $("yeni-form")) {
+    $("yeni-form").classList.add("gizli");
+  }
   const gorunen = panel.kaplar.get(panel.sayfa);
   for (const kap of new Set(panel.kaplar.values())) {
     kap.hidden = kap !== gorunen;

@@ -13,6 +13,7 @@ const KH = await yukle("kasaHesap.js");
 const CR = await yukle("cari.js");
 const M = await yukle("musteri.js");
 const A = await yukle("anahtar.js");
+const EK = await yukle("etiketKuyrugu.js");
 
 let n = 0;
 let bad = 0;
@@ -88,6 +89,36 @@ function esit(a, b, m) {
   check(of.includes("yeniAdOneriKur") && of.includes("eskiMusteriOnerileri(ureticiListesiAl()"), "K2 isim kutusunda tarayıcı içi öneri (sunucuya isim gitmez)");
   check(of.includes("if (durum.yeniUretici && durum.yeniUretici.id)") && of.includes("form.ureticiId = durum.yeniUretici.id;"), "K2 seçili üretici kantarFormOku null değeriyle ezilmez");
   check(of.includes('dugme("Yeni sıra ver", "ana kucuk"') && of.includes("ara-ureticiler"), "K2 üst aramada müşteri bulununca Yeni sıra ver çıkar");
+}
+
+// ---------------------------------------------------------------- K3: Canlı sıra düzeni, menü ve etiket kuyruğu
+{
+  const pj = oku(js, "panel.js");
+  check(
+    pj.includes('sira: [main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu"), main.querySelector(".ofis-ust.alti")]'),
+    "K3 Bugünkü sıra ve tablo sayfanın en üstünde"
+  );
+  check(
+    pj.includes('if (o.id === SIRA_SAYFASI && $("yeni-form")') && pj.includes('if (panel.sayfa === SIRA_SAYFASI && $("yeni-form"))'),
+    "K3 menüden Canlı sıraya geçince açık yeni müşteri formu kapanır"
+  );
+  const vg = oku(js, "v6Gunluk.js");
+  check(vg.includes('canliGit.id = "v6-canli-sira-git"') && vg.includes('f.classList.add("gizli")'), "K3 Canlı sıraya git bağlantısı formu kapatır");
+
+  // Bugünden eski etiketler varsayılan gizli
+  const sira = [
+    { id: 1, sira_no: 1, kod: "1111", gun: "2026-12-17", durum: "sirada", kabul_id: 1, kg: 300 },
+    { id: 2, sira_no: 2, kod: "2222", gun: "2026-12-20", durum: "sirada", kabul_id: 2, kg: 400 },
+    { id: 3, sira_no: 3, kod: "3333", gun: "2026-12-16", durum: "bitti", kg: 500, yag_kg: 100, dolum: { tank_lt: 100, bidon_lt: 55, dolu_adet: 2, yarim_lt: 0, teneke16_adet: 0, bidon5_adet: 0 } },
+    { id: 4, sira_no: 4, kod: "4444", gun: "2026-12-20", durum: "bitti", kg: 500, yag_kg: 100, dolum: { tank_lt: 100, bidon_lt: 55, dolu_adet: 1, yarim_lt: 0, teneke16_adet: 0, bidon5_adet: 0 } },
+  ];
+  esit(EK.etiketBekleyenler(sira, new Set(), "2026-12-20").map((x) => x.kod), ["2222"], "K3 bugünden eski kantar etiketleri gizlenir");
+  esit(EK.yagEtiketBekleyenler(sira, new Set(), { dolum: { yesil_bidon_lt: 55, skt_ay: 12 } }, "F", "2026-12-20").map((x) => x.kod), ["4444"], "K3 bugünden eski yağ etiketleri gizlenir");
+
+  const ek = oku(js, "etiketKuyrugu.js");
+  check(ek.includes("acik: false") && ek.includes('"Basılacak etiket: " + toplamAdet') && ek.includes('"göster"'), "K3 etiket kuyruğu varsayılan kapalı tek satır");
+  check(ek.includes("hedef.after(kap)"), "K3 etiket kuyruğu tablonun altında yer alır");
+  check(oku(js, "kabulPanel.js").includes("hedef.after(bolum)"), "K3 mal kabul bölümü tablonun altında yer alır");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");
