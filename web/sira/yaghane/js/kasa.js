@@ -2219,6 +2219,13 @@ async function tersKasaSatiri(h, sebep) {
 
 function islemlerKarti(c, u, oz, satirlar, kap) {
   const kart = kartBolum("İşlemler", "panel-islemler-kart");
+  const yeniSira = dugme("Bu müşteriye yeni sıra ver", "ana panel-kart-yeni-sira", () => {
+    if (k.yardim.yeniSiraAc) {
+      k.yardim.yeniSiraAc({ id: u.id, ad: u.ad, koy: u.koy || "" });
+    }
+  });
+  yeniSira.id = "kart-yeni-sira";
+  kart.append(yeniSira);
   const tahsil = dugme("₺ Tahsilat al", "ana", () => {
     c.tahsilat = !c.tahsilat;
     ureticiKartCiz(kap, u.id);

@@ -515,7 +515,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   }
 }
 
-function yeniMusteri() {
+function yeniMusteri(secim) {
   if (panel.kantarKilitli) {
     return;
   }
@@ -524,9 +524,12 @@ function yeniMusteri() {
     sayfaGoster(SIRA_SAYFASI, false);
   }
   menuAcKapat(false);
-  // ofis.js'in kendi düğmesi: formu açar ve kasa alanına odaklanır.
+  // ofis.js'in kendi düğmesi: formu açar ve alana odaklanır.
   if ($("yeni-ac")) {
     $("yeni-ac").click();
+  }
+  if (secim && panel.yeniUreticiSec) {
+    panel.yeniUreticiSec(secim);
   }
   window.scrollTo(0, 0);
 }
@@ -735,6 +738,7 @@ export function panelBagla(yardim) {
     return;
   }
   panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
+  panel.yeniUreticiSec = yardim && yardim.yeniUreticiSec ? yardim.yeniUreticiSec : null;
   if (panel.kantarKilitli) {
     kasaYardimi({
       ...yardim,
@@ -752,6 +756,7 @@ export function panelBagla(yardim) {
     paraBeklet,
     kasaTemizle: kasaOnbellekTemizle,
     ureticilerHazir: () => kantarUreticilerYenilendi(),
+    yeniSiraAc: (u) => yeniMusteri(u),
   });
   kasaDefteriYardimi({
     ...yardim,
@@ -770,6 +775,9 @@ export function panelBagla(yardim) {
       kasaOnbellekTemizle();
       stokOnbellekTemizle();
       return cariOnbellekTemizle();
+    },
+    yeniMusteriAc(secim) {
+      yeniMusteri(secim);
     },
   };
 }

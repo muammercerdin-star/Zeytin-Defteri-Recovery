@@ -153,6 +153,17 @@ async function ortamKur(ekGocler = []) {
   const tumSatirlar = (await e.db.prepare("SELECT * FROM kasa_acilis").all()).results;
   const dokum = JSON.stringify(tumSatirlar);
   check(!dokum.includes("375000") && !dokum.includes("420000") && !dokum.includes("4200"), "K1 D1 dökümünde düz tutar yok");
+
+  // K2 doğrulaması: eski üreticiye POST /api/yaghane/sira ile yeni sıra bağlama
+  const uOp = "op-yd171-u1";
+  const uSif = await A.kayitSifrele(e.veriA, KISA, "uretici", uOp, { ad: "TEST Ahmet", koy: "Ortahan", not: "" });
+  const uRes = await e.istek("POST", "/api/yaghane/uretici", { op_id: uOp, veri_sifreli: uSif }, e.O);
+  esit(uRes.status, 201, "K2 üretici oluşturuldu");
+  const sRes = await e.istek("POST", "/api/yaghane/sira", { op_id: "op-yd171-s1", kasa: 10, kg: 500, uretici_id: uRes.body.uretici.id }, e.O);
+  esit(sRes.status, 201, "K2 eski üreticiyle yeni sıra 201");
+  esit(sRes.body.uretici_id, uRes.body.uretici.id, "K2 cevapta uretici_id döner");
+  const gunRes = await e.istek("GET", "/api/yaghane/gun", undefined, e.O);
+  esit(gunRes.body.sira.find((x) => x.id === sRes.body.id).uretici_id, uRes.body.uretici.id, "K2 /gun satırında uretici_id döner");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (sunucu)");

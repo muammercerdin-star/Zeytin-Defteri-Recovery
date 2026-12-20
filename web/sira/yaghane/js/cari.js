@@ -385,6 +385,19 @@ export function ureticiAra(ureticiler, aranan) {
 }
 
 /**
+ * YD17.1 (K2): Yeni müşteri formu ve üst aramada 2 harften sonra tarayıcı içi eski müşteri önerileri.
+ * Sunucuya isim gitmez; yalnız çözülmüş (cozulemedi !== true) üreticiler taranır.
+ */
+export function eskiMusteriOnerileri(ureticiler, aranan, enCok = 6) {
+  const temiz = String(aranan || "").trim();
+  if (temiz.length < 2) {
+    return [];
+  }
+  const okunur = (ureticiler || []).filter((u) => u && !u.cozulemedi && u.ad);
+  return ureticiAra(okunur, temiz).slice(0, Math.max(1, Number(enCok) || 6));
+}
+
+/**
  * Sıradaki çözülmüş addan üretici önerisi: sıraya daha önce üretici yazıldıysa o; yoksa adı birebir (Türkçe duyarsız)
  * tutan TEK üretici. Birden çok aynı adlı üretici varsa öneri yok (yanlış kişiye yazılmasın). Bulunamazsa null.
  */

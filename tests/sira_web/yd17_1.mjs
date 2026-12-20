@@ -10,6 +10,9 @@ const yukle = (d) => import(pathToFileURL(join(js, d)).href);
 const oku = (...yol) => readFileSync(join(...yol), "utf8");
 
 const KH = await yukle("kasaHesap.js");
+const CR = await yukle("cari.js");
+const M = await yukle("musteri.js");
+const A = await yukle("anahtar.js");
 
 let n = 0;
 let bad = 0;
@@ -59,6 +62,32 @@ function esit(a, b, m) {
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
   check(oku(yag, "sw.js").includes('const SURUM = "zs-52";') && oku(js, "surum.js").includes('SURUM = "zs-52"'), "K1 sürüm zs-52");
+}
+
+// ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
+{
+  const ureticiler = [
+    { id: 10, ad: "TEST Ahmet", koy: "Ortahan" },
+    { id: 11, ad: "Ahmet Yılmaz", koy: "Çiftlik" },
+    { id: 12, ad: "Mehmet Çelik", koy: "Dere" },
+    { id: 13, ad: "Bozuk Kayıt", cozulemedi: true },
+  ];
+  esit(CR.eskiMusteriOnerileri(ureticiler, "a"), [], "K2 1 harfte öneri çıkmaz");
+  esit(CR.eskiMusteriOnerileri(ureticiler, "ah").map((u) => u.id), [10, 11], "K2 2 harften sonra eski müşteriler önerilir");
+  esit(CR.eskiMusteriOnerileri(ureticiler, "TEST").map((u) => u.id), [10], "K2 Türkçe büyük/küçük duyarsız öneri");
+  esit(CR.eskiMusteriOnerileri(ureticiler, "Bozuk"), [], "K2 çözülemeyen üretici önerilmez");
+
+  const sir = A.yeniSir();
+  const adA = await A.adAnahtari(sir, "deneme");
+  const g = await M.yeniMusteriGovdesi({ ad: "TEST Ahmet", kap: "cuval", kasa: "12", kg: "600", ureticiId: 10 }, adA, "deneme", "op-k2-1");
+  esit(g.govde.uretici_id, 10, "K2 seçilen üretici POST /sira gövdesine uretici_id olarak bağlanır");
+
+  const ks = oku(js, "kasa.js");
+  check(ks.includes('dugme("Bu müşteriye yeni sıra ver"') && ks.includes('yeniSira.id = "kart-yeni-sira"'), "K2 müşteri kartında büyük yeşil Bu müşteriye yeni sıra ver düğmesi");
+  const of = oku(js, "ofis.js");
+  check(of.includes("yeniAdOneriKur") && of.includes("eskiMusteriOnerileri(ureticiListesiAl()"), "K2 isim kutusunda tarayıcı içi öneri (sunucuya isim gitmez)");
+  check(of.includes("if (durum.yeniUretici && durum.yeniUretici.id)") && of.includes("form.ureticiId = durum.yeniUretici.id;"), "K2 seçili üretici kantarFormOku null değeriyle ezilmez");
+  check(of.includes('dugme("Yeni sıra ver", "ana kucuk"') && of.includes("ara-ureticiler"), "K2 üst aramada müşteri bulununca Yeni sıra ver çıkar");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");
