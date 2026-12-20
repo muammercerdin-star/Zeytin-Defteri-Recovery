@@ -214,11 +214,16 @@ export async function yonetimAyariYaz(db, o, veri, sonuc) {
 }
 
 /** GET /api/yaghane/gun → yetki: ekranın salt okunur durumunu bilmesi için (isim/kişisel veri yok). */
-export async function yetkiDurumu(db, o) {
+export async function yetkiDurumu(db, o, ySatir = null) {
   const goc = await gocYetkiVar(db);
+  const yonetimPatron = !goc
+    ? false
+    : ySatir
+      ? Number(ySatir.yonetim_patron) === 1
+      : await yonetimPatronMu(db, o.yaghane_id);
   return {
     goc,
-    yonetim_patron: (await yonetimPatronMu(db, o.yaghane_id)) ? 1 : 0,
+    yonetim_patron: yonetimPatron ? 1 : 0,
     ben_patron: Boolean(o.patron),
   };
 }

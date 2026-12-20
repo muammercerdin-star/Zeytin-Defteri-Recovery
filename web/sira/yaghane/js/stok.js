@@ -241,6 +241,10 @@ export function stokGorunur(gorunur) {
 
 export function stokSayfa(sayfa) {
   s.sayfa = sayfa;
+  if (sayfa === "gunsonu" && stokAcikMi()) {
+    void verileriYukle(false);
+    return;
+  }
   if (s.kaplar.has(sayfa)) {
     if (stokAcikMi()) {
       void verileriYukle(false);
@@ -371,6 +375,9 @@ async function verileriYukle(zorla) {
     rozetYenile();
     ozetKartiCiz();
     aktifSayfayiCiz();
+    if (s.yardim.stokGuncellendi) {
+      s.yardim.stokGuncellendi();
+    }
   }
 }
 
@@ -435,8 +442,10 @@ function ozetKartiCiz() {
   altSerit.append(ozetAltKutu("Emanet toplamı", emanetYazi, false, "#depo"));
   const t16 = s.ambalaj.stok && s.ambalaj.stok.TENEKE16 ? s.ambalaj.stok.TENEKE16 : { mevcut: 0, uyari: false };
   const b5 = s.ambalaj.stok && s.ambalaj.stok.BIDON5 ? s.ambalaj.stok.BIDON5 : { mevcut: 0, uyari: false };
+  const by = s.ambalaj.stok && s.ambalaj.stok.BIDON_YESIL ? s.ambalaj.stok.BIDON_YESIL : { mevcut: 0, uyari: false };
   altSerit.append(ozetAltKutu("16 lt teneke", t16.mevcut + " adet" + (t16.uyari ? " · azaldı" : ""), t16.uyari, "#ambalaj"));
   altSerit.append(ozetAltKutu("5 lt bidon", b5.mevcut + " adet" + (b5.uyari ? " · azaldı" : ""), b5.uyari, "#ambalaj"));
+  altSerit.append(ozetAltKutu("Yeşil bidon", by.mevcut + " adet" + (by.uyari ? " · azaldı" : ""), by.uyari, "#ambalaj"));
   icerik.append(altSerit);
   kap.append(ust, icerik);
 }
@@ -979,28 +988,39 @@ function ambalajEsikFormuCiz() {
   const kart = el("section", "kart panel-stok-bolum");
   kart.append(el("h3", null, "Düşük stok uyarı eşiği"));
   const esik = s.ambalaj.esik || { teneke16_esik: 20, bidon5_esik: 20 };
+  const yesilVar = esik.bidon_yesil_esik !== undefined && esik.bidon_yesil_esik !== null;
   const form = el("form", "panel-stok-form");
   form.noValidate = true;
   const tAlani = girisAlani("16 lt teneke eşiği (adet)", "amb-esik-t16", esik.teneke16_esik, { mod: "numeric" });
   const bAlani = girisAlani("5 lt bidon eşiği (adet)", "amb-esik-b5", esik.bidon5_esik, { mod: "numeric" });
+  const yAlani = yesilVar ? girisAlani("Yeşil bidon eşiği (adet)", "amb-esik-yesil", esik.bidon_yesil_esik, { mod: "numeric" }) : null;
   const kaydet = el("button", "", "Eşikleri kaydet");
   kaydet.type = "submit";
   const dugmeler = el("div", "dugmeler");
   dugmeler.append(kaydet);
-  form.append(tAlani.kutu, bAlani.kutu, dugmeler);
+  if (yAlani) {
+    form.append(tAlani.kutu, bAlani.kutu, yAlani.kutu, dugmeler);
+  } else {
+    form.append(tAlani.kutu, bAlani.kutu, dugmeler);
+  }
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
     const tEsik = Number(tAlani.giris.value.trim());
     const bEsik = Number(bAlani.giris.value.trim());
-    if (!Number.isInteger(tEsik) || tEsik < 0 || !Number.isInteger(bEsik) || bEsik < 0) {
+    const yEsik = yAlani ? Number(yAlani.giris.value.trim()) : 0;
+    if (!Number.isInteger(tEsik) || tEsik < 0 || !Number.isInteger(bEsik) || bEsik < 0 || (yAlani && (!Number.isInteger(yEsik) || yEsik < 0))) {
       mesaj("Eşik değerleri 0 veya pozitif tam sayı olmalı.", "hata");
       return;
     }
-    const r = await api("/api/yaghane/ambalaj", "POST", {
+    const govde = {
       islem: "esik",
       teneke16_esik: tEsik,
       bidon5_esik: bEsik,
-    }).catch(() => null);
+    };
+    if (yAlani) {
+      govde.bidon_yesil_esik = yEsik;
+    }
+    const r = await api("/api/yaghane/ambalaj", "POST", govde).catch(() => null);
     if (!r || r.status !== 200) {
       mesaj((r && r.body && r.body.mesaj) || "Eşik kaydedilemedi.", "hata");
       return;

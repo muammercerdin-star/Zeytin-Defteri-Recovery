@@ -69,6 +69,82 @@ export function bugunTeslimAmbalaji(ambalaj, gun, gunBaslangic) {
   return sonuc;
 }
 
+/** Bugünkü cari hareketlerinden veresiye (borç − tahsilat) toplamı; Raporlar (raporHesap.js) ile aynı kaynak/hesap. */
+export function bugunCariVeresiye(cariSatirlari, gun, gunBaslangic) {
+  if (!Array.isArray(cariSatirlari) || !gun) {
+    return null;
+  }
+  let borc = 0;
+  let alacak = 0;
+  let cozulemeyen = 0;
+  for (const h of cariSatirlari) {
+    if (!h || Number(h.silindi) === 1) {
+      continue;
+    }
+    const hGun = h.gun || (h.zaman !== undefined && h.zaman !== null ? yaghaneGunu(h.zaman, gunBaslangic) : null);
+    if (hGun !== gun) {
+      continue;
+    }
+    if (h.cozulemedi) {
+      cozulemeyen++;
+      continue;
+    }
+    const tutar = h.tutar_kurus;
+    if (!Number.isSafeInteger(tutar) || tutar < 0) {
+      continue;
+    }
+    if (h.yon === "B") {
+      borc += tutar;
+    } else if (h.yon === "A") {
+      alacak += tutar;
+    }
+  }
+  return { borc, alacak, net: borc - alacak, cozulemeyen };
+}
+
+const KAP_TURU = {
+  teneke16: "TENEKE16",
+  bidon5: "BIDON5",
+  bidon_yesil: "BIDON_YESIL",
+};
+
+/** Bugünkü cari TENEKE satırlarından tür başına satılan ambalaj adedi ve tutarı (kuruş); ters kaydı olanlar düşülür. */
+export function bugunCariAmbalaj(cariSatirlari, gun, gunBaslangic) {
+  if (!Array.isArray(cariSatirlari) || !gun) {
+    return null;
+  }
+  const tersler = new Set();
+  for (const h of cariSatirlari) {
+    if (h && Number(h.silindi) !== 1 && h.ters_id) {
+      tersler.add(Number(h.ters_id));
+    }
+  }
+  const adet = Object.fromEntries(AMBALAJ_TURLERI.map(([kod]) => [kod, 0]));
+  const kurus = Object.fromEntries(AMBALAJ_TURLERI.map(([kod]) => [kod, 0]));
+  let toplamAdet = 0;
+  let toplamKurus = 0;
+  for (const h of cariSatirlari) {
+    if (!h || Number(h.silindi) === 1 || h.cozulemedi || h.tur !== "TENEKE" || h.yon !== "B") {
+      continue;
+    }
+    if (h.id !== undefined && tersler.has(Number(h.id))) {
+      continue;
+    }
+    const hGun = h.gun || (h.zaman !== undefined && h.zaman !== null ? yaghaneGunu(h.zaman, gunBaslangic) : null);
+    if (hGun !== gun) {
+      continue;
+    }
+    const tur = KAP_TURU[h.kap] || "DIGER";
+    const a = Math.max(0, Math.floor(sayi(h.adet)));
+    const t = Number.isSafeInteger(h.tutar_kurus) && h.tutar_kurus > 0 ? h.tutar_kurus : 0;
+    adet[tur] += a;
+    kurus[tur] += t;
+    toplamAdet += a;
+    toplamKurus += t;
+  }
+  return { adet, kurus, toplamAdet, toplamKurus };
+}
+
 const GUN_SONU_ETIKETLERI = [
   ["gs-uretim", "Günlük zeytin & çıkan yağ"],
   ["gs-hak", "Hakkı yağ & emanet depo"],
@@ -76,24 +152,56 @@ const GUN_SONU_ETIKETLERI = [
   ["gs-cari", "Bugün veresiye (cari) yazılan"],
 ];
 
-/** Gün sonunun dört üst kartı. stok: stokV6Ozeti() (yoksa null). Bugün değilse /gun verisi o güne ait olmadığından "—". */
-export function gunSonuKartlari(veri, stok, bugunMu) {
+/**
+ * Gün sonunun dört üst kartı. stok: stokV6Ozeti() (yoksa null). cariSatirlari: cariV6Hareketleri() (yoksa null).
+ * Bugün değilse /gun verisi o güne ait olmadığından "—".
+ */
+export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
   if (!veri || !bugunMu) {
     return GUN_SONU_ETIKETLERI.map(([id, etiket]) => ({ id, etiket, deger: YOK, alt: "yalnız bugün için gösterilir" }));
   }
   const birim = birimOf(veri);
+  const gunBaslangic = veri.ayar && veri.ayar.gun_baslangic;
   const t = bugunToplami(veri);
   const yag = t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK;
   const ort = t.yag_kg ? randiman(t.yagli_kg, t.yag_kg) + randimanEki(veri) : YOK;
   const hak = bugunBitenler(veri).reduce((top, s) => top + sayi(s.hak_yag), 0);
   const emanet = stok && stok.depo ? litreMetni(stok.depo.emanet_toplam_lt) : YOK;
-  const amb = bugunTeslimAmbalaji(stok && stok.ambalaj, veri.gun, veri.ayar && veri.ayar.gun_baslangic);
-  const ambAlt = amb ? AMBALAJ_TURLERI.map(([kod, ad]) => ad + " " + amb[kod]).join(" · ") + " · tutar: " + YOK : "stok verisi yüklenmedi";
+  const stokAmb = bugunTeslimAmbalaji(stok && stok.ambalaj, veri.gun, gunBaslangic);
+  const cariAmb = bugunCariAmbalaj(cariSatirlari, veri.gun, gunBaslangic);
+  let ambDeger = YOK;
+  let ambAlt = "stok verisi yüklenmedi";
+  if (stokAmb || cariAmb) {
+    let toplamAdet = 0;
+    const parca = [];
+    for (const [kod, ad] of AMBALAJ_TURLERI) {
+      const a = Math.max(stokAmb ? stokAmb[kod] || 0 : 0, cariAmb ? cariAmb.adet[kod] || 0 : 0);
+      toplamAdet += a;
+      if (kod === "BIDON_YESIL" && cariAmb && (a > 0 || cariAmb.kurus.BIDON_YESIL > 0)) {
+        parca.push(ad + " " + a + " (" + tlYaz(cariAmb.kurus.BIDON_YESIL) + ")");
+      } else {
+        parca.push(ad + " " + a);
+      }
+    }
+    const tutarVar = Boolean(cariAmb && cariAmb.toplamKurus > 0);
+    ambDeger = tutarVar ? adetYaz(toplamAdet) + " · " + tlYaz(cariAmb.toplamKurus) : adetYaz(toplamAdet);
+    ambAlt = parca.join(" · ") + " · tutar: " + (cariAmb ? tlYaz(cariAmb.toplamKurus) : YOK);
+  }
+  const veresiye = bugunCariVeresiye(cariSatirlari, veri.gun, gunBaslangic);
+  let cariDeger = YOK;
+  let cariAlt = "cari verisi yüklenmedi";
+  if (veresiye) {
+    cariDeger = veresiye.net < 0 ? "−" + tlYaz(-veresiye.net) : tlYaz(veresiye.net);
+    cariAlt = "Borç " + tlYaz(veresiye.borc) + " · Tahsilat " + tlYaz(veresiye.alacak);
+    if (veresiye.cozulemeyen > 0) {
+      cariAlt += " · " + veresiye.cozulemeyen + " okunamadı";
+    }
+  }
   const degerler = [
     [kg(t.islenen_kg) + " → " + yag, "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan"],
     [yagMiktar(Math.round(hak * 100) / 100, birim) + " hakkı", "Depodaki üretici emaneti: " + emanet],
-    [amb ? adetYaz(amb.toplam) : YOK, ambAlt],
-    [YOK, "bu ekranda cari verisi yok"],
+    [ambDeger, ambAlt],
+    [cariDeger, cariAlt],
   ];
   return GUN_SONU_ETIKETLERI.map(([id, etiket], i) => ({ id, etiket, deger: degerler[i][0], alt: degerler[i][1] }));
 }
@@ -200,11 +308,15 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
   const kritik = rozetler.filter((r) => r.durum.kod !== "yeterli");
   const a = ayar || {};
   const teslim = bugunTeslimAmbalaji(ambalaj, gun, a.gun_baslangic);
+  const fiyatAlt = [fiyatParcasi("16 lt", a.teneke16_kurus), fiyatParcasi("5 lt", a.bidon5_kurus)];
+  if (a.bidon_yesil_kurus !== undefined && a.bidon_yesil_kurus !== null) {
+    fiyatAlt.push(fiyatParcasi("Yeşil", a.bidon_yesil_kurus));
+  }
   const kartlar = [
     { id: "amb-toplam", etiket: "Toplam ambalaj stoğu", deger: adetYaz(toplam), alt: parca.join(" + ") },
     { id: "amb-kritik", etiket: "Kritik stok uyarısı", deger: kritik.length + " çeşit kritik", alt: kritik.length ? kritik.map((r) => r.ad + ": " + r.durum.ad.toLocaleLowerCase("tr-TR")).join(" · ") : "eşik altında tür yok" },
     { id: "amb-maliyet", etiket: "Depo ambalaj maliyet değeri", deger: YOK, alt: "bu ekranda alış maliyeti hesaplanmaz" },
-    { id: "amb-bugun", etiket: "Bugün teslim çıkışı", deger: teslim ? adetYaz(teslim.toplam) : YOK, alt: fiyatParcasi("16 lt", a.teneke16_kurus) + " · " + fiyatParcasi("5 lt", a.bidon5_kurus) },
+    { id: "amb-bugun", etiket: "Bugün teslim çıkışı", deger: teslim ? adetYaz(teslim.toplam) : YOK, alt: fiyatAlt.join(" · ") },
   ];
   return { kartlar, rozetler };
 }

@@ -509,7 +509,8 @@ function ofisDom() {
   await o.ciz();
   const bolum = document.getElementById("ofis-okutma");
   check(bolum && !bolum.classList.contains("gizli"), "akış açık: okutma ve ödeme bekliyor görünür");
-  esit(dom.main.children[0].id, "ofis-okutma", "bölüm Bugünkü sıra başlığının önünde");
+  // YD17.1 (K3): Bugünkü sıra sayfanın en üstünde; ofis-okutma Bugünkü sıra başlığının/tablosunun altında yer alır.
+  esit(dom.main.children[1].id, "ofis-okutma", "bölüm Bugünkü sıra başlığının altında");
   const satirlar = bolum.querySelectorAll("li").map((x) => x.textContent);
   esit(satirlar.length, 2, "ödeme bekliyor: iki satır");
   check(satirlar[0].startsWith("Sıra 63") && satirlar[1].includes("Ali Kaya"), "önce biten önde; ad yalnız çözülmüşse: " + JSON.stringify(satirlar));

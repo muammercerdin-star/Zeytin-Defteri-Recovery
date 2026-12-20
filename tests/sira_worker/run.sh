@@ -60,3 +60,5 @@ node --no-warnings tests/sira_worker/dolum.mjs
 node --no-warnings tests/sira_worker/yd17.mjs
 # Ortahan pilot öncesi deneme verisi temizliği (CHECK bekçisi, 0/1/2 eşleşme, FK sırası, 7B sıfırlama, canlı uyum).
 node --no-warnings tests/sira_worker/temizlik_ortahan.mjs
+# YD17.1: kullanılabilirlik düzeltmeleri (K1 goc-kasa-acilis, K8d goc-stok-2, K10b /gun sorgu ölçümü).
+node --no-warnings tests/sira_worker/yd17_1.mjs

@@ -245,9 +245,11 @@ async function yeniEkle(olay) {
     return;
   }
   const gonderDugme = $("yeni-form").querySelector('button[type="submit"]');
+  const gonderEskiMetin = gonderDugme ? gonderDugme.textContent : "";
   durum.yeniGonderiliyor = true;
   if (gonderDugme) {
     gonderDugme.disabled = true;
+    gonderDugme.textContent = "Kaydediliyor…";
   }
   try {
     const yedek = yedekler.al(v.gun, oncekiGun(v.gun));
@@ -300,6 +302,7 @@ async function yeniEkle(olay) {
     durum.yeniGonderiliyor = false;
     if (gonderDugme) {
       gonderDugme.disabled = false;
+      gonderDugme.textContent = gonderEskiMetin;
     }
   }
 }
@@ -807,6 +810,8 @@ function basla() {
       const b = $("cikis");
       if (b.dataset.emin === "1") {
         cikisOnaySifirla();
+        b.disabled = true;
+        b.textContent = "Kaydediliyor…";
         cikisYap(d, durum.veri ? durum.veri.yaghane.kisa_ad : "");
         return;
       }

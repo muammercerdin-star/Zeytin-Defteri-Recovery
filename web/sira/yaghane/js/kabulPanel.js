@@ -1219,14 +1219,19 @@ function bolumKur() {
   if (kb.bolumKap || typeof document === "undefined") {
     return;
   }
-  const baslik = document.querySelector(".sira-baslik");
-  if (!baslik || !baslik.parentNode) {
+  const tablo = document.getElementById("tablo");
+  const hedef = (tablo && tablo.closest ? tablo.closest(".tablo-kutu") : null) || document.querySelector(".sira-baslik");
+  if (!hedef || !hedef.parentNode) {
     return;
   }
   const bolum = el("section", "kart kabul-bolum gizli");
   bolum.id = "kabul-bolum";
   bolum.setAttribute("aria-label", "Mal kabul");
-  baslik.parentNode.insertBefore(bolum, baslik);
+  if (typeof hedef.after === "function") {
+    hedef.after(bolum);
+  } else {
+    hedef.parentNode.insertBefore(bolum, hedef.nextSibling);
+  }
   kb.bolumKap = bolum;
 }
 

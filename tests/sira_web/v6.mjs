@@ -156,7 +156,8 @@ function ornek() {
     { yon: "G", tutar_kurus: 99900, sekil: "nakit", kaynak: "CARI", iptal: 1 },
   ];
   const k2 = H.v6UstKartlar(v, kasaSatir, true)[2];
-  esit([k2.deger, k2.alt, k2.rozet, k2.baglanti.href], ["4.800 TL net kasa", "Giren: 4.900 TL · Çıkan: 100 TL", "Gün sonu açık", "#kasa"], "kasa kartı (iptal sayılmaz)");
+  // YD17.1 (K8b): Göstergede "Çekmecedeki nakit" ve "Kart" ayrı satır (4.500 nakit - 100 nakit masraf = 4.400; 0 kart; 400 havale).
+  esit([k2.deger, k2.alt, k2.rozet, k2.baglanti.href], ["Çekmecedeki nakit: 4.400 TL", "Kart: 0 TL · Havale: 400 TL", "Gün sonu açık", "#kasa"], "kasa kartı (iptal sayılmaz, nakit ve kart ayrı)");
   esit(H.kasaSekilOzeti(kasaSatir), ["Nakit: 4.500 TL", "Kart: 0 TL", "IBAN / Havale: 400 TL", "Hakkı yağ kesintisi: —"], "kasa şekil özeti");
   esit(H.kasaSekilOzeti(null), null, "kasa yoksa şekil özeti yok");
   const kapali = ornek();
@@ -219,23 +220,30 @@ function ornek() {
   check(kg.includes("b.satirlar.slice()"), "kasa satırlarının kopyası döner");
 }
 
-// ---------------------------------------------------------------- 9) Yeni müşteri & tartım (v6-02)
+// ---------------------------------------------------------------- 9) Yeni müşteri & tartım (v6-02; YD17.1 K5)
 {
   const gu = oku(js, "v6Gunluk.js");
-  for (const id of ["v6-yeni-sutun-1", "v6-yeni-sutun-2", "v6-yeni-onizleme", "v6-yeni-net", "v6-yeni-sira", "v6-sira-ozeti"]) {
+  for (const id of ["v6-yeni-onizleme", "v6-yeni-net", "v6-sira-ozeti"]) {
     check(gu.includes('"' + id + '"'), "yeni müşteri kimliği " + id);
   }
-  check(gu.includes('"1. Üretici & geliş şekli"') && gu.includes('"2. Kantar & tartım hesabı"'), "iki sütun başlığı");
+  check(!gu.includes('"v6-yeni-sira"') && !gu.includes("VERİLECEK SIRA:"), "K5: Verilecek sıra #N kaldırıldı");
   check(!/\.value\s*=[^=]|\.checked\s*=[^=]|\.click\(\)|requestSubmit|\.submit\(|dispatchEvent/.test(gu), "v6Gunluk form alanlarına yazmaz, göndermez, tıklamaz");
   check(!/\.append\(\$\(|\.prepend\(\$\(|insertBefore|replaceWith|\.remove\(\)/.test(gu), "mevcut form alanları yerinden oynatılmaz (#y-kg üst kutusu .ayarlar'ın doğrudan çocuğu kalır)");
   check(gu.includes('form.addEventListener("input", onizlemeCiz);'), "önizleme yalnız alan değişince okunur");
   const ofis = oku(yag, "ofis.html");
   check(ofis.includes("Telefon (isteğe bağlı — sırası gelince aramak için; bu cihazda kalır)"), "telefon: bu cihazda kalır notu yerinde");
-  check(oku(js, "kantarPanel.js").includes("ayarlar.insertBefore(kutu, kgKutu);"), "kantarPanel #yk-kutu'yu #y-kg kutusunun önüne ekler (v6 ızgarası buna göre)");
+  check(oku(js, "kantarPanel.js").includes("kgKutu.after(kutu);"), "K5: kantarPanel #yk-kutu'yu #y-kg kutusunun sonrasına ekler");
   const css = oku(yag, "v6.css");
   check(css.includes('html.yeni-panel.v6.v6-yeni-acik .panel-sayfa[data-sayfa="sira"] { display: none; }'), "form açıkken sıra içeriği gizli");
   check(css.includes('html.yeni-panel.v6:not(.saha-modu):not([data-sayfa="sira"]) #yeni-form { display: none; }'), "başka sayfada yeni müşteri formu gizli");
-  check(css.includes("grid-auto-flow: row dense") && css.includes("> #yk-kutu,") && css.includes("> div:has(#y-kg),"), "iki sütun ızgarası");
+  check(
+    css.includes("> div:has(#y-ad) { order: 1; }") &&
+      css.includes("> div:has(.kap-sec) { order: 2; }") &&
+      css.includes("> #y-kasa-kutu { order: 3; }") &&
+      css.includes("> div:has(#y-kg) { order: 4; }") &&
+      css.includes("> #yk-kutu { order: 5; }"),
+    "K5: yeni müşteri form alanları doğal sırada (İsim → nasıl geldi → çuval → kilo → araçla tartılacak)"
+  );
   // Önizleme hesapları (kantar.js netKiloHesapla ile aynı kural)
   const n1 = H.netOnizleme({ brut: "4240", dara: "1540" });
   esit([n1.kg, n1.gecici, n1.metin], [2700, false, "(4.240 kg brüt − 1.540 kg dara)"], "net = brüt − dara");

@@ -105,15 +105,19 @@ function uretimKarti(veri) {
   };
 }
 
-function kasaKarti(veri, kasaSatirlari, gunSonuAcik) {
+function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
   const ayar = veri.ayar || {};
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
   let deger = YOK;
   let alt = defter ? "kasa okunamadı" : "kasa defteri kapalı";
   if (Array.isArray(kasaSatirlari)) {
     const t = gunToplami(kasaSatirlari);
-    deger = tlYaz(t.net) + " net kasa";
-    alt = "Giren: " + tlYaz(t.giris.toplam) + " · Çıkan: " + tlYaz(t.cikis.toplam);
+    const nakitNet = t.nakitGiris - t.nakitCikis;
+    const cekmece = gunDevri && !gunDevri.cozulemedi ? gunDevri.devir + nakitNet : nakitNet;
+    deger = "Çekmecedeki nakit: " + tlYaz(cekmece);
+    const kartParca = "Kart: " + tlYaz(t.giris.kart) + (t.cikis.kart > 0 ? " (çıkış " + tlYaz(t.cikis.kart) + ")" : "");
+    const havaleParca = t.giris.havale > 0 || t.cikis.havale > 0 ? " · Havale: " + tlYaz(t.giris.havale) : "";
+    alt = kartParca + havaleParca;
   }
   const ucret = beklenenUcret(veri);
   let satir = "Beklenen sıkım ücreti: " + YOK;
@@ -137,13 +141,13 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik) {
 
 /**
  * Göstergenin üç üst kartı (sırasıyla sira, uretim, kasa). kasaSatirlari: kasa defterinin bugünkü çözülmüş satırları
- * (önbellekten; yoksa null → "—"). gunSonuAcik: kasaDefteri.gunSonuAcikMi(). Veri yoksa boş dizi.
+ * (önbellekten; yoksa null → "—"). gunSonuAcik: kasaDefteri.gunSonuAcikMi(). gunDevri: kasaDefteri.kasaBugunDevri().
  */
-export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik) {
+export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null) {
   if (!veri || !veri.ozet) {
     return [];
   }
-  return [siraKarti(veri), uretimKarti(veri), kasaKarti(veri, kasaSatirlari, gunSonuAcik)];
+  return [siraKarti(veri), uretimKarti(veri), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri)];
 }
 
 /** Kasa kartının alt satırı: nakit / kart / havale girişleri (kuruş → TL); kasa yoksa null. */

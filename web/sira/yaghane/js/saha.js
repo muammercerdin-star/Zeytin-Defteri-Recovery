@@ -115,17 +115,17 @@ function sahaDegistir(ac) {
   window.location.replace(adres.toString());
 }
 
-/** Üst şerit ya da Kullanım kartı için "Saha modu" anahtarı (eski görünümde kurulmaz). */
+/** Üst şerit ya da Kullanım kartı için "Büyük düğmeli ekran" (Saha modu) anahtarı (eski görünümde kurulmaz). */
 export function sahaAnahtariDugmesi(id, etiket, sinif) {
   const acik = sahaModuAcikMi();
-  const yazi = etiket || (acik ? "Saha modu: açık" : "Saha modu");
+  const yazi = etiket || (acik ? "Büyük düğmeli ekran: açık" : "Büyük düğmeli ekran");
   const b = dugme(yazi, sinif || "panel-saha-anahtar", () => sahaDegistir(!acik));
   b.id = id;
   b.setAttribute("aria-pressed", acik ? "true" : "false");
   return b;
 }
 
-/** Kullanım kartına saha modu düğmesini ve kısa açıklamasını ekler (yalnız yeni görünümde). */
+/** Kullanım kartına büyük düğmeli ekran anahtarını ve kısa açıklamasını ekler (yalnız yeni görünümde). */
 export function sahaKullanimKartiBagla(kullanimKart) {
   if (!kullanimKart || !yeniGorunumMu() || $("saha-kullanim-dugme")) {
     return;
@@ -134,14 +134,14 @@ export function sahaKullanimKartiBagla(kullanimKart) {
   const kutu = el("div", "dugmeler panel-saha-kullanim");
   const b = sahaAnahtariDugmesi(
     "saha-kullanim-dugme",
-    acik ? "Saha modu: açık" : "Saha modu: kapalı",
+    acik ? "Büyük düğmeli ekran: açık" : "Büyük düğmeli ekran: kapalı",
     acik ? "ana" : ""
   );
   kutu.append(b);
   const not = el(
     "p",
     "not",
-    "Saha modu tablet ve dokunmatik ekranlar için büyük düğmeli, kaydırmasız hızlı kartlar ve çevrimdışı kuyruk açar. Yalnız bu tarayıcıda saklanır."
+    "Büyük düğmeli ekran tablet ve dokunmatik ekranlar için büyük düğmeli, kaydırmasız hızlı kartlar ve çevrimdışı kuyruk açar. Yalnız bu tarayıcıda saklanır."
   );
   const gorunumDugme = $("gorunum-dugme");
   const hedef = gorunumDugme ? gorunumDugme.parentElement : null;
@@ -152,7 +152,7 @@ export function sahaKullanimKartiBagla(kullanimKart) {
   kullanimKart.append(kutu, not);
 }
 
-/** Ekran ≤ 1024 px iken tek seferlik "Saha modunu aç?" öneri şeridi. Masaüstünde null döner. */
+/** Ekran ≤ 1024 px iken tek seferlik "Büyük düğmeli ekranı aç?" öneri şeridi. Masaüstünde null döner. */
 export function sahaOneriSeridi() {
   const d = depoOku();
   const genislik = typeof window === "undefined" ? 0 : window.innerWidth;
@@ -162,10 +162,10 @@ export function sahaOneriSeridi() {
   const serit = el("div", "uyari panel-saha-oneri");
   serit.id = "saha-oneri";
   serit.setAttribute("role", "region");
-  serit.setAttribute("aria-label", "Saha modu önerisi");
-  serit.append(el("span", "panel-saha-oneri-yazi", "Saha modunu aç? Büyük düğmeler ve hızlı kartlar tablet için hazır."));
+  serit.setAttribute("aria-label", "Büyük düğmeli ekran önerisi");
+  serit.append(el("span", "panel-saha-oneri-yazi", "Büyük düğmeli ekranı aç? Büyük düğmeler ve hızlı kartlar tablet için hazır."));
   const dugmeler = el("div", "panel-saha-oneri-dugmeler");
-  const ac = dugme("Saha modunu aç", "ana kucuk", () => sahaDegistir(true));
+  const ac = dugme("Büyük düğmeli ekranı aç", "ana kucuk", () => sahaDegistir(true));
   ac.id = "saha-oneri-ac";
   const kapat = dugme("Kapat", "kucuk", () => {
     oneriyiKapat(d);
@@ -202,9 +202,20 @@ function rozetCiz() {
   if (!s.rozetKap) {
     return;
   }
-  const b = baglantiRozeti(s.cevrimici, kuyrukSayisi(), s.basarisiz, bayatsaMetin());
   const rozet = $("saha-rozet");
   const tekrar = $("saha-tekrar-gonder");
+  // YD17.1 (K10a): İlk /gun okuması gelmeden "Bağlantı yok" deme; "Yükleniyor…" göster.
+  if (!s.veri && !s.bekleyenPara && kuyrukSayisi() === 0) {
+    if (rozet) {
+      rozet.textContent = "Yükleniyor…";
+      rozet.className = "panel-saha-rozet";
+    }
+    if (tekrar) {
+      tekrar.classList.add("gizli");
+    }
+    return;
+  }
+  const b = baglantiRozeti(s.cevrimici, kuyrukSayisi(), s.basarisiz, bayatsaMetin());
   if (rozet) {
     rozet.textContent = b.metin;
     rozet.className = "panel-saha-rozet " + b.durum;
@@ -533,10 +544,12 @@ async function kilitliCalistir(anahtar, dugmeEl, fn) {
     return;
   }
   s.kilitli.add(anahtar);
+  const eskiMetin = dugmeEl ? dugmeEl.textContent : "";
   if (dugmeEl) {
     dugmeEl.disabled = true;
     // YD17 (M2): istek sürerken hatDugmeleriniGuncelle bu düğmeyi (kilit süresi dolsa da) yeniden açmaz.
     dugmeEl.dataset.gonderiliyor = "1";
+    dugmeEl.textContent = "Kaydediliyor…";
   }
   try {
     await fn();
@@ -547,6 +560,7 @@ async function kilitliCalistir(anahtar, dugmeEl, fn) {
     }
     if (dugmeEl && dugmeEl.isConnected) {
       dugmeEl.disabled = false;
+      dugmeEl.textContent = eskiMetin;
     }
     // YD17 (M2): hat düğmeleri bayat liste / kısa kilit varsa pasif kalır.
     hatDugmeleriniGuncelle();

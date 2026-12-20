@@ -113,8 +113,9 @@ export function ofisIstasyonBagla(b) {
   // ---------------------------------------------------------------- okutma ve ödeme bekliyor
 
   function bolumKur() {
-    const baslik = document.querySelector(".sira-baslik");
-    if (!baslik || !baslik.parentNode) {
+    const tablo = document.getElementById("tablo");
+    const hedef = (tablo && tablo.closest ? tablo.closest(".tablo-kutu") : null) || document.querySelector(".sira-baslik");
+    if (!hedef || !hedef.parentNode) {
       return null;
     }
     const bolum = el("section", "kart ofis-okutma gizli");
@@ -130,7 +131,11 @@ export function ofisIstasyonBagla(b) {
     bolum.append(el("h3", "", "Ödeme bekliyor"));
     d.liste = el("ul", "odeme-bekliyor-liste");
     bolum.append(d.liste);
-    baslik.parentNode.insertBefore(bolum, baslik);
+    if (typeof hedef.after === "function") {
+      hedef.after(bolum);
+    } else {
+      hedef.parentNode.insertBefore(bolum, hedef.nextSibling);
+    }
     return bolum;
   }
 

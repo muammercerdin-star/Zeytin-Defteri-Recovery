@@ -454,7 +454,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(/<details class="teknik">[\s\S]*id="istek"[\s\S]*id="giris-suresi"[\s\S]*<\/details>/.test(ofHtml), "teknik bilgiler katlı");
     check(of.includes("menuDegistir(s.id)") && of.includes('"Fiş yazdır"') && of.includes('"QR göster"'), "QR, Fiş, Ara, İptal ⋯ menüsünde");
     check(of.includes("Number(b.sira_no || 0) - Number(a.sira_no || 0)"), "bitenler sıra no'ya göre yeniden eskiye");
-    check(of.includes('odak.closest("#tablo, #biten-tablo")'), "yağ yazarken iki tabloda da yenileme bozmaz");
+    // YD17.1 E1: odak artık tablo başına değerlendirilir (yazılan tablo bekler, öteki güncellenir).
+    check(of.includes('odak.closest("#tablo")') && of.includes('odak.closest("#biten-tablo")'), "yağ yazarken iki tabloda da yenileme bozmaz");
     check(css.includes(".kart-tablo td::before") === false && css.includes(".kart-tablo td.bilgi-h::before"), "telefonda kart görünümü etiketleri");
   }
   check(/async function ciz\(zorla = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
@@ -1165,7 +1166,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(gj.includes('cubuk.setAttribute("role", "progressbar")') && gj.includes('cubuk.setAttribute("aria-valuenow", String(yuzde))'), "ilerleme çubuğu role=progressbar, aria-valuenow");
   check((gj.match(/api\("\/api\//g) || []).length === 1 && gj.includes('api("/api/yaghane/rapor?bas="') && !/setInterval/.test(gj), "gösterge tek ek istek (rapor), döngüye bağlı değil");
   check(gj.includes("document.hidden"), "sayfa gizliyken haftalık istek atılmaz");
-  check(/function bittiYap\(s\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYap(s))') && of2.includes("const r = await bittiYap(s);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
+  // YD17.1 (K6 + K7): Canlı sıradaki "Bitti" de bittiYagYaz ile yağ kutusunu açar ve düğmeyi kilitler; bittiYagYaz yine bittiYap'ı çağırır.
+  check(/function bittiYap\(s(?:, dugmeEl = null)?\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod(?:, dugmeEl)?\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYap(s, bitti))') && of2.includes("const r = await bittiYap(s, dugmeEl);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
   check(/addEventListener\("visibilitychange", \(\) => \{\s+if \(document\.visibilityState === "visible"\) \{\s+yukle\(\);/.test(of2), "görünür olunca bir kez yenilenir");
   for (let i = 0; i <= 100; i += 5) {
     check(css2.includes(".panel-y-" + i + " { height: " + i + "%; }") && css2.includes(".panel-g-" + i + " { width: " + i + "%; }"), "yükseklik/genişlik sınıfı %" + i);
@@ -1547,8 +1549,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const parca of ['sayfaKabi("kasa", kasaDefteriKabi("kasa"))', 'sayfaKabi("masraflar", kasaDefteriKabi("masraflar"))', 'sayfaKabi("gunsonu", kasaDefteriKabi("gunsonu"))', "kasaDefteriVerisi(veri, anahtarDurumu);", "kasaDefteriSayfa(panel.sayfa);", "kasaUstDugmeleri()", "gunsonu: gunSonuAcikMi()"]) {
     check(pj4.includes(parca), "panel.js bağlantısı: " + parca);
   }
-  // Gösterge kartı (#ozet): kasa defteri açıkken; çözülemezse "—" ve "kasa okunamadı", hata paneli bozmaz.
-  check(kd.includes('kap.id = "ozet-kasa"') && kd.includes('"Kasa · bugün net"') && kd.includes('"kasa okunamadı"') && /catch \{\n    gostergeCiz\(null\);/.test(kd), "gösterge kasa kartı: '—' yedeği ve hata yakalama");
+  // Gösterge kartı (#ozet): kasa defteri açıkken; çözülemezse "—" ve "kasa okunamadı", hata paneli bozmaz (YD17.1 K8b: Çekmecedeki nakit).
+  check(kd.includes('kap.id = "ozet-kasa"') && kd.includes('"Çekmecedeki nakit"') && kd.includes('"kasa okunamadı"') && /catch \{\n    gostergeCiz\(null\);/.test(kd), "gösterge kasa kartı: '—' yedeği ve hata yakalama");
   check(kd.includes("GOSTERGE_SATIR = 6"), "gösterge: son 6 kasa hareketi");
   const korunan = ["havuzcu.html", "tv.html", "js/havuzcu.js", "js/tv.js", "js/gosterge.js", "js/ozet.js", "js/ofis.js"].map((f) => readFileSync(join(web, "yaghane", f), "utf8")).join("");
   check(!/kasaDefteri|kasaHesap|kasa_hareket|gun_kapanis/.test(korunan), "havuzcu, TV, gösterge hesapları ve ofis.js kasa defterine bağlanmadı");
@@ -1570,12 +1572,14 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(SH.sahaModuSec(false, "?saha=1", dEski), false, "eski görünümde ?saha=1 bile saha modunu açmaz");
   esit(dEski.getItem("zd_saha_modu"), null, "eski görünümde zd_saha_modu yazılmaz");
   const dYeni = new Depo();
-  esit(SH.sahaModuSec(true, "", dYeni), false, "yeni görünümde saha modu varsayılan KAPALI");
+  // YD17.1 (K6): tercihi kaydedilmemiş her cihazda yeni görünümde Saha modu (Büyük düğmeli ekran) varsayılan AÇIK.
+  esit(SH.sahaModuSec(true, "", dYeni), true, "yeni görünümde saha modu varsayılan AÇIK");
   esit(SH.sahaModuSec(true, "?saha=1", dYeni), true, "?saha=1 açar");
   esit(dYeni.getItem("zd_saha_modu"), "1", "zd_saha_modu=1 kaydedilir");
   esit(SH.sahaModuSec(true, "", dYeni), true, "kayıtlı zd_saha_modu=1 açar");
   esit(SH.sahaModuSec(true, "?saha=0", dYeni), false, "?saha=0 kapatır");
   esit(dYeni.getItem("zd_saha_modu"), "0", "zd_saha_modu=0 kaydedilir");
+  esit(SH.sahaModuSec(true, "", dYeni), false, "kayıtlı zd_saha_modu=0 kapalı kalır");
 
   // gorunum.js erken sınıf denetimi
   const gorSaha = (arama, kayitGorunum, kayitSaha) => {
@@ -1596,7 +1600,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     return { yeni: siniflar.has("yeni-panel"), saha: siniflar.has("saha-modu"), kayit: dp.getItem("zd_saha_modu") };
   };
   esit(gorSaha("?saha=1", "eski", "1"), { yeni: false, saha: false, kayit: "1" }, "gorunum.js: eski görünümde saha-modu sınıfı eklenmez");
-  esit(gorSaha("", "yeni", null), { yeni: true, saha: false, kayit: null }, "gorunum.js: yeni görünümde saha modu varsayılan kapalı");
+  esit(gorSaha("", "yeni", null), { yeni: true, saha: true, kayit: null }, "gorunum.js: yeni görünümde saha modu varsayılan açık (K6)");
+  esit(gorSaha("", "yeni", "0"), { yeni: true, saha: false, kayit: "0" }, "gorunum.js: kayıtlı zd_saha_modu=0 kapalı kalır");
   esit(gorSaha("?saha=1", "yeni", null), { yeni: true, saha: true, kayit: "1" }, "gorunum.js: yeni görünümde ?saha=1 html.saha-modu ekler");
   esit(gorSaha("?saha=0", "yeni", "1"), { yeni: true, saha: false, kayit: "0" }, "gorunum.js: ?saha=0 html.saha-modu eklemez");
 
@@ -1635,8 +1640,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(SH.oneriGosterilsinMi(true, false, 1366, dOneri), false, "öneri: masaüstünde (>1024 px) yok");
   esit(SH.oneriGosterilsinMi(true, false, 1025, dOneri), false, "öneri: 1025 px'te yok");
   esit(SH.oneriGosterilsinMi(true, true, 1024, dOneri), false, "öneri: saha modu zaten açıkken yok");
-  esit(SH.oneriGosterilsinMi(true, false, 1024, dOneri), true, "öneri: 1024 px'te görünür");
-  esit(SH.oneriGosterilsinMi(true, false, 390, dOneri), true, "öneri: 390 px'te görünür");
+  // YD17.1: Büyük düğmeli ekran varsayılan açık; öneri şeridi hiç gösterilmez (saha kapatılmış tablette de).
+  esit(SH.oneriGosterilsinMi(true, false, 1024, dOneri), false, "öneri: 1024 px'te de gösterilmez (YD17.1)");
+  esit(SH.oneriGosterilsinMi(true, false, 390, dOneri), false, "öneri: 390 px'te de gösterilmez (YD17.1)");
   SH.oneriyiKapat(dOneri);
   esit(dOneri.getItem("zd_saha_oneri_kapali"), "1", "öneri kapatma kaydedilir");
   esit(SH.oneriGosterilsinMi(true, false, 768, dOneri), false, "öneri kapatılınca bir daha sorulmaz");

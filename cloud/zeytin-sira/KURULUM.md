@@ -151,6 +151,13 @@ veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bi
    sebep şifreli cari düzeltme satırında yine durur). Ödemeli kayıtta cari düzeltme satırı göç istemez (`cari_hareket` aynen).
 3. Canlıda göçler yalnız elle tetiklenen `sira-goc` akışıyla çalıştırılır; Worker'dan ÖNCE uygulanması gerekmez.
 
+## 4i. Kullanılabilirlik paketi göçleri (YD17.1; isteğe bağlı)
+
+1. **Göç sırası:** 4h'deki zincirden SONRA → **`goc-kasa-acilis.sql`** (K1: `kasa_acilis` tablosu, gün içi şifreli açılış devri; `gun_kapanis`'e dokunmaz), ardından **`goc-stok-2.sql`** (K8d: `yaghane.bidon_yesil_esik` + `ambalaj_hareket.tur` içine `BIDON_YESIL` türü; ön koşul `goc-stok.sql`).
+2. `goc-stok-2.sql` öncesi D1 → `zeytin-sira` → **Time Travel** geri dönüş noktasını not et (`ambalaj_hareket` satır sayısı bekçisi `goc_stok2_denetim` ile yeniden kurulur, 3 indeks korunur; ikinci çalıştırma ilk `ALTER TABLE` satırında `duplicate column` ile veriye dokunmadan durur).
+3. Göçler uygulanmadan da sistem çalışır: `/api/yaghane/kasa-acilis` 503 `GOC_GEREKLI` döner, Kasa ve Gün sonu mevcut önceki kapanış devriyle çalışır; `goc-stok-2.sql` yoksa teslimde yeşil bidon cari satırı yine yazılır, stok düşümü göç sonrası etkinleşir.
+4. Canlıda göçler yalnız elle tetiklenen `sira-goc` akışıyla çalıştırılır; Worker'dan ÖNCE uygulanması gerekmez.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

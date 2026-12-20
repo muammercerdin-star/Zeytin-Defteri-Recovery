@@ -118,6 +118,14 @@ html.yeni-panel .sira-baslik h2::after { display: none; }
 
 /* Bitenler / Teslim bekleyenler: aynı bölüm; sayfa başlığı zaten ad taşır. */
 .panel-sayfa .bitenler { margin-top: 0; }
+/* YD17.1 (K6): Bitenler tablosu 1280 px ekranda İşlem sütunu taşmadan sığar. */
+html.yeni-panel #bitenler table.kart-tablo { table-layout: auto; width: 100%; }
+html.yeni-panel #bitenler table.kart-tablo th,
+html.yeni-panel #bitenler table.kart-tablo td { padding: 10px 8px; font-size: 14px; }
+html.yeni-panel #bitenler td.tartim-h { white-space: normal; }
+html.yeni-panel #bitenler td.islem-h { min-width: 150px; }
+html.yeni-panel #bitenler td.islem-h .islemler { flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
+html.yeni-panel #bitenler td.islem-h button.kucuk { min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 13px; }
 .panel-bos { background: var(--kart); border: 1px solid var(--p-cizgi); border-radius: var(--p-kose); padding: 18px; margin: 0 0 12px; color: var(--p-soluk); }
 /* Teslim bekleyenler: yalnız bitmiş ve teslim edilmemiş satırlar (durum etiketi "Bitti"). */
 html.yeni-panel[data-sayfa="teslim"] #biten-tablo tr:not(:has(.durum.bitti)) { display: none; }
@@ -263,6 +271,13 @@ html.yeni-panel .panel-kasa-alan.gizli { display: none; }
 .panel-kasa-satir-form > p { flex: 1 1 100%; margin: 0; }
 .panel-kasa-arac { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
 .panel-kasa-arac .panel-kasa-alan { flex: 1 1 320px; max-width: 520px; }
+/* YD17.1 (K1): Kasa sayfası en üstünde "Dünden kalan para" kutusu. */
+html.yeni-panel .panel-kasa-acilis { margin: 14px 0 16px; padding: 14px 18px; }
+.panel-kasa-acilis-form { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.panel-kasa-acilis-etiket { font-size: 16px; font-weight: 700; color: var(--yazi); margin: 0; }
+.panel-kasa-acilis-form input { width: 150px; min-height: 44px; font-size: 18px; font-weight: 700; border-radius: 10px; }
+.panel-kasa-acilis-birim { font-size: 16px; font-weight: 700; color: var(--p-soluk); }
+.panel-kasa-acilis-not { margin: 8px 0 0; }
 .panel-kasa-tablo td.ad a { font-weight: 800; color: var(--yazi); }
 .panel-kasa-b { color: var(--kirmizi); font-weight: 800; }
 .panel-kasa-a { color: var(--yesil); font-weight: 800; }
@@ -297,6 +312,8 @@ html.yeni-panel .panel-uretici-sec { width: 100%; text-align: left; justify-cont
 .panel-ucret-kart input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .panel-ucret-kart:has(input:checked) { border-color: var(--p-yesil); background: #F1F8EC; box-shadow: 0 0 0 1px var(--p-yesil); }
 .panel-ucret-kart:has(input:focus-visible) { outline: 3px solid var(--p-sari); outline-offset: 2px; }
+.panel-ucret-kart.pasif { opacity: 0.55; cursor: not-allowed; background: var(--p-zemin); }
+.panel-ucret-kapali { margin: 0 0 10px; }
 .panel-ucret-kart strong { font-size: 18px; }
 .panel-ucret-alt { font-size: 15px; color: var(--p-soluk); }
 .panel-kasa-tarife { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: #FFF7E6; color: #6E4700; font-size: 15px; }
@@ -342,6 +359,7 @@ html.yeni-panel .panel-ekstre-suz button[aria-pressed="true"] { background: var(
 .panel-ekstre-tablo tr.ters td.islem { font-style: italic; color: var(--p-soluk); }
 .panel-ekstre-tablo tr.duzeltildi td.islem { color: var(--p-soluk); }
 html.yeni-panel .panel-islemler-kart button { width: 100%; margin-top: 10px; min-height: 52px; }
+.panel-islemler-kart #kart-yeni-sira { margin-top: 0; font-size: 17px; font-weight: 700; }
 html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form button { width: auto; }
 .panel-not-kart textarea { width: 100%; min-height: 84px; border-radius: 12px; font-size: 17px; }
 .panel-duzeltme { padding: 14px; border-radius: 12px; background: #FFF7E6; }

@@ -4,6 +4,7 @@
 // çizilince yalnız YENİ kartlar (data-v6 işaretli) eklenir ve kaba sınıf konur. Mevcut form, input, düğme ve tablo
 // öğeleri taşınmaz, değiştirilmez, kopyalanmaz; iki sütun yalnız CSS grid ile. İstek, şifreleme ve para yazımı yoktur.
 import { el } from "./ortak.js";
+import { cariV6Hareketleri } from "./kasa.js";
 import { stokV6Ozeti } from "./stok.js";
 import { gozcuKur, gunSonuKartlari, kontrolSeridi, v6DugumMu } from "./v6ParaHesap.js";
 import { v6StokKur } from "./v6Stok.js";
@@ -115,7 +116,7 @@ function gunSonuIsle(kap) {
   }
   const tarih = kap.querySelector("#gunsonu-gun");
   const bugunMu = Boolean(tarih) && tarih.value === (p.veri.ayar && p.veri.ayar.kasa_gunu);
-  izgara.before(v6Kartlar("v6-gunsonu-kartlar", gunSonuKartlari(p.veri, stokV6Ozeti(), bugunMu)));
+  izgara.before(v6Kartlar("v6-gunsonu-kartlar", gunSonuKartlari(p.veri, stokV6Ozeti(), bugunMu, cariV6Hareketleri())));
   if (!bugunMu) {
     return;
   }
@@ -133,19 +134,11 @@ function gunSonuIsle(kap) {
   }
 }
 
-// Kasa (v6-10): koyu karta bağlı "Açılış devri" bağlantısı kartların altında; banka süzgeci kasaHesap.js'te.
+// Kasa (v6-10): YD17.1 (K1) ile dünden kalan para doğrudan Kasa sayfasının en üstünde (kasaDefteri.js) girilir.
 
 function kasaIsle(kap) {
   v6Temizle(kap);
   kap.classList.add("v6-sayfa-kasa");
-  const nakit = kap.querySelector("#kasa-kart-nakit");
-  if (!nakit || !nakit.parentElement || nakit.parentElement.parentElement !== kap) {
-    return;
-  }
-  const bag = v6Oge("p", "v6-kasa-devir");
-  bag.id = "v6-kasa-devir";
-  bag.append(v6Baglanti("#gunsonu", "Açılış devri gir / düzenle →"));
-  nakit.parentElement.after(bag);
 }
 
 /** v6Kabuk.v6Kur'dan bir kez: para, stok ve rapor sayfalarının kapları izlemeye alınır. */

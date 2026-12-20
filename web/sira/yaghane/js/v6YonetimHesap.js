@@ -252,7 +252,7 @@ export function baglantiOzeti(cevrimici, sahaRozetMetni) {
   if (sahaRozetMetni) {
     return { deger, alt: "Saha kuyruğu: " + sahaRozetMetni };
   }
-  return { deger, alt: "Saha modu kapalı: çevrimdışı ofis kuyruğu yok" };
+  return { deger, alt: "Büyük düğmeli ekran kapalı: çevrimdışı ofis kuyruğu yok" };
 }
 
 /**
@@ -287,5 +287,5 @@ export const KISAYOLLAR = [
   { tus: "F2", metin: "Yeni müşteri (yazı alanındayken de)" },
   { tus: "/", metin: "Aramaya git" },
   { tus: "Esc", metin: "Açık formu ya da paneli kapat" },
-  { tus: "?saha=1", metin: "Adres ekiyle saha modu (tablet); ?saha=0 kapatır" },
+  { tus: "?saha=1", metin: "Adres ekiyle büyük düğmeli ekran; ?saha=0 kapatır" },
 ];

@@ -7,7 +7,7 @@ import { el } from "./ortak.js";
 import { v6Oge } from "./v6Para.js";
 import { SIFRELI_KAPSAM, YENILEME_UYARISI, YOK, anahtarDurumMetni, parmakIziYaz, rolRozeti, yetkiMatrisi } from "./v6YonetimHesap.js";
 
-const g = { durum: null, cihaz: null, matris: null, veri: null, anahtarDurumu: null };
+const g = { durum: null, cihaz: null, yenileme: null, matris: null, veri: null, anahtarDurumu: null };
 
 function $(id) {
   return document.getElementById(id);
@@ -54,14 +54,14 @@ function cihazKarti() {
 }
 
 function yenilemeKarti() {
-  const k = kart("v6-anahtar-yenileme", "Kontrollü anahtar yenileme");
+  const k = kart("v6-anahtar-yenileme", "Kontrollü anahtar yenileme", "gizli");
   const not = el("div", "v6-uyari-kutu");
   const liste = el("ul", "v6-madde-liste");
   for (const metin of YENILEME_UYARISI) {
     liste.append(el("li", null, metin));
   }
   not.append(el("strong", null, "Güvenlik notu"), liste);
-  k.append(not, el("p", "not", "Yenileme düğmesi yandaki \"Fabrika anahtarı\" kartındadır."));
+  k.append(not, el("p", "not", "Yenileme düğmesi yandaki \"Fabrika anahtarı\" kartında Gelişmiş altındadır."));
   return k;
 }
 
@@ -72,9 +72,10 @@ function anahtarKur(kaplar) {
   }
   kap.classList.add("v6-anahtar");
   g.durum = durumKarti();
+  g.yenileme = yenilemeKarti();
   g.cihaz = cihazKarti();
   kap.prepend(g.durum);
-  kap.append(yenilemeKarti(), g.cihaz);
+  kap.append(g.yenileme, g.cihaz);
 }
 
 function anahtarCiz() {
@@ -91,6 +92,10 @@ function anahtarCiz() {
   const yuklu = g.anahtarDurumu === "tamam";
   bu.className = "v6-durum " + (yuklu ? "acik" : "kapali");
   bu.textContent = g.anahtarDurumu ? (yuklu ? "Yüklü" : "Yüklü değil") : YOK;
+  if (g.yenileme) {
+    const patron = Boolean(g.veri && g.veri.yetki && g.veri.yetki.ben_patron === true);
+    g.yenileme.classList.toggle("gizli", !patron);
+  }
 }
 
 // ---------------------------------------------------------------- Kullanıcılar (v6-18)

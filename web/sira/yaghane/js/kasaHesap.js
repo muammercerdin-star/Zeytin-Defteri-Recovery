@@ -38,6 +38,11 @@ export function kapanisOpu(gun) {
   return "kapanis|" + gun;
 }
 
+/** Gün içi açılış devri (kasa_acilis) satırının AAD op_id'si (YD17.1 K1). */
+export function acilisOpu(gun) {
+  return "kasa_acilis|" + gun;
+}
+
 function metin(deger) {
   return String(deger === undefined || deger === null ? "" : deger).replace(/\s+/g, " ").trim().slice(0, KASA_METIN_EN_COK);
 }
@@ -209,6 +214,36 @@ export function kasadakiNakit(devir, toplam) {
     return null;
   }
   return beklenenNakit(devir.devir, toplam);
+}
+
+/**
+ * Gün içi şifreli açılış devri (dünden kalan para) içeriği (YD17.1 K1).
+ * Tutar 0 veya daha büyük kuruş tamsayısı olmalıdır.
+ */
+export function acilisDevriNesnesi(devirKurus, kaynak) {
+  if (!(Number.isSafeInteger(devirKurus) && devirKurus >= 0)) {
+    return { hata: "Dünden kalan parayı TL olarak yaz (0 veya daha büyük)." };
+  }
+  const tur = kaynak === "onay" ? "onay" : "elle";
+  return { nesne: { devir_kurus: devirKurus, kaynak: tur } };
+}
+
+/**
+ * Bir günün geçerli açılış devri (YD17.1 K1): önce o gün için kasa_acilis tablosuna kaydedilmiş açılış devri;
+ * yoksa bir önceki gün kapanışının (devirBul) sayılan nakdi. Hiçbiri yoksa null.
+ */
+export function gunDevriBul(acilis, oncekiKapanislar, gun) {
+  if (acilis && acilis.gun === gun) {
+    if (acilis.cozulemedi || !Number.isSafeInteger(acilis.devir_kurus)) {
+      return { gun, cozulemedi: true, devir: null, kaynak: "acilis" };
+    }
+    return { gun, cozulemedi: false, devir: acilis.devir_kurus, kaynak: "acilis", acilisKaydi: acilis };
+  }
+  const onceki = devirBul(oncekiKapanislar, gun);
+  if (!onceki) {
+    return null;
+  }
+  return { ...onceki, kaynak: "kapanis" };
 }
 
 /**

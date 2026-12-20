@@ -373,9 +373,9 @@ function anahtarUyarisi(anahtarDurumu) {
     return "Fabrika anahtarı oluşturulmadı: isimler girilemez, sıra kodlarla çalışır.";
   }
   if (anahtarDurumu === "eski") {
-    return "Bu bilgisayardaki fabrika anahtarı eski: isimler okunamaz. Yeni parolayı yaz.";
+    return "Bu cihazdaki fabrika anahtarı eski. Açmak için güncel fabrika parolasını girin.";
   }
-  return "Bu bilgisayarda fabrika anahtarı yok: isimler okunamaz.";
+  return "Müşteri isimleri bu cihazda kapalı. Açmak için fabrika parolasını girin.";
 }
 
 /**
@@ -411,7 +411,8 @@ export function dikkatUyarilari(veri, anahtarDurumu, simdi) {
       baglanti: { href: "#anahtar", ad: "Fabrika anahtarı", son: " sayfasından düzelt." },
     });
   }
-  if (ayar.anahtar_izi && veri.kurtarma_karti_zaman === null && !veri.cihaz) {
+  const benPatron = Boolean(veri.yetki && veri.yetki.ben_patron === true);
+  if (benPatron && ayar.anahtar_izi && veri.kurtarma_karti_zaman === null && !veri.cihaz) {
     uyarilar.push({
       tur: "kurtarma",
       baslik: "Kurtarma kartı alınmadı",

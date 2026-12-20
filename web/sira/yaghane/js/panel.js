@@ -9,7 +9,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, sayfaCoz } from "./panel-menu.js";
+import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
@@ -104,7 +104,7 @@ function kullaniciKur(p) {
 function yanMenuKur(p) {
   const yan = yeni("aside", "panel-yan");
   yan.id = "panel-yan";
-  const durum = yeni("p", "panel-sira-durum", "Sıra açık");
+  const durum = yeni("p", "panel-sira-durum", "Yükleniyor…");
   durum.id = "panel-sira-durum";
   const nav = yeni("nav", "panel-nav");
   nav.setAttribute("aria-label", "Ana menü");
@@ -202,7 +202,7 @@ function parcalariTopla(main) {
     tvAdres: tv ? tv.getAttribute("href") : "/yaghane/tv.html",
     uyarilar: [$("mesajlar"), $("anahtar-uyari"), $("durakla-bant"), $("baglanti-bant"), $("takili-uyari")],
     ortak: [$("ara-sonuc"), $("yeni-form"), $("qr-panel")],
-    sira: [main.querySelector(".ofis-ust.alti"), main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu")],
+    sira: [main.querySelector(".sira-baslik"), $("tablo").closest(".tablo-kutu"), main.querySelector(".ofis-ust.alti")],
     bitenler: $("bitenler"),
     raporKart,
     ayarForm: $("ayar-form"),
@@ -295,6 +295,7 @@ function kantarKabuguKur(main) {
 /** YD12.1 (S7): Kantar rolü /gun cevabında sonradan öğrenilirse kurulmuş tüm menü ve ofis öğelerini DOM'dan söker. */
 function panelCihazKilitle() {
   panel.cihazRol = "kantar";
+  document.documentElement.classList.remove("saha-modu");
   if (panel.kantarKilitli) {
     cihazDomKilitle("kantar", document);
     return;
@@ -346,6 +347,24 @@ function kur() {
   window.addEventListener("hashchange", () => yonlendir(true));
   document.addEventListener("keydown", kisayol);
   $("ara").addEventListener("input", aramaSayfasi);
+  // YD17.1 (K4): Sağ üst "+ Yeni müşteri" düğmesi her sayfada menüdeki "Yeni müşteri" ile aynı formu açar.
+  const araclar = document.querySelector(".panel-araclar");
+  if (araclar) {
+    araclar.addEventListener("click", (olay) => {
+      const hedef = olay.target && olay.target.closest ? olay.target.closest("#yeni-ac") : null;
+      if (!hedef || panel.kantarKilitli) {
+        return;
+      }
+      // YD17.1 (E2): Büyük düğmeli ekranda form yerinde açılır (kâtip Canlı sıraya atılmaz); bkz. yeniAcHedefSayfa.
+      const hedefSayfa = yeniAcHedefSayfa(panel.sayfa, document.documentElement.classList.contains("saha-modu"));
+      if (hedefSayfa) {
+        history.pushState(null, "", "#" + hedefSayfa);
+        sayfaGoster(hedefSayfa, false);
+      }
+      menuAcKapat(false);
+      window.scrollTo(0, 0);
+    }, true);
+  }
   yonlendir(false);
   document.documentElement.classList.add("panel-hazir");
 }
@@ -388,7 +407,18 @@ function ogeCiz(o, ayar) {
     n.append(yeni("span", "gizli-etiket", "(uyarı: anahtar yok)"));
     a.append(n);
   }
-  a.addEventListener("click", () => menuAcKapat(false));
+  a.addEventListener("click", (olay) => {
+    menuAcKapat(false);
+    // YD17.1 (K3 + E3): açık Yeni müşteri formu yalnız MENÜDEN bir sayfaya geçerken kapanır ("Yeni müşteri"
+    // ögesi hariç). sayfaGoster formu kapatmaz: F2 / "+ Yeni müşteri" ile Canlı sırada açılan form hemen kapanmasın.
+    if (menuFormuKapatir(o.id, Boolean(o.dis)) && $("yeni-form") && !$("yeni-form").classList.contains("gizli")) {
+      $("yeni-form").classList.add("gizli");
+      if (panel.sayfa === o.id) {
+        olay.preventDefault();
+        sayfaGoster(o.id, false);
+      }
+    }
+  });
   return a;
 }
 
@@ -509,13 +539,18 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   v6Sayfa(panel.sayfa);
   if (odakla) {
     window.scrollTo(0, 0);
-    if ($("panel-baslik")) {
+    // YD17.1 (E4): Yeni müşteri formunda yazılırken gelen gecikmiş adres değişimi (ör. tıklanan "#sira" bağlantısı
+    // F2'den sonra işlenince) odağı sayfa başlığına çalmaz; isim kutusundaki imleç yerinde kalır.
+    const form = $("yeni-form");
+    const aktif = document.activeElement;
+    const formdaOdak = Boolean(form && !form.classList.contains("gizli") && aktif && aktif !== document.body && form.contains(aktif));
+    if (baslikOdaklanir(odakla, formdaOdak) && $("panel-baslik")) {
       $("panel-baslik").focus({ preventScroll: true });
     }
   }
 }
 
-function yeniMusteri() {
+function yeniMusteri(secim) {
   if (panel.kantarKilitli) {
     return;
   }
@@ -524,9 +559,12 @@ function yeniMusteri() {
     sayfaGoster(SIRA_SAYFASI, false);
   }
   menuAcKapat(false);
-  // ofis.js'in kendi düğmesi: formu açar ve kasa alanına odaklanır.
+  // ofis.js'in kendi düğmesi: formu açar ve alana odaklanır.
   if ($("yeni-ac")) {
     $("yeni-ac").click();
+  }
+  if (secim && panel.yeniUreticiSec) {
+    panel.yeniUreticiSec(secim);
   }
   window.scrollTo(0, 0);
 }
@@ -735,6 +773,7 @@ export function panelBagla(yardim) {
     return;
   }
   panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
+  panel.yeniUreticiSec = yardim && yardim.yeniUreticiSec ? yardim.yeniUreticiSec : null;
   if (panel.kantarKilitli) {
     kasaYardimi({
       ...yardim,
@@ -752,11 +791,24 @@ export function panelBagla(yardim) {
     paraBeklet,
     kasaTemizle: kasaOnbellekTemizle,
     ureticilerHazir: () => kantarUreticilerYenilendi(),
+    yeniSiraAc: (u) => yeniMusteri(u),
+    cariGuncellendi: () => v6Verisi(panel.veri, panel.anahtarDurumu),
   });
-  kasaDefteriYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz, paraBeklet });
+  kasaDefteriYardimi({
+    ...yardim,
+    baslik: ustBaslik,
+    rozet: rozetleriYaz,
+    paraBeklet,
+    kasaGuncellendi: () => v6Verisi(panel.veri, panel.anahtarDurumu),
+  });
   smsYardimi(yardim);
   bakimYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
-  stokYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
+  stokYardimi({
+    ...yardim,
+    baslik: ustBaslik,
+    rozet: rozetleriYaz,
+    stokGuncellendi: () => v6Verisi(panel.veri, panel.anahtarDurumu),
+  });
   izPanelYardimi({ ...yardim, baslik: ustBaslik });
   raporPanelYardimi({ ...yardim, baslik: ustBaslik, rozet: rozetleriYaz });
   return {
@@ -764,6 +816,9 @@ export function panelBagla(yardim) {
       kasaOnbellekTemizle();
       stokOnbellekTemizle();
       return cariOnbellekTemizle();
+    },
+    yeniMusteriAc(secim) {
+      yeniMusteri(secim);
     },
   };
 }

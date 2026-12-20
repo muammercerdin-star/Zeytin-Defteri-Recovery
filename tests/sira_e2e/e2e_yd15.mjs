@@ -206,6 +206,9 @@ try {
   // Ofiste etiket kuyruğunda "Ali Yılmaz · düzeltildi" görünür
   await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#sira");
   await patron.waitForSelector("#etiket-kuyrugu:not(.gizli)");
+  // YD17.1 (K3): etiket kuyruğu artık kapalı tek satır ("Basılacak etiket: N [göster]"); önce "göster"e basılır.
+  await patron.click('#etiket-kuyrugu-ac[aria-expanded="false"]');
+  await patron.waitForSelector('#etiket-kuyrugu-ac[aria-expanded="true"]');
   const kuyrukMetin = await patron.textContent("#etiket-kuyrugu");
   check(kuyrukMetin.includes("Ali Yılmaz") && kuyrukMetin.includes("düzeltildi"), "ofis etiket kuyruğunda düzeltilen kayıt geri düştü");
 

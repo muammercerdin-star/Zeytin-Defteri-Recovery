@@ -128,8 +128,16 @@ tr.takili td.tahmin-h { color: var(--turuncu); font-weight: 700; }
 .bilgilendirme { background: var(--yesil-acik); color: var(--yesil); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
 /* Sabit bildirim alanı: sayfa aşağıda olsa bile hata ve başarı mesajı görünür, ✕ ile kapatılır. */
 #mesajlar {
-  position: fixed; right: 16px; bottom: 16px; z-index: 90; width: min(460px, calc(100vw - 32px));
-  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  width: min(460px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
 }
 #mesajlar:empty { display: none; }
 #mesajlar > * { pointer-events: auto; margin: 0; box-shadow: var(--golge-l); }
@@ -377,7 +385,7 @@ body.tv.bosta { cursor: none; }
 .istasyon-sec-dugme { min-height: 44px; min-width: 88px; }
 .istasyon { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: #fff; padding: 14px 16px 40px; }
 body.istasyon-acik { overflow: hidden; }
-body.istasyon-acik #mesajlar { position: fixed; top: 0; left: 0; right: 0; z-index: 1001; }
+body.istasyon-acik #mesajlar { position: fixed; top: 0; left: 0; right: 0; transform: none; width: auto; z-index: 1001; }
 .istasyon-ust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
 .istasyon-baslik { font-size: 22px; margin: 0; }
 .istasyon-tablet-havuz { width: 100%; font-size: 15px; }
@@ -503,3 +511,28 @@ html.destek-ekrani-acik.destek-ekrani-kucuk body { padding-bottom: 48px; }
 /* Onay kutuları yazısıyla aynı satırda (genel input kuralı kutuyu tam genişlik ve 48 px yapıyordu). */
 .secim-satir, .kabul-onay-satir { display: flex; align-items: center; gap: 10px; text-align: left; margin: 8px 0 12px; }
 .secim-satir input[type="checkbox"], .kabul-onay-satir input[type="checkbox"] { flex: none; width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; accent-color: var(--yesil-dolu); }
+
+/* YD17.1 (K2): Eski müşteri önerisi ve üst arama "Yeni sıra ver" sonuçları. */
+.yeni-uretici-secili {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--yesil-acik);
+  border: 1px solid #BFE3B0; font-size: 14px; font-weight: 700; color: var(--yesil);
+}
+.yeni-ad-oneriler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.yeni-ad-oneri { font-weight: 600; }
+.ara-ureticiler { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ara-uretici-oge {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px;
+  background: var(--kart); border: 1px solid var(--cizgi-ince);
+}
+
+/* YD17.1 (K3): Basılacak etiketler kapalı tek satır şerit. */
+.etiket-kuyrugu-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+
+/* YD17.1 (K10e): "Anahtarı yenile" kapalı "Gelişmiş" bölümünde ve yalnız patrona görünür. */
+.anahtar-gelismis {
+  margin-top: 18px; padding: 10px 12px; border: 1px solid var(--cizgi-ince); border-radius: 12px;
+}
+.anahtar-gelismis > summary { cursor: pointer; font-weight: 700; }

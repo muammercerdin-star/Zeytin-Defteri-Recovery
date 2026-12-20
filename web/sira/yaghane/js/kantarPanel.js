@@ -536,7 +536,9 @@ function ureticiSeciciKutusu({ baslik, seciliId, onSec, onIptal, bekleyenOp, idO
   yeniKoy.maxLength = 40;
   yeniKoy.autocomplete = "off";
   const yeniKaydet = dugme("Ekle ve seç", "ana kucuk", async () => {
+    const eskiMetin = yeniKaydet.textContent;
     yeniKaydet.disabled = true;
+    yeniKaydet.textContent = "Kaydediliyor…";
     try {
       const sonuc = await ureticiHizliEkle(yeniAd.value, yeniKoy.value, [], bekleyenOp);
       if (sonuc.hata) {
@@ -553,6 +555,7 @@ function ureticiSeciciKutusu({ baslik, seciliId, onSec, onIptal, bekleyenOp, idO
       }
     } finally {
       yeniKaydet.disabled = false;
+      yeniKaydet.textContent = eskiMetin;
     }
   });
   const yeniSatir = el("div", "panel-kantar-yeni-uretici-satir");
@@ -781,6 +784,14 @@ function yeniFormKantarKur() {
   }
   const kutu = el("div", "ayarlar panel-kantar-yeni gizli");
   kutu.id = "yk-kutu";
+  // YD17.1 (K5): Brüt / dara alanları yalnız "Araçla tartılacak" seçilince açılır; aksi hâlde düz kilo girilir.
+  const secim = el("label", "secim-satir panel-kantar-secim");
+  const aracli = el("input");
+  aracli.type = "checkbox";
+  aracli.id = "yk-aracli";
+  secim.append(aracli, document.createTextNode("Araçla tartılacak (brüt / dara)"));
+  const alanlar = el("div", "panel-kantar-yeni-alanlar gizli");
+  alanlar.id = "yk-alanlar";
   const plaka = alanKutusu("Plaka (şifreli gider · hafızadan tanır)", "yk-plaka");
   plaka.g.maxLength = 20;
   plaka.g.placeholder = "örn. 45 ABC 123";
@@ -826,6 +837,23 @@ function yeniFormKantarKur() {
     kp.tartimKaynak = "ELLE";
     yeniFormNetGuncelle();
   };
+  aracli.addEventListener("change", () => {
+    alanlar.classList.toggle("gizli", !aracli.checked);
+    if (!aracli.checked) {
+      plaka.g.value = "";
+      brut.g.value = "";
+      tahmini.g.value = "";
+      dara.g.value = "";
+      hataEl.textContent = "";
+      hataEl.classList.add("gizli");
+      eslesmeKutu.textContent = "";
+      eslesmeKutu.classList.add("gizli");
+      kp.yeniFormSecim = bosYeniFormSecimi();
+      kp.tartimKaynak = "ELLE";
+    } else {
+      plaka.g.focus();
+    }
+  });
   plaka.g.addEventListener("input", () => yeniFormEslesmeGuncelle());
   brut.g.addEventListener("input", guncelle);
   dara.g.addEventListener("input", guncelle);
@@ -840,10 +868,11 @@ function yeniFormKantarKur() {
       }
     });
   }
-  kutu.append(plaka.sar, eslesmeKutu, brut.sar, tahmini.sar, dara.sar, hataEl, canli, dugmeler);
-  ayarlar.insertBefore(kutu, kgKutu);
+  alanlar.append(plaka.sar, eslesmeKutu, brut.sar, tahmini.sar, dara.sar, hataEl, canli, dugmeler);
+  kutu.append(secim, alanlar);
+  kgKutu.after(kutu);
   kp.yeniKutu = kutu;
-  kp.yeniEleman = { plaka: plaka.g, eslesme: eslesmeKutu, brut: brut.g, tahmini: tahmini.g, dara: dara.g, hata: hataEl };
+  kp.yeniEleman = { aracli, alanlar, plaka: plaka.g, eslesme: eslesmeKutu, brut: brut.g, tahmini: tahmini.g, dara: dara.g, hata: hataEl };
 }
 
 function yeniFormNetGuncelle() {
@@ -881,7 +910,7 @@ function yeniFormNetGuncelle() {
 }
 
 export function kantarFormOku() {
-  if (!kantarAcikMi() || !kp.yeniEleman) {
+  if (!kantarAcikMi() || !kp.yeniEleman || !kp.yeniEleman.aracli || !kp.yeniEleman.aracli.checked) {
     return {};
   }
   return {
@@ -899,6 +928,12 @@ export function kantarFormSifirla() {
   if (!kp.yeniEleman) {
     return;
   }
+  if (kp.yeniEleman.aracli) {
+    kp.yeniEleman.aracli.checked = false;
+  }
+  if (kp.yeniEleman.alanlar) {
+    kp.yeniEleman.alanlar.classList.add("gizli");
+  }
   kp.yeniEleman.plaka.value = "";
   kp.yeniEleman.brut.value = "";
   kp.yeniEleman.tahmini.value = "";
@@ -915,9 +950,9 @@ export function kantarFormSifirla() {
   kp.tartimKaynak = "ELLE";
 }
 
-/** Kantar açıkken #yeni-form açıldığında plaka kutusunu odaklar; kapalıysa false döner. */
+/** Kantar açık ve "Araçla tartılacak" seçiliyse plaka kutusunu odaklar; yoksa false (odak #y-ad'a gider). */
 export function kantarFormOdakla() {
-  if (!kantarAcikMi() || !kp.yeniEleman || !kp.yeniEleman.plaka) {
+  if (!kantarAcikMi() || !kp.yeniEleman || !kp.yeniEleman.aracli || !kp.yeniEleman.aracli.checked || !kp.yeniEleman.plaka) {
     return false;
   }
   kp.yeniEleman.plaka.focus();
@@ -1126,8 +1161,10 @@ export function kantarSatirFormuGetir(s) {
       mesaj("Dara 0 ile brüt kilo (" + s.brut_kg + " kg) arasında olmalı.", "hata");
       return;
     }
+    const eskiMetin = kaydet.textContent;
     gonderiliyor = true;
     kaydet.disabled = true;
+    kaydet.textContent = "Kaydediliyor…";
     try {
       const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", {
         op_id: islemKimligi(),
@@ -1149,6 +1186,7 @@ export function kantarSatirFormuGetir(s) {
     } finally {
       gonderiliyor = false;
       kaydet.disabled = false;
+      kaydet.textContent = eskiMetin;
     }
   });
   setTimeout(() => dara.focus(), 0);
@@ -1827,8 +1865,10 @@ function girisTartimKarti() {
       sesCal("uyari");
       return;
     }
+    const eskiMetin = kaydet.textContent;
     g.gonderiliyor = true;
     kaydet.disabled = true;
+    kaydet.textContent = "Kaydediliyor…";
     try {
       const r = await api("/api/yaghane/sira", "POST", govdeSonuc.govde).catch(() => null);
       if (!r || r.status !== 201) {
@@ -1890,6 +1930,7 @@ function girisTartimKarti() {
     } finally {
       g.gonderiliyor = false;
       kaydet.disabled = false;
+      kaydet.textContent = eskiMetin;
     }
   });
 
@@ -2096,8 +2137,10 @@ function bekleyenSatirKarti(s, secili) {
       mesaj("Dara 0 ile brüt kilo arasında olmalı.", "hata");
       return;
     }
+    const eskiMetin = btn.textContent;
     daraGonderiliyor = true;
     btn.disabled = true;
+    btn.textContent = "Kaydediliyor…";
     try {
       const govde = {
         op_id: islemKimligi(),
@@ -2152,6 +2195,7 @@ function bekleyenSatirKarti(s, secili) {
     } finally {
       daraGonderiliyor = false;
       btn.disabled = false;
+      btn.textContent = eskiMetin;
     }
   });
 
@@ -2209,8 +2253,10 @@ function bekleyenSatirKarti(s, secili) {
       mesaj("Ara tartım 1 ile brüt kilo arasında olmalı.", "hata");
       return;
     }
+    const eskiMetin = pBtn.textContent;
     araGonderiliyor = true;
     pBtn.disabled = true;
+    pBtn.textContent = "Kaydediliyor…";
     try {
       const r = await api("/api/yaghane/sira/" + s.id + "/parca", "POST", {
         op_id: islemKimligi(),
@@ -2231,6 +2277,7 @@ function bekleyenSatirKarti(s, secili) {
     } finally {
       araGonderiliyor = false;
       pBtn.disabled = false;
+      pBtn.textContent = eskiMetin;
     }
   });
   parcaDetay.append(pForm);

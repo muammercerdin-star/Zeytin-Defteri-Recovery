@@ -11,6 +11,7 @@ export const TANK_TURLERI = [
 export const AMBALAJ_TURLERI = [
   ["TENEKE16", "16 lt teneke"],
   ["BIDON5", "5 lt bidon"],
+  ["BIDON_YESIL", "Yeşil bidon"],
   ["DIGER", "Diğer"],
 ];
 
@@ -155,13 +156,15 @@ export function emanetBakiyeleri(hareketler, tanklar) {
   return { emanetler, toplamLt };
 }
 
-/** Ambalaj hareketlerinden TENEKE16, BIDON5 ve DIGER stok ve eşik altı uyarı hesabı. */
+/** Ambalaj hareketlerinden TENEKE16, BIDON5, BIDON_YESIL ve DIGER stok ve eşik altı uyarı hesabı. */
 export function ambalajOzeti(hareketler, esikler) {
   const tEsik = esikler && Number.isInteger(Number(esikler.teneke16_esik)) ? Number(esikler.teneke16_esik) : 20;
   const bEsik = esikler && Number.isInteger(Number(esikler.bidon5_esik)) ? Number(esikler.bidon5_esik) : 20;
+  const yEsik = esikler && Number.isInteger(Number(esikler.bidon_yesil_esik)) ? Number(esikler.bidon_yesil_esik) : 10;
   const sayac = {
     TENEKE16: { giris: 0, cikis: 0 },
     BIDON5: { giris: 0, cikis: 0 },
+    BIDON_YESIL: { giris: 0, cikis: 0 },
     DIGER: { giris: 0, cikis: 0 },
   };
   for (const h of hareketler || []) {
@@ -184,6 +187,8 @@ export function ambalajOzeti(hareketler, esikler) {
       esik = tEsik;
     } else if (kod === "BIDON5") {
       esik = bEsik;
+    } else if (kod === "BIDON_YESIL") {
+      esik = yEsik;
     }
     const uyari = hareketVar && esik !== null && esik > 0 && mevcut < esik;
     sonuc[kod] = {
@@ -274,6 +279,7 @@ export function teslimStokPlani(girdi) {
   const emanetLt = yuvarla2(Math.max(0, Number(girdi && girdi.emanetLt) || 0));
   const teneke16 = Math.max(0, Math.floor(Number(girdi && girdi.teneke16) || 0));
   const bidon5 = Math.max(0, Math.floor(Number(girdi && girdi.bidon5) || 0));
+  const bidonYesil = Math.max(0, Math.floor(Number(girdi && girdi.bidonYesil) || 0));
   const plan = {
     hak_lt: hakLt,
     emanet_lt: emanetLt,
@@ -291,6 +297,10 @@ export function teslimStokPlani(girdi) {
   }
   if (bidon5 > 0) {
     plan.bidon5_op_id = kok + "-ab";
+  }
+  if (bidonYesil > 0) {
+    plan.bidon_yesil = bidonYesil;
+    plan.bidon_yesil_op_id = kok + "-ay";
   }
   return plan;
 }

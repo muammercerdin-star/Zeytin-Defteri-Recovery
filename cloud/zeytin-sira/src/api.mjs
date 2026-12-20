@@ -28,15 +28,15 @@ import {
   yeniKod,
   yeniToken,
 } from "./guvenlik.mjs";
-import { bakimAyariYaz, bakimGunYaniti, bakimIstegi, bakimOlayAdlariEkle } from "./bakim.mjs";
+import { bakimAyari, bakimAyariYaz, bakimGunYaniti, bakimIstegi, bakimOlayAdlariEkle } from "./bakim.mjs";
 import {
-  stokGunYaniti, stokIstegi, stokOlayBilgisiEkle, teslimGeriAlStokSorgulari, teslimStokHazirla, teslimStokSonrasi,
+  stokGunAlani, stokGunYaniti, stokIstegi, stokOlayBilgisiEkle, teslimGeriAlStokSorgulari, teslimStokHazirla, teslimStokSonrasi,
 } from "./stok.mjs";
 import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaAcilisVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, semaHazirla, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
   dolumAyari,
@@ -310,25 +310,63 @@ function gunEksi(gun, n) {
 }
 
 /** Panel listesi. token: fişteki QR (çiftçi linki) için; yalnız o fabrikanın oturumu açık çalışanına gider. */
-async function gorunenSatirlar(db, o, gun) {
-  const alanlar = "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" + (await durakSutunu(db)) + ((await kapVarMi(db)) ? ", kap" : "") + (await sonucSutunlari(db, "")) + (await ureticiSutunu(db)) + (await istasyonSutunlari(db, ""));
+const EK_KANTAR_ALANLARI = ["brut_kg", "ara_kg", "dara_kg", "plaka_sifreli", "tartim_kaynak"];
+const EK_KABUL_ALANLARI = ["kabul_id", "kap_turu", "yer_sifreli", "bidon_adet", "bidon_lt"];
+const EK_IZ_ALANLARI = ["olusturma", "olusturan_cihaz_id", "olusturan_personel_id", "duzeltme_no"];
+
+async function gorunenSatirlar(db, o, gun, ekHarita = null) {
+  let alanlar =
+    "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" +
+    (await durakSutunu(db)) +
+    ((await kapVarMi(db)) ? ", kap" : "") +
+    (await sonucSutunlari(db, "")) +
+    (await ureticiSutunu(db)) +
+    (await istasyonSutunlari(db, ""));
+  const ekler = [];
+  if (ekHarita) {
+    if (await gocKantarVar(db)) {
+      ekler.push(...EK_KANTAR_ALANLARI);
+    }
+    if (await gocKabulVar(db)) {
+      ekler.push(...EK_KABUL_ALANLARI);
+    }
+    if (await gocIzVar(db)) {
+      ekler.push(...EK_IZ_ALANLARI);
+    }
+    if (ekler.length) {
+      alanlar += ", " + ekler.join(", ");
+    }
+  }
   // Önceki günden devreden ve gün içinde biten (teslim edilmemiş) satır da listede kalır; yoksa gece yarısını /
   // gün başını geçen sıkım bitince ofisin Teslim ve tahsilat ekranından kayboluyordu. Pencere son 7 gün.
   const devirVar = await sutunVar(db, "sira", "teslim");
   const devir = devirVar ? " OR (durum = 'bitti' AND teslim IS NULL AND gun >= ?)" : "";
   const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + devir + ")";
   const bag = devirVar ? [o.yaghane_id, gun, gunEksi(gun, 7)] : [o.yaghane_id, gun];
+  const ayir = (ham) => {
+    if (!ekHarita || !ekler.length) {
+      return ham;
+    }
+    const temiz = { ...ham };
+    const ek = { id: ham.id };
+    for (const a of ekler) {
+      ek[a] = ham[a];
+      delete temiz[a];
+    }
+    ekHarita.set(Number(ham.id), ek);
+    return temiz;
+  };
   // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
   // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
   try {
     const r = await db.prepare("SELECT " + alanlar + ", (ad_maske IS NOT NULL) AS maske_var" + kosul).bind(...bag).all();
-    return (r.results || []).map((s) => ({ ...s, maske_var: Boolean(s.maske_var) }));
+    return (r.results || []).map((s) => ({ ...ayir(s), maske_var: Boolean(s.maske_var) }));
   } catch (e) {
     if (!/no such column|has no column/i.test(String(e && e.message))) {
       throw e;
     }
     const r = await db.prepare("SELECT " + alanlar + kosul).bind(...bag).all();
-    return r.results || [];
+    return (r.results || []).map(ayir);
   }
 }
 
@@ -353,8 +391,8 @@ function sirala(satirlar) {
  * Panelin (/gun) ve patron kokpitinin ortak gün hesabı: duraklama, tahmin, o günün işlenen kilosu ve yağı,
  * tahmini saatleriyle sıralı satırlar ve kuyruğun tahmini bitişi. Hesap tek yerde durur; iki uç kopyalamaz.
  */
-async function gunHesabi(db, o, gun, satirlar, simdi) {
-  const duraklama = await duraklamaOku(db, o.yaghane_id);
+async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
+  const duraklama = await duraklamaOku(db, o.yaghane_id, ySatir);
   const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi);
   let islenenKg = 0;
   let yagKg = 0;
@@ -383,23 +421,68 @@ async function gunHesabi(db, o, gun, satirlar, simdi) {
   return { duraklama, t, islenenKg, yagKg, sira, biter };
 }
 
-async function gunListesi(request, env, simdi) {
-  const o = await oturumGerekli(request, env, simdi);
+/**
+ * YD17.1 (K10b): /api/yaghane/gun tek oturum, tek sqlite_master şema taraması, tek SELECT * FROM yaghane,
+ * tek zenginleştirilmiş sira sorgusu, arka plan ctx.waitUntil ve Promise.all ile paralel yürütülür.
+ */
+async function gunListesi(request, env, ctx, simdi) {
+  const [, o] = await Promise.all([semaHazirla(env.DB), oturumGerekli(request, env, simdi)]);
   const gun = yaghaneGunu(simdi, o.gun_baslangic);
-  const satirlar = await gorunenSatirlar(env.DB, o, gun);
-  const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
-  await kantarBilgisiEkle(env.DB, h.sira);
-  await kabulBilgisiEkle(env.DB, h.sira);
-  await izBilgisiEkle(env.DB, h.sira, o);
-  await dolumBilgisiEkle(env.DB, h.sira, o.yaghane_id);
-  await smsHazirBilgisiEkle(env.DB, o.yaghane_id, h.sira);
-  const duraklama = h.duraklama;
-  const sayac = await env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first();
-  const isabet = await isabetOzeti(env.DB, o.yaghane_id, gun);
-  const cihazGun = await cihazGunAlani(env.DB, o, request, simdi);
-  const kasaAyar = await kasaAyari(env.DB, o.yaghane_id);
-  const bidonYesilKurus = await bidonYesilKurusOku(env.DB, o.yaghane_id);
-  const dolumAyar = await dolumAyari(env.DB, o.yaghane_id, kasaAyar, bidonYesilKurus);
+  const ekHarita = new Map();
+  const [ySatir, satirlar, sayac, isabet] = await Promise.all([
+    env.DB.prepare("SELECT * FROM yaghane WHERE id = ?").bind(o.yaghane_id).first(),
+    gorunenSatirlar(env.DB, o, gun, ekHarita),
+    env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first(),
+    isabetOzeti(env.DB, o.yaghane_id, gun),
+  ]);
+  const h = await gunHesabi(env.DB, o, gun, satirlar, simdi, ySatir);
+  const [kasaAyar, bidonYesilKurus] = await Promise.all([
+    kasaAyari(env.DB, o.yaghane_id, ySatir),
+    bidonYesilKurusOku(env.DB, o.yaghane_id, ySatir),
+  ]);
+  const [
+    ,
+    ,
+    ,
+    ,
+    ,
+    cihazGun,
+    dolumAyar,
+    sonucAyar,
+    kantarAyar,
+    kasaGunuAyar,
+    istasyonAyar,
+    kabulAyar,
+    aracAyar,
+    izAyar,
+    yetki,
+    kabulGun,
+    smsGun,
+    destekGun,
+    bakimAyar,
+    stokAyar,
+  ] = await Promise.all([
+    kantarBilgisiEkle(env.DB, h.sira, ekHarita),
+    kabulBilgisiEkle(env.DB, h.sira, ekHarita),
+    izBilgisiEkle(env.DB, h.sira, o, ekHarita),
+    dolumBilgisiEkle(env.DB, h.sira, o.yaghane_id),
+    smsHazirBilgisiEkle(env.DB, o.yaghane_id, h.sira, ySatir),
+    cihazGunAlani(env.DB, o, request, simdi, ySatir),
+    dolumAyari(env.DB, o.yaghane_id, kasaAyar, bidonYesilKurus, ySatir),
+    sonucAyari(env.DB, o.yaghane_id, ySatir),
+    kantarAyari(env.DB, o.yaghane_id, ySatir),
+    kasaGunuAyari(env.DB, o, simdi),
+    istasyonAyari(env.DB, o.yaghane_id, ySatir),
+    kabulAyari(env.DB, o.yaghane_id, gun, ySatir),
+    aracAyari(env.DB),
+    izAyari(env.DB),
+    yetkiDurumu(env.DB, o, ySatir),
+    kabulGunAlani(env.DB, o, gun, ySatir),
+    smsGunAlani(env, o, satirlar, simdi, ySatir),
+    destekGunAlani(env, o, request, simdi, ctx, siteOrigin(env, request), ySatir),
+    bakimAyari(env.DB, o.yaghane_id, simdi, o.gun_baslangic, ySatir),
+    stokGunAlani(env.DB, o.yaghane_id, kasaAyar.kasa_acik, ySatir),
+  ]);
   const govde = {
     gun,
     simdi,
@@ -410,17 +493,19 @@ async function gunListesi(request, env, simdi) {
       kapasite_kg_saat: o.kapasite_kg_saat,
       gun_baslangic: o.gun_baslangic,
       anahtar_izi: o.anahtar_izi,
-      duraklama,
-      ...(await sonucAyari(env.DB, o.yaghane_id)),
+      duraklama: h.duraklama,
+      ...sonucAyar,
       ...kasaAyar,
       bidon_yesil_kurus: bidonYesilKurus,
-      ...(await kantarAyari(env.DB, o.yaghane_id)),
-      kasa_gunu: await kasaGunuAyari(env.DB, o, simdi),
-      istasyon: await istasyonAyari(env.DB, o.yaghane_id),
-      kabul: await kabulAyari(env.DB, o.yaghane_id, gun),
-      arac: await aracAyari(env.DB),
-      iz: await izAyari(env.DB),
+      ...kantarAyar,
+      kasa_gunu: kasaGunuAyar,
+      istasyon: istasyonAyar,
+      kabul: kabulAyar,
+      arac: aracAyar,
+      iz: izAyar,
       dolum: dolumAyar,
+      ...bakimAyar,
+      ...stokAyar,
     },
     ozet: {
       bekleyen: h.t.bekleyen,
@@ -432,10 +517,10 @@ async function gunListesi(request, env, simdi) {
     istek_bugun: Number(sayac?.n || 0),
     isabet,
     sira: h.sira,
-    yetki: await yetkiDurumu(env.DB, o),
-    ...(await kabulGunAlani(env.DB, o, gun)),
-    ...(await smsGunAlani(env, o, satirlar, simdi)),
-    ...(await destekGunAlani(env, o, request, simdi, null, siteOrigin(env, request))),
+    yetki,
+    ...kabulGun,
+    ...smsGun,
+    ...destekGun,
     ...cihazGun.ek,
   };
   if (o.cihaz_rol === "dolum") {
@@ -1090,11 +1175,11 @@ const GOC_SONUC = "Bu özellik için veritabanı güncellemesi (goc-sonuc.sql) h
 const GOC_UCRET = "Sıkım ücreti için veritabanı güncellemesi (goc-ucret.sql) henüz uygulanmadı.";
 
 /** Fabrikanın sıkım ücreti (TL / kg zeytin); göç yoksa ya da girilmediyse null. */
-async function ucretAyari(db, yaghaneId) {
+async function ucretAyari(db, yaghaneId, ySatir = null) {
   if (!(await sutunVar(db, "yaghane", "ucret_kg"))) {
     return null;
   }
-  const r = await db.prepare("SELECT ucret_kg FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const r = ySatir || (await db.prepare("SELECT ucret_kg FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   return r && r.ucret_kg !== null && r.ucret_kg !== undefined ? Number(r.ucret_kg) : null;
 }
 
@@ -1110,15 +1195,15 @@ async function ucretDondur(env, o, id) {
 }
 
 /** Fabrikanın sonuç ayarları; göç yoksa varsayılan (litre, hak yağı yok). */
-async function sonucAyari(db, yaghaneId) {
+async function sonucAyari(db, yaghaneId, ySatir = null) {
   if (!(await sutunVar(db, "yaghane", "hak_orani"))) {
-    return { yag_birimi: "litre", hak_orani: null, ucret_kg: await ucretAyari(db, yaghaneId) };
+    return { yag_birimi: "litre", hak_orani: null, ucret_kg: await ucretAyari(db, yaghaneId, ySatir) };
   }
-  const r = await db.prepare("SELECT yag_birimi, hak_orani FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const r = ySatir || (await db.prepare("SELECT yag_birimi, hak_orani FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   return {
     yag_birimi: r && r.yag_birimi === "kg" ? "kg" : "litre",
     hak_orani: r && r.hak_orani !== null && r.hak_orani !== undefined ? Number(r.hak_orani) : null,
-    ucret_kg: await ucretAyari(db, yaghaneId),
+    ucret_kg: await ucretAyari(db, yaghaneId, ySatir),
   };
 }
 
@@ -1229,11 +1314,11 @@ async function cariOturumu(request, env, simdi) {
 }
 
 /** kasa_acik ayarı (goc-patron.sql); sütun yoksa kapalı. */
-async function kasaAcikMi(db, yaghaneId) {
+async function kasaAcikMi(db, yaghaneId, ySatir = null) {
   if (!(await sutunVar(db, "yaghane", "kasa_acik"))) {
     return false;
   }
-  const r = await db.prepare("SELECT kasa_acik FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const r = ySatir || (await db.prepare("SELECT kasa_acik FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   return Boolean(r && Number(r.kasa_acik) === 1);
 }
 
@@ -1252,13 +1337,13 @@ async function ureticiAcikGerekli(db, yaghaneId) {
 }
 
 /** Panelin (/gun) kasa ayarları. kasa_acik yalnız goc-cari de uygulanmışsa true (menü ve ekranlar ona bakar). */
-async function kasaAyari(db, yaghaneId) {
+async function kasaAyari(db, yaghaneId, ySatir = null) {
   const ayar = { kasa_acik: false, teneke16_kurus: null, bidon5_kurus: null };
   if (!(await gocCariVar(db))) {
     return ayar;
   }
-  ayar.kasa_acik = await kasaAcikMi(db, yaghaneId);
-  const r = await db.prepare("SELECT teneke16_kurus, bidon5_kurus FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  ayar.kasa_acik = await kasaAcikMi(db, yaghaneId, ySatir);
+  const r = ySatir || (await db.prepare("SELECT teneke16_kurus, bidon5_kurus FROM yaghane WHERE id = ?").bind(yaghaneId).first());
   ayar.teneke16_kurus = r && !bosIse(r.teneke16_kurus) ? Number(r.teneke16_kurus) : null;
   ayar.bidon5_kurus = r && !bosIse(r.bidon5_kurus) ? Number(r.bidon5_kurus) : null;
   return ayar;
@@ -2187,6 +2272,62 @@ async function kapanisBul(db, o, gun) {
   return db.prepare("SELECT " + KAPANIS_ALANLARI + " WHERE g.yaghane_id = ? AND g.gun = ?").bind(o.yaghane_id, gun).first();
 }
 
+const GOC_KASA_ACILIS = "Açılış devri için veritabanı güncellemesi (goc-kasa-acilis.sql) henüz uygulanmadı.";
+
+const KASA_ACILIS_ALANLARI =
+  "a.gun, a.veri_sifreli, a.zaman, a.surum, k.kullanici_adi FROM kasa_acilis a " +
+  "LEFT JOIN kullanici k ON k.id = a.kullanici_id AND k.yaghane_id = a.yaghane_id";
+
+async function kasaAcilisBul(db, o, gun) {
+  return db.prepare("SELECT " + KASA_ACILIS_ALANLARI + " WHERE a.yaghane_id = ? AND a.gun = ?").bind(o.yaghane_id, gun).first();
+}
+
+async function gocKasaAcilisGerekli(db) {
+  if (!(await gocKasaAcilisVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", GOC_KASA_ACILIS);
+  }
+}
+
+/**
+ * GET /api/yaghane/kasa-acilis?gun=YYYY-AA-GG → {acilis | null, kasa_gunu} (YD17.1 K1).
+ * Gün içi şifreli açılış devrini döner; gun_kapanis'e dokunmaz. Ofis ve patron okur.
+ */
+async function kasaAcilisGetir(request, env, simdi) {
+  const o = await kasaOturumu(request, env, simdi);
+  await gocKasaAcilisGerekli(env.DB);
+  const url = new URL(request.url);
+  const bugun = kasaGunu(o, simdi);
+  const gun = sorguGunu(url, "gun") || bugun;
+  const r = await kasaAcilisBul(env.DB, o, gun);
+  return json({ acilis: r ? kapanisSatiri(r) : null, kasa_gunu: bugun });
+}
+
+/**
+ * POST /api/yaghane/kasa-acilis {gun, veri_sifreli}: gün içi açılış devri kaydı/güncellemesi (YD17.1 K1).
+ * AAD: tablo "kasa_acilis", op_id = "kasa_acilis|" + gun. Sunucu tutarı göremez; gun_kapanis'e dokunmaz.
+ */
+async function kasaAcilisYaz(request, env, simdi) {
+  const o = await kasaOturumu(request, env, simdi);
+  await kasaAcikGerekli(env.DB, o.yaghane_id);
+  await gocKasaAcilisGerekli(env.DB);
+  const veri = await govdeOku(request);
+  anahtarIziDenetle(request, o, veri, Hata);
+  const gun = gunOku(veri.gun);
+  const sifreli = veriOku(veri.veri_sifreli);
+  if (gun > kasaGunu(o, simdi)) {
+    throw new Hata(400, "GELECEK_GUN", "Gelecekteki bir gün için açılış devri kaydedilemez.");
+  }
+  const db = env.DB;
+  const mevcut = await kasaAcilisBul(db, o, gun);
+  await db.prepare(
+    "INSERT INTO kasa_acilis (yaghane_id, gun, veri_sifreli, kullanici_id, zaman, surum) VALUES (?, ?, ?, ?, ?, 1) " +
+      "ON CONFLICT (yaghane_id, gun) DO UPDATE SET " +
+      "veri_sifreli = excluded.veri_sifreli, kullanici_id = excluded.kullanici_id, zaman = excluded.zaman, surum = surum + 1"
+  ).bind(o.yaghane_id, gun, sifreli, o.kullanici_id, simdi).run();
+  const guncel = await kasaAcilisBul(db, o, gun);
+  return json({ acilis: kapanisSatiri(guncel), guncellendi: Boolean(mevcut) }, mevcut ? 200 : 201);
+}
+
 /**
  * GET /api/yaghane/gun-kapanis?gun=YYYY-AA-GG → {kapanis | null}; ?son=N[&once=YYYY-AA-GG] → en yeni N kapanış (gün
  * azalan; once verilirse yalnız o günden önceki günler: devir zinciri için). Ofis ve patron okur.
@@ -2331,18 +2472,17 @@ async function kapVarMi(db) {
   if (kapSutunuVar) {
     return true;
   }
-  try {
-    await db.prepare("SELECT kap FROM sira LIMIT 0").all();
+  const varMi = await sutunVar(db, "sira", "kap");
+  if (varMi) {
     kapSutunuVar = true;
-  } catch {
-    return false;
   }
-  return true;
+  return varMi;
 }
 
 /** Yalnız testler için: göç öncesini taklit ederken hatırlanan bilgiyi siler. */
 export function kapOnbellegiSifirla() {
   kapSutunuVar = false;
+  sutunOnbellegiSifirla();
 }
 
 /** İstekten kap: yoksa kasa. Dökmede adet 0'a çekilir (sayılmaz). */
@@ -3481,7 +3621,10 @@ async function kullaniciSil(request, env, simdi, id) {
 // ===================================================================== DURAKLATMA (arıza / mola)
 
 /** Sıra duraklatıldıysa o an (ms), değilse null. Göç (goc-durakla.sql) uygulanmadıysa null: sistem çalışır. */
-export async function duraklamaOku(db, yaghaneId) {
+export async function duraklamaOku(db, yaghaneId, ySatir = null) {
+  if (ySatir) {
+    return ySatir.duraklama ? Number(ySatir.duraklama) : null;
+  }
   try {
     const r = await db.prepare("SELECT duraklama FROM yaghane WHERE id = ?").bind(yaghaneId).first();
     return r && r.duraklama ? Number(r.duraklama) : null;
@@ -4452,13 +4595,7 @@ async function apiYonlendir(request, env, ctx, simdi) {
       return await cikis(request, env, simdi);
     }
     if (yol === "/api/yaghane/gun" && yontem === "GET") {
-      return await stokGunYaniti(request, env, simdi, bakimGunYaniti, gunListesi, oturumGerekli, json);
-    }
-    if (yol === "/api/yaghane/gun" && yontem === "GET") {
-      return await bakimGunYaniti(request, env, simdi, gunListesi, oturumGerekli, json);
-    }
-    if (yol === "/api/yaghane/gun" && yontem === "GET") {
-      return await gunListesi(request, env, simdi);
+      return await gunListesi(request, env, ctx, simdi);
     }
     if (yol === "/api/yaghane/hata" && yontem === "POST") {
       return await hataBildirimi(request, env, simdi, { Hata, govdeOku, oturumGerekli });
@@ -4562,6 +4699,12 @@ async function apiYonlendir(request, env, ctx, simdi) {
     }
     if (yol === "/api/yaghane/gun-kapanis" && yontem === "POST") {
       return await kapanisYaz(request, env, simdi, ctx);
+    }
+    if (yol === "/api/yaghane/kasa-acilis" && yontem === "GET") {
+      return await kasaAcilisGetir(request, env, simdi);
+    }
+    if (yol === "/api/yaghane/kasa-acilis" && yontem === "POST") {
+      return await kasaAcilisYaz(request, env, simdi);
     }
     if (yol === "/api/yaghane/durakla" && yontem === "POST") {
       return await duraklat(request, env, simdi, ctx);

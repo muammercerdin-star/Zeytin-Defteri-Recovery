@@ -110,9 +110,13 @@ export async function kantarAcikGerekli(db, yaghaneId) {
 }
 
 /** Panelin (/gun) kantar ayarı: yalnız hem goc-patron hem goc-kantar varsa true olabilir. */
-export async function kantarAyari(db, yaghaneId) {
+export async function kantarAyari(db, yaghaneId, ySatir = null) {
   if (!(await gocKantarVar(db))) {
     return { kantar_acik: false };
+  }
+  if (ySatir) {
+    const patronVar = await gocPatronVar(db);
+    return { kantar_acik: Boolean(patronVar && Number(ySatir.kantar_acik) === 1) };
   }
   return { kantar_acik: await kantarAcikMi(db, yaghaneId) };
 }
@@ -228,25 +232,28 @@ export function kantarSonucEkle(sonuc, k) {
   sonuc.tartim_kaynak = k.tartim_kaynak;
 }
 
-/** /gun satırlarına (göç varsa) kantar sütunlarını ekler; göç yoksa hiç sorgu atmaz. */
-export async function kantarBilgisiEkle(db, satirlar) {
+/** /gun satırlarına (göç varsa) kantar sütunlarını ekler; hamHarita verilirse ek sira sorgusu atmaz. */
+export async function kantarBilgisiEkle(db, satirlar, hamHarita = null) {
   if (!Array.isArray(satirlar) || satirlar.length === 0) {
     return;
   }
   if (!(await gocKantarVar(db))) {
     return;
   }
-  const ids = satirlar.map((s) => Number(s.id)).filter((id) => Number.isInteger(id) && id > 0);
-  if (ids.length === 0) {
-    return;
+  let harita = hamHarita;
+  if (!harita) {
+    const ids = satirlar.map((s) => Number(s.id)).filter((id) => Number.isInteger(id) && id > 0);
+    if (ids.length === 0) {
+      return;
+    }
+    const yerler = ids.map(() => "?").join(", ");
+    const r = await db.prepare(
+      "SELECT id, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak FROM sira WHERE id IN (" + yerler + ")"
+    ).bind(...ids).all();
+    harita = new Map((r.results || []).map((x) => [Number(x.id), x]));
   }
-  const yerler = ids.map(() => "?").join(", ");
-  const r = await db.prepare(
-    "SELECT id, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak FROM sira WHERE id IN (" + yerler + ")"
-  ).bind(...ids).all();
-  const harita = new Map((r.results || []).map((x) => [x.id, x]));
   for (const s of satirlar) {
-    const k = harita.get(s.id);
+    const k = harita.get(Number(s.id));
     if (!k) {
       continue;
     }

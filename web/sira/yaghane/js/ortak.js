@@ -383,6 +383,36 @@ export function takiliDakika(s, kapasite, simdi) {
   return gecen;
 }
 
+/**
+ * YD17.1 (E1): Otomatik yenilemede hangi tablo bekletilir. Açık yağ formu, düzenleme, satır menüsü ya da kantar satır
+ * formu hangi tablodaki satıra aitse yalnız o tablo bekler; öteki tablo (yeni gelen sıra dahil) güncellenir.
+ * Eskiden herhangi biri açıkken iki tablo da donuyordu: Bitenler'de yağ kutusu açıkken Canlı sıraya yeni müşteri gelmiyordu.
+ * acik / duzenle / menu / kantarSatir: satır kimliği ya da null. Kimlik listede yoksa (güvenli taraf) iki tablo da bekler.
+ * onay / odak: { aktif, biten } — iki dokunuşlu onay ya da yazı odağı hangi tablodaysa.
+ */
+export function cizimKilitleri({ sira, acik = null, duzenle = null, menu = null, kantarSatir = null, onay = null, odak = null } = {}) {
+  const kilit = {
+    aktif: Boolean((onay && onay.aktif) || (odak && odak.aktif)),
+    biten: Boolean((onay && onay.biten) || (odak && odak.biten)),
+  };
+  const liste = Array.isArray(sira) ? sira : [];
+  for (const id of [acik, duzenle, menu, kantarSatir]) {
+    if (id === null || id === undefined || id === false) {
+      continue;
+    }
+    const s = liste.find((x) => x.id === id);
+    if (!s) {
+      kilit.aktif = true;
+      kilit.biten = true;
+    } else if (s.durum === "sirada" || s.durum === "isleniyor") {
+      kilit.aktif = true;
+    } else {
+      kilit.biten = true;
+    }
+  }
+  return kilit;
+}
+
 /** Satırın son işlemi (başlat, bitti, iptal) hâlâ geri alınabilir mi. */
 export function geriAlinabilir(s, simdi) {
   if (!s || s.gecici) {
@@ -540,27 +570,38 @@ export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
       return;
     }
     gonderiliyor = true;
+    const eskiMetin = hedef ? hedef.textContent : "";
     if (hedef) {
       hedef.disabled = true;
+      hedef.textContent = deger ? "Duraklatılıyor…" : "Devam ediliyor…";
     }
     try {
       const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
       if (!r || r.status !== 200) {
         mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
-        if (hedef && hedef.dataset.emin === "1") {
-          // Onay açık kalmasın: panel yenilemesi düğmeyi yeniden çizebilsin.
-          delete hedef.dataset.emin;
-          hedef.textContent = "Duraklat (arıza/mola)";
+        if (hedef) {
+          if (hedef.dataset.emin === "1") {
+            // Onay açık kalmasın: panel yenilemesi düğmeyi yeniden çizebilsin.
+            delete hedef.dataset.emin;
+            hedef.textContent = "Duraklat (arıza/mola)";
+          } else {
+            hedef.textContent = eskiMetin || (deger ? "Duraklat (arıza/mola)" : "Devam et");
+          }
         }
         return;
       }
-      // YD17 (M2): onay düğmesi ("Evet, duraklat") burada kalırsa panel "onay açık" sanıp bandı yeniden çizmiyordu;
-      // başarıda düğme yeri boşaltılır, durum hemen sunucudan yeniden okunur ve bant / "Devam et" çizilir.
-      dugmeYeri.textContent = "";
+      // YD17 (M2) + YD17.1 (K7): onay işareti kalkar ama düğme "Duraklatılıyor…" diyerek yenileme bitene dek kalır;
+      // böylece sarı bant gelene kadar ekranda boşluk oluşmaz, yenileme sarı bandı çizince düğme yeri temizlenir.
+      if (hedef) {
+        delete hedef.dataset.emin;
+      }
       await yenile();
+      if (deger && hedef && hedef.isConnected) {
+        dugmeYeri.textContent = "";
+      }
     } finally {
       gonderiliyor = false;
-      if (hedef) {
+      if (hedef && hedef.isConnected) {
         hedef.disabled = false;
       }
     }

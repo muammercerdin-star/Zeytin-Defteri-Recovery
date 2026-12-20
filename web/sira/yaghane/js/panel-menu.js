@@ -105,6 +105,35 @@ export const VARSAYILAN_SAYFA = "ozet";
 /** Canlı sıra: Yeni müşteri formu ve arama sonuçları bu sayfada açılır. */
 export const SIRA_SAYFASI = "sira";
 
+/**
+ * YD17.1 (K3 + E3): Menü ögesine basılınca açık Yeni müşteri formu kapanır mı. Kapanma yalnız menüden sayfa
+ * değiştirirken olur; "Yeni müşteri" ögesi (formu açar) ve dış bağlantı (TV, yeni sekme) formu kapatmaz.
+ * Sayfa geçişinin kendisi (sayfaGoster, adres değişimi, F2, "+ Yeni müşteri") formu kapatmaz.
+ */
+/**
+ * YD17.1 (E4): Sayfa geçişinde odak başlığa taşınır mı. Açık Yeni müşteri formunda bir alan odaktaysa taşınmaz
+ * (F2 / "+ Yeni müşteri" sonrası isim kutusu odakta kalır).
+ */
+export function baslikOdaklanir(odakla, yeniFormdaOdak) {
+  return Boolean(odakla) && !yeniFormdaOdak;
+}
+
+export function menuFormuKapatir(ogeId, dis) {
+  return !dis && ogeId !== "yeni";
+}
+
+/**
+ * YD17.1 (K4 + E2): Sağ üst "+ Yeni müşteri" basılınca formun açılacağı sayfa. Olağan görünümde form yalnız Canlı
+ * sırada görünür (v6.css), başka sayfadan Canlı sıraya geçilir. Büyük düğmeli ekranda (saha modu) form her sayfada
+ * görünür: yerinde açılır (null = sayfa değişmez), kayıttan sonra büyük düğmeli ekran görünür kalır.
+ */
+export function yeniAcHedefSayfa(sayfa, sahaModu) {
+  if (sahaModu || sayfa === SIRA_SAYFASI) {
+    return null;
+  }
+  return SIRA_SAYFASI;
+}
+
 /** Arama kutusunun süzdüğü sayfalar: başka sayfada aranırsa Canlı sıra açılır. */
 export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
 
