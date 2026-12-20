@@ -48,6 +48,11 @@ html.yeni-panel.v6[data-sayfa="ayarlar"] .panel-araclar > :not(#saha-ust-dugme),
 html.yeni-panel.v6[data-sayfa="anahtar"] .panel-araclar > :not(#saha-ust-dugme),
 html.yeni-panel.v6[data-sayfa="kullanicilar"] .panel-araclar > :not(#saha-ust-dugme),
 html.yeni-panel.v6[data-sayfa="kullanim"] .panel-araclar > :not(#saha-ust-dugme) { display: none; }
+/* YD17.3 (H1): "+ Yeni müşteri" yalnız günlük iş, para, müşteri ve stok sayfalarında; Raporlar ve işletmede gizli. */
+html.yeni-panel.v6[data-sayfa="rapor"] .panel-araclar #yeni-ac,
+html.yeni-panel.v6[data-sayfa="kayitlar"] .panel-araclar #yeni-ac,
+html.yeni-panel.v6[data-sayfa="bakim"] .panel-araclar #yeni-ac,
+html.yeni-panel.v6[data-sayfa="iz"] .panel-araclar #yeni-ac { display: none; }
 
 /* Arama: başlığın altında tam genişlik satır (mevcut #ara, aynı arama işlevi). */
 html.yeni-panel.v6 .v6-ara-satir { margin: 0 0 18px; }

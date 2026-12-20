@@ -582,7 +582,6 @@ html.yeni-panel.saha-modu .panel-tarih { margin: 0; font-size: 14px; }
 html.yeni-panel.saha-modu h2.panel-baslik { font-size: 24px; }
 html.yeni-panel.saha-modu .panel-araclar { flex-wrap: wrap; gap: 8px; }
 html.yeni-panel.saha-modu .panel-araclar .ara-kutu { display: none; }
-html.yeni-panel.saha-modu .panel-araclar #yeni-ac { display: none; }
 html.yeni-panel.saha-modu .panel-ozet, html.yeni-panel.saha-modu #ozet-kasa { display: none; }
 
 /* Dokunma hedefleri en az 52 px */

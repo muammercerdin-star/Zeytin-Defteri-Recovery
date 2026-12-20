@@ -123,6 +123,17 @@ export function menuFormuKapatir(ogeId, dis) {
 }
 
 /**
+ * YD17.3 (H1): Üst sırada "+ Yeni müşteri" (#yeni-ac) düğmesinin gizlendiği sayfalar (yönetim ve Raporlar/işletme).
+ * Günlük iş, para, müşteri ve stok sayfalarında görünür.
+ */
+export const YENI_AC_GIZLI_SAYFALAR = ["ayarlar", "anahtar", "kullanicilar", "kullanim", "rapor", "kayitlar", "bakim", "iz"];
+
+/** Verilen sayfada üst sıradaki "+ Yeni müşteri" düğmesi görünür mü. */
+export function yeniAcGorunurMu(sayfa) {
+  return !YENI_AC_GIZLI_SAYFALAR.includes(String(sayfa || ""));
+}
+
+/**
  * YD17.1 (K4 + E2): Sağ üst "+ Yeni müşteri" basılınca formun açılacağı sayfa. Olağan görünümde form yalnız Canlı
  * sırada görünür (v6.css), başka sayfadan Canlı sıraya geçilir. Büyük düğmeli ekranda (saha modu) form her sayfada
  * görünür: yerinde açılır (null = sayfa değişmez), kayıttan sonra büyük düğmeli ekran görünür kalır.
