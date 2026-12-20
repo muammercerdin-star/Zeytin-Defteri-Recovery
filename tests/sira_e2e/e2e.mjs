@@ -38,7 +38,9 @@ function check(ok, m) {
 
 const cikti = process.env.SIRA_EKRAN || "/tmp/sira-ekran";
 mkdirSync(cikti, { recursive: true });
-const { sunucu, db } = await baslat(0);
+// YD17.1 (K1): "Dünden kalan para" kutusu kasa_acilis tablosuna bağlı (goc-kasa-acilis.sql; schema.sql'de yok).
+// Yalnız yeni tablo ekler; kayıt yapılmadıkça kasa ve gün sonu hesapları göçsüz hâliyle aynıdır.
+const { sunucu, db } = await baslat(0, { gocler: ["goc-kasa-acilis.sql"] });
 const port = sunucu.address().port;
 const SITE = "http://localhost:" + port;
 let tarayici;
@@ -764,7 +766,11 @@ try {
     return k && k.textContent === "1.200 TL";
   });
   const netMetni = await ofis.textContent("#ozet-kasa-net");
-  check(netMetni.includes("giren 3.500 · çıkan 2.300") && (await ofis.locator(".panel-kasa-son tbody tr").count()) >= 3, "Gösterge: Kasa · bugün net (giren 3.500 − çıkan 2.300) ve son hareketler");
+  // YD17.1 (K8b): kart "Çekmecedeki nakit" ve "Kart" ayrı satır; giren / çıkan altta.
+  check(
+    netMetni.includes("Çekmecedeki nakit") && netMetni.includes("1.200 TL") && netMetni.includes("Kart: 0 TL") && netMetni.includes("Giren 3.500 · Çıkan 2.300") && (await ofis.locator(".panel-kasa-son tbody tr").count()) >= 3,
+    "Gösterge: Çekmecedeki nakit 1.200 TL · Kart: 0 TL · Giren 3.500 · Çıkan 2.300 ve son hareketler: " + netMetni
+  );
   // Gün sonu: ilk kapanış (açılış devri), fark ve fiş
   check((await ofis.textContent('#panel-nav a[href="#gunsonu"] .panel-rozet')).trim() === "açık", "Gün sonu rozeti: açık");
   await ofis.click('#panel-nav a[href="#gunsonu"]');
@@ -872,18 +878,26 @@ try {
   await sahaSayfa.fill("#sifre", "ofis-sifresi-1");
   await sahaSayfa.click("#gir");
   await sahaSayfa.waitForURL("**/yaghane/ofis.html");
-  // Yeni görünüm, 1024×768: öneri şeridi bir kez çıkar, kapatılınca bir daha sorulmaz.
+  // YD17.1 (K6): Büyük düğmeli ekran tercihi kaydedilmemiş cihazda varsayılan açık; öneri şeridi artık gerekmez.
+  check(await sahaSayfa.evaluate(() => localStorage.getItem("zd_saha_modu")) === null, "ilk girişte zd_saha_modu boş");
   await sahaSayfa.goto(SITE + "/yaghane/ofis.html?gorunum=yeni");
-  await sahaSayfa.waitForSelector("#saha-oneri");
-  await sahaSayfa.click("#saha-oneri-kapat");
-  check(await sahaSayfa.locator("#saha-oneri").count() === 0, "1024×768 öneri şeridi kapatılır");
-  await sahaSayfa.reload();
-  await sahaSayfa.waitForSelector("#saha-ust-dugme");
-  check(await sahaSayfa.locator("#saha-oneri").count() === 0, "öneri şeridi kapatılınca bir daha sorulmaz");
-  // Saha modunu üst şeritten aç ve 1024×768'de kaydırmasız 3 ana kartı ölç.
-  await sahaSayfa.click("#saha-ust-dugme");
   await sahaSayfa.waitForSelector("#saha-ekran .panel-saha-kartlar");
-  check(await sahaSayfa.evaluate(() => localStorage.getItem("zd_saha_modu")) === "1", "saha modu zd_saha_modu=1 olarak saklanır");
+  check(await sahaSayfa.evaluate(() => document.documentElement.classList.contains("saha-modu")), "ilk girişte (zd_saha_modu boş) Büyük düğmeli ekran açık gelir");
+  check(await sahaSayfa.locator("#saha-oneri").count() === 0, "Büyük düğmeli ekran açıkken öneri şeridi yok");
+  // Üst düğmeyle kapat: zd_saha_modu=0 saklanır, olağan görünüm gelir.
+  await sahaSayfa.click("#saha-ust-dugme");
+  await sahaSayfa.waitForURL(/[?&]saha=0/);
+  await sahaSayfa.waitForSelector("html.panel-hazir #panel-nav a");
+  check(await sahaSayfa.evaluate(() => localStorage.getItem("zd_saha_modu")) === "0", "kapatınca zd_saha_modu=0 saklanır");
+  check(
+    await sahaSayfa.evaluate(() => !document.documentElement.classList.contains("saha-modu")) && await sahaSayfa.locator("#saha-ekran").count() === 0,
+    "kapatınca olağan görünüm gelir (Büyük düğmeli ekran yok)"
+  );
+  // Yeniden aç ve 1024×768'de kaydırmasız 3 ana kartı ölç.
+  await sahaSayfa.click("#saha-ust-dugme");
+  await sahaSayfa.waitForURL(/[?&]saha=1/);
+  await sahaSayfa.waitForSelector("#saha-ekran .panel-saha-kartlar");
+  check(await sahaSayfa.evaluate(() => localStorage.getItem("zd_saha_modu")) === "1", "yeniden açınca zd_saha_modu=1 saklanır");
   const kartOlcum = await sahaSayfa.evaluate(() => {
     const kartlar = [...document.querySelectorAll("#saha-ekran .panel-saha-kart")];
     return { sayi: kartlar.length, enAlt: Math.max(...kartlar.map((k) => k.getBoundingClientRect().bottom)) };
@@ -977,9 +991,22 @@ try {
   await ofis.keyboard.press("F2");
   await ofis.waitForSelector("html.v6-yeni-acik #yeni-form:not(.gizli)");
   check((await ofis.textContent("#panel-baslik")).trim() === "Yeni müşteri" && await ofis.getAttribute('#panel-nav a[data-oge="yeni"]', "aria-current") === "page", "v6 yeni müşteri: başlık ve menü seçili");
-  check(await ofis.locator("#v6-yeni-sutun-1").isVisible() && await ofis.locator("#v6-yeni-sutun-2").isVisible() && !(await ofis.locator("#tablo").isVisible()), "v6 yeni müşteri iki sütun; sıra tablosu gizli");
-  const sutunlar = await ofis.evaluate(() => [document.getElementById("v6-yeni-sutun-1").getBoundingClientRect().left, document.getElementById("v6-yeni-sutun-2").getBoundingClientRect().left]);
-  check(sutunlar[1] > sutunlar[0] + 200, "masaüstünde iki sütun yan yana: " + JSON.stringify(sutunlar));
+  // YD17.1 (K5): iki sütun kalktı; tek sütun doğal sıra: İsim → nasıl geldi → kaç kasa/çuval → kilo → net → telefon.
+  check(!(await ofis.locator("#tablo").isVisible()), "v6 yeni müşteri: sıra tablosu gizli");
+  const yerlesim = await ofis.evaluate(() => {
+    const alanlar = [["isim", "#y-ad"], ["nasıl geldi", "#yeni-form .kap-sec"], ["sayı", "#y-kasa"], ["kilo", "#y-kg"], ["net", "#v6-yeni-onizleme"], ["telefon", "#y-tel"]].map(([ad, sec]) => {
+      const e = document.querySelector(sec);
+      const r = e && e.offsetParent !== null ? e.getBoundingClientRect() : null;
+      return { ad, ust: r ? Math.round(r.top) : null, sol: r ? Math.round(r.left) : null };
+    });
+    const brut = document.getElementById("yk-brut");
+    return { alanlar, yukseklik: window.innerHeight, odak: document.activeElement ? document.activeElement.id : "", brutGorunur: Boolean(brut && brut.offsetParent !== null) };
+  });
+  const ustler = yerlesim.alanlar.map((a) => a.ust);
+  check(ustler.every((u) => u !== null) && ustler.every((u, i) => i === 0 || u > ustler[i - 1]), "masaüstünde alanlar yukarıdan aşağı doğal sırada: " + JSON.stringify(yerlesim.alanlar));
+  check(yerlesim.alanlar.every((a) => a.sol !== null && Math.abs(a.sol - yerlesim.alanlar[0].sol) <= 4), "masaüstünde tek sütun (alanlar aynı hizada): " + JSON.stringify(yerlesim.alanlar.map((a) => a.sol)));
+  check(yerlesim.alanlar[0].ust < yerlesim.yukseklik / 2 && yerlesim.odak === "y-ad", "isim kutusu en üstte, ekranın üst yarısında ve odakta (" + yerlesim.alanlar[0].ust + " / " + yerlesim.yukseklik + ")");
+  check(!yerlesim.brutGorunur, "brüt / dara alanları yalnız Araçla tartılacak seçilince açılır");
   await ofis.fill("#y-kg", "850");
   await ofis.waitForFunction(() => document.getElementById("v6-yeni-net").textContent === "850 kg");
   // YD17.1 (K5): "Verilecek sıra #N" satırı kaldırıldı (her seferinde yanlıştı); önizlemede artık yok.
@@ -1034,7 +1061,19 @@ try {
   check(!(await ofis.isDisabled("#gunsonu-yazdir")) && await ofis.locator("#gunsonu-kapat").count() === 1, "v6 gün sonu: mevcut düğmeler yerinde");
   await ofis.screenshot({ path: cikti + "/v6-08-gun-sonu.png", fullPage: true });
   await ofis.click('#panel-nav a[href="#kasa"]');
-  await ofis.waitForSelector("#v6-kasa-devir a");
+  // YD17.1 (K1): eski "Açılış devri gir / düzenle →" bağlantısı (#v6-kasa-devir) kalktı; Kasa'nın en üstünde
+  // "Dünden kalan para: ___ TL [Kaydet]" kutusu var.
+  await ofis.waitForSelector("#kasa-acilis-kutu #kasa-acilis-kaydet");
+  check(
+    (await ofis.textContent("#kasa-acilis-kutu .panel-kasa-acilis-etiket")).trim() === "Dünden kalan para:" && await ofis.locator("#kasa-acilis-tutar").isVisible() && await ofis.locator("#v6-kasa-devir").count() === 0,
+    "v6 kasa: en üstte Dünden kalan para kutusu (eski açılış devri bağlantısı yok)"
+  );
+  const kasaUst = await ofis.evaluate(() => {
+    const kutu = document.getElementById("kasa-acilis-kutu").getBoundingClientRect().top;
+    const nakit = document.getElementById("kasa-kart-nakit");
+    return { kutu, nakit: nakit ? nakit.getBoundingClientRect().top : null };
+  });
+  check(kasaUst.nakit === null || kasaUst.kutu < kasaUst.nakit, "v6 kasa: Dünden kalan para kutusu kartların üstünde");
   check(await ofis.locator('.panel-kasa-suz button[data-filtre="banka"]').isVisible(), "v6 kasa: IBAN / Banka süzgeci görünür");
   await ofis.click('.panel-kasa-suz button[data-filtre="banka"]');
   await ofis.waitForFunction(() => document.querySelector('.panel-kasa-suz button[data-filtre="banka"]').getAttribute("aria-pressed") === "true");
