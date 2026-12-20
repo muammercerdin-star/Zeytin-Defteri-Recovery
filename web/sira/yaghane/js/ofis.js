@@ -19,7 +19,7 @@ import { destekIzniCiz } from "./destekIzni.js";
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi } from "./kantarPanel.js";
-import { cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri } from "./kasa.js";
+import { cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeRozetleri } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
@@ -351,12 +351,28 @@ function isabetMetni(isabet) {
   return metin;
 }
 
-function durumEtiketi(s) {
+const ODEME_ROZET_SINIFI = { "Ödenmedi": "odenmedi", "Ödendi · yağ bekliyor": "odendi", "Veresiye": "veresiye" };
+
+/**
+ * Durum rozetleri. YD17 (M3): biten sırada ödeme durumu tarayıcıda çözülmüş cari satırlarından yazılır (kasa.js
+ * siraOdemeRozetleri; sunucuya alan gitmez). İlk rozet "durum bitti" / "durum teslim" sınıfını korur (teslim sayfası ve
+ * v6 süzgeçleri buna bakar); teslim + borç kalmışsa ikinci rozet "Veresiye".
+ */
+function durumEtiketleri(s) {
   const adlar = { sirada: "Sırada", isleniyor: "İşleniyor", bitti: "Bitti", iptal: "İptal" };
-  if (s.durum === "bitti" && s.teslim) {
-    return el("span", "durum teslim", "Teslim edildi");
+  if (s.durum !== "bitti") {
+    return [el("span", "durum " + s.durum, adlar[s.durum])];
   }
-  return el("span", "durum " + s.durum, adlar[s.durum]);
+  const rozetler = siraOdemeRozetleri(s);
+  const ilk = rozetler[0] || (s.teslim ? "Teslim edildi" : adlar.bitti);
+  const ana = s.teslim
+    ? el("span", "durum teslim", "Teslim edildi")
+    : el("span", "durum bitti" + (ODEME_ROZET_SINIFI[ilk] ? " odeme-" + ODEME_ROZET_SINIFI[ilk] : ""), ilk);
+  const out = [ana];
+  for (const r of rozetler.slice(1)) {
+    out.push(el("span", "odeme-rozet odeme-" + (ODEME_ROZET_SINIFI[r] || "diger"), r));
+  }
+  return out;
 }
 
 /** Fiş: ad yalnız bu bilgisayarda çözüldüyse yazılır; fiş sunucuya bir şey göndermez. Fiş türü "etiket58" ise etiket (YD3). */
@@ -1039,7 +1055,7 @@ function adHucresi(s, ad) {
 
 function durumHucresi(s) {
   const td = hucre("durum-h", "", "Durum");
-  td.append(durumEtiketi(s));
+  td.append(...durumEtiketleri(s));
   // YD3: havuz okutmasında seçilen havuz / malaksör gözü (yalnız işlenirken ve seçildiyse).
   const yer = s.durum === "isleniyor" ? yerYazisi(s) : "";
   if (yer) {
@@ -1728,6 +1744,8 @@ function basla() {
     yenile: yukle,
     mesaj: mesajGoster,
     kapat: acikOlanlariKapat,
+    // YD17 (M3): cari yüklenince listedeki ödeme rozetleri yeniden çizilir.
+    listeCiz: () => ciz(),
   });
   if (!document.documentElement.classList.contains("yeni-panel")) {
     smsYardimi({

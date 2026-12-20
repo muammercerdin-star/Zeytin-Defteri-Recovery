@@ -878,3 +878,14 @@ ambalaj/ücret satırı olarak hazır gelmesi.
     Yanlış başlatma geri alınınca `durak_ms` sıfırlanır. Göç yoksa eski davranış (başlama ara süresi kadar ileri alınır).
   - Duraklat onayında "Vazgeç" vardır; başarıda onay düğmesi kalkar ve durum hemen yeniden okunur (önceden "Evet,
     duraklat" ekranda kalıp bant çizilmiyordu); hatada onay kapanır.
+- **M3 — Fişsiz teslim ve ödeme rozetleri:**
+  - Teslimi bitiren tek düğme fişi de basıyordu (`kasa.js` `fisBas` → `window.print`); yazıcı bozuksa teslim bitmiyordu. İki
+    teslim ekranında da (yeni teslim ve ödemesi önceden alınmış kayıtlı teslim) **"Fişsiz teslim et"** (`#teslim-fissiz`)
+    vardır: aynı `/teslim` isteği, gövdeye alan eklenmez, yalnız `fisBas` çağrılmaz. Fiş sonradan Bitenler'deki mevcut
+    "Sıkım fişi" düğmesiyle basılır.
+  - Biten sıranın durum rozeti tarayıcıda, o sıranın çözülmüş cari satırlarından hesaplanır (`cari.js` `odemeRozetleri`,
+    `kasa.js` `siraOdemeRozetleri`); sunucuya alan gitmez. Teslim yok + satır yok → "Ödenmedi"; teslim yok + borç yok →
+    "Ödendi · yağ bekliyor"; borç kalmış → "Veresiye"; teslim var → "Teslim edildi", borç kalmışsa yanında "Veresiye".
+    Kasa kapalı, anahtar yok, cari yüklenmemiş ya da çözülemeyen satır varsa yalnız "Teslim edildi" (teslimsizde "Bitti").
+    İlk rozet `durum bitti` / `durum teslim` sınıfını korur (teslim sayfası ve v6 süzgeçleri). Cari yüklenince liste yeniden
+    çizilir; başka cihazın yaptığı tahsilat bu cihazda cari yeniden yüklenince (teslim, sayfa açılışı) görünür.

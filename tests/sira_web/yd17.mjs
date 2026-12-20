@@ -201,5 +201,52 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   check(/dugme\("Vazgeç", "kucuk"/.test(ortak), "M2: duraklatma onayında Vazgeç");
 }
 
+// ================================================================ M3) fişsiz teslim ve ödeme rozetleri
+{
+  const R = (teslim, hs) => CR.odemeRozetleri(teslim, hs);
+  const sikim = { id: 1, tur: "SIKIM", tutar_kurus: 240000, yon: "B", zaman: 1 };
+  const tahsil = { id: 2, tur: "TAHSILAT", tutar_kurus: 240000, yon: "A", zaman: 2, sekil: "nakit" };
+  const kismi = { id: 3, tur: "TAHSILAT", tutar_kurus: 100000, yon: "A", zaman: 2, sekil: "nakit" };
+  // Onaylı eşleme (beş durum).
+  esit(R(false, []), ["Ödenmedi"], "M3: teslim yok + cari satırı yok → Ödenmedi");
+  esit(R(false, [sikim, tahsil]), ["Ödendi · yağ bekliyor"], "M3: teslim yok + tahsilat yazılmış, borç yok → Ödendi · yağ bekliyor");
+  esit(R(false, [sikim, kismi]), ["Veresiye"], "M3: teslim yok + borç kalmış → Veresiye");
+  esit(R(true, [sikim, tahsil]), ["Teslim edildi"], "M3: teslim var + borç yok → Teslim edildi");
+  esit(R(true, [sikim, kismi]), ["Teslim edildi", "Veresiye"], "M3: teslim var + borçlu → Teslim edildi · Veresiye");
+  // Bilinmiyor: kasa kapalı / anahtar yok / cari yüklenmedi (null) ya da çözülemeyen satır.
+  esit(R(true, null), ["Teslim edildi"], "M3: kasa kapalı ya da anahtar yok: yalnız Teslim edildi");
+  esit(R(false, null), [], "M3: bilinmiyor + teslim yok: bugünkü Bitti");
+  esit(R(false, [sikim, { id: 4, cozulemedi: true, zaman: 3 }]), [], "M3: çözülemeyen satırda tahmin yürütülmez");
+  // Geri alınmış (silindi) tahsilat sayılmaz; ters kayıtla kapanmış sıkım borç bırakmaz.
+  esit(R(false, [sikim, { ...tahsil, silindi: 1 }]), ["Veresiye"], "M3: geri alınmış tahsilat ödeme sayılmaz");
+  esit(R(false, [sikim, { id: 5, tur: "DUZELTME", tutar_kurus: 240000, yon: "A", zaman: 3, ters_id: 1 }]), ["Ödendi · yağ bekliyor"], "M3: ters kayıtla kapanan sıkım borç bırakmaz");
+  esit(R(false, [{ id: 6, tur: "SIKIM", tutar_kurus: 0, yon: "B", zaman: 1, ucret_sekli: "yag" }]), ["Ödendi · yağ bekliyor"], "M3: yağla ödenmiş sıkım: ödendi");
+
+  // Fişsiz teslim: iki teslim ekranında da var; aynı istek, fiş penceresi açılmaz.
+  const kasa = kaynak("kasa.js");
+  const govdeAl = (ad) => {
+    const bas = kasa.indexOf("async function " + ad + "(");
+    const son = kasa.indexOf("\n}\n", bas);
+    return kasa.slice(bas, son);
+  };
+  check(/dugme\("Fişsiz teslim et", "panel-hesap-ikincil", \(\) => teslimGonder\(false, true\)\)/.test(kasa), "M3: yeni teslim ekranında Fişsiz teslim et");
+  check(/dugme\("Fişsiz teslim et", "panel-hesap-ikincil", \(\) => kayitliTeslim\(s, teslimYag, true\)\)/.test(kasa), "M3: kayıtlı (ödemesi alınmış) teslim ekranında Fişsiz teslim et");
+  check((kasa.match(/fissiz\.id = "teslim-fissiz";/g) || []).length === 2, "M3: iki ekranda da #teslim-fissiz");
+  for (const ad of ["teslimGonder", "kayitliTeslim"]) {
+    const g = govdeAl(ad);
+    const cagrilar = g.split("\n").map((x, i, a) => [x, a[i - 1] || ""]).filter(([x]) => /\bfisBas\(/.test(x));
+    check(cagrilar.length >= 2 && cagrilar.every(([, once]) => /if \(!fissiz\) \{\s*$/.test(once)), "M3: " + ad + " içindeki her fisBas fişsizde atlanır (" + cagrilar.length + ")");
+    check(!/fissiz/.test(g.replace(/if \(!fissiz\)|fissiz \? FISSIZ_NOT : ""|fissiz = false/g, "").replace(/async function \w+\([^)]*\)/, "")), "M3: " + ad + " gövdesine/isteğe fissiz alanı girmez");
+  }
+  check(/Fiş yazdırılmadı; Bitenler’deki “Sıkım fişi” ile sonra basılabilir\./.test(kasa), "M3: fişsiz teslimde fişin sonra basılacağı söylenir");
+  // Sıkım fişi düğmesi teslimden sonra da durur (yağ yazılmışsa).
+  check(/if \(s\.yag_kg\) \{\s*\n\s*kutu\.append\(dugme\("Sıkım fişi"/.test(kaynak("ofis.js")), "M3: Sıkım fişi teslimli satırda da var");
+  // Rozet bağlantısı: tarayıcıda, cari yüklenince liste yeniden çizilir; sunucuya yeni alan gitmez.
+  const ofis = kaynak("ofis.js");
+  check(/siraOdemeRozetleri\(s\)/.test(ofis) && /td\.append\(\.\.\.durumEtiketleri\(s\)\)/.test(ofis), "M3: durum hücresi ödeme rozetlerini yazar");
+  check(/listeCiz: \(\) => ciz\(\)/.test(ofis) && /k\.yardim\.listeCiz\(\)/.test(kasa), "M3: cari yüklenince liste yeniden çizilir");
+  check(ofis.includes('el("span", "durum teslim", "Teslim edildi")') && /"durum bitti" \+/.test(ofis), "M3: teslim sayfası ve v6 süzgeç sınıfları korunur");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17 pilot öncesi düzeltmeler (web)");
 process.exit(bad ? 1 : 0);

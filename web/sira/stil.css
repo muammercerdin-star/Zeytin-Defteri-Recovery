@@ -113,6 +113,11 @@ input:focus { outline: none; border-color: var(--yesil-dolu); box-shadow: 0 0 0 
 .durum.bitti { background: var(--yesil-acik); color: var(--yesil); }
 .durum.teslim { background: var(--yesil); color: #fff; }
 .durum.iptal { background: var(--kirmizi-acik); color: var(--kirmizi); }
+/* YD17 (M3): biten sıranın ödeme rozetleri (tarayıcıda cari satırlarından). */
+.durum.bitti.odeme-odenmedi { background: #FFF1DC; color: #7A4300; }
+.durum.bitti.odeme-odendi { background: #E6EFFA; color: #1D4A85; }
+.durum.bitti.odeme-veresiye, .odeme-rozet.odeme-veresiye { background: #FCE8E7; color: #9B1F1A; }
+.odeme-rozet { display: inline-flex; align-items: center; margin-left: 6px; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
 .uyari { background: var(--turuncu-acik); color: var(--turuncu); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
 /* Uzun süredir "İşleniyor" duran satır (Bitti unutulmuş olabilir). */
 tr.takili, tr.takili td { background: var(--turuncu-acik); }

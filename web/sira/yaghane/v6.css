@@ -313,6 +313,11 @@ html.yeni-panel.v6 #biten-tablo td.no {
 html.yeni-panel.v6 #biten-tablo td.no::before { content: "#"; }
 html.yeni-panel.v6 #biten-tablo .durum.bitti { background: var(--p-yesil-acik); color: var(--p-yesil-koyu); }
 html.yeni-panel.v6 #biten-tablo .durum.teslim { background: #E6F3EC; color: #1E6B3A; }
+/* YD17 (M3): ödeme rozetleri (v6'nın #biten-tablo .durum.bitti kuralıyla aynı özgüllükte, ondan sonra). */
+html.yeni-panel.v6 #biten-tablo .durum.bitti.odeme-odenmedi { background: #FFF1DC; color: #7A4300; }
+html.yeni-panel.v6 #biten-tablo .durum.bitti.odeme-odendi { background: #E6EFFA; color: #1D4A85; }
+html.yeni-panel.v6 #biten-tablo .durum.bitti.odeme-veresiye,
+html.yeni-panel.v6 #biten-tablo .odeme-rozet.odeme-veresiye { background: #FCE8E7; color: #9B1F1A; }
 
 html.yeni-panel.v6:not([data-sayfa="bitenler"]) #v6-bitenler-ust,
 html.yeni-panel.v6:not([data-sayfa="bitenler"]) #v6-bitenler-liste-baslik { display: none; }

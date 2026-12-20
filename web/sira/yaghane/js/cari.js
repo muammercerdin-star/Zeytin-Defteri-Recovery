@@ -130,6 +130,43 @@ export function bakiye(hareketler) {
   return { kurus: toplam, eksik };
 }
 
+export const ROZET_ODENMEDI = "Ödenmedi";
+export const ROZET_ODENDI_YAG_BEKLIYOR = "Ödendi · yağ bekliyor";
+export const ROZET_VERESIYE = "Veresiye";
+export const ROZET_TESLIM = "Teslim edildi";
+
+/**
+ * YD17 (M3): biten sıranın ödeme rozetleri; tarayıcıda, sıranın çözülmüş cari satırlarından (sunucuya alan gitmez).
+ * teslim: sıra teslim edilmiş mi. siraHareketleri: o sıranın cari satırları; null = bilinmiyor (kasa kapalı, anahtar yok,
+ * cari yüklenmedi). Çözülemeyen satır varsa da bilinmiyor sayılır (yanlış "Ödendi" yazılmasın).
+ * Dönen dizi boşsa ekran bugünkü "Bitti" yazısını kullanır.
+ *   teslim yok + satır yok              → ["Ödenmedi"]
+ *   teslim yok + borç yok (ödeme yazılı) → ["Ödendi · yağ bekliyor"]
+ *   teslim yok + borç kalmış             → ["Veresiye"]
+ *   teslim var + borç yok                → ["Teslim edildi"]
+ *   teslim var + borç kalmış             → ["Teslim edildi", "Veresiye"]
+ *   bilinmiyor                           → teslim varsa ["Teslim edildi"], yoksa []
+ */
+export function odemeRozetleri(teslim, siraHareketleri) {
+  const bilinmiyor = teslim ? [ROZET_TESLIM] : [];
+  if (!Array.isArray(siraHareketleri)) {
+    return bilinmiyor;
+  }
+  const gecerli = gecerliHareketler(siraHareketleri);
+  const b = bakiye(gecerli);
+  if (b.eksik > 0) {
+    return bilinmiyor;
+  }
+  const borc = b.kurus > 0;
+  if (teslim) {
+    return borc ? [ROZET_TESLIM, ROZET_VERESIYE] : [ROZET_TESLIM];
+  }
+  if (!gecerli.length) {
+    return [ROZET_ODENMEDI];
+  }
+  return borc ? [ROZET_VERESIYE] : [ROZET_ODENDI_YAG_BEKLIYOR];
+}
+
 /** Bir üreticinin hareketleri. */
 export function ureticininHareketleri(hareketler, ureticiId) {
   return (hareketler || []).filter((h) => Number(h.uretici_id) === Number(ureticiId));
