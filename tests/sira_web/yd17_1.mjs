@@ -271,5 +271,29 @@ function esit(a, b, m) {
   check(!dugmeFn.includes("g.kantarOnay") && !yazdirFn.includes("g.kantarOnay"), "K8 yan bulgu: kasaDefteri.js gunSonuDugmeleri/yazdir ReferenceError blokları kaldırıldı");
 }
 
+// ---------------------------------------------------------------- K9: Hak yağı oranı boşken pasif + mesaj ve Karışık özeti tutarı
+{
+  const BEKLENEN_MESAJ = "Yağla ödeme kapalı. Patronun oranı girmesi lazım. Şimdilik para ya da veresiye seçin.";
+  esit(CR.YAGLA_ODEME_KAPALI_MESAJ, BEKLENEN_MESAJ, "K9 hak yağı oranı boşken gösterilen sabit mesaj birebir doğru");
+  esit(CR.yaglaOdemeAcikMi(null, null), false, "K9 oran ve hak_yag boşsa yağla ödeme kapalı");
+  esit(CR.yaglaOdemeAcikMi(0, 0), false, "K9 0 değerde yağla ödeme kapalı");
+  esit(CR.yaglaOdemeAcikMi(null, 8), true, "K9 hak_orani > 0 iken yağla ödeme açık");
+  esit(CR.yaglaOdemeAcikMi(12, null), true, "K9 sırada hak_yag > 0 iken yağla ödeme açık");
+
+  const kOransiz = CR.ucretHesabi({ kg: 800, ucretKg: 4, yag: 160, hakYag: null, hakOrani: null, sekil: "karisik", yagLt: 8 });
+  esit(kOransiz.tarifeKurus, 320000, "K9 oran yokken de tarifeKurus 3.200 TL korunur");
+  esit(kOransiz.hatalar[0], BEKLENEN_MESAJ, "K9 oran yokken kâtibe net mesaj döner");
+
+  // Karışık ödeme geçerliyken: 800 kg × 4 = 3.200 TL, hak 16 lt (%10), 8 lt yağla ödendi → tarife 3.200, yağ düşümü 1.600, kalan para 1.600
+  const kGecerli = CR.ucretHesabi({ kg: 800, ucretKg: 4, yag: 160, hakYag: 16, hakOrani: 10, sekil: "karisik", yagLt: 8 });
+  esit([kGecerli.tarifeKurus, kGecerli.yagKurus, kGecerli.paraKurus], [320000, 160000, 160000], "K9 Karışık: sıkım ücreti 3.200 TL, yağla ödenen 1.600 TL, para 1.600 TL");
+
+  const ksJs = oku(js, "kasa.js");
+  check(ksJs.includes('kapaliUyari.id = "teslim-yag-kapali"') && ksJs.includes("kart.append(kapaliUyari, secenekler"), "K9 mesaj kutuların üstünde gösterilir");
+  check(ksJs.includes("r.disabled = pasif") && ksJs.includes('t.el.ucretRadyo[deger].disabled = !yaglaAcik'), "K9 oran boşken Yağ ile ve Karışık pasif olur");
+  check(ksJs.includes('hesapSatiri(liste, "Sıkım ücreti (" + kg(s.kg).replace(" kg", "") + " kg × " + fiyat + ")", tlYaz(h.ucret.tarifeKurus))'), "K9 Karışık özetinde sıkım ücreti tarifeKurus (3.200 TL) gösterir");
+  check(ksJs.includes('h.ucret.yagKurus > 0 ? "−" + tlYaz(h.ucret.yagKurus) : "0 TL"'), "K9 Karışık özetinde yağla ödenen kısım ayrı satırda düşülür");
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");
 process.exit(bad ? 1 : 0);

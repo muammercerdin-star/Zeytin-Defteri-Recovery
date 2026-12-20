@@ -9,6 +9,7 @@ import {
   bakiyeCumlesi, bakiyeHaritasi, bakiyeYaz, borclular, ekstre, ekstreSuz, hesapOzeti, islemMetni, kisaTarih, kurusOku,
   odemeSekliYazi, tahsilatKaydi, tamamiOdeme, teslimHareketleri, tersKaydi, tlYaz, tutarYaz, ucretHesabi, ureticiAra,
   ureticiKaydi, ureticiOner, ureticiOzeti, ureticininHareketleri, uzunTarih, varsayilanDagitim, yagDagitimi, yuvarla2,
+  YAGLA_ODEME_KAPALI_MESAJ, yaglaOdemeAcikMi,
   kiloDuzeltmeHesabi, kiloDuzeltmeKaydi, kiloDuzeltmeOnayMetni, odemeRozetleri,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
@@ -1175,28 +1176,46 @@ function ureticiSecici(s) {
 function ucretKarti(s) {
   const t = k.t;
   const kart = kartBolum("1 · Sıkım ücreti nasıl ödenecek?");
+  const yaglaAcik = yaglaOdemeAcikMi(s.hak_yag, ayar().hak_orani);
+  if (!yaglaAcik && t.sekil !== "para") {
+    t.sekil = "para";
+  }
+  const kapaliUyari = el("p", "uyari panel-ucret-kapali" + (yaglaAcik ? " gizli" : ""), YAGLA_ODEME_KAPALI_MESAJ);
+  kapaliUyari.id = "teslim-yag-kapali";
+  t.el.yagKapali = kapaliUyari;
   const secenekler = el("div", "panel-ucret-secenek");
   secenekler.setAttribute("role", "radiogroup");
   secenekler.setAttribute("aria-label", "Sıkım ücreti ödeme şekli");
   const altlar = {};
+  const radyolar = {};
+  const etiketler = {};
   for (const [deger, ad] of [["para", "Para ile"], ["yag", "Yağ ile"], ["karisik", "Karışık"]]) {
-    const l = el("label", "panel-ucret-kart");
+    const pasif = !yaglaAcik && deger !== "para";
+    const l = el("label", "panel-ucret-kart" + (pasif ? " pasif" : ""));
     const r = el("input");
     r.type = "radio";
     r.name = "teslim-ucret-sekli";
     r.value = deger;
+    r.disabled = pasif;
     r.checked = t.sekil === deger;
     r.addEventListener("change", () => {
+      if (r.disabled) {
+        return;
+      }
       t.sekil = deger;
       karisikGoster();
       teslimGuncelle();
     });
     const alt = el("span", "panel-ucret-alt", "");
     altlar[deger] = alt;
+    radyolar[deger] = r;
+    etiketler[deger] = l;
     l.append(r, el("strong", null, ad), alt);
     secenekler.append(l);
   }
   t.el.ucretAlt = altlar;
+  t.el.ucretRadyo = radyolar;
+  t.el.ucretEtiket = etiketler;
   const karisik = etiketliGiris("Yağ ile ödenen (lt)", "teslim-karisik-lt", t.yagLt, { mod: "decimal", yer: "örn. 7,2" });
   karisik.giris.addEventListener("input", () => {
     t.yagLt = karisik.giris.value;
@@ -1206,10 +1225,11 @@ function ucretKarti(s) {
     karisik.kutu.classList.toggle("gizli", t.sekil !== "karisik");
   };
   karisikGoster();
+  t.el.karisikKutu = karisik.kutu;
   const uyari = el("p", "panel-kasa-tarife");
   uyari.setAttribute("aria-live", "polite");
   t.el.tarife = uyari;
-  kart.append(secenekler, karisik.kutu, uyari);
+  kart.append(kapaliUyari, secenekler, karisik.kutu, uyari);
   return kart;
 }
 
@@ -1437,6 +1457,25 @@ function teslimGuncelle() {
     kayitliHesapCiz(s);
     return;
   }
+  const yaglaAcik = yaglaOdemeAcikMi(s.hak_yag, ayar().hak_orani);
+  if (!yaglaAcik && t.sekil !== "para") {
+    t.sekil = "para";
+    if (t.el.ucretRadyo && t.el.ucretRadyo.para) {
+      t.el.ucretRadyo.para.checked = true;
+    }
+    if (t.el.karisikKutu) {
+      t.el.karisikKutu.classList.add("gizli");
+    }
+  }
+  if (t.el.yagKapali) {
+    t.el.yagKapali.classList.toggle("gizli", yaglaAcik);
+  }
+  if (t.el.ucretRadyo && t.el.ucretEtiket) {
+    for (const deger of ["yag", "karisik"]) {
+      t.el.ucretRadyo[deger].disabled = !yaglaAcik;
+      t.el.ucretEtiket[deger].classList.toggle("pasif", !yaglaAcik);
+    }
+  }
   const h = teslimHesabi(s);
   if (t.dagitimDokunuldu && !t.kendiDokunuldu && t.el.dagitimGiris) {
     kendiKabiniHesapla(s, t.el.dagitimGiris);
@@ -1528,11 +1567,12 @@ function hesapCiz(s, h) {
   const fiyat = String(yuvarla2(h.ucretKg || 0)).replace(".", ",");
   if (h.ucret.sekil === "yag") {
     hesapSatiri(liste, "Sıkım ücreti (yağ ile)", litreYaz(h.ucret.yagOdeme));
+  } else if (h.ucret.sekil === "karisik") {
+    hesapSatiri(liste, "Sıkım ücreti (" + kg(s.kg).replace(" kg", "") + " kg × " + fiyat + ")", tlYaz(h.ucret.tarifeKurus));
+    const yagEtiket = h.ucret.yagOdeme > 0 ? "Yağ ile ödenen (" + litreYaz(h.ucret.yagOdeme) + ")" : "Yağ ile ödenen";
+    hesapSatiri(liste, yagEtiket, h.ucret.yagKurus > 0 ? "−" + tlYaz(h.ucret.yagKurus) : "0 TL");
   } else {
     hesapSatiri(liste, "Sıkım ücreti (" + kg(s.kg).replace(" kg", "") + " kg × " + fiyat + ")", tlYaz(h.ucret.paraKurus + h.ucret.indirimKurus));
-  }
-  if (h.ucret.sekil === "karisik") {
-    hesapSatiri(liste, "Yağ ile ödenen", litreYaz(h.ucret.yagOdeme));
   }
   if (h.ucret.indirimKurus > 0) {
     hesapSatiri(liste, "İndirim", "−" + tlYaz(h.ucret.indirimKurus));
@@ -1639,8 +1679,9 @@ function teslimIcerigi(s, h) {
   const odemeler = Object.entries(ODEME_SEKILLERI).filter(([ad]) => h.ozet[ad] > 0).map(([ad, adi]) => ({ ad: adi.replace(" (POS)", ""), kurus: h.ozet[ad] }));
   const hesap = {
     sikimYazi: "Sıkım ücreti (" + kg(s.kg) + " × " + String(yuvarla2(h.ucretKg || 0)).replace(".", ",") + " TL)",
-    sikimKurus: h.ucret.sekil === "yag" ? 0 : h.ucret.paraKurus + h.ucret.indirimKurus,
+    sikimKurus: h.ucret.sekil === "yag" ? 0 : h.ucret.sekil === "karisik" ? h.ucret.tarifeKurus : h.ucret.paraKurus + h.ucret.indirimKurus,
     yagOdeme: h.ucret.yagOdeme,
+    yagKurus: h.ucret.yagKurus || 0,
     indirimKurus: h.ucret.indirimKurus,
     ambalaj,
     oncekiKurus: h.once,
@@ -1702,6 +1743,25 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
   const s = siraSatiri(t.siraId);
   if (!s || t.gonderiliyor) {
     return;
+  }
+  const yaglaAcik = yaglaOdemeAcikMi(s.hak_yag, ayar().hak_orani);
+  if (!yaglaAcik && t.sekil !== "para") {
+    t.sekil = "para";
+    if (t.el.ucretRadyo && t.el.ucretRadyo.para) {
+      t.el.ucretRadyo.para.checked = true;
+    }
+    if (t.el.karisikKutu) {
+      t.el.karisikKutu.classList.add("gizli");
+    }
+  }
+  if (t.el.yagKapali) {
+    t.el.yagKapali.classList.toggle("gizli", yaglaAcik);
+  }
+  if (t.el.ucretRadyo && t.el.ucretEtiket) {
+    for (const deger of ["yag", "karisik"]) {
+      t.el.ucretRadyo[deger].disabled = !yaglaAcik;
+      t.el.ucretEtiket[deger].classList.toggle("pasif", !yaglaAcik);
+    }
   }
   const h = teslimHesabi(s);
   if ((yalnizKaydet ? h.engel : h.teslimEngel).length) {

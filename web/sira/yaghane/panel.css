@@ -312,6 +312,8 @@ html.yeni-panel .panel-uretici-sec { width: 100%; text-align: left; justify-cont
 .panel-ucret-kart input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .panel-ucret-kart:has(input:checked) { border-color: var(--p-yesil); background: #F1F8EC; box-shadow: 0 0 0 1px var(--p-yesil); }
 .panel-ucret-kart:has(input:focus-visible) { outline: 3px solid var(--p-sari); outline-offset: 2px; }
+.panel-ucret-kart.pasif { opacity: 0.55; cursor: not-allowed; background: var(--p-zemin); }
+.panel-ucret-kapali { margin: 0 0 10px; }
 .panel-ucret-kart strong { font-size: 18px; }
 .panel-ucret-alt { font-size: 15px; color: var(--p-soluk); }
 .panel-kasa-tarife { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: #FFF7E6; color: #6E4700; font-size: 15px; }

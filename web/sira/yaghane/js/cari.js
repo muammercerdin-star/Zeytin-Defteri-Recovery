@@ -433,6 +433,15 @@ export function ureticiOner(ureticiler, siraAdi, siraUreticiId) {
  *   tarifeAlti   — uygulanan < tarife,
  *   hatalar      — boşsa geçerli.
  */
+/** YD17.1 (K9): hak yağı oranı boşken "Yağ ile" ve "Karışık" kutularının üstünde gösterilen mesaj. */
+export const YAGLA_ODEME_KAPALI_MESAJ =
+  "Yağla ödeme kapalı. Patronun oranı girmesi lazım. Şimdilik para ya da veresiye seçin.";
+
+/** Hak yağı oranı ya da sırada dondurulmuş hak yağı varsa yağ ile / karışık ödeme açılır. */
+export function yaglaOdemeAcikMi(hakYag, hakOrani) {
+  return Number(hakYag) > 0 || Number(hakOrani) > 0;
+}
+
 export function ucretHesabi(g) {
   const kg = Number(g.kg) || 0;
   const yag = Number(g.yag) || 0;
@@ -443,7 +452,19 @@ export function ucretHesabi(g) {
     hak = yuvarla2((yag * Number(g.hakOrani)) / 100);
   }
   const sekil = g.sekil === "yag" || g.sekil === "karisik" ? g.sekil : "para";
-  const sonuc = { sekil, tarifeKurus: tarifeKurus || 0, paraKurus: 0, yagOdeme: 0, teslimYag: yuvarla2(yag), hakYag: hak, uygulananKgUcret: null, tarifeAlti: false, indirimKurus: 0, hatalar: [] };
+  const sonuc = {
+    sekil,
+    tarifeKurus: tarifeKurus || 0,
+    paraKurus: 0,
+    yagKurus: 0,
+    yagOdeme: 0,
+    teslimYag: yuvarla2(yag),
+    hakYag: hak,
+    uygulananKgUcret: null,
+    tarifeAlti: false,
+    indirimKurus: 0,
+    hatalar: [],
+  };
   if (tarifeKurus === null) {
     // Fabrikada sıkım ücreti tanımlı değil: para alınmaz, tarife denetimi de yok.
     if (sekil !== "para") {
@@ -453,12 +474,13 @@ export function ucretHesabi(g) {
   }
   if (sekil === "yag") {
     if (!(hak > 0)) {
-      sonuc.hatalar.push("Hak yağı oranı yok; yağ ile ödeme için Ayarlar'dan hak yağı oranını gir.");
+      sonuc.hatalar.push(YAGLA_ODEME_KAPALI_MESAJ);
       return sonuc;
     }
     if (indirim > 0) {
       sonuc.hatalar.push("Yağ ile ödemede para indirimi uygulanmaz.");
     }
+    sonuc.yagKurus = tarifeKurus;
     sonuc.yagOdeme = yuvarla2(hak);
     sonuc.teslimYag = yuvarla2(yag - hak);
     sonuc.uygulananKgUcret = yuvarla2(Number(g.ucretKg));
@@ -468,7 +490,7 @@ export function ucretHesabi(g) {
   if (sekil === "karisik") {
     const lt = Number(g.yagLt);
     if (!(hak > 0)) {
-      sonuc.hatalar.push("Hak yağı oranı yok; karışık ödeme için Ayarlar'dan hak yağı oranını gir.");
+      sonuc.hatalar.push(YAGLA_ODEME_KAPALI_MESAJ);
       return sonuc;
     }
     if (!(lt > 0) || lt >= hak) {
@@ -480,6 +502,7 @@ export function ucretHesabi(g) {
     sonuc.teslimYag = yuvarla2(yag - lt);
   }
   const paraTarife = Math.round(tarifeKurus * (1 - oran));
+  sonuc.yagKurus = Math.max(0, tarifeKurus - paraTarife);
   if (indirim > paraTarife) {
     sonuc.hatalar.push("İndirim alınacak sıkım ücretinden büyük olamaz.");
   }

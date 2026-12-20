@@ -245,7 +245,8 @@ export function hesapSatirlari(h, birim) {
     out.push({ tur: "satir", metin: h.sikimYazi + ": " + tlYaz(h.sikimKurus) });
   }
   if (h.yagOdeme > 0 && h.sikimKurus > 0) {
-    out.push({ tur: "satir", metin: "Yağ ile ödenen: " + payFis(h.yagOdeme, birim) });
+    const dusum = h.yagKurus > 0 ? " (−" + tlYaz(h.yagKurus) + ")" : "";
+    out.push({ tur: "satir", metin: "Yağ ile ödenen: " + payFis(h.yagOdeme, birim) + dusum });
   }
   if (h.indirimKurus > 0) {
     out.push({ tur: "satir", metin: "İndirim: −" + tlYaz(h.indirimKurus) });
