@@ -307,7 +307,13 @@ try {
   await ciftci.fill("#ek", "45");
   await ciftci.click("button[type=submit]");
   await ciftci.waitForSelector("#mesaj:not(.gizli)");
-  check(true, "yanlış son 2 haneyle bulunmaz");
+  // YD17.3 (H6): ortak 404 güvenlik mesajı ve ikinci bilgi türü seçici (Telefon / Kasa-çuval / Dökme kg).
+  const bulHata = (await ciftci.textContent("#mesaj")) || "";
+  check(
+    bulHata.includes("Bu bilgilerle sıra bulunamadı. Fişteki 4 haneli kodu ve ikinci bilgiyi") &&
+      (await ciftci.locator('#ek-tur input[value="dokme"]').count()) === 1,
+    "yanlış son 2 haneyle ortak mesaj döner ve dökme (kg) seçeneği vardır"
+  );
 
   // ------------------------------------------------ ofis kayıtları
   await ofis.click("#rapor-aralik button[data-tur=hafta]");
@@ -903,6 +909,15 @@ try {
     return { sayi: kartlar.length, enAlt: Math.max(...kartlar.map((k) => k.getBoundingClientRect().bottom)) };
   });
   check(kartOlcum.sayi === 3 && kartOlcum.enAlt <= 768, "1024×768'de 3 ana kart kaydırmadan görünür: alt=" + Math.round(kartOlcum.enAlt));
+  // YD17.3 (H1): Büyük düğmeli ekranda günlük iş sayfalarında üst sırada #yeni-ac görünür, yönetim sayfasında gizli.
+  await sahaSayfa.evaluate(() => { window.location.hash = "#sira"; });
+  await sahaSayfa.waitForFunction(() => document.documentElement.dataset.sayfa === "sira");
+  check(await sahaSayfa.locator("#yeni-ac").isVisible(), "H1: büyük düğmeli ekranda Canlı sıra üst sırasında + Yeni müşteri görünür");
+  await sahaSayfa.evaluate(() => { window.location.hash = "#ayarlar"; });
+  await sahaSayfa.waitForFunction(() => document.documentElement.dataset.sayfa === "ayarlar");
+  check(!(await sahaSayfa.locator("#yeni-ac").isVisible()), "H1: büyük düğmeli ekranda Ayarlar sayfasında + Yeni müşteri gizli");
+  await sahaSayfa.evaluate(() => { window.location.hash = "#ozet"; });
+  await sahaSayfa.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
   // 768×1024'te başlat → bitir → yağ yaz → teslim ve ≥ 52 px / ≥ 62 px ölçüm.
   await sahaSayfa.setViewportSize({ width: 768, height: 1024 });
   await sahaSayfa.click("#saha-yeni-musteri");
@@ -933,9 +948,12 @@ try {
     const kart = document.querySelector('[data-saha-kart="teslim"]');
     const etiket = (kart.querySelector(".panel-saha-etiket").textContent || "").trim();
     const baslik = (kart.querySelector(".panel-saha-baslik").textContent || "").trim();
+    const alt = (kart.querySelector(".panel-saha-alt").textContent || "").trim();
+    const ustTop = Math.round(document.querySelector(".panel-ust").getBoundingClientRect().top);
     const m = /(\d+)/.exec(etiket);
-    return { baslik, sayi: m ? Number(m[1]) : 0 };
+    return { baslik, alt, ustTop, sayi: m ? Number(m[1]) : 0 };
   });
+  check(teslimOnce.alt.includes("Kod "), "H2: Teslim bekleyen kartında kod görünür: " + teslimOnce.alt);
   await sahaSayfa.click("#saha-teslim-et");
   await sahaSayfa.waitForFunction((once) => {
     const kart = document.querySelector('[data-saha-kart="teslim"]');
@@ -948,6 +966,20 @@ try {
     const yeniSayi = m ? Number(m[1]) : 0;
     return baslik !== once.baslik && yeniSayi === once.sayi - 1;
   }, teslimOnce);
+  // YD17.3 (H5): teslim bildirimi sabit üst alanda tek satır ("Sıra N teslim edildi · Geri al"), üst düğmeler kaymaz.
+  const h5Olcum = await sahaSayfa.evaluate(() => {
+    const m = document.getElementById("mesajlar");
+    const ust = document.querySelector(".panel-ust");
+    return {
+      metin: (m ? m.textContent : "").trim(),
+      ustTop: Math.round(ust.getBoundingClientRect().top),
+      mesajH: Math.round(m.getBoundingClientRect().height),
+    };
+  });
+  check(
+    h5Olcum.metin.includes("teslim edildi") && h5Olcum.metin.includes("Geri al") && h5Olcum.ustTop === teslimOnce.ustTop && h5Olcum.mesajH <= 46,
+    "H5: tek satır teslim bildirimi ve 0 kayma: " + JSON.stringify(h5Olcum)
+  );
   check(true, "390×844: teslim edilen kayıt (" + teslimOnce.baslik + ") Teslim bekleyen kartından çıktı");
   // Çevrimdışı kayıt → bağlantı gelince tek gönderim (op_id).
   await sahaSayfa.click("#saha-yeni-musteri");
@@ -1042,9 +1074,29 @@ try {
     await ofis.click("#kasa-onay-evet");
   }
   await ofis.waitForSelector('#panel-nav a[href="#gunsonu"]');
+  // YD17.3 (H7): Kasa'ya girmeden doğrudan Bitenler'e geçince Kapanan tahsilat kasayı kendisi okuyup TL gösterir.
+  await ofis.click('#panel-nav a[href="#bitenler"]');
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "bitenler");
+  await ofis.waitForFunction(() => {
+    const el = document.querySelector("#v6-kart-biten-tahsilat .v6-ozet-deger");
+    return el && /TL$/.test(el.textContent || "");
+  }, null, { timeout: 8000 });
+  check(
+    !((await ofis.textContent("#v6-kart-biten-tahsilat")) || "").includes("kasa defteri kapalı ya da okunamadı"),
+    "H7: Bitenler kasayı kendisi okur ve Kapanan tahsilatı doldurur"
+  );
   await ofis.click('#panel-nav a[href="#gunsonu"]');
   await ofis.waitForSelector("#v6-gunsonu-kartlar > article");
   check(await ofis.locator("#v6-gunsonu-kartlar > article").count() === 4 && await ofis.locator("#v6-gunsonu-serit .v6-serit-oge").count() === 3, "v6 gün sonu: dört kart ve üç öğeli kontrol şeridi");
+  // YD17.3 (H4): Bugün veresiye (cari) kutusu 3 satırlı (yazılan, toplanan, arttı/azaldı/değişmedi).
+  const gsCariMetni = (await ofis.textContent("#v6-gs-cari")) || "";
+  check(
+    (await ofis.locator("#v6-gs-cari .v6-kart-satir").count()) === 3 &&
+      gsCariMetni.includes("Bugün yazılan veresiye") &&
+      gsCariMetni.includes("Bugün toplanan borç") &&
+      /Veresiye (arttı|azaldı|değişmedi)/.test(gsCariMetni),
+    "H4: Gün sonu veresiye kutusu üç satırlı: " + gsCariMetni
+  );
   const gsKolon = await ofis.evaluate(() => [".panel-gunsonu-beklenen", ".panel-gunsonu-sayim"].map((s) => document.querySelector(s).getBoundingClientRect().left));
   check(gsKolon[1] > gsKolon[0] + 100, "v6 gün sonu: beklenen ve sayım yan yana (CSS grid)");
   const kantarKart = await ofis.evaluate(() => {
@@ -1094,6 +1146,8 @@ try {
   }
   await ofis.click('#panel-nav a[href="#rapor"]');
   await ofis.waitForSelector("#v6-rapor-sekmeler button");
+  // YD17.3 (H1): Raporlar sayfasında üst sırada + Yeni müşteri gizlidir.
+  check(!(await ofis.locator("#yeni-ac").isVisible()), "H1: Raporlar sayfasında + Yeni müşteri gizli");
   await ofis.click('#v6-rapor-sekmeler button[data-sekme="gider"]');
   const giderGorunen = await ofis.evaluate(() => [...document.querySelectorAll(".v6-rapor > section")].filter((s) => s.offsetParent !== null && !s.classList.contains("panel-rapor-arac")).every((s) => s.classList.contains("v6-s-gider")));
   check(giderGorunen, "v6 raporlar: Gider sekmesinde yalnız gider bölümleri");
