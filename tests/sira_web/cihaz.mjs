@@ -213,20 +213,26 @@ function sahteDepo(baslangic = {}) {
   check(Boolean(parolaOku(kart.qrMetin)), "S4 QR metni parolaOku ile doğrudan okunur");
   esit(kart.uyari, KURTARMA_UYARI, "K6 kasa uyarısı birebir");
 
-  // Gösterge: kurtarma_karti_zaman === null iken "Kurtarma kartı alınmadı" uyarısı
+  // Gösterge: kurtarma_karti_zaman === null iken "Kurtarma kartı alınmadı" uyarısı (YD17.1 K10d: yalnız patrona görünür)
   const uyariVar = dikkatUyarilari(
-    { ayar: { anahtar_izi: "ABCDEF12345" }, kurtarma_karti_zaman: null, sira: [] },
+    { ayar: { anahtar_izi: "ABCDEF12345" }, kurtarma_karti_zaman: null, yetki: { ben_patron: true }, sira: [] },
     "tamam",
     Date.now()
   );
-  check(uyariVar.some((u) => u.baslik === "Kurtarma kartı alınmadı"), "K6: kurtarma_karti_zaman=null iken Gösterge uyarısı çıkar");
+  check(uyariVar.some((u) => u.baslik === "Kurtarma kartı alınmadı"), "K6+K10d: patron için kurtarma_karti_zaman=null iken Gösterge uyarısı çıkar");
+  const ofisUyari = dikkatUyarilari(
+    { ayar: { anahtar_izi: "ABCDEF12345" }, kurtarma_karti_zaman: null, yetki: { ben_patron: false }, sira: [] },
+    "tamam",
+    Date.now()
+  );
+  check(!ofisUyari.some((u) => u.baslik === "Kurtarma kartı alınmadı"), "K10d: ofis/kâtip hesabında Kurtarma kartı uyarısı görünmez");
   const uyariYok = dikkatUyarilari(
-    { ayar: { anahtar_izi: "ABCDEF12345" }, kurtarma_karti_zaman: 1700000000000, sira: [] },
+    { ayar: { anahtar_izi: "ABCDEF12345" }, kurtarma_karti_zaman: 1700000000000, yetki: { ben_patron: true }, sira: [] },
     "tamam",
     Date.now()
   );
   check(!uyariYok.some((u) => u.baslik === "Kurtarma kartı alınmadı"), "K6: kart alındıysa uyarı yok");
-  const gocsuzUyari = dikkatUyarilari({ ayar: { anahtar_izi: "ABCDEF12345" }, sira: [] }, "tamam", Date.now());
+  const gocsuzUyari = dikkatUyarilari({ ayar: { anahtar_izi: "ABCDEF12345" }, yetki: { ben_patron: true }, sira: [] }, "tamam", Date.now());
   check(!gocsuzUyari.some((u) => u.baslik === "Kurtarma kartı alınmadı"), "K6: göçsüz şemada (undefined) uyarı yok");
 
   // S4: "Kurtarma kartını okut" düğmesi kurtarma.js ve ofis.js'te bağlı

@@ -104,7 +104,7 @@ function kullaniciKur(p) {
 function yanMenuKur(p) {
   const yan = yeni("aside", "panel-yan");
   yan.id = "panel-yan";
-  const durum = yeni("p", "panel-sira-durum", "Sıra açık");
+  const durum = yeni("p", "panel-sira-durum", "Yükleniyor…");
   durum.id = "panel-sira-durum";
   const nav = yeni("nav", "panel-nav");
   nav.setAttribute("aria-label", "Ana menü");

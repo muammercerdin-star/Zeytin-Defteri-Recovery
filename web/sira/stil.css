@@ -530,3 +530,9 @@ html.destek-ekrani-acik.destek-ekrani-kucuk body { padding-bottom: 48px; }
 .etiket-kuyrugu-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
 }
+
+/* YD17.1 (K10e): "Anahtarı yenile" kapalı "Gelişmiş" bölümünde ve yalnız patrona görünür. */
+.anahtar-gelismis {
+  margin-top: 18px; padding: 10px 12px; border: 1px solid var(--cizgi-ince); border-radius: 12px;
+}
+.anahtar-gelismis > summary { cursor: pointer; font-weight: 700; }

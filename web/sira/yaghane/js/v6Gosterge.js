@@ -31,6 +31,7 @@ function ustKartlarKur() {
     const kart = el("article", "v6-ust-kart");
     kart.id = "v6-kart-" + id;
     kart.dataset.kart = id;
+    kart.append(el("p", "v6-bos", "Yükleniyor…"));
     yer.append(kart);
   }
   return yer;
@@ -58,7 +59,7 @@ function altIzgaraKur(kap) {
   const izgara = el("div", "v6-alt-izgara");
   izgara.id = "v6-ozet-alt";
   const kasa = altSutun("v6-ozet-kasa", "Kasa & günlük hareketler");
-  const kasaBos = el("p", "v6-bos", "Kasa defteri kapalı.");
+  const kasaBos = el("p", "v6-bos", "Yükleniyor…");
   kasaBos.id = "v6-kasa-bos";
   const sekil = el("p", "v6-kasa-sekil gizli");
   sekil.id = "v6-kasa-sekil";
@@ -69,7 +70,7 @@ function altIzgaraKur(kap) {
   }
   kasa.append(sekil, baglanti("#kasa", "Kasa hareketlerine git →"));
   const stok = altSutun("v6-ozet-stok", "Yağ deposu & stok durumu");
-  const stokBos = el("p", "v6-bos", "Stok takibi kapalı.");
+  const stokBos = el("p", "v6-bos", "Yükleniyor…");
   stokBos.id = "v6-stok-bos";
   const stokKart = $("ozet-depo");
   stok.append(stokBos);
@@ -207,6 +208,7 @@ function altCiz(kasaSatirlari) {
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
   const kasaBos = $("v6-kasa-bos");
   if (kasaBos) {
+    kasaBos.textContent = "Kasa defteri kapalı.";
     kasaBos.classList.toggle("gizli", defter);
   }
   const sekil = $("v6-kasa-sekil");
@@ -221,6 +223,7 @@ function altCiz(kasaSatirlari) {
   }
   const stokBos = $("v6-stok-bos");
   if (stokBos) {
+    stokBos.textContent = "Stok takibi kapalı.";
     stokBos.classList.toggle("gizli", Boolean(ayar.stok_acik));
   }
 }

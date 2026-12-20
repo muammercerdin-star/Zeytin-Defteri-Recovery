@@ -202,9 +202,20 @@ function rozetCiz() {
   if (!s.rozetKap) {
     return;
   }
-  const b = baglantiRozeti(s.cevrimici, kuyrukSayisi(), s.basarisiz, bayatsaMetin());
   const rozet = $("saha-rozet");
   const tekrar = $("saha-tekrar-gonder");
+  // YD17.1 (K10a): İlk /gun okuması gelmeden "Bağlantı yok" deme; "Yükleniyor…" göster.
+  if (!s.veri && !s.bekleyenPara && kuyrukSayisi() === 0) {
+    if (rozet) {
+      rozet.textContent = "Yükleniyor…";
+      rozet.className = "panel-saha-rozet";
+    }
+    if (tekrar) {
+      tekrar.classList.add("gizli");
+    }
+    return;
+  }
+  const b = baglantiRozeti(s.cevrimici, kuyrukSayisi(), s.basarisiz, bayatsaMetin());
   if (rozet) {
     rozet.textContent = b.metin;
     rozet.className = "panel-saha-rozet " + b.durum;

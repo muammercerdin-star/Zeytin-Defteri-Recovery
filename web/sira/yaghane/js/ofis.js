@@ -74,6 +74,9 @@ const durum = {
   kantarIstasyon: null,
   personelAnahtar: null,
   nobetEkran: null,
+  ilkOkumaTamam: false,
+  ilkYenidenZamanlayici: null,
+  sonBenPatron: null,
 };
 const $ = (id) => document.getElementById(id);
 
@@ -137,16 +140,37 @@ async function yukle() {
       return;
     }
     if (d.getItem("zs_cihaz_kurulu") === "1") {
-      mesajGoster("Oturum yenilenemedi; bağlantı birazdan tekrar denenecek.", "uyari");
+      if (durum.ilkOkumaTamam) {
+        mesajGoster("Oturum yenilenemedi; bağlantı birazdan tekrar denenecek.", "uyari");
+      }
       return;
     }
     window.location.replace("/yaghane/");
     return;
   }
   if (!r || r.status !== 200) {
+    // YD17.1 (K10a): İlk başarılı okumadan önce "Sunucuya ulaşılamadı" / "Bağlantı yok" uyarısı gösterme;
+    // "Yükleniyor…" gösterip kısa süre içinde otomatik yeniden dene.
+    if (!durum.ilkOkumaTamam) {
+      if ($("tarih")) {
+        $("tarih").textContent = "Yükleniyor…";
+      }
+      if (!durum.ilkYenidenZamanlayici) {
+        durum.ilkYenidenZamanlayici = setTimeout(() => {
+          durum.ilkYenidenZamanlayici = null;
+          yukle();
+        }, 2500);
+      }
+      return;
+    }
     mesajGoster("Sunucuya ulaşılamadı; liste birazdan yeniden denenecek.", "uyari");
     tazelikDenetle();
     return;
+  }
+  durum.ilkOkumaTamam = true;
+  if (durum.ilkYenidenZamanlayici) {
+    clearTimeout(durum.ilkYenidenZamanlayici);
+    durum.ilkYenidenZamanlayici = null;
   }
   okumaBasarili();
   tazelikDenetle();
@@ -166,6 +190,9 @@ async function yukle() {
     }
   }
   const izDegisti = !durum.veri || durum.veri.ayar.anahtar_izi !== r.body.ayar.anahtar_izi;
+  const yeniPatron = patronOturumuMu(r.body);
+  const patronDegisti = durum.sonBenPatron !== yeniPatron;
+  durum.sonBenPatron = yeniPatron;
   durum.veri = r.body;
   defter().temizle();
   if (izDegisti) {
@@ -181,6 +208,8 @@ async function yukle() {
     durum.anahtarDurumu = a.durum;
     durum.parola = a.parola || null;
     durum.adlar.clear();
+    anahtarCiz();
+  } else if (patronDegisti) {
     anahtarCiz();
   }
   await ciz();
@@ -1331,7 +1360,12 @@ function anahtarCiz() {
     return;
   }
   if (durum.anahtarDurumu !== "tamam") {
-    uyari.textContent = "Bu bilgisayarda fabrika anahtarı yok: isimler okunamaz. Parolayı aşağıya yaz.";
+    uyari.textContent = "";
+    uyari.append(el("span", null, "Müşteri isimleri bu cihazda kapalı. Açmak için fabrika parolasını girin → "));
+    const git = el("a", "mesaj-eylem", "Fabrika anahtarı");
+    git.id = "anahtar-uyari-git";
+    git.href = document.documentElement.classList.contains("yeni-panel") ? "#anahtar" : "#anahtar-kart";
+    uyari.append(git);
     uyari.classList.remove("gizli");
     const form = el("form");
     const etiket = el("label", null, "Anahtar parolası");
@@ -1364,7 +1398,9 @@ function anahtarCiz() {
       },
       mesajGoster,
     });
-    kutu.append(yenileDugmesi());
+    if (patronOturumuMu(v)) {
+      kutu.append(gelismisAnahtarBolumu());
+    }
     return;
   }
   kutu.append(el("p", "bilgilendirme", "Anahtar bu bilgisayarda. İsimler şifreli yazılıp okunuyor."));
@@ -1407,7 +1443,23 @@ function anahtarCiz() {
     },
     mesajGoster,
   });
-  kutu.append(kaldirDugmesi(), yenileDugmesi());
+  kutu.append(kaldirDugmesi());
+  if (patronOturumuMu(v)) {
+    kutu.append(gelismisAnahtarBolumu());
+  }
+}
+
+function patronOturumuMu(v) {
+  return Boolean(v && v.yetki && v.yetki.ben_patron === true);
+}
+
+/** YD17.1 (K10e): "Anahtarı yenile" kapalı "Gelişmiş" bölümünde ve yalnız patrona görünür. */
+function gelismisAnahtarBolumu() {
+  const detay = el("details", "anahtar-gelismis");
+  detay.id = "anahtar-gelismis";
+  const ozet = el("summary", null, "Gelişmiş");
+  detay.append(ozet, el("p", "not", "Anahtarı yenilemek yalnızca güvenlik şüphesi durumunda patron tarafından yapılır."), yenileDugmesi());
+  return detay;
 }
 
 /** YD17 (M5): onaylı "Anahtarı bu cihazdan kaldır" (yalnız bu cihazın yerel deposu; sunucuya bir şey gitmez). */

@@ -363,9 +363,9 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   globalThis.window = eskiWindow;
   globalThis.sessionStorage = eskiSession;
 
-  // Ekran bağlantıları.
+  // Ekran bağlantıları (YD17.1 K10e: yenileDugmesi kapalı Gelişmiş bölümüne ve yalnız patrona taşındı).
   const ofis = kaynak("ofis.js");
-  check(/function kaldirDugmesi\(\)/.test(ofis) && /kutu\.append\(kaldirDugmesi\(\), yenileDugmesi\(\)\)/.test(ofis), "M5: anahtar sayfasında Kaldır düğmesi");
+  check(/function kaldirDugmesi\(\)/.test(ofis) && /kutu\.append\(kaldirDugmesi\(\)\);/.test(ofis) && /gelismisAnahtarBolumu\(\)/.test(ofis), "M5+K10e: anahtar sayfasında Kaldır düğmesi ve patron için Gelişmiş içinde yenile");
   check(/if \(b\.dataset\.emin === "1"\) \{\s*\n\s*clearTimeout\(zamanlayici\);\s*\n\s*anahtariSil\(d, durum\.veri\.yaghane\.kisa_ad\);/.test(ofis), "M5: Kaldır ikinci dokunuşta (onaylı) siler");
   check(/mesajGoster\(KALDIR_SONUC_METNI, "uyari"\)/.test(ofis), "M5: kaldırınca isimlerin okunamayacağı yazılır");
   check(/api\("\/api\/yaghane\/anahtar\/etki"\)/.test(ofis) && /etkiSatirlari\(r\.body\.sayilar\)/.test(ofis) && /cihazSatiri\(c\)/.test(ofis), "M5: yenilemeden önce sayılar ve anahtarlı cihazlar");

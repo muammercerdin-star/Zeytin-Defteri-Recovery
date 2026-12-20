@@ -459,12 +459,14 @@ function kilitCiz(kap) {
   kap.textContent = "";
   const k = el("section", "kart panel-kasa-kilit");
   k.setAttribute("role", "status");
-  if (!defterAcik()) {
+  if (!d.veri) {
+    k.append(el("p", "not", "Yükleniyor…"));
+  } else if (!defterAcik()) {
     k.append(el("h3", "panel-kasa-baslik", "Kasa defteri kapalı"));
     k.append(el("p", "not", "Kasa ve cari açıkken ve veritabanı güncellemesi (goc-kasa) uygulanınca açılır."));
   } else {
     k.append(el("h3", "panel-kasa-baslik", "Kasa için fabrika parolası gerekli"));
-    k.append(el("p", "not", "Tutarlar ve notlar fabrika anahtarıyla şifrelidir. Bu bilgisayara fabrika parolasını yazınca kasa burada açılır."));
+    k.append(el("p", "not", "Müşteri isimleri bu cihazda kapalı. Açmak için fabrika parolasını girin."));
     k.append(baglanti("#anahtar", "Fabrika anahtarı →", "panel-ozet-git"));
   }
   kap.append(k);

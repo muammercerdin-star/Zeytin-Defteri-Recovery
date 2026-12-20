@@ -18,6 +18,7 @@ const SH = await yukle("sahaHesap.js");
 const STH = await yukle("stokHesap.js");
 const VH = await yukle("v6Hesap.js");
 const VP = await yukle("v6ParaHesap.js");
+const OZ = await yukle("ozet.js");
 
 let n = 0;
 let bad = 0;
@@ -293,6 +294,45 @@ function esit(a, b, m) {
   check(ksJs.includes("r.disabled = pasif") && ksJs.includes('t.el.ucretRadyo[deger].disabled = !yaglaAcik'), "K9 oran boşken Yağ ile ve Karışık pasif olur");
   check(ksJs.includes('hesapSatiri(liste, "Sıkım ücreti (" + kg(s.kg).replace(" kg", "") + " kg × " + fiyat + ")", tlYaz(h.ucret.tarifeKurus))'), "K9 Karışık özetinde sıkım ücreti tarifeKurus (3.200 TL) gösterir");
   check(ksJs.includes('h.ucret.yagKurus > 0 ? "−" + tlYaz(h.ucret.yagKurus) : "0 TL"'), "K9 Karışık özetinde yağla ödenen kısım ayrı satırda düşülür");
+}
+
+// ---------------------------------------------------------------- K10 (a/c/d/e): İlk yükleme, anahtarsız yönlendirme, patron öğeleri
+{
+  // K10a: İlk yüklemede Yükleniyor… gösterilir, ilk başarılı okumadan önce Sunucuya ulaşılamadı / Bağlantı yok denmez
+  const ofJs = oku(js, "ofis.js");
+  check(ofJs.includes("ilkOkumaTamam: false") && ofJs.includes("if (!durum.ilkOkumaTamam)"), "K10a ilk başarılı okumadan önce Sunucuya ulaşılamadı gösterilmez");
+  const vgJs = oku(js, "v6Gosterge.js");
+  check(vgJs.includes('el("p", "v6-bos", "Yükleniyor…")') && !vgJs.includes('const kasaBos = el("p", "v6-bos", "Kasa defteri kapalı.")'), "K10a Gösterge ilk açılışta Kasa defteri kapalı yerine Yükleniyor… gösterir");
+  const kdJs = oku(js, "kasaDefteri.js");
+  check(kdJs.includes('if (!d.veri) {\n    k.append(el("p", "not", "Yükleniyor…"));'), "K10a Kasa defteri ilk açılışta Yükleniyor… gösterir");
+  const sahaJs = oku(js, "saha.js");
+  check(sahaJs.includes('if (!s.veri && !s.bekleyenPara && kuyrukSayisi() === 0)') && sahaJs.includes('rozet.textContent = "Yükleniyor…"'), "K10a Saha rozeti ilk açılışta Bağlantı yok yerine Yükleniyor… gösterir");
+
+  // K10c: Anahtar yüklü değilken tek, net yönlendirme; "Parolayı aşağıya yaz" yok
+  check(
+    ofJs.includes('"Müşteri isimleri bu cihazda kapalı. Açmak için fabrika parolasını girin → "') &&
+      ofJs.includes('git.id = "anahtar-uyari-git"') &&
+      !ofJs.includes("Parolayı aşağıya yaz"),
+    "K10c anahtarsız yönlendirme net ve [Fabrika anahtarı] bağlantılı; Parolayı aşağıya yaz kaldırıldı"
+  );
+
+  // K10d: Kurtarma kartı uyarısı yalnız patrona görünür
+  const patronU = OZ.dikkatUyarilari({ ayar: { anahtar_izi: "ABC" }, kurtarma_karti_zaman: null, yetki: { ben_patron: true }, sira: [] }, "tamam", Date.now());
+  const ofisU = OZ.dikkatUyarilari({ ayar: { anahtar_izi: "ABC" }, kurtarma_karti_zaman: null, yetki: { ben_patron: false }, sira: [] }, "tamam", Date.now());
+  const yetkisizU = OZ.dikkatUyarilari({ ayar: { anahtar_izi: "ABC" }, kurtarma_karti_zaman: null, sira: [] }, "tamam", Date.now());
+  check(patronU.some((u) => u.tur === "kurtarma"), "K10d patron rolünde Kurtarma kartı uyarısı görünür");
+  check(!ofisU.some((u) => u.tur === "kurtarma") && !yetkisizU.some((u) => u.tur === "kurtarma"), "K10d ofis rolünde Kurtarma kartı uyarısı gizli");
+
+  // K10e: "Anahtarı yenile" kapalı Gelişmiş bölümünde ve yalnız patrona görünür
+  check(
+    ofJs.includes('const detay = el("details", "anahtar-gelismis")') &&
+      ofJs.includes('el("summary", null, "Gelişmiş")') &&
+      ofJs.includes("if (patronOturumuMu(v)) {\n      kutu.append(gelismisAnahtarBolumu());") &&
+      ofJs.includes("if (patronOturumuMu(v)) {\n    kutu.append(gelismisAnahtarBolumu());"),
+    "K10e Anahtarı yenile kapalı Gelişmiş bölümünde ve yalnız patrona görünür"
+  );
+  const v6Guv = oku(js, "v6Guvenlik.js");
+  check(v6Guv.includes('g.yenileme.classList.toggle("gizli", !patron)'), "K10e v6Guvenlik kontrollü anahtar yenileme kartı yalnız patrona görünür");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");
