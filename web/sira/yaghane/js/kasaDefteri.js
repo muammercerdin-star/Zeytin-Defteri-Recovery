@@ -682,7 +682,7 @@ function acilisDevriKarti(bilgi, gun, bugunMu) {
     varsayilanKaynak = "onay";
     aciklama = kisaGun(bilgi.onceki.gun) + " sayılan nakdiyle dolu; doğruysa Kaydet ile onaylayın.";
   } else if (bilgi.acilis && bilgi.acilis.cozulemedi) {
-    aciklama = "Kayıtlı açılış devri bu cihazın anahtarıyla okunamadı; yeniden yazıp kaydedebilirsiniz.";
+    aciklama = "Kayıtlı dünden kalan para bu cihazın anahtarıyla okunamadı; yeniden yazıp kaydedebilirsiniz.";
   }
   const tl = el("span", "panel-kasa-acilis-birim", "TL");
   const kaydet = el("button", "ana", "Kaydet");
@@ -1326,7 +1326,7 @@ function gunSonuKantarUyarisi(aciklar) {
 /** Devir (kuruş) ve açılış mı: önceki kapanış yoksa kaydedilmiş açılış devri ya da elle girilen açılış devri. */
 function gunSonuDevri(durum) {
   if (durum.devir && durum.devir.cozulemedi) {
-    return { devir: null, acilis: false, hata: "Önceki kapanış veya açılış devri bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor." };
+    return { devir: null, acilis: false, hata: "Önceki kapanış veya dünden kalan para bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor." };
   }
   if (durum.devir) {
     const ilkAcilis = durum.devir.kaynak === "acilis" && !durum.bilgi.onceki;

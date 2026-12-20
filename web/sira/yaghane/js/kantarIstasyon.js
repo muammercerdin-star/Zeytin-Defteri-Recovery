@@ -1234,7 +1234,7 @@ export function kantarIstasyonKur(yardim = {}) {
     try {
       const r = await api("/api/yaghane/kabul", "POST", govde).catch(() => null);
       if (!r || r.status !== 201 || !r.body || !r.body.kabul) {
-        bildirimGoster((r && r.body && r.body.mesaj) || "Araç kabulü açılamadı; bağlantıyı kontrol et.", "hata");
+        bildirimGoster((r && r.body && r.body.mesaj) || "Araç tartımı açılamadı; bağlantıyı kontrol et.", "hata");
         return;
       }
       const kabul = r.body.kabul;

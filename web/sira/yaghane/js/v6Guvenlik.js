@@ -48,7 +48,7 @@ function cihazKarti() {
   const oteki = el("li", "v6-cihaz");
   oteki.append(el("strong", null, "Öteki cihazlar (havuzcu telefonu, tablet)"), el("span", "v6-durum kapali", YOK));
   liste.append(bu, oteki);
-  k.append(liste, el("p", "not", "Anahtarın hangi cihazlara aktarıldığı hiçbir yerde kaydedilmez; bu yüzden liste yalnız bu bilgisayarı gösterir."));
+  k.append(liste, el("p", "not", "Davetle kurulan cihazların anahtarlı/anahtarsız durumu Cihazlar listesinde görünür. Parola ya da QR ile ayrıca yüklenen tarayıcı ve cihazlar kaydedilmez; bu kutu yalnız bu tarayıcıdaki durumu gösterir."));
   return k;
 }
 

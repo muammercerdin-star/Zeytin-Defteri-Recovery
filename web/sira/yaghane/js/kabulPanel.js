@@ -444,7 +444,7 @@ function aracAcKarti(onek) {
     try {
       const r = await api("/api/yaghane/kabul", "POST", govde).catch(() => null);
       if (!r || r.status !== 201) {
-        mesaj((r && r.body && r.body.mesaj) || "Araç kabulü açılamadı.", "hata");
+        mesaj((r && r.body && r.body.mesaj) || "Araç tartımı açılamadı.", "hata");
         return;
       }
       plakaGiris.value = "";
