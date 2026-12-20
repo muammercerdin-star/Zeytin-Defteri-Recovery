@@ -14,6 +14,7 @@ const CR = await yukle("cari.js");
 const M = await yukle("musteri.js");
 const A = await yukle("anahtar.js");
 const EK = await yukle("etiketKuyrugu.js");
+const SH = await yukle("sahaHesap.js");
 
 let n = 0;
 let bad = 0;
@@ -168,6 +169,21 @@ function esit(a, b, m) {
   const vg = oku(js, "v6Gunluk.js");
   check(!vg.includes("v6-yeni-sira") && !vg.includes("VERİLECEK SIRA"), "K5 Verilecek sıra #N kaldırıldı");
   check(!vg.includes("(geçici)") && vg.includes("dara bekleniyor"), "K5 (geçici) yerine dara bekleniyor yazar");
+}
+
+// ---------------------------------------------------------------- K6: Varsayılan Büyük düğmeli ekran, Bitti sonrası yağ kutusu ve 1280 px Bitenler
+{
+  const bosDepo = { getItem: () => null, setItem() {} };
+  esit(SH.sahaModuSec(true, "", bosDepo), true, "K6 tercihi kaydedilmemiş cihazda Saha modu varsayılan açık");
+  esit(SH.sahaModuSec(false, "", bosDepo), false, "K6 eski görünümde Saha modu açılmaz");
+  esit(SH.sahaModuSec(true, "", { getItem: () => "0", setItem() {} }), false, "K6 kullanıcı kapatırsa (0) kapalı kalır");
+
+  const sahaJs = oku(js, "saha.js");
+  check(sahaJs.includes('"Büyük düğmeli ekran: açık"') && sahaJs.includes('"Büyük düğmeli ekran"'), "K6 düğmenin adı Büyük düğmeli ekran");
+  const ofJs = oku(js, "ofis.js");
+  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id))'), "K6 olağan görünümde Bitti sonrası yağ kutusu açılır");
+  const pCss = oku(yag, "panel.css");
+  check(pCss.includes("html.yeni-panel #bitenler table.kart-tablo th") && pCss.includes("html.yeni-panel #bitenler td.islem-h .islemler"), "K6 Bitenler tablosu 1280 px içinde taşmaz");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");

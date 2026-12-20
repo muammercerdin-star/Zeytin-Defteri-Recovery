@@ -118,6 +118,14 @@ html.yeni-panel .sira-baslik h2::after { display: none; }
 
 /* Bitenler / Teslim bekleyenler: aynı bölüm; sayfa başlığı zaten ad taşır. */
 .panel-sayfa .bitenler { margin-top: 0; }
+/* YD17.1 (K6): Bitenler tablosu 1280 px ekranda İşlem sütunu taşmadan sığar. */
+html.yeni-panel #bitenler table.kart-tablo { table-layout: auto; width: 100%; }
+html.yeni-panel #bitenler table.kart-tablo th,
+html.yeni-panel #bitenler table.kart-tablo td { padding: 10px 8px; font-size: 14px; }
+html.yeni-panel #bitenler td.tartim-h { white-space: normal; }
+html.yeni-panel #bitenler td.islem-h { min-width: 150px; }
+html.yeni-panel #bitenler td.islem-h .islemler { flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
+html.yeni-panel #bitenler td.islem-h button.kucuk { min-height: 36px; min-width: 36px; padding: 4px 10px; font-size: 13px; }
 .panel-bos { background: var(--kart); border: 1px solid var(--p-cizgi); border-radius: var(--p-kose); padding: 18px; margin: 0 0 12px; color: var(--p-soluk); }
 /* Teslim bekleyenler: yalnız bitmiş ve teslim edilmemiş satırlar (durum etiketi "Bitti"). */
 html.yeni-panel[data-sayfa="teslim"] #biten-tablo tr:not(:has(.durum.bitti)) { display: none; }

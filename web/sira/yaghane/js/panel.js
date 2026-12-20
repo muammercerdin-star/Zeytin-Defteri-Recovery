@@ -295,6 +295,7 @@ function kantarKabuguKur(main) {
 /** YD12.1 (S7): Kantar rolü /gun cevabında sonradan öğrenilirse kurulmuş tüm menü ve ofis öğelerini DOM'dan söker. */
 function panelCihazKilitle() {
   panel.cihazRol = "kantar";
+  document.documentElement.classList.remove("saha-modu");
   if (panel.kantarKilitli) {
     cihazDomKilitle("kantar", document);
     return;

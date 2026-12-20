@@ -346,7 +346,12 @@ async function bittiYagYaz(id) {
     return;
   }
   durum.acik = s.id;
-  window.location.hash = "#bitenler";
+  if ($("bitenler")) {
+    $("bitenler").open = true;
+  }
+  if (document.documentElement.classList.contains("yeni-panel")) {
+    window.location.hash = "#bitenler";
+  }
   await ciz(true);
 }
 
@@ -837,8 +842,8 @@ function islemHucresi(s, ilk, son, ad) {
     menu.append(iptal);
   }
   if (s.durum === "isleniyor") {
-    // Tek dokunuş: yağ litresi bitenler satırından sonra yazılır.
-    kutu.append(hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYap(s))));
+    // YD17.1 (K6): Olağan görünümde de "Bitti" sonrası yağ kutusu açılır.
+    kutu.append(hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id))));
     const geri = geriDugmesi(s, yol);
     if (geri) {
       kutu.append(geri);
@@ -918,6 +923,11 @@ function yagFormu(s, yol) {
     durum.acik = null;
     ciz(true);
   }));
+  setTimeout(() => {
+    if (giris.isConnected) {
+      giris.focus();
+    }
+  }, 0);
   form.addEventListener("submit", (olay) => {
     olay.preventDefault();
     const yag = Number(giris.value.replace(",", "."));
