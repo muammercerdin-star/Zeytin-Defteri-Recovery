@@ -858,12 +858,12 @@ final class CariModel {
         return tutarYaz(kurus) + " TL";
     }
 
-    /** bakiyeYaz: "2.350 B" / "500 A" / "0". */
+    /** bakiyeYaz: "2.350 borçlu" / "500 alacaklı" / "0" (cari.js ile birebir). */
     static String bakiyeYaz(long kurus) {
         if (kurus == 0) {
             return "0";
         }
-        return tutarYaz(Math.abs(kurus)) + (kurus > 0 ? " B" : " A");
+        return tutarYaz(Math.abs(kurus)) + (kurus > 0 ? " borçlu" : " alacaklı");
     }
 
     /** bakiyeCumlesi: "2.350 TL borçlu" / "500 TL alacaklı" / "Borcu yok". */

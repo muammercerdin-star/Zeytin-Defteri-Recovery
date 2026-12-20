@@ -159,6 +159,11 @@ public final class CariModelTest {
         }
         bak("2.350 TL".equals(CariModel.tlYaz(235000)), "iş emri örneği: 2.350 TL");
         bak("2.350,50 TL".equals(CariModel.tlYaz(235050)), "iş emri örneği: 2.350,50 TL");
+        bak("2.350 borçlu".equals(CariModel.bakiyeYaz(235000)), "bakiyeYaz: 2.350 borçlu");
+        bak("2.350,50 borçlu".equals(CariModel.bakiyeYaz(235050)), "bakiyeYaz ondalıklı: 2.350,50 borçlu");
+        bak("500 alacaklı".equals(CariModel.bakiyeYaz(-50000)), "bakiyeYaz eksi: 500 alacaklı");
+        bak("500,50 alacaklı".equals(CariModel.bakiyeYaz(-50050)), "bakiyeYaz eksi ondalıklı: 500,50 alacaklı");
+        bak("0".equals(CariModel.bakiyeYaz(0)), "bakiyeYaz sıfır: 0");
 
         // ---------------------------------------------------------- Türkçe harf duyarsız arama
         List<CariModel.Satir> liste = m.liste(simdi);
