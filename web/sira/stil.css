@@ -128,8 +128,16 @@ tr.takili td.tahmin-h { color: var(--turuncu); font-weight: 700; }
 .bilgilendirme { background: var(--yesil-acik); color: var(--yesil); border-radius: 16px; padding: 13px 16px; margin: 10px 0; }
 /* Sabit bildirim alanı: sayfa aşağıda olsa bile hata ve başarı mesajı görünür, ✕ ile kapatılır. */
 #mesajlar {
-  position: fixed; right: 16px; bottom: 16px; z-index: 90; width: min(460px, calc(100vw - 32px));
-  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  width: min(460px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
 }
 #mesajlar:empty { display: none; }
 #mesajlar > * { pointer-events: auto; margin: 0; box-shadow: var(--golge-l); }
@@ -377,7 +385,7 @@ body.tv.bosta { cursor: none; }
 .istasyon-sec-dugme { min-height: 44px; min-width: 88px; }
 .istasyon { position: fixed; inset: 0; z-index: 1000; overflow-y: auto; background: #fff; padding: 14px 16px 40px; }
 body.istasyon-acik { overflow: hidden; }
-body.istasyon-acik #mesajlar { position: fixed; top: 0; left: 0; right: 0; z-index: 1001; }
+body.istasyon-acik #mesajlar { position: fixed; top: 0; left: 0; right: 0; transform: none; width: auto; z-index: 1001; }
 .istasyon-ust { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #ddd; padding-bottom: 8px; }
 .istasyon-baslik { font-size: 22px; margin: 0; }
 .istasyon-tablet-havuz { width: 100%; font-size: 15px; }

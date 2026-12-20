@@ -241,11 +241,17 @@ async function adOf(s) {
   return durum.adlar.get(s.ad_sifreli) || "";
 }
 
-async function islem(yol, govde, ozet) {
+async function islem(yol, govde, ozet, dugmeEl = null) {
   if (durum.islemKilit.has(yol)) {
     return null;
   }
   durum.islemKilit.add(yol);
+  const eskiMetin = dugmeEl ? dugmeEl.textContent : "";
+  if (dugmeEl) {
+    dugmeEl.disabled = true;
+    dugmeEl.dataset.gonderiliyor = "1";
+    dugmeEl.textContent = "Kaydediliyor…";
+  }
   // YD17 (M2): Başlat / Bitti hat düğmelerini kısa süre kilitler (gönderirken ve cevap gelince yeniden).
   const hatIslemi = /\/(baslat|bitti)$/.test(yol);
   if (hatIslemi) {
@@ -280,6 +286,16 @@ async function islem(yol, govde, ozet) {
     return r;
   } finally {
     durum.islemKilit.delete(yol);
+    if (dugmeEl) {
+      delete dugmeEl.dataset.gonderiliyor;
+      if (dugmeEl.isConnected) {
+        dugmeEl.disabled = false;
+        dugmeEl.textContent = eskiMetin;
+      }
+    }
+    if (hatIslemi) {
+      hatDugmeleriniGuncelle();
+    }
   }
 }
 
@@ -288,10 +304,10 @@ async function islem(yol, govde, ozet) {
  * işlenen varsa (bayat liste, başka cihaz) 409 HAT_DOLU verir ve liste yeniden okunur. Hatta işlenen görünüyorsa (çok
  * havuzlu çalışma) gövde bugünkü gibidir.
  */
-function baslatYap(s) {
+function baslatYap(s, dugmeEl = null) {
   const yol = "/api/yaghane/sira/" + s.id + "/baslat";
   const hatBos = !(durum.veri && Array.isArray(durum.veri.sira) && durum.veri.sira.some((x) => x.durum === "isleniyor"));
-  return islem(yol, hatBos ? { hat_bos: true } : {}, "Başlat · kod " + s.kod);
+  return islem(yol, hatBos ? { hat_bos: true } : {}, "Başlat · kod " + s.kod, dugmeEl);
 }
 
 /**
@@ -327,21 +343,21 @@ function tazelikDenetle() {
 }
 
 /** Canlı sıradaki "Bitti" (tek dokunuş). Gösterge panelindeki "Bitti · yağı yaz" da bunu çağırır. */
-function bittiYap(s) {
+function bittiYap(s, dugmeEl = null) {
   const yol = "/api/yaghane/sira/" + s.id + "/";
-  return islem(yol + "bitti", {}, "Bitti · kod " + s.kod);
+  return islem(yol + "bitti", {}, "Bitti · kod " + s.kod, dugmeEl);
 }
 
 /**
  * Gösterge paneli (yeni görünüm): "Bitti"nin aynısı; başarılıysa Bitenler'de o satırın mevcut yağ formu açılır.
  * Yeni akış yok: aynı bitti işlemi ve aynı yagFormu.
  */
-async function bittiYagYaz(id) {
+async function bittiYagYaz(id, dugmeEl = null) {
   const s = durum.veri ? durum.veri.sira.find((x) => x.id === id) : null;
   if (!s || s.durum !== "isleniyor") {
     return;
   }
-  const r = await bittiYap(s);
+  const r = await bittiYap(s, dugmeEl);
   if (!r || r.status >= 400) {
     return;
   }
@@ -462,8 +478,7 @@ function teslimGeriDugmesi(s, yol) {
   const dk = teslimGeriKalanDk(s, Date.now());
   const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk destek-yasak", async () => {
     if (b.dataset.emin === "1") {
-      b.disabled = true;
-      const r = await islem(yol + "geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod);
+      const r = await islem(yol + "geri", { beklenen: "teslim" }, "Teslim geri alındı · kod " + s.kod, b);
       if (r && r.status === 200 && durum.panelArayuz && durum.panelArayuz.teslimGeri) {
         await durum.panelArayuz.teslimGeri();
       }
@@ -511,7 +526,7 @@ function geriDugmesi(s, yol) {
   }
   const b = dugme(geriAlMetni(s), "kucuk", () => {
     if (b.dataset.emin === "1") {
-      islem(yol + "geri", { beklenen: s.durum }, geriAlMetni(s) + " · kod " + s.kod);
+      islem(yol + "geri", { beklenen: s.durum }, geriAlMetni(s) + " · kod " + s.kod, b);
       return;
     }
     b.dataset.emin = "1";
@@ -821,7 +836,8 @@ function islemHucresi(s, ilk, son, ad) {
     asagi.setAttribute("aria-label", "Aşağı taşı");
     asagi.disabled = son;
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
-    kutu.append(hatDugmesi(dugme("Başlat", "ana kucuk", () => baslatYap(s))), yukari, asagi);
+    const baslat = hatDugmesi(dugme("Başlat", "ana kucuk", () => baslatYap(s, baslat)));
+    kutu.append(baslat, yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
     const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
@@ -832,8 +848,7 @@ function islemHucresi(s, ilk, son, ad) {
     }
     const iptal = dugme("İptal", "kucuk tehlike destek-yasak", () => {
       if (iptal.dataset.emin === "1") {
-        durum.menu = null;
-        islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod);
+        islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal);
         return;
       }
       iptal.dataset.emin = "1";
@@ -842,8 +857,9 @@ function islemHucresi(s, ilk, son, ad) {
     menu.append(iptal);
   }
   if (s.durum === "isleniyor") {
-    // YD17.1 (K6): Olağan görünümde de "Bitti" sonrası yağ kutusu açılır.
-    kutu.append(hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id))));
+    // YD17.1 (K6 + K7): Olağan görünümde de "Bitti" sonrası yağ kutusu açılır; düğme hemen kilitlenir.
+    const bitti = hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id, bitti)));
+    kutu.append(bitti);
     const geri = geriDugmesi(s, yol);
     if (geri) {
       kutu.append(geri);
@@ -945,7 +961,7 @@ function yagFormu(s, yol) {
       mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
       return;
     }
-    islem(yol + "yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod);
+    islem(yol + "yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod, kaydet);
   });
   setTimeout(() => giris.focus(), 0);
   return form;
@@ -1759,9 +1775,11 @@ async function yeniEkle(olay) {
   }
   const v = durum.veri;
   const gonderDugme = $("yeni-form").querySelector('button[type="submit"]');
+  const gonderEskiMetin = gonderDugme ? gonderDugme.textContent : "";
   durum.yeniGonderiliyor = true;
   if (gonderDugme) {
     gonderDugme.disabled = true;
+    gonderDugme.textContent = "Kaydediliyor…";
   }
   try {
     const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kap: durum.kapSecim.kap(), kasa: $("y-kasa").value, kg: $("y-kg").value };
@@ -1819,6 +1837,7 @@ async function yeniEkle(olay) {
     durum.yeniGonderiliyor = false;
     if (gonderDugme) {
       gonderDugme.disabled = false;
+      gonderDugme.textContent = gonderEskiMetin;
     }
   }
 }
@@ -1974,6 +1993,8 @@ function basla() {
       const b = $("cikis");
       if (b.dataset.emin === "1") {
         cikisOnaySifirla();
+        b.disabled = true;
+        b.textContent = "Kaydediliyor…";
         cikisYap(d, durum.veri ? durum.veri.yaghane.kisa_ad : "");
         return;
       }

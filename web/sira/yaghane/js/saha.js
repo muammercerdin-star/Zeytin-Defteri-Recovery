@@ -533,10 +533,12 @@ async function kilitliCalistir(anahtar, dugmeEl, fn) {
     return;
   }
   s.kilitli.add(anahtar);
+  const eskiMetin = dugmeEl ? dugmeEl.textContent : "";
   if (dugmeEl) {
     dugmeEl.disabled = true;
     // YD17 (M2): istek sürerken hatDugmeleriniGuncelle bu düğmeyi (kilit süresi dolsa da) yeniden açmaz.
     dugmeEl.dataset.gonderiliyor = "1";
+    dugmeEl.textContent = "Kaydediliyor…";
   }
   try {
     await fn();
@@ -547,6 +549,7 @@ async function kilitliCalistir(anahtar, dugmeEl, fn) {
     }
     if (dugmeEl && dugmeEl.isConnected) {
       dugmeEl.disabled = false;
+      dugmeEl.textContent = eskiMetin;
     }
     // YD17 (M2): hat düğmeleri bayat liste / kısa kilit varsa pasif kalır.
     hatDugmeleriniGuncelle();

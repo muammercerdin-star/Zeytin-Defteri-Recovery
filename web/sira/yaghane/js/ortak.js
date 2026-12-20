@@ -540,27 +540,38 @@ export function duraklamaCiz(bant, dugmeYeri, duraklama, yenile, mesaj) {
       return;
     }
     gonderiliyor = true;
+    const eskiMetin = hedef ? hedef.textContent : "";
     if (hedef) {
       hedef.disabled = true;
+      hedef.textContent = deger ? "Duraklatılıyor…" : "Devam ediliyor…";
     }
     try {
       const r = await api("/api/yaghane/durakla", "POST", { durakla: deger }).catch(() => null);
       if (!r || r.status !== 200) {
         mesaj((r && r.body && r.body.mesaj) || "İnternet yok; işlem uygulanmadı.", "hata");
-        if (hedef && hedef.dataset.emin === "1") {
-          // Onay açık kalmasın: panel yenilemesi düğmeyi yeniden çizebilsin.
-          delete hedef.dataset.emin;
-          hedef.textContent = "Duraklat (arıza/mola)";
+        if (hedef) {
+          if (hedef.dataset.emin === "1") {
+            // Onay açık kalmasın: panel yenilemesi düğmeyi yeniden çizebilsin.
+            delete hedef.dataset.emin;
+            hedef.textContent = "Duraklat (arıza/mola)";
+          } else {
+            hedef.textContent = eskiMetin || (deger ? "Duraklat (arıza/mola)" : "Devam et");
+          }
         }
         return;
       }
-      // YD17 (M2): onay düğmesi ("Evet, duraklat") burada kalırsa panel "onay açık" sanıp bandı yeniden çizmiyordu;
-      // başarıda düğme yeri boşaltılır, durum hemen sunucudan yeniden okunur ve bant / "Devam et" çizilir.
-      dugmeYeri.textContent = "";
+      // YD17 (M2) + YD17.1 (K7): onay işareti kalkar ama düğme "Duraklatılıyor…" diyerek yenileme bitene dek kalır;
+      // böylece sarı bant gelene kadar ekranda boşluk oluşmaz, yenileme sarı bandı çizince düğme yeri temizlenir.
+      if (hedef) {
+        delete hedef.dataset.emin;
+      }
       await yenile();
+      if (deger && hedef && hedef.isConnected) {
+        dugmeYeri.textContent = "";
+      }
     } finally {
       gonderiliyor = false;
-      if (hedef) {
+      if (hedef && hedef.isConnected) {
         hedef.disabled = false;
       }
     }

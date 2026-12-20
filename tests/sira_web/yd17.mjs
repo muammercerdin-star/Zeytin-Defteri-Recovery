@@ -197,7 +197,8 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   check(/"\/yaghane\/js\/tazelik\.js"/.test(readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8")), "M2: tazelik.js service worker listesinde");
   // Duraklat onayı: başarıda düğme yeri boşalır (bant çizilir), "Vazgeç" var, hatada onay kapanır.
   const ortak = kaynak("ortak.js");
-  check(/dugmeYeri\.textContent = "";\s*\n\s*await yenile\(\);/.test(ortak), "M2: duraklatma başarılıysa onay düğmesi kalkar ve durum yeniden okunur");
+  // YD17.1 (K7): onay işareti kalkar ama düğme "Duraklatılıyor…" göstererek yenile() bitene dek ekranda kalır.
+  check(/delete hedef\.dataset\.emin;\s*\n\s*\}\s*\n\s*await yenile\(\);/.test(ortak), "M2+K7: duraklatma başarılıysa onay işareti kalkar ve durum yeniden okunur");
   check(/dugme\("Vazgeç", "kucuk"/.test(ortak), "M2: duraklatma onayında Vazgeç");
 }
 

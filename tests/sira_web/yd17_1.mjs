@@ -181,9 +181,35 @@ function esit(a, b, m) {
   const sahaJs = oku(js, "saha.js");
   check(sahaJs.includes('"Büyük düğmeli ekran: açık"') && sahaJs.includes('"Büyük düğmeli ekran"'), "K6 düğmenin adı Büyük düğmeli ekran");
   const ofJs = oku(js, "ofis.js");
-  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id))'), "K6 olağan görünümde Bitti sonrası yağ kutusu açılır");
+  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id, bitti))'), "K6 olağan görünümde Bitti sonrası yağ kutusu açılır");
   const pCss = oku(yag, "panel.css");
   check(pCss.includes("html.yeni-panel #bitenler table.kart-tablo th") && pCss.includes("html.yeni-panel #bitenler td.islem-h .islemler"), "K6 Bitenler tablosu 1280 px içinde taşmaz");
+}
+
+// ---------------------------------------------------------------- K7: Kaydediliyor…, Duraklatılıyor… ve bildirim konumu
+{
+  const stilCss = oku(join(root, "web/sira"), "stil.css");
+  const mesajBlok = /#mesajlar\s*\{([^}]*)\}/.exec(stilCss);
+  check(Boolean(mesajBlok), "K7 stil.css #mesajlar kuralı mevcut");
+  const ic = mesajBlok ? mesajBlok[1] : "";
+  check(ic.includes("top: 16px") && ic.includes("left: 50%") && ic.includes("translateX(-50%)") && !ic.includes("bottom:"), "K7 bildirimler üst ortada çıkar, sağ alttaki düğmeleri örtmez");
+
+  const ofJs = oku(js, "ofis.js");
+  check(ofJs.includes('dugmeEl.textContent = "Kaydediliyor…"') && ofJs.includes('dugmeEl.disabled = true'), "K7 ofis.js islem() düğmeyi anında kilitler ve Kaydediliyor… yazar");
+  check(ofJs.includes('dugme("Başlat", "ana kucuk", () => baslatYap(s, baslat))'), "K7 Başlat düğmesi kilitlenir");
+  check(ofJs.includes('islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal)'), "K7 İptal düğmesi anında Kaydediliyor… olur");
+  check(ofJs.includes('gonderDugme.textContent = "Kaydediliyor…"'), "K7 yeni müşteri eklemede Kaydediliyor… yazar");
+  check(ofJs.includes('b.textContent = "Kaydediliyor…";\n        cikisYap('), "K7 Çıkış onayında düğme kilitlenir ve Kaydediliyor… yazar");
+
+  const sahaJs = oku(js, "saha.js");
+  check(sahaJs.includes('dugmeEl.textContent = "Kaydediliyor…"'), "K7 saha modu düğmeleri anında Kaydediliyor… yazar");
+
+  const kpJs = oku(js, "kantarPanel.js");
+  const kpSayi = (kpJs.match(/\.textContent = "Kaydediliyor…"/g) || []).length;
+  check(kpSayi >= 5, "K7 kantarPanel.js tüm kaydetme düğmelerinde Kaydediliyor… yazar (" + kpSayi + ")");
+
+  const ortJs = oku(js, "ortak.js");
+  check(ortJs.includes('hedef.textContent = deger ? "Duraklatılıyor…" : "Devam ediliyor…";'), "K7 Duraklat onayında anında Duraklatılıyor… görünür");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");

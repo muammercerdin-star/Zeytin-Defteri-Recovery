@@ -1165,8 +1165,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(gj.includes('cubuk.setAttribute("role", "progressbar")') && gj.includes('cubuk.setAttribute("aria-valuenow", String(yuzde))'), "ilerleme çubuğu role=progressbar, aria-valuenow");
   check((gj.match(/api\("\/api\//g) || []).length === 1 && gj.includes('api("/api/yaghane/rapor?bas="') && !/setInterval/.test(gj), "gösterge tek ek istek (rapor), döngüye bağlı değil");
   check(gj.includes("document.hidden"), "sayfa gizliyken haftalık istek atılmaz");
-  // YD17.1 (K6): Canlı sıradaki "Bitti" de bittiYagYaz ile yağ kutusunu açar; bittiYagYaz yine bittiYap'ı çağırır.
-  check(/function bittiYap\(s\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id))') && of2.includes("const r = await bittiYap(s);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
+  // YD17.1 (K6 + K7): Canlı sıradaki "Bitti" de bittiYagYaz ile yağ kutusunu açar ve düğmeyi kilitler; bittiYagYaz yine bittiYap'ı çağırır.
+  check(/function bittiYap\(s(?:, dugmeEl = null)?\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod(?:, dugmeEl)?\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz(s.id, bitti))') && of2.includes("const r = await bittiYap(s, dugmeEl);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
   check(/addEventListener\("visibilitychange", \(\) => \{\s+if \(document\.visibilityState === "visible"\) \{\s+yukle\(\);/.test(of2), "görünür olunca bir kez yenilenir");
   for (let i = 0; i <= 100; i += 5) {
     check(css2.includes(".panel-y-" + i + " { height: " + i + "%; }") && css2.includes(".panel-g-" + i + " { width: " + i + "%; }"), "yükseklik/genişlik sınıfı %" + i);

@@ -536,7 +536,9 @@ function ureticiSeciciKutusu({ baslik, seciliId, onSec, onIptal, bekleyenOp, idO
   yeniKoy.maxLength = 40;
   yeniKoy.autocomplete = "off";
   const yeniKaydet = dugme("Ekle ve seç", "ana kucuk", async () => {
+    const eskiMetin = yeniKaydet.textContent;
     yeniKaydet.disabled = true;
+    yeniKaydet.textContent = "Kaydediliyor…";
     try {
       const sonuc = await ureticiHizliEkle(yeniAd.value, yeniKoy.value, [], bekleyenOp);
       if (sonuc.hata) {
@@ -553,6 +555,7 @@ function ureticiSeciciKutusu({ baslik, seciliId, onSec, onIptal, bekleyenOp, idO
       }
     } finally {
       yeniKaydet.disabled = false;
+      yeniKaydet.textContent = eskiMetin;
     }
   });
   const yeniSatir = el("div", "panel-kantar-yeni-uretici-satir");
@@ -1158,8 +1161,10 @@ export function kantarSatirFormuGetir(s) {
       mesaj("Dara 0 ile brüt kilo (" + s.brut_kg + " kg) arasında olmalı.", "hata");
       return;
     }
+    const eskiMetin = kaydet.textContent;
     gonderiliyor = true;
     kaydet.disabled = true;
+    kaydet.textContent = "Kaydediliyor…";
     try {
       const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", {
         op_id: islemKimligi(),
@@ -1181,6 +1186,7 @@ export function kantarSatirFormuGetir(s) {
     } finally {
       gonderiliyor = false;
       kaydet.disabled = false;
+      kaydet.textContent = eskiMetin;
     }
   });
   setTimeout(() => dara.focus(), 0);
@@ -1859,8 +1865,10 @@ function girisTartimKarti() {
       sesCal("uyari");
       return;
     }
+    const eskiMetin = kaydet.textContent;
     g.gonderiliyor = true;
     kaydet.disabled = true;
+    kaydet.textContent = "Kaydediliyor…";
     try {
       const r = await api("/api/yaghane/sira", "POST", govdeSonuc.govde).catch(() => null);
       if (!r || r.status !== 201) {
@@ -1922,6 +1930,7 @@ function girisTartimKarti() {
     } finally {
       g.gonderiliyor = false;
       kaydet.disabled = false;
+      kaydet.textContent = eskiMetin;
     }
   });
 
@@ -2128,8 +2137,10 @@ function bekleyenSatirKarti(s, secili) {
       mesaj("Dara 0 ile brüt kilo arasında olmalı.", "hata");
       return;
     }
+    const eskiMetin = btn.textContent;
     daraGonderiliyor = true;
     btn.disabled = true;
+    btn.textContent = "Kaydediliyor…";
     try {
       const govde = {
         op_id: islemKimligi(),
@@ -2184,6 +2195,7 @@ function bekleyenSatirKarti(s, secili) {
     } finally {
       daraGonderiliyor = false;
       btn.disabled = false;
+      btn.textContent = eskiMetin;
     }
   });
 
@@ -2241,8 +2253,10 @@ function bekleyenSatirKarti(s, secili) {
       mesaj("Ara tartım 1 ile brüt kilo arasında olmalı.", "hata");
       return;
     }
+    const eskiMetin = pBtn.textContent;
     araGonderiliyor = true;
     pBtn.disabled = true;
+    pBtn.textContent = "Kaydediliyor…";
     try {
       const r = await api("/api/yaghane/sira/" + s.id + "/parca", "POST", {
         op_id: islemKimligi(),
@@ -2263,6 +2277,7 @@ function bekleyenSatirKarti(s, secili) {
     } finally {
       araGonderiliyor = false;
       pBtn.disabled = false;
+      pBtn.textContent = eskiMetin;
     }
   });
   parcaDetay.append(pForm);
