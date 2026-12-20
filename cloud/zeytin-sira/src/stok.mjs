@@ -2,22 +2,24 @@
 // Litre, adet ve günlük pirina tonu düz (anonim işletme sayısı); açıklama, düzeltme sebebi, tedarikçi, birim fiyat,
 // tutar ve not tarayıcıda fabrika anahtarıyla şifrelenir (aciklama_sifreli: "1." + b64u(iv || şifreli)).
 // Sunucu şifreli içeriği okuyamaz ve hiçbir şeyi loglamaz. Telefon numarası kabul edilmez.
-import { gocOlayVar, gocStokVar, sutunVar } from "./sema.mjs";
+import { gocOlayVar, gocStokVar, gocStokYesilVar, sutunVar } from "./sema.mjs";
 import { gunBasiMs, sonrakiGun, yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 
 export const TANK_TURLERI = ["HAK", "ALIM", "EMANET", "DIGER"];
-export const AMBALAJ_TURLERI = ["TENEKE16", "BIDON5", "DIGER"];
+export const AMBALAJ_TURLERI = ["TENEKE16", "BIDON5", "BIDON_YESIL", "DIGER"];
 export const YONLER = ["GIRIS", "CIKIS"];
 export const TANK_DOLULUK_UYARI_YUZDE = 90;
 export const OLAY_KASA_TENEKE16 = -1;
 export const OLAY_KASA_BIDON5 = -2;
+export const OLAY_KASA_BIDON_YESIL = -3;
 export const HAREKET_LIMIT_VARSAYILAN = 100;
 export const HAREKET_LIMIT_EN_COK = 500;
 export const PIRINA_LIMIT_VARSAYILAN = 60;
 export const PIRINA_LIMIT_EN_COK = 365;
 
 const GOC_STOK = "Yağ deposu ve stok takibi için veritabanı güncellemesi (goc-stok.sql) henüz uygulanmadı.";
+const GOC_STOK_YESIL = "Yeşil bidon stok takibi için veritabanı güncellemesi (goc-stok-2.sql) henüz uygulanmadı.";
 const AD_EN_COK = 60;
 const KAPASITE_EN_COK = 1000000;
 const LITRE_EN_COK = 1000000;
@@ -236,9 +238,15 @@ async function ureticiEmanetBakiyesi(db, yaghaneId, ureticiId, tankId) {
 }
 
 async function ambalajDurumuHesapla(db, yaghaneId) {
-  const yr = await db.prepare("SELECT teneke16_esik, bidon5_esik FROM yaghane WHERE id = ?").bind(yaghaneId).first();
+  const yesilVar = await gocStokYesilVar(db);
+  const yr = await db.prepare(
+    yesilVar
+      ? "SELECT teneke16_esik, bidon5_esik, bidon_yesil_esik FROM yaghane WHERE id = ?"
+      : "SELECT teneke16_esik, bidon5_esik FROM yaghane WHERE id = ?"
+  ).bind(yaghaneId).first();
   const tenekeEsik = yr && !bosIse(yr.teneke16_esik) ? Number(yr.teneke16_esik) : 20;
   const bidonEsik = yr && !bosIse(yr.bidon5_esik) ? Number(yr.bidon5_esik) : 20;
+  const yesilEsik = yesilVar && yr && !bosIse(yr.bidon_yesil_esik) ? Number(yr.bidon_yesil_esik) : 10;
   const hr = await db.prepare(
     "SELECT tur, " +
       "COALESCE(SUM(CASE WHEN yon = 'GIRIS' THEN adet ELSE 0 END), 0) AS giris, " +
@@ -259,14 +267,17 @@ async function ambalajDurumuHesapla(db, yaghaneId) {
       esik = tenekeEsik;
     } else if (tur === "BIDON5") {
       esik = bidonEsik;
+    } else if (tur === "BIDON_YESIL" && yesilVar) {
+      esik = yesilEsik;
     }
     const uyari = hareketVar && esik !== null && esik > 0 && mevcut < esik;
     stok[tur] = { giris: k.giris, cikis: k.cikis, mevcut, esik, uyari };
   }
-  return {
-    esik: { teneke16_esik: tenekeEsik, bidon5_esik: bidonEsik },
-    stok,
-  };
+  const esik = { teneke16_esik: tenekeEsik, bidon5_esik: bidonEsik };
+  if (yesilVar) {
+    esik.bidon_yesil_esik = yesilEsik;
+  }
+  return { esik, stok };
 }
 
 // ---------------------------------------------------------------- Uyarılar (STOK_UYARI — günde bir kez, kod + sayı)
@@ -301,6 +312,7 @@ export async function stokEsikDenetle(db, yaghaneId, gunBaslangic, simdi) {
   const kalemler = [
     ["TENEKE16", OLAY_KASA_TENEKE16],
     ["BIDON5", OLAY_KASA_BIDON5],
+    ["BIDON_YESIL", OLAY_KASA_BIDON_YESIL],
   ];
   for (const [tur, kodId] of kalemler) {
     const s = ambalaj.stok[tur];
@@ -374,6 +386,8 @@ export async function stokOlayBilgisiEkle(db, o, liste) {
       x.stok_tur = "TENEKE16";
     } else if (kid === OLAY_KASA_BIDON5) {
       x.stok_tur = "BIDON5";
+    } else if (kid === OLAY_KASA_BIDON_YESIL) {
+      x.stok_tur = "BIDON_YESIL";
     } else if (kid > 0) {
       x.stok_tur = "TANK";
       x.tank_ad = bilgi.tank_ad || null;
@@ -400,6 +414,9 @@ export async function stokGunYaniti(request, env, simdi, bakimGunYanitiFn, gunLi
       ambUyari++;
     }
     if (ambalaj.stok.BIDON5.uyari) {
+      ambUyari++;
+    }
+    if (ambalaj.stok.BIDON_YESIL && ambalaj.stok.BIDON_YESIL.uyari) {
       ambUyari++;
     }
     body.ayar.depo_uyari_sayisi = depoUyari;
@@ -474,7 +491,8 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
   const emanetLt = st.emanet_lt === undefined || st.emanet_lt === null || st.emanet_lt === 0 ? 0 : sayi(st.emanet_lt, 0.01, LITRE_EN_COK);
   const teneke16 = st.teneke16 === undefined || st.teneke16 === null || st.teneke16 === 0 ? 0 : tamSayi(st.teneke16, 1, ADET_EN_COK);
   const bidon5 = st.bidon5 === undefined || st.bidon5 === null || st.bidon5 === 0 ? 0 : tamSayi(st.bidon5, 1, ADET_EN_COK);
-  if (hakLt === null || emanetLt === null || teneke16 === null || bidon5 === null) {
+  const bidonYesil = st.bidon_yesil === undefined || st.bidon_yesil === null || st.bidon_yesil === 0 ? 0 : tamSayi(st.bidon_yesil, 1, ADET_EN_COK);
+  if (hakLt === null || emanetLt === null || teneke16 === null || bidon5 === null || bidonYesil === null) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Teslim stok miktarları geçersiz.");
   }
   const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
@@ -511,6 +529,9 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
     ["TENEKE16", teneke16, st.teneke16_op_id, "-at", st.teneke16_aciklama_sifreli],
     ["BIDON5", bidon5, st.bidon5_op_id, "-ab", st.bidon5_aciklama_sifreli],
   ];
+  if (bidonYesil > 0 && (await gocStokYesilVar(db))) {
+    ambalajKalemleri.push(["BIDON_YESIL", bidonYesil, st.bidon_yesil_op_id, "-ay", st.bidon_yesil_aciklama_sifreli]);
+  }
   for (const [tur, adet, ozelOp, ek, hamAciklama] of ambalajKalemleri) {
     if (!(adet > 0)) {
       continue;
@@ -783,7 +804,8 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
   if (veri.ambalaj && typeof veri.ambalaj === "object") {
     const t16 = veri.ambalaj.teneke16 ? tamSayi(veri.ambalaj.teneke16, 1, ADET_EN_COK) : 0;
     const b5 = veri.ambalaj.bidon5 ? tamSayi(veri.ambalaj.bidon5, 1, ADET_EN_COK) : 0;
-    if (t16 === null || b5 === null) {
+    const by = veri.ambalaj.bidon_yesil ? tamSayi(veri.ambalaj.bidon_yesil, 1, ADET_EN_COK) : 0;
+    if (t16 === null || b5 === null || by === null) {
       throw new y.Hata(400, "GECERSIZ_ISTEK", "Ambalaj adedi geçersiz.");
     }
     if (t16 > 0) {
@@ -802,6 +824,15 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
           "INSERT INTO ambalaj_hareket (yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
             "VALUES (?, 'BIDON5', ?, 'CIKIS', NULL, ?, ?, ?, 0)"
         ).bind(o.yaghane_id, b5, veriOku(veri.ambalaj.bidon5_aciklama_sifreli, false, y.Hata), simdi, bOp)
+      );
+    }
+    if (by > 0 && (await gocStokYesilVar(env.DB))) {
+      const yOp = opOku(op.slice(0, 36) + "-ay", y.Hata);
+      sorgular.push(
+        env.DB.prepare(
+          "INSERT INTO ambalaj_hareket (yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
+            "VALUES (?, 'BIDON_YESIL', ?, 'CIKIS', NULL, ?, ?, ?, 0)"
+        ).bind(o.yaghane_id, by, veriOku(veri.ambalaj.bidon_yesil_aciklama_sifreli, false, y.Hata), simdi, yOp)
       );
     }
   }
@@ -888,17 +919,32 @@ async function ambalajGetir(request, env, simdi, y) {
 }
 
 async function ambalajEsikYaz(env, o, veri, simdi, ctx, y) {
-  const mevcut = await env.DB.prepare("SELECT teneke16_esik, bidon5_esik FROM yaghane WHERE id = ?")
-    .bind(o.yaghane_id)
-    .first();
+  const yesilVar = await gocStokYesilVar(env.DB);
+  if (veri.bidon_yesil_esik !== undefined && !yesilVar) {
+    throw new y.Hata(503, "GOC_GEREKLI", GOC_STOK_YESIL);
+  }
+  const mevcut = await env.DB.prepare(
+    yesilVar
+      ? "SELECT teneke16_esik, bidon5_esik, bidon_yesil_esik FROM yaghane WHERE id = ?"
+      : "SELECT teneke16_esik, bidon5_esik FROM yaghane WHERE id = ?"
+  ).bind(o.yaghane_id).first();
   const tEsik = veri.teneke16_esik === undefined ? Number(mevcut.teneke16_esik) : tamSayi(veri.teneke16_esik, 0, ESIK_EN_COK);
   const bEsik = veri.bidon5_esik === undefined ? Number(mevcut.bidon5_esik) : tamSayi(veri.bidon5_esik, 0, ESIK_EN_COK);
-  if (tEsik === null || bEsik === null) {
+  const yEsik = yesilVar
+    ? (veri.bidon_yesil_esik === undefined ? Number(mevcut.bidon_yesil_esik) : tamSayi(veri.bidon_yesil_esik, 0, ESIK_EN_COK))
+    : 10;
+  if (tEsik === null || bEsik === null || yEsik === null) {
     throw new y.Hata(400, "GECERSIZ_ISTEK", "Eşik değeri 0 ile 100.000 arasında bir tam sayı olmalı.");
   }
-  await env.DB.prepare("UPDATE yaghane SET teneke16_esik = ?, bidon5_esik = ? WHERE id = ?")
-    .bind(tEsik, bEsik, o.yaghane_id)
-    .run();
+  if (yesilVar) {
+    await env.DB.prepare("UPDATE yaghane SET teneke16_esik = ?, bidon5_esik = ?, bidon_yesil_esik = ? WHERE id = ?")
+      .bind(tEsik, bEsik, yEsik, o.yaghane_id)
+      .run();
+  } else {
+    await env.DB.prepare("UPDATE yaghane SET teneke16_esik = ?, bidon5_esik = ? WHERE id = ?")
+      .bind(tEsik, bEsik, o.yaghane_id)
+      .run();
+  }
   const uyariSayisi = await stokEsikDenetle(env.DB, o.yaghane_id, o.gun_baslangic, simdi);
   if (uyariSayisi > 0) {
     y.patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "STOK_UYARI");
@@ -915,7 +961,10 @@ async function ambalajHareketYaz(env, o, veri, simdi, ctx, y) {
     return y.json({ hareket: ambalajHareketSatiri(once), tekrar: true });
   }
   if (!AMBALAJ_TURLERI.includes(veri.tur)) {
-    throw new y.Hata(400, "GECERSIZ_ISTEK", "Ambalaj türü TENEKE16, BIDON5 ya da DIGER olmalı.");
+    throw new y.Hata(400, "GECERSIZ_ISTEK", "Ambalaj türü TENEKE16, BIDON5, BIDON_YESIL ya da DIGER olmalı.");
+  }
+  if (veri.tur === "BIDON_YESIL" && !(await gocStokYesilVar(env.DB))) {
+    throw new y.Hata(503, "GOC_GEREKLI", GOC_STOK_YESIL);
   }
   const yon = veri.yon === undefined ? "GIRIS" : veri.yon;
   if (!YONLER.includes(yon)) {

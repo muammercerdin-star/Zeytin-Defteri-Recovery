@@ -166,5 +166,114 @@ async function ortamKur(ekGocler = []) {
   esit(gunRes.body.sira.find((x) => x.id === sRes.body.id).uretici_id, uRes.body.uretici.id, "K2 /gun satırında uretici_id döner");
 }
 
+// ---------------------------------------------------------------- K8d: goc-stok-2.sql (≥50 satır koruma, 2. çalıştırma güvenliği, BIDON_YESIL teslim düşümü & geri alım)
+{
+  const e = await ortamKur(["goc-kasa-acilis.sql"]);
+  const yaghane = await e.db.prepare("SELECT id FROM yaghane WHERE kisa_ad = ?").bind(KISA).first();
+
+  // 1) Göç öncesi: BIDON_YESIL elle hareketi 503 GOC_GEREKLI, ama teslim yine çalışır
+  const gocsuzAmb = await e.istek("POST", "/api/yaghane/ambalaj", {
+    op_id: "op-k8-gocsuz-yesil",
+    tur: "BIDON_YESIL",
+    yon: "GIRIS",
+    adet: 10,
+  }, e.O);
+  esit([gocsuzAmb.status, gocsuzAmb.body.hata], [503, "GOC_GEREKLI"], "K8d göçsüz DB'de BIDON_YESIL 503 GOC_GEREKLI");
+
+  // 2) En az 50 (55) satırlı dolu ambalaj_hareket tablosu oluştur (tüm sütun varyasyonlarıyla)
+  const turler = ["TENEKE16", "BIDON5", "DIGER"];
+  for (let i = 1; i <= 55; i++) {
+    const tur = turler[i % 3];
+    const yon = i % 4 === 0 ? "CIKIS" : "GIRIS";
+    const adet = (i % 7) + 1;
+    const siraId = i % 5 === 0 ? i : null;
+    const aciklama = i % 2 === 0 ? "1." + ("k8satir" + i).padEnd(40, "x") : null;
+    const silindi = i % 11 === 0 ? 1 : 0;
+    await e.db.prepare(
+      "INSERT INTO ambalaj_hareket (yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(yaghane.id, tur, adet, yon, siraId, aciklama, T - i * 60000, "op-k8-dolu-" + i, silindi).run();
+  }
+  const onceSatirlar = (await e.db.prepare("SELECT * FROM ambalaj_hareket ORDER BY id ASC").all()).results;
+  esit(onceSatirlar.length, 55, "K8d göç öncesi ambalaj_hareket 55 satır içerir (>= 50)");
+
+  // 3) goc-stok-2.sql uygula ve satır sayısı + tüm içerikleri birebir karşılaştır
+  const goc2Sql = readFileSync(join(dir, "goc-stok-2.sql"), "utf8");
+  e.db.exec(goc2Sql);
+  S.sutunOnbellegiSifirla();
+  const sonraSatirlar = (await e.db.prepare("SELECT * FROM ambalaj_hareket ORDER BY id ASC").all()).results;
+  esit(sonraSatirlar.length, onceSatirlar.length, "K8d göç sonrası satır sayısı korunur (55 = 55)");
+  esit(sonraSatirlar, onceSatirlar, "K8d göç sonrası 55 satırın tüm sütun içerikleri birebir aynı");
+
+  // 3 indeksin korunduğunu doğrula
+  const indeksler = (await e.db.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ambalaj_hareket' ORDER BY name ASC"
+  ).all()).results.map((r) => r.name).filter((ad) => !ad.startsWith("sqlite_autoindex_"));
+  esit(indeksler, ["ambalaj_sira", "ambalaj_tur", "ambalaj_yaghane"], "K8d göç sonrası 3 ambalaj_hareket indeksi korunur");
+
+  // 4) Göç ikinci kez çalıştırılırsa hata verip durur ve mevcut 55 satıra zarar vermez
+  let ikinciHata = "";
+  try {
+    e.db.exec(goc2Sql);
+  } catch (err) {
+    ikinciHata = String(err && err.message ? err.message : err);
+  }
+  check(/duplicate column/i.test(ikinciHata), "K8d goc-stok-2.sql ikinci çalıştırmada duplicate column ile durur (" + ikinciHata + ")");
+  const ikinciSonra = (await e.db.prepare("SELECT * FROM ambalaj_hareket ORDER BY id ASC").all()).results;
+  esit(ikinciSonra, onceSatirlar, "K8d ikinci çalıştırma sonrası 55 satır hiç bozulmaz");
+
+  // 5) Göç sonrası BIDON_YESIL girişi, teslimde düşümü, eşik uyarısı ve 30 dk geri alımı
+  const g1 = await e.istek("POST", "/api/yaghane/ambalaj", {
+    op_id: "op-k8-yesil-giris-1",
+    tur: "BIDON_YESIL",
+    yon: "GIRIS",
+    adet: 20,
+  }, e.O);
+  esit([g1.status, g1.body.stok.BIDON_YESIL.mevcut, g1.body.esik.bidon_yesil_esik], [201, 20, 10], "K8d BIDON_YESIL alım girişi 20 adet, varsayılan eşik 10");
+
+  const esikRes = await e.istek("POST", "/api/yaghane/ambalaj", {
+    islem: "esik",
+    teneke16_esik: 20,
+    bidon5_esik: 20,
+    bidon_yesil_esik: 19,
+  }, e.O);
+  esit([esikRes.status, esikRes.body.esik.bidon_yesil_esik], [200, 19], "K8d yeşil bidon eşiği 19 olarak güncellendi");
+
+  const uOp = "op-k8-uretici";
+  const uSif = await A.kayitSifrele(e.veriA, KISA, "uretici", uOp, { ad: "Ayşe Yılmaz", koy: "Ortahan", not: "" });
+  const uRes = await e.istek("POST", "/api/yaghane/uretici", { op_id: uOp, veri_sifreli: uSif }, e.O);
+  const siraAc = await e.istek("POST", "/api/yaghane/sira", { op_id: "op-k8-sira", kasa: 10, kg: 600, uretici_id: uRes.body.uretici.id }, e.O);
+  const sid = siraAc.body.id;
+  await e.istek("POST", "/api/yaghane/sira/" + sid + "/baslat", { op_id: "op-k8-bas" }, e.O);
+  await e.istek("POST", "/api/yaghane/sira/" + sid + "/bitti", { op_id: "op-k8-bit", yag_kg: 110 }, e.O);
+
+  const teslimOp = "op-k8-teslim-1234";
+  const tRes = await e.istek("POST", "/api/yaghane/sira/" + sid + "/teslim", {
+    op_id: teslimOp,
+    uretici_id: uRes.body.uretici.id,
+    hareketler: [],
+    kasa: [],
+    stok: { hak_lt: 0, emanet_lt: 0, teneke16: 0, bidon5: 0, bidon_yesil: 2, bidon_yesil_op_id: teslimOp + "-ay" },
+  }, e.O);
+  esit([tRes.status, tRes.body.stok], [200, 1], "K8d teslimde 2 yeşil bidon stoktan düşüldü");
+
+  const ambSonra = await e.istek("GET", "/api/yaghane/ambalaj", undefined, e.O);
+  esit(
+    [ambSonra.body.stok.BIDON_YESIL.mevcut, ambSonra.body.stok.BIDON_YESIL.cikis, ambSonra.body.stok.BIDON_YESIL.uyari],
+    [18, 2, true],
+    "K8d teslim sonrası yeşil bidon stoğu 20 → 18 (<19 eşik uyarısı)"
+  );
+
+  const olaylar = (await e.istek("GET", "/api/yaghane/olaylar", undefined, e.O)).body.olaylar;
+  const yesilUyari = olaylar.filter((x) => x.kod === "STOK_UYARI" && x.stok_tur === "BIDON_YESIL");
+  esit([yesilUyari.length, yesilUyari[0].eski, yesilUyari[0].yeni], [1, 19, 18], "K8d BIDON_YESIL STOK_UYARI olayı yazıldı");
+
+  // 30 dk teslim geri alımında yeşil bidon stoğu 18 → 20'ye döner
+  const geriRes = await e.istek("POST", "/api/yaghane/sira/" + sid + "/geri", { op_id: "op-k8-geri", beklenen: "teslim" }, e.O);
+  esit(geriRes.status, 200, "K8d teslim geri alındı");
+  const ambGeri = await e.istek("GET", "/api/yaghane/ambalaj", undefined, e.O);
+  esit(ambGeri.body.stok.BIDON_YESIL.mevcut, 20, "K8d teslim geri alınınca yeşil bidon stoğu 20'ye döndü");
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (sunucu)");
 process.exit(bad ? 1 : 0);

@@ -1548,8 +1548,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const parca of ['sayfaKabi("kasa", kasaDefteriKabi("kasa"))', 'sayfaKabi("masraflar", kasaDefteriKabi("masraflar"))', 'sayfaKabi("gunsonu", kasaDefteriKabi("gunsonu"))', "kasaDefteriVerisi(veri, anahtarDurumu);", "kasaDefteriSayfa(panel.sayfa);", "kasaUstDugmeleri()", "gunsonu: gunSonuAcikMi()"]) {
     check(pj4.includes(parca), "panel.js bağlantısı: " + parca);
   }
-  // Gösterge kartı (#ozet): kasa defteri açıkken; çözülemezse "—" ve "kasa okunamadı", hata paneli bozmaz.
-  check(kd.includes('kap.id = "ozet-kasa"') && kd.includes('"Kasa · bugün net"') && kd.includes('"kasa okunamadı"') && /catch \{\n    gostergeCiz\(null\);/.test(kd), "gösterge kasa kartı: '—' yedeği ve hata yakalama");
+  // Gösterge kartı (#ozet): kasa defteri açıkken; çözülemezse "—" ve "kasa okunamadı", hata paneli bozmaz (YD17.1 K8b: Çekmecedeki nakit).
+  check(kd.includes('kap.id = "ozet-kasa"') && kd.includes('"Çekmecedeki nakit"') && kd.includes('"kasa okunamadı"') && /catch \{\n    gostergeCiz\(null\);/.test(kd), "gösterge kasa kartı: '—' yedeği ve hata yakalama");
   check(kd.includes("GOSTERGE_SATIR = 6"), "gösterge: son 6 kasa hareketi");
   const korunan = ["havuzcu.html", "tv.html", "js/havuzcu.js", "js/tv.js", "js/gosterge.js", "js/ozet.js", "js/ofis.js"].map((f) => readFileSync(join(web, "yaghane", f), "utf8")).join("");
   check(!/kasaDefteri|kasaHesap|kasa_hareket|gun_kapanis/.test(korunan), "havuzcu, TV, gösterge hesapları ve ofis.js kasa defterine bağlanmadı");

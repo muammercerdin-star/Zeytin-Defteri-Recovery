@@ -92,6 +92,11 @@ export async function gocKasaAcilisVar(db) {
   return sutunVar(db, "kasa_acilis", "gun");
 }
 
+/** goc-stok-2.sql (YD17.1 K8d) uygulanmış mı: yeşil bidon stok türü (BIDON_YESIL) ve eşiği. */
+export async function gocStokYesilVar(db) {
+  return sutunVar(db, "yaghane", "bidon_yesil_esik");
+}
+
 /** goc-kantar.sql'in eklediği sira sütunları (T8: brüt / ara / dara tartım, şifreli plaka, kaynak). */
 export const GOC_KANTAR_SUTUNLARI = [
   ["sira", "brut_kg"],

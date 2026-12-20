@@ -15,6 +15,9 @@ const M = await yukle("musteri.js");
 const A = await yukle("anahtar.js");
 const EK = await yukle("etiketKuyrugu.js");
 const SH = await yukle("sahaHesap.js");
+const STH = await yukle("stokHesap.js");
+const VH = await yukle("v6Hesap.js");
+const VP = await yukle("v6ParaHesap.js");
 
 let n = 0;
 let bad = 0;
@@ -210,6 +213,62 @@ function esit(a, b, m) {
 
   const ortJs = oku(js, "ortak.js");
   check(ortJs.includes('hedef.textContent = deger ? "Duraklatılıyor…" : "Devam ediliyor…";'), "K7 Duraklat onayında anında Duraklatılıyor… görünür");
+}
+
+// ---------------------------------------------------------------- K8: Gün sonu veresiye & yeşil bidon, Gösterge nakit/kart, yazdırmasız kapatma, stok & ReferenceError düzeltmesi
+{
+  const GUN = "2026-12-20";
+  const MS = Date.parse("2026-12-20T09:00:00Z"); // 12:00 Türkiye
+  const veri = {
+    gun: GUN,
+    ozet: { bekleyen: 0, bekleyen_kg: 0, islenen_kg: 1200, yag_kg: 220 },
+    ayar: { kasa_acik: 1, kasa_gunu: GUN, gun_baslangic: "05:00", ucret_kg: 4, teneke16_kurus: 10000, bidon5_kurus: 4000, bidon_yesil_kurus: 55000 },
+    sira: [{ sira_no: 1, kod: "1111", gun: GUN, durum: "bitti", teslim: MS, kg: 1200, yag_kg: 220, hak_yag: 0 }],
+  };
+  const cariSatirlar = [
+    // 4.800 TL veresiye (sıkım 3.700 + 2 yeşil bidon 1.100, tahsilat yok)
+    { id: 1, tur: "SIKIM", yon: "B", tutar_kurus: 370000, zaman: MS, silindi: 0 },
+    { id: 2, tur: "TENEKE", kap: "bidon_yesil", adet: 2, yon: "B", tutar_kurus: 110000, zaman: MS, silindi: 0 },
+    // Dünkü kayıt bugüne karışmaz
+    { id: 3, tur: "SIKIM", yon: "B", tutar_kurus: 999900, zaman: MS - 86400000, silindi: 0 },
+  ];
+  const stokOzet = {
+    depo: { emanet_toplam_lt: 0 },
+    ambalaj: {
+      stok: { TENEKE16: { mevcut: 50, esik: 20 }, BIDON5: { mevcut: 30, esik: 20 }, BIDON_YESIL: { mevcut: 18, esik: 10 }, DIGER: { mevcut: 0, esik: null } },
+      hareketler: [{ tur: "BIDON_YESIL", yon: "CIKIS", adet: 2, sira_no: 1, zaman: MS, silindi: 0 }],
+    },
+  };
+  const gs = VP.gunSonuKartlari(veri, stokOzet, true, cariSatirlar);
+  check(gs[2].deger === "2 adet · 1.100 TL", "K8a Gün sonu satılan yeşil bidon adedi ve tutarı (" + gs[2].deger + ")");
+  check(gs[2].alt.includes("Yeşil bidon 2 (1.100 TL)"), "K8a Gün sonu alt metinde yeşil bidon adedi ve tutarı (" + gs[2].alt + ")");
+  check(gs[3].deger === "4.800 TL", "K8a Gün sonu bugün yazılan veresiye toplamı (" + gs[3].deger + ")");
+  check(gs[3].alt.includes("Borç 4.800 TL · Tahsilat 0 TL"), "K8a Gün sonu veresiye borç/tahsilat kırılımı (" + gs[3].alt + ")");
+
+  // K8b: Ayşe Hanım senaryosu — 2.000 TL devir + 8.200 TL nakit + 6.550 TL kart → Çekmecedeki nakit 10.200 TL, Kart 6.550 TL ayrı satır
+  const kasaSatir = [
+    { yon: "G", tutar_kurus: 820000, sekil: "nakit", kaynak: "CARI", iptal: 0 },
+    { yon: "G", tutar_kurus: 655000, sekil: "kart", kaynak: "CARI", iptal: 0 },
+  ];
+  const kKart = VH.v6UstKartlar(veri, kasaSatir, false, { devir: 200000, cozulemedi: false })[2];
+  esit(kKart.deger, "Çekmecedeki nakit: 10.200 TL", "K8b Göstergede çekmecedeki nakit kartla karışmaz");
+  esit(kKart.alt, "Kart: 6.550 TL", "K8b Göstergede kart ayrı satır");
+
+  // K8d: Stokta yeşil bidon ayrı tür, teslimde düşüm planı ve bugünkü teslim çıkışı
+  check(STH.AMBALAJ_TURLERI.some(([kod, ad]) => kod === "BIDON_YESIL" && ad === "Yeşil bidon"), "K8d AMBALAJ_TURLERI içinde BIDON_YESIL var");
+  const plan = STH.teslimStokPlani({ teslimOp: "op-k8-teslim-1234", hakLt: 0, emanetLt: 0, teneke16: 0, bidon5: 0, bidonYesil: 2 });
+  esit([plan.bidon_yesil, plan.bidon_yesil_op_id], [2, "op-k8-teslim-1234-ay"], "K8d teslimStokPlani bidon_yesil üretir");
+  const ambK = VP.ambalajKartlari(stokOzet.ambalaj, veri.ayar, GUN);
+  esit(ambK.kartlar[3].deger, "2 adet", "K8d Stok ekranı Bugün teslim çıkışı 2 yeşil bidonu sayar");
+  check(ambK.kartlar[3].alt.includes("Yeşil satış: 550 TL"), "K8d Stok ekranı yeşil bidon satış fiyatını gösterir");
+
+  // K8c + yan bulgu: Gün sonunda "Günü kapat (yazdırmadan)" var ve ReferenceError blokları temizlendi
+  const kdJs = oku(js, "kasaDefteri.js");
+  check(kdJs.includes('kapatFissiz.id = "gunsonu-kapat-fissiz"') && kdJs.includes('"Günü kapat (yazdırmadan)"'), "K8c Günü kapat (yazdırmadan) düğmesi mevcut");
+  check(kdJs.includes("if (!fissiz) {\n      gunSonuFisiYazdir("), "K8c fissiz=true iken yazdırma atlanır, sonradan yazdırılabilir");
+  const dugmeFn = kdJs.slice(kdJs.indexOf("function gunSonuDugmeleri("), kdJs.indexOf("function gunSonuHesabi("));
+  const yazdirFn = kdJs.slice(kdJs.indexOf("function yazdir("), kdJs.indexOf("async function gunuKapat("));
+  check(!dugmeFn.includes("g.kantarOnay") && !yazdirFn.includes("g.kantarOnay"), "K8 yan bulgu: kasaDefteri.js gunSonuDugmeleri/yazdir ReferenceError blokları kaldırıldı");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD17.1 kullanılabilirlik (web)");

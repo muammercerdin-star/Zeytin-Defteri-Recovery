@@ -6,7 +6,7 @@
 // Veri ekrana yalnız textContent ile yazılır; isim gösterilmez. Kasa tutarları kasaDefteri önbelleğinden okunur.
 import { el } from "./ortak.js";
 import { gostergeHaftaSerisi } from "./gosterge.js";
-import { gunSonuAcikMi, kasaBugunSatirlari } from "./kasaDefteri.js";
+import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari } from "./kasaDefteri.js";
 import { YOK, dikkatSeridi, kasaSekilOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
@@ -156,7 +156,7 @@ function kartCiz(k) {
 }
 
 function kartlarCiz(kasaSatirlari) {
-  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi());
+  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri());
   for (const k of kartlar) {
     kartCiz(k);
   }

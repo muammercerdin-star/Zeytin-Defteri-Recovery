@@ -254,6 +254,9 @@ async function cariCek() {
   if (k.yardim.listeCiz) {
     k.yardim.listeCiz();
   }
+  if (k.yardim.cariGuncellendi) {
+    k.yardim.cariGuncellendi();
+  }
   return true;
 }
 
@@ -292,6 +295,11 @@ export function ureticilerYukle() {
 /** Bellekte çözülmüş üretici listesi (kantar plaka hafızası için). */
 export function ureticiListesiAl() {
   return k.ureticiler.slice();
+}
+
+/** YD17.1 (K8a): Gün sonu kartları için bellekte çözülmüş cari hareketleri (salt okunur kopya; yüklenmediyse null). */
+export function cariV6Hareketleri() {
+  return k.yuklendi ? k.hareketler.slice() : null;
 }
 
 /** Kantar ekranından hızlı yeni üretici ekler (isteğe bağlı ilk araç/dara ile). */
@@ -588,6 +596,9 @@ export async function kasaSayfa(sayfa, kimlik) {
   }
   const kap = k.kaplar.get(sayfa);
   if (!kap) {
+    if (sayfa === "gunsonu" && kasaHazir() && !k.yuklendi) {
+      void cariYukle();
+    }
     return;
   }
   if (!kasaHazir()) {
@@ -1750,6 +1761,7 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
         emanetLt: sayiOku(h.dag.emanet),
         teneke16: h.ambalaj.teneke,
         bidon5: h.ambalaj.bidon,
+        bidonYesil: h.ambalaj.yesilBidon,
       });
       const fisEk = { ureticiId: t.ureticiId, dagitim: fisDagitimBilgisi(h.dag) };
       const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
@@ -1812,7 +1824,18 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
     const kayitDag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, teslimYag);
     const kayitHak = yuvarla2(Math.max(0, Number(s.yag_kg) - teslimYag));
     const fisEk = { ureticiId: t.ureticiId, dagitim: fisDagitimBilgisi(kayitDag) };
-    teslimStokEkle(govde, { teslimOp: t.teslimOp, hakLt: kayitHak, emanetLt: sayiOku(kayitDag.emanet), teneke16: Math.floor(sayiOku(kayitDag.teneke)), bidon5: Math.floor(sayiOku(kayitDag.bidon)) });
+    const kayitYesil = t.kayitli
+      .filter((x) => x && !x.cozulemedi && !x.silindi && x.tur === "TENEKE" && x.kap === "bidon_yesil")
+      .reduce((top, x) => top + Math.max(0, Math.floor(Number(x.adet) || 0)), 0);
+    const yesilAdet = kayitYesil > 0 ? kayitYesil : Math.max(0, Math.floor(Number(s.dolum && s.dolum.yesil_fabrika_adet) || 0));
+    teslimStokEkle(govde, {
+      teslimOp: t.teslimOp,
+      hakLt: kayitHak,
+      emanetLt: sayiOku(kayitDag.emanet),
+      teneke16: Math.floor(sayiOku(kayitDag.teneke)),
+      bidon5: Math.floor(sayiOku(kayitDag.bidon)),
+      bidonYesil: yesilAdet,
+    });
     const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
     if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
       const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);

@@ -156,7 +156,8 @@ function ornek() {
     { yon: "G", tutar_kurus: 99900, sekil: "nakit", kaynak: "CARI", iptal: 1 },
   ];
   const k2 = H.v6UstKartlar(v, kasaSatir, true)[2];
-  esit([k2.deger, k2.alt, k2.rozet, k2.baglanti.href], ["4.800 TL net kasa", "Giren: 4.900 TL · Çıkan: 100 TL", "Gün sonu açık", "#kasa"], "kasa kartı (iptal sayılmaz)");
+  // YD17.1 (K8b): Göstergede "Çekmecedeki nakit" ve "Kart" ayrı satır (4.500 nakit - 100 nakit masraf = 4.400; 0 kart; 400 havale).
+  esit([k2.deger, k2.alt, k2.rozet, k2.baglanti.href], ["Çekmecedeki nakit: 4.400 TL", "Kart: 0 TL · Havale: 400 TL", "Gün sonu açık", "#kasa"], "kasa kartı (iptal sayılmaz, nakit ve kart ayrı)");
   esit(H.kasaSekilOzeti(kasaSatir), ["Nakit: 4.500 TL", "Kart: 0 TL", "IBAN / Havale: 400 TL", "Hakkı yağ kesintisi: —"], "kasa şekil özeti");
   esit(H.kasaSekilOzeti(null), null, "kasa yoksa şekil özeti yok");
   const kapali = ornek();
