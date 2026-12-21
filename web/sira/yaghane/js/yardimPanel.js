@@ -7,6 +7,7 @@
 // - Panel kapalıyken /api/yaghane/destek/talep HİÇ okunmaz; açıkken 30 sn'de bir okunur.
 // - Destek oturumunda talep açılamaz. Göç yoksa durum kartları çalışır, "Destek iste" gizlenir.
 import { SURUM } from "./surum.js";
+import { cozumKartiDom } from "./cozumKartlari.js";
 import { destekModu } from "./destekGorunum.js";
 import { kuyrukSayisi } from "./guncelle.js";
 import { buSayfa, notTemizle, sonHatalar } from "./hataBildir.js";
@@ -207,15 +208,10 @@ function talepBolumuCiz(talep) {
   const meta = el("p", "yardim-talep-meta", "Arıza kodu: " + talep.ariza_kodu + " · " + trSaat(talep.olusturma));
   bolum.append(meta);
 
-  if (typeof y.cozumCiz === "function") {
-    const kart = y.cozumCiz(talep);
-    if (kart) {
-      bolum.append(kart);
-    }
-  } else {
-    const kutu = el("div", "yardim-cozum-kutu");
-    kutu.append(el("p", null, "Talebiniz alındı (" + talep.ariza_kodu + "). Destek ekibi inceleyecek."));
-    bolum.append(kutu);
+  const cozumFn = typeof y.cozumCiz === "function" ? y.cozumCiz : cozumKartiDom;
+  const kart = cozumFn(talep);
+  if (kart) {
+    bolum.append(kart);
   }
 
   if (talep.cevap_metni) {
