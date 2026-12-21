@@ -66,3 +66,5 @@ node --no-warnings tests/sira_worker/yd17_3.mjs
 node --no-warnings tests/sira_worker/yd17_4.mjs
 # YD18 (D6): arıza kodu kataloğu, sunucu hata eşlemesi, L-kodları (D1 sınır) ve kota_sayac.
 node --no-warnings tests/sira_worker/hata_kodlari.mjs
+# YD18 (D3): destek talepleri ve goc-destek-talep.sql.
+node --no-warnings tests/sira_worker/destek_talep.mjs

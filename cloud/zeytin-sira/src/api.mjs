@@ -64,6 +64,7 @@ import { sunucuHataKodu } from "./hataKodlari.mjs";
 import { d1SinirYakala, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir, sayacBekleyen, sayacIstekArtir } from "./kota.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
+import { talepIstegi } from "./talep.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
 import {
   DUZELTME_SURESI_MESAJ,
@@ -4815,6 +4816,12 @@ async function apiYonlendir(request, env, ctx, simdi, rawDb = null) {
     }
     if (yol === "/api/yaghane/destek-islemleri" && yontem === "GET") {
       return await destekIslemleri(request, env, simdi, { Hata, json, oturumGerekli });
+    }
+    const talepCevap = await talepIstegi(yol, yontem, request, env, simdi, ctx, {
+      Hata, json, govdeOku, oturumGerekli,
+    });
+    if (talepCevap) {
+      return talepCevap;
     }
     const destekCevap = await destekIstegi(yol, yontem, request, env, simdi, ctx, {
       Hata, json, govdeOku, gizliTuz: () => gizliTuz(env), patronIteleGuvenli,

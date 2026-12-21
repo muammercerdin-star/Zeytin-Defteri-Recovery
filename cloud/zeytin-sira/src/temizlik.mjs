@@ -2,6 +2,7 @@
 // satırlar 90 gün; ondan sonra yalnız isimsiz gün toplamı kalır. Loga kişisel veri yazılmaz.
 import { GUN_MS } from "./zaman.mjs";
 import { destekTemizle } from "./destek.mjs";
+import { talepTemizle } from "./talep.mjs";
 import { cihazTemizle } from "./cihaz.mjs";
 import { izTemizle } from "./iz.mjs";
 
@@ -100,6 +101,8 @@ export async function temizle(db, simdi) {
     .bind(sinirSatir)
     .run()
     .catch(() => {});
+  // YD18 (D3): 90 günü dolan destek talepleri silinir. kota_sayac global tablodur, silinmez.
+  await talepTemizle(db, simdi);
   // YD16 (goc-dolum.sql): sira_dolum satırları FK CASCADE ile silinir; göç varsa 90 gün üstü artıklar da temizlenir.
   await db
     .prepare("DELETE FROM sira_dolum WHERE zaman <= ?")

@@ -423,3 +423,25 @@ export async function gocDurakla2Var(db) {
 export async function durakSutunu(db, onek = "") {
   return (await gocDurakla2Var(db)) ? ", " + onek + "durak_ms" : "";
 }
+
+/** goc-destek-talep.sql'in eklediği sütun ve tablolar (YD18 D3 + D6). */
+export const GOC_DESTEK_TALEP_SUTUNLARI = [
+  ["hata_kaydi", "ariza_kodu"],
+  ["destek_talep", "kod"],
+  ["kota_sayac", "gun"],
+];
+
+/** goc-destek-talep.sql tamamen uygulanmış mı. */
+export async function gocDestekTalepVar(db) {
+  for (const [tablo, sutun] of GOC_DESTEK_TALEP_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** kota_sayac tablosu var mı (goc-destek-talep.sql). */
+export async function gocKotaSayacVar(db) {
+  return sutunVar(db, "kota_sayac", "gun");
+}

@@ -73,6 +73,7 @@ export const DESTEK_IZINLI = [
   { yontem: "GET", desen: /^\/api\/yaghane\/sms$/, islem: null },
   { yontem: "GET", desen: /^\/api\/yaghane\/bakim$/, islem: null },
   { yontem: "GET", desen: /^\/api\/yaghane\/(depo|ambalaj|pirina)$/, islem: null },
+  { yontem: "GET", desen: /^\/api\/yaghane\/destek\/talep$/, islem: null },
   { yontem: "POST", desen: /^\/api\/yaghane\/hata$/, islem: null },
   { yontem: "PUT", desen: /^\/api\/yaghane\/ayar$/, islem: "ayar" },
   { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|bitti|tasi|geri)$"), islem: 2 },

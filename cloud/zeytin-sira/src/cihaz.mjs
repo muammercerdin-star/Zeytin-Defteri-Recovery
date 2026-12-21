@@ -139,6 +139,9 @@ export const CIHAZ_IZINLI = {
     { yontem: "DELETE", desen: new RegExp("^/api/yaghane/arac/" + KIMLIK + "$") },
     { yontem: "GET", desen: /^\/api\/yaghane\/nobet$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/nobet\/(baslat|bitir)$/ },
+    { yontem: "GET", desen: /^\/api\/yaghane\/destek\/talep$/ },
+    { yontem: "POST", desen: /^\/api\/yaghane\/destek\/talep$/ },
+    { yontem: "PUT", desen: new RegExp("^/api/yaghane/destek/talep/" + KIMLIK + "/sonuc$") },
   ],
   kantar: [
     { yontem: "GET", desen: /^\/api\/yaghane\/gun$/ },

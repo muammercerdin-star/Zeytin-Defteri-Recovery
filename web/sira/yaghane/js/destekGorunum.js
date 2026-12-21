@@ -66,6 +66,7 @@ const IZINLI = [
   ["GET", /^\/api\/yaghane\/sms$/],
   ["GET", /^\/api\/yaghane\/bakim$/],
   ["GET", /^\/api\/yaghane\/(depo|ambalaj|pirina)$/],
+  ["GET", /^\/api\/yaghane\/destek\/talep$/],
   ["POST", /^\/api\/yaghane\/hata$/],
   ["PUT", /^\/api\/yaghane\/ayar$/],
   ["POST", new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|bitti|tasi|geri)$")],
