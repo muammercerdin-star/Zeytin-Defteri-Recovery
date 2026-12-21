@@ -17,6 +17,7 @@ export const ESIK_90 = 0.9;
 
 const dbDurumlari = new WeakMap();
 const dbSarmallari = new WeakMap();
+const sayacDurumlari = new WeakMap();
 let bildirimKancasi = null;
 
 /** D4 (Telegram) kota ve D1 sınır uyarıları için bildirim kancasını bağlar. */
@@ -46,7 +47,79 @@ export function kotaDurumSifirla(rawDb) {
   if (rawDb) {
     dbDurumlari.delete(rawDb);
     dbSarmallari.delete(rawDb);
+    sayacDurumlari.delete(rawDb);
   }
+}
+
+function sayacDurumAl(rawDb) {
+  let d = sayacDurumlari.get(rawDb);
+  if (!d) {
+    d = { gun: "", bekleyen: 0, sonYazma: 0, yaziyor: false };
+    sayacDurumlari.set(rawDb, d);
+  }
+  return d;
+}
+
+/**
+ * YD18 (D6b) — Mevcut sayac tablosu için bellek biriktirmeli yazıcı.
+ * İlk istekte hemen yazar (testler ve soğuk başlangıç için istek_bugun > 0 korunur);
+ * sonrasında en çok dakikada bir tek toplu UPSERT ile yazar (D1 yazma kotasını yarıya indirir).
+ */
+export function sayacIstekArtir(rawDb, ctx, simdi) {
+  if (!rawDb) {
+    return null;
+  }
+  const ham = rawDb._hamDb || rawDb;
+  const d = sayacDurumAl(ham);
+  const gun = utcGunu(simdi);
+  const yazilacak = [];
+  if (d.gun && d.gun !== gun && d.bekleyen > 0) {
+    yazilacak.push({ gun: d.gun, n: d.bekleyen });
+    d.bekleyen = 0;
+  }
+  d.gun = gun;
+  d.bekleyen += 1;
+  const ilkIstek = d.sonYazma === 0;
+  const sureDoldu = d.sonYazma > 0 && simdi - d.sonYazma >= KOTA_YAZMA_ARALIK_MS;
+  if ((ilkIstek || sureDoldu) && !d.yaziyor) {
+    yazilacak.push({ gun: d.gun, n: d.bekleyen });
+    d.bekleyen = 0;
+    d.sonYazma = simdi;
+  }
+  if (yazilacak.length === 0) {
+    return null;
+  }
+  d.yaziyor = true;
+  const is = (async () => {
+    try {
+      for (const p of yazilacak) {
+        await ham
+          .prepare("INSERT INTO sayac (gun, n) VALUES (?, ?) ON CONFLICT(gun) DO UPDATE SET n = n + excluded.n")
+          .bind(p.gun, p.n)
+          .run()
+          .catch(() => null);
+      }
+    } finally {
+      d.yaziyor = false;
+    }
+  })();
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(is);
+  }
+  return is;
+}
+
+/** Henüz sayac tablosuna yazılmamış bellek içi bugünkü istek artışı. */
+export function sayacBekleyen(rawDb, simdi) {
+  if (!rawDb) {
+    return 0;
+  }
+  const ham = rawDb._hamDb || rawDb;
+  const d = sayacDurumlari.get(ham);
+  if (!d || d.gun !== utcGunu(simdi)) {
+    return 0;
+  }
+  return d.bekleyen;
 }
 
 /** Testler için mevcut bellek tamponunun anlık kopyası. */

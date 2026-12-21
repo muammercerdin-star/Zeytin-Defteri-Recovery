@@ -243,7 +243,22 @@ function esit(a, b, m) {
   await Promise.allSettled(arka61);
   const satirSonra = await db.prepare("SELECT * FROM kota_sayac WHERE gun = '2026-12-21'").first();
   esit(satirSonra.istek, 6, "61 sn sonra 6 istek toplu yazıldı");
-  check(satirSonra.rows_written >= 6, "D1 rows_written toplandı (" + satirSonra.rows_written + ")");
+  // D6b: sayac tablosu da bellek biriktirmeli: 1. istekte hemen 1, sonraki 4 istekte 0 yazma, 61 sn sonra toplu +5 = 6
+  const sayacSonra = await db.prepare("SELECT n FROM sayac WHERE gun = '2026-12-21'").first();
+  esit(sayacSonra.n, 7, "sayac: göçsüz 1 + 1. istek 1 + 61 sn sonra toplu +5 = 7");
+  // Aynı dakika içinde 3 ek istekte sayac DB'ye yazılmaz, bellek artar
+  for (let i = 1; i <= 3; i++) {
+    const arka = [];
+    await handle(new Request(env.SITE_ORIGIN + "/api/saglik"), env, { waitUntil(p) { arka.push(p); } }, T + 61000 + i * 1000);
+    await Promise.allSettled(arka);
+  }
+  esit((await db.prepare("SELECT n FROM sayac WHERE gun = '2026-12-21'").first()).n, 7, "sayac: 60 sn içinde D1'e ek yazma yapılmaz");
+  esit(K.sayacBekleyen(db, T + 65000), 3, "sayac: 3 istek bellekte birikti");
+  const arka125 = [];
+  await handle(new Request(env.SITE_ORIGIN + "/api/saglik"), env, { waitUntil(p) { arka125.push(p); } }, T + 125000);
+  await Promise.allSettled(arka125);
+  esit((await db.prepare("SELECT n FROM sayac WHERE gun = '2026-12-21'").first()).n, 11, "sayac: 60 sn sonra +4 toplu yazıldı (7 -> 11)");
+  esit(K.sayacBekleyen(db, T + 125000), 0, "sayac: yazma sonrası bellek sıfırlandı");
 
   // %70 ve %90 eşikleri (her biri günde en çok bir kez)
   const uyarilar = [];

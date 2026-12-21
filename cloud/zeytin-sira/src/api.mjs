@@ -61,7 +61,7 @@ import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyon
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { hataBildirimi } from "./hata.mjs";
 import { sunucuHataKodu } from "./hataKodlari.mjs";
-import { d1SinirYakala, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir } from "./kota.mjs";
+import { d1SinirYakala, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir, sayacBekleyen, sayacIstekArtir } from "./kota.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
@@ -196,15 +196,10 @@ function sayi(deger, alt, ust) {
 }
 
 async function istekSay(env, ctx, simdi) {
-  const is = env.DB.prepare("INSERT INTO sayac (gun, n) VALUES (?, 1) ON CONFLICT(gun) DO UPDATE SET n = n + 1")
-    .bind(utcGunu(simdi))
-    .run()
-    .catch(() => null);
-  if (ctx && typeof ctx.waitUntil === "function") {
-    ctx.waitUntil(is);
-    return;
+  const is = sayacIstekArtir(env.DB, ctx, simdi);
+  if (is && (!ctx || typeof ctx.waitUntil !== "function")) {
+    await is;
   }
-  await is;
 }
 
 // ===================================================================== GİRİŞ
@@ -520,7 +515,7 @@ async function gunListesi(request, env, ctx, simdi) {
       sezon_randiman: sezonOzet.randiman,
       sezon_yagsiz: sezonOzet.yagsiz,
     },
-    istek_bugun: Number(sayac?.n || 0),
+    istek_bugun: Number(sayac?.n || 0) + sayacBekleyen(env.DB, simdi),
     isabet,
     sira: h.sira,
     yetki,
