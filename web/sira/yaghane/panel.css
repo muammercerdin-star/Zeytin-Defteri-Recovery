@@ -580,7 +580,8 @@ html.yeni-panel .fis-alan.a4 tr.ters td { font-style: italic; }
   .panel-ust { align-items: stretch; flex-direction: column; }
   .panel-araclar { flex-wrap: wrap; }
   .panel-araclar .ara-kutu { flex: 1 1 100%; min-width: 0; max-width: none; }
-  .panel-araclar #durakla-yer, .panel-araclar #yeni-ac { flex: 1 1 0; }
+  /* YD18.3 (Ç3a): flex-basis: 0, #saha-ust-dugme yanında sarma hesabını 0 sayıp 3 düğmeyi tek satıra sıkıştırıyordu (390 px'te taşma). */
+  .panel-araclar #durakla-yer, .panel-araclar #yeni-ac { flex: 1 1 auto; }
   .panel-araclar #durakla-yer button { width: 100%; }
   /* Gösterge paneli: kartlar iki sütun, bölümler tek sütun; hat kutusu alt alta. */
   .panel-ozet-kartlar { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

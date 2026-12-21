@@ -651,6 +651,27 @@ const temelCihaz = {
   esit(s.baglantiSonra.ls.zs_cihaz_ayar, '{"kantar_acik":true,"kabul_acik":true}', "2d /gun sonrası zs_cihaz_ayar güncel");
 }
 
+// ===================================================================== 3) Ç3(a) dar ekran araç sarma ve Ç3(b) H5 belge-göreli ölçüm
+{
+  const panelCss = readFileSync(join(yag, "panel.css"), "utf8");
+  const medya900 = panelCss.slice(panelCss.indexOf("@media (max-width: 900px)"));
+  check(
+    medya900.includes(".panel-araclar #durakla-yer, .panel-araclar #yeni-ac { flex: 1 1 auto; }"),
+    "Ç3a: @media (max-width: 900px) içinde #durakla-yer ve #yeni-ac flex: 1 1 auto (390 px yatay taşma yok)"
+  );
+  check(
+    !medya900.includes(".panel-araclar #durakla-yer, .panel-araclar #yeni-ac { flex: 1 1 0; }"),
+    "Ç3a: eski flex: 1 1 0 kuralı kaldırıldı"
+  );
+
+  const e2eJs = readFileSync(join(root, "tests/sira_e2e/e2e.mjs"), "utf8");
+  check(
+    e2eJs.includes('document.querySelector(".panel-ust").getBoundingClientRect().top + window.scrollY') &&
+      e2eJs.includes("ust.getBoundingClientRect().top + window.scrollY"),
+    "Ç3b: e2e.mjs H5 kayma ölçümü belge-göreli (top + window.scrollY)"
+  );
+}
+
 if (bad) {
   console.log("FAIL " + (n - bad) + "/" + n + " YD18.3 borçlar (web)");
   process.exit(1);

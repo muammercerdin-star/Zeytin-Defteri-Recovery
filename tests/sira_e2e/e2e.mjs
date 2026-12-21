@@ -955,7 +955,8 @@ try {
     const etiket = (kart.querySelector(".panel-saha-etiket").textContent || "").trim();
     const baslik = (kart.querySelector(".panel-saha-baslik").textContent || "").trim();
     const alt = (kart.querySelector(".panel-saha-alt").textContent || "").trim();
-    const ustTop = Math.round(document.querySelector(".panel-ust").getBoundingClientRect().top);
+    // YD18.3 (Ç3b): 390×844'te #saha-teslim-et tıklanırken sayfa aşağı kayar; düzen kayması belge-göreli (top + scrollY) ölçülür.
+    const ustTop = Math.round(document.querySelector(".panel-ust").getBoundingClientRect().top + window.scrollY);
     const m = /(\d+)/.exec(etiket);
     return { baslik, alt, ustTop, sayi: m ? Number(m[1]) : 0 };
   });
@@ -978,7 +979,7 @@ try {
     const ust = document.querySelector(".panel-ust");
     return {
       metin: (m ? m.textContent : "").trim(),
-      ustTop: Math.round(ust.getBoundingClientRect().top),
+      ustTop: Math.round(ust.getBoundingClientRect().top + window.scrollY),
       mesajH: Math.round(m.getBoundingClientRect().height),
     };
   });
