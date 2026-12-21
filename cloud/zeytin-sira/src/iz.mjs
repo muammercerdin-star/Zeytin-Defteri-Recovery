@@ -20,6 +20,7 @@ import {
   sha256,
 } from "./guvenlik.mjs";
 import { destekKullanicisiMi } from "./destek.mjs";
+import { veriSurumArtir } from "./surum.mjs";
 import {
   gocCariVar,
   gocDuzeltmeSebepVar,
@@ -805,6 +806,7 @@ async function nobetBaslat(request, env, simdi, y) {
   )
     .bind(o.yaghane_id, simdi, yontem, o.cihaz_id, Number(hedef.id))
     .run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return y.json({
     ok: true,
     nobet: {
@@ -823,6 +825,7 @@ async function nobetBitir(request, env, simdi, y) {
   await ortakCihazGerekli(env, o, y.Hata);
   await y.govdeOku(request);
   const kapandi = (await cihazNobetiniKapat(env.DB, o.yaghane_id, o.cihaz_id, simdi, "elle")) > 0;
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return y.json({ ok: true, kapandi });
 }
 

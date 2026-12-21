@@ -6,12 +6,21 @@
 let dbSutunlari = new WeakMap();
 let taranmis = new WeakSet();
 let izParaVarDb = new WeakSet();
+let sorguYukuHazirDb = new WeakSet();
+let sorguYukuYokZaman = new WeakMap();
+const SORGU_YUKU_YOK_BEKLE_MS = 60 * 1000;
+export const SORGU_YUKU_HAZIR_ANAHTAR = "sorgu_yuku_hazir";
+
+function hamDb(db) {
+  return (db && db._hamDb) || db;
+}
 
 function sutunKumesi(db) {
-  let kume = dbSutunlari.get(db);
+  const anahtar = hamDb(db);
+  let kume = dbSutunlari.get(anahtar);
   if (!kume) {
     kume = new Set();
-    dbSutunlari.set(db, kume);
+    dbSutunlari.set(anahtar, kume);
   }
   return kume;
 }
@@ -74,11 +83,12 @@ function ddlSutunlari(sql) {
 
 /** Tek sorguda sqlite_master'dan tüm tabloların mevcut sütunlarını önbelleğe alır (soğuk /gun hızlandırması). */
 export async function semaHazirla(db) {
-  if (!db || taranmis.has(db)) {
+  const anahtar = hamDb(db);
+  if (!anahtar || taranmis.has(anahtar)) {
     return;
   }
-  taranmis.add(db);
-  const kume = sutunKumesi(db);
+  taranmis.add(anahtar);
+  const kume = sutunKumesi(anahtar);
   try {
     const r = await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
     for (const row of r.results || []) {
@@ -87,7 +97,7 @@ export async function semaHazirla(db) {
       }
       const sqlMetin = String(row.sql);
       if (row.name === "olay" && sqlMetin.includes("TAHSILAT_ALINDI")) {
-        izParaVarDb.add(db);
+        izParaVarDb.add(anahtar);
       }
       for (const col of ddlSutunlari(sqlMetin)) {
         kume.add(row.name + "." + col);
@@ -100,12 +110,13 @@ export async function semaHazirla(db) {
 
 /** Sütun var mı (göç uygulanmış mı). Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır. */
 export async function sutunVar(db, tablo, sutun) {
+  const anahtarDb = hamDb(db);
   const anahtar = tablo + "." + sutun;
-  const kume = sutunKumesi(db);
+  const kume = sutunKumesi(anahtarDb);
   if (kume.has(anahtar)) {
     return true;
   }
-  if (!taranmis.has(db)) {
+  if (!taranmis.has(anahtarDb)) {
     await semaHazirla(db);
     if (kume.has(anahtar)) {
       return true;
@@ -126,6 +137,8 @@ export function sutunOnbellegiSifirla() {
   dbSutunlari = new WeakMap();
   taranmis = new WeakSet();
   izParaVarDb = new WeakSet();
+  sorguYukuHazirDb = new WeakSet();
+  sorguYukuYokZaman = new WeakMap();
 }
 
 /** goc-patron.sql'in eklediği sütunlar (patron_cihaz tablosu bu fazda kullanılmaz). */
@@ -209,22 +222,23 @@ export async function gocHakTankVar(db) {
 
 /** goc-iz-para.sql (YD17.4 P6) uygulanmış mı: olay.kod yeni para işlem kodlarını kabul ediyor mu. */
 export async function gocIzParaVar(db) {
-  if (!db) {
+  const anahtar = hamDb(db);
+  if (!anahtar) {
     return false;
   }
-  if (izParaVarDb.has(db)) {
+  if (izParaVarDb.has(anahtar)) {
     return true;
   }
-  if (!taranmis.has(db)) {
+  if (!taranmis.has(anahtar)) {
     await semaHazirla(db);
-    if (izParaVarDb.has(db)) {
+    if (izParaVarDb.has(anahtar)) {
       return true;
     }
   }
   try {
     const r = await db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'olay'").first();
     if (r && r.sql && String(r.sql).includes("TAHSILAT_ALINDI")) {
-      izParaVarDb.add(db);
+      izParaVarDb.add(anahtar);
       return true;
     }
   } catch {
@@ -444,4 +458,49 @@ export async function gocDestekTalepVar(db) {
 /** kota_sayac tablosu var mı (goc-destek-talep.sql). */
 export async function gocKotaSayacVar(db) {
   return sutunVar(db, "kota_sayac", "gun");
+}
+
+/**
+ * YD18.1: goc-sorgu-yuku.sql son satırdaki 'sorgu_yuku_hazir' işaretini yazdı mı?
+ * Tablolar mevcut ama işaret yoksa (göç yarıda kalmışsa) false döner → sistem eski yolla doğru çalışır.
+ * Yalnız true önbelleğe alınır; false iken göç uygulanınca anında açılır (tablo yoksa 0 ek sorgu).
+ */
+export async function gocSorguYukuHazir(db) {
+  const anahtar = hamDb(db);
+  if (!anahtar) {
+    return false;
+  }
+  if (sorguYukuHazirDb.has(anahtar)) {
+    return true;
+  }
+  if (!taranmis.has(anahtar)) {
+    await semaHazirla(db);
+  }
+  const kume = sutunKumesi(anahtar);
+  if (!kume.has("goc_durum.ad")) {
+    const son = sorguYukuYokZaman.get(anahtar) || 0;
+    const an = Date.now();
+    if (son > 0 && an - son < SORGU_YUKU_YOK_BEKLE_MS) {
+      return false;
+    }
+    if (son === 0) {
+      // İlk sqlite_master taraması az önce yapıldı ve goc_durum yok; 60 sn ek LIMIT 0 sondası atma.
+      sorguYukuYokZaman.set(anahtar, an);
+      return false;
+    }
+    sorguYukuYokZaman.set(anahtar, an);
+    if (!(await sutunVar(db, "goc_durum", "ad"))) {
+      return false;
+    }
+  }
+  try {
+    const r = await db.prepare("SELECT 1 AS ok FROM goc_durum WHERE ad = ?").bind(SORGU_YUKU_HAZIR_ANAHTAR).first();
+    if (r && Number(r.ok) === 1) {
+      sorguYukuHazirDb.add(anahtar);
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
 }

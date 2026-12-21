@@ -36,7 +36,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaAcilisVar, gocKasaVar, gocOlayVar, gocPatronVar, gocStokVar, patronCihazVar, semaHazirla, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaAcilisVar, gocKasaVar, gocOlayVar, gocPatronVar, gocSorguYukuHazir, gocStokVar, patronCihazVar, semaHazirla, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
   dolumAyari,
@@ -63,7 +63,8 @@ import { hataBildirimBagla, hataBildirimi } from "./hata.mjs";
 import { sunucuHataKodu } from "./hataKodlari.mjs";
 import { d1SinirYakala, kotaBildirimBagla, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir, sayacBekleyen, sayacIstekArtir } from "./kota.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
-import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
+import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi, webSurum } from "./destek.mjs";
+import { etagEslesirMi, gunEtagHesapla, veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { talepBildirimBagla, talepIstegi } from "./talep.mjs";
 import { telegramBildir } from "./telegram.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
@@ -257,6 +258,9 @@ async function cikis(request, env, simdi) {
     throw new Hata(401, "CIHAZ_IPTAL", "Bu cihazın yetkisi iptal edildi.");
   }
   await destekCikisKaydi(env.DB, o, simdi);
+  if (o && o.destek) {
+    await veriSurumArtir(env.DB, o.yaghane_id);
+  }
   await oturumKapat(env.DB, request);
   return new Response(null, { status: 204, headers: { "Set-Cookie": oturumSilCerezi(), "Cache-Control": "no-store" } });
 }
@@ -433,6 +437,24 @@ async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
 async function gunListesi(request, env, ctx, simdi) {
   const [, o] = await Promise.all([semaHazirla(env.DB), oturumGerekli(request, env, simdi)]);
   const gun = yaghaneGunu(simdi, o.gun_baslangic);
+  const hazir = await gocSorguYukuHazir(env.DB);
+  let etag = null;
+  if (hazir) {
+    const ws = await webSurum(env, siteOrigin(env, request), simdi);
+    etag = gunEtagHesapla(o, gun, ws);
+    const inm = request.headers.get("If-None-Match");
+    if (!o.destek && etagEslesirMi(inm, etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          "Cache-Control": "no-store",
+          Vary: "Cookie",
+          "X-Sunucu-Zaman": String(simdi),
+        },
+      });
+    }
+  }
   const ekHarita = new Map();
   const [ySatir, satirlar, sayac, isabet, sezonOzet] = await Promise.all([
     env.DB.prepare("SELECT * FROM yaghane WHERE id = ?").bind(o.yaghane_id).first(),
@@ -534,11 +556,16 @@ async function gunListesi(request, env, ctx, simdi) {
   if (o.cihaz_rol === "dolum") {
     dolumCevabindanFiyatSil(govde);
   }
-  return json(
-    govde,
-    200,
-    cihazGun.cerez ? { "Set-Cookie": cihazGun.cerez } : {}
-  );
+  const basliklar = {};
+  if (cihazGun.cerez) {
+    basliklar["Set-Cookie"] = cihazGun.cerez;
+  }
+  if (etag) {
+    basliklar.ETag = etag;
+    basliklar.Vary = "Cookie";
+    basliklar["X-Sunucu-Zaman"] = String(simdi);
+  }
+  return json(govde, 200, basliklar);
 }
 
 // ===================================================================== PATRON KOKPİTİ (yalnız patron)
@@ -1147,6 +1174,7 @@ async function yeniMusteri(request, env, simdi) {
         if (kantar) {
           kantarSonucEkle(sonuc, kantar);
         }
+        await veriSurumArtir(env.DB, o.yaghane_id);
         return { durum: 201, sonuc };
       } catch (e) {
         if (!/UNIQUE/i.test(String(e && e.message))) {
@@ -1273,6 +1301,7 @@ async function teslimEt(env, o, id, simdi) {
   if (r.meta.changes !== 1) {
     await cakisma(env.DB, o, id);
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return { durum: 200, sonuc: { id, durum: "bitti", teslim: simdi } };
 }
 
@@ -1849,8 +1878,14 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
     sorgular.push(stSorgu);
   }
   const tarife = await tarifeAltiSorgusu(db, o, id, ucret, simdi, simdi);
+  let tarifeYeri = -1;
   if (tarife) {
+    tarifeYeri = sorgular.length;
     sorgular.push(tarife);
+  }
+  const surumSorgu = await veriSurumSorgusu(db, o.yaghane_id);
+  if (surumSorgu) {
+    sorgular.push(surumSorgu);
   }
   let sonuclar;
   try {
@@ -1864,7 +1899,7 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   if (sonuclar[0].meta.changes !== 1) {
     await cakisma(db, o, id);
   }
-  if (tarife && sonuclar[sonuclar.length - 1].meta.changes === 1) {
+  if (tarifeYeri >= 0 && sonuclar[tarifeYeri].meta.changes === 1) {
     yazilanOlaylar.push("TARIFE_ALTI");
   }
   const sonuc = { id, durum: "bitti", teslim: simdi, uretici_id: ureticiId, cari: hareketler.length };
@@ -1930,6 +1965,10 @@ async function teslimGeriAlKasali(env, o, id, teslimAni, simdi) {
   }
   for (const stGeri of await teslimGeriAlStokSorgulari(db, o, id, teslimAni, Hata)) {
     sorgular.push(stGeri);
+  }
+  const surumSorgu = await veriSurumSorgusu(db, o.yaghane_id);
+  if (surumSorgu) {
+    sorgular.push(surumSorgu);
   }
   const sonuclar = await db.batch(sorgular);
   if (sonuclar[0].meta.changes !== 1) {
@@ -2618,7 +2657,11 @@ async function maskeYaz(request, env, simdi, id) {
   const r = await env.DB.prepare(
     "UPDATE sira SET ad_maske = ? WHERE id = ? AND yaghane_id = ? AND durum IN " + AKTIF + " AND ad_maske IS NULL"
   ).bind(veri.ad_maske, id, o.yaghane_id).run();
-  return json({ yazildi: Number(r.meta && r.meta.changes) > 0 });
+  const yazildi = Number(r.meta && r.meta.changes) > 0;
+  if (yazildi) {
+    await veriSurumArtir(env.DB, o.yaghane_id);
+  }
+  return json({ yazildi });
 }
 
 /** Tahmin isabeti: gün bazında işlem sayısı, mutlak ve işaretli (gerçek - söylenen) dakika toplamı. */
@@ -2733,6 +2776,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       if (once && once.tahmin_baslama !== null && once.tahmin_baslama !== undefined) {
         await isabetYaz(env.DB, o.yaghane_id, once.gun, simdi - Number(once.tahmin_baslama));
       }
+      await veriSurumArtir(env.DB, o.yaghane_id);
       if (yer) {
         return { durum: 200, sonuc: { id, durum: "isleniyor", havuz_no: yer.havuz_no, goz_no: yer.goz_no } };
       }
@@ -2781,6 +2825,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       if (dolumVeri) {
         cikti.dolum = dolumVeri;
       }
+      await veriSurumArtir(env.DB, o.yaghane_id);
       return { durum: 200, sonuc: cikti };
     }
     if (islem === "yag") {
@@ -2841,6 +2886,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         }
       }
       await randimanYaz(env, o, id, simdi, yazilanOlaylar);
+      await veriSurumArtir(env.DB, o.yaghane_id);
       const cikti = { id, durum: "bitti", yag_kg: yag };
       if (dolumVeri) {
         cikti.dolum = dolumVeri;
@@ -2878,6 +2924,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       if (olayVar) {
         yazilanOlaylar.push("IPTAL");
       }
+      await veriSurumArtir(env.DB, o.yaghane_id);
       return { durum: 200, sonuc: { id, durum: "iptal" } };
     }
     if (islem === "geri") {
@@ -3413,6 +3460,10 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
         .bind(ek.ureticiId, id, o.yaghane_id)
     );
   }
+  const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+  if (surumSorgu) {
+    sorgular.push(surumSorgu);
+  }
 
   let sonuclar;
   try {
@@ -3728,6 +3779,7 @@ async function duraklat(request, env, simdi, ctx) {
   if (veri.durakla) {
     if (!once) {
       await env.DB.prepare("UPDATE yaghane SET duraklama = ? WHERE id = ? AND duraklama IS NULL").bind(simdi, o.yaghane_id).run();
+      await veriSurumArtir(env.DB, o.yaghane_id);
     }
     return json({ duraklama: once || simdi });
   }
@@ -3741,10 +3793,15 @@ async function duraklat(request, env, simdi, ctx) {
         ).bind(simdi, once, o.yaghane_id)
       : env.DB.prepare("UPDATE sira SET baslama = baslama + ? WHERE yaghane_id = ? AND durum = 'isleniyor' AND baslama IS NOT NULL")
         .bind(fark, o.yaghane_id);
-    await env.DB.batch([
+    const toplu = [
       kaydirma,
       env.DB.prepare("UPDATE yaghane SET duraklama = NULL WHERE id = ?").bind(o.yaghane_id),
-    ]);
+    ];
+    const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+    if (surumSorgu) {
+      toplu.push(surumSorgu);
+    }
+    await env.DB.batch(toplu);
     // Sıra yeniden akınca eşiğe inen çiftçilere haber gider.
     bildirimTetikleGuvenli(env, ctx, o.yaghane_id, simdi);
   }
@@ -3779,6 +3836,7 @@ async function geriAl(env, o, veri, id, simdi) {
     }
     const gr = await env.DB.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
     if (gr.meta && gr.meta.changes === 1) {
+      await veriSurumArtir(env.DB, o.yaghane_id);
       await izOlayiParaYaz(env.DB, o, {
         simdi,
         kod: "TESLIM_GERI_ALINDI",
@@ -3830,6 +3888,7 @@ async function geriAl(env, o, veri, id, simdi) {
   if (s.durum === "bitti") {
     await dolumSil(env.DB, o.yaghane_id, id);
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return { durum: 200, sonuc: { id, durum: yeni } };
 }
 
@@ -3849,10 +3908,15 @@ async function tasi(env, o, veri, id) {
   if (!komsu) {
     return { durum: 200, sonuc: { id, degisti: false } };
   }
-  await env.DB.batch([
+  const toplu = [
     env.DB.prepare("UPDATE sira SET konum = ? WHERE id = ? AND yaghane_id = ?").bind(komsu.konum, id, o.yaghane_id),
     env.DB.prepare("UPDATE sira SET konum = ? WHERE id = ? AND yaghane_id = ?").bind(s.konum, komsu.id, o.yaghane_id),
-  ]);
+  ];
+  const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+  if (surumSorgu) {
+    toplu.push(surumSorgu);
+  }
+  await env.DB.batch(toplu);
   return { durum: 200, sonuc: { id, degisti: true } };
 }
 
@@ -3971,6 +4035,7 @@ async function ayarDegistir(request, env, simdi) {
   await stokHakTankAyariYaz(env.DB, o, veri, sonuc, Hata);
   await yonetimAyariYaz(env.DB, o, veri, sonuc);
   await destekIzniYaz(env.DB, o, veri, sonuc, simdi);
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return json(sonuc);
 }
 
@@ -4043,6 +4108,7 @@ async function anahtarIzi(request, env, simdi) {
   } else {
     await env.DB.prepare("UPDATE yaghane SET anahtar_izi = ? WHERE id = ?").bind(veri.iz, o.yaghane_id).run();
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return json({ anahtar_izi: veri.iz });
 }
 

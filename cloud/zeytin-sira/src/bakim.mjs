@@ -3,6 +3,7 @@
 // duraklama) ile hesaplanır. Bakım kaydının yapılan iş, değişen parça, usta adı, tutar ve not alanları tarayıcıda
 // fabrika anahtarıyla şifrelenir (veri_sifreli); sunucu okumaz ve loga yazmaz.
 import { gocBakimVar, gocDurakla2Var, gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
+import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { islemEtiketi, olayEkleSorgusu, olayKimlik } from "./iz.mjs";
 import { DAKIKA, SAAT, TR_OFFSET_MS, dakikaOf, yaghaneGunu } from "./zaman.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
@@ -472,6 +473,7 @@ async function makineEkle(request, env, simdi, y) {
     "INSERT INTO makine (yaghane_id, ad, tur, periyot_saat, sayac_baz_saat, sayac_baz_zaman, son_bakim_saat, aktif, surum) " +
       "VALUES (?, ?, ?, ?, ?, ?, ?, 1, 1)"
   ).bind(o.yaghane_id, ad, tur, periyot, baz, simdi, son).run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const yeni = await makineBul(env.DB, o, Number(r.meta.last_row_id), y.Hata);
   const { makineler } = await makineleriHesapla(env.DB, o.yaghane_id, simdi, o.gun_baslangic);
   return y.json({ makine: makineler.find((x) => x.id === yeni.id) }, 201);
@@ -501,6 +503,7 @@ async function makineDuzenle(request, env, simdi, id, y) {
   if (r.meta.changes !== 1) {
     throw new y.Hata(409, "CAKISMA", "Makine bilgisi bu arada değişti; sayfayı yenileyin.");
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const { makineler } = await makineleriHesapla(env.DB, o.yaghane_id, simdi, o.gun_baslangic);
   return y.json({ makine: makineler.find((x) => x.id === id) });
 }
@@ -521,6 +524,7 @@ async function sayacDuzelt(request, env, simdi, id, y) {
   if (r.meta.changes !== 1) {
     throw new y.Hata(409, "CAKISMA", "Sayaç bu arada başka yerden güncellendi; yenileyin.");
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const { makineler } = await makineleriHesapla(env.DB, o.yaghane_id, simdi, o.gun_baslangic);
   return y.json({ makine: makineler.find((x) => x.id === id) });
 }
@@ -609,6 +613,10 @@ async function kayitEkle(request, env, simdi, ctx, y) {
         yeni: calismaSaati,
       })
     );
+  }
+  const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+  if (surumSorgu) {
+    sorgular.push(surumSorgu);
   }
   try {
     await env.DB.batch(sorgular);
@@ -699,6 +707,10 @@ async function kayitIptal(request, env, simdi, ctx, id, y) {
       env.DB.prepare("UPDATE kasa_hareket SET iptal = 1, veri_sifreli = ?, surum = surum + 1 WHERE id = ? AND yaghane_id = ? AND iptal = 0")
         .bind(kasaSifreli, kasaSatir.id, o.yaghane_id)
     );
+  }
+  const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+  if (surumSorgu) {
+    sorgular.push(surumSorgu);
   }
   await env.DB.batch(sorgular);
   if (kasaSilindi) {

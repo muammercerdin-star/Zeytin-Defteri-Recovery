@@ -2,6 +2,7 @@
 // Düz telefon numarası D1'e, olay tablosuna, loglara ve hata cevaplarına ASLA yazılmaz.
 import { patronItele } from "./patron_bildirim.mjs";
 import { gocIstasyonVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
+import { topluVeriSurumArtir, veriSurumArtir } from "./surum.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 import { SMS_SAGLAYICILAR, kopruAcikMi, kopruGonder, saglayiciGonder, saglayiciHazirMi } from "./sms_saglayici.mjs";
@@ -787,12 +788,15 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
   if (yol === "/api/yaghane/sms/ayar" && yontem === "PUT") {
     await yonetimGerekli(env.DB, o, Hata);
     const veri = await govdeOku(request);
-    return json(await smsAyarYaz(env, o, veri, Hata));
+    const sonuc = await smsAyarYaz(env, o, veri, Hata);
+    await veriSurumArtir(env.DB, o.yaghane_id);
+    return json(sonuc);
   }
   if (yol === "/api/yaghane/sms/kayit" && yontem === "POST") {
     const veri = await govdeOku(request, 8192);
     anahtarIziDenetle(request, o, veri, Hata);
     const sonuc = await smsKayit(env, o, veri, simdi, Hata);
+    await veriSurumArtir(env.DB, o.yaghane_id);
     // YD3: KAYIT_ALINDI hemen tetiklenir; köprü modunda (SMS_KOPRU_URL) Worker gönderir, yoksa ofis sekmesi yoklamada.
     if (sonuc.kayitVar && kopruAcikMi(env)) {
       const is = kopruBekleyenleriGonder(env, o.yaghane_id, simdi).catch(() => 0);
@@ -822,7 +826,9 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
     if (id === null || (!kopruAcikMi(env) && !TEL_DESENI.test(tel)) || (tel && !TEL_DESENI.test(tel))) {
       throw new Hata(400, "GECERSIZ_ISTEK", "Geçerli kayıt ve telefon numarası gerekli.");
     }
-    return json(await satirGonder(env, o.yaghane_id, id, tel || null, simdi, ctx, Hata, ad));
+    const gSonuc = await satirGonder(env, o.yaghane_id, id, tel || null, simdi, ctx, Hata, ad);
+    await veriSurumArtir(env.DB, o.yaghane_id);
+    return json(gSonuc);
   }
   if (yol === "/api/yaghane/sms/temizle" && yontem === "POST") {
     await yonetimGerekli(env.DB, o, Hata);
@@ -833,6 +839,7 @@ export async function smsIstegi(request, env, simdi, ctx, yol, yontem, yardim) {
     )
       .bind(o.yaghane_id)
       .run();
+    await veriSurumArtir(env.DB, o.yaghane_id);
     return json({ ok: true, temizlenen: Number((r.meta && r.meta.changes) || 0) });
   }
   throw new Hata(404, "YOK", "Bulunamadı.");
@@ -1019,9 +1026,15 @@ export async function smsZamanli(env, simdi) {
   const r3 = await env.DB.prepare("DELETE FROM sms_kuyruk WHERE olusturma_zaman <= ?")
     .bind(simdi - SATIR_OMRU_MS)
     .run();
+  const zamanAsimi = Number((r1.meta && r1.meta.changes) || 0);
+  const kilitAsimi = Number((r2.meta && r2.meta.changes) || 0);
+  const silinen = Number((r3.meta && r3.meta.changes) || 0);
+  if (zamanAsimi > 0 || kilitAsimi > 0) {
+    await topluVeriSurumArtir(env.DB, null);
+  }
   return {
-    zamanAsimi: Number((r1.meta && r1.meta.changes) || 0),
-    kilitAsimi: Number((r2.meta && r2.meta.changes) || 0),
-    silinen: Number((r3.meta && r3.meta.changes) || 0),
+    zamanAsimi,
+    kilitAsimi,
+    silinen,
   };
 }

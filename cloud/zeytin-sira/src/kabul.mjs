@@ -10,6 +10,7 @@ import { ARAC_TURU_DESENI } from "./arac.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 import { izOlayiYaz, olayKimlik } from "./iz.mjs";
 import { durakSutunu, gocAracVar, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
+import { veriSurumArtir } from "./surum.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 
@@ -703,6 +704,7 @@ async function kabulAc(request, env, o, veri, simdi, baglam) {
     kayit.tartimlar = [];
     kayit.son_tartim_kg = brut;
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return { durum: 201, sonuc: { kabul: kayit } };
 }
 
@@ -1046,6 +1048,7 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
           parcaSonuc.tartim_yontemi = tartimYontemi;
           parcaSonuc.son_tartim_kg = sonTartimKg;
         }
+        await veriSurumArtir(env.DB, o.yaghane_id);
         return {
           durum: 201,
           sonuc: parcaSonuc,
@@ -1114,6 +1117,7 @@ async function kabulDaraYaz(env, o, kabulId, veri, simdi, baglam) {
     yeni: dara,
     islem: "kabul",
   });
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return { durum: 200, sonuc: { id: kabulId, brut_kg: brut, dara_kg: dara, net_kg: net } };
 }
 
@@ -1152,6 +1156,7 @@ async function kabulKapat(env, o, kabulId, veri, simdi, baglam) {
   )
     .bind(net, dara, simdi, kabulId, o.yaghane_id)
     .run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const sonuc = { id: kabulId, durum: "tamam", net_kg: net, parca_sayisi: Number(oz.n) };
   if (dara !== null) {
     sonuc.dara_kg = dara;
@@ -1187,6 +1192,7 @@ async function kabulIptal(env, o, kabulId, simdi, baglam) {
     kabul_id: kabulId,
     islem: k.tur,
   });
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return { durum: 200, sonuc: { id: kabulId, durum: "iptal" } };
 }
 

@@ -1,6 +1,6 @@
 // Şifre özeti, oturum, deneme sınırı, token ve kod üretimi. Yalnız WebCrypto; loga hiçbir şey yazılmaz.
 import { DAKIKA, GUN_MS } from "./zaman.mjs";
-import { sutunVar } from "./sema.mjs";
+import { gocSorguYukuHazir, sutunVar } from "./sema.mjs";
 
 const encoder = new TextEncoder();
 
@@ -215,10 +215,13 @@ export async function oturumBul(db, request, simdi) {
   // YD11 (goc-cihaz.sql): cihaz oturumu (oturum.cihaz_id). Göç yoksa sorgu değişmez.
   const cihazVar = (await sutunVar(db, "oturum", "cihaz_id")) && (await sutunVar(db, "cihaz", "iptal_zaman"));
   const cihazAlani = cihazVar ? ", o.cihaz_id AS cihaz_id" : "";
+  // YD18.1 (goc-sorgu-yuku.sql): hazır işareti varsa veri_surum ve ozet_surum tek oturum sorgusundan okunur.
+  const sorguYukuHazir = await gocSorguYukuHazir(db);
+  const surumAlani = sorguYukuHazir ? ", y.veri_surum AS veri_surum, y.ozet_surum AS ozet_surum" : "";
   const sql =
     "SELECT o.ozet, k.id AS kullanici_id, k.kullanici_adi, k.rol, " + patronAlani + " AS patron, " +
     "y.id AS yaghane_id, y.ad, y.kisa_ad, " +
-    "y.kapasite_kg_saat, y.gun_baslangic, y.anahtar_izi" + destekAlani + cihazAlani + " " +
+    "y.kapasite_kg_saat, y.gun_baslangic, y.anahtar_izi" + destekAlani + cihazAlani + surumAlani + " " +
     "FROM oturum o JOIN kullanici k ON k.id = o.kullanici_id JOIN yaghane y ON y.id = k.yaghane_id " +
     "WHERE o.ozet = ? AND o.bitis > ?";
   const o = await db.prepare(sql).bind(ozet, simdi).first();

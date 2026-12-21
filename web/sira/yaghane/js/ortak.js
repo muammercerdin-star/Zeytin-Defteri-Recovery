@@ -6,6 +6,7 @@ import { adMaskele } from "./maske.js";
 import { apiHatasi, buSayfa, hataGonder } from "./hataBildir.js";
 import { KESINTI_BEKLEME_MS, cloudflareCevapGovdesi, cloudflareHataKodu, kesintiKoduMu } from "./hataKodlari.js";
 import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
+import { gunIfNoneMatch, gunOnbellekKaydet, gunOnbellekTemizle, gunOtuzDortUygula } from "./gunOnbellek.js";
 import { DESTEK_YASAK_METNI, destekGunGeldi, destekYasakIstek, destekYasakMesaji } from "./destekGorunum.js";
 import { destekEkraniGunGeldi } from "./destekEkrani.js";
 import { ANAHTAR_UYUSMAZ_MESAJ, anahtarUyusmazGoster, anahtarUyusmazMi, apiCihazIptalDenetle } from "./cihazEkran.js";
@@ -185,6 +186,12 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
   if (gunMu) {
     init.headers["X-ZS-Surum"] = SURUM;
     init.headers["X-ZS-Sayfa"] = buSayfa().sayfa;
+    if (!secenek || !secenek.tamYenile) {
+      const inm = gunIfNoneMatch(Date.now());
+      if (inm) {
+        init.headers["If-None-Match"] = inm;
+      }
+    }
   }
   let kesici = null;
   let zamanlayici = null;
@@ -208,6 +215,27 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
   }
   // YD9.1-A4: destek ekranının "bağlantı süresi" ve "saat farkı" ölçümü bu isteğin kendisidir.
   const olcum = { rtt_ms: anMs() - bas, bitis: Date.now() };
+  // YD18.1 (S1): /gun 304 Not Modified — veri değişmedi; zamana bağlı alanlar yerel güncellenir.
+  if (gunMu && res.status === 304) {
+    if (zamanlayici) {
+      clearTimeout(zamanlayici);
+    }
+    const hdr = res.headers && typeof res.headers.get === "function" ? res.headers : null;
+    const sunucuZaman = hdr ? Number(hdr.get("X-Sunucu-Zaman")) : NaN;
+    const yeniEtag = hdr ? hdr.get("ETag") : null;
+    const taze = gunOtuzDortUygula(yeniEtag, Number.isFinite(sunucuZaman) && sunucuZaman > 0 ? sunucuZaman : olcum.bitis);
+    if (taze) {
+      if (kesinti.kod) {
+        kesintiKapatVeKaydet(yol, olcum.bitis);
+      }
+      sonOlcum.rttMs = olcum.rtt_ms;
+      sonOlcum.zaman = olcum.bitis;
+      gunGeldi(taze);
+      destekGunGeldi(taze);
+      destekEkraniGunGeldi(taze, olcum);
+      return { status: 200, body: taze, degismedi: true };
+    }
+  }
   let hamMetin = "";
   let body = null;
   try {
@@ -253,6 +281,9 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
     kesintiKapatVeKaydet(yol, olcum.bitis);
   }
   // YD11 (S2): yalnız açık 401 CIHAZ_IPTAL cevabında yerel anahtar silinir ve /kur/?iptal=1'e dönülür.
+  if (res.status === 401) {
+    gunOnbellekTemizle();
+  }
   if (apiCihazIptalDenetle(res.status, body, depo())) {
     yerelAnahtarIzi = "";
     return { status: res.status, body };
@@ -262,6 +293,9 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
     anahtarUyusmazGoster(body.mesaj);
   }
   if (gunMu && res.ok && body) {
+    const hdr = res.headers && typeof res.headers.get === "function" ? res.headers : null;
+    const etag = hdr ? hdr.get("ETag") : null;
+    gunOnbellekKaydet(etag, body, olcum.bitis);
     sonOlcum.rttMs = olcum.rtt_ms;
     sonOlcum.zaman = olcum.bitis;
     gunGeldi(body);
@@ -952,6 +986,7 @@ export function anahtarKayitliMi(d, kisaAd) {
 export async function cikisYap(d, kisaAd) {
   const anahtarVardi = anahtarKayitliMi(d, kisaAd);
   await api("/api/yaghane/cikis", "POST", {}, { zamanAsimiMs: CIKIS_ZAMAN_ASIMI_MS }).catch(() => null);
+  gunOnbellekTemizle();
   anahtariSil(d, kisaAd);
   try {
     sessionStorage.setItem(CIKIS_BILGI_ANAHTARI, cikisBilgisi(anahtarVardi));

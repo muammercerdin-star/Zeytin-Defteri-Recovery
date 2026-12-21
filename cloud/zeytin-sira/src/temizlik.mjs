@@ -5,6 +5,7 @@ import { destekTemizle } from "./destek.mjs";
 import { talepTemizle } from "./talep.mjs";
 import { cihazTemizle } from "./cihaz.mjs";
 import { izTemizle } from "./iz.mjs";
+import { topluVeriSurumArtir } from "./surum.mjs";
 
 export const AD_OMRU_MS = GUN_MS;
 export const BILDIRIM_OMRU_MS = GUN_MS;
@@ -31,7 +32,7 @@ export async function temizle(db, simdi) {
   await cihazTemizle(db, simdi);
   // YD15: süresi dolan açık nöbetler kapatılır (NOBET_BITTI); 90 günü dolan nöbet ve iptal kartları silinir.
   await izTemizle(db, simdi);
-  await db.batch([
+  const topluSonuc = await db.batch([
     db.prepare(ozet).bind(sinirSatir),
     db.prepare("UPDATE sira SET ad_sifreli = NULL, bul_tuz = NULL, bul_ozet = NULL WHERE gelis <= ? AND (ad_sifreli IS NOT NULL OR bul_ozet IS NOT NULL)").bind(sinirAd),
     db.prepare("DELETE FROM sira WHERE gelis <= ?").bind(sinirSatir),
@@ -41,6 +42,9 @@ export async function temizle(db, simdi) {
     db.prepare("DELETE FROM kod_yedegi WHERE ayrilma <= ?").bind(simdi - YEDEK_OMRU_MS),
     db.prepare("DELETE FROM sayac WHERE gun < ?").bind(new Date(simdi - SAYAC_OMRU_GUN * GUN_MS).toISOString().slice(0, 10)),
   ]);
+  const siraDegisti =
+    Number((topluSonuc[1] && topluSonuc[1].meta && topluSonuc[1].meta.changes) || 0) > 0 ||
+    Number((topluSonuc[2] && topluSonuc[2].meta && topluSonuc[2].meta.changes) || 0) > 0;
   // Şifreli liste maskesi de şifreli adla aynı ömürde (24 saat) silinir; göç uygulanmadıysa sessizce geçer.
   await db
     .prepare("UPDATE sira SET ad_maske = NULL WHERE gelis <= ? AND ad_maske IS NOT NULL")
@@ -109,4 +113,7 @@ export async function temizle(db, simdi) {
     .bind(sinirSatir)
     .run()
     .catch(() => {});
+  if (siraDegisti) {
+    await topluVeriSurumArtir(db, null);
+  }
 }

@@ -3,6 +3,7 @@
 // tutar ve not tarayıcıda fabrika anahtarıyla şifrelenir (aciklama_sifreli: "1." + b64u(iv || şifreli)).
 // Sunucu şifreli içeriği okuyamaz ve hiçbir şeyi loglamaz. Telefon numarası kabul edilmez.
 import { gocHakTankVar, gocOlayVar, gocStokVar, gocStokYesilVar, sutunVar } from "./sema.mjs";
+import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { gunBasiMs, sonrakiGun, yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 
@@ -805,6 +806,7 @@ async function tankEkle(env, o, veri, y) {
   const r = await env.DB.prepare(
     "INSERT INTO tank (yaghane_id, ad, tur, kapasite_lt, aktif) VALUES (?, ?, ?, ?, ?)"
   ).bind(o.yaghane_id, ad, tur, yuvarla2(kapasite), aktif).run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const id = Number(r.meta.last_row_id);
   const tanklar = await tanklariHesapla(env.DB, o.yaghane_id);
   return y.json({ tank: tanklar.find((t) => t.id === id) || null }, 201);
@@ -834,6 +836,7 @@ async function tankDuzenle(env, o, veri, simdi, ctx, y) {
   await env.DB.prepare("UPDATE tank SET ad = ?, tur = ?, kapasite_lt = ?, aktif = ? WHERE id = ? AND yaghane_id = ?")
     .bind(ad, tur, yuvarla2(kapasite), aktif, id, o.yaghane_id)
     .run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const uyariSayisi = await stokEsikDenetle(env.DB, o.yaghane_id, o.gun_baslangic, simdi);
   if (uyariSayisi > 0) {
     y.patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "STOK_UYARI");
@@ -930,6 +933,10 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
         ).bind(o.yaghane_id, by, veriOku(veri.ambalaj.bidon_yesil_aciklama_sifreli, false, y.Hata), simdi, yOp)
       );
     }
+  }
+  const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+  if (surumSorgu) {
+    sorgular.push(surumSorgu);
   }
   try {
     await env.DB.batch(sorgular);
@@ -1040,6 +1047,7 @@ async function ambalajEsikYaz(env, o, veri, simdi, ctx, y) {
       .bind(tEsik, bEsik, o.yaghane_id)
       .run();
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const uyariSayisi = await stokEsikDenetle(env.DB, o.yaghane_id, o.gun_baslangic, simdi);
   if (uyariSayisi > 0) {
     y.patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "STOK_UYARI");
@@ -1081,6 +1089,7 @@ async function ambalajHareketYaz(env, o, veri, simdi, ctx, y) {
       "INSERT INTO ambalaj_hareket (yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
         "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 0)"
     ).bind(o.yaghane_id, veri.tur, adet, yon, aciklama, simdi, op).run();
+    await veriSurumArtir(env.DB, o.yaghane_id);
   } catch (e) {
     if (!kisitHatasi(e)) {
       throw e;

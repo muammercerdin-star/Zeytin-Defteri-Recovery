@@ -2,6 +2,7 @@
 // kantar_acik = 0 veya goc-kantar.sql uygulanmamışken mevcut elle kilo girişi ve tüm eski akışlar aynen çalışır.
 import { bulOzeti, b64u, kodBicimi, rastgele, tokenBicimi, yeniToken } from "./guvenlik.mjs";
 import { durakSutunu, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
+import { veriSurumArtir } from "./surum.mjs";
 import { izOlayiYaz, olayKimlik } from "./iz.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
@@ -470,6 +471,7 @@ export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
   if (ureticiDegisti) {
     sonuc.uretici_id = ureticiId;
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return {
     durum: 200,
     sonuc,
@@ -553,6 +555,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
       yeni: ara,
       islem: "parca",
     });
+    await veriSurumArtir(env.DB, o.yaghane_id);
     return { durum: 200, sonuc: { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: ara, kalan_brut_kg: ara } };
   }
   const kasaGelen = tamSayi(sonraki.kasa === undefined && sonraki.kap === "dokme" ? 0 : sonraki.kasa, 0, 500);
@@ -657,6 +660,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
       islem: "parca",
     });
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return {
     durum: 200,
     sonuc: {

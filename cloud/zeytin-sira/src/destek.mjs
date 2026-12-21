@@ -18,6 +18,7 @@ import { CEVAP_EN_COK, SAYFALAR, SURUM_DESENI, notTemizle } from "./hata.mjs";
 import { kodBilgisi } from "./hataKodlari.mjs";
 import { kotaOzetiOku } from "./kota.mjs";
 import { TALEP_DURUMLAR, talepDisari } from "./talep.mjs";
+import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 
 export const DESTEK_KULLANICI_ONEKI = "~destek-";
 export const DESTEK_ADI_LIKE = "~destek-%";
@@ -865,6 +866,7 @@ async function konsolTalepGuncelle(request, env, simdi, id, h) {
 async function ekranlariYenile(env, simdi, id, h) {
   await fabrikaBul(env.DB, id, h);
   await env.DB.prepare("UPDATE yaghane SET yenile_zaman = ? WHERE id = ?").bind(simdi, id).run();
+  await veriSurumArtir(env.DB, id);
   return h.json({ id, yenile_zaman: simdi });
 }
 
@@ -877,10 +879,15 @@ async function destekOturumuAc(env, ctx, simdi, id, h) {
   await destekOturumlariniKapat(env.DB, id, simdi);
   const deger = b64u(rastgele(32));
   const bitis = simdi + DESTEK_OTURUM_MS;
-  await env.DB.batch([
+  const toplu = [
     env.DB.prepare("INSERT INTO oturum (ozet, kullanici_id, bitis, destek) VALUES (?, ?, ?, 1)").bind(await sha256(deger), kullaniciId, bitis),
     olayEkle(env.DB, id, simdi, "DESTEK_ACILDI", kullaniciId, null, null),
-  ]);
+  ];
+  const surumSorgu = await veriSurumSorgusu(env.DB, id);
+  if (surumSorgu) {
+    toplu.push(surumSorgu);
+  }
+  await env.DB.batch(toplu);
   h.patronIteleGuvenli(env, ctx, id, simdi, "DESTEK_ACILDI");
   const govde = { yaghane: { id, kisa_ad: y.kisa_ad }, bitis, panel: "/yaghane/ofis.html" };
   return h.json(govde, 201, { "Set-Cookie": destekOturumCerezi(deger) });
@@ -889,6 +896,7 @@ async function destekOturumuAc(env, ctx, simdi, id, h) {
 async function destekOturumuKapat(env, simdi, id, h) {
   await fabrikaBul(env.DB, id, h);
   const silinen = await destekOturumlariniKapat(env.DB, id, simdi);
+  await veriSurumArtir(env.DB, id);
   return h.json({ id, kapanan: silinen }, 200, { "Set-Cookie": destekOturumSilCerezi() });
 }
 

@@ -72,3 +72,5 @@ node --no-warnings tests/sira_worker/destek_talep.mjs
 node --no-warnings tests/sira_worker/telegram.mjs
 # YD18 (D5): destek konsolu (talepler, cevap/durum, kota ve en sık arıza kodları).
 node --no-warnings tests/sira_worker/destek_konsol_yd18.mjs
+# YD18.1 (S1–S5): sorgu yükü, veri_surum/304, hazır işareti, UNION/özet kıyas ve kendini düzelten kontrol.
+node --no-warnings tests/sira_worker/sorgu_yuku.mjs

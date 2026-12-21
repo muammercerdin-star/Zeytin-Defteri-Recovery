@@ -50,3 +50,5 @@ node --no-warnings tests/sira_web/yardim_panel.mjs
 node --no-warnings tests/sira_web/cozum_kartlari.mjs
 # YD18 (D5): Destek konsolu web yardımcıları ve bölümleri.
 node --no-warnings tests/sira_web/destek_konsol_yd18.mjs
+# YD18.1 (S1): /gun ETag / 304 önbelleği, istemci tahmin hesabı ve zs-57.
+node --no-warnings tests/sira_web/sorgu_yuku.mjs

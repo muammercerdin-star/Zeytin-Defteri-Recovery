@@ -23,6 +23,7 @@ import {
 } from "./guvenlik.mjs";
 import { SURUM_DESENI } from "./hata.mjs";
 import { GOC_IZ, cihazNobetiniKapat } from "./iz.mjs";
+import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
 import { yonetimGerekli, yonetimPatronMu } from "./yetki.mjs";
 import { DAKIKA, GUN_MS } from "./zaman.mjs";
@@ -458,6 +459,7 @@ async function davetOlustur(request, env, simdi, y) {
   )
     .bind(ozet, o.yaghane_id, rol, ad, simdi, bitis, o.kullanici_id, veri.patron_acik_anahtar)
     .run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const id = Number(r.meta.last_row_id);
   return y.json({ id, belirtec, rol, ad, anahtarli, bitis }, 201);
 }
@@ -533,6 +535,7 @@ async function davetOnayla(request, env, simdi, id, y) {
     throw new y.Hata(409, "DAVET_GECERSIZ", "Davet zaten işlenmiş ya da süresi dolmuş.");
   }
   await cihazOlayiYaz(env.DB, o.yaghane_id, simdi, "CIHAZ_EKLENDI", o.kullanici_id, cihazId, d.rol);
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return y.json({ ok: true, id, cihaz_id: cihazId, durum: "onaylandi" });
 }
 
@@ -550,6 +553,7 @@ async function davetReddet(request, env, simdi, id, y) {
   if (r.meta.changes !== 1) {
     throw new y.Hata(404, "YOK", "Açık davet bulunamadı.");
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return y.json({ ok: true, id, durum: "reddedildi" });
 }
 
@@ -567,14 +571,19 @@ async function cihazIptal(request, env, simdi, id, y) {
   if (c.iptal_zaman !== null && c.iptal_zaman !== undefined) {
     return y.json({ ok: true, id, iptal_zaman: Number(c.iptal_zaman) });
   }
-  await env.DB.batch([
+  const toplu = [
     env.DB.prepare("UPDATE cihaz SET iptal_zaman = ? WHERE id = ? AND yaghane_id = ? AND iptal_zaman IS NULL")
       .bind(simdi, id, o.yaghane_id),
     env.DB.prepare(
       "UPDATE davet SET durum = 'reddedildi', patron_acik_anahtar = NULL, cihaz_acik_anahtar = NULL, sifreli_anahtar = NULL, eslesme_ozet = NULL " +
         "WHERE cihaz_id = ? AND yaghane_id = ? AND durum = 'onaylandi'"
     ).bind(id, o.yaghane_id),
-  ]);
+  ];
+  const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+  if (surumSorgu) {
+    toplu.push(surumSorgu);
+  }
+  await env.DB.batch(toplu);
   await cihazNobetiniKapat(env.DB, o.yaghane_id, id, simdi, "cihaz_iptal");
   await cihazOlayiYaz(env.DB, o.yaghane_id, simdi, "CIHAZ_IPTAL", o.kullanici_id, id, c.rol);
   return y.json({ ok: true, id, iptal_zaman: simdi });
@@ -609,6 +618,7 @@ async function cihazOrtakDegistir(request, env, simdi, id, y) {
   if (val === 0 && Number(c.ortak) === 1) {
     await cihazNobetiniKapat(env.DB, o.yaghane_id, id, simdi, "elle");
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return y.json({ ok: true, id, ortak: val === 1 });
 }
 
@@ -622,6 +632,7 @@ async function kurtarmaKartiOnayla(request, env, simdi, y) {
     throw new y.Hata(409, "ANAHTAR_YOK", "Önce fabrika anahtarı oluşturulmalı.");
   }
   await env.DB.prepare("UPDATE yaghane SET kurtarma_karti_zaman = ? WHERE id = ?").bind(simdi, o.yaghane_id).run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return y.json({ ok: true, kurtarma_karti_zaman: simdi });
 }
 
@@ -671,6 +682,7 @@ async function kurEsles(request, env, simdi, y) {
   if (r.meta.changes !== 1) {
     throw new y.Hata(409, "DAVET_KULLANILDI", "Bu davet başka bir cihaz tarafından kullanılıyor.");
   }
+  await veriSurumArtir(env.DB, Number(d.yaghane_id));
   return y.json({
     davet_id: Number(d.id),
     durum: "bekliyor",
