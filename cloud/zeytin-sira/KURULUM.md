@@ -204,6 +204,36 @@ Telegram uyarıları için:
      ve bilinen her sunucu hata adının bir koda eşlendiğini denetler)
    - Kâtibe gösterilen hazır çözüm kartları: `web/sira/yaghane/js/cozumKartlari.js`
 
+## 4k. Sorgu yükü ve özet tabloları (YD18.1)
+
+Sezon boyunca ücretsiz Cloudflare D1 satır okuma sınırında (5.000.000 satır/gün) kalmak için `veri_surum` /
+`ozet_surum` + `/gun` `ETag` / `304 Not Modified`, kısmi indeksler ve yazma anında güncellenen özet tabloları
+(`sira_gun_ozet`, `tank_bakiye`, `ambalaj_bakiye`) kullanılır.
+
+1. **YAYIN SIRASI (ÖNEMLİ — ÖNCE DAĞITIM, SONRA GÖÇ):**
+   - **Adım 1 — Önce yeni kodu (Worker + web `zs-57`) dağıt.** Yeni kod, göçün en son satırındaki
+     `goc_durum('sorgu_yuku_hazir')` işareti yoksa özet tablolarını ve 304 yolunu kullanmaz; mevcut eski
+     sorgularla bire bir doğru çalışmaya devam eder.
+   - **Adım 2 — Sonra `goc-sorgu-yuku.sql` göçünü çalıştır.** Göç önce çalışırsa canlıdaki eski kod özet
+     tablolarını güncellemeden kayıt yazar ve özet sessizce geri kalır; bu yüzden göç her zaman **yeni kod
+     yayına girdikten sonra** uygulanır. Göç yarıda kalırsa son satırdaki `'sorgu_yuku_hazir'` yazılmaz ve
+     sistem bozulmadan eski yolda kalır.
+2. **Göç sırası:** 4j'deki **`goc-destek-talep.sql`** göçünden SONRA **`goc-sorgu-yuku.sql`** uygulanır
+   (`cloud/zeytin-sira/goc-sorgu-yuku.sql` içeriğini **D1 → zeytin-sira → Console**'a yapıştırıp **Execute** et
+   ya da `npx wrangler@4 d1 execute zeytin-sira --remote --file goc-sorgu-yuku.sql`).
+   - İlk satır `ALTER TABLE yaghane ADD COLUMN veri_surum ...` olduğu için ikinci kez çalıştırılırsa
+     `duplicate column` ile veriye dokunmadan durur. `olay` tablosu yeniden kurulmaz.
+   - Sıfır bilgi: özet tablolarında kişisel veri (ad, telefon, plaka, tutar, açıklama) yoktur; yalnız anonim
+     işletme sayıları durur.
+3. **Kendini düzelten saatlik kontrol (`V-301`):** saatlik temizlik (`17 * * * *`), `'sorgu_yuku_hazir'` varsa
+   her fabrika için dün ve bugünün `sira_gun_ozet` satırları ile `tank_bakiye` ve `ambalaj_bakiye` bakiyelerini
+   ham kayıtlardan denetler. Özet doğruysa hiçbir yazma yapmaz; tutarsızlık varsa yalnız bozuk satırları
+   düzeltir, `veri_surum` ve `ozet_surum`'u artırır, `hata_kaydi`'na `V-301` (`ozet_tutarsiz`) yazar ve
+   Telegram'a (fabrika başına saatte en çok 1, kişisel verisiz) haber verir.
+4. **Temizlik notu:**
+   - Deneme fabrika temizliğine eklenecek tablolar: `sira_gun_ozet`, `tank_bakiye`, `ambalaj_bakiye`.
+   - Global tablo, temizlenmez: `goc_durum`.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.
