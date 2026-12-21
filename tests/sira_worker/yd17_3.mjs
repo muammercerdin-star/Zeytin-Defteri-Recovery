@@ -182,7 +182,7 @@ async function ortamKur(goclu = true) {
   for (const [ad, govde] of guvenlikDurumlari) {
     const r = await e.istek("POST", "/api/sira/bul", govde);
     esit(r.status, 404, "H6 güvenlik status (" + ad + ")");
-    esit(r.body, { hata: "YOK", mesaj: ORTAK_MESAJ }, "H6 güvenlik ortak cevap (" + ad + ")");
+    esit(r.body, { hata: "YOK", kod: "V-102", mesaj: ORTAK_MESAJ }, "H6 güvenlik ortak cevap (" + ad + ")");
   }
 
   // İkinci fabrika eklenince COK_FABRIKA ayrımı

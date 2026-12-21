@@ -64,3 +64,5 @@ node --no-warnings tests/sira_worker/yd17_1.mjs
 node --no-warnings tests/sira_worker/yd17_3.mjs
 # YD17.4: patronun güvenini sarsan rakamlar ve patron ekranı (P1..P7).
 node --no-warnings tests/sira_worker/yd17_4.mjs
+# YD18 (D6): arıza kodu kataloğu, sunucu hata eşlemesi, L-kodları (D1 sınır) ve kota_sayac.
+node --no-warnings tests/sira_worker/hata_kodlari.mjs

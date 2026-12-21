@@ -12,7 +12,8 @@ import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi } from "./destekGorunum.js";
-import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
+import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
@@ -96,7 +97,8 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   hedef.textContent = "";
   const kutu = el("div", "mesaj-oge " + tur);
   kutu.setAttribute("role", tur === "hata" || tur === "uyari" ? "alert" : "status");
-  kutu.append(el("span", "mesaj-metin", metin));
+  const gosterilen = bildirimMetniKodla(metin, ek && ek.kod, tur);
+  kutu.append(el("span", "mesaj-metin", gosterilen));
   if (ek && ek.href && ek.etiket) {
     const a = el("a", "mesaj-eylem", ek.etiket);
     a.href = ek.href;
@@ -175,7 +177,12 @@ async function yukle() {
       }
       return;
     }
-    mesajGoster("Sunucuya ulaşılamadı; liste birazdan yeniden denenecek.", "uyari");
+    if (r && r.body && kesintiKoduMu(r.body.kod) && r.body.mesaj) {
+      mesajGoster(r.body.mesaj, "uyari", { kod: r.body.kod });
+      tazelikDenetle();
+      return;
+    }
+    mesajGoster("Sunucuya ulaşılamadı; liste birazdan yeniden denenecek.", "uyari", { kod: (r && r.body && r.body.kod) || "B-101" });
     tazelikDenetle();
     return;
   }
@@ -308,18 +315,25 @@ async function islem(yol, govde, ozet, dugmeEl = null) {
     if (hatIslemi) {
       hatKilitle();
     }
-    if (!r && document.documentElement.classList.contains("saha-modu")) {
+    const lKesinti = Boolean(r && r.body && kesintiKoduMu(r.body.kod));
+    if ((!r || lKesinti) && document.documentElement.classList.contains("saha-modu")) {
       // Çevrimdışı kuyruğa "hat boş" varsayımı girmez: bağlantı gelince gönderilen başlatma bugünkü gibi uygulanır.
       const kuyrukGovde = { ...govde };
       delete kuyrukGovde.hat_bos;
-      return sahaAgHatasi(yol, kuyrukGovde, ozet);
+      const ky = sahaAgHatasi(yol, kuyrukGovde, ozet);
+      if (lKesinti && r.body.mesaj) {
+        mesajGoster(r.body.mesaj, "uyari", { kod: r.body.kod });
+      }
+      return ky;
     }
     if (!r) {
-      mesajGoster("İnternet yok: " + ozet + " uygulanmadı.", "hata");
+      mesajGoster("İnternet yok: " + ozet + " uygulanmadı.", "hata", { kod: "B-101" });
+    } else if (lKesinti) {
+      mesajGoster(r.body.mesaj, "uyari", { kod: r.body.kod });
     } else if (r.status === 409 && r.body && r.body.hata === "HAT_DOLU") {
-      mesajGoster("Hatta işlenen var, liste yenilendi.", "uyari");
+      mesajGoster("Hatta işlenen var, liste yenilendi.", "uyari", { kod: r.body.kod || "V-105" });
     } else if (r.status >= 400) {
-      mesajGoster("Uygulanmadı: " + ozet + ". " + ((r.body && r.body.mesaj) || ""), "uyari");
+      mesajGoster("Uygulanmadı: " + ozet + ". " + ((r.body && r.body.mesaj) || ""), "uyari", { kod: r.body && (r.body.kod || r.body.hata) });
     } else if (yol.endsWith("/teslim")) {
       const mId = /\/sira\/(\d+)\/teslim$/.exec(yol);
       const satir = mId && durum.veri && Array.isArray(durum.veri.sira)
@@ -2136,7 +2150,7 @@ function basla() {
     durum.yenilemeZamanlayici = setTimeout(async () => {
       // YD17 (M2): yukle hata fırlatsa da döngü durmaz (önceden takılan istek yenilemeyi dakikalarca kesiyordu).
       try {
-        if (document.visibilityState === "visible") {
+        if (document.visibilityState === "visible" && !kesintiBeklemedeMi()) {
           await yukle();
         }
       } catch {

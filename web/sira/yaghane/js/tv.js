@@ -5,7 +5,7 @@
 // Yağı yeni yazılan çiftçi sesli okunur ("Sıra 23, Ayşe D., yağınız hazır."); anons her zaman kısa adı okur.
 // Ses için bir kez "Sesi aç"a basılır. Karşılama ve duyuru yazısı "zd_tv_ayar" anahtarında, yalnız bu tarayıcıda durur.
 import { adCoz, kisalt } from "./anahtar.js";
-import { api, cihazAnahtari, depo, el, kg } from "./ortak.js";
+import { api, cihazAnahtari, depo, el, kesintiBeklemedeMi, kg } from "./ortak.js";
 // YD5: v6 TV düzeni (yalnız ?gorunum=yeni / zd_gorunum=yeni; varsayılan TV aynen).
 import { tvV6Ciz } from "./tvV6.js";
 import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
@@ -962,7 +962,11 @@ function baslat() {
   saatCiz();
   setInterval(saatCiz, SAAT_MS);
   setInterval(hazirSayfaIlerle, SAYFA_MS);
-  setInterval(yukle, YENILEME_MS);
+  setInterval(() => {
+    if (!kesintiBeklemedeMi()) {
+      yukle();
+    }
+  }, YENILEME_MS);
   window.requestAnimationFrame(kaymaKare);
   yukle();
 }

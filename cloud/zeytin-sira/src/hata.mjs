@@ -5,10 +5,13 @@
 // Temizleme kuralları web/sira/yaghane/js/hataBildir.js ile aynıdır; ikisi aynı vektörlerle sınanır
 // (tests/sira_web/hata-vektorleri.json).
 import { sha256 } from "./guvenlik.mjs";
+import { gecerliArizaKodu } from "./hataKodlari.mjs";
 import { sutunVar } from "./sema.mjs";
 import { GUN_MS, yaghaneGunu } from "./zaman.mjs";
 
 export const MESAJ_EN_COK = 200;
+export const NOT_EN_COK = 200;
+export const CEVAP_EN_COK = 500;
 export const HATA_GUNLUK_SATIR = 200;
 export const HATA_OMRU_MS = 14 * GUN_MS;
 export const SAYFALAR = ["ofis", "panel", "havuzcu", "istasyon", "tv"];
@@ -31,7 +34,12 @@ const IZINLI_BUYUK = new Set(("Cannot Failed Unexpected Uncaught Unhandled Error
   "GET POST PUT DELETE PATCH JSON API URL HTTP HTTPS HTML CSS DOM SQL ID OK NaN TV SMS QR CSP CORS UTF").split(" "));
 
 function adlariAt(metin) {
-  const m = metin.replace(/\p{L}[\p{L}\p{N}_]*/gu, (k) => (/^\p{Lu}/u.test(k) && !IZINLI_BUYUK.has(k) ? YER : k));
+  const m = metin.replace(/\b[BKYEAVMCSL]-[0-9]{3}\b|\p{L}[\p{L}\p{N}_]*/gu, (k) => {
+    if (/^[BKYEAVMCSL]-[0-9]{3}$/.test(k)) {
+      return k;
+    }
+    return /^\p{Lu}/u.test(k) && !IZINLI_BUYUK.has(k) ? YER : k;
+  });
   return m.replace(/…(?:\s*…)+/g, YER);
 }
 /** URL ve yolların "?" ve "#" parçalarını atar (sorgu ve parça kişisel veri taşıyabilir: #anahtar=, ?t=). */
@@ -57,6 +65,30 @@ export function mesajTemizle(ham) {
   m = m.replace(/\s+/g, " ").trim();
   if (m.length > MESAJ_EN_COK) {
     m = m.slice(0, MESAJ_EN_COK - 1) + YER;
+  }
+  return m;
+}
+
+/**
+ * YD18 (D3): Kâtip notu (≤ 200) ve destek cevabı (≤ 500) temizliği.
+ * URL ?/# parçaları, zd-kart belirteci, e-posta, tırnak içi metin, telefon, plaka, 22+ karakterlik token/şifreli veri
+ * ve 4+ haneli sayılar "…" olur; Türkçe cümle başı kelimeleri bozulmaz. İstemcide ve sunucuda aynı kuralla çalışır.
+ */
+export function notTemizle(ham, sinir = NOT_EN_COK) {
+  let m = typeof ham === "string" ? ham : String(ham === undefined || ham === null ? "" : ham);
+  m = m.slice(0, 2000);
+  m = urlParcalariniAt(m);
+  m = m.replace(/zd-kart:[0-9]+:[A-Za-z0-9_-]+/gi, YER);
+  m = m.replace(/[^\s@"'`<>]+@[^\s@"'`<>]+\.[a-z]{2,}/gi, YER);
+  m = m.replace(/"[^"]*"|'[^']*'|`[^`]*`|“[^”]*”|‘[^’]*’|«[^»]*»/g, YER);
+  m = m.replace(/(?:\+?90[\s.-]?)?\(?0?5[0-9]{2}\)?[\s.-]?[0-9]{3}[\s.-]?[0-9]{2}[\s.-]?[0-9]{2}/g, YER);
+  m = m.replace(/\b(?:0[1-9]|[1-7][0-9]|8[01])\s+[A-Za-zÇĞİÖŞÜçğıöşü]{1,3}\s+[0-9]{2,4}\b/g, YER);
+  m = m.replace(/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{22,}(?![A-Za-z0-9_-])/g, YER);
+  m = m.replace(/[0-9]{4,}/g, YER);
+  m = m.replace(/\s+/g, " ").trim();
+  const ust = Number.isInteger(sinir) && sinir > 1 ? sinir : NOT_EN_COK;
+  if (m.length > ust) {
+    m = m.slice(0, ust - 1) + YER;
   }
   return m;
 }
@@ -154,6 +186,7 @@ export function hataSatiri(veri) {
     return null;
   }
   const http = Number.isInteger(veri.http) && veri.http >= 0 && veri.http <= 599 ? veri.http : null;
+  const arizaKodu = gecerliArizaKodu(veri.ariza_kodu) ? veri.ariza_kodu : null;
   return {
     sayfa,
     tur,
@@ -164,6 +197,7 @@ export function hataSatiri(veri) {
     surum: typeof veri.surum === "string" && SURUM_DESENI.test(veri.surum) ? veri.surum : null,
     uc: ucTemizle(veri.uc),
     http,
+    ariza_kodu: arizaKodu,
   };
 }
 
@@ -204,20 +238,44 @@ export async function hataBildirimi(request, env, simdi, y) {
   }
   const gun = yaghaneGunu(simdi, "00:00");
   const imza = await hataImzasi(s);
-  const r = await env.DB.prepare(
-    "UPDATE hata_kaydi SET sayi = sayi + 1, son_zaman = ? WHERE yaghane_id = ? AND gun = ? AND imza = ?"
-  ).bind(simdi, o.yaghane_id, gun, imza).run();
+  const kodVar = await sutunVar(env.DB, "hata_kaydi", "ariza_kodu");
+  const r = kodVar
+    ? await env.DB.prepare(
+        "UPDATE hata_kaydi SET sayi = sayi + 1, son_zaman = ?, ariza_kodu = COALESCE(?, ariza_kodu) " +
+          "WHERE yaghane_id = ? AND gun = ? AND imza = ?"
+      )
+        .bind(simdi, s.ariza_kodu, o.yaghane_id, gun, imza)
+        .run()
+    : await env.DB.prepare(
+        "UPDATE hata_kaydi SET sayi = sayi + 1, son_zaman = ? WHERE yaghane_id = ? AND gun = ? AND imza = ?"
+      )
+        .bind(simdi, o.yaghane_id, gun, imza)
+        .run();
   if (Number(r.meta && r.meta.changes) === 0) {
-    const sql =
-      "INSERT INTO hata_kaydi (yaghane_id, gun, imza, sayfa, gorunum, rol, tur, mesaj, yer, tarayici, surum, uc, http, " +
-      "sayi, ilk_zaman, son_zaman) " +
-      "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? " +
-      "WHERE (SELECT COUNT(*) FROM hata_kaydi WHERE yaghane_id = ? AND gun = ?) < ? " +
-      "ON CONFLICT(yaghane_id, gun, imza) DO UPDATE SET sayi = sayi + 1, son_zaman = excluded.son_zaman";
-    await env.DB.prepare(sql).bind(
-      o.yaghane_id, gun, imza, s.sayfa, s.gorunum, oturumRolu(o), s.tur, s.mesaj, s.yer, s.tarayici, s.surum, s.uc, s.http,
-      simdi, simdi, o.yaghane_id, gun, HATA_GUNLUK_SATIR
-    ).run();
+    if (kodVar) {
+      const sql =
+        "INSERT INTO hata_kaydi (yaghane_id, gun, imza, sayfa, gorunum, rol, tur, mesaj, yer, tarayici, surum, uc, http, ariza_kodu, " +
+        "sayi, ilk_zaman, son_zaman) " +
+        "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? " +
+        "WHERE (SELECT COUNT(*) FROM hata_kaydi WHERE yaghane_id = ? AND gun = ?) < ? " +
+        "ON CONFLICT(yaghane_id, gun, imza) DO UPDATE SET sayi = sayi + 1, son_zaman = excluded.son_zaman, " +
+        "ariza_kodu = COALESCE(excluded.ariza_kodu, hata_kaydi.ariza_kodu)";
+      await env.DB.prepare(sql).bind(
+        o.yaghane_id, gun, imza, s.sayfa, s.gorunum, oturumRolu(o), s.tur, s.mesaj, s.yer, s.tarayici, s.surum, s.uc, s.http, s.ariza_kodu,
+        simdi, simdi, o.yaghane_id, gun, HATA_GUNLUK_SATIR
+      ).run();
+    } else {
+      const sql =
+        "INSERT INTO hata_kaydi (yaghane_id, gun, imza, sayfa, gorunum, rol, tur, mesaj, yer, tarayici, surum, uc, http, " +
+        "sayi, ilk_zaman, son_zaman) " +
+        "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? " +
+        "WHERE (SELECT COUNT(*) FROM hata_kaydi WHERE yaghane_id = ? AND gun = ?) < ? " +
+        "ON CONFLICT(yaghane_id, gun, imza) DO UPDATE SET sayi = sayi + 1, son_zaman = excluded.son_zaman";
+      await env.DB.prepare(sql).bind(
+        o.yaghane_id, gun, imza, s.sayfa, s.gorunum, oturumRolu(o), s.tur, s.mesaj, s.yer, s.tarayici, s.surum, s.uc, s.http,
+        simdi, simdi, o.yaghane_id, gun, HATA_GUNLUK_SATIR
+      ).run();
+    }
   }
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
 }

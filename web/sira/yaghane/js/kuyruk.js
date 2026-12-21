@@ -1,6 +1,7 @@
 // Çevrimdışı kuyruk: internet gidince havuzcunun işlemleri tarayıcıda sıraya girer, gelince sırayla gönderilir.
 // Her işlemin tekil kimliği (op_id) vardır; sunucu aynı kimliği ikinci kez uygulamaz. Çakışmada sunucu kazanır,
 // işlem kuyruktan düşer ve havuzcuya Türkçe söylenir.
+import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
 
 export function islemKimligi() {
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -63,8 +64,11 @@ export class Kuyruk {
         sonuc.durdu = "oturum";
         return sonuc;
       }
-      if (cevap.status >= 500 || cevap.status === 429) {
+      if (cevap.status >= 500 || cevap.status === 429 || (cevap.body && kesintiKoduMu(cevap.body.kod))) {
         sonuc.durdu = "sunucu";
+        if (cevap.body && kesintiKoduMu(cevap.body.kod) && cevap.body.mesaj) {
+          sonuc.kesintiMesaj = cevap.body.mesaj;
+        }
         return sonuc;
       }
       // Başarılı ya da kalıcı ret: kuyruktan düşer (aynı işlem sonsuza dek denenmez).
@@ -73,7 +77,7 @@ export class Kuyruk {
       sonuc.sonuclar.push({ islem, status: cevap.status, body: cevap.body });
       if (cevap.status >= 400) {
         const neden = cevap.body && cevap.body.mesaj ? cevap.body.mesaj : "sunucu kabul etmedi";
-        sonuc.mesajlar.push("Uygulanmadı: " + islem.ozet + ". " + neden);
+        sonuc.mesajlar.push(bildirimMetniKodla("Uygulanmadı: " + islem.ozet + ". " + neden, cevap.body, "uyari"));
       }
       if (cevap.body && cevap.body.kod_degisti) {
         sonuc.mesajlar.push(islem.ozet + ": kod değişti, yeni kod " + cevap.body.kod + ". Çiftçiye yeni kodu söyle.");

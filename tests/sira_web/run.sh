@@ -42,3 +42,5 @@ node --no-warnings tests/sira_web/yd17_2.mjs
 node --no-warnings tests/sira_web/yd17_3.mjs
 # YD17.4: patronun güvenini sarsan rakamlar ve patron ekranı (P1..P7).
 node --no-warnings tests/sira_web/yd17_4.mjs
+# YD18 (D6): arıza kodu kataloğu, Cloudflare 1027/1102/1xxx tespiti, 5 dk geri çekilme, kodlu bildirim.
+node --no-warnings tests/sira_web/hata_kodlari.mjs

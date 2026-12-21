@@ -12,7 +12,8 @@ import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.
 import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
 import { nobetEkranKur } from "./nobetEkran.js";
 import { CIKIS_IPTAL_METNI } from "./anahtarGuvenlik.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -37,14 +38,14 @@ const durum = {
 
 const $ = (id) => document.getElementById(id);
 
-function mesajGoster(metin, tur = "bilgilendirme") {
+function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   const hedef = $("mesajlar");
   if (!hedef) {
     return;
   }
   const kutu = el("div", "mesaj-oge " + tur);
   kutu.setAttribute("role", tur === "hata" || tur === "uyari" ? "alert" : "status");
-  kutu.append(el("span", "mesaj-metin", metin));
+  kutu.append(el("span", "mesaj-metin", bildirimMetniKodla(metin, ek && ek.kod, tur)));
   const kapat = dugme("✕", "mesaj-kapat", () => kutu.remove());
   kapat.setAttribute("aria-label", "Bildirimi kapat");
   kutu.append(kapat);
@@ -107,6 +108,9 @@ async function yukle() {
     }
   } else {
     durum.cevrimici = false;
+    if (r && r.body && kesintiKoduMu(r.body.kod) && r.body.mesaj) {
+      mesajGoster(r.body.mesaj, "uyari", { kod: r.body.kod });
+    }
     if (!durum.veri) {
       try {
         durum.veri = JSON.parse(d.getItem("zs_son_liste") || "null");
@@ -192,7 +196,10 @@ async function gonder() {
     mesajGoster(m, "uyari");
   }
   if (sonuc.durdu === "oturum") {
-    mesajGoster("Oturum kapanmış. Bekleyen işlemler duruyor; yeniden giriş yap.", "hata");
+    mesajGoster("Oturum kapanmış. Bekleyen işlemler duruyor; yeniden giriş yap.", "hata", { kod: "C-101" });
+  }
+  if (sonuc.durdu === "sunucu" && sonuc.kesintiMesaj) {
+    mesajGoster(sonuc.kesintiMesaj, "uyari");
   }
   if (sonuc.durdu === "ag") {
     durum.cevrimici = false;
@@ -854,7 +861,7 @@ function basla() {
     ciz(true);
   });
   setInterval(() => {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState === "visible" && !kesintiBeklemedeMi()) {
       tazele();
     }
   }, YENILEME_MS);

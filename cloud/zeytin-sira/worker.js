@@ -40,7 +40,7 @@ export async function handle(request, env, ctx, simdi) {
   if (env.ASSETS) {
     return env.ASSETS.fetch(request);
   }
-  return json({ hata: "YOK", mesaj: "Bulunamadı." }, 404);
+  return json({ hata: "YOK", kod: "V-102", mesaj: "Bulunamadı." }, 404);
 }
 
 /**

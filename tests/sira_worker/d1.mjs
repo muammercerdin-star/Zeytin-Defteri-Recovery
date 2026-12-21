@@ -20,11 +20,15 @@ class Statement {
   }
   async all() {
     const rows = this._stmt().all(...this.params).map((r) => ({ ...r }));
-    return { results: rows, success: true, meta: {} };
+    return { results: rows, success: true, meta: { rows_read: rows.length, rows_written: 0 } };
   }
   _runSync() {
     const r = this._stmt().run(...this.params);
-    return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
+    const changes = Number(r.changes);
+    return {
+      success: true,
+      meta: { changes, last_row_id: Number(r.lastInsertRowid), rows_read: 0, rows_written: changes > 0 ? changes : 0 },
+    };
   }
   async run() {
     return this._runSync();

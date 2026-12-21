@@ -3,7 +3,8 @@
 import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz, veriAnahtari } from "./anahtar.js";
 import { aracAnahtari, personelAnahtari, plakaAnahtari, yerAnahtari } from "./anahtar.js";
 import { adMaskele } from "./maske.js";
-import { apiHatasi, buSayfa } from "./hataBildir.js";
+import { apiHatasi, buSayfa, hataGonder } from "./hataBildir.js";
+import { KESINTI_BEKLEME_MS, cloudflareCevapGovdesi, cloudflareHataKodu, kesintiKoduMu } from "./hataKodlari.js";
 import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
 import { DESTEK_YASAK_METNI, destekGunGeldi, destekYasakIstek, destekYasakMesaji } from "./destekGorunum.js";
 import { destekEkraniGunGeldi } from "./destekEkrani.js";
@@ -14,6 +15,65 @@ import { CIKIS_BILGI_ANAHTARI, CIKIS_ZAMAN_ASIMI_MS, cikisBilgisi } from "./anah
 let yerelAnahtarIzi = "";
 /** YD17 (M5): izin hesaplandığı fabrikanın kısa adı; iz henüz yoksa şifreli yazımdan önce yeniden hesaplanır. */
 let izKisaAd = "";
+
+// YD18 (D6): Cloudflare / D1 kota kesintisi durumu (en çok 5 dakikada bir yeniden dene; dönünce hata kaydına yaz).
+const kesinti = { kod: null, baslangic: 0, sonrakiDeneme: 0 };
+const sonOlcum = { rttMs: null, zaman: 0 };
+
+function kesintiSaatYazi(ms) {
+  const t = new Date(Number(ms) + 3 * 60 * 60 * 1000);
+  const s = String(t.getUTCHours()).padStart(2, "0");
+  const dk = String(t.getUTCMinutes()).padStart(2, "0");
+  return s + ":" + dk;
+}
+
+function kesintiBaslat(kod, simdi) {
+  if (!kesinti.kod) {
+    kesinti.baslangic = simdi;
+  }
+  kesinti.kod = kod;
+  kesinti.sonrakiDeneme = simdi + KESINTI_BEKLEME_MS;
+}
+
+function kesintiKapatVeKaydet(yol, simdi) {
+  if (!kesinti.kod) {
+    return;
+  }
+  const kod = kesinti.kod;
+  const bas = kesinti.baslangic || simdi;
+  kesinti.kod = null;
+  kesinti.baslangic = 0;
+  kesinti.sonrakiDeneme = 0;
+  const metin = "kesinti " + kod + " " + kesintiSaatYazi(bas) + "-" + kesintiSaatYazi(simdi);
+  hataGonder("api", metin, null, { uc: yol, http: 503, kod });
+}
+
+/** Aktif Cloudflare/D1 kota kesintisi özeti (D1a durum kartı ve testler için). */
+export function kesintiDurumu() {
+  return {
+    aktif: Boolean(kesinti.kod),
+    kod: kesinti.kod,
+    baslangic: kesinti.baslangic,
+    sonrakiDeneme: kesinti.sonrakiDeneme,
+  };
+}
+
+/** Kota kesintisi yüzünden ekran 5 dakikalık bekleme süresinde mi. */
+export function kesintiBeklemedeMi(simdi = Date.now()) {
+  return Boolean(kesinti.kod && Number(simdi) < kesinti.sonrakiDeneme);
+}
+
+/** Yalnız testler için kesinti durumunu sıfırlar. */
+export function kesintiSifirla() {
+  kesinti.kod = null;
+  kesinti.baslangic = 0;
+  kesinti.sonrakiDeneme = 0;
+}
+
+/** Son başarılı /gun isteğinin gidiş-dönüş süresi (ms) ve zamanı. */
+export function sonGunOlcumu() {
+  return { rttMs: sonOlcum.rttMs, zaman: sonOlcum.zaman };
+}
 
 function sifreliGovdeMi(deger, derinlik = 0) {
   if (!deger || typeof deger !== "object" || derinlik > 3) {
@@ -148,9 +208,17 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
   }
   // YD9.1-A4: destek ekranının "bağlantı süresi" ve "saat farkı" ölçümü bu isteğin kendisidir.
   const olcum = { rtt_ms: anMs() - bas, bitis: Date.now() };
+  let hamMetin = "";
   let body = null;
   try {
-    body = await res.json();
+    if (typeof res.text === "function") {
+      hamMetin = await res.text();
+      if (hamMetin) {
+        body = JSON.parse(hamMetin);
+      }
+    } else if (typeof res.json === "function") {
+      body = await res.json();
+    }
   } catch (e) {
     if (kesici && kesici.signal.aborted) {
       throw e;
@@ -161,11 +229,28 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
       clearTimeout(zamanlayici);
     }
   }
+  // YD18 (D6): JSON olmayan cevapta Cloudflare 1027/1102/1xxx hata sayfasını tanıyıp L kodu üret.
+  let cfKod = null;
+  if (body === null && hamMetin) {
+    cfKod = cloudflareHataKodu(res.status, hamMetin);
+    if (cfKod) {
+      body = cloudflareCevapGovdesi(cfKod);
+    }
+  }
+  const yanitKod = body && typeof body === "object" ? body.kod : null;
+  if (yanitKod && kesintiKoduMu(yanitKod)) {
+    kesintiBaslat(yanitKod, olcum.bitis);
+  }
   // YD9-A: 5xx ve JSON olmayan beklenmedik cevap isimsiz bildirilir (ağ reddi ve 4xx bildirilmez).
-  if (res.status >= 500) {
-    apiHatasi(yol, res.status, false);
+  if (cfKod) {
+    apiHatasi(yol, res.status, false, cfKod);
+  } else if (res.status >= 500) {
+    apiHatasi(yol, res.status, false, yanitKod || undefined);
   } else if (body === null && res.ok && res.status !== 204) {
-    apiHatasi(yol, res.status, true);
+    apiHatasi(yol, res.status, true, "E-103");
+  }
+  if (res.ok && kesinti.kod) {
+    kesintiKapatVeKaydet(yol, olcum.bitis);
   }
   // YD11 (S2): yalnız açık 401 CIHAZ_IPTAL cevabında yerel anahtar silinir ve /kur/?iptal=1'e dönülür.
   if (apiCihazIptalDenetle(res.status, body, depo())) {
@@ -177,6 +262,8 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
     anahtarUyusmazGoster(body.mesaj);
   }
   if (gunMu && res.ok && body) {
+    sonOlcum.rttMs = olcum.rtt_ms;
+    sonOlcum.zaman = olcum.bitis;
     gunGeldi(body);
     destekGunGeldi(body);
     destekEkraniGunGeldi(body, olcum);

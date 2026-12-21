@@ -60,6 +60,8 @@ import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyon
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { hataBildirimi } from "./hata.mjs";
+import { sunucuHataKodu } from "./hataKodlari.mjs";
+import { d1SinirYakala, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir } from "./kota.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
@@ -119,7 +121,7 @@ export function json(body, durum = 200, basliklar = {}) {
 }
 
 function hataCevabi(h) {
-  return json({ hata: h.kod, mesaj: h.mesaj, ...h.ek }, h.durum);
+  return json({ hata: h.kod, kod: sunucuHataKodu(h.kod), mesaj: h.mesaj, ...h.ek }, h.durum);
 }
 
 async function govdeOku(request, sinir = GOVDE_SINIRI) {
@@ -4775,17 +4777,23 @@ function bildirimTetikleGuvenli(env, ctx, yaghaneId, simdi) {
 
 // ===================================================================== YÖNLENDİRME
 
-/** API girişi: yönlendirme, ardından destek oturumunun başarılı yazma işlemi olay tablosuna (YD9, C9). */
+/** API girişi: yönlendirme, kota ölçümü (YD18 D6) ve destek oturumunun başarılı yazma işlemi olay tablosuna (YD9, C9). */
 export async function apiIstegi(request, env, ctx, simdi) {
-  const cevap = await apiYonlendir(request, env, ctx, simdi);
-  if (env.DB) {
+  const rawDb = env && env.DB ? env.DB : null;
+  const sariliEnv = rawDb ? { ...env, DB: kotaDbSar(rawDb) } : env;
+  const oncekiGun = rawDb ? kotaIstekArtir(rawDb, simdi) : null;
+  const cevap = await apiYonlendir(request, sariliEnv, ctx, simdi, rawDb);
+  if (sariliEnv.DB) {
     // İş zaten yapıldı; olay yazılamazsa cevap bozulmaz (ayrıntı loglanmaz).
-    await destekIslemiKaydet(request, env, simdi, cevap).catch(() => null);
+    await destekIslemiKaydet(request, sariliEnv, simdi, cevap).catch(() => null);
+  }
+  if (rawDb) {
+    kotaBosaltPlanla(rawDb, env, ctx, simdi, oncekiGun);
   }
   return cevap;
 }
 
-async function apiYonlendir(request, env, ctx, simdi) {
+async function apiYonlendir(request, env, ctx, simdi, rawDb = null) {
   const url = new URL(request.url);
   const yol = url.pathname;
   const yontem = request.method;
@@ -5007,8 +5015,12 @@ async function apiYonlendir(request, env, ctx, simdi) {
     if (e instanceof Hata) {
       return hataCevabi(e);
     }
+    const d1Sinir = d1SinirYakala(e, rawDb, env, ctx, simdi);
+    if (d1Sinir) {
+      return json(d1Sinir.govde, d1Sinir.durum);
+    }
     // İç hata: ayrıntı (ve olası kişisel veri) cevaba ya da loga yazılmaz.
-    return json({ hata: "SUNUCU", mesaj: "Bir sorun oldu, tekrar dene." }, 500);
+    return json({ hata: "SUNUCU", kod: "S-101", mesaj: "Bir sorun oldu, tekrar dene." }, 500);
   }
 }
 

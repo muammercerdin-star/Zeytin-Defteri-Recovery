@@ -588,8 +588,8 @@ console.log(JSON.stringify(sonuc));
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-55", "sw.js SURUM = zs-55");
-  esit(SURUM, "zs-55", "surum.js SURUM = zs-55");
+  esit(swSurum, "zs-56", "sw.js SURUM = zs-56");
+  esit(SURUM, "zs-56", "surum.js SURUM = zs-56");
   check(sw.includes('"/yaghane/js/aracHesap.js"'), "sw.js DOSYALAR içinde aracHesap.js");
   check(sw.includes('"/yaghane/js/aracPanel.js"'), "sw.js DOSYALAR içinde aracPanel.js");
 
