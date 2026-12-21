@@ -57,12 +57,9 @@ try {
 }
 const hatalar = [];
 
+// Gerçek uçak modu: service worker'ın kendi istekleri de keser (page.route SW isteklerini yakalamaz).
 async function ucakModu(sayfa, acik) {
-  if (acik) {
-    await sayfa.route("**/api/**", (r) => r.abort("internetdisconnected"));
-  } else {
-    await sayfa.unroute("**/api/**");
-  }
+  await sayfa.context().setOffline(acik);
 }
 async function satirMetni(sayfa) {
   return sayfa.evaluate(() => {
@@ -86,7 +83,9 @@ try {
   await ofis.waitForSelector("canvas.qr");
   const ay = await ctx.request.put(SITE + "/api/yaghane/ayar", { data: { kasa_acik: 1, ucret_kg: 5 }, headers: { Origin: SITE } });
   check(ay.status() === 200, "kasa açıldı");
-  await ofis.goto(SITE + "/yaghane/ofis.html#ureticiler");
+  // Aynı belgede yalnız # değişince sayfa yenilenmez; kasa_acik ayarının gelmesi için yeniden yükle.
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#ureticiler");
+  await ofis.reload();
   await ofis.waitForSelector("#ureticiler-yeni", { timeout: 15000 });
   await ofis.click("#ureticiler-yeni");
   await ofis.fill("#ureticiler-yeni-ad", "Deneme Üretici");
@@ -104,11 +103,24 @@ try {
 
   // ------------------------------------------------ 1) uçak modu → aç
   await ucakModu(ofis, true);
-  await ofis.goto(SITE + "/yaghane/ofis.html#sira");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#sira");
   await ofis.waitForTimeout(4000);
   let satir = await satirMetni(ofis);
   check(/^Çevrimdışı · son veri \d{2}:\d{2} · 0 kayıt bekliyor/.test(satir), "üst satır: " + satir);
   await ofis.screenshot({ path: join(EKRAN, "yd19-1-cevrimdisi-acilis.png") });
+  // Gerçek soğuk açılış: internet yokken sayfa baştan yüklenir (service worker sayfayı verir, liste saklı veriden gelir).
+  let sogukHata = "";
+  try {
+    await ofis.reload({ waitUntil: "load", timeout: 15000 });
+  } catch (e) {
+    sogukHata = String(e.message).split("\n")[0];
+  }
+  check(!sogukHata, "internetsiz yeniden yükleme sayfayı açar: " + sogukHata);
+  await ofis.waitForTimeout(4000);
+  satir = await satirMetni(ofis);
+  check(/^Çevrimdışı · son veri \d{2}:\d{2} · 0 kayıt bekliyor/.test(satir), "soğuk açılış üst satırı: " + satir);
+  check(await ofis.locator("#yeni-ac").count() > 0, "soğuk açılışta Yeni müşteri düğmesi var");
+  await ofis.screenshot({ path: join(EKRAN, "yd19-1b-soguk-acilis.png") });
 
   // ------------------------------------------------ 2) yeni müşteri
   await ofis.click("#yeni-ac");
@@ -126,14 +138,13 @@ try {
   check(!/"ad"\s*:|telefon|tutar_kurus/.test(kuyruk), "kuyrukta düz isim/telefon/tutar yok");
 
   // ------------------------------------------------ 3) tahsilat
-  await ofis.goto(SITE + "/yaghane/ofis.html#ureticiler");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#ureticiler");
   await ofis.waitForTimeout(2000);
   await ofis.click("text=Deneme Üretici");
   await ofis.waitForTimeout(800);
-  const tahsilatAc = ofis.locator("button:has-text(\"Tahsilat\")").first();
-  if (await tahsilatAc.count()) {
-    await tahsilatAc.click();
-  }
+  // Üretici kartındaki "₺ Tahsilat al" (#kart-tahsilat); üst çubuktaki aynı adlı düğme seçim modunu açar.
+  await ofis.waitForSelector("#kart-tahsilat", { timeout: 10000 });
+  await ofis.click("#kart-tahsilat");
   await ofis.waitForSelector("#tahsilat-tutar", { timeout: 10000 });
   await ofis.fill("#tahsilat-tutar", "500");
   await ofis.click("button:has-text(\"Tahsilatı kaydet\")");
@@ -141,7 +152,7 @@ try {
   check(/tahsilat çevrimdışı kaydedildi/.test(await ofis.textContent("body")), "tahsilat çevrimdışı kaydedildi");
   satir = await satirMetni(ofis);
   check(/2 kayıt bekliyor/.test(satir), "satırda 2 kayıt bekliyor: " + satir);
-  await ofis.goto(SITE + "/yaghane/ofis.html#gunsonu");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#gunsonu");
   await ofis.waitForTimeout(1500);
   check(/B-104/.test(await ofis.textContent("body")), "gün sonu: B-104 notu");
   await ofis.screenshot({ path: join(EKRAN, "yd19-3-gunsonu-b104.png") });
@@ -162,7 +173,7 @@ try {
 
   // ------------------------------------------------ 5) uçak modu kapat → gerçek numaralar
   await ucakModu(ofis, false);
-  await ofis.goto(SITE + "/yaghane/ofis.html#sira");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#sira");
   await ofis.waitForTimeout(6000);
   const sira = await db.prepare("SELECT sira_no FROM sira ORDER BY id").all();
   check(sira.results.length === 1 && Number(sira.results[0].sira_no) > 0, "yeni müşteri sunucuda gerçek numara aldı");
@@ -176,7 +187,7 @@ try {
   // ------------------------------------------------ 6) 390 px taşma
   const tel = await tarayici.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "tr-TR", timezoneId: "Europe/Istanbul", storageState: await ctx.storageState() });
   const tSayfa = await tel.newPage();
-  await tSayfa.goto(SITE + "/yaghane/ofis.html#sira");
+  await tSayfa.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#sira");
   await tSayfa.waitForTimeout(2500);
   await ucakModu(tSayfa, true);
   await tSayfa.reload();

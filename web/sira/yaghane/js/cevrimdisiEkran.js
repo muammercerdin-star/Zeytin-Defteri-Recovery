@@ -159,6 +159,11 @@ export function cevrimdisiEkranKur(d, yardim) {
   const ayrinti = el("div", "cevrimdisi-ayrinti gizli");
   ayrinti.id = "cevrimdisi-ayrinti";
   bant.append(satir, ayrinti);
+  // YD19: kuyruğa kayıt eklenince ya da başka sekmede değişince satır hemen güncellenir.
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+    window.addEventListener("zs-kuyruk-degisti", () => cevrimdisiEkranGuncelle());
+    window.addEventListener("storage", () => cevrimdisiEkranGuncelle());
+  }
   const once = document.getElementById("baglanti-bant") || document.getElementById("durakla-bant");
   if (once && once.parentNode) {
     once.after(bant);

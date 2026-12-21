@@ -53,6 +53,10 @@ export class Kuyruk {
   }
   _yaz(l) {
     this.depo.setItem(this.anahtar, JSON.stringify(l));
+    // YD19: kuyruk değişince "N kayıt bekliyor" satırı ağı beklemeden güncellenir.
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent("zs-kuyruk-degisti", { detail: { anahtar: this.anahtar } }));
+    }
   }
   /**
    * islem: {yol, govde:{op_id,…}, ozet:"Başlat · 5"}. YD19: zaman (kayıt anı, cihaz saati) eklenir; isteğe bağlı

@@ -298,6 +298,11 @@ async function yukle() {
       return;
     }
     mesajGoster("Sunucuya ulaşılamadı; liste birazdan yeniden denenecek.", "uyari", { kod: (r && r.body && r.body.kod) || "B-101" });
+    // YD19: açık oturumda bağlantı koparsa da üst satır "Çevrimdışı" olur (yalnız soğuk açılışta değil).
+    if (!r) {
+      durum.cevrimdisi = true;
+      cevrimdisiEkranGuncelle();
+    }
     tazelikDenetle();
     return;
   }
@@ -2407,6 +2412,17 @@ function basla() {
     yenile: yerelYenile,
     mesaj: mesajGoster,
   });
+  // YD19: tarayıcı bağlantının koptuğunu bildirince 15 sn'lik yenilemeyi beklemeden "Çevrimdışı" gösterilir;
+  // bağlantı gelince hemen yeniden okunur (bekleyen kayıtlar başarılı /gun'dan sonra gönderilir).
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("offline", () => {
+      durum.cevrimdisi = true;
+      cevrimdisiEkranGuncelle();
+    });
+    window.addEventListener("online", () => {
+      yukle();
+    });
+  }
   qrAnahtariniAl();
   const kayitliKilitli = kilitliCihazRoluOku(d);
   if ($("yeni-ac") && $("yeni-form")) {
