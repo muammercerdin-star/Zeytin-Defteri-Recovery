@@ -25,6 +25,8 @@ import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
 import { destekModu, destekYasakMesaji } from "./destekGorunum.js";
 // YD12.1 (S7): kantar cihazında menü ve ofis düğmeleri DOM'a hiç eklenmez.
 import { cihazDomKilitle, kilitliCihazRoluOku } from "./cihazEkran.js";
+// YD18 (D1): Sol menü altında sabit "Yardım ve destek" düğmesi ve çekmece paneli.
+import { yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
 
 const SAAT_MS = 15000;
 const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null, cihazRol: null, kantarKilitli: false };
@@ -109,7 +111,7 @@ function yanMenuKur(p) {
   const nav = yeni("nav", "panel-nav");
   nav.setAttribute("aria-label", "Ana menü");
   nav.id = "panel-nav";
-  yan.append(markaKur(p), durum, nav, kullaniciKur(p));
+  yan.append(markaKur(p), durum, nav, kullaniciKur(p), yardimDugmesiOlustur());
   return yan;
 }
 
@@ -794,6 +796,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   izPanelVerisi(veri, anahtarDurumu);
   raporPanelVerisi(veri, anahtarDurumu);
   v6Verisi(veri, anahtarDurumu, cariV6Hareketleri());
+  yardimVerisi(veri);
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.

@@ -1,0 +1,389 @@
+/* YD18 (D1 + D2) — "Yardım ve destek" düğmesi ve sağdan açılan çekmece panel.
+   Tasarım hedefi: yd18-1-katip-paneli.png, mevcut panel.css / v6.css renklerine uyarlı. */
+
+/* Sol menü en altındaki sabit düğme (yeni görünüm) */
+.yardim-menu-dugme {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #C8E6BE;
+  background: #E4F5DE;
+  color: #16301D;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+}
+.yardim-menu-dugme:hover {
+  background: #D6EFCF;
+}
+.yardim-menu-dugme[data-durum="uyari"] {
+  background: #FFF4DC;
+  border-color: #E8C77A;
+  color: #5C3A00;
+}
+.yardim-menu-dugme[data-durum="kritik"] {
+  background: #FEECEB;
+  border-color: #E5A09B;
+  color: #7A1C15;
+}
+.yardim-menu-dugme.eski-gorunum,
+.yardim-menu-dugme.havuzcu-dugme {
+  width: auto;
+  margin-top: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+}
+.yardim-nokta {
+  flex: 0 0 auto;
+  font-size: 13px;
+  line-height: 1;
+}
+.yardim-nokta.tamam { color: #2E8B3C; }
+.yardim-nokta.uyari { color: #C26B00; }
+.yardim-nokta.kritik { color: #C62828; }
+.yardim-nokta.kapali { color: #7C8B94; }
+.yardim-menu-yazi {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.yardim-menu-baslik {
+  font-size: 14px;
+  font-weight: 700;
+}
+.yardim-menu-alt {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* Arka plan perde + sağ çekmece */
+.yardim-perde {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 31, 42, 0.35);
+}
+.yardim-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1210;
+  width: min(470px, 100vw);
+  max-width: 100vw;
+  overflow-y: auto;
+  background: #FFFFFF;
+  color: #17231C;
+  padding: 20px 22px 28px;
+  box-shadow: -8px 0 28px rgba(15, 31, 42, 0.16);
+  box-sizing: border-box;
+}
+.yardim-panel-ust {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.yardim-panel-baslik {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #14221A;
+}
+.yardim-panel-alt {
+  margin: 0;
+  font-size: 13px;
+  color: #536169;
+  line-height: 1.4;
+}
+.yardim-kapat {
+  flex: 0 0 auto;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid #DCE3DA;
+  background: #FFFFFF;
+  color: #17231C;
+  font-size: 16px;
+  cursor: pointer;
+}
+.yardim-bolum {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #EAEEE9;
+}
+.yardim-bolum:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.yardim-bolum-ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.yardim-bolum-baslik {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5E6C64;
+}
+.yardim-bolum-ust .yardim-bolum-baslik {
+  margin-bottom: 0;
+}
+
+/* a) Sistem durumu kartları */
+.yardim-durum-izgara {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.yardim-durum-kart {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #DCE3DA;
+  background: #FFFFFF;
+}
+.yardim-durum-kart.uyari {
+  background: #FFF9EB;
+  border-color: #E8B84B;
+}
+.yardim-durum-kart.kritik {
+  background: #FEF2F2;
+  border-color: #E28585;
+}
+.yardim-durum-ust {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.yardim-sekil {
+  font-size: 12px;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.yardim-sekil.tamam { color: #2E8B3C; }
+.yardim-sekil.uyari { color: #C26B00; }
+.yardim-sekil.kritik { color: #C62828; }
+.yardim-sekil.kapali { color: #8A989E; }
+.yardim-durum-ad {
+  font-size: 14px;
+  font-weight: 700;
+  color: #14221A;
+  flex: 1 1 auto;
+}
+.yardim-kod-rozet {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: #F4DFB0;
+  color: #5C3A00;
+}
+.yardim-durum-kart.kritik .yardim-kod-rozet {
+  background: #FBD5D5;
+  color: #7A1C15;
+}
+.yardim-durum-alt {
+  margin: 0;
+  font-size: 12px;
+  color: #536169;
+  line-height: 1.35;
+}
+.yardim-yenile-dugme {
+  margin-top: 6px;
+  min-height: 32px;
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+/* b) Sorun mu var? */
+.yardim-kategoriler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.yardim-kat-dugme {
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #D1DBD0;
+  background: #FFFFFF;
+  color: #1B2C22;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.yardim-kat-dugme.secili {
+  background: #EAF6E4;
+  border-color: #2F7D1E;
+  color: #194A10;
+  font-weight: 700;
+}
+.yardim-not-uyari {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5C3A00;
+}
+.yardim-not-girdi {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #C8D4C9;
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+  margin-bottom: 10px;
+}
+.yardim-teshis-not {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #F4F7F3;
+  color: #425249;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.yardim-gonder-dugme {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #5DB83C;
+  border: 1px solid #4A9E2D;
+  color: #10240A;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.yardim-gonder-dugme:hover {
+  background: #4FA931;
+}
+.yardim-panel-mesaj {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.yardim-panel-mesaj.bilgi {
+  background: #EAF6E4;
+  color: #194A10;
+}
+.yardim-panel-mesaj.hata {
+  background: #FEF2F2;
+  color: #7A1C15;
+}
+
+/* c) Açık talep ve çözüm kartı */
+.yardim-talep-durum {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  background: #FFF4DC;
+  color: #8A5400;
+}
+.yardim-talep-durum.insan_bekliyor {
+  background: #FEECEB;
+  color: #9A1C15;
+}
+.yardim-talep-meta {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #5E6C64;
+}
+.yardim-cozum-kutu {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #F4F7F3;
+  border: 1px solid #E1E8DF;
+  font-size: 14px;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+.yardim-cozum-baslik {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #24382B;
+}
+.yardim-cozum-adimlar {
+  margin: 0;
+  padding-left: 18px;
+}
+.yardim-cozum-adimlar li {
+  margin: 4px 0;
+}
+.yardim-cevap-kutu {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #EAF6E4;
+  border: 1px solid #C6E3BC;
+  margin-bottom: 10px;
+}
+.yardim-cevap-baslik {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #1F5B12;
+}
+.yardim-cevap-metin {
+  margin: 0;
+  font-size: 14px;
+  color: #14221A;
+}
+.yardim-sonuc-dugmeler {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 8px;
+}
+.yardim-duzeldi-dugme,
+.yardim-duzelmedi-dugme {
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid #C8D4C9;
+  background: #FFFFFF;
+  color: #14221A;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.yardim-duzeldi-dugme {
+  border-color: #4A9E2D;
+  color: #194A10;
+}
+.yardim-sonuc-not {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .yardim-panel {
+    width: 100vw;
+    padding: 16px 16px 24px;
+  }
+  .yardim-durum-izgara {
+    grid-template-columns: 1fr;
+  }
+  .yardim-sonuc-dugmeler {
+    grid-template-columns: 1fr;
+  }
+}

@@ -55,6 +55,9 @@ export const KANTAR_YASAK_SECICILER = [
   "#iz-sayfa",
   "#iz-kart-eski",
   "#destek-izni-kart",
+  "#yardim-destek-dugme",
+  "#yardim-panel",
+  "#yardim-perde",
   ".rapor-kart",
   "#gorunum-dugme",
   'a[href="/yaghane/tv.html"]',
@@ -91,6 +94,9 @@ export const HAVUZ_DOLUM_YASAK_SECICILER = [
   ".istasyon-sec",
   "#istasyon-secici",
   "#istasyon-liste-dugme",
+  "#yardim-destek-dugme",
+  "#yardim-panel",
+  "#yardim-perde",
   "main > h2",
 ];
 

@@ -13,6 +13,7 @@ import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRo
 import { nobetEkranKur } from "./nobetEkran.js";
 import { CIKIS_IPTAL_METNI } from "./anahtarGuvenlik.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
+import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
 import { api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
@@ -88,6 +89,9 @@ async function yukle() {
     }
     durum.cevrimici = true;
     durum.veri = r.body;
+    if (!cihaz) {
+      yardimVerisi(r.body);
+    }
     d.setItem("zs_son_liste", JSON.stringify(r.body));
     defter().temizle();
     if (durum.anahtarDurumu === null || durum.anahtarIzi !== r.body.ayar.anahtar_izi) {
@@ -872,6 +876,14 @@ function basla() {
   });
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/yaghane/sw.js", { scope: "/yaghane/" }).catch(() => null);
+  }
+  const kilitliRol = kilitliCihazRoluOku(d);
+  if (!kilitliRol) {
+    yardimBagla({ mesajGoster });
+    const cikisBtn = $("cikis");
+    if (cikisBtn && cikisBtn.parentElement) {
+      cikisBtn.parentElement.append(yardimDugmesiOlustur("havuzcu-dugme"));
+    }
   }
   yukle().then(gonder);
 }

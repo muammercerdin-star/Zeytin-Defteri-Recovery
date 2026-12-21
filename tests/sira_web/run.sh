@@ -44,3 +44,5 @@ node --no-warnings tests/sira_web/yd17_3.mjs
 node --no-warnings tests/sira_web/yd17_4.mjs
 # YD18 (D6): arıza kodu kataloğu, Cloudflare 1027/1102/1xxx tespiti, 5 dk geri çekilme, kodlu bildirim.
 node --no-warnings tests/sira_web/hata_kodlari.mjs
+# YD18 (D1): Yardım ve destek paneli (durum kartları, teşhis paketi, S7 uyumu).
+node --no-warnings tests/sira_web/yardim_panel.mjs

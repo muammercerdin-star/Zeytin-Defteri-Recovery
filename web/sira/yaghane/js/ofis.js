@@ -20,7 +20,8 @@ import { destekIzniCiz } from "./destekIzni.js";
 // YD3: istasyon akışı ayar kartı, etiket okutma ve "Ödeme bekliyor" (ayar kapalıyken ekran bugünkü gibi).
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
-import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi } from "./kantarPanel.js";
+import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi, kiloOku as kantarKiloOku } from "./kantarPanel.js";
+import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
 import { cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeRozetleri, ureticiListesiAl } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
@@ -233,6 +234,9 @@ async function yukle() {
   }
   await ciz();
   panelVerisi(r.body, durum.anahtarDurumu);
+  if (!durum.kantarCihazi) {
+    yardimVerisi(r.body);
+  }
   if (!document.documentElement.classList.contains("yeni-panel")) {
     if (!durum.eskiKasaBagli) {
       durum.eskiKasaBagli = true;
@@ -2235,6 +2239,15 @@ function basla() {
       mesaj: mesajGoster,
       yukle,
     });
+  }
+  if (!durum.kantarCihazi && kilitliCihazRoluOku(d) !== "kantar") {
+    yardimBagla({ kantarOku: kantarKiloOku, mesajGoster });
+    if (!document.documentElement.classList.contains("yeni-panel")) {
+      const ustDugmeler = document.querySelector(".ust .dugmeler");
+      if (ustDugmeler) {
+        ustDugmeler.append(yardimDugmesiOlustur("eski-gorunum"));
+      }
+    }
   }
   yukle();
 }
