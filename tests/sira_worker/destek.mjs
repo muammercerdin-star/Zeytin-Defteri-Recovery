@@ -328,7 +328,7 @@ let K = null;
   const l = await istek("GET", "/api/destek/yaghaneler", undefined, K);
   esit(l.status, 200, "fabrika listesi 200");
   const y = l.body.yaghaneler[0];
-  esit(Object.keys(y).sort(), ["bugun_sira", "destek_izni", "destek_oturum_bitis", "hata_24s", "id", "kisa_ad", "moduller", "sms", "son_etkinlik", "surumler", "yenile_zaman"], "liste alanları (beyaz liste)");
+  esit(Object.keys(y).sort(), ["acik_talep", "bugun_sira", "destek_izni", "destek_oturum_bitis", "en_kotu_durum", "hata_24s", "id", "kisa_ad", "moduller", "sms", "son_etkinlik", "son_talep_ariza", "son_talep_kod", "surumler", "yenile_zaman"], "liste alanları (beyaz liste)");
   esit([y.kisa_ad, y.bugun_sira, y.destek_izni, y.destek_oturum_bitis], ["ortahan", 1, 0, null], "kısa ad, bugünkü sıra, izin kapalı");
   esit(Object.keys(y.moduller).sort(), ["bakim", "istasyon", "kantar", "kasa", "sms"], "açık modüller");
   esit(Object.keys(y.sms).sort(), ["acik", "durdu", "saglayici_hazir"], "SMS durumu");

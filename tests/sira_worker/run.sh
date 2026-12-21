@@ -70,3 +70,5 @@ node --no-warnings tests/sira_worker/hata_kodlari.mjs
 node --no-warnings tests/sira_worker/destek_talep.mjs
 # YD18 (D4): Telegram bildirimleri (secret yokken sessiz geçiş, hız sınırı, sıfır kişisel veri).
 node --no-warnings tests/sira_worker/telegram.mjs
+# YD18 (D5): destek konsolu (talepler, cevap/durum, kota ve en sık arıza kodları).
+node --no-warnings tests/sira_worker/destek_konsol_yd18.mjs

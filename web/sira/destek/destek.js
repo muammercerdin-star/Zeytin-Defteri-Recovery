@@ -1,12 +1,38 @@
-// YD9-C — Destek konsolu (/destek/). Yalnız sistem sahibi: Worker secret DESTEK_ANAHTARI ile girilir (anahtar bu
-// tarayıcıda saklanmaz; oturum HttpOnly çerezdir, 8 saat). Fabrikaların sağlık durumu ve hata kayıtları görünür;
-// patronun izin verdiği fabrikaya 2 saatlik destek oturumu açılır ve ofis paneli yeni sekmede açılır.
+// YD9-C + YD9.1 + YD18 (D5) — Destek merkezi (/destek/).
+// Yalnız sistem sahibi: Worker secret DESTEK_ANAHTARI ile girilir (oturum HttpOnly çerezdir: 8 saat / 30 gün).
+// Fabrikaların sağlık durumu, açık talepler, talep ayrıntısı (teşhis paketi, son 24 sa hata özeti, cevap yazma,
+// durum değiştirme), Cloudflare yaklaşık kota çubuğu + son 7 gün, en sık arıza kodları ve destek oturumu.
 // Kişisel veri yok: ad, plaka, telefon, tutar ve kullanıcı adı sunucudan hiç gelmez. Veri yalnız textContent ile yazılır.
-// YD9.1: "Bu cihazı 30 gün hatırla" (varsayılan işaretsiz), "Bütün cihazlardan çık"; 600 px'ten dar ekranda tablolar
-// kart düzenine geçer (her hücre data-etiket taşır; stil.css → .destek-konsol).
+import { notTemizle } from "../yaghane/js/hataBildir.js";
 
 const $ = (id) => document.getElementById(id);
-const d = { secili: null };
+const d = { secili: null, seciliTalep: null, durumSuzgec: "hepsi", talepGoc: false };
+
+const KATEGORI_AD = {
+  kantar: "Kantar okumuyor",
+  internet: "İnternet yok",
+  yazici: "Yazıcı basmıyor",
+  ekran: "Ekran dondu",
+  rakam: "Rakam yanlış görünüyor",
+  kota: "Sunucu kotası",
+  diger: "Başka bir şey",
+};
+
+const DURUM_AD = {
+  insan_bekliyor: "İnsan bekliyor",
+  otomatik_cevap: "Otomatik çözüm",
+  cozuldu: "Çözüldü",
+  kapandi: "Kapandı",
+};
+
+const SUZGEC_SECENEKLERI = [
+  { id: "hepsi", ad: "Tümü" },
+  { id: "acik", ad: "Açık" },
+  { id: "insan_bekliyor", ad: "İnsan bekliyor" },
+  { id: "otomatik_cevap", ad: "Otomatik çözüm" },
+  { id: "cozuldu", ad: "Çözüldü" },
+  { id: "kapandi", ad: "Kapandı" },
+];
 
 function el(etiket, sinif, metin) {
   const e = document.createElement(etiket);
@@ -43,7 +69,9 @@ async function api(yol, yontem = "GET", govde) {
 }
 
 function mesaj(metin) {
-  $("mesaj").textContent = metin || "";
+  if ($("mesaj")) {
+    $("mesaj").textContent = metin || "";
+  }
 }
 
 /** "13 Ara 14:20" (Türkiye saati). */
@@ -55,6 +83,26 @@ export function zamanYaz(ms) {
   const aylar = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
   const saat = String(t.getUTCHours()).padStart(2, "0") + ":" + String(t.getUTCMinutes()).padStart(2, "0");
   return t.getUTCDate() + " " + aylar[t.getUTCMonth()] + " " + saat;
+}
+
+/** Yaş metni ("4 dk", "2 sa", "3 gün"). */
+export function yasYazi(ms, simdi = Date.now()) {
+  if (!ms) {
+    return "–";
+  }
+  const fark = Math.max(0, Number(simdi) - Number(ms));
+  const dk = Math.floor(fark / 60000);
+  if (dk < 1) {
+    return "az önce";
+  }
+  if (dk < 60) {
+    return dk + " dk";
+  }
+  const sa = Math.floor(dk / 60);
+  if (sa < 24) {
+    return sa + " sa";
+  }
+  return Math.floor(sa / 24) + " gün";
 }
 
 /** Açık modüllerin kısa listesi ("kantar, kasa"). */
@@ -88,10 +136,31 @@ export function surumYazi(liste) {
   return parca.length ? parca.join(", ") : "–";
 }
 
+/** Fabrikanın açık talep ve en kötü durum özeti ("2 · İnsan bekliyor", "1 · Otomatik", "–"). */
+export function talepDurumYazi(y) {
+  const n = Number(y && y.acik_talep) || 0;
+  if (n <= 0) {
+    return "–";
+  }
+  const kotu = y.en_kotu_durum === "insan_bekliyor" ? "▲ İnsan bekliyor" : "■ Otomatik çözüm";
+  return n + " · " + kotu;
+}
+
 /** Fabrika tablosunun sütunları (dar ekranda kartın alan adları). Son sütun "Ayrıntı" düğmesidir. */
-export const FABRIKA_SUTUNLARI = ["Fabrika", "Son etkinlik", "Bugün sıra", "Açık modüller", "SMS", "Ekran sürümleri", "Hata (24 sa)", "Destek izni", ""];
+export const FABRIKA_SUTUNLARI = [
+  "Fabrika",
+  "Son etkinlik",
+  "Bugün sıra",
+  "Açık talep",
+  "Açık modüller",
+  "SMS",
+  "Ekran sürümleri",
+  "Hata (24 sa)",
+  "Destek izni",
+  "",
+];
 /** Hata kayıtları tablosunun sütunları. */
-export const HATA_SUTUNLARI = ["Son", "Sayı", "Sayfa", "Rol", "Tür", "Mesaj", "Yer", "Uç", "HTTP", "Tarayıcı", "Sürüm"];
+export const HATA_SUTUNLARI = ["Son", "Sayı", "Kod", "Sayfa", "Rol", "Tür", "Mesaj", "Yer", "Uç", "HTTP", "Tarayıcı", "Sürüm"];
 
 function hucre(satir, metin, etiket) {
   const td = el("td", null, metin);
@@ -115,7 +184,272 @@ function satirYaz(s, sutunlar, degerler) {
   degerler.forEach((deger, i) => hucre(s, deger, sutunlar[i]));
 }
 
-async function listeYukle() {
+function haplariCiz(yaghaneler, ozet) {
+  const kap = $("ozet-haplar");
+  if (!kap) {
+    return;
+  }
+  kap.textContent = "";
+  kap.classList.remove("gizli");
+  kap.append(el("span", "konsol-hap", (yaghaneler || []).length + " fabrika"));
+  const acik = Number(ozet && ozet.acik) || 0;
+  kap.append(el("span", "konsol-hap" + (acik > 0 ? " uyari" : ""), acik + " açık talep"));
+  const insan = Number(ozet && ozet.insan_bekliyor) || 0;
+  kap.append(el("span", "konsol-hap" + (insan > 0 ? " kritik" : ""), insan + " insan bekliyor"));
+}
+
+function kotaCubukSatiri(etiket, deger, sinir, yuzde) {
+  const kutu = el("div", "kota-satir");
+  const bas = el("div", "kota-satir-bas");
+  bas.append(
+    el("strong", null, etiket),
+    el("span", null, Number(deger || 0).toLocaleString("tr-TR") + " / " + Number(sinir || 0).toLocaleString("tr-TR") + " (yaklaşık %" + yuzde + ")")
+  );
+  const cubuk = el("progress", "kota-cubuk" + (yuzde >= 90 ? " kritik" : yuzde >= 70 ? " uyari" : ""));
+  cubuk.max = 100;
+  cubuk.value = Math.min(100, Math.max(0, Number(yuzde) || 0));
+  kutu.append(bas, cubuk);
+  return kutu;
+}
+
+function kotaVeKodlariCiz(kota, kodlar) {
+  const bolum = $("kota-bolum");
+  const kap = $("kota-icerik");
+  if (!bolum || !kap) {
+    return;
+  }
+  bolum.classList.remove("gizli");
+  kap.textContent = "";
+
+  if (kota && kota.bugun) {
+    kap.append(el("p", "not", "Bugünkü kullanım (UTC " + kota.bugun.gun + ") — yaklaşık değerdir (birden çok Worker örneği yüzünden)."));
+    const cubuklar = el("div", "kota-cubuklar");
+    cubuklar.append(
+      kotaCubukSatiri("Günlük istek", kota.bugun.istek, kota.sinirlar.istek, kota.bugun.yuzde.istek),
+      kotaCubukSatiri("D1 satır okuma", kota.bugun.rows_read, kota.sinirlar.rows_read, kota.bugun.yuzde.rows_read),
+      kotaCubukSatiri("D1 satır yazma", kota.bugun.rows_written, kota.sinirlar.rows_written, kota.bugun.yuzde.rows_written)
+    );
+    kap.append(cubuklar);
+    if (Array.isArray(kota.son_7_gun) && kota.son_7_gun.length) {
+      kap.append(el("h3", null, "Son 7 gün (yaklaşık)"));
+      const tablo = el("table", "tablo konsol-tablo");
+      const sut = ["Gün (UTC)", "İstek", "Satır okuma", "Satır yazma"];
+      tablo.append(baslikSatiri(sut));
+      for (const g of kota.son_7_gun) {
+        const tr = el("tr");
+        satirYaz(tr, sut, [
+          g.gun,
+          Number(g.istek || 0).toLocaleString("tr-TR"),
+          Number(g.rows_read || 0).toLocaleString("tr-TR"),
+          Number(g.rows_written || 0).toLocaleString("tr-TR"),
+        ]);
+        tablo.append(tr);
+      }
+      kap.append(tablo);
+    }
+  } else {
+    kap.append(el("p", "not", "Kota ölçümü henüz etkin değil (goc-destek-talep.sql uygulanınca yaklaşık kullanım görünür)."));
+  }
+
+  kap.append(el("h3", null, "Son 7 günde en sık arıza kodları"));
+  if (!Array.isArray(kodlar) || kodlar.length === 0) {
+    kap.append(el("p", "not", "Son 7 günde kayıtlı arıza kodu yok."));
+    return;
+  }
+  const liste = el("ul", "konsol-kod-liste");
+  for (const k of kodlar) {
+    const li = el("li", "konsol-kod-oge");
+    li.append(el("span", "konsol-kod-rozet", k.kod), el("span", "konsol-kod-ad", k.ad), el("strong", null, k.sayi + " kez"));
+    liste.append(li);
+  }
+  kap.append(liste);
+}
+
+function suzgecCiz() {
+  const kap = $("talep-suzgec");
+  if (!kap) {
+    return;
+  }
+  kap.textContent = "";
+  for (const s of SUZGEC_SECENEKLERI) {
+    const b = dugme(s.ad, "kucuk" + (d.durumSuzgec === s.id ? " ana" : ""), () => {
+      d.durumSuzgec = s.id;
+      suzgecCiz();
+      talepleriYukle();
+    });
+    b.dataset.suzgec = s.id;
+    kap.append(b);
+  }
+}
+
+async function talepleriYukle() {
+  const bolum = $("talepler-bolum");
+  const kap = $("talepler-liste");
+  if (!bolum || !kap) {
+    return;
+  }
+  if (!d.talepGoc) {
+    bolum.classList.add("gizli");
+    return;
+  }
+  bolum.classList.remove("gizli");
+  suzgecCiz();
+  const r = await api("/api/destek/talepler?durum=" + encodeURIComponent(d.durumSuzgec)).catch(() => null);
+  if (!r || r.status !== 200) {
+    kap.textContent = "";
+    kap.append(el("p", "not", (r && r.body && r.body.mesaj) || "Talepler alınamadı."));
+    return;
+  }
+  const liste = (r.body && r.body.talepler) || [];
+  kap.textContent = "";
+  if (liste.length === 0) {
+    kap.append(el("p", "not", "Bu süzgeçte talep yok."));
+    return;
+  }
+  const wrap = el("div", "konsol-talep-liste");
+  for (const t of liste) {
+    const satir = el("button", "konsol-talep-satir " + t.durum + (d.seciliTalep === t.id ? " secili" : ""));
+    satir.type = "button";
+    satir.dataset.talepId = String(t.id);
+    const sol = el("div", "konsol-talep-sol");
+    const ust = el("strong", null, t.kod + " · " + t.kisa_ad + " · " + (KATEGORI_AD[t.kategori] || t.kategori));
+    const alt = el("span", "not", "Kod " + t.ariza_kodu + " · " + yasYazi(t.olusturma) + (t.cevap_metni ? " · cevaplandı" : ""));
+    sol.append(ust, alt);
+    const rozet = el("span", "konsol-durum-rozet " + t.durum, DURUM_AD[t.durum] || t.durum);
+    satir.append(sol, rozet);
+    satir.addEventListener("click", () => talepAyrintiYukle(t.id));
+    wrap.append(satir);
+  }
+  kap.append(wrap);
+}
+
+async function talepAyrintiYukle(id) {
+  d.seciliTalep = id;
+  const r = await api("/api/destek/talep/" + id).catch(() => null);
+  if (!r || r.status !== 200 || !r.body || !r.body.talep) {
+    mesaj((r && r.body && r.body.mesaj) || "Talep ayrıntısı alınamadı.");
+    return;
+  }
+  const t = r.body.talep;
+  const y = r.body.yaghane;
+  const hatalar24 = r.body.hatalar_24s || [];
+
+  $("ayrinti").classList.remove("gizli");
+  $("ayrinti-baslik").textContent = t.kod + " · " + (KATEGORI_AD[t.kategori] || t.kategori);
+  const kap = $("ayrinti-icerik");
+  kap.textContent = "";
+
+  kap.append(
+    el(
+      "p",
+      "not",
+      t.kisa_ad + " · Arıza " + t.ariza_kodu + " · " + (DURUM_AD[t.durum] || t.durum) + " · " + zamanYaz(t.olusturma)
+    )
+  );
+  if (t.not_temiz) {
+    const notKutu = el("div", "konsol-kutu");
+    notKutu.append(el("strong", null, "Temizlenmiş kâtip notu"), el("p", null, t.not_temiz));
+    kap.append(notKutu);
+  }
+
+  // Teşhis paketi
+  const teshisKutu = el("div", "konsol-kutu");
+  teshisKutu.append(el("strong", null, "Teşhis paketi (isim ve tutar yok)"));
+  const tp = t.teshis || {};
+  const teshisSatir = [
+    "Sürüm: " + (tp.surum || "–"),
+    "Sayfa: " + (tp.sayfa || "–") + (tp.gorunum ? " (" + tp.gorunum + ")" : ""),
+    "Rol: " + (tp.rol || "–"),
+    "Bağlantı: " + (tp.baglanti || "–"),
+    "Kuyruk: " + Number(tp.kuyruk_sayisi || 0),
+    "Tarayıcı: " + (tp.tarayici || "–"),
+  ].join(" · ");
+  teshisKutu.append(el("p", null, teshisSatir));
+  if (Array.isArray(tp.son_hatalar) && tp.son_hatalar.length > 0) {
+    const ul = el("ul", "konsol-hata-mini");
+    for (const h of tp.son_hatalar) {
+      ul.append(el("li", null, (h.kod || "S-101") + " · " + (h.imza || "–")));
+    }
+    teshisKutu.append(ul);
+  }
+  kap.append(teshisKutu);
+
+  // Cevap yaz (<= 500 krk, temizlenir)
+  const cevapForm = el("form", "konsol-cevap-form");
+  const lbl = el("label", null, "Kâtibe cevap yaz (en fazla 500 karakter; telefon/tutar temizlenir)");
+  lbl.setAttribute("for", "konsol-cevap-girdi");
+  const ta = el("textarea");
+  ta.id = "konsol-cevap-girdi";
+  ta.rows = 3;
+  ta.maxLength = 500;
+  ta.value = t.cevap_metni || "";
+  const gonder = el("button", "ana", "Cevabı gönder");
+  gonder.type = "submit";
+  cevapForm.append(lbl, ta, el("div", "dugmeler")).lastChild.append(gonder);
+  cevapForm.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    const temiz = notTemizle(ta.value, 500);
+    if (!temiz) {
+      mesaj("Cevap metni boş olamaz.");
+      return;
+    }
+    const g = await api("/api/destek/talep/" + t.id, "PUT", { cevap_metni: temiz }).catch(() => null);
+    if (!g || g.status !== 200) {
+      mesaj((g && g.body && g.body.mesaj) || "Cevap kaydedilemedi.");
+      return;
+    }
+    mesaj("Cevap kaydedildi; kâtibin panelinde görünecek.");
+    await talepAyrintiYukle(t.id);
+    await listeYukle(false);
+  });
+  kap.append(cevapForm);
+
+  // Durum değiştirme + mevcut uzaktan destek araçları
+  const dg = el("div", "dugmeler");
+  dg.append(
+    dugme("Çözüldü", "ana", () => talepDurumDegistir(t.id, "cozuldu")),
+    dugme("Kapandı", "", () => talepDurumDegistir(t.id, "kapandi")),
+    dugme("Ekranları yenile", "", () => ekranlariYenile(y.id))
+  );
+  const ac = dugme("Destek oturumu aç", "", () => oturumAc(y.id));
+  ac.disabled = Number(y.destek_izni) !== 1;
+  dg.append(ac);
+  if (y.destek_oturum_bitis) {
+    dg.append(dugme("Destek oturumunu kapat", "tehlike", () => oturumKapat(y.id)));
+  }
+  kap.append(dg);
+
+  // Fabrikanın son 24 saat hata özeti
+  kap.append(el("h3", null, "Son 24 saat hata özeti (" + hatalar24.length + ")"));
+  if (!hatalar24.length) {
+    kap.append(el("p", "not", "Son 24 saatte hata kaydı yok."));
+  } else {
+    const ul = el("ul", "konsol-hata-mini");
+    for (const h of hatalar24.slice(0, 15)) {
+      ul.append(
+        el(
+          "li",
+          null,
+          zamanYaz(h.son_zaman) + " · " + (h.ariza_kodu || "–") + " · " + h.sayfa + " · " + h.mesaj + " (" + h.sayi + "x)"
+        )
+      );
+    }
+    kap.append(ul);
+  }
+}
+
+async function talepDurumDegistir(id, durum) {
+  const r = await api("/api/destek/talep/" + id, "PUT", { durum }).catch(() => null);
+  if (!r || r.status !== 200) {
+    mesaj((r && r.body && r.body.mesaj) || "Durum güncellenemedi.");
+    return;
+  }
+  mesaj("Talep durumu güncellendi: " + (DURUM_AD[durum] || durum));
+  await talepAyrintiYukle(id);
+  await listeYukle(false);
+}
+
+async function listeYukle(talepleriCek = true) {
   const r = await api("/api/destek/yaghaneler").catch(() => null);
   if (!r) {
     mesaj("İnternet yok.");
@@ -131,24 +465,42 @@ async function listeYukle() {
   }
   $("giris-form").classList.add("gizli");
   $("liste").classList.remove("gizli");
+  d.talepGoc = Boolean(r.body.talep_goc);
+  const yaghaneler = r.body.yaghaneler || [];
+  haplariCiz(yaghaneler, r.body.talep_ozet);
   const kap = $("fabrikalar");
   kap.textContent = "";
   const tablo = el("table", "tablo konsol-tablo");
   tablo.append(baslikSatiri(FABRIKA_SUTUNLARI));
-  for (const y of r.body.yaghaneler || []) {
+  for (const y of yaghaneler) {
     const s = el("tr");
     const izin = Number(y.destek_izni) === 1 ? (y.destek_oturum_bitis ? "açık · oturum " + zamanYaz(y.destek_oturum_bitis) + "'e dek" : "açık") : "kapalı";
-    satirYaz(s, FABRIKA_SUTUNLARI, [y.kisa_ad, zamanYaz(y.son_etkinlik), y.bugun_sira, modulYazi(y.moduller), smsYazi(y.sms), surumYazi(y.surumler), y.hata_24s, izin]);
+    satirYaz(s, FABRIKA_SUTUNLARI, [
+      y.kisa_ad,
+      zamanYaz(y.son_etkinlik),
+      y.bugun_sira,
+      talepDurumYazi(y),
+      modulYazi(y.moduller),
+      smsYazi(y.sms),
+      surumYazi(y.surumler),
+      y.hata_24s,
+      izin,
+    ]);
     const td = el("td", "eylem");
     td.append(dugme("Ayrıntı", "kucuk", () => ayrintiYukle(y.id)));
     s.append(td);
     tablo.append(s);
   }
   kap.append(tablo);
+  kotaVeKodlariCiz(r.body.kota, r.body.en_sik_kodlar);
+  if (talepleriCek) {
+    await talepleriYukle();
+  }
 }
 
 async function ayrintiYukle(id) {
   d.secili = id;
+  d.seciliTalep = null;
   const r = await api("/api/destek/yaghane/" + id).catch(() => null);
   if (!r || r.status !== 200) {
     mesaj((r && r.body && r.body.mesaj) || "Ayrıntı alınamadı.");
@@ -187,6 +539,7 @@ async function ayrintiYukle(id) {
     satirYaz(s, HATA_SUTUNLARI, [
       zamanYaz(h.son_zaman),
       h.sayi,
+      h.ariza_kodu || "–",
       h.sayfa + (h.gorunum ? " (" + h.gorunum + ")" : ""),
       h.rol || "–",
       h.tur,
@@ -205,11 +558,14 @@ async function ayrintiYukle(id) {
 async function ekranlariYenile(id) {
   const r = await api("/api/destek/yaghane/" + id + "/yenile", "POST", {}).catch(() => null);
   mesaj(r && r.status === 200 ? "Ekranlar boşta oldukları ilk anda yenilenecek." : "Yenileme isteği gönderilemedi.");
-  await ayrintiYukle(id);
+  if (d.seciliTalep) {
+    await talepAyrintiYukle(d.seciliTalep);
+  } else {
+    await ayrintiYukle(id);
+  }
 }
 
 async function oturumAc(id) {
-  // Sekme tıklama anında açılır (açılır pencere engeline takılmasın); oturum açılamazsa kapatılır.
   const sekme = window.open("about:blank", "_blank");
   const r = await api("/api/destek/yaghane/" + id + "/oturum", "POST", {}).catch(() => null);
   if (!r || r.status !== 201) {
@@ -225,18 +581,35 @@ async function oturumAc(id) {
   } else {
     window.location.href = r.body.panel;
   }
-  await ayrintiYukle(id);
+  if (d.seciliTalep) {
+    await talepAyrintiYukle(d.seciliTalep);
+  } else {
+    await ayrintiYukle(id);
+  }
 }
 
 async function oturumKapat(id) {
   const r = await api("/api/destek/yaghane/" + id + "/oturum", "DELETE").catch(() => null);
   mesaj(r && r.status === 200 ? "Destek oturumu kapatıldı." : "Destek oturumu kapatılamadı.");
-  await ayrintiYukle(id);
+  if (d.seciliTalep) {
+    await talepAyrintiYukle(d.seciliTalep);
+  } else {
+    await ayrintiYukle(id);
+  }
 }
 
 function girisGoster() {
   $("liste").classList.add("gizli");
   $("ayrinti").classList.add("gizli");
+  if ($("talepler-bolum")) {
+    $("talepler-bolum").classList.add("gizli");
+  }
+  if ($("kota-bolum")) {
+    $("kota-bolum").classList.add("gizli");
+  }
+  if ($("ozet-haplar")) {
+    $("ozet-haplar").classList.add("gizli");
+  }
   $("giris-form").classList.remove("gizli");
 }
 
@@ -283,7 +656,7 @@ async function hepsindenCik() {
 
 async function basla() {
   $("giris-form").addEventListener("submit", giris);
-  $("yenile-liste").addEventListener("click", listeYukle);
+  $("yenile-liste").addEventListener("click", () => listeYukle(true));
   $("cikis").addEventListener("click", cikis);
   $("cikis-hepsi").addEventListener("click", hepsindenCik);
   const r = await api("/api/destek/durum").catch(() => null);

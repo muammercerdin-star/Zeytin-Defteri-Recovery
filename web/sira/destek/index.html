@@ -4,14 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Destek konsolu · Yağhane sırası</title>
+<title>Destek merkezi · Yağhane sırası</title>
 <link rel="stylesheet" href="/stil.css">
 <script type="module" src="/destek/destek.js"></script>
 </head>
 <body class="destek-konsol">
-<main>
-  <h1>Destek konsolu</h1>
-  <p class="not">Yalnız sistem sahibi içindir. Kişisel veri (ad, plaka, telefon, tutar) burada görünmez.</p>
+<main class="genis konsol-ana">
+  <header class="konsol-ust">
+    <div>
+      <h1>Destek merkezi</h1>
+      <p class="not">Yalnız sistem sahibi içindir. Kişisel veri (ad, plaka, telefon, tutar) burada görünmez.</p>
+    </div>
+    <div id="ozet-haplar" class="konsol-haplar gizli" aria-live="polite"></div>
+  </header>
   <div id="mesaj" class="not" role="status"></div>
   <form id="giris-form" class="kart gizli" novalidate>
     <label for="anahtar">Destek anahtarı</label>
@@ -20,14 +25,36 @@
     <p class="not">İşaretlemezseniz oturum 8 saat sürer. Anahtar değiştirilince hatırlanan bütün cihazlar düşer.</p>
     <div class="dugmeler"><button class="ana" type="submit">Gir</button></div>
   </form>
-  <section id="liste" class="kart gizli" aria-labelledby="liste-baslik">
-    <div class="dugmeler"><h2 id="liste-baslik">Fabrikalar</h2><button type="button" id="yenile-liste">Listeyi yenile</button><button type="button" id="cikis">Çıkış</button><button type="button" id="cikis-hepsi" class="tehlike">Bütün cihazlardan çık</button></div>
-    <div id="fabrikalar"></div>
-  </section>
-  <section id="ayrinti" class="kart gizli" aria-labelledby="ayrinti-baslik">
-    <h2 id="ayrinti-baslik">Fabrika</h2>
-    <div id="ayrinti-icerik"></div>
-  </section>
+  <div id="konsol-govde" class="konsol-izgara">
+    <div class="konsol-sol">
+      <section id="liste" class="kart gizli" aria-labelledby="liste-baslik">
+        <div class="dugmeler konsol-cubuk">
+          <h2 id="liste-baslik">Fabrika sağlığı</h2>
+          <button type="button" id="yenile-liste">Listeyi yenile</button>
+          <button type="button" id="cikis">Çıkış</button>
+          <button type="button" id="cikis-hepsi" class="tehlike">Bütün cihazlardan çık</button>
+        </div>
+        <div id="fabrikalar"></div>
+      </section>
+      <section id="talepler-bolum" class="kart gizli" aria-labelledby="talepler-baslik">
+        <div class="dugmeler konsol-cubuk">
+          <h2 id="talepler-baslik">Talepler</h2>
+          <div id="talep-suzgec" class="konsol-suzgec" role="group" aria-label="Talep durum süzgeci"></div>
+        </div>
+        <div id="talepler-liste"></div>
+      </section>
+      <section id="kota-bolum" class="kart gizli" aria-labelledby="kota-baslik">
+        <h2 id="kota-baslik">Cloudflare kota (yaklaşık) ve en sık arıza kodları</h2>
+        <div id="kota-icerik"></div>
+      </section>
+    </div>
+    <div class="konsol-sag">
+      <section id="ayrinti" class="kart gizli" aria-labelledby="ayrinti-baslik">
+        <h2 id="ayrinti-baslik">Ayrıntı</h2>
+        <div id="ayrinti-icerik"></div>
+      </section>
+    </div>
+  </div>
 </main>
 </body>
 </html>

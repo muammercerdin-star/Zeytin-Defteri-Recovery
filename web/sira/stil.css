@@ -491,12 +491,51 @@ html.destek-ekrani-acik.destek-ekrani-kucuk body { padding-bottom: 48px; }
 @media (prefers-reduced-motion: reduce) { .destek-ekrani-nokta { animation: none; } }
 @media print { .destek-ekrani { display: none !important; } html.destek-ekrani-acik body { padding-bottom: 0; } }
 
-/* YD9.1-C — Destek konsolu telefonda: 600 px'ten dar ekranda tablolar kart düzenine geçer, yatay kaydırma olmaz. */
-.destek-konsol main { max-width: 100%; overflow-wrap: anywhere; }
+/* YD9.1-C + YD18-D5 — Destek merkezi düzeni (yd18-2-destek-merkezi.png) ve 600 px mobil kartları. */
+.destek-konsol main { max-width: 1400px; overflow-wrap: anywhere; }
 .destek-konsol .dugmeler { flex-wrap: wrap; }
 .destek-konsol label.hatirla { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
 .destek-konsol label.hatirla input { width: auto; min-height: 0; margin: 0; }
 .destek-konsol .konsol-tablo td { overflow-wrap: anywhere; }
+.destek-konsol .konsol-ust { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.destek-konsol .konsol-haplar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.destek-konsol .konsol-hap { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #FFFFFF; border: 1px solid #DCE3DA; color: #14221A; }
+.destek-konsol .konsol-hap.uyari { background: #FFF4DC; border-color: #E8C77A; color: #6E4700; }
+.destek-konsol .konsol-hap.kritik { background: #14221A; border-color: #14221A; color: #FFFFFF; }
+.destek-konsol .konsol-izgara { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.destek-konsol .konsol-cubuk { align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.destek-konsol .konsol-suzgec { display: flex; flex-wrap: wrap; gap: 6px; }
+.destek-konsol .konsol-talep-liste { display: flex; flex-direction: column; gap: 8px; }
+.destek-konsol .konsol-talep-satir { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #DCE3DA; background: #FFFFFF; color: #14221A; text-align: left; cursor: pointer; }
+.destek-konsol .konsol-talep-satir.secili { border-color: #14221A; box-shadow: 0 0 0 2px rgba(20, 34, 26, 0.14); }
+.destek-konsol .konsol-talep-sol { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.destek-konsol .konsol-durum-rozet { flex: 0 0 auto; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #FFF4DC; color: #6E4700; }
+.destek-konsol .konsol-durum-rozet.insan_bekliyor { background: #14221A; color: #FFFFFF; }
+.destek-konsol .konsol-durum-rozet.cozuldu { background: #EAF6E4; color: #1F5B12; }
+.destek-konsol .konsol-durum-rozet.kapandi { background: #EAEEE9; color: #4A5A51; }
+.destek-konsol .konsol-kutu { padding: 10px 12px; border-radius: 10px; background: #F4F7F3; border: 1px solid #E1E8DF; margin: 10px 0; }
+.destek-konsol .konsol-kutu p { margin: 4px 0 0; }
+.destek-konsol .konsol-cevap-form { margin: 12px 0; }
+.destek-konsol .konsol-cevap-form textarea { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 10px; border: 1px solid #C8D4C9; font: inherit; margin: 6px 0 8px; }
+.destek-konsol .konsol-hata-mini { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.destek-konsol .kota-cubuklar { display: flex; flex-direction: column; gap: 10px; margin: 10px 0 14px; }
+.destek-konsol .kota-satir { display: flex; flex-direction: column; }
+.destek-konsol .kota-satir-bas { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-bottom: 4px; }
+.destek-konsol .kota-cubuk { width: 100%; height: 10px; border: 0; border-radius: 999px; background: #E7ECE6; overflow: hidden; appearance: none; -webkit-appearance: none; }
+.destek-konsol .kota-cubuk::-webkit-progress-bar { background: #E7ECE6; border-radius: 999px; }
+.destek-konsol .kota-cubuk::-webkit-progress-value { background: #5DB83C; border-radius: 999px; }
+.destek-konsol .kota-cubuk::-moz-progress-bar { background: #5DB83C; border-radius: 999px; }
+.destek-konsol .kota-cubuk.uyari::-webkit-progress-value { background: #E8A317; }
+.destek-konsol .kota-cubuk.uyari::-moz-progress-bar { background: #E8A317; }
+.destek-konsol .kota-cubuk.kritik::-webkit-progress-value { background: #C62828; }
+.destek-konsol .kota-cubuk.kritik::-moz-progress-bar { background: #C62828; }
+.destek-konsol .konsol-kod-liste { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.destek-konsol .konsol-kod-oge { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.destek-konsol .konsol-kod-rozet { padding: 2px 8px; border-radius: 6px; background: #FFF4DC; color: #5C3A00; font-weight: 800; font-size: 12px; }
+.destek-konsol .konsol-kod-ad { flex: 1 1 auto; color: #4A5A51; }
+@media (max-width: 960px) {
+  .destek-konsol .konsol-izgara { grid-template-columns: 1fr; }
+}
 @media (max-width: 600px) {
   .destek-konsol { overflow-x: hidden; }
   .destek-konsol .konsol-tablo, .destek-konsol .konsol-tablo tbody, .destek-konsol .konsol-tablo tr, .destek-konsol .konsol-tablo td { display: block; width: 100%; box-sizing: border-box; }

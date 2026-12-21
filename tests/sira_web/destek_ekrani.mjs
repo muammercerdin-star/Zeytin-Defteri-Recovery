@@ -517,8 +517,8 @@ const D1_LISTESI = [
   check(konsol.includes("{ anahtar: kutu.value, hatirla }"), "giriş gövdesinde hatirla");
   check(konsol.includes("\"/api/destek/cikis-hepsi\", \"POST\"") && konsol.includes("window.confirm("), "cikis-hepsi onaylı istek");
   check(!/innerHTML|localStorage|sessionStorage/.test(konsol), "konsol: HTML yazmaz, depo kullanmaz");
-  esit(K.FABRIKA_SUTUNLARI.length, 9, "fabrika sütunları");
-  check(K.FABRIKA_SUTUNLARI.slice(0, 8).every(Boolean) && K.HATA_SUTUNLARI.every(Boolean), "her veri hücresinin kart etiketi var");
+  esit(K.FABRIKA_SUTUNLARI.length, 10, "fabrika sütunları (YD18: Açık talep eklendi)");
+  check(K.FABRIKA_SUTUNLARI.slice(0, 9).every(Boolean) && K.HATA_SUTUNLARI.every(Boolean), "her veri hücresinin kart etiketi var");
   check(konsol.includes("td.dataset.etiket = etiket") && konsol.includes("satirYaz(s, FABRIKA_SUTUNLARI,") && konsol.includes("satirYaz(s, HATA_SUTUNLARI,"), "hücrelere data-etiket yazılır");
   check(konsol.includes("el(\"td\", \"eylem\")"), "Ayrıntı düğmesi ayrı hücrede (kartın altında)");
   const stil = oku(web, "stil.css");

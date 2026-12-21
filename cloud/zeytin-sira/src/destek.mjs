@@ -11,10 +11,13 @@
 //   tek sayısal ayar değişikliğinde önce → sonra (olay.eski / olay.yeni), konsolda "bu cihazı 30 gün hatırla",
 //   DESTEK_ANAHTARI'ndan türetilen parmak izi (anahtar değişince bütün konsol oturumları düşer), "bütün cihazlardan çık".
 import { b64u, denemeSayisi, denemeYaz, denemeleriSil, esit, hmac, ipOzeti, rastgele, sha256, OTURUM_CEREZI } from "./guvenlik.mjs";
-import { sutunVar } from "./sema.mjs";
+import { gocDestekTalepVar, sutunVar } from "./sema.mjs";
 import { saglayiciHazirMi } from "./sms_saglayici.mjs";
 import { DAKIKA, GUN_MS, SAAT, yaghaneGunu } from "./zaman.mjs";
-import { SAYFALAR, SURUM_DESENI } from "./hata.mjs";
+import { CEVAP_EN_COK, SAYFALAR, SURUM_DESENI, notTemizle } from "./hata.mjs";
+import { kodBilgisi } from "./hataKodlari.mjs";
+import { kotaOzetiOku } from "./kota.mjs";
+import { TALEP_DURUMLAR, talepDisari } from "./talep.mjs";
 
 export const DESTEK_KULLANICI_ONEKI = "~destek-";
 export const DESTEK_ADI_LIKE = "~destek-%";
@@ -615,8 +618,8 @@ function ikili(deger) {
   return Number(deger) === 1 ? 1 : 0;
 }
 
-/** Fabrika özeti (C3). Beyaz liste: kısa ad, sayılar, 0/1 ayarlar, sürümler. Ad, plaka, telefon, tutar yok. */
-async function fabrikaOzeti(env, y, simdi) {
+/** Fabrika özeti (C3 + YD18 D5). Beyaz liste: kısa ad, sayılar, 0/1 ayarlar, sürümler, açık talep özeti. */
+async function fabrikaOzeti(env, y, simdi, talepGoc = false) {
   const db = env.DB;
   const gun = yaghaneGunu(simdi, y.gun_baslangic || "05:00");
   const sira = await db.prepare(
@@ -629,6 +632,24 @@ async function fabrikaOzeti(env, y, simdi) {
   const hata = await db.prepare("SELECT COALESCE(SUM(sayi), 0) AS n FROM hata_kaydi WHERE yaghane_id = ? AND son_zaman > ?")
     .bind(y.id, simdi - GUN_MS)
     .first();
+  let acikTalep = 0;
+  let enKotuDurum = null;
+  let sonTalepKod = null;
+  let sonTalepAriza = null;
+  if (talepGoc) {
+    const tr = await db.prepare(
+      "SELECT kod, ariza_kodu, durum FROM destek_talep " +
+        "WHERE yaghane_id = ? AND durum IN ('otomatik_cevap', 'insan_bekliyor') " +
+        "ORDER BY CASE durum WHEN 'insan_bekliyor' THEN 0 ELSE 1 END ASC, guncelleme DESC"
+    ).bind(y.id).all().catch(() => null);
+    const aciklar = (tr && tr.results) || [];
+    acikTalep = aciklar.length;
+    if (aciklar.length > 0) {
+      enKotuDurum = aciklar[0].durum;
+      sonTalepKod = aciklar[0].kod;
+      sonTalepAriza = aciklar[0].ariza_kodu;
+    }
+  }
   const ekranSon = (surumler.results || []).reduce((m, s) => Math.max(m, Number(s.son_zaman) || 0), 0);
   const son = Math.max(Number(sira && sira.son) || 0, ekranSon);
   const smsAcik = ikili(y.sms_acik);
@@ -654,7 +675,50 @@ async function fabrikaOzeti(env, y, simdi) {
     destek_izni: ikili(y.destek_izni),
     destek_oturum_bitis: await acikDestekBitisi(db, y.id, simdi),
     yenile_zaman: y.yenile_zaman ? Number(y.yenile_zaman) : null,
+    acik_talep: acikTalep,
+    en_kotu_durum: enKotuDurum,
+    son_talep_kod: sonTalepKod,
+    son_talep_ariza: sonTalepAriza,
   };
+}
+
+/** Son 7 günde hata_kaydi ve destek_talep içindeki en sık arıza kodları (en çok 10). */
+async function enSikArizaKodlari(db, simdi, talepGoc) {
+  const sayim = new Map();
+  const sinir = simdi - 7 * GUN_MS;
+  if (await sutunVar(db, "hata_kaydi", "ariza_kodu")) {
+    const r = await db
+      .prepare(
+        "SELECT ariza_kodu AS kod, COALESCE(SUM(sayi), 0) AS n FROM hata_kaydi " +
+          "WHERE ariza_kodu IS NOT NULL AND son_zaman > ? GROUP BY ariza_kodu"
+      )
+      .bind(sinir)
+      .all()
+      .catch(() => null);
+    for (const s of (r && r.results) || []) {
+      sayim.set(s.kod, (sayim.get(s.kod) || 0) + (Number(s.n) || 0));
+    }
+  }
+  if (talepGoc) {
+    const r = await db
+      .prepare(
+        "SELECT ariza_kodu AS kod, COUNT(*) AS n FROM destek_talep " +
+          "WHERE olusturma > ? GROUP BY ariza_kodu"
+      )
+      .bind(sinir)
+      .all()
+      .catch(() => null);
+    for (const s of (r && r.results) || []) {
+      sayim.set(s.kod, (sayim.get(s.kod) || 0) + (Number(s.n) || 0));
+    }
+  }
+  return [...sayim.entries()]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
+    .slice(0, 10)
+    .map(([kod, sayi]) => {
+      const bilgi = kodBilgisi(kod);
+      return { kod, ad: bilgi ? bilgi.ad : kod, sayi };
+    });
 }
 
 async function fabrikaBul(db, id, h) {
@@ -666,21 +730,136 @@ async function fabrikaBul(db, id, h) {
 }
 
 async function fabrikaListesi(env, simdi, h) {
+  const talepGoc = await gocDestekTalepVar(env.DB);
   const r = await env.DB.prepare("SELECT * FROM yaghane ORDER BY kisa_ad").all();
   const liste = [];
+  let acikToplam = 0;
+  let insanBekleyen = 0;
   for (const y of r.results || []) {
-    liste.push(await fabrikaOzeti(env, y, simdi));
+    const oz = await fabrikaOzeti(env, y, simdi, talepGoc);
+    liste.push(oz);
+    acikToplam += oz.acik_talep;
   }
-  return h.json({ yaghaneler: liste });
+  if (talepGoc) {
+    const ib = await env.DB.prepare("SELECT COUNT(*) AS n FROM destek_talep WHERE durum = 'insan_bekliyor'").first().catch(() => null);
+    insanBekleyen = Number(ib && ib.n) || 0;
+  }
+  const hamDb = env.DB._hamDb || env.DB;
+  const kota = await kotaOzetiOku(hamDb, simdi);
+  const enSikKodlar = await enSikArizaKodlari(env.DB, simdi, talepGoc);
+  return h.json({
+    yaghaneler: liste,
+    talep_goc: talepGoc,
+    talep_ozet: { acik: acikToplam, insan_bekliyor: insanBekleyen },
+    kota,
+    en_sik_kodlar: enSikKodlar,
+  });
 }
 
 async function fabrikaAyrintisi(env, simdi, id, h) {
   const y = await fabrikaBul(env.DB, id, h);
+  const talepGoc = await gocDestekTalepVar(env.DB);
+  const kodVar = await sutunVar(env.DB, "hata_kaydi", "ariza_kodu");
+  const kodSutun = kodVar ? ", ariza_kodu" : ", NULL AS ariza_kodu";
   const r = await env.DB.prepare(
-    "SELECT gun, sayfa, gorunum, rol, tur, mesaj, yer, tarayici, surum, uc, http, sayi, ilk_zaman, son_zaman " +
+    "SELECT gun, sayfa, gorunum, rol, tur, mesaj, yer, tarayici, surum, uc, http, sayi, ilk_zaman, son_zaman" + kodSutun + " " +
       "FROM hata_kaydi WHERE yaghane_id = ? AND son_zaman > ? ORDER BY son_zaman DESC LIMIT 500"
   ).bind(id, simdi - 14 * GUN_MS).all();
-  return h.json({ yaghane: await fabrikaOzeti(env, y, simdi), hatalar: r.results || [] });
+  return h.json({ yaghane: await fabrikaOzeti(env, y, simdi, talepGoc), hatalar: r.results || [] });
+}
+
+async function konsolTalepler(request, env, h) {
+  if (!(await gocDestekTalepVar(env.DB))) {
+    throw new h.Hata(503, "GOC_GEREKLI", "Destek talepleri için veritabanı güncellemesi (goc-destek-talep.sql) henüz uygulanmadı.");
+  }
+  const url = new URL(request.url);
+  const durum = url.searchParams.get("durum") || "hepsi";
+  const yIdHam = url.searchParams.get("yaghane_id");
+  const kosullar = [];
+  const baglar = [];
+  if (durum === "acik") {
+    kosullar.push("t.durum IN ('insan_bekliyor', 'otomatik_cevap')");
+  } else if (TALEP_DURUMLAR.includes(durum)) {
+    kosullar.push("t.durum = ?");
+    baglar.push(durum);
+  }
+  if (yIdHam && /^[0-9]{1,12}$/.test(yIdHam)) {
+    kosullar.push("t.yaghane_id = ?");
+    baglar.push(Number(yIdHam));
+  }
+  const where = kosullar.length ? "WHERE " + kosullar.join(" AND ") + " " : "";
+  const sql =
+    "SELECT t.*, y.kisa_ad FROM destek_talep t JOIN yaghane y ON y.id = t.yaghane_id " +
+    where +
+    "ORDER BY CASE t.durum WHEN 'insan_bekliyor' THEN 0 WHEN 'otomatik_cevap' THEN 1 WHEN 'cozuldu' THEN 2 ELSE 3 END ASC, " +
+    "t.guncelleme DESC LIMIT 200";
+  const r = await env.DB.prepare(sql).bind(...baglar).all();
+  const talepler = (r.results || []).map((s) => ({ ...talepDisari(s), kisa_ad: s.kisa_ad }));
+  return h.json({ talepler });
+}
+
+async function konsolTalepAyrinti(env, simdi, id, h) {
+  if (!(await gocDestekTalepVar(env.DB))) {
+    throw new h.Hata(503, "GOC_GEREKLI", "Destek talepleri için veritabanı güncellemesi (goc-destek-talep.sql) henüz uygulanmadı.");
+  }
+  const s = await env.DB.prepare(
+    "SELECT t.*, y.kisa_ad FROM destek_talep t JOIN yaghane y ON y.id = t.yaghane_id WHERE t.id = ?"
+  ).bind(id).first();
+  if (!s) {
+    throw new h.Hata(404, "YOK", "Destek talebi bulunamadı.");
+  }
+  const ySatir = await fabrikaBul(env.DB, Number(s.yaghane_id), h);
+  const kodVar = await sutunVar(env.DB, "hata_kaydi", "ariza_kodu");
+  const kodSutun = kodVar ? ", ariza_kodu" : ", NULL AS ariza_kodu";
+  const hatalar = await env.DB.prepare(
+    "SELECT sayfa, gorunum, rol, tur, mesaj, yer, uc, http, sayi, son_zaman" + kodSutun + " " +
+      "FROM hata_kaydi WHERE yaghane_id = ? AND son_zaman > ? ORDER BY son_zaman DESC LIMIT 50"
+  ).bind(Number(s.yaghane_id), simdi - GUN_MS).all();
+  return h.json({
+    talep: { ...talepDisari(s), kisa_ad: s.kisa_ad },
+    yaghane: await fabrikaOzeti(env, ySatir, simdi, true),
+    hatalar_24s: hatalar.results || [],
+  });
+}
+
+async function konsolTalepGuncelle(request, env, simdi, id, h) {
+  if (!(await gocDestekTalepVar(env.DB))) {
+    throw new h.Hata(503, "GOC_GEREKLI", "Destek talepleri için veritabanı güncellemesi (goc-destek-talep.sql) henüz uygulanmadı.");
+  }
+  const mevcut = await env.DB.prepare("SELECT * FROM destek_talep WHERE id = ?").bind(id).first();
+  if (!mevcut) {
+    throw new h.Hata(404, "YOK", "Destek talebi bulunamadı.");
+  }
+  const veri = await h.govdeOku(request, 2048);
+  const guncelAlanlar = [];
+  const degerler = [];
+  if (veri.cevap_metni !== undefined && veri.cevap_metni !== null) {
+    const temiz = notTemizle(veri.cevap_metni, CEVAP_EN_COK);
+    if (!temiz) {
+      throw new h.Hata(400, "GECERSIZ_ISTEK", "Cevap metni boş olamaz.");
+    }
+    guncelAlanlar.push("cevap_metni = ?", "cevap_zamani = ?");
+    degerler.push(temiz, simdi);
+  }
+  if (veri.durum !== undefined && veri.durum !== null) {
+    if (!TALEP_DURUMLAR.includes(veri.durum)) {
+      throw new h.Hata(400, "GECERSIZ_ISTEK", "Geçersiz talep durumu.");
+    }
+    guncelAlanlar.push("durum = ?");
+    degerler.push(veri.durum);
+  }
+  if (guncelAlanlar.length === 0) {
+    throw new h.Hata(400, "GECERSIZ_ISTEK", "Güncellenecek alan yok.");
+  }
+  guncelAlanlar.push("guncelleme = ?");
+  degerler.push(simdi, id);
+  await env.DB.prepare("UPDATE destek_talep SET " + guncelAlanlar.join(", ") + " WHERE id = ?")
+    .bind(...degerler)
+    .run();
+  const s = await env.DB.prepare(
+    "SELECT t.*, y.kisa_ad FROM destek_talep t JOIN yaghane y ON y.id = t.yaghane_id WHERE t.id = ?"
+  ).bind(id).first();
+  return h.json({ talep: { ...talepDisari(s), kisa_ad: s.kisa_ad } });
 }
 
 async function ekranlariYenile(env, simdi, id, h) {
@@ -739,6 +918,16 @@ export async function destekIstegi(yol, yontem, request, env, simdi, ctx, h) {
   }
   if (yol === "/api/destek/yaghaneler" && yontem === "GET") {
     return await fabrikaListesi(env, simdi, h);
+  }
+  if (yol === "/api/destek/talepler" && yontem === "GET") {
+    return await konsolTalepler(request, env, h);
+  }
+  const talepYol = new RegExp("^/api/destek/talep/" + KIMLIK + "$").exec(yol);
+  if (talepYol && yontem === "GET") {
+    return await konsolTalepAyrinti(env, simdi, Number(talepYol[1]), h);
+  }
+  if (talepYol && yontem === "PUT") {
+    return await konsolTalepGuncelle(request, env, simdi, Number(talepYol[1]), h);
   }
   const ayrinti = new RegExp("^/api/destek/yaghane/" + KIMLIK + "$").exec(yol);
   if (ayrinti && yontem === "GET") {

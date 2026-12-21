@@ -48,3 +48,5 @@ node --no-warnings tests/sira_web/hata_kodlari.mjs
 node --no-warnings tests/sira_web/yardim_panel.mjs
 # YD18 (D2): Hazır çözüm kartları (8 kart, anahtar kartı dahil).
 node --no-warnings tests/sira_web/cozum_kartlari.mjs
+# YD18 (D5): Destek konsolu web yardımcıları ve bölümleri.
+node --no-warnings tests/sira_web/destek_konsol_yd18.mjs
