@@ -103,7 +103,8 @@ function ornek() {
 {
   const pj = oku(js, "panel.js");
   check(pj.includes('import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";'), "panel.js v6Kabuk'u içe aktarır");
-  check(pj.includes("  panel.kuruldu = true;\n  v6Kur(panel.kaplar);\n"), "v6Kur yalnız kur() içinde (eski görünümde kur çalışmaz)");
+  // YD18.2: tam kabuk tamKabuguKur() içinde; destek oturumundan dönüşte kantarKilitli sıfırlanır.
+  check(pj.includes("  panel.kuruldu = true;\n  panel.kantarKilitli = false;\n  v6Kur(panel.kaplar);\n"), "v6Kur yalnız kur() içinde (eski görünümde kur çalışmaz)");
   check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "kur yalnız yeni görünümde");
   check(pj.includes("  raporPanelSayfa(panel.sayfa);\n  v6Sayfa(panel.sayfa);\n"), "v6Sayfa sayfaGoster sonunda");
   check(pj.includes("  raporPanelVerisi(veri, anahtarDurumu);\n  v6Verisi(veri, anahtarDurumu, cariV6Hareketleri());\n"), "v6Verisi panelVerisi içinde (kuruldu korumasının ardında)");

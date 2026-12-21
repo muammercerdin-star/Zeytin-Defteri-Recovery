@@ -508,7 +508,10 @@ body.destek-konsol { background: #F4F5F2; overflow-x: clip; }
 .destek-konsol .konsol-izgara { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .destek-konsol .konsol-sol, .destek-konsol .konsol-sag { min-width: 0; }
 .destek-konsol .konsol-cubuk { align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.destek-konsol .konsol-cubuk h2 { margin: 0; }
+.destek-konsol .konsol-cubuk h2 { margin: 0; flex: 0 0 auto; }
+/* YD18.2: ayrıntı paneli kapalıyken sol sütun tam genişlik kullanır (geniş ekranda tablo boşuna daralmaz). */
+.destek-konsol .konsol-izgara:has(> .konsol-sag > #ayrinti.gizli) { grid-template-columns: minmax(0, 1fr); }
+.destek-konsol .konsol-izgara:has(> .konsol-sag > #ayrinti.gizli) > .konsol-sag { display: none; }
 .destek-konsol .konsol-suzgec { display: flex; flex-wrap: wrap; gap: 6px; }
 .destek-konsol .konsol-tablo-kutu { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .destek-konsol .konsol-tablo { width: 100%; border-collapse: collapse; }
@@ -565,6 +568,7 @@ body.destek-konsol { background: #F4F5F2; overflow-x: clip; }
   .destek-konsol main { padding: 14px 12px 28px; }
   .destek-konsol .kart { padding: 14px; border-radius: 16px; }
   .destek-konsol .konsol-cubuk { flex-direction: column; align-items: stretch; gap: 8px; }
+  .destek-konsol .konsol-cubuk > * { flex: 0 0 auto; }
   .destek-konsol .konsol-suzgec button { flex: 1 1 auto; }
   .destek-konsol .konsol-talep-satir { flex-wrap: wrap; align-items: flex-start; }
   .destek-konsol .konsol-tablo-kutu { overflow-x: visible; }

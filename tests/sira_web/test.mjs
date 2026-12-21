@@ -875,8 +875,10 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(ofHtml.indexOf('id="gorunum-dugme"') > ofHtml.indexOf('id="isabet"'), "düğme Kullanım kartında");
   check(ofHtml.includes('<link rel="stylesheet" href="/yaghane/panel.css">') && ofHtml.includes('<script src="/yaghane/js/gorunum.js"></script>'), "panel stili ayrı dosyada, seçim head içinde");
   // ofis.js mantığı değişmedi: yalnız panel bildirimi eklendi.
-  check(of.includes('import { panelBagla, panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(r.body, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
-  check(/export function panelBagla\(yardim\) \{\s+if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelBagla hiçbir şey yapmaz");
+  // YD18.2: panel.js içe aktarımına panelCihazKilidiniUygula eklendi (destek oturumu kapanınca kantar kilidini geri koyar).
+  check(of.includes('import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(r.body, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
+  // YD18.2: kayıtlı kilitli cihazda /gun beklenirken yardım saklanır; ardından eski görünüm denetimi aynı kalır.
+  check(/export function panelBagla\(yardim\) \{\s+if \(panel\.cihazBekliyor\) \{[\s\S]*?\n  \}\n  if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelBagla hiçbir şey yapmaz");
   check(/if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelVerisi hiçbir şey yapmaz");
   check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "panel yalnız yeni görünümde kurulur");
   // Eski görünümde panel.css hiçbir şeyi değiştirmez: her kural yeni görünüme ya da panelin kendi sınıflarına bağlı.
@@ -945,7 +947,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(P.kisayolEylemi({ key: "Escape", target: { tagName: "INPUT" } }), "kapat", "yazı alanında da Escape kapatır");
   esit(P.kisayolEylemi({ key: "/", target: govde, ctrlKey: true }), null, "Ctrl ile kısayol yok");
   esit(P.kisayolEylemi({ key: "a", target: govde }), null, "başka tuş yok");
-  check(/document\.addEventListener\("keydown", kisayol\)/.test(pj) && pj.indexOf('addEventListener("keydown"') > pj.indexOf("function kur()"), "kısayollar yalnız yeni görünümde bağlanır");
+  check(/document\.addEventListener\("keydown", kisayol\)/.test(pj) && pj.indexOf('addEventListener("keydown"') > pj.indexOf("function tamKabuguKur(") && pj.indexOf("function tamKabuguKur(") > 0, "kısayollar yalnız yeni görünümde bağlanır");
 
   // Erişilebilirlik
   check(pj.includes('nav.setAttribute("aria-label", "Ana menü")') && pj.includes('a.setAttribute("aria-current", "page")'), "nav aria-label ve aria-current");

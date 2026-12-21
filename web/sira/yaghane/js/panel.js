@@ -29,7 +29,7 @@ import { cihazDomKilitle, etkinCihazRolu, kilitliCihazRoluOku } from "./cihazEkr
 import { yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
 
 const SAAT_MS = 15000;
-const panel = { kuruldu: false, cihazBekliyor: false, bekleyenYardim: null, arayuz: null, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null, cihazRol: null, kantarKilitli: false };
+const panel = { kuruldu: false, kantarYeniKuruldu: false, cihazBekliyor: false, bekleyenYardim: null, arayuz: null, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null, cihazRol: null, kantarKilitli: false };
 
 function $(id) {
   return document.getElementById(id);
@@ -295,6 +295,7 @@ function sayfalariKur(main, p) {
 
 /** YD12.1 (S7): Kantar cihazı açılışta tanındıysa sol menü, üst ofis düğmeleri ve ofis sayfaları DOM'a hiç eklenmez. */
 function kantarKabuguKur(main) {
+  panel.kantarYeniKuruldu = true;
   cihazDomKilitle("kantar", document);
   const kap = sayfaKabi("kantar", kantarSayfaKabi());
   kap.hidden = false;
@@ -392,10 +393,33 @@ function kur() {
   tamKabuguKur(main);
 }
 
+/**
+ * YD18.2: Kantar kabuğu /gun cevabından sonra kurulduysa bir kez true döner. ofis.js kantarVerisi'nden sonra kantar
+ * sayfasını ayarlarla (kantar_acik → "1. Tartım" kartı) yeniden çizer; ilk çizim ayarlar gelmeden yapılmıştı.
+ */
+export function panelKantarYeniKurulduMu() {
+  const sonuc = panel.kantarYeniKuruldu;
+  panel.kantarYeniKuruldu = false;
+  return sonuc;
+}
+
 /** YD18.2: Destek oturumu kapandığında veya 401/304 süre dolumunda kantar kilidini anında geri uygular. */
 export function panelCihazKilidiniUygula() {
+  const bekliyordu = panel.cihazBekliyor;
   panel.cihazBekliyor = false;
   if (!yeniGorunumMu() && !panel.kuruldu) {
+    return;
+  }
+  // Kabuk hiç kurulmadıysa (ör. /gun'a ulaşılamadı) açılıştaki gibi yalnız kantar kabuğu kurulur.
+  if (bekliyordu && !panel.kuruldu) {
+    const main = document.querySelector("main.genis");
+    if (main) {
+      kantarKabuguKur(main);
+      if (panel.bekleyenYardim) {
+        panel.arayuz = tamYardimBagla(panel.bekleyenYardim);
+        panel.bekleyenYardim = null;
+      }
+    }
     return;
   }
   panelCihazKilitle();

@@ -5,7 +5,7 @@ import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir,
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { bitenleriGrupla, kisaGunTarih } from "./ozet.js";
-import { panelBagla, panelCihazKilidiniUygula, panelVerisi } from "./panel.js";
+import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
@@ -263,6 +263,12 @@ async function yukle() {
   }
   if (!r || r.status !== 200) {
     destekSureDenetle();
+    // YD18.2: Sunucuya ulaşılamıyorsa (çevrimdışı sabah açılışı) kayıtlı kilitli cihaz beklemeden kilitli ekranla açılır.
+    // Kilidi yalnız taze 200 destek: true kaldırır; o yoksa cihaz kilitli kalır.
+    const kilitliRol = kilitliCihazRoluOku(d);
+    if (kilitliRol && !destekModu()) {
+      cihazKilidiniGeriUygula(kilitliRol);
+    }
     // YD17.1 (K10a): İlk başarılı okumadan önce "Sunucuya ulaşılamadı" / "Bağlantı yok" uyarısı gösterme;
     // "Yükleniyor…" gösterip kısa süre içinde otomatik yeniden dene.
     if (!durum.ilkOkumaTamam) {
@@ -358,6 +364,10 @@ async function yukle() {
   }
   await kantarVerisi(r.body, durum.anahtarDurumu);
   yetkiCiz(r.body, yukle);
+  if (panelKantarYeniKurulduMu() && durum.kantarCihazi) {
+    // YD18.2: Kabuk ayarlar gelmeden çizildiyse "1. Tartım" kartı için kantar sayfası ayarlarla bir kez yeniden çizilir.
+    kantarSayfa("kantar");
+  }
   if (!durum.kantarCihazi) {
     destekIzniCiz(r.body, yukle);
     cihazPanelCiz(r.body, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
