@@ -23,6 +23,7 @@ import {
 } from "./guvenlik.mjs";
 import { SURUM_DESENI } from "./hata.mjs";
 import { GOC_IZ, cihazNobetiniKapat } from "./iz.mjs";
+import { cihazYedekleriniSil } from "./cevrimdisi.mjs";
 import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
 import { yonetimGerekli, yonetimPatronMu } from "./yetki.mjs";
@@ -585,6 +586,8 @@ async function cihazIptal(request, env, simdi, id, y) {
   }
   await env.DB.batch(toplu);
   await cihazNobetiniKapat(env.DB, o.yaghane_id, id, simdi, "cihaz_iptal");
+  // YD19 (E2): iptal edilen cihazın kullanılmamış yedek kodları geçersiz olur (göç yoksa sahip bilinmez, işlem yok).
+  await cihazYedekleriniSil(env.DB, o.yaghane_id, id);
   await cihazOlayiYaz(env.DB, o.yaghane_id, simdi, "CIHAZ_IPTAL", o.kullanici_id, id, c.rol);
   return y.json({ ok: true, id, iptal_zaman: simdi });
 }

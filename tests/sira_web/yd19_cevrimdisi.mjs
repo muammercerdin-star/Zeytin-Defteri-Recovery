@@ -329,7 +329,7 @@ function sakliKayit(govde, zaman) {
   check(!eski.ilkSonra.tabloMetin.includes("Ayşe"), "eski anahtar: isim çözülmez");
   esit(eski.ilkSonra.ls.zs_anahtar_ortahan, parola, "eski anahtar: cihazdaki anahtar silinmez");
 
-  // Kantar cihazı (kilitli), saklı veri: ekran kilitli kalır, B-101 uyarı kartı (Ç2'de form gelecek).
+  // Kantar cihazı (kilitli), saklı veri: ekran kilitli kalır (form ya da uyarı kartı: yd19_kuyruk.mjs).
   const kantar = senaryoKos({
     ad: "kantar soğuk çevrimdışı",
     htmlYol: join(yag, "ofis.html"),

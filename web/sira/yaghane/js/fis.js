@@ -104,6 +104,11 @@ function tartimMetniFis(b) {
  */
 export function fisSatirlari(b) {
   const satirlar = [{ tur: "fabrika", metin: b.fabrika }];
+  // YD19 (Ç2): internetsiz kayıtta geçici fiş: gerçek sıra numarası yok, geçici numara ve kod/QR geçerlidir.
+  if (b.gecici) {
+    satirlar.push({ tur: "etiket", metin: "GEÇİCİ FİŞ" });
+    satirlar.push({ tur: "bilgi", metin: "Geçici no " + b.gecici });
+  }
   satirlar.push({ tur: "etiket", metin: "SIRA NO" });
   satirlar.push({ tur: "no", metin: b.siraNo ? String(b.siraNo) : "–" });
   if (!b.siraNo) {
@@ -469,6 +474,10 @@ export function etiketSatirlari(b) {
     satirlar.push({ tur: "etiket-ad", metin: ad });
   }
   satirlar.push({ tur: "etiket-no", metin: b.siraNo ? String(b.siraNo) : "–" });
+  if (!b.siraNo && b.gecici) {
+    // YD19 (Ç2): geçici etiket; gerçek numara bağlantı gelince QR'dan görülür.
+    satirlar.push({ tur: "etiket-kod", metin: "Geçici " + b.gecici });
+  }
   satirlar.push({ tur: "etiket-kod", metin: "Kod " + b.kod });
   if (b.link) {
     satirlar.push({ tur: "qr", metin: b.link });
@@ -538,7 +547,14 @@ function kaynakMetni(kaynak) {
 export function kantarGirisFisSatirlari(b) {
   const out = [{ tur: "fabrika", metin: b.fabrika || "Yağhane" }];
   out.push({ tur: "etiket", metin: "KANTAR GİRİŞ (1. TARTIM)" });
-  out.push({ tur: "bilgi", metin: "Sıra " + (b.siraNo || "–") + " · Kod " + (b.kod || "–") });
+  if (b.gecici) {
+    // YD19 (Ç2): internetsiz brüt: geçici fiş; gerçek sıra numarası bağlantı gelince verilir.
+    out.push({ tur: "etiket", metin: "GEÇİCİ FİŞ" });
+    out.push({ tur: "bilgi", metin: "Geçici no " + b.gecici + " · Kod " + (b.kod || "–") });
+    out.push({ tur: "not", metin: "Sıra no bağlantı gelince verilecek" });
+  } else {
+    out.push({ tur: "bilgi", metin: "Sıra " + (b.siraNo || "–") + " · Kod " + (b.kod || "–") });
+  }
   if (b.plaka) {
     out.push({ tur: "plaka", metin: b.plaka });
   }

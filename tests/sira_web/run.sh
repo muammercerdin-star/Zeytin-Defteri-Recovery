@@ -60,3 +60,5 @@ node --no-warnings tests/sira_web/yd18_2_cihaz_destek.mjs
 node --no-warnings tests/sira_web/yd18_3_borclar.mjs
 # YD19 (Ç1): Çevrimdışı açılış — saklı son /gun (24 saat liste, 7 gün ayar), saklı izle anahtar doğrulama, sw sorgusuz eşleşme, zs-60.
 node --no-warnings tests/sira_web/yd19_cevrimdisi.mjs
+# YD19 (Ç2): kantar brütü ve yeni müşteri çevrimdışı — üç sonuçlu kuyruk, bağlı dara, geçici numara/fiş, yedek havuzu (20, 24 saat).
+node --no-warnings tests/sira_web/yd19_kuyruk.mjs

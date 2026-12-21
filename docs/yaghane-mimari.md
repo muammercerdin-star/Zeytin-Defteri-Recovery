@@ -936,3 +936,35 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
     (`giris.js` `cevrimdisiHedef`).
   - Kantar: saklı veriyle açılan kantarda tartım çevrimdışı kuyruğa alınana kadar (Ç2) B-101 uyarı kartı görünür; istasyon modu
     açılmaz.
+- **Ç2 — Kantar brütü ve yeni müşteri çevrimdışı (T3, E1, E2):**
+  - Ortak kuyruk (`js/cevrimdisiKuyruk.js`): ofis sayfasının üç kullanımı (kâtibin büyük düğmeli ekranı, normal ofis,
+    kantar tableti) aynı `zs_ofis_kuyruk` ve `zs_ofis_yedek` anahtarlarını ve tek gönderim kilidini kullanır. Saha modu
+    listeyi kendisi örter; normal ofis ve kantar `kuyrukOrtusu` ile örter (kuyruk boşken aynı nesne).
+  - Kuyruk kaydı: sunucuya gidecek gövde (isim/plaka şifreli, telefon yok) + kayıt anı (`zaman`), geçici numara
+    ("G-K7-3": rol harfi, cihaz no, günlük sayaç), şifrelendiği anahtarın izi (`iz`), bağlılık (`bagli`). Kantar darası
+    kuyruktaki brüte `/sira/{op:<op_id>}/tartim` yer tutucusuyla bağlanır; brüt gidince sunucu kimliği yerine konur.
+  - Üç sonuç (T5): gönderildi; durdu (ağ, oturum, 5xx/429, kesinti, `NOBET_GEREKLI`, `ANAHTAR_UYUSMAZ`, `ANAHTAR_IZI_YOK`,
+    `ISTEMCI_ESKI`, `DESTEK_YASAK`, `OTURUM_YOK`, ya da kaydın izi son /gun izinden farklı: kayıt yerinde kalır);
+    çakıştı (diğer 4xx: kalıcı `zs_ofis_kuyruk_cakisan` listesine geçer, bağlı kayıtlarıyla birlikte). Yeniden gönderme
+    yeni dış `op_id` ile olur (sunucu ilk sonucu 3 gün saklar); kayıt anı korunur.
+  - Sunucu (`src/cevrimdisi.mjs`): `POST /sira` isteğe bağlı `cevrimdisi: { gecen_ms, onay? }` alır. Kayıt anı = sunucu
+    saati − `gecen_ms` (cihazın mutlak saati kullanılmaz). Numara geliş sırasına (MAX+1), yer kayıt anına göre
+    `adilKonumHesapla` ile yalnız BEKLEYENLER (`sirada`) arasında: işlenen, biten, teslim edilen sıranın önüne geçilmez
+    (E1). `gelis` = kayıt anı; `tahmin_baslama` yazılmaz. Cevapta `cevrimdisi: { gelis, onune_gecti }` döner; kâtibe tek
+    satır: "G-K7-3 → 14. sıra, 2 kişinin önüne yerleşti". 48 saati geçen kayıt onaysız 409 `CEVRIMDISI_ESKI` (B-106).
+  - Yedek kod havuzu (E2): cihaz başına en çok 20 kullanılabilir kod (`kod_yedegi.sahip` = "c:<cihaz_id>" ya da
+    "k:<kullanici_id>"), 24 saat geçerli (geçerlilik kaydın yazıldığı ana göre ölçülür; 409 `YEDEK_SURESI_DOLDU`, V-110).
+    İstemci süresine 2 saatten az kalan kodu kullanmaz; kullanılabilir kod 5 ya da azsa internet varken 20'ye tamamlar.
+    Cihaz iptal edilince kullanılmayan kodları silinir. Aynı token ikinci kez: 409 `YEDEK_KULLANILDI` (V-109; hangi
+    sırada olduğu `sira_no`/`sira_kod` ile söylenir, ikinci satır açılmaz). Tek istekte en çok 20 kod (önceden 10).
+  - Göç: `goc-yedek-sahip.sql` (goc-sorgu-yuku.sql SONRASINDA; önce kod, sonra göç). Son satırdaki `goc_durum`
+    ('yedek_sahip_hazir') yoksa fabrika başına en çok 60 kod sınırı uygulanır ve iptal silmesi yapılmaz.
+  - Geçici fiş: yedek kod varsa gerçek kod ve QR basılır, "GEÇİCİ FİŞ · Geçici no G-K7-3 · Sıra no bağlantı gelince
+    verilecek" yazar. Çiftçi sayfası ayrılmış ama henüz ulaşmamış token için "Kaydınız alındı, sıra numarası internet
+    gelince verilecek." gösterir (sahte numara/saat yok); kayıt ulaşınca aynı QR gerçek numarayı gösterir. TV kayıt
+    ulaşana kadar göstermez.
+  - Kantar: saklı veriyle açılan kantarda 1. Tartım formu çalışır; anahtar doğrulanamadıysa (iz tutmuyor) B-101 uyarı
+    kartı kalır. Kabul akışı açık fabrikada çevrimdışı yalnız tek sahipli (dökme) brüt formu açılır; istasyon (parçalı)
+    akışı internet ister.
+  - K10b: `/gun` sorgu sayısı değişmedi. Çevrimdışı gelen her yazmada +2..3 okuma (sıradaki bekleyenler, sayım; konum
+    sıkışırsa toplu güncelleme). `/yedek` başına +1 sayım (+1 hazır işareti, ilk seferde).

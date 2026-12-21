@@ -53,8 +53,9 @@ import {
   yesilBidonLtOku,
 } from "./dolum.mjs";
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
-import { kabulAcikMi, kabulAyari, kabulAyariYaz, kabulBilgisiEkle, kabulGunAlani, kabulIstegi, kabulRaporYerSatirlari, kabulSatiriEkle, kokpitKabulEkle, sezonRandimanOzeti } from "./kabul.mjs";
+import { adilKonumHesapla, kabulAcikMi, kabulAyari, kabulAyariYaz, kabulBilgisiEkle, kabulGunAlani, kabulIstegi, kabulRaporYerSatirlari, kabulSatiriEkle, kokpitKabulEkle, sezonRandimanOzeti } from "./kabul.mjs";
 import { aracAyari, aracIstegi } from "./arac.mjs";
+import { YEDEK_GECERLILIK_MS, cevrimdisiOku, yedekGecerliMi, yedekKalanHak, yedekSahibi } from "./cevrimdisi.mjs";
 import { smsBekleyenIptal, smsGonderildiMi, smsGunAlani, smsHazirBilgisiEkle, smsIstegi, smsNetKesinlesti, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
@@ -94,7 +95,8 @@ hataBildirimBagla(telegramBildir);
 const GOVDE_SINIRI = 4096;
 const AKTIF = "('sirada', 'isleniyor')";
 const TOKEN_OMRU_MS = GUN_MS;
-const YEDEK_EN_COK = 10;
+// YD19 (E2): tek istekte en çok 20 (cihaz başına havuz sınırı da 20; cevrimdisi.mjs).
+const YEDEK_EN_COK = 20;
 const AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 const YER_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 // Sıra listesindeki maske ("Al* Özd**") liste anahtarıyla tarayıcıda şifrelenir; sunucu yalnız bu biçimi kabul eder.
@@ -1048,6 +1050,9 @@ async function yeniMusteri(request, env, simdi) {
   const veri = await govdeOku(request);
   anahtarIziDenetle(request, o, veri, Hata);
   return tekSefer(env, o, veri, simdi, async () => {
+    // YD19 (Ç2): çevrimdışı yazılan kayıt "kaç ms önce yazıldı" bilgisini taşır; geliş saati ve sıradaki yer ona göre.
+    const cevrimdisi = cevrimdisiOku(veri, simdi, Hata);
+    const kayitAni = cevrimdisi ? cevrimdisi.kayitAni : simdi;
     const kantar = await kantarCagir(Hata, () => kantarYeniMusteriHazirla(env.DB, o, veri));
     if (kantar && veri.kg === undefined) {
       veri.kg = kantar.kg;
@@ -1120,7 +1125,8 @@ async function yeniMusteri(request, env, simdi) {
       .all();
     // Sıra duraklatılmışken söylenen saat yoktur: isabet ölçümüne yanlış veri girmesin.
     const durakli = await duraklamaOku(env.DB, o.yaghane_id);
-    const tahminBaslama = durakli ? null : Math.round(tahminEt(kuyruk.results || [], o.kapasite_kg_saat, simdi).kuyrukSonu);
+    // Çevrimdışı kayıtta çiftçiye sunucu tahmini söylenmedi: isabet ölçümüne girmez.
+    const tahminBaslama = durakli || cevrimdisi ? null : Math.round(tahminEt(kuyruk.results || [], o.kapasite_kg_saat, simdi).kuyrukSonu);
     let kod = null;
     let token = null;
     let kodDegisti = false;
@@ -1129,11 +1135,27 @@ async function yeniMusteri(request, env, simdi) {
       if (!kodBicimi(y.kod) || !tokenBicimi(y.token)) {
         throw new Hata(400, "GECERSIZ_ISTEK", "Yedek kod geçersiz.");
       }
-      const ayrilan = await env.DB.prepare("SELECT gun FROM kod_yedegi WHERE yaghane_id = ? AND kod = ? AND token = ?")
+      const ayrilan = await env.DB.prepare("SELECT gun, ayrilma FROM kod_yedegi WHERE yaghane_id = ? AND kod = ? AND token = ?")
         .bind(o.yaghane_id, y.kod, y.token)
         .first();
       if (!ayrilan) {
+        // YD19 (Ç2): token zaten bir sırada kullanıldıysa kayıt sessizce ikinci kez açılmaz; hangi sırada olduğu söylenir.
+        const kullanilan = await env.DB.prepare("SELECT id, sira_no, kod FROM sira WHERE yaghane_id = ? AND token = ?")
+          .bind(o.yaghane_id, y.token)
+          .first();
+        if (kullanilan) {
+          throw new Hata(409, "YEDEK_KULLANILDI", "Bu yedek kod zaten " + kullanilan.sira_no + ". sırada kullanıldı; kayıt sırada.", {
+            id: kullanilan.id,
+            sira_no: kullanilan.sira_no,
+            // "kod" alanı arıza koduna ayrılmıştır; sıranın 4 haneli kodu ayrı adla döner.
+            sira_kod: kullanilan.kod,
+          });
+        }
         throw new Hata(409, "YEDEK_YOK", "Yedek kod bulunamadı; müşteriyi yeniden ekle.");
+      }
+      // YD19 (E2): yedek kod ayrıldıktan sonra 24 saat geçerli; ölçü kaydın yazıldığı an (çevrimdışı kayıtta kayıt anı).
+      if (!yedekGecerliMi(ayrilan.ayrilma, kayitAni)) {
+        throw new Hata(409, "YEDEK_SURESI_DOLDU", "Yedek kodun 24 saatlik süresi dolmuş; kaydı yeni kodla gönderin.");
       }
       await env.DB.prepare("DELETE FROM kod_yedegi WHERE yaghane_id = ? AND token = ?").bind(o.yaghane_id, y.token).run();
       token = y.token;
@@ -1162,8 +1184,19 @@ async function yeniMusteri(request, env, simdi) {
           "(SELECT COALESCE(MAX(konum), 0) + 1 FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF + ") AS konum " +
           "FROM sira WHERE yaghane_id = ? AND gun = ?"
       ).bind(o.yaghane_id, o.yaghane_id, gun).first();
+      // YD19 (Ç2, E1): numara geliş sırasına göre (ust.no); çevrimdışı kaydın yeri kayıt anına göre, yalnız BEKLEYENLER
+      // (durum = 'sirada') arasında bulunur. İşlenen, biten ya da teslim edilen sıranın önüne asla geçmez.
+      let konum = ust.konum;
+      let onuneGecti = 0;
+      if (cevrimdisi) {
+        konum = await adilKonumHesapla(env.DB, o.yaghane_id, kayitAni);
+        const geride = await env.DB.prepare("SELECT COUNT(*) AS n FROM sira WHERE yaghane_id = ? AND durum = 'sirada' AND konum > ?")
+          .bind(o.yaghane_id, konum)
+          .first();
+        onuneGecti = Number((geride && geride.n) || 0);
+      }
       try {
-        const r = await satirEkle(env.DB, [o.yaghane_id, gun, ust.no, ust.konum, kod, token, adSifreli, bulTuz, bulOz, kasa, kg, simdi, tahminBaslama], adMaske);
+        const r = await satirEkle(env.DB, [o.yaghane_id, gun, ust.no, konum, kod, token, adSifreli, bulTuz, bulOz, kasa, kg, kayitAni, tahminBaslama], adMaske);
         if (kap !== "kasa") {
           await kapYaz(env.DB, o.yaghane_id, r.meta.last_row_id, kap);
         }
@@ -1208,6 +1241,10 @@ async function yeniMusteri(request, env, simdi) {
         }
         if (kantar) {
           kantarSonucEkle(sonuc, kantar);
+        }
+        if (cevrimdisi) {
+          // Kâtibe tek satır bilgi için: kaç bekleyenin önüne yerleşti (isim yok, yalnız sayı).
+          sonuc.cevrimdisi = { gelis: kayitAni, onune_gecti: onuneGecti };
         }
         await veriSurumArtir(env.DB, o.yaghane_id);
         return { durum: 201, sonuc };
@@ -3981,16 +4018,27 @@ async function kodYedegi(request, env, simdi) {
     throw new Hata(400, "GECERSIZ_ISTEK", "En çok " + YEDEK_EN_COK + " yedek kod alınır.");
   }
   const gun = yaghaneGunu(simdi, o.gun_baslangic);
+  // YD19 (E2): cihaz başına en çok 20 kullanılabilir kod (göçsüz: fabrika başına 60); fazlası verilmez, hata da değildir.
+  const hak = await yedekKalanHak(env.DB, o, simdi);
+  const verilecek = Math.min(adet, hak.kalan);
+  const sahip = yedekSahibi(o);
+  const gecerliSon = simdi + YEDEK_GECERLILIK_MS;
   const liste = [];
-  for (let i = 0; i < adet; i++) {
+  for (let i = 0; i < verilecek; i++) {
     const kod = await bosKod(env.DB, o.yaghane_id, gun);
     const token = yeniToken();
-    await env.DB.prepare("INSERT INTO kod_yedegi (yaghane_id, gun, kod, token, ayrilma) VALUES (?, ?, ?, ?, ?)")
-      .bind(o.yaghane_id, gun, kod, token, simdi)
-      .run();
-    liste.push({ kod, token, gun, link: siteOrigin(env, request) + "/" + token });
+    if (hak.sahipli) {
+      await env.DB.prepare("INSERT INTO kod_yedegi (yaghane_id, gun, kod, token, ayrilma, sahip) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(o.yaghane_id, gun, kod, token, simdi, sahip)
+        .run();
+    } else {
+      await env.DB.prepare("INSERT INTO kod_yedegi (yaghane_id, gun, kod, token, ayrilma) VALUES (?, ?, ?, ?, ?)")
+        .bind(o.yaghane_id, gun, kod, token, simdi)
+        .run();
+    }
+    liste.push({ kod, token, gun, link: siteOrigin(env, request) + "/" + token, ayrilma: simdi, gecerli_son: gecerliSon });
   }
-  return json({ yedek: liste }, 201);
+  return json({ yedek: liste, havuz: { kalan_hak: hak.kalan - verilecek } }, 201);
 }
 
 async function ayarDegistir(request, env, simdi) {
@@ -4275,6 +4323,21 @@ async function tokenSatiri(db, token, simdi) {
 async function ciftciDurumu(env, token, simdi) {
   const s = await tokenSatiri(env.DB, token, simdi);
   if (!s) {
+    // YD19 (Ç2): çevrimdışı verilen geçici fişin QR'ı ayrılmış yedek koda bağlıdır; kayıt henüz sunucuya ulaşmadı.
+    const yedek = await env.DB.prepare(
+      "SELECT y.ad AS fabrika, k.kod, k.ayrilma FROM kod_yedegi k JOIN yaghane y ON y.id = k.yaghane_id WHERE k.token = ?"
+    )
+      .bind(token)
+      .first();
+    if (yedek && Number(yedek.ayrilma) + YEDEK_GECERLILIK_MS + 24 * 60 * 60 * 1000 > simdi) {
+      return json({
+        fabrika: yedek.fabrika,
+        kod: yedek.kod,
+        bekliyor: true,
+        mesaj: "Kaydınız alındı, sıra numarası internet gelince verilecek.",
+        guncel: saatDakika(simdi),
+      });
+    }
     throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
   }
   // Tahmin için yalnız sayılar okunur: başka satırların adı, kodu ya da kilosu cevaba girmez.

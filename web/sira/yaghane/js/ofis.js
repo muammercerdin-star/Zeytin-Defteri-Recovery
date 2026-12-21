@@ -46,6 +46,7 @@ import {
   cihazSatiri, etkiSatirlari, fabrikaAdiEsitMi, yenileOnayEtiketi,
 } from "./anahtarGuvenlik.js";
 import { sonGunBuCihazinMi, sonGunKaydet, sonGunOku } from "./cevrimdisi.js";
+import { bekleyenSayisi, kuyrukGonder, kuyrukOrtusu, yedekAl, yedekGeriKoy, yedekHavuzuTamamla, yeniKayitKuyruga } from "./cevrimdisiKuyruk.js";
 import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili } from "./tazelik.js";
 
 const YENILEME_MS = 15000;
@@ -315,6 +316,51 @@ async function yukle() {
   sonGunKaydet(d, r.body, Date.now(), r.degismedi !== true);
   durum.cevrimdisi = false;
   await veriUygula(r.body, false);
+  await cevrimdisiArkaPlan(r.body);
+}
+
+/**
+ * YD19 (Ç2): kuyruğa kayıt eklenince listeyi ağa gitmeden yeniden çizer (son sunucu ya da saklı veri + kuyruk).
+ * İnternet varsa normal yükleme yapılır.
+ */
+async function yerelYenile() {
+  if (!durum.sonGovde) {
+    return;
+  }
+  await veriUygula(durum.sonGovde.govde, durum.sonGovde.cevrimdisi);
+}
+
+function sahaModuMu() {
+  return document.documentElement.classList.contains("saha-modu");
+}
+
+/**
+ * YD19 (Ç2): internet varken (başarılı /gun) bekleyen çevrimdışı kayıtları gönderir ve yedek kod havuzunu tamamlar.
+ * Saha modunda bu işleri saha.js yapar (aynı kuyruk, aynı kilit). Destek oturumunda yapılmaz.
+ */
+async function cevrimdisiArkaPlan(govde) {
+  if (!govde || govde.destek === true || sahaModuMu()) {
+    return;
+  }
+  yedekHavuzuTamamla(d, api, govde).catch(() => 0);
+  if (bekleyenSayisi(d) === 0) {
+    return;
+  }
+  const sonuc = await kuyrukGonder(d, api, { sunucuIzi: govde.ayar ? govde.ayar.anahtar_izi : null }).catch(() => null);
+  if (!sonuc) {
+    return;
+  }
+  for (const m of sonuc.mesajlar) {
+    mesajGoster(m, "uyari");
+  }
+  if (sonuc.durdu === "anahtar") {
+    mesajGoster("Fabrika anahtarı değişmiş; bekleyen kayıtlar eski anahtarla yazıldı ve duruyor. Yeni anahtarı bu cihaza girin.", "hata", { kod: "A-102" });
+  } else if (sonuc.durdu === "kosul" && sonuc.kosul) {
+    mesajGoster((sonuc.kosul.mesaj || "Bekleyen kayıtlar duruyor.") + " Bekleyen kayıtlar silinmedi.", "uyari", { kod: sonuc.kosul.hata });
+  }
+  if (sonuc.gonderilen > 0) {
+    await yukle();
+  }
 }
 
 /**
@@ -340,7 +386,10 @@ async function cevrimdisiAc() {
 }
 
 /** /gun cevabını (ya da çevrimdışı açılışta saklı veriyi) ekrana uygular. cevrimdisi: ağa giden yan işler atlanır. */
-async function veriUygula(govde, cevrimdisi) {
+async function veriUygula(govdeHam, cevrimdisi) {
+  durum.sonGovde = { govde: govdeHam, cevrimdisi };
+  // YD19 (Ç2): kuyruktaki yeni kayıtlar listeye geçici satır olarak eklenir (saha modu kendisi ekler).
+  const govde = sahaModuMu() ? govdeHam : kuyrukOrtusu(govdeHam, d);
   const cihaz = cihazOturumuUygula(govde, "ofis", d);
   if (cihaz && cihaz.rol !== "ofis" && cihaz.rol !== "kantar") {
     return;
@@ -649,6 +698,7 @@ function fisBas(bilgi) {
     kg: bilgi.kg,
     zaman: bilgi.zaman,
     ad: bilgi.ad,
+    gecici: bilgi.gecici || null,
     link: listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam),
     site: window.location.host,
     bidonEksikLt: bilgi.bidonEksikLt !== undefined ? bilgi.bidonEksikLt : kabulBidonEksikLt(bilgi),
@@ -722,7 +772,10 @@ function qrGoster(bilgi) {
   yer.textContent = "";
   yer.append(qrTuvali(listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam)));
   const kisa = durum.veri && durum.veri.yaghane ? durum.veri.yaghane.kisa_ad : "";
-  const kodParca = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
+  let kodParca = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
+  if (!bilgi.siraNo && bilgi.gecici) {
+    kodParca += " · geçici no " + bilgi.gecici + " (sıra no internet gelince)";
+  }
   $("qr-kod").textContent = kisa ? kodParca + " · Yağhane adı: " + kisa : kodParca;
   durum.qrBilgi = bilgi;
   $("qr-panel").classList.remove("gizli");
@@ -2055,6 +2108,62 @@ function yeniUreticiTemizle() {
   }
 }
 
+/**
+ * YD19 (Ç2): internetsiz yeni müşteri. Kayıt kâtibin "Sıraya ekle" onayıyla kuyruğa girer; bağlantı gelince
+ * gönderilir, gerçek numarayı sunucu verir. Yedek kod varsa geçici fişteki kod ve QR geçerlidir.
+ */
+function cevrimdisiYeniKaydet(g, form) {
+  const v = durum.veri;
+  const yedek = g.govde.yedek ? null : yedekAl(d, v);
+  if (yedek) {
+    g.govde.yedek = { kod: yedek.kod, token: yedek.token };
+  }
+  const ozet = "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg);
+  let islem = null;
+  try {
+    islem = yeniKayitKuyruga(d, v, g.govde, ozet);
+  } catch {
+    yedekGeriKoy(d, yedek);
+    $("y-hata").textContent = "Kayıt bu cihazda saklanamadı (depolama dolu); müşteri eklenmedi.";
+    $("y-hata").classList.remove("gizli");
+    return null;
+  }
+  const ad = String(form.ad || "").trim();
+  let metin = "✓ Çevrimdışı kaydedildi · geçici no " + islem.gecici;
+  if (g.govde.yedek) {
+    metin += " · kod " + g.govde.yedek.kod;
+  }
+  metin += " · gerçek sıra numarası internet gelince verilecek. ";
+  $("y-sonuc").textContent = metin;
+  if (g.tel && g.govde.yedek) {
+    defter().kaydet(g.govde.yedek.kod, { tel: g.tel });
+  }
+  if (g.govde.yedek) {
+    const bilgi = {
+      siraNo: null,
+      gecici: islem.gecici,
+      kod: g.govde.yedek.kod,
+      kap: g.govde.kap,
+      kasa: g.govde.kasa,
+      kg: g.govde.kg,
+      zaman: islem.zaman,
+      ad,
+      token: g.govde.yedek.token,
+    };
+    $("y-sonuc").append(dugme("Geçici fiş yazdır", "kucuk", () => fisBas(bilgi)));
+    qrGoster(bilgi);
+  }
+  $("y-sonuc").classList.remove("gizli");
+  $("y-ad").value = "";
+  $("y-kasa").value = "";
+  durum.kapSecim.sifirla();
+  $("y-kg").value = "";
+  $("y-tel").value = "";
+  yeniUreticiTemizle();
+  ciz();
+  return { status: 0, body: { kuyrukta: true, op_id: g.govde.op_id, gecici: islem.gecici } };
+}
+
 /** Müşteri kartından ya da üst aramadan yeni müşteri formunu seçili üreticiyle açar. */
 function yeniMusteriFormuAc(u) {
   if (durum.panelArayuz && durum.panelArayuz.yeniMusteriAc) {
@@ -2106,6 +2215,10 @@ async function yeniEkle(olay) {
     const r = await api("/api/yaghane/sira", "POST", g.govde).catch(() => null);
     if (!r && document.documentElement.classList.contains("saha-modu")) {
       return sahaAgHatasi("/api/yaghane/sira", g.govde, "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg), { tur: "yeni", form, tel: g.tel });
+    }
+    if (!r) {
+      // YD19 (Ç2): internet yok → kayıt bu cihazda kuyruğa girer; geçici numara verilir, yedek kod varsa kod ve QR geçerlidir.
+      return cevrimdisiYeniKaydet(g, form);
     }
     if (!r || r.status !== 201) {
       $("y-hata").textContent = (r && r.body && r.body.mesaj) || "İnternet yok; müşteri eklenmedi.";
@@ -2358,7 +2471,7 @@ function basla() {
       mesaj: mesajGoster,
     });
   }
-  kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
+  kantarBagla({ d, durum, yukle, yerelYenile, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
   aracBagla({ d, durum, yukle, mesajGoster });
   dolumAyarBagla({ yukle, mesajGoster });

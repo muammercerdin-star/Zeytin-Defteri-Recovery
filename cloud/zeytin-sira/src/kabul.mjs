@@ -599,7 +599,7 @@ export async function kabulRaporYerSatirlari(db, o, bas, son) {
  * Sıra adaleti: kabul.olusturma anına göre sıradaki konumu bulur.
  * İsmi geç girilen traktör, kendisinden sonra gelen sıradakilerin önüne yerleşir; kendisinden önce gelenleri geçmez.
  */
-async function adilKonumHesapla(db, yaghaneId, gelisMs) {
+export async function adilKonumHesapla(db, yaghaneId, gelisMs) {
   const r = await db
     .prepare("SELECT id, konum, gelis FROM sira WHERE yaghane_id = ? AND durum = 'sirada' ORDER BY konum ASC, id ASC")
     .bind(yaghaneId)

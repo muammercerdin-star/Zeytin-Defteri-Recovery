@@ -74,3 +74,5 @@ node --no-warnings tests/sira_worker/telegram.mjs
 node --no-warnings tests/sira_worker/destek_konsol_yd18.mjs
 # YD18.1 (S1–S5): sorgu yükü, veri_surum/304, hazır işareti, UNION/özet kıyas ve kendini düzelten kontrol.
 node --no-warnings tests/sira_worker/sorgu_yuku.mjs
+# YD19 (Ç2): çevrimdışı kayıt — kayıt anına göre adil yer (yalnız bekleyenler), 48 saat, yedek kod havuzu (20/cihaz, 24 saat, iptal).
+node --no-warnings tests/sira_worker/yd19.mjs

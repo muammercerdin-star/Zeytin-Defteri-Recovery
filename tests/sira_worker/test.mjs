@@ -627,7 +627,8 @@ const m = [];
   esit(y.body.yedek.length, 3, "3 yedek");
   const kullanilan = new Set(m.map((x) => x.kod));
   check(y.body.yedek.every((x) => !kullanilan.has(x.kod)), "yedek kodlar bugünküyle çakışmaz");
-  esit((await istek("POST", "/api/yaghane/yedek", { adet: 11 }, H)).status, 400, "en çok 10 yedek");
+  // YD19 (E2): tek istekte en çok 20 yedek (önceden 10); cihaz başına havuz da en çok 20.
+  esit((await istek("POST", "/api/yaghane/yedek", { adet: 21 }, H)).status, 400, "en çok 20 yedek");
   const yed = y.body.yedek[0];
   const o1 = op();
   const r = await istek("POST", "/api/yaghane/sira", { op_id: o1, kasa: 4, kg: 250, yedek: { kod: yed.kod, token: yed.token } }, H);

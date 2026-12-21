@@ -32,7 +32,32 @@ function adimlar(durum) {
   }
 }
 
+/**
+ * YD19 (Ç2): geçici fişin QR'ı: kayıt fabrikada internetsiz alındı, henüz sunucuya ulaşmadı. Sahte numara ya da
+ * saat gösterilmez; kayıt ulaşınca aynı sayfa gerçek sıra numarasını gösterir (sayfa kendiliğinden yenilenir).
+ */
+function cizBekliyor(v) {
+  goster("yukleniyor", false);
+  goster("yok", false);
+  goster("icerik", true);
+  $("fabrika").textContent = v.fabrika;
+  $("kod").textContent = "Kod " + v.kod;
+  $("no").textContent = "–";
+  $("teslim").textContent = "";
+  goster("sira-kutu", true);
+  goster("saat-kutu", false);
+  $("baslik").textContent = "Kaydınız alındı";
+  $("onunde").textContent = v.mesaj || "Kaydınız alındı, sıra numarası internet gelince verilecek.";
+  if (v.guncel) {
+    $("guncel").textContent = "Son bakış " + v.guncel;
+  }
+}
+
 function ciz(v) {
+  if (v && v.bekliyor === true) {
+    cizBekliyor(v);
+    return;
+  }
   goster("yukleniyor", false);
   goster("yok", false);
   goster("icerik", true);

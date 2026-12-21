@@ -17,6 +17,7 @@ import {
 } from "./kantar.js";
 import { ureticiHizliEkle, ureticiListesiAl, ureticiPlakaGuncelle, ureticilerYukle } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
+import { bagliIslemKuyruga, yedekAl, yedekGeriKoy, yeniKayitKuyruga } from "./cevrimdisiKuyruk.js";
 import { adMaskele } from "./maske.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { api, dugme, el, kg, listeliLink, saat } from "./ortak.js";
@@ -115,8 +116,9 @@ function tartimAcikMi() {
 
 function cevrimdisiKantarUyariGerekliMi() {
   if (kp.veri) {
-    // YD19 (Ç1): çevrimdışı açılışta saklı veri gelir; tartım kaydı henüz kuyruğa alınamadığı için uyarı kartı.
-    return Boolean(kp.veri.cevrimdisi) && tartimAcikMi();
+    // YD19 (Ç2): saklı veriyle açılan kantarda form çalışır (kayıt kuyruğa girer). Yalnız anahtar doğrulanamadıysa
+    // (başka cihazda yenilenmiş ya da yok) plaka ve isim şifrelenemeyeceği için uyarı kartı kalır.
+    return Boolean(kp.veri.cevrimdisi) && tartimAcikMi() && kp.anahtarDurumu !== "tamam";
   }
   const sakli = cihazModulBayraklariOku(depoOku());
   return Boolean(sakli && (sakli.kantar_acik || sakli.kabul_acik));
@@ -1735,6 +1737,105 @@ function girisNetOnizlemeGuncelle(netEl, hataEl) {
   }
 }
 
+/**
+ * YD19 (Ç2): internetsiz kantar brütü. Kâtibin "Brütü kaydet" onayıyla kuyruğa girer; gerçek sıra numarasını bağlantı
+ * gelince sunucu verir (kayıt anına göre bekleyenler arasında yerleşir). Giriş fişi "GEÇİCİ FİŞ" olarak basılır.
+ */
+async function cevrimdisiBrutKaydet(govdeSonuc, temizPlaka) {
+  const d = depoOku();
+  const g = kp.giris;
+  const yedek = yedekAl(d, kp.veri);
+  const govde = { ...govdeSonuc.govde };
+  if (yedek) {
+    govde.yedek = { kod: yedek.kod, token: yedek.token };
+  }
+  const ozet = "Kantar brüt · " + kg(govde.brut_kg) + (temizPlaka ? " · " + temizPlaka : "");
+  let islem = null;
+  try {
+    islem = yeniKayitKuyruga(d, kp.veri, govde, ozet);
+  } catch {
+    yedekGeriKoy(d, yedek);
+    sesCal("uyari");
+    mesaj("Tartım bu cihazda saklanamadı (depolama dolu); kaydedilmedi.", "hata");
+    return;
+  }
+  sesCal("onay");
+  if (govdeSonuc.tel && govde.yedek && kp.yardim && kp.yardim.defter) {
+    kp.yardim.defter().kaydet(govde.yedek.kod, { tel: govdeSonuc.tel });
+  }
+  const tahminiSayi = govde.tahmini_dara ?? null;
+  const brutSayi = Number(govde.brut_kg);
+  const onay = {
+    tur: "giris",
+    plaka: temizPlaka,
+    siraNo: null,
+    gecici: islem.gecici,
+    kod: govde.yedek ? govde.yedek.kod : "",
+    ad: String(g.ad || "").trim(),
+    koy: String(g.koy || "").trim(),
+    brutKg: brutSayi,
+    tahminiDara: tahminiSayi,
+    netKg: govde.kg ?? (tahminiSayi !== null ? brutSayi - Number(tahminiSayi) : null),
+    tartimKaynak: g.tartimKaynak,
+    token: govde.yedek ? govde.yedek.token : null,
+    kap: govde.kap,
+    kasa: govde.kasa,
+    zaman: islem.zaman,
+  };
+  kp.sonOnay = onay;
+  mesaj(
+    "Çevrimdışı kaydedildi · geçici no " + islem.gecici + (govde.yedek ? " · kod " + govde.yedek.kod : "") +
+      ". Gerçek sıra numarası internet gelince verilecek.",
+    "uyari"
+  );
+  if (otoFisAcikMi()) {
+    const link = onay.token ? listeliLink(window.location.origin + "/s/" + onay.token, listeHamAnahtar()) : "";
+    kantarGirisFisiYazdir({
+      fabrika: fabrikaAdi(),
+      kisaAd: kisaAd(),
+      siraNo: null,
+      gecici: onay.gecici,
+      kod: onay.kod,
+      plaka: onay.plaka,
+      ad: onay.ad,
+      koy: onay.koy,
+      brutKg: onay.brutKg,
+      tahminiDara: onay.tahminiDara,
+      kg: onay.netKg,
+      tartimKaynak: onay.tartimKaynak,
+      zaman: onay.zaman,
+      link,
+    });
+  }
+  kp.giris = bosGirisDurumu();
+  if (kp.yardim && kp.yardim.yerelYenile) {
+    await kp.yardim.yerelYenile();
+  }
+  kantarSayfasiCiz(true);
+  kantarYeniOdakla();
+}
+
+/** YD19 (Ç2): internetsiz dara: kuyruğa girer (brüt de kuyruktaysa ona bağlı gönderilir). */
+async function cevrimdisiDaraKaydet(s, govde, plaka, daraKg) {
+  const d = depoOku();
+  const ozet = "Kantar dara · " + kg(daraKg) + (plaka ? " · " + plaka : "") + " · " + (s.sira_no ? "sıra " + s.sira_no : s.gecici_no || "kayıt");
+  try {
+    bagliIslemKuyruga(d, kp.veri, s, { tur: "tartim", uc: "tartim" }, govde, ozet);
+  } catch {
+    sesCal("uyari");
+    mesaj("Dara bu cihazda saklanamadı (depolama dolu); kaydedilmedi.", "hata");
+    return;
+  }
+  sesCal("onay");
+  const net = Math.max(0, Number(s.brut_kg) - Number(s.ara_kg ?? 0) - Number(daraKg));
+  mesaj("Çevrimdışı: dara kaydedildi (net ≈ " + kg(net) + "); bağlantı gelince gönderilecek.", "uyari");
+  kp.seciliAcikId = null;
+  if (kp.yardim && kp.yardim.yerelYenile) {
+    await kp.yardim.yerelYenile();
+  }
+  kantarSayfasiCiz(true);
+}
+
 function girisTartimKarti() {
   const g = kp.giris;
   const kart = el("section", "kart panel-kantar-kart panel-kantar-giris");
@@ -1899,7 +2000,12 @@ function girisTartimKarti() {
     kaydet.textContent = "Kaydediliyor…";
     try {
       const r = await api("/api/yaghane/sira", "POST", govdeSonuc.govde).catch(() => null);
-      if (!r || r.status !== 201) {
+      if (!r) {
+        // YD19 (Ç2): internet yok → brüt bu cihazda kuyruğa girer (geçici numara, yedek kod varsa kod ve QR).
+        await cevrimdisiBrutKaydet(govdeSonuc, temizPlaka);
+        return;
+      }
+      if (r.status !== 201) {
         const msg = (r && r.body && r.body.mesaj) || "İnternet yok; tartım kaydedilemedi.";
         hataEl.textContent = msg;
         hataEl.classList.remove("gizli");
@@ -2006,8 +2112,8 @@ function bekleyenSatirKarti(s, secili) {
   baslikButon.setAttribute("aria-expanded", secili ? "true" : "false");
   const sol = el("div", "panel-kantar-acik-sol");
   sol.append(
-    el("strong", "panel-kantar-acik-plaka", plaka || ("Plakasız · Sıra " + (s.sira_no || "–"))),
-    el("span", "not", (ad ? ad + " · " : "") + "Sıra " + (s.sira_no || "–") + " · Kod " + s.kod + (s.gelis ? " · " + saat(s.gelis) : ""))
+    el("strong", "panel-kantar-acik-plaka", plaka || ("Plakasız · Sıra " + (s.sira_no || s.gecici_no || "–"))),
+    el("span", "not", (ad ? ad + " · " : "") + "Sıra " + (s.sira_no || s.gecici_no || "–") + " · Kod " + s.kod + (s.gelis ? " · " + saat(s.gelis) : ""))
   );
   const sag = el("div", "panel-kantar-acik-sag");
   sag.append(
@@ -2034,7 +2140,7 @@ function bekleyenSatirKarti(s, secili) {
   daraBaslik.append(
     el("strong", "panel-kantar-dara-plaka", plaka || "Plakasız"),
     el("span", "panel-kantar-dara-ad", ad || ("Kod " + s.kod)),
-    el("span", "not", "Sıra " + (s.sira_no || "–") + " · Brüt " + kg(s.brut_kg))
+    el("span", "not", "Sıra " + (s.sira_no || s.gecici_no || "–") + " · Brüt " + kg(s.brut_kg))
   );
   form.append(daraBaslik);
 
@@ -2195,8 +2301,14 @@ function bekleyenSatirKarti(s, secili) {
           }
         }
       }
-      const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", govde).catch(() => null);
-      if (!r || r.status !== 200) {
+      // YD19 (Ç2): kuyruktaki (henüz gönderilmemiş) brütün darası doğrudan kuyruğa girer, ona bağlanır.
+      const yerel = typeof s.id === "string" && s.id.startsWith("yerel-");
+      const r = yerel ? null : await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", govde).catch(() => null);
+      if (!r) {
+        await cevrimdisiDaraKaydet(s, govde, plaka, d);
+        return;
+      }
+      if (r.status !== 200) {
         sesCal("uyari");
         mesaj((r && r.body && r.body.mesaj) || "Dara kaydedilemedi.", "hata");
         return;

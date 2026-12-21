@@ -2,6 +2,7 @@
 // mevcut kuyruk.js deseniyle çevrimdışı ofis kuyruğu. Yalnız yeni görünümde kurulur; saha modu
 // kapalıyken yalnız "Saha modu" anahtarı ve ≤ 1024 px'te tek seferlik öneri şeridi görünür.
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
+import { geciciNumara, kuyrukGonder, yedekAl, yedekGeriKoy, yedekHavuzuTamamla } from "./cevrimdisiKuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { api, dugme, el, tartimYazi } from "./ortak.js";
 import { bayatsaMetin, hatDugmeleriniGuncelle, hatDugmesi, hatDurumuSimdi } from "./tazelik.js";
@@ -60,11 +61,6 @@ export function yeniGorunumMu() {
 
 export function sahaModuAcikMi() {
   return yeniGorunumMu() && document.documentElement.classList.contains("saha-modu");
-}
-
-function oncekiGun(gun) {
-  const ms = Date.parse(gun + "T00:00:00Z") - 86400000;
-  return new Date(ms).toISOString().slice(0, 10);
 }
 
 function yolBilgisi(yol) {
@@ -347,7 +343,17 @@ export function sahaKuyrugaEkle(islemBilgi) {
   if (!sahaModuAcikMi() || !s.kuyruk) {
     return { eklendi: false, opId: null };
   }
-  const sonuc = kuyrugaGuvenliEkle(s.kuyruk, islemBilgi);
+  let bilgi = islemBilgi;
+  if (islemBilgi && islemBilgi.tur === "yeni" && s.ofis && s.ofis.d) {
+    // YD19 (Ç2): yeni kayıt kayıt anını, geçici numarayı ve şifrelendiği anahtarın izini taşır.
+    bilgi = {
+      ...islemBilgi,
+      cevrimdisi: true,
+      gecici: geciciNumara(s.ofis.d, s.veri),
+      iz: s.veri && s.veri.ayar ? s.veri.ayar.anahtar_izi || null : null,
+    };
+  }
+  const sonuc = kuyrugaGuvenliEkle(s.kuyruk, bilgi);
   if (!sonuc.opId) {
     return sonuc;
   }
@@ -392,8 +398,16 @@ export function sahaAgHatasi(yol, govde, ozet, ek) {
   if (tur === "yeni") {
     const sonucEl = $("y-sonuc");
     if (sonucEl) {
+      const kayit = s.kuyruk.liste().find((x) => x.govde && x.govde.op_id === ky.opId);
+      let metin = "✓ Çevrimdışı sıraya alındı";
+      if (kayit && kayit.gecici) {
+        metin += " · geçici no " + kayit.gecici;
+      }
+      if (govde.yedek) {
+        metin += " · kod " + govde.yedek.kod;
+      }
       sonucEl.textContent = ky.eklendi
-        ? "✓ Çevrimdışı sıraya alındı · bağlantı gelince gönderilecek."
+        ? metin + " · gerçek sıra numarası bağlantı gelince verilecek."
         : "Bu kayıt zaten gönderilmeyi bekliyor.";
       sonucEl.classList.remove("gizli");
     }
@@ -438,14 +452,26 @@ export async function sahaKuyrukGonder() {
   s.gonderiliyor = true;
   s.basarisiz = false;
   rozetCiz();
-  const sonuc = await s.kuyruk.gonderHepsi((yol, govde) => api(yol, "POST", govde));
+  // YD19 (Ç2): ofis sayfasının tek göndericisi (kilit ortak); farklı anahtarla şifrelenen kayıt gönderilmez.
+  const sonuc = await kuyrukGonder(s.ofis.d, api, { sunucuIzi: s.veri && s.veri.ayar ? s.veri.ayar.anahtar_izi : null });
   s.gonderiliyor = false;
+  if (!sonuc) {
+    rozetCiz();
+    return null;
+  }
   for (const m of sonuc.mesajlar) {
     mesaj(m, "uyari");
   }
   if (sonuc.durdu === "oturum") {
     s.basarisiz = true;
     mesaj("Oturum kapanmış. Bekleyen kayıtlar duruyor; yeniden giriş yap.", "hata");
+  } else if (sonuc.durdu === "kosul" || sonuc.durdu === "anahtar") {
+    // Nöbet, anahtar ya da eski sürüm: kayıtlar silinmez, durum düzelince yeniden gönderilir.
+    s.basarisiz = true;
+    const neden = sonuc.durdu === "anahtar"
+      ? "Fabrika anahtarı değişmiş; bekleyen kayıtlar eski anahtarla yazıldı ve duruyor. Yeni anahtarı bu cihaza girin."
+      : (sonuc.kosul && sonuc.kosul.mesaj) || "Bekleyen kayıtlar duruyor.";
+    mesaj(neden, "hata");
   } else if (sonuc.durdu === "ag") {
     s.cevrimici = false;
     s.basarisiz = true;
@@ -464,18 +490,12 @@ export async function sahaKuyrukGonder() {
   return sonuc;
 }
 
+/** YD19 (E2): yedek havuzu en çok 20 kod, 24 saat; 5 ya da az kalınca internet varken tamamlanır. */
 async function yedekTamamla() {
-  if (!s.veri || !s.yedek) {
+  if (!s.veri || !s.ofis || !s.ofis.d) {
     return;
   }
-  const eksik = s.yedek.eksik(s.veri.gun);
-  if (eksik < 5) {
-    return;
-  }
-  const r = await api("/api/yaghane/yedek", "POST", { adet: eksik }).catch(() => null);
-  if (r && r.status === 201 && r.body && Array.isArray(r.body.yedek)) {
-    s.yedek.ekle(r.body.yedek);
-  }
+  await yedekHavuzuTamamla(s.ofis.d, api, s.veri);
 }
 
 async function cevrimdisiYeniMusteri(olay) {
@@ -502,7 +522,7 @@ async function cevrimdisiYeniMusteri(olay) {
       s.yeniOp = islemKimligi();
       s.yeniIz = iz;
     }
-    const yedek = s.yedek ? s.yedek.al(v.gun, oncekiGun(v.gun)) : null;
+    const yedek = yedekAl(s.ofis.d, v);
     const g = await yeniMusteriGovdesi(
       form,
       s.ofis.durum.anahtar,
@@ -512,9 +532,7 @@ async function cevrimdisiYeniMusteri(olay) {
       s.ofis.durum.listeHam
     );
     if (g.hata) {
-      if (yedek && s.yedek) {
-        s.yedek.ekle([yedek]);
-      }
+      yedekGeriKoy(s.ofis.d, yedek);
       $("y-hata").textContent = g.hata;
       $("y-hata").classList.remove("gizli");
       return;
