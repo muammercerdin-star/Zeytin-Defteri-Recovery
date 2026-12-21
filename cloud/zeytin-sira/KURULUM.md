@@ -158,6 +158,52 @@ veri değildir. Göç yapılmadan da müşteri eklenir; yalnız çuval/dökme bi
 3. Göçler uygulanmadan da sistem çalışır: `/api/yaghane/kasa-acilis` 503 `GOC_GEREKLI` döner, Kasa ve Gün sonu mevcut önceki kapanış devriyle çalışır; `goc-stok-2.sql` yoksa teslimde yeşil bidon cari satırı yine yazılır, stok düşümü göç sonrası etkinleşir.
 4. Canlıda göçler yalnız elle tetiklenen `sira-goc` akışıyla çalıştırılır; Worker'dan ÖNCE uygulanması gerekmez.
 
+## 4j. Destek katmanı (YD18; isteğe bağlı)
+
+Kâtiplerin tek dokunuşla sorun bildirmesi, hazır çözüm kartları, arıza kodları, Cloudflare kota ölçümü ve
+Telegram uyarıları için:
+
+1. **Göç sırası:** 4i'deki zincir ve YD17.4 göçlerinden (`goc-hak-tank.sql` → `goc-iz-para.sql`) SONRA
+   **`goc-destek-talep.sql`** uygulanır (doğrudan ön koşul: `goc-destek.sql`, çünkü `hata_kaydi` tablosuna
+   `ariza_kodu` sütunu eklenir; ayrıca `destek_talep` ve `kota_sayac` tabloları oluşturulur).
+   - `olay` tablosu yeniden kurulmaz ve yeni olay kodu eklenmez; talep kaydı `destek_talep`'in kendisidir.
+   - Uygulama: `cloud/zeytin-sira/goc-destek-talep.sql` içeriğini **D1 → zeytin-sira → Console**'a yapıştırıp
+     **Execute** et (ya da `npx wrangler@4 d1 execute zeytin-sira --remote --file goc-destek-talep.sql`). İlk
+     satır `ALTER TABLE` olduğu için ikinci kez çalıştırılırsa `duplicate column` ile veriye dokunmadan durur.
+   - Worker'dan önce uygulanması gerekmez: göç uygulanmamışsa ofis/havuzcu paneli durum kartlarıyla çalışır,
+     "Destek iste" düğmesi gizlenir ve talep uçları `503 GOC_GEREKLI` döner.
+   - Temizlik notu: `destek_talep` 90 gün sonra saatlik temizlikte silinir (deneme fabrika temizliğinde
+     temizlenecek tablodur); `kota_sayac` global tablodur, temizlenmez.
+
+2. **Telegram kurulumu (isteğe bağlı):** iki secret tanımlı değilse bildirimler sessizce atlanır, destek
+   paneli ve konsol normal çalışır. Etkinleştirmek için:
+   - **Bot açma (`@BotFather`):** Telegram'da `@BotFather` sohbetini aç ve `/newbot` yaz. Önce botun görünen
+     adını (ör. `Zeytin Destek`), sonra `bot` ile biten benzersiz kullanıcı adını (ör. `zeytindefteri_destek_bot`)
+     gir. BotFather'ın verdiği HTTP API belirtecini (`123456789:AA...`) kopyala; hiçbir dosyaya, sohbete ya da
+     depoya kaydetme.
+   - **`chat_id` öğrenme:**
+     - Kişisel sohbet için: yeni açtığın botu Telegram'da açıp `/start` ya da `merhaba` gönder.
+     - Grup için (istersen): botu destek grubuna ekle ve grupta `/start@<bot_kullanici_adi>` yaz.
+     - Kendi tarayıcında `https://api.telegram.org/bot<BELIRTEC>/getUpdates` adresini aç (`<BELIRTEC>` yerine
+       BotFather'dan aldığın belirteç; bu bağlantıyı kimseyle paylaşma). Dönen JSON'daki `"chat":{"id":...}`
+       sayısını al (kişisel sohbette pozitif, grupta `-100...` gibi negatif bir sayıdır).
+   - **Cloudflare panelinde iki secret ekleme:** **Workers & Pages → zeytin-sira → Settings → Variables and
+     Secrets → Add** ile iki **Secret** ekle:
+     - Tür: **Secret**, Ad: `TELEGRAM_BOT_TOKEN`, Değer: BotFather'dan aldığın belirteç.
+     - Tür: **Secret**, Ad: `TELEGRAM_CHAT_ID`, Değer: öğrendiğin `chat_id` (eksi işareti varsa onunla birlikte).
+     - **Save / Deploy**. Bu değerler `wrangler.toml`'a ya da herhangi bir proje dosyasına **yazılmaz**.
+   - **Gizlilik ve sınırlar:** Telegram mesajlarında yalnız fabrikanın kısa adı, talep kodu, arıza kodu,
+     kategori, saat, durum ve konsol bağlantısı (`https://sira.zeytindefteri.tr/destek/`) yer alır; kâtip
+     notu, isim, telefon, plaka ya da tutar gönderilmez. Fabrika başına saatte en çok 20 mesaj gönderilir;
+     gönderim hatası kullanıcıyı bekletmez, yalnız `hata_kaydi`'na (`S-102`) düşer.
+
+3. **Arıza kodları kataloğu ve çözüm kartları nerede durur?**
+   - Tek kaynak sunucu kataloğu: `cloud/zeytin-sira/src/hataKodlari.mjs`
+   - Web tarafındaki bire bir eşleniği: `web/sira/yaghane/js/hataKodlari.js` (ortak testler
+     `tests/sira_worker/hata_kodlari.mjs` ve `tests/sira_web/hata_kodlari.mjs` iki kopyanın uyumlu olduğunu
+     ve bilinen her sunucu hata adının bir koda eşlendiğini denetler)
+   - Kâtibe gösterilen hazır çözüm kartları: `web/sira/yaghane/js/cozumKartlari.js`
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

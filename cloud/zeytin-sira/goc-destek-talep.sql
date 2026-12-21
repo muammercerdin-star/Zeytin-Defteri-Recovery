@@ -12,7 +12,7 @@
 --    Global tablodur; fabrika temizliğinde ve saatlik temizlikte SİLİNMEZ.
 --
 -- Uygulanmadan önce sistem bugünkü gibi çalışır: talep uçları 503 GOC_GEREKLI döner, panel durum kartlarıyla
--- çalışır ve "Destek iste" gizlenir. Canlı D1'de yalnız elle tetiklenen sira-goc akışıyla çalıştırılır.
+-- çalışır ve "Destek iste" gizlenir. Canlı D1'de elle uygulanır; Worker'dan önce uygulanması gerekmez.
 
 ALTER TABLE hata_kaydi ADD COLUMN ariza_kodu TEXT CHECK (ariza_kodu IS NULL OR length(ariza_kodu) <= 8);
 
