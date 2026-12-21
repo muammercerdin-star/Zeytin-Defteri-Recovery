@@ -640,5 +640,97 @@ const GUN_ETKILEMEYEN_UCLAR = [
   check(surumOku() > vSmsOnce, "smsZamanli() zaman aşımında veri_surum artırdı");
 }
 
+// ===================================================================== Ortak 90 günlük veri üretici (kıyas ve EXPLAIN)
+async function doksanGunOrtam(sorguYuku, simdi = Date.parse("2026-12-21T09:00:00Z")) {
+  const e = await ortamKur({ sorguYuku: "yok", simdi });
+  e.db.exec("UPDATE yaghane SET kasa_acik=1, kantar_acik=1, bakim_acik=1, istasyon_acik=1, kabul_acik=1, sms_acik=1 WHERE id=1");
+  e.db.exec("INSERT INTO tank (yaghane_id, ad, tur, kapasite_lt, aktif) VALUES (1, 'Hak Tank 1', 'HAK', 15000, 1), (1, 'Emanet 1', 'EMANET', 10000, 1)");
+  e.db.exec(
+    "INSERT INTO makine (yaghane_id, ad, tur, periyot_saat, sayac_baz_saat, sayac_baz_zaman, son_bakim_saat, aktif, surum) " +
+      "VALUES (1, 'Dekantör 1', 'DEKANTOR', 500, 10, " + (simdi - 45 * GUN_MS) + ", 5, 1, 1)"
+  );
+  // 90 gün × 50 sıra = 4.500 sıra, 2.250 kabul, 1.500 stok_hareket, 1.500 ambalaj_hareket (+ 1 eski gun_ozet satırı)
+  e.db.exec("INSERT INTO gun_ozet (yaghane_id, gun, toplam_kg, toplam_yag_kg, islem_sayisi) VALUES (1, '2026-09-10', 10000, 2000, 25)");
+  e.db.exec("BEGIN");
+  let sid = 0;
+  for (let g = 0; g < 90; g++) {
+    const t = simdi - g * GUN_MS;
+    const gun = new Date(t + 3 * SAAT - 5 * SAAT).toISOString().slice(0, 10);
+    for (let i = 0; i < 50; i++) {
+      sid++;
+      const bitti = g > 0 || i < 35;
+      // Geçmiş 3 günden 2 teslim edilmemiş satır bırak (devir penceresi testi)
+      const teslim = g > 3 ? t + 3600000 : (g > 0 ? (i < 48 ? t + 3600000 : null) : (i < 25 ? t + 3600000 : null));
+      const durum = bitti ? "bitti" : (i === 35 ? "isleniyor" : "sirada");
+      const yag = bitti ? (i % 10 === 0 ? null : 70) : null;
+      const durakMs = bitti && i % 7 === 0 ? 120000 : 0;
+      const bas = bitti || durum === "isleniyor" ? t - 2400000 : null;
+      const bit = bitti ? t - 600000 : null;
+      let kid = null;
+      if (i % 2 === 0) {
+        const kd = g > 0 ? (g === 1 && i === 0 ? "isim_bekliyor" : "tamam") : (i < 6 ? "isim_bekliyor" : "tamam");
+        const kr = e.db.db
+          .prepare("INSERT INTO kabul (yaghane_id, gun, tur, durum, olusturma, brut_kg, dara_kg, net_kg) VALUES (1, ?, 'dokme', ?, ?, 2500, 1500, 1000)")
+          .run(gun, kd, t);
+        kid = Number(kr.lastInsertRowid);
+      }
+      e.db.db
+        .prepare(
+          "INSERT INTO sira (yaghane_id, gun, sira_no, konum, kod, token, kasa, kap, kg, durum, gelis, baslama, bitis, teslim, yag_kg, durak_ms, kabul_id, olusturma) " +
+            "VALUES (1, ?, ?, ?, ?, ?, 6, 'kasa', 350, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+        .run(gun, i + 1, i + 1, String(1000 + (sid % 9000)), "t" + String(sid).padStart(21, "0"), durum, t, bas, bit, teslim, yag, durakMs, kid, t);
+      if (i % 3 === 0) {
+        const tankId = i % 6 === 0 ? 1 : 2;
+        e.db.db
+          .prepare("INSERT INTO stok_hareket (yaghane_id, tank_id, zaman, lt, yon, op_id, silindi) VALUES (1, ?, ?, 10, 'GIRIS', ?, 0)")
+          .run(tankId, t, "sh-" + sid);
+        e.db.db
+          .prepare("INSERT INTO ambalaj_hareket (yaghane_id, tur, adet, yon, zaman, op_id, silindi) VALUES (1, 'TENEKE16', 2, 'GIRIS', ?, ?, 0)")
+          .run(t, "ah-" + sid);
+      }
+    }
+  }
+  e.db.exec("COMMIT");
+  if (sorguYuku === "tam") {
+    e.db.exec(readFileSync(join(root, "cloud/zeytin-sira/goc-sorgu-yuku.sql"), "utf8"));
+    sutunOnbellegiSifirla();
+  }
+  return e;
+}
+
+function kiyasTemizle(govde) {
+  const k = JSON.parse(JSON.stringify(govde));
+  delete k.istek_bugun;
+  return k;
+}
+
+// ===================================================================== S2) gorunenSatirlar UNION + kısmi indeks (90 gün kıyas + EXPLAIN)
+{
+  const T = Date.parse("2026-12-21T09:00:00Z");
+  const eski = await doksanGunOrtam("yok", T);
+  const yeni = await doksanGunOrtam("tam", T);
+  // Isıtma (şema önbelleği)
+  await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T);
+  await yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T);
+
+  const rEski = await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T);
+  const olcYeni = await gunOkumaOlc(yeni.db, () => yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T));
+  esit(kiyasTemizle(olcYeni.sonuc.body), kiyasTemizle(rEski.body), "S2 90 günlük /gun çıktısı eski ve yeni alan alan AYNI");
+
+  const gorunenQ = olcYeni.sorgular.find((q) => q.sql.includes("FROM sira WHERE yaghane_id = ? AND gun = ? UNION"));
+  check(Boolean(gorunenQ), "S2 gorunenSatirlar UNION sorgusu çalıştı");
+  check(
+    gorunenQ &&
+      gorunenQ.plan.includes("sira_gun") &&
+      gorunenQ.plan.includes("sira_durum") &&
+      gorunenQ.plan.includes("sira_teslim_bekleyen") &&
+      !gorunenQ.plan.includes("sira_olusturan"),
+    "S2 EXPLAIN: 3 indeksli kol (sira_gun + sira_durum + sira_teslim_bekleyen), tam tarama yok -> " + (gorunenQ && gorunenQ.plan)
+  );
+  // 50 bugün + 6 önceki 3 günden teslim bekleyen = 56 satır (4.500 değil!)
+  check(gorunenQ && gorunenQ.ret < 100, "S2 gorunenSatirlar dönen satır sayısı küçük (" + (gorunenQ && gorunenQ.ret) + ")");
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD18.1 sorgu yükü (sunucu)");
 process.exit(bad ? 1 : 0);

@@ -349,9 +349,31 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
   // Önceki günden devreden ve gün içinde biten (teslim edilmemiş) satır da listede kalır; yoksa gece yarısını /
   // gün başını geçen sıkım bitince ofisin Teslim ve tahsilat ekranından kayboluyordu. Pencere son 7 gün.
   const devirVar = await sutunVar(db, "sira", "teslim");
-  const devir = devirVar ? " OR (durum = 'bitti' AND teslim IS NULL AND gun >= ?)" : "";
-  const kosul = " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + devir + ")";
-  const bag = devirVar ? [o.yaghane_id, gun, gunEksi(gun, 7)] : [o.yaghane_id, gun];
+  const hazir = await gocSorguYukuHazir(db);
+  const devirGun = devirVar ? gunEksi(gun, 7) : null;
+  const sorguKur = (secim) => {
+    // YD18.1 (S2): hazır işareti varsa OR yerine UNION ile indeks kullanan parçalara böl (sira_gun, sira_durum, sira_teslim_bekleyen).
+    if (hazir) {
+      const kollar = [
+        "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND gun = ?",
+        "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF,
+      ];
+      const bag = [o.yaghane_id, gun, o.yaghane_id];
+      if (devirVar) {
+        kollar.push(
+          "SELECT " + secim + " FROM sira INDEXED BY sira_teslim_bekleyen WHERE yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND gun >= ?"
+        );
+        bag.push(o.yaghane_id, devirGun);
+      }
+      return { sql: kollar.join(" UNION "), bag };
+    }
+    const devir = devirVar ? " OR (durum = 'bitti' AND teslim IS NULL AND gun >= ?)" : "";
+    const bag = devirVar ? [o.yaghane_id, gun, devirGun] : [o.yaghane_id, gun];
+    return {
+      sql: "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + devir + ")",
+      bag,
+    };
+  };
   const ayir = (ham) => {
     if (!ekHarita || !ekler.length) {
       return ham;
@@ -368,13 +390,15 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
   // maske_var: panel, liste maskesi eksik aktif satırları tamamlasın diye (maskenin kendisi panele gitmez).
   // ad_maske sütunu (goc-liste.sql) yoksa eski sorguya düşülür.
   try {
-    const r = await db.prepare("SELECT " + alanlar + ", (ad_maske IS NOT NULL) AS maske_var" + kosul).bind(...bag).all();
+    const q = sorguKur(alanlar + ", (ad_maske IS NOT NULL) AS maske_var");
+    const r = await db.prepare(q.sql).bind(...q.bag).all();
     return (r.results || []).map((s) => ({ ...ayir(s), maske_var: Boolean(s.maske_var) }));
   } catch (e) {
     if (!/no such column|has no column/i.test(String(e && e.message))) {
       throw e;
     }
-    const r = await db.prepare("SELECT " + alanlar + kosul).bind(...bag).all();
+    const q = sorguKur(alanlar);
+    const r = await db.prepare(q.sql).bind(...q.bag).all();
     return (r.results || []).map(ayir);
   }
 }
