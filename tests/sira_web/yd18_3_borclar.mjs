@@ -46,8 +46,8 @@ function sahteDepo(baslangic = {}) {
 // ===================================================================== 1) Sürüm ve saf bayrak yardımcıları
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
-  esit(SURUM, "zs-59", "surum.js = zs-59");
-  check(sw.includes('const SURUM = "zs-59";'), "sw.js = zs-59");
+  esit(SURUM, "zs-60", "surum.js = zs-60");
+  check(sw.includes('const SURUM = "zs-60";'), "sw.js = zs-60");
   esit(CE.CIHAZ_AYAR_ANAHTARI, "zs_cihaz_ayar", "saklı bayrak anahtarı zs_cihaz_ayar");
 
   const hassasGun = {

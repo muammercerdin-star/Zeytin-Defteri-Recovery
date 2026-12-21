@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-59";') && oku(js, "surum.js").includes('SURUM = "zs-59"'), "K1 sürüm zs-59");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-60";') && oku(js, "surum.js").includes('SURUM = "zs-60"'), "K1 sürüm zs-60");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra

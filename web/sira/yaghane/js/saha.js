@@ -868,9 +868,12 @@ export function sahaVerisi(veri, anahtarDurumu) {
   }
   s.veri = veri || null;
   s.anahtarDurumu = anahtarDurumu || null;
-  if (veri) {
+  // YD19 (Ç1): çevrimdışı açılışta saklı veri gelir; çevrimiçi sayılmaz, yeniden yazılmaz, yedek kod istenmez.
+  if (veri && veri.cevrimdisi) {
+    s.cevrimici = false;
+  } else if (veri) {
     s.cevrimici = true;
-    if (s.ofis && s.ofis.d) {
+    if (s.ofis && s.ofis.d && veri.destek !== true) {
       try {
         s.ofis.d.setItem("zs_ofis_son_liste", JSON.stringify(veri));
       } catch {

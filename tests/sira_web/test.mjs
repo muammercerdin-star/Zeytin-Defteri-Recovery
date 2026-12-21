@@ -732,7 +732,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(say === 1, "ağ hatası bir kez denendi");
   const ofisSrc = readFileSync(join(js, "ofis.js"), "utf8");
   const havSrc = readFileSync(join(js, "havuzcu.js"), "utf8");
-  check(/maskeleriTamamla\(r\.body\.sira/.test(ofisSrc) && /maskeleriTamamla\(r\.body\.sira/.test(havSrc), "ofis ve havuzcu listeyi yükleyince maskeleri tamamlar");
+  // YD19 (Ç1): ofis.js /gun cevabını veriUygula(govde, cevrimdisi) ile işler (çevrimdışı açılış aynı yoldan); ad r.body → govde.
+  check(/maskeleriTamamla\(govde\.sira/.test(ofisSrc) && /maskeleriTamamla\(r\.body\.sira/.test(havSrc), "ofis ve havuzcu listeyi yükleyince maskeleri tamamlar");
 }
 
 // Sıkım sonucu: birim, hak yağı, kalan, asit, teslim ve sıkım fişi
@@ -876,7 +877,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(ofHtml.includes('<link rel="stylesheet" href="/yaghane/panel.css">') && ofHtml.includes('<script src="/yaghane/js/gorunum.js"></script>'), "panel stili ayrı dosyada, seçim head içinde");
   // ofis.js mantığı değişmedi: yalnız panel bildirimi eklendi.
   // YD18.2: panel.js içe aktarımına panelCihazKilidiniUygula eklendi (destek oturumu kapanınca kantar kilidini geri koyar).
-  check(of.includes('import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(r.body, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
+  // YD19 (Ç1): veri r.body yerine veriUygula'nın govde parametresinden verilir (çevrimdışı açılışta saklı veri).
+  check(of.includes('import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(govde, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
   // YD18.2: kayıtlı kilitli cihazda /gun beklenirken yardım saklanır; ardından eski görünüm denetimi aynı kalır.
   check(/export function panelBagla\(yardim\) \{\s+if \(panel\.cihazBekliyor\) \{[\s\S]*?\n  \}\n  if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelBagla hiçbir şey yapmaz");
   check(/if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelVerisi hiçbir şey yapmaz");

@@ -1,6 +1,6 @@
 // Havuzcu ekranı internet yokken yeniden açılabilsin diye yalnız sayfa dosyaları önbellekte tutulur.
 // API (/api/*) hiçbir zaman önbelleğe alınmaz. Sürüm değişince eski önbellek silinir.
-const SURUM = "zs-59";
+const SURUM = "zs-60";
 const DOSYALAR = [
   "/stil.css",
   "/yaghane/panel.css",
@@ -37,6 +37,7 @@ const DOSYALAR = [
   "/yaghane/js/saha.js",
   "/yaghane/js/giris.js",
   "/yaghane/js/gunOnbellek.js",
+  "/yaghane/js/cevrimdisi.js",
   "/yaghane/js/ortak.js",
   "/yaghane/js/anahtar.js",
   "/yaghane/js/kuyruk.js",
@@ -117,7 +118,12 @@ self.addEventListener("activate", (olay) => {
   olay.waitUntil(temizle.then(() => self.clients.claim()));
 });
 
-// Önce ağ (güncel sayfa), ağ yoksa önbellek.
+// Önce ağ (güncel sayfa), ağ yoksa önbellek. YD19 (Ç1): sayfa adresindeki sorgu (?gorunum=yeni, ?saha=1) yüzünden
+// önbellekte tam eşleşme yoksa aynı dosyanın sorgusuz kopyası verilir (kantar tableti çevrimdışı açılabilsin).
+function onbellektenVer(istek) {
+  return caches.match(istek).then((c) => c || caches.match(istek, { ignoreSearch: true })).then((c) => c || Response.error());
+}
+
 self.addEventListener("fetch", (olay) => {
   const url = new URL(olay.request.url);
   if (olay.request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
@@ -132,6 +138,6 @@ self.addEventListener("fetch", (olay) => {
         }
         return cevap;
       })
-      .catch(() => caches.match(olay.request).then((c) => c || Response.error()))
+      .catch(() => onbellektenVer(olay.request))
   );
 });

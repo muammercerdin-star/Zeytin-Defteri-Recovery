@@ -45,6 +45,7 @@ import {
   CIKIS_IPTAL_METNI, KALDIR_DUGME_METNI, KALDIR_ONAY_METNI, KALDIR_SONUC_METNI, ONAY_SURE_MS,
   cihazSatiri, etkiSatirlari, fabrikaAdiEsitMi, yenileOnayEtiketi,
 } from "./anahtarGuvenlik.js";
+import { sonGunBuCihazinMi, sonGunKaydet, sonGunOku } from "./cevrimdisi.js";
 import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili } from "./tazelik.js";
 
 const YENILEME_MS = 15000;
@@ -84,6 +85,8 @@ const durum = {
   ilkYenidenZamanlayici: null,
   sonBenPatron: null,
   zorlaCiz: false,
+  cevrimdisi: false,
+  cevrimdisiAcildi: false,
   mesajZamanlayici: null,
 };
 const $ = (id) => document.getElementById(id);
@@ -272,6 +275,10 @@ async function yukle() {
     // YD17.1 (K10a): İlk başarılı okumadan önce "Sunucuya ulaşılamadı" / "Bağlantı yok" uyarısı gösterme;
     // "Yükleniyor…" gösterip kısa süre içinde otomatik yeniden dene.
     if (!durum.ilkOkumaTamam) {
+      // YD19 (Ç1): saklı son veri varsa onunla açılır; normal 15 sn yenileme bağlantıyı denemeyi sürdürür.
+      if (durum.cevrimdisiAcildi || (await cevrimdisiAc())) {
+        return;
+      }
       if ($("tarih")) {
         $("tarih").textContent = "Yükleniyor…";
       }
@@ -304,11 +311,41 @@ async function yukle() {
   }
   okumaBasarili();
   tazelikDenetle();
-  const cihaz = cihazOturumuUygula(r.body, "ofis", d);
+  // YD19 (Ç1): son başarılı /gun cevabı cihazda saklanır (destek oturumu hariç); çevrimdışı açılış bununla dolar.
+  sonGunKaydet(d, r.body, Date.now(), r.degismedi !== true);
+  durum.cevrimdisi = false;
+  await veriUygula(r.body, false);
+}
+
+/**
+ * YD19 (Ç1): Soğuk çevrimdışı açılış. İnternet yokken sayfa açılınca cihazda saklı son /gun verisi (24 saat liste,
+ * 7 gün ayar) aynı çizim yolundan gösterilir. Son okuma saati saklı verinin saatidir: liste bayat sayılır, ofiste
+ * Başlat / Bitti YD17 kuralıyla kapalı kalır ve bantta "son güncelleme SS:DD" yazar. Anahtar, saklı veride sunucunun
+ * son verdiği anahtar iziyle doğrulanır (cihazAnahtari). Dönen: açıldıysa true.
+ */
+async function cevrimdisiAc() {
+  if (durum.ilkOkumaTamam || durum.cevrimdisiAcildi) {
+    return false;
+  }
+  const kayit = sonGunOku(d, Date.now());
+  if (!kayit || !sonGunBuCihazinMi(kayit, d.getItem("zs_cihaz_kisa_ad"))) {
+    return false;
+  }
+  durum.cevrimdisiAcildi = true;
+  durum.cevrimdisi = true;
+  okumaBasarili(kayit.zaman);
+  await veriUygula(kayit.govde, true);
+  tazelikDenetle();
+  return true;
+}
+
+/** /gun cevabını (ya da çevrimdışı açılışta saklı veriyi) ekrana uygular. cevrimdisi: ağa giden yan işler atlanır. */
+async function veriUygula(govde, cevrimdisi) {
+  const cihaz = cihazOturumuUygula(govde, "ofis", d);
   if (cihaz && cihaz.rol !== "ofis" && cihaz.rol !== "kantar") {
     return;
   }
-  if (r.body.ben.rol !== "ofis") {
+  if (govde.ben.rol !== "ofis") {
     window.location.replace("/yaghane/havuzcu.html");
     return;
   }
@@ -320,16 +357,18 @@ async function yukle() {
     }
   } else {
     durum.kantarCihazi = false;
-    ofisEklentileriniKur(r.body);
+    ofisEklentileriniKur(govde);
   }
-  const izDegisti = !durum.veri || durum.veri.ayar.anahtar_izi !== r.body.ayar.anahtar_izi;
-  const yeniPatron = patronOturumuMu(r.body);
+  const izDegisti = !durum.veri || durum.veri.ayar.anahtar_izi !== govde.ayar.anahtar_izi;
+  const yeniPatron = patronOturumuMu(govde);
   const patronDegisti = durum.sonBenPatron !== yeniPatron;
   durum.sonBenPatron = yeniPatron;
-  durum.veri = r.body;
-  defter().temizle();
+  durum.veri = govde;
+  if (!cevrimdisi) {
+    defter().temizle();
+  }
   if (izDegisti) {
-    const a = await cihazAnahtari(d, r.body.yaghane.kisa_ad, r.body.ayar.anahtar_izi);
+    const a = await cihazAnahtari(d, govde.yaghane.kisa_ad, govde.ayar.anahtar_izi);
     durum.anahtar = a.anahtar;
     durum.listeHam = a.liste || null;
     // Kasa / cari kayıtlarının anahtarı (T3a; yalnız yeni görünümde kasa açıkken kullanılır).
@@ -346,9 +385,9 @@ async function yukle() {
     anahtarCiz();
   }
   await ciz();
-  panelVerisi(r.body, durum.anahtarDurumu);
+  panelVerisi(govde, durum.anahtarDurumu);
   if (!durum.kantarCihazi) {
-    yardimVerisi(r.body);
+    yardimVerisi(govde);
   }
   if (!document.documentElement.classList.contains("yeni-panel")) {
     if (!durum.eskiKasaBagli) {
@@ -360,44 +399,47 @@ async function yukle() {
         ureticilerHazir: () => kantarUreticilerYenilendi(),
       });
     }
-    kasaVerisi(r.body, durum.anahtarDurumu);
+    kasaVerisi(govde, durum.anahtarDurumu);
   }
-  await kantarVerisi(r.body, durum.anahtarDurumu);
-  yetkiCiz(r.body, yukle);
+  await kantarVerisi(govde, durum.anahtarDurumu);
+  yetkiCiz(govde, yukle);
   if (panelKantarYeniKurulduMu() && durum.kantarCihazi) {
     // YD18.2: Kabuk ayarlar gelmeden çizildiyse "1. Tartım" kartı için kantar sayfası ayarlarla bir kez yeniden çizilir.
     kantarSayfa("kantar");
   }
   if (!durum.kantarCihazi) {
-    destekIzniCiz(r.body, yukle);
-    cihazPanelCiz(r.body, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
-    await personelVerisi(r.body, durum.anahtarDurumu);
+    destekIzniCiz(govde, yukle);
+    cihazPanelCiz(govde, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
+    await personelVerisi(govde, durum.anahtarDurumu);
     if (!document.documentElement.classList.contains("yeni-panel")) {
-      izPanelVerisi(r.body, durum.anahtarDurumu);
+      izPanelVerisi(govde, durum.anahtarDurumu);
     }
-    sihirbazDenetle(r.body, d, yukle);
+    sihirbazDenetle(govde, d, yukle);
     if (durum.istasyon) {
       await durum.istasyon.ciz();
     }
   }
-  await kabulVerisi(r.body, durum.anahtarDurumu);
-  await aracVerisi(r.body, durum.anahtarDurumu);
-  dolumAyarVerisi(r.body);
+  await kabulVerisi(govde, durum.anahtarDurumu);
+  await aracVerisi(govde, durum.anahtarDurumu);
+  dolumAyarVerisi(govde);
   if (durum.etiketKuyrugu && !durum.kantarCihazi) {
-    await durum.etiketKuyrugu.ciz(r.body);
+    await durum.etiketKuyrugu.ciz(govde);
   }
   if (!document.documentElement.classList.contains("yeni-panel")) {
-    smsVerisi(r.body, durum.anahtarDurumu);
+    smsVerisi(govde, durum.anahtarDurumu);
   }
-  if (durum.kantarIstasyon) {
-    await durum.kantarIstasyon.verisi(r.body, durum.anahtarDurumu);
+  if (durum.kantarIstasyon && !cevrimdisi) {
+    await durum.kantarIstasyon.verisi(govde, durum.anahtarDurumu);
   }
-  if (durum.nobetEkran) {
-    await durum.nobetEkran.verisi(r.body, durum.anahtarDurumu);
+  if (durum.nobetEkran && !cevrimdisi) {
+    await durum.nobetEkran.verisi(govde, durum.anahtarDurumu);
+  }
+  if (cevrimdisi) {
+    return;
   }
   // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
   durum.maskeDenenen = durum.maskeDenenen || new Set();
-  maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
+  maskeleriTamamla(govde.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
 }
 
 async function adOf(s) {
@@ -2326,6 +2368,11 @@ function basla() {
   durum.kantarIstasyon = kantarIstasyonKur({ durum, yukle, mesajGoster, adOf, defter });
   if (!kayitliKilitli) {
     ofisEklentileriniKur(null);
+  }
+  // YD19 (Ç1): sayfa dosyaları her ofis ve kantar ekranında önbelleğe alınır (önceden yalnız saha modu ve havuzcu
+  // kaydediyordu; kantar tableti internetsiz hiç açılamıyordu). Kayıt tekrarı zararsızdır.
+  if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/yaghane/sw.js", { scope: "/yaghane/" }).catch(() => null);
   }
   yukle();
 }

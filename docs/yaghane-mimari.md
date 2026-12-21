@@ -910,3 +910,29 @@ ambalaj/ücret satırı olarak hazır gelmesi.
     Parola oturumları (tarayıcıda kullanıcı adıyla giriş, Android Patron) değişmez: Android Patron `/giris` ile oturum açar
     (`cihaz_id` yok) ve yazdığı uçlar (`olaylar/okundu`, `patron/cihaz`, `patron/ayar`) şifreli alan taşımaz (test kaynaktan
     doğrular). Yeni kaydedilen anahtarın izi bir sonraki `/gun`'u beklemeden ilk şifreli yazımda hesaplanır.
+
+## YD19 — Çevrimdışı açılış (zs-60)
+
+Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalışabilsin. İnternet varken hiçbir akış değişmez.
+
+- **Ç1 — Anahtar ve son görülen veri (T1, T2):**
+  - Son başarılı `/gun` cevabı `zs_cevrimdisi_gun` adıyla cihazda saklanır (`js/cevrimdisi.js`). Destek oturumunun verisi
+    (`destek: true`) ve destek alanları saklanmaz. Gövde sunucunun gönderdiğinin aynısıdır: isim ve plaka şifreli, telefon yok.
+    Sunucuya bir şey gitmez. Aynı veri 60 sn içinde yeniden yazılmaz. `zs_` önekli olduğu için çıkışta silinir.
+  - Süreler: liste (sıra, özet, kabul) 24 saat (sunucudaki şifreli ad ömrü). 24 saat ile 7 gün arası yalnız kişisel verisiz
+    ayar alanları (fabrika, rol, cihaz, ayar, yetki) kalır. 7 günden eskisi ya da cihaz saatinin 10 dk'dan fazla ilerisindeki
+    kayıt silinir.
+  - Soğuk çevrimdışı açılış: `ofis.js` ilk `/gun` başarısızsa saklı veriyi `veriUygula(govde, true)` ile aynı çizim yolundan
+    gösterir. Son okuma saati saklı verinin saatidir: YD17 tazelik kuralı gereği Başlat/Bitti kapalı kalır. Ağa giden yan işler
+    (defter temizliği, kantar istasyonu, nöbet, maske tamamlama) atlanır. Kayıtlı cihazda saklı verinin fabrika kısa adı
+    `zs_cihaz_kisa_ad` ile eşleşmezse açılmaz.
+  - Anahtar (T1): saklı veri sunucunun son verdiği `anahtar_izi`ni taşır. `cihazAnahtari` cihazdaki anahtarın izini onunla
+    karşılaştırır. Tutmazsa (anahtar başka cihazda yenilenmiş) durum "eski" olur: isim çözülmez, şifreli yazım yapılmaz, cihazdaki
+    anahtar silinmez. Havuzcu ekranı da saklı listeyle açılınca anahtarı bu yolla yükler.
+  - Sayfa dosyaları: YD9'daki "ofise service worker eklenmez" kuralı değişti. `ofis.js` (kâtip ve kantar tableti) sw kaydeder;
+    TV kaydetmez. sw önce ağa gider; güncelleme `guncelle.js`'in boşta kuralıyla olur. Ağ yokken sorgulu adres
+    (`?gorunum=yeni`) önbellekte tam eşleşmezse sorgusuz kopya verilir.
+  - Giriş sayfası internetsiz açılırsa kurulu cihaz kendi ekranına, saklı oturumu olan cihaz son rolünün ekranına gider
+    (`giris.js` `cevrimdisiHedef`).
+  - Kantar: saklı veriyle açılan kantarda tartım çevrimdışı kuyruğa alınana kadar (Ç2) B-101 uyarı kartı görünür; istasyon modu
+    açılmaz.

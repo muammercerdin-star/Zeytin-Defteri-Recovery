@@ -115,7 +115,8 @@ function tartimAcikMi() {
 
 function cevrimdisiKantarUyariGerekliMi() {
   if (kp.veri) {
-    return false;
+    // YD19 (Ç1): çevrimdışı açılışta saklı veri gelir; tartım kaydı henüz kuyruğa alınamadığı için uyarı kartı.
+    return Boolean(kp.veri.cevrimdisi) && tartimAcikMi();
   }
   const sakli = cihazModulBayraklariOku(depoOku());
   return Boolean(sakli && (sakli.kantar_acik || sakli.kabul_acik));
@@ -2368,7 +2369,7 @@ function acikTartimlarKarti() {
 }
 
 function kantarIstasyonModuMu() {
-  return Boolean(kp.veri && kp.veri.destek !== true && kp.veri.cihaz && kp.veri.cihaz.rol === "kantar" && kabulAcikMi());
+  return Boolean(kp.veri && !kp.veri.cevrimdisi && kp.veri.destek !== true && kp.veri.cihaz && kp.veri.cihaz.rol === "kantar" && kabulAcikMi());
 }
 
 function kantarSayfasiCiz(zorla = false) {
@@ -2433,10 +2434,10 @@ function kantarSayfasiCiz(zorla = false) {
   }
 
   const istasyon = el("div", "panel-kantar-istasyon");
-  if (kantarAcikMi()) {
-    istasyon.append(girisTartimKarti(), acikTartimlarKarti());
-  } else if (cevrimdisiKantarUyariGerekliMi()) {
+  if (cevrimdisiKantarUyariGerekliMi()) {
     istasyon.append(cevrimdisiGirisUyariKarti(), acikTartimlarKarti());
+  } else if (kantarAcikMi()) {
+    istasyon.append(girisTartimKarti(), acikTartimlarKarti());
   } else {
     istasyon.append(acikTartimlarKarti());
   }

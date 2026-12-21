@@ -162,6 +162,18 @@ async function yukle() {
         durum.veri = null;
       }
     }
+    // YD19 (Ç1): çevrimdışı açılışta isimler okunabilsin: saklı listedeki (sunucunun son verdiği) anahtar iziyle
+    // bu cihazdaki anahtar doğrulanıp yüklenir. Anahtar başka cihazda değiştiyse "eski" kalır, isim gösterilmez.
+    if (durum.veri && durum.anahtarDurumu === null && durum.veri.yaghane && durum.veri.ayar) {
+      const a = await cihazAnahtari(d, durum.veri.yaghane.kisa_ad, durum.veri.ayar.anahtar_izi).catch(() => null);
+      if (a) {
+        durum.anahtarIzi = durum.veri.ayar.anahtar_izi;
+        durum.anahtar = a.anahtar;
+        durum.listeHam = a.liste || null;
+        durum.personelAnahtar = a.personel || null;
+        durum.anahtarDurumu = a.durum;
+      }
+    }
   }
   await ciz();
 }

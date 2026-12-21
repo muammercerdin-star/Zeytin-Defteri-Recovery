@@ -58,3 +58,5 @@ node --no-warnings tests/sira_web/yd18_2_konsol.mjs
 node --no-warnings tests/sira_web/yd18_2_cihaz_destek.mjs
 # YD18.3 (Ç1'+Ç3): Soğuk çevrimdışı kantar B-101 uyarı kartı, kişisel verisiz zs_cihaz_ayar ve zs-59.
 node --no-warnings tests/sira_web/yd18_3_borclar.mjs
+# YD19 (Ç1): Çevrimdışı açılış — saklı son /gun (24 saat liste, 7 gün ayar), saklı izle anahtar doğrulama, sw sorgusuz eşleşme, zs-60.
+node --no-warnings tests/sira_web/yd19_cevrimdisi.mjs

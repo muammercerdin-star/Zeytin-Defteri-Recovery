@@ -1,6 +1,28 @@
 import { api, depo, qrAnahtariniAl } from "./ortak.js";
 import { cihazHedefi } from "./cihazEkran.js";
 import { CIKIS_BILGI_ANAHTARI } from "./anahtarGuvenlik.js";
+import { sonGunOku } from "./cevrimdisi.js";
+
+/**
+ * YD19 (Ç1): İnternet yokken giriş sayfası açılırsa (ana ekran kısayolu) kurulu cihaz kendi ekranına, son verisi
+ * saklı oturum son ekranına gider; orada saklı veriyle çalışır. Oturum yoksa sunucu bağlantı gelince yine sorar.
+ * Dönen: gidilecek adres ya da null (giriş formu gösterilir).
+ */
+export function cevrimdisiHedef(d, arama = "", simdi = Date.now()) {
+  if (!d) {
+    return null;
+  }
+  const rol = d.getItem("zs_cihaz_rol");
+  if (d.getItem("zs_cihaz_kurulu") === "1" && rol) {
+    const hedef = cihazHedefi(rol);
+    return hedef === "/yaghane/" ? null : hedef;
+  }
+  const kayit = sonGunOku(d, simdi);
+  if (kayit && kayit.govde.ben && kayit.govde.ben.rol) {
+    return girisHedefi(kayit.govde.ben.rol, arama, kayit.govde.cihaz || null);
+  }
+  return null;
+}
 
 const IZINLI_DON = new Set(["/yaghane/tv.html", "/yaghane/ofis.html"]);
 
@@ -50,6 +72,13 @@ async function basla() {
   if (acik && acik.status === 200) {
     window.location.replace(girisHedefi(acik.body.ben.rol, arama, acik.body.cihaz));
     return;
+  }
+  if (!acik) {
+    const hedef = cevrimdisiHedef(depo(), arama);
+    if (hedef) {
+      window.location.replace(hedef);
+      return;
+    }
   }
   const form = document.getElementById("form");
   const mesaj = document.getElementById("mesaj");

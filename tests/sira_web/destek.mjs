@@ -216,8 +216,11 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
   check(kaynak.includes("visibilitychange"), "sekme görünür olunca denetlenir");
   check(!/location\.reload\(\)/.test(kaynak.replace(/function yenile\(elle\) \{[\s\S]*?\n\}/, "")), "yenileme yalnız yenile() içinde");
   check(!/serviceWorker\.register/.test(kaynak), "guncelle.js service worker KAYDETMEZ");
-  for (const d of ["ofis.js", "tv.js", "ortak.js", "destekGorunum.js", "destekIzni.js"]) {
-    check(!/serviceWorker\.register/.test(oku(js, d)), d + ": ofis/TV'ye service worker eklenmedi");
+  // YD19 (Ç1): ofis.js (kâtip ve kantar tableti) sw kaydeder; yoksa internetsiz açılışta sayfa hiç gelmez.
+  // sw önce ağa gider; güncelleme guncelle.js'in boşta kuralıyla olur. TV ve ortak modüller yine kaydetmez.
+  check(/serviceWorker\.register\("\/yaghane\/sw\.js", \{ scope: "\/yaghane\/" \}\)/.test(oku(js, "ofis.js")), "ofis.js: sw /yaghane/ kapsamıyla kaydedilir (YD19)");
+  for (const d of ["tv.js", "ortak.js", "destekGorunum.js", "destekIzni.js"]) {
+    check(!/serviceWorker\.register/.test(oku(js, d)), d + ": TV'ye ve ortak modüllere service worker eklenmedi");
   }
 }
 

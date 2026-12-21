@@ -86,7 +86,8 @@ const oku = (yol) => readFileSync(join(root, yol), "utf8");
 {
   const ofisJs = oku("web/sira/yaghane/js/ofis.js");
   check(ofisJs.includes('import { yetkiCiz } from "./yetki.js";'), "ofis.js yetki.js'i içe aktarır");
-  check(ofisJs.includes("  await kantarVerisi(r.body, durum.anahtarDurumu);\n  yetkiCiz(r.body, yukle);\n"), "her /gun yüklemesinden sonra yetkiCiz");
+  // YD19 (Ç1): /gun cevabı veriUygula(govde, cevrimdisi) ile işlenir; ad r.body → govde.
+  check(ofisJs.includes("  await kantarVerisi(govde, durum.anahtarDurumu);\n  yetkiCiz(govde, yukle);\n"), "her /gun yüklemesinden sonra yetkiCiz");
   check(ofisJs.includes('    satir.dataset.ben = k.ben ? "1" : "0";\n'), "kullanıcı satırı kendi hesabını işaretler");
   const html = oku("web/sira/yaghane/ofis.html");
   check(html.includes('<link rel="stylesheet" href="/yaghane/yetki.css">'), "ofis.html yetki.css bağlar");
