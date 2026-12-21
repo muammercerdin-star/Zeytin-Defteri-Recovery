@@ -7,13 +7,22 @@
 import { sha256 } from "./guvenlik.mjs";
 import { gecerliArizaKodu } from "./hataKodlari.mjs";
 import { sutunVar } from "./sema.mjs";
-import { GUN_MS, yaghaneGunu } from "./zaman.mjs";
+import { DAKIKA, GUN_MS, yaghaneGunu } from "./zaman.mjs";
 
 export const MESAJ_EN_COK = 200;
 export const NOT_EN_COK = 200;
 export const CEVAP_EN_COK = 500;
 export const HATA_GUNLUK_SATIR = 200;
 export const HATA_OMRU_MS = 14 * GUN_MS;
+export const HATA_ARTISI_PENCERE_MS = 15 * DAKIKA;
+export const HATA_ARTISI_ESIK = 5;
+
+let hataBildirimKancasi = null;
+
+/** YD18 (D4): 15 dakikada >= 5 yeni hata imzasında Telegram uyarısı için kanca. */
+export function hataBildirimBagla(fn) {
+  hataBildirimKancasi = typeof fn === "function" ? fn : null;
+}
 export const SAYFALAR = ["ofis", "panel", "havuzcu", "istasyon", "tv"];
 export const GORUNUMLER = ["eski", "yeni", "saha"];
 export const TURLER = ["hata", "soz", "api", "cevap"];
@@ -226,7 +235,7 @@ export async function hataTablosuVar(db) {
  * POST /api/yaghane/hata. Göç yoksa 503 (istemci susar). Geçersiz gövde sessizce düşer (204).
  * Aynı imza aynı gün tek satırdır (sayi artar). Fabrikanın o günkü satırı 200'ü bulduysa YENİ imza sessizce düşer.
  */
-export async function hataBildirimi(request, env, simdi, y) {
+export async function hataBildirimi(request, env, simdi, y, ctx = null) {
   const o = await y.oturumGerekli(request, env, simdi);
   if (!(await hataTablosuVar(env.DB))) {
     throw new y.Hata(503, "GOC_GEREKLI", "Hata kaydı için veritabanı güncellemesi (goc-destek.sql) henüz uygulanmadı.");
@@ -252,6 +261,7 @@ export async function hataBildirimi(request, env, simdi, y) {
         .bind(simdi, o.yaghane_id, gun, imza)
         .run();
   if (Number(r.meta && r.meta.changes) === 0) {
+    let yeniEklendi = false;
     if (kodVar) {
       const sql =
         "INSERT INTO hata_kaydi (yaghane_id, gun, imza, sayfa, gorunum, rol, tur, mesaj, yer, tarayici, surum, uc, http, ariza_kodu, " +
@@ -260,10 +270,11 @@ export async function hataBildirimi(request, env, simdi, y) {
         "WHERE (SELECT COUNT(*) FROM hata_kaydi WHERE yaghane_id = ? AND gun = ?) < ? " +
         "ON CONFLICT(yaghane_id, gun, imza) DO UPDATE SET sayi = sayi + 1, son_zaman = excluded.son_zaman, " +
         "ariza_kodu = COALESCE(excluded.ariza_kodu, hata_kaydi.ariza_kodu)";
-      await env.DB.prepare(sql).bind(
+      const ek = await env.DB.prepare(sql).bind(
         o.yaghane_id, gun, imza, s.sayfa, s.gorunum, oturumRolu(o), s.tur, s.mesaj, s.yer, s.tarayici, s.surum, s.uc, s.http, s.ariza_kodu,
         simdi, simdi, o.yaghane_id, gun, HATA_GUNLUK_SATIR
       ).run();
+      yeniEklendi = Number(ek.meta && ek.meta.changes) > 0;
     } else {
       const sql =
         "INSERT INTO hata_kaydi (yaghane_id, gun, imza, sayfa, gorunum, rol, tur, mesaj, yer, tarayici, surum, uc, http, " +
@@ -271,10 +282,42 @@ export async function hataBildirimi(request, env, simdi, y) {
         "SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? " +
         "WHERE (SELECT COUNT(*) FROM hata_kaydi WHERE yaghane_id = ? AND gun = ?) < ? " +
         "ON CONFLICT(yaghane_id, gun, imza) DO UPDATE SET sayi = sayi + 1, son_zaman = excluded.son_zaman";
-      await env.DB.prepare(sql).bind(
+      const ek = await env.DB.prepare(sql).bind(
         o.yaghane_id, gun, imza, s.sayfa, s.gorunum, oturumRolu(o), s.tur, s.mesaj, s.yer, s.tarayici, s.surum, s.uc, s.http,
         simdi, simdi, o.yaghane_id, gun, HATA_GUNLUK_SATIR
       ).run();
+      yeniEklendi = Number(ek.meta && ek.meta.changes) > 0;
+    }
+    // YD18 (D4): 15 dakikada 5 ya da daha fazla yeni hata imzası biriktiyse bildirim kancası değerlendirilir.
+    if (yeniEklendi && hataBildirimKancasi) {
+      const pencere = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM hata_kaydi WHERE yaghane_id = ? AND ilk_zaman > ?"
+      )
+        .bind(o.yaghane_id, simdi - HATA_ARTISI_PENCERE_MS)
+        .first()
+        .catch(() => null);
+      const yeniSayi = Number(pencere && pencere.n) || 0;
+      if (yeniSayi >= HATA_ARTISI_ESIK) {
+        const is = Promise.resolve()
+          .then(() =>
+            hataBildirimKancasi({
+              tur: "hata_artisi",
+              acil: false,
+              yaghane_id: o.yaghane_id,
+              kisa_ad: o.kisa_ad,
+              ariza_kodu: s.ariza_kodu || "S-101",
+              yeni_imza_sayisi: yeniSayi,
+              env,
+              simdi,
+            })
+          )
+          .catch(() => null);
+        if (ctx && typeof ctx.waitUntil === "function") {
+          ctx.waitUntil(is);
+        } else {
+          await is;
+        }
+      }
     }
   }
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });

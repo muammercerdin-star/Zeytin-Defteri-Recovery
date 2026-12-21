@@ -59,12 +59,13 @@ import { smsBekleyenIptal, smsGonderildiMi, smsGunAlani, smsHazirBilgisiEkle, sm
 import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
-import { hataBildirimi } from "./hata.mjs";
+import { hataBildirimBagla, hataBildirimi } from "./hata.mjs";
 import { sunucuHataKodu } from "./hataKodlari.mjs";
-import { d1SinirYakala, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir, sayacBekleyen, sayacIstekArtir } from "./kota.mjs";
+import { d1SinirYakala, kotaBildirimBagla, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir, sayacBekleyen, sayacIstekArtir } from "./kota.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi } from "./destek.mjs";
-import { talepIstegi } from "./talep.mjs";
+import { talepBildirimBagla, talepIstegi } from "./talep.mjs";
+import { telegramBildir } from "./telegram.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
 import {
   DUZELTME_SURESI_MESAJ,
@@ -82,6 +83,11 @@ import {
   olayKimlik,
 } from "./iz.mjs";
 import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
+
+// YD18 (D4): Telegram bildirim kancaları (secret yoksa sessizce atlanır; kullanıcıyı bekletmez).
+kotaBildirimBagla(telegramBildir);
+talepBildirimBagla(telegramBildir);
+hataBildirimBagla(telegramBildir);
 
 const GOVDE_SINIRI = 4096;
 const AKTIF = "('sirada', 'isleniyor')";
@@ -4812,7 +4818,7 @@ async function apiYonlendir(request, env, ctx, simdi, rawDb = null) {
       return await gunListesi(request, env, ctx, simdi);
     }
     if (yol === "/api/yaghane/hata" && yontem === "POST") {
-      return await hataBildirimi(request, env, simdi, { Hata, govdeOku, oturumGerekli });
+      return await hataBildirimi(request, env, simdi, { Hata, govdeOku, oturumGerekli }, ctx);
     }
     if (yol === "/api/yaghane/destek-islemleri" && yontem === "GET") {
       return await destekIslemleri(request, env, simdi, { Hata, json, oturumGerekli });

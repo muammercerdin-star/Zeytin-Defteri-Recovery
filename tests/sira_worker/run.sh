@@ -68,3 +68,5 @@ node --no-warnings tests/sira_worker/yd17_4.mjs
 node --no-warnings tests/sira_worker/hata_kodlari.mjs
 # YD18 (D3): destek talepleri ve goc-destek-talep.sql.
 node --no-warnings tests/sira_worker/destek_talep.mjs
+# YD18 (D4): Telegram bildirimleri (secret yokken sessiz geçiş, hız sınırı, sıfır kişisel veri).
+node --no-warnings tests/sira_worker/telegram.mjs
