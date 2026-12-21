@@ -844,5 +844,45 @@ function kiyasTemizle(govde) {
   esit(rYarim.body.ozet.sezon_yagsiz, rEski0.body.ozet.sezon_yagsiz, "S3 Ek 1: hazır işareti yoksa sezon_yagsiz ham sira'dan gelir");
 }
 
+// ===================================================================== S4) kabulGunAlani UNION + kabul_isim_bekliyor + sira_yaghane_kabul
+{
+  const T = Date.parse("2026-12-21T09:00:00Z");
+  const eski = await doksanGunOrtam("yok", T);
+  const yeni = await doksanGunOrtam("tam", T);
+  await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T);
+  await yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T);
+
+  const rEski = await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T);
+  const olcYeni = await gunOkumaOlc(yeni.db, () => yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T));
+  esit(kiyasTemizle(olcYeni.sonuc.body), kiyasTemizle(rEski.body), "S4 90 günlük /gun kabuller eski=yeni bire bir aynı");
+
+  const kabulQ = olcYeni.sorgular.find((q) => q.sql.includes("FROM kabul WHERE yaghane_id = ? AND gun = ? UNION"));
+  check(Boolean(kabulQ), "S4 kabulGunAlani UNION sorgusu çalıştı");
+  check(
+    kabulQ && kabulQ.plan.includes("kabul_yaghane_gun") && kabulQ.plan.includes("kabul_isim_bekliyor"),
+    "S4 EXPLAIN kabul UNION: kabul_yaghane_gun + kabul_isim_bekliyor -> " + (kabulQ && kabulQ.plan)
+  );
+  check(kabulQ && kabulQ.ret < 50, "S4 kabul UNION dönen satır sayısı küçük (" + (kabulQ && kabulQ.ret) + ")");
+
+  const siraKabulQ = olcYeni.sorgular.find((q) => q.sql.includes("INDEXED BY sira_yaghane_kabul"));
+  check(Boolean(siraKabulQ), "S4 sira kabul_id eşlemesi sira_yaghane_kabul indeksiyle çalıştı");
+  check(
+    siraKabulQ && siraKabulQ.plan.includes("sira_yaghane_kabul"),
+    "S4 EXPLAIN sira_yaghane_kabul -> " + (siraKabulQ && siraKabulQ.plan)
+  );
+
+  // GET /api/yaghane/kabul durum filtreleri (isim_bekliyor, tamam, filtresiz) eski=yeni
+  for (const yol of [
+    "/api/yaghane/kabul?gun=2026-12-21",
+    "/api/yaghane/kabul?gun=2026-12-21&durum=isim_bekliyor",
+    "/api/yaghane/kabul?gun=2026-12-21&durum=tamam",
+    "/api/yaghane/kabul?durum=isim_bekliyor",
+  ]) {
+    const ke = await eski.istek("GET", yol, undefined, eski.O, {}, T);
+    const ky = await yeni.istek("GET", yol, undefined, yeni.O, {}, T);
+    esit(ky.body, ke.body, "S4 GET " + yol + " eski=yeni bire bir aynı");
+  }
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD18.1 sorgu yükü (sunucu)");
 process.exit(bad ? 1 : 0);

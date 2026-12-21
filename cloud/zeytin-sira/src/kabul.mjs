@@ -431,24 +431,68 @@ function kabulSatiri(k, parcaHarita, aracGoc, metaHarita, tartimHarita) {
 }
 
 async function kabulleriOku(db, yaghaneId, gun, durumFiltre) {
-  let sql =
-    "SELECT id, gun, plaka_sifreli, tur, brut_kg, dara_kg, net_kg, tartim_kaynak, durum, olusturma, kapanis " +
-    "FROM kabul WHERE yaghane_id = ?";
-  const bag = [yaghaneId];
-  if (durumFiltre && ["isim_bekliyor", "tamam", "iptal"].includes(durumFiltre)) {
-    sql += " AND durum = ?";
-    bag.push(durumFiltre);
-    if (gun) {
+  const hazir = await gocSorguYukuHazir(db);
+  const secim =
+    "id, gun, plaka_sifreli, tur, brut_kg, dara_kg, net_kg, tartim_kaynak, durum, olusturma, kapanis";
+  const gecerliDurum = durumFiltre && ["isim_bekliyor", "tamam", "iptal"].includes(durumFiltre) ? durumFiltre : null;
+  let liste;
+  // YD18.1 (S4): hazır işareti varsa OR yerine UNION + kabul_yaghane_gun + kısmi kabul_isim_bekliyor indeksi.
+  if (hazir && gun && !gecerliDurum) {
+    const r = await db
+      .prepare(
+        "SELECT " + secim + " FROM kabul WHERE yaghane_id = ? AND gun = ? " +
+          "UNION " +
+          "SELECT " + secim + " FROM kabul INDEXED BY kabul_isim_bekliyor WHERE yaghane_id = ? AND durum = 'isim_bekliyor'"
+      )
+      .bind(yaghaneId, gun, yaghaneId)
+      .all();
+    liste = (r.results || []).slice().sort((a, b) => {
+      const da = a.durum === "isim_bekliyor" ? 0 : 1;
+      const db2 = b.durum === "isim_bekliyor" ? 0 : 1;
+      if (da !== db2) {
+        return da - db2;
+      }
+      const oa = Number(a.olusturma) - Number(b.olusturma);
+      if (oa !== 0) {
+        return oa;
+      }
+      return Number(a.id) - Number(b.id);
+    });
+  } else if (hazir && gecerliDurum === "isim_bekliyor") {
+    const r = await db
+      .prepare(
+        "SELECT " + secim + " FROM kabul INDEXED BY kabul_isim_bekliyor WHERE yaghane_id = ? AND durum = 'isim_bekliyor' " +
+          "ORDER BY olusturma ASC, id ASC"
+      )
+      .bind(yaghaneId)
+      .all();
+    liste = r.results || [];
+  } else if (hazir && gun && (gecerliDurum === "tamam" || gecerliDurum === "iptal")) {
+    const r = await db
+      .prepare(
+        "SELECT " + secim + " FROM kabul WHERE yaghane_id = ? AND gun = ? AND durum = ? ORDER BY olusturma ASC, id ASC"
+      )
+      .bind(yaghaneId, gun, gecerliDurum)
+      .all();
+    liste = r.results || [];
+  } else {
+    let sql = "SELECT " + secim + " FROM kabul WHERE yaghane_id = ?";
+    const bag = [yaghaneId];
+    if (gecerliDurum) {
+      sql += " AND durum = ?";
+      bag.push(gecerliDurum);
+      if (gun) {
+        sql += " AND (gun = ? OR durum = 'isim_bekliyor')";
+        bag.push(gun);
+      }
+    } else if (gun) {
       sql += " AND (gun = ? OR durum = 'isim_bekliyor')";
       bag.push(gun);
     }
-  } else if (gun) {
-    sql += " AND (gun = ? OR durum = 'isim_bekliyor')";
-    bag.push(gun);
+    sql += " ORDER BY CASE WHEN durum = 'isim_bekliyor' THEN 0 ELSE 1 END, olusturma ASC, id ASC";
+    const r = await db.prepare(sql).bind(...bag).all();
+    liste = r.results || [];
   }
-  sql += " ORDER BY CASE WHEN durum = 'isim_bekliyor' THEN 0 ELSE 1 END, olusturma ASC, id ASC";
-  const r = await db.prepare(sql).bind(...bag).all();
-  const liste = r.results || [];
   const parcaHarita = new Map();
   const metaHarita = new Map();
   const tartimHarita = new Map();
@@ -456,10 +500,11 @@ async function kabulleriOku(db, yaghaneId, gun, durumFiltre) {
   if (liste.length > 0) {
     const kIds = liste.map((x) => Number(x.id));
     const yerler = kIds.map(() => "?").join(", ");
-    const sr = await db
-      .prepare("SELECT id, kabul_id FROM sira WHERE yaghane_id = ? AND kabul_id IN (" + yerler + ") AND durum != 'iptal' ORDER BY id ASC")
-      .bind(yaghaneId, ...kIds)
-      .all();
+    const siraSql = hazir
+      ? "SELECT id, kabul_id FROM sira INDEXED BY sira_yaghane_kabul " +
+          "WHERE yaghane_id = ? AND kabul_id IS NOT NULL AND kabul_id IN (" + yerler + ") AND durum != 'iptal' ORDER BY id ASC"
+      : "SELECT id, kabul_id FROM sira WHERE yaghane_id = ? AND kabul_id IN (" + yerler + ") AND durum != 'iptal' ORDER BY id ASC";
+    const sr = await db.prepare(siraSql).bind(yaghaneId, ...kIds).all();
     for (const s of sr.results || []) {
       const kid = Number(s.kabul_id);
       if (!parcaHarita.has(kid)) {
