@@ -129,5 +129,219 @@ const T = Date.parse("2026-12-21T06:42:00Z"); // 09:42 Türkiye
   check(sw.includes("/yaghane/js/yardimPanel.js") && sw.includes("/yaghane/yardim.css"), "sw.js yeni yardım dosyalarını önbelleğe alır");
 }
 
+// 6) "Sorun mu var?" başlangıçta hiçbir kategori seçili gelmez; seçim yapılana kadar "Destek iste" pasif ve "Önce sorunu seçin" görünür
+{
+  function sahteDomKur() {
+    class SahteEl {
+      constructor(tag) {
+        this.tagName = String(tag).toUpperCase();
+        this.children = [];
+        this.parentNode = null;
+        this.dataset = {};
+        this.attrs = {};
+        this.listeners = {};
+        this.id = "";
+        this.type = "";
+        this.value = "";
+        this.disabled = false;
+        this.className = "";
+        this._text = "";
+        const self = this;
+        this.classList = {
+          add(...c) {
+            const set = new Set(self.className.split(/\s+/).filter(Boolean));
+            for (const x of c) set.add(x);
+            self.className = [...set].join(" ");
+          },
+          remove(...c) {
+            const set = new Set(self.className.split(/\s+/).filter(Boolean));
+            for (const x of c) set.delete(x);
+            self.className = [...set].join(" ");
+          },
+          contains(x) {
+            return self.className.split(/\s+/).includes(x);
+          },
+          toggle(x, f) {
+            const varMi = this.contains(x);
+            const hedef = f === undefined ? !varMi : Boolean(f);
+            if (hedef) this.add(x);
+            else this.remove(x);
+            return hedef;
+          },
+        };
+      }
+      get isConnected() {
+        let p = this;
+        while (p.parentNode) p = p.parentNode;
+        return p === doc.body || p === doc.head;
+      }
+      get textContent() {
+        return this._text + this.children.map((c) => c.textContent).join("");
+      }
+      set textContent(v) {
+        this._text = String(v == null ? "" : v);
+        this.children = [];
+      }
+      append(...nodes) {
+        for (const nd of nodes) {
+          if (typeof nd === "string") {
+            this._text += nd;
+          } else if (nd) {
+            nd.parentNode = this;
+            this.children.push(nd);
+          }
+        }
+      }
+      setAttribute(k, v) {
+        this.attrs[k] = String(v);
+      }
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+      }
+      addEventListener(ev, fn) {
+        if (!this.listeners[ev]) this.listeners[ev] = [];
+        this.listeners[ev].push(fn);
+      }
+      click() {
+        if (this.disabled) return;
+        for (const fn of this.listeners.click || []) fn({ preventDefault() {}, target: this });
+      }
+      hepsi(fn, acc = []) {
+        for (const c of this.children) {
+          if (fn(c)) acc.push(c);
+          c.hepsi(fn, acc);
+        }
+        return acc;
+      }
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      }
+      querySelectorAll(sel) {
+        if (sel.startsWith("#")) return this.hepsi((c) => c.id === sel.slice(1));
+        if (sel.startsWith(".")) return this.hepsi((c) => c.classList.contains(sel.slice(1)));
+        return [];
+      }
+    }
+    const doc = {
+      visibilityState: "visible",
+      documentElement: new SahteEl("html"),
+      head: new SahteEl("head"),
+      body: new SahteEl("body"),
+      createElement(t) { return new SahteEl(t); },
+      querySelector(sel) {
+        if (sel.startsWith("link[")) return null;
+        return this.body.querySelector(sel);
+      },
+      querySelectorAll(sel) { return this.body.querySelectorAll(sel); },
+      addEventListener() {},
+    };
+    return doc;
+  }
+
+  const onceDoc = globalThis.document;
+  const onceWin = globalThis.window;
+  const onceLS = globalThis.localStorage;
+  const onceFetch = globalThis.fetch;
+  const doc = sahteDomKur();
+  const depoMap = new Map();
+  const gidenIstekler = [];
+
+  globalThis.document = doc;
+  globalThis.window = { location: { pathname: "/yaghane/", search: "", reload() {} }, addEventListener() {} };
+  globalThis.localStorage = {
+    get length() { return depoMap.size; },
+    key(i) { return [...depoMap.keys()][i] || null; },
+    getItem(k) { return depoMap.has(k) ? depoMap.get(k) : null; },
+    setItem(k, v) { depoMap.set(k, String(v)); },
+    removeItem(k) { depoMap.delete(k); },
+  };
+  globalThis.fetch = async (url, init = {}) => {
+    const yontem = (init.method || "GET").toUpperCase();
+    const govde = init.body ? JSON.parse(init.body) : null;
+    gidenIstekler.push({ yontem, url: String(url), govde });
+    const bosBaslik = { get() { return null; } };
+    if (yontem === "GET" && String(url) === "/api/yaghane/destek/talep") {
+      return { ok: true, status: 200, headers: bosBaslik, text: async () => JSON.stringify({ talep: null, ekranlar: [] }) };
+    }
+    if (yontem === "POST" && String(url) === "/api/yaghane/destek/talep") {
+      return {
+        ok: true,
+        status: 201,
+        headers: bosBaslik,
+        text: async () =>
+          JSON.stringify({
+            talep: {
+              id: 7,
+              kod: "DT-0007",
+              kategori: govde.kategori,
+              ariza_kodu: govde.ariza_kodu,
+              durum: "otomatik_cevap",
+              olusturma: T,
+              cevap_metni: null,
+            },
+          }),
+      };
+    }
+    return { ok: true, status: 200, headers: bosBaslik, text: async () => JSON.stringify({}) };
+  };
+
+  try {
+    const YP = await import(pathToFileURL(join(web, "yardimPanel.js")).href);
+    YP.yardimSifirla();
+    YP.yardimVerisi({ web_surum: "zs-57", ben: { rol: "ofis" }, ayar: { kantar_acik: true }, sira: [] });
+    YP.yardimAc();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const panel = doc.querySelector("#yardim-panel");
+    const katlar = panel.querySelectorAll(".yardim-kat-dugme");
+    esit(katlar.length, 6, "6 sorun kategorisi düğmesi çizilir");
+    check(
+      katlar.every((b) => !b.classList.contains("secili") && b.getAttribute("aria-pressed") === "false"),
+      "başlangıçta hiçbir sorun kategorisi seçili değildir"
+    );
+    const gonderIlk = panel.querySelector("#yardim-gonder");
+    check(Boolean(gonderIlk) && gonderIlk.disabled === true, "kategori seçilmeden 'Destek iste' düğmesi pasiftir");
+    const ipucuIlk = panel.querySelector("#yardim-secim-ipucu");
+    esit(ipucuIlk && ipucuIlk.textContent, "Önce sorunu seçin", "pasif düğmenin altında 'Önce sorunu seçin' yazar");
+
+    // Pasifken tıklansa (veya doğrudan dinleyici çağrılsa) bile POST gitmez
+    for (const fn of gonderIlk.listeners.click || []) await fn();
+    esit(
+      gidenIstekler.filter((x) => x.yontem === "POST").length,
+      0,
+      "kategori seçilmeden talep gönderilemez"
+    );
+
+    // Bir kategori seçilince düğme etkinleşir ve 'Önce sorunu seçin' kalkar
+    const yaziciBtn = katlar.find((b) => b.dataset.kategori === "yazici");
+    yaziciBtn.click();
+    const katlarSonra = panel.querySelectorAll(".yardim-kat-dugme");
+    const seciliOlanlar = katlarSonra.filter((b) => b.classList.contains("secili"));
+    esit(seciliOlanlar.length, 1, "seçimden sonra yalnız 1 kategori seçilidir");
+    esit(seciliOlanlar[0].dataset.kategori, "yazici", "seçilen kategori yazici");
+    const gonderEtkin = panel.querySelector("#yardim-gonder");
+    check(gonderEtkin && gonderEtkin.disabled === false, "kategori seçilince 'Destek iste' etkinleşir");
+    esit(panel.querySelector("#yardim-secim-ipucu"), null, "kategori seçilince 'Önce sorunu seçin' uyarısı kalkar");
+
+    // Talep gönderilince doğru kategoriyle POST gider ve gönderim sonrası seçim tekrar sıfırlanır
+    gonderEtkin.click();
+    await new Promise((r) => setTimeout(r, 15));
+    const postlar = gidenIstekler.filter((x) => x.yontem === "POST" && x.url === "/api/yaghane/destek/talep");
+    esit(postlar.length, 1, "kategori seçilip basınca POST /api/yaghane/destek/talep gitti");
+    esit(postlar[0].govde.kategori, "yazici", "gönderilen talep kategorisi doğru");
+    const gonderSonra = panel.querySelector("#yardim-gonder");
+    check(gonderSonra && gonderSonra.disabled === true, "gönderim sonrası seçim sıfırlanır, düğme yeniden pasif olur");
+    esit(panel.querySelector("#yardim-secim-ipucu")?.textContent, "Önce sorunu seçin", "gönderim sonrası 'Önce sorunu seçin' yeniden görünür");
+
+    YP.yardimKapat();
+    YP.yardimSifirla();
+  } finally {
+    globalThis.document = onceDoc;
+    globalThis.window = onceWin;
+    globalThis.localStorage = onceLS;
+    globalThis.fetch = onceFetch;
+  }
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD18 D1 Yardım ve destek paneli (web)");
 process.exit(bad ? 1 : 0);

@@ -32,7 +32,7 @@ const y = {
   ekranlar: [],
   talep: null,
   gocYok: false,
-  seciliKategori: "kantar",
+  seciliKategori: null,
   notMetin: "",
   gonderiliyor: false,
   mesajMetin: "",
@@ -326,10 +326,16 @@ function panelCiz() {
       formBolum.append(m);
     }
 
+    const kategoriSecili = Boolean(y.seciliKategori);
     const gonder = dugme(y.gonderiliyor ? "Gönderiliyor…" : "Destek iste", "ana yardim-gonder-dugme", () => talepGonder(kartlar));
     gonder.id = "yardim-gonder";
-    gonder.disabled = y.gonderiliyor;
+    gonder.disabled = y.gonderiliyor || !kategoriSecili;
     formBolum.append(gonder);
+    if (!kategoriSecili && !y.gonderiliyor) {
+      const ipucu = el("p", "not yardim-secim-ipucu", "Önce sorunu seçin");
+      ipucu.id = "yardim-secim-ipucu";
+      formBolum.append(ipucu);
+    }
     y.panel.append(formBolum);
   }
 
@@ -368,7 +374,7 @@ async function talepYenile() {
 }
 
 async function talepGonder(kartlar) {
-  if (y.gonderiliyor || destekModu() || y.gocYok) {
+  if (y.gonderiliyor || destekModu() || y.gocYok || !y.seciliKategori) {
     return null;
   }
   y.gonderiliyor = true;
@@ -408,6 +414,7 @@ async function talepGonder(kartlar) {
     return r;
   }
   y.talep = r.body.talep;
+  y.seciliKategori = null;
   y.notMetin = "";
   y.mesajMetin = "Talep açıldı (" + y.talep.kod + ").";
   y.mesajTur = "bilgi";
@@ -535,7 +542,7 @@ export function yardimSifirla() {
   y.ekranlar = [];
   y.talep = null;
   y.gocYok = false;
-  y.seciliKategori = "kantar";
+  y.seciliKategori = null;
   y.notMetin = "";
   y.gonderiliyor = false;
   y.mesajMetin = "";
