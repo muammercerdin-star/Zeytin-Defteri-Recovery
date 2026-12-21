@@ -523,8 +523,8 @@ const D1_LISTESI = [
   check(konsol.includes("el(\"td\", \"eylem\")"), "Ayrıntı düğmesi ayrı hücrede (kartın altında)");
   const stil = oku(web, "stil.css");
   const medya = stil.slice(stil.indexOf("/* YD9.1-C"));
-  check(/@media \(max-width: 600px\) \{\n  \.destek-konsol \{ overflow-x: hidden; \}/.test(medya), "600 px altında yatay kaydırma yok");
-  for (const parca of [".destek-konsol .konsol-tablo .baslik-satir { display: none; }", ".destek-konsol .konsol-tablo td[data-etiket]::before { content: attr(data-etiket);", ".destek-konsol .konsol-tablo td.eylem button { width: 100%; }", "overflow-wrap: anywhere", ".destek-konsol .dugmeler { flex-wrap: wrap; }"]) {
+  check(/@media \(max-width: 760px\) \{\n  \.destek-konsol \{ overflow-x: hidden; \}/.test(medya), "760 px altında yatay kaydırma yok (YD18.2)");
+  for (const parca of [".destek-konsol .konsol-tablo .baslik-satir { display: none; }", ".destek-konsol .konsol-tablo td[data-etiket]::before { content: attr(data-etiket);", ".destek-konsol .konsol-tablo td.eylem button { width: 100%;", "overflow-wrap: break-word", ".destek-konsol .dugmeler { flex-wrap: wrap; }"]) {
     check(medya.includes(parca), "konsol kart düzeni: " + parca);
   }
   check(!medya.slice(0, medya.indexOf("@media")).includes("display: block"), "geniş ekranda tablo bugünkü gibi (blok yalnız medya sorgusunda)");

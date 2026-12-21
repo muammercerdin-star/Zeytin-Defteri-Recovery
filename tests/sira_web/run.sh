@@ -52,3 +52,5 @@ node --no-warnings tests/sira_web/cozum_kartlari.mjs
 node --no-warnings tests/sira_web/destek_konsol_yd18.mjs
 # YD18.1 (S1): /gun ETag / 304 önbelleği, istemci tahmin hesabı ve zs-57.
 node --no-warnings tests/sira_web/sorgu_yuku.mjs
+# YD18.2 (A): Destek merkezi (/destek/) telefon ve geniş ekran düzeni (1100 px / 760 px, kartlar, kaydırma kabı).
+node --no-warnings tests/sira_web/yd18_2_konsol.mjs

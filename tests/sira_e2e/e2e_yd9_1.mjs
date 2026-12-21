@@ -196,7 +196,7 @@ try {
   await konsol.reload();
   await konsol.waitForSelector("#liste:not(.gizli) table");
   check(await konsol.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "390 px: yatay kaydırma yok");
-  check(await konsol.evaluate(() => getComputedStyle(document.querySelector(".konsol-tablo tr:not(.baslik-satir)")).display === "block"), "390 px: fabrika satırı kart");
+  check(await konsol.evaluate(() => getComputedStyle(document.querySelector(".konsol-tablo tr:not(.baslik-satir)")).display === "grid"), "390 px: fabrika satırı iki sütunlu kart (YD18.2)");
   check(await konsol.evaluate(() => getComputedStyle(document.querySelector(".konsol-tablo .baslik-satir")).display === "none"), "390 px: başlık satırı gizli");
   await konsol.screenshot({ path: cikti + "/yd9-1-3-konsol-390.png", fullPage: true });
   await konsol.click("#fabrikalar button:has-text(\"Ayrıntı\")");

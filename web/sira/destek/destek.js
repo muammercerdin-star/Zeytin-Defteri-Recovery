@@ -146,6 +146,43 @@ export function talepDurumYazi(y) {
   return n + " · " + kotu;
 }
 
+/** Dar ekrandaki fabrika kartının üst sağındaki en kötü durum rozeti (saf). */
+export function fabrikaDurumRozeti(y) {
+  if (y && y.en_kotu_durum === "insan_bekliyor") {
+    return { sinif: "insan_bekliyor", metin: "▲ İnsan bekliyor" };
+  }
+  if (y && y.en_kotu_durum === "otomatik_cevap") {
+    return { sinif: "otomatik_cevap", metin: "■ Otomatik çözüm" };
+  }
+  const hata = Number(y && y.hata_24s) || 0;
+  const smsDurdu = Boolean(y && y.sms && Number(y.sms.durdu) === 1);
+  if (hata > 0 || smsDurdu) {
+    return { sinif: "uyari", metin: "■ Dikkat" };
+  }
+  return { sinif: "saglikli", metin: "● Sağlıklı" };
+}
+
+const DURUM_ONCELIK = {
+  insan_bekliyor: 0,
+  otomatik_cevap: 1,
+  cozuldu: 2,
+  kapandi: 3,
+};
+
+/** Talepleri öncelik sırasına dizer: insan_bekliyor her zaman en üstte, ardından en güncel önce. */
+export function talepleriSirala(liste) {
+  return [...(Array.isArray(liste) ? liste : [])].sort((a, b) => {
+    const pa = a && a.durum in DURUM_ONCELIK ? DURUM_ONCELIK[a.durum] : 9;
+    const pb = b && b.durum in DURUM_ONCELIK ? DURUM_ONCELIK[b.durum] : 9;
+    if (pa !== pb) {
+      return pa - pb;
+    }
+    const za = Number((a && (a.guncelleme || a.olusturma)) || 0);
+    const zb = Number((b && (b.guncelleme || b.olusturma)) || 0);
+    return zb - za;
+  });
+}
+
 /** Fabrika tablosunun sütunları (dar ekranda kartın alan adları). Son sütun "Ayrıntı" düğmesidir. */
 export const FABRIKA_SUTUNLARI = [
   "Fabrika",
@@ -162,8 +199,35 @@ export const FABRIKA_SUTUNLARI = [
 /** Hata kayıtları tablosunun sütunları. */
 export const HATA_SUTUNLARI = ["Son", "Sayı", "Kod", "Sayfa", "Rol", "Tür", "Mesaj", "Yer", "Uç", "HTTP", "Tarayıcı", "Sürüm"];
 
-function hucre(satir, metin, etiket) {
-  const td = el("td", null, metin);
+const FABRIKA_HUCRE_SINIF = [
+  "konsol-fabrika-baslik",
+  "konsol-dar",
+  "konsol-dar",
+  "konsol-orta",
+  "konsol-orta",
+  "konsol-orta",
+  "konsol-genis",
+  "konsol-dar",
+  "konsol-orta",
+];
+
+const HATA_HUCRE_SINIF = [
+  "hata-meta konsol-dar",
+  "hata-meta konsol-dar",
+  "hata-kod konsol-dar",
+  "hata-meta konsol-orta",
+  "hata-meta konsol-dar",
+  "hata-meta konsol-dar",
+  "hata-mesaj konsol-genis",
+  "hata-meta hata-teknik konsol-orta",
+  "hata-meta hata-teknik konsol-orta",
+  "hata-meta konsol-dar",
+  "hata-meta konsol-dar",
+  "hata-meta konsol-dar",
+];
+
+function hucre(satir, metin, etiket, sinif) {
+  const td = el("td", sinif || null, metin);
   if (etiket) {
     td.dataset.etiket = etiket;
   }
@@ -180,8 +244,15 @@ function baslikSatiri(sutunlar) {
 }
 
 /** Satırın hücre metinleri sütunlarla aynı sırada; etiketler sütun adlarından gelir. */
-function satirYaz(s, sutunlar, degerler) {
-  degerler.forEach((deger, i) => hucre(s, deger, sutunlar[i]));
+function satirYaz(s, sutunlar, degerler, siniflar = []) {
+  degerler.forEach((deger, i) => hucre(s, deger, sutunlar[i], siniflar[i]));
+}
+
+/** Geniş ekranda tablonun sayfayı taşırmadan yatay kayması için kaydırma kabı. */
+function tabloKabi(tablo) {
+  const kutu = el("div", "konsol-tablo-kutu");
+  kutu.append(tablo);
+  return kutu;
 }
 
 function haplariCiz(yaghaneler, ozet) {
@@ -232,20 +303,25 @@ function kotaVeKodlariCiz(kota, kodlar) {
     kap.append(cubuklar);
     if (Array.isArray(kota.son_7_gun) && kota.son_7_gun.length) {
       kap.append(el("h3", null, "Son 7 gün (yaklaşık)"));
-      const tablo = el("table", "tablo konsol-tablo");
+      const tablo = el("table", "tablo konsol-tablo konsol-kota-tablo");
       const sut = ["Gün (UTC)", "İstek", "Satır okuma", "Satır yazma"];
       tablo.append(baslikSatiri(sut));
       for (const g of kota.son_7_gun) {
-        const tr = el("tr");
-        satirYaz(tr, sut, [
-          g.gun,
-          Number(g.istek || 0).toLocaleString("tr-TR"),
-          Number(g.rows_read || 0).toLocaleString("tr-TR"),
-          Number(g.rows_written || 0).toLocaleString("tr-TR"),
-        ]);
+        const tr = el("tr", "konsol-kota-kart");
+        satirYaz(
+          tr,
+          sut,
+          [
+            g.gun,
+            Number(g.istek || 0).toLocaleString("tr-TR"),
+            Number(g.rows_read || 0).toLocaleString("tr-TR"),
+            Number(g.rows_written || 0).toLocaleString("tr-TR"),
+          ],
+          ["konsol-kota-gun konsol-dar", "konsol-dar", "konsol-dar", "konsol-dar"]
+        );
         tablo.append(tr);
       }
-      kap.append(tablo);
+      kap.append(tabloKabi(tablo));
     }
   } else {
     kap.append(el("p", "not", "Kota ölçümü henüz etkin değil (goc-destek-talep.sql uygulanınca yaklaşık kullanım görünür)."));
@@ -300,7 +376,7 @@ async function talepleriYukle() {
     kap.append(el("p", "not", (r && r.body && r.body.mesaj) || "Talepler alınamadı."));
     return;
   }
-  const liste = (r.body && r.body.talepler) || [];
+  const liste = talepleriSirala((r.body && r.body.talepler) || []);
   kap.textContent = "";
   if (liste.length === 0) {
     kap.append(el("p", "not", "Bu süzgeçte talep yok."));
@@ -470,10 +546,10 @@ async function listeYukle(talepleriCek = true) {
   haplariCiz(yaghaneler, r.body.talep_ozet);
   const kap = $("fabrikalar");
   kap.textContent = "";
-  const tablo = el("table", "tablo konsol-tablo");
+  const tablo = el("table", "tablo konsol-tablo konsol-fabrika-tablo");
   tablo.append(baslikSatiri(FABRIKA_SUTUNLARI));
   for (const y of yaghaneler) {
-    const s = el("tr");
+    const s = el("tr", "konsol-fabrika-kart");
     const izin = Number(y.destek_izni) === 1 ? (y.destek_oturum_bitis ? "açık · oturum " + zamanYaz(y.destek_oturum_bitis) + "'e dek" : "açık") : "kapalı";
     satirYaz(s, FABRIKA_SUTUNLARI, [
       y.kisa_ad,
@@ -485,13 +561,22 @@ async function listeYukle(talepleriCek = true) {
       surumYazi(y.surumler),
       y.hata_24s,
       izin,
-    ]);
+    ], FABRIKA_HUCRE_SINIF);
+    const basHucre = s.firstChild;
+    if (basHucre) {
+      basHucre.textContent = "";
+      const rozet = fabrikaDurumRozeti(y);
+      basHucre.append(
+        el("strong", "konsol-fabrika-ad", y.kisa_ad),
+        el("span", "konsol-durum-rozet konsol-kart-rozet " + rozet.sinif, rozet.metin)
+      );
+    }
     const td = el("td", "eylem");
     td.append(dugme("Ayrıntı", "kucuk", () => ayrintiYukle(y.id)));
     s.append(td);
     tablo.append(s);
   }
-  kap.append(tablo);
+  kap.append(tabloKabi(tablo));
   kotaVeKodlariCiz(r.body.kota, r.body.en_sik_kodlar);
   if (talepleriCek) {
     await talepleriYukle();
@@ -532,14 +617,15 @@ async function ayrintiYukle(id) {
     kap.append(el("p", "not", "Kayıt yok."));
     return;
   }
-  const tablo = el("table", "tablo konsol-tablo");
+  const tablo = el("table", "tablo konsol-tablo konsol-hata-tablo");
   tablo.append(baslikSatiri(HATA_SUTUNLARI));
   for (const h of hatalar) {
-    const s = el("tr");
+    const s = el("tr", "konsol-hata-kart");
+    const kodMetni = h.ariza_kodu || "–";
     satirYaz(s, HATA_SUTUNLARI, [
       zamanYaz(h.son_zaman),
       h.sayi,
-      h.ariza_kodu || "–",
+      kodMetni,
       h.sayfa + (h.gorunum ? " (" + h.gorunum + ")" : ""),
       h.rol || "–",
       h.tur,
@@ -549,10 +635,15 @@ async function ayrintiYukle(id) {
       h.http === null || h.http === undefined ? "–" : h.http,
       h.tarayici || "–",
       h.surum || "–",
-    ]);
+    ], HATA_HUCRE_SINIF);
+    const kodHucre = s.children[2];
+    if (kodHucre) {
+      kodHucre.textContent = "";
+      kodHucre.append(el("span", "konsol-kod-rozet", kodMetni));
+    }
     tablo.append(s);
   }
-  kap.append(tablo);
+  kap.append(tabloKabi(tablo));
 }
 
 async function ekranlariYenile(id) {
