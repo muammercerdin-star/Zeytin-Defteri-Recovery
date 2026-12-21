@@ -987,3 +987,19 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   - Kasa defteri çevrimdışı: yalnız hızlı masraf ve bu cihazda bekleyen kasa satırları; kapanış, sayım, dünden kalan
     para, düzeltme ve iptal B-104. Bu cihazda bekleyen para kaydı varken gün kapanmaz (düğmeler kapalı, nedeni yazılı).
   - Göç yok. K10b: `/gun` etkisi 0; çevrimdışı para yazması başına geçmiş güne düşerse +1 okuma (`gun_kapanis`).
+- **Ç4 — Kâtip ekranı (T1 kalanı, T5, T6).**
+  - `#cevrimdisi-bant` (`js/cevrimdisiEkran.js`, bağlantı bandının arkasında): tek satır "Çevrimdışı · son veri 08:12 ·
+    3 kayıt bekliyor" (çakışan varsa "· 1 çakışan kayıt"). İnternet varken kuyruk ve çakışan boşsa görünmez (ekran
+    değişmez); saha modunda saha rozeti kullanılır. Dokununca: bekleyen kayıtlar (saat · özet · geçici no · eski anahtar
+    A-102), son 5 "gerçek numara" satırı ("G-K7-3 → 14. sıra, 2 kişinin önüne yerleşti"), "Çakışan kayıtlar".
+  - Çakışan kaydın düğmeleri: Yeniden gönder · 48 saati geçen için "Onayla ve gönder" (B-106) · kapanmış güne düşen para
+    için "Bugünün kasasına yaz" (V-204) · Düzelt (ilgili ekran: #teslim/<id>, #uretici/<id>, #kasa, #sira) · Sil (iki
+    dokunuş). Silinen kayıt kâtibe yazılır.
+  - T6: internet isteyen sayfalarda (gün sonu, raporlar, kayıtlar, kim ne yaptı, ayarlar, anahtar, kullanıcılar,
+    kullanım, stok, bakım) çevrimdışı açılışta sayfa kabının üstünde tek satır B-104 notu.
+  - T1: çıkış bütün `zs_` kayıtlarını sildiği için bekleyen ya da çakışan kayıt varken çıkış, "Anahtarı bu cihazdan
+    kaldır" ve "Anahtarı yenile" yapılmaz (B-104, nedeni yazılı). Kuyruğun yeni anahtarla yeniden şifrelenmesi YOK:
+    başka cihazda anahtar değişirse kayıtlar A-102 ile durur ve listede kalır (sessizce düşmez).
+  - "Yardım ve destek" → "İnternet yok" kartı gerçeğe göre yeniden yazıldı (ön koşul: cihaz en az bir kez internetle
+    açılmış olmalı; yapılabilenler, B-104/B-105, çakışanlar).
+  - e2e: `tests/sira_e2e/e2e_yd19.mjs` (yazıldı, bu oturumda çalıştırılmadı).

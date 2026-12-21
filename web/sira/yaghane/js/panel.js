@@ -5,6 +5,7 @@
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
+import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
@@ -583,6 +584,32 @@ function sayfaDegisimiTemizle(oncekiSayfa, hedefSayfa) {
   }
 }
 
+/**
+ * YD19 (Ç4, T6): çevrimdışı açılışta internet isteyen sayfanın üstünde tek satır B-104 notu. Not sayfa kabının
+ * kardeşidir (sayfa kendini yeniden çizince silinmez); internet varken hep gizli.
+ */
+function sayfaNotuYaz() {
+  const kap = panel.kaplar.get(panel.sayfa);
+  if (!kap || !kap.parentNode) {
+    return;
+  }
+  let not = $("cevrimdisi-sayfa-notu");
+  const metin = panel.veri && panel.veri.cevrimdisi ? cevrimdisiSayfaNotu(panel.sayfa) : "";
+  if (!not) {
+    if (!metin) {
+      return;
+    }
+    not = yeni("p", "uyari cevrimdisi-sayfa-notu");
+    not.id = "cevrimdisi-sayfa-notu";
+    not.setAttribute("role", "status");
+  }
+  if (not.nextSibling !== kap) {
+    kap.before(not);
+  }
+  not.textContent = metin;
+  not.classList.toggle("gizli", !metin);
+}
+
 function sayfaGoster(sayfa, odakla, kimlik) {
   if (panel.kantarKilitli) {
     panel.sayfa = "kantar";
@@ -620,6 +647,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   izPanelSayfa(panel.sayfa);
   raporPanelSayfa(panel.sayfa);
   v6Sayfa(panel.sayfa);
+  sayfaNotuYaz();
   if (odakla) {
     window.scrollTo(0, 0);
     // YD17.1 (E4): Yeni müşteri formunda yazılırken gelen gecikmiş adres değişimi (ör. tıklanan "#sira" bağlantısı
@@ -854,6 +882,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   raporPanelVerisi(veri, anahtarDurumu);
   v6Verisi(veri, anahtarDurumu, cariV6Hareketleri());
   yardimVerisi(veri);
+  sayfaNotuYaz();
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.

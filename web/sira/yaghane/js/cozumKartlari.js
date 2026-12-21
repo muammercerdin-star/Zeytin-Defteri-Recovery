@@ -17,11 +17,13 @@ export const COZUM_KART_LISTESI = [
   {
     id: "internet",
     baslik: "İnternet yok",
-    ozet: "Hat çevrimdışı çalışmaya devam eder; kayıtlarınız cihazda güvenle tutulur.",
+    // YD19 (Ç4): soğuk çevrimdışı açılışın gerçeğine göre yeniden yazıldı.
+    ozet: "Bu cihaz en az bir kez internetle açıldıysa son veriyle çalışır; kayıtlar şifreli bekler, internet gelince gider.",
     adimlar: [
-      "Hat çevrimdışı çalışır; yeni kayıt ve işlemler bu cihazda sıraya alınır.",
-      "Modemi kapatıp 10 saniye bekledikten sonra yeniden başlatın.",
-      "İnternet geri gelince bekleyen kayıtlar kendiliğinden sunucuya gönderilir.",
+      "Üstteki satıra bakın: \"Çevrimdışı · son veri 08:12 · 3 kayıt bekliyor\". Yeni müşteri, kantar brütü, tahsilat, masraf ve teslim yazılabilir; yeni müşteri geçici numara (ör. G-K7-3) alır.",
+      "Gün sonu kapanışı, kasa sayımı, düzeltme ve iptal, kullanıcı ve anahtar işlemleri, raporlar internet ister (B-104). Son veri 24 saatten eskiyse liste gösterilmez (B-105).",
+      "Modemi kapatıp 10 saniye bekledikten sonra yeniden başlatın. Bekleyen kayıt varken çıkış yapmayın ve anahtarı kaldırmayın.",
+      "İnternet gelince kayıtlar kendiliğinden gider, gerçek sıra numaraları verilir. Kabul edilmeyenler \"Çakışan kayıtlar\" listesinde kalır; hiçbiri sessizce silinmez.",
     ],
   },
   {

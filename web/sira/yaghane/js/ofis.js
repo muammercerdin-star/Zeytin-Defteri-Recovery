@@ -46,8 +46,9 @@ import {
   cihazSatiri, etkiSatirlari, fabrikaAdiEsitMi, yenileOnayEtiketi,
 } from "./anahtarGuvenlik.js";
 import { sonGunBuCihazinMi, sonGunKaydet, sonGunOku } from "./cevrimdisi.js";
-import { bekleyenSayisi, kuyrukGonder, kuyrukOrtusu, yedekAl, yedekGeriKoy, yedekHavuzuTamamla, yeniKayitKuyruga } from "./cevrimdisiKuyruk.js";
-import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili } from "./tazelik.js";
+import { bekleyenSayisi, cakisanSayisi, kuyrukGonder, kuyrukOrtusu, yedekAl, yedekGeriKoy, yedekHavuzuTamamla, yeniKayitKuyruga } from "./cevrimdisiKuyruk.js";
+import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili, sonOkuma } from "./tazelik.js";
+import { cevrimdisiEkranGuncelle, cevrimdisiEkranKur } from "./cevrimdisiEkran.js";
 
 const YENILEME_MS = 15000;
 // YD17 (M2): /gun okuması bu süreyi aşarsa kesilir; yenileme döngüsü takılı kalmaz ("son güncelleme" eskir, rozet düşer).
@@ -366,6 +367,7 @@ async function cevrimdisiArkaPlan(govde) {
       cariOnbellekTemizle();
     }
   }
+  cevrimdisiEkranGuncelle();
   if (sonuc.gonderilen > 0) {
     await yukle();
   }
@@ -396,6 +398,7 @@ async function cevrimdisiAc() {
 /** /gun cevabını (ya da çevrimdışı açılışta saklı veriyi) ekrana uygular. cevrimdisi: ağa giden yan işler atlanır. */
 async function veriUygula(govdeHam, cevrimdisi) {
   durum.sonGovde = { govde: govdeHam, cevrimdisi };
+  cevrimdisiEkranGuncelle();
   // YD19 (Ç2): kuyruktaki yeni kayıtlar listeye geçici satır olarak eklenir (saha modu kendisi ekler).
   const govde = sahaModuMu() ? govdeHam : kuyrukOrtusu(govdeHam, d);
   const cihaz = cihazOturumuUygula(govde, "ofis", d);
@@ -623,6 +626,7 @@ function tazelikDenetle() {
   }
   hatDugmeleriniGuncelle();
   sahaTazelikCiz();
+  cevrimdisiEkranGuncelle();
 }
 
 /** Canlı sıradaki "Bitti" (tek dokunuş). Gösterge panelindeki "Bitti · yağı yaz" da bunu çağırır. */
@@ -1765,6 +1769,26 @@ function patronOturumuMu(v) {
   return Boolean(v && v.yetki && v.yetki.ben_patron === true);
 }
 
+/**
+ * YD19 (Ç4, T1): bu cihazda gönderilmemiş ya da çakışan kayıt varsa engel metni (çıkış ve anahtar kaldırma için).
+ * Kayıtlar sessizce silinmesin diye bu işler, kuyruk boşalana ve çakışanlar çözülene kadar yapılmaz.
+ */
+function kuyrukSilinirMetni() {
+  const n = bekleyenSayisi(d);
+  const c = cakisanSayisi(d);
+  if (!n && !c) {
+    return "";
+  }
+  const parca = [];
+  if (n) {
+    parca.push(n + " gönderilmemiş kayıt");
+  }
+  if (c) {
+    parca.push(c + " çakışan kayıt");
+  }
+  return "Bu cihazda " + parca.join(" ve ") + " var. İnternet gelip kayıtlar gidince (çakışanları çözünce) yeniden deneyin.";
+}
+
 /** YD17.1 (K10e): "Anahtarı yenile" kapalı "Gelişmiş" bölümünde ve yalnız patrona görünür. */
 function gelismisAnahtarBolumu() {
   const detay = el("details", "anahtar-gelismis");
@@ -1778,6 +1802,11 @@ function gelismisAnahtarBolumu() {
 function kaldirDugmesi() {
   let zamanlayici = null;
   const b = dugme(KALDIR_DUGME_METNI, "tehlike", async () => {
+    const kuyrukEngeli = kuyrukSilinirMetni();
+    if (kuyrukEngeli) {
+      mesajGoster(kuyrukEngeli + " Anahtar kaldırılmadı.", "hata", { kod: "B-104" });
+      return;
+    }
     if (b.dataset.emin === "1") {
       clearTimeout(zamanlayici);
       anahtariSil(d, durum.veri.yaghane.kisa_ad);
@@ -1864,6 +1893,12 @@ function yenileDugmesi() {
   const kap = el("div", "dugmeler");
   // YD17 (M5): tek dokunuşla "Emin misin?" yerine önce etki ve fabrika adıyla ikinci onay.
   const b = dugme("Anahtarı yenile", "tehlike", () => {
+    // YD19 (Ç4, T1): bekleyen kayıtlar eski anahtarla şifreli; anahtar yenilenirse sunucu bunları okuyamaz.
+    const kuyrukEngeli = kuyrukSilinirMetni();
+    if (kuyrukEngeli) {
+      mesajGoster(kuyrukEngeli + " Anahtar yenilenmedi.", "hata", { kod: "B-104" });
+      return;
+    }
     b.disabled = true;
     yenilemeOnayiCiz(kap);
   });
@@ -2356,6 +2391,22 @@ function acikOlanlariKapat() {
 
 function basla() {
   baglantiBandiKur();
+  // YD19 (Ç4): "Çevrimdışı · son veri 08:12 · 3 kayıt bekliyor" satırı, bekleyenler ve çakışan kayıtlar.
+  cevrimdisiEkranKur(d, {
+    durum: () => ({
+      cevrimdisi: Boolean(durum.cevrimdisi || bayatsaMetin()),
+      sonVeri: sonOkuma(),
+      sunucuIzi: durum.veri && durum.veri.ayar ? durum.veri.ayar.anahtar_izi : null,
+      saha: sahaModuMu(),
+    }),
+    gonder: async () => {
+      if (!durum.cevrimdisi && durum.sonGovde && !durum.sonGovde.cevrimdisi) {
+        await cevrimdisiArkaPlan(durum.sonGovde.govde);
+      }
+    },
+    yenile: yerelYenile,
+    mesaj: mesajGoster,
+  });
   qrAnahtariniAl();
   const kayitliKilitli = kilitliCihazRoluOku(d);
   if ($("yeni-ac") && $("yeni-form")) {
@@ -2405,6 +2456,13 @@ function basla() {
   if ($("cikis")) {
     $("cikis").addEventListener("click", () => {
       const b = $("cikis");
+      // YD19 (Ç4, T1): çıkış cihazdaki bütün zs_ kayıtlarını siler; bekleyen ya da çakışan kayıt varken çıkılmaz.
+      const kuyrukEngeli = kuyrukSilinirMetni();
+      if (kuyrukEngeli) {
+        cikisOnaySifirla();
+        mesajGoster(kuyrukEngeli + " Çıkış yapılmadı.", "hata", { kod: "B-104" });
+        return;
+      }
       if (b.dataset.emin === "1") {
         cikisOnaySifirla();
         b.disabled = true;

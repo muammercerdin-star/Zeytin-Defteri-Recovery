@@ -162,3 +162,14 @@ html.cihaz-rol-kantar .panel-kabuk { display: block; }
   .iz-gun-grup, .iz-suz-grup { width: 100%; }
   .iz-sec, .iz-tarih { flex: 1 1 auto; min-width: 0; }
 }
+
+/* YD19 (Ç4): çevrimdışı satırı, bekleyenler ve çakışan kayıtlar (büyük dokunma alanı; 390 px'te taşmaz). */
+.cevrimdisi-bant { margin: 0.25rem 0; border: 1px solid #c9a227; background: #fff8e1; border-radius: 6px; max-width: 100%; box-sizing: border-box; }
+.cevrimdisi-bant.cakisan-var { border-color: #b3261e; }
+.cevrimdisi-satir { display: block; width: 100%; min-height: 44px; text-align: left; background: none; border: 0; font: inherit; font-weight: 600; padding: 0.5rem 0.75rem; cursor: pointer; overflow-wrap: anywhere; }
+.cevrimdisi-ayrinti { padding: 0 0.75rem 0.75rem; }
+.cevrimdisi-ayrinti ul { margin: 0.25rem 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
+.cevrimdisi-cakisan-kart { margin: 0.5rem 0; padding: 0.5rem; }
+.cevrimdisi-dugmeler { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cevrimdisi-dugmeler button { min-height: 44px; }
+.cevrimdisi-sayfa-notu { margin: 0.5rem 0; }
