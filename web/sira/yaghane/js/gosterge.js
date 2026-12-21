@@ -163,7 +163,9 @@ function haftaCiz() {
   const cubuklar = el("div", "panel-cubuklar");
   // Görsel çubuklar ekran okuyucudan gizli; aynı değerler aşağıdaki görünmez tabloda okunur.
   cubuklar.setAttribute("aria-hidden", "true");
-  const tablo = el("table", "gizli-etiket");
+  // YD18.3: <table> genişliği 1px'e inmediği için gizli kap bir div; tablo onun içinde (390 px'te yatay taşmayı önler).
+  const tabloKap = el("div", "gizli-etiket");
+  const tablo = el("table");
   const baslik = el("caption", null, "Son 7 gün işlenen zeytin ve randıman");
   const thead = el("thead");
   const ustSatir = el("tr");
@@ -196,7 +198,8 @@ function haftaCiz() {
     ozet += " · " + haftaYagsiz;
   }
   const alt = el("figcaption", "panel-hafta-ozet", ozet);
-  sekil.append(cubuklar, tablo, alt);
+  tabloKap.append(tablo);
+  sekil.append(cubuklar, tabloKap, alt);
   yer.append(sekil);
 }
 

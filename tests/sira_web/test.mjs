@@ -1166,7 +1166,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(gj + readFileSync(join(js, "ozet.js"), "utf8")), "gösterge satır içi stil ve HTML kullanmaz (CSP)");
   check(pj2.includes('sayfaKabi("ozet", gostergeKabi(), kasaGostergeKabi())'), "gösterge sayfa kabı kurulur (T4a: altında kasa kartı)");
   check(gj.includes('cubuk.setAttribute("aria-hidden", "true")') || gj.includes('cubuklar.setAttribute("aria-hidden", "true")'), "görsel çubuklar ekran okuyucudan gizli");
-  check(gj.includes('el("figure", "panel-hafta")') && gj.includes('el("table", "gizli-etiket")'), "grafik <figure> + görünmez tablo");
+  check(gj.includes('el("figure", "panel-hafta")') && gj.includes('el("div", "gizli-etiket")') && gj.includes('tabloKap.append(tablo)'), "grafik <figure> + görünmez tablo");
   check(gj.includes('cubuk.setAttribute("role", "progressbar")') && gj.includes('cubuk.setAttribute("aria-valuenow", String(yuzde))'), "ilerleme çubuğu role=progressbar, aria-valuenow");
   check((gj.match(/api\("\/api\//g) || []).length === 1 && gj.includes('api("/api/yaghane/rapor?bas="') && !/setInterval/.test(gj), "gösterge tek ek istek (rapor), döngüye bağlı değil");
   check(gj.includes("document.hidden"), "sayfa gizliyken haftalık istek atılmaz");
