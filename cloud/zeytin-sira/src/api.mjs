@@ -65,6 +65,7 @@ import { d1SinirYakala, kotaBildirimBagla, kotaBosaltPlanla, kotaDbSar, kotaIste
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi, webSurum } from "./destek.mjs";
 import { etagEslesirMi, gunEtagHesapla, veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
+import { gecmisGunOzetleriOku, sezonRandimanHesaplaBellek, siraGunOzetGuncelle } from "./ozet.mjs";
 import { talepBildirimBagla, talepIstegi } from "./talep.mjs";
 import { telegramBildir } from "./telegram.mjs";
 import { GIZLI_KULLANICI_LIKE, anahtarIziDenetle, cihazGovdeDenetle, cihazGunAlani, cihazIstegi, cihazKapisi } from "./cihaz.mjs";
@@ -480,13 +481,16 @@ async function gunListesi(request, env, ctx, simdi) {
     }
   }
   const ekHarita = new Map();
-  const [ySatir, satirlar, sayac, isabet, sezonOzet] = await Promise.all([
+  const [ySatir, satirlar, sayac, isabet, sezonVeyaGecmis] = await Promise.all([
     env.DB.prepare("SELECT * FROM yaghane WHERE id = ?").bind(o.yaghane_id).first(),
     gorunenSatirlar(env.DB, o, gun, ekHarita),
     env.DB.prepare("SELECT n FROM sayac WHERE gun = ?").bind(utcGunu(simdi)).first(),
     isabetOzeti(env.DB, o.yaghane_id, gun),
-    sezonRandimanOzeti(env.DB, o.yaghane_id, gun),
+    hazir
+      ? gecmisGunOzetleriOku(env.DB, o.yaghane_id, gun, o.ozet_surum, simdi)
+      : sezonRandimanOzeti(env.DB, o.yaghane_id, gun),
   ]);
+  const sezonOzet = hazir ? sezonRandimanHesaplaBellek(sezonVeyaGecmis, gun, satirlar) : sezonVeyaGecmis;
   const h = await gunHesabi(env.DB, o, gun, satirlar, simdi, ySatir);
   const [kasaAyar, bidonYesilKurus] = await Promise.all([
     kasaAyari(env.DB, o.yaghane_id, ySatir),
@@ -2726,7 +2730,7 @@ async function isabetOzeti(db, yaghaneId, bugun) {
 async function satirGetir(db, o, id) {
   const teslimSutun = (await sutunVar(db, "sira", "teslim")) ? ", teslim" : "";
   return db
-    .prepare("SELECT id, durum, konum, kg, bitis, yag_kg" + teslimSutun + " FROM sira WHERE id = ? AND yaghane_id = ?")
+    .prepare("SELECT id, gun, durum, konum, kg, bitis, yag_kg" + teslimSutun + " FROM sira WHERE id = ? AND yaghane_id = ?")
     .bind(id, o.yaghane_id)
     .first();
 }
@@ -2849,7 +2853,11 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       if (dolumVeri) {
         cikti.dolum = dolumVeri;
       }
-      await veriSurumArtir(env.DB, o.yaghane_id);
+      if (s && s.gun) {
+        await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: true });
+      } else {
+        await veriSurumArtir(env.DB, o.yaghane_id);
+      }
       return { durum: 200, sonuc: cikti };
     }
     if (islem === "yag") {
@@ -2910,7 +2918,11 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         }
       }
       await randimanYaz(env, o, id, simdi, yazilanOlaylar);
-      await veriSurumArtir(env.DB, o.yaghane_id);
+      if (s && s.gun) {
+        await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: true });
+      } else {
+        await veriSurumArtir(env.DB, o.yaghane_id);
+      }
       const cikti = { id, durum: "bitti", yag_kg: yag };
       if (dolumVeri) {
         cikti.dolum = dolumVeri;
@@ -3310,6 +3322,11 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
       });
       await olaySorgu.run();
     }
+    if (yagVar && s.gun) {
+      await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: true });
+    } else {
+      await veriSurumArtir(env.DB, o.yaghane_id);
+    }
     return { durum: 200, sonuc: { id, durum: "bitti", yag_kg: yag, asit } };
   }
 
@@ -3320,7 +3337,7 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
   const kabulSutunlari = kabulVar ? ", kabul_id, kap_turu, yer_sifreli, bidon_adet, bidon_lt" : "";
   const izSutunlari = izVar ? ", olusturma, olusturan_cihaz_id, olusturan_personel_id, duzeltme_no" : "";
   const s = await env.DB.prepare(
-    "SELECT id, kod, durum, kasa, kg, gelis, yag_kg" +
+    "SELECT id, gun, kod, durum, kasa, kg, gelis, yag_kg" +
       kapSutunu +
       kantarSutunlari +
       kabulSutunlari +
@@ -3506,6 +3523,9 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
   }
   if (kiloYeri >= 0 && sonuclar[kiloYeri].meta.changes === 1 && yazilanOlaylar) {
     yazilanOlaylar.push("KILO_DEGISTI");
+  }
+  if (s.durum === "bitti" && kiloDegisti && s.gun) {
+    await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: false });
   }
   if (izVar && smsGonderilmisti && yazilanOlaylar) {
     yazilanOlaylar.push("KAYIT_DUZELTILDI");
@@ -3869,7 +3889,7 @@ async function geriAl(env, o, veri, id, simdi) {
     }
     return { durum: 200, sonuc: { id, durum: "bitti", teslim: null } };
   }
-  const s = await env.DB.prepare("SELECT id, durum, baslama, bitis FROM sira WHERE id = ? AND yaghane_id = ?")
+  const s = await env.DB.prepare("SELECT id, gun, durum, baslama, bitis FROM sira WHERE id = ? AND yaghane_id = ?")
     .bind(id, o.yaghane_id)
     .first();
   if (!s || veri.beklenen !== s.durum) {
@@ -3911,8 +3931,10 @@ async function geriAl(env, o, veri, id, simdi) {
   }
   if (s.durum === "bitti") {
     await dolumSil(env.DB, o.yaghane_id, id);
+    await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: true });
+  } else {
+    await veriSurumArtir(env.DB, o.yaghane_id);
   }
-  await veriSurumArtir(env.DB, o.yaghane_id);
   return { durum: 200, sonuc: { id, durum: yeni } };
 }
 

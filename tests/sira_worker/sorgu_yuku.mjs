@@ -13,6 +13,8 @@ const { kotaBellekDurumu, kotaDurumSifirla } = await import(join(root, "cloud/ze
 const { webSurumOnbellegiSifirla } = await import(join(root, "cloud/zeytin-sira/src/destek.mjs"));
 const { temizle } = await import(join(root, "cloud/zeytin-sira/src/temizlik.mjs"));
 const { smsZamanli } = await import(join(root, "cloud/zeytin-sira/src/sms.mjs"));
+const { siraGunOzetOnbellegiSifirla } = await import(join(root, "cloud/zeytin-sira/src/ozet.mjs"));
+const { sezonRandimanOzeti } = await import(join(root, "cloud/zeytin-sira/src/kabul.mjs"));
 
 const SITE = "https://sira.zeytindefteri.tr";
 const TUZ = "test-tuzu-yd18-1-sorgu-yuku-0123456789abcd";
@@ -730,6 +732,116 @@ function kiyasTemizle(govde) {
   );
   // 50 bugün + 6 önceki 3 günden teslim bekleyen = 56 satır (4.500 değil!)
   check(gorunenQ && gorunenQ.ret < 100, "S2 gorunenSatirlar dönen satır sayısı küçük (" + (gorunenQ && gorunenQ.ret) + ")");
+}
+
+// ===================================================================== S3) sezonRandimanOzeti (sira_gun_ozet + ozet_surum önbelleği)
+{
+  const T = Date.parse("2026-12-21T09:00:00Z");
+  const eski = await doksanGunOrtam("yok", T);
+  const yeni = await doksanGunOrtam("tam", T);
+  await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T);
+  await yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T);
+
+  // 1) Soğuk önbellek vs sıcak önbellek EXPLAIN & sorgu sayısı
+  siraGunOzetOnbellegiSifirla();
+  const olcSoguk = await gunOkumaOlc(yeni.db, () => yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T));
+  const ozetQ = olcSoguk.sorgular.find((q) => q.sql.includes("FROM sira_gun_ozet WHERE yaghane_id = ? AND gun < ?"));
+  check(Boolean(ozetQ), "S3 soğuk önbellekte sira_gun_ozet + gun_ozet UNION ALL sorgusu çalıştı");
+  check(!olcSoguk.sorgular.some((q) => q.sql.includes("SELECT 'canli' AS kaynak")), "S3 sira tablosunu sezon randımanı için taramadı");
+  check(ozetQ && ozetQ.ret <= 95, "S3 geçmiş özet en fazla ~90 satır döndürdü (" + (ozetQ && ozetQ.ret) + ")");
+
+  const olcSicak = await gunOkumaOlc(yeni.db, () => yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T + 10000));
+  check(!olcSicak.sorgular.some((q) => q.sql.includes("FROM sira_gun_ozet")), "S3 sıcak 3 dk bellek önbelleğinde 0 sira_gun_ozet sorgusu");
+
+  const rEski0 = await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T);
+  const rEskiSicak = await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T + 10000);
+  esit(kiyasTemizle(olcSoguk.sonuc.body), kiyasTemizle(rEski0.body), "S3 90 günlük başlangıç /gun eski=yeni bire bir aynı");
+  esit(kiyasTemizle(olcSicak.sonuc.body), kiyasTemizle(rEskiSicak.body), "S3 sıcak önbellek /gun eski=yeni bire bir aynı");
+
+  // 2) Bugün + geçmiş gün canlı yazmaları (bitti, yag, duzelt, geri, kantar tartım) → eski ve yeni bire bir aynı
+  async function ikisiniKiyasla(etiket, zaman = T) {
+    const a = await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, zaman);
+    const b = await yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, zaman);
+    esit(kiyasTemizle(b.body), kiyasTemizle(a.body), "S3 kıyas (" + etiket + ")");
+  }
+
+  // Bugünün işleniyor satırını (sira_no=36, g=0) yağsız bitir → yağ yaz → kilo düzelt → geri al → yağlı bitir
+  const islenenId = Number(yeni.db.db.prepare("SELECT id FROM sira WHERE gun = '2026-12-21' AND durum = 'isleniyor'").get().id);
+  esit(Number(eski.db.db.prepare("SELECT id FROM sira WHERE gun = '2026-12-21' AND durum = 'isleniyor'").get().id), islenenId, "S3 test ID'leri eşleşiyor");
+
+  const t1 = T + 60000;
+  await eski.istek("POST", "/api/yaghane/sira/" + islenenId + "/bitti", { op_id: "s3_bitti_1" }, eski.O, {}, t1);
+  await yeni.istek("POST", "/api/yaghane/sira/" + islenenId + "/bitti", { op_id: "s3_bitti_1" }, yeni.O, {}, t1);
+  await ikisiniKiyasla("bugün yağsız bitti", t1);
+
+  await eski.istek("POST", "/api/yaghane/sira/" + islenenId + "/yag", { op_id: "s3_yag_1", yag_kg: 82 }, eski.O, {}, t1 + 1000);
+  await yeni.istek("POST", "/api/yaghane/sira/" + islenenId + "/yag", { op_id: "s3_yag_1", yag_kg: 82 }, yeni.O, {}, t1 + 1000);
+  await ikisiniKiyasla("bugün yağ yazımı", t1 + 1000);
+
+  await eski.istek("POST", "/api/yaghane/sira/" + islenenId + "/duzelt", { op_id: "s3_duz_1", kasa: 6, kg: 410 }, eski.O, {}, t1 + 2000);
+  await yeni.istek("POST", "/api/yaghane/sira/" + islenenId + "/duzelt", { op_id: "s3_duz_1", kasa: 6, kg: 410 }, yeni.O, {}, t1 + 2000);
+  await ikisiniKiyasla("bugün bitti satır kilo düzeltme", t1 + 2000);
+
+  await eski.istek("POST", "/api/yaghane/sira/" + islenenId + "/geri", { op_id: "s3_geri_1", beklenen: "bitti" }, eski.O, {}, t1 + 3000);
+  await yeni.istek("POST", "/api/yaghane/sira/" + islenenId + "/geri", { op_id: "s3_geri_1", beklenen: "bitti" }, yeni.O, {}, t1 + 3000);
+  await ikisiniKiyasla("bugün bitti geri alma", t1 + 3000);
+
+  await eski.istek("POST", "/api/yaghane/sira/" + islenenId + "/bitti", { op_id: "s3_bitti_2", yag_kg: 75 }, eski.O, {}, t1 + 4000);
+  await yeni.istek("POST", "/api/yaghane/sira/" + islenenId + "/bitti", { op_id: "s3_bitti_2", yag_kg: 75 }, yeni.O, {}, t1 + 4000);
+  await ikisiniKiyasla("bugün yağlı bitti", t1 + 4000);
+
+  // Geçmiş gün (g=2, teslim edilmemiş) satırında yağ + kilo düzeltme → ozet_surum artmalı ve önbellek anında yenilenmeli
+  const gecmisSatir = yeni.db.db.prepare("SELECT id, gun FROM sira WHERE gun < '2026-12-21' AND durum = 'bitti' AND teslim IS NULL LIMIT 1").get();
+  const ozetSurumOnce = Number(yeni.db.db.prepare("SELECT ozet_surum FROM yaghane WHERE id = 1").get().ozet_surum);
+  await eski.istek("POST", "/api/yaghane/sira/" + gecmisSatir.id + "/yag", { op_id: "s3_gec_yag", yag_kg: 95 }, eski.O, {}, t1 + 5000);
+  await yeni.istek("POST", "/api/yaghane/sira/" + gecmisSatir.id + "/yag", { op_id: "s3_gec_yag", yag_kg: 95 }, yeni.O, {}, t1 + 5000);
+  const ozetSurumSonra1 = Number(yeni.db.db.prepare("SELECT ozet_surum FROM yaghane WHERE id = 1").get().ozet_surum);
+  check(ozetSurumSonra1 === ozetSurumOnce + 1, "S3 geçmiş gün yağ yazımında ozet_surum 1 arttı");
+  await ikisiniKiyasla("geçmiş gün yağ düzeltme", t1 + 5000);
+
+  await eski.istek("POST", "/api/yaghane/sira/" + gecmisSatir.id + "/duzelt", { op_id: "s3_gec_duz", kasa: 6, kg: 520 }, eski.O, {}, t1 + 6000);
+  await yeni.istek("POST", "/api/yaghane/sira/" + gecmisSatir.id + "/duzelt", { op_id: "s3_gec_duz", kasa: 6, kg: 520 }, yeni.O, {}, t1 + 6000);
+  const ozetSurumSonra2 = Number(yeni.db.db.prepare("SELECT ozet_surum FROM yaghane WHERE id = 1").get().ozet_surum);
+  check(ozetSurumSonra2 === ozetSurumSonra1 + 1, "S3 geçmiş gün kilo düzeltmede ozet_surum 1 arttı");
+  await ikisiniKiyasla("geçmiş gün kilo düzeltme", t1 + 6000);
+
+  // Çoklu Worker örneği simülasyonu: yerel önbelleği silmeden başka örnek DB'de geçmiş günü değiştirip ozet_surum artırırsa
+  await yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, t1 + 7000); // önbelleği ısıt
+  yeni.db.db.prepare("UPDATE sira SET yag_kg = 110 WHERE id = ?").run(gecmisSatir.id);
+  eski.db.db.prepare("UPDATE sira SET yag_kg = 110 WHERE id = ?").run(gecmisSatir.id);
+  yeni.db.db.prepare("UPDATE sira_gun_ozet SET yag_kg = yag_kg + 15 WHERE yaghane_id = 1 AND gun = ?").run(gecmisSatir.gun);
+  yeni.db.db.prepare("UPDATE yaghane SET ozet_surum = ozet_surum + 1, veri_surum = veri_surum + 1 WHERE id = 1").run();
+  await ikisiniKiyasla("çoklu Worker örneği ozet_surum ile anında geçersizleştirme", t1 + 8000);
+
+  // 3) Gün dönümü (04:59 TR → 05:01 TR, gun_baslangic = 05:00) ve 03:00 UTC (06:00 TR) + 00:00 UTC (03:00 TR)
+  const gunDonumuOnce = Date.parse("2026-12-22T01:59:00Z"); // 04:59 TR → 2026-12-21
+  const gunDonumuSonra = Date.parse("2026-12-22T02:01:00Z"); // 05:01 TR → 2026-12-22
+  const utcGeceYarisi = Date.parse("2026-12-22T00:01:00Z"); // 03:01 TR → 2026-12-21 (UTC günü değişti, TR yağhane günü aynı!)
+  const utcUc = Date.parse("2026-12-22T03:00:00Z"); // 06:00 TR → 2026-12-22
+  // Oturum bitişini uzat ki sonraki gün test edilebilsin
+  eski.db.exec("UPDATE oturum SET bitis = " + (utcUc + GUN_MS));
+  yeni.db.exec("UPDATE oturum SET bitis = " + (utcUc + GUN_MS));
+  await ikisiniKiyasla("UTC 00:01 (03:01 TR)", utcGeceYarisi);
+  await ikisiniKiyasla("gün dönümü öncesi 04:59 TR", gunDonumuOnce);
+  await ikisiniKiyasla("gün dönümü sonrası 05:01 TR", gunDonumuSonra);
+  await ikisiniKiyasla("03:00 UTC (06:00 TR)", utcUc);
+
+  // 4) 90 gün temizliği: eski satırlar silinip gun_ozet'e geçerken sezonRandimanOzeti eski=yeni
+  await temizle(eski.db, T + 3 * GUN_MS);
+  await temizle(yeni.db, T + 3 * GUN_MS);
+  const srEski = await sezonRandimanOzeti(eski.db, 1, "2026-12-24");
+  const srYeni = await sezonRandimanOzeti(yeni.db, 1, "2026-12-24");
+  esit(srYeni, srEski, "S3 90 günlük temizlik sonrası gun_ozet devralımı eski=yeni");
+
+  // 5) Yarım göç (Ek 1): sira_gun_ozet var ve bozuk ama goc_durum('sorgu_yuku_hazir') yok → bozuk özet YOK SAYILIR
+  const yarim = await doksanGunOrtam("tam", T);
+  yarim.db.exec("DELETE FROM goc_durum WHERE ad = 'sorgu_yuku_hazir'");
+  yarim.db.exec("UPDATE sira_gun_ozet SET yagli_kg = 9999999, yag_kg = 1, yagsiz = 777");
+  sutunOnbellegiSifirla();
+  siraGunOzetOnbellegiSifirla();
+  const rYarim = await yarim.istek("GET", "/api/yaghane/gun", undefined, yarim.O, {}, T);
+  esit(rYarim.body.ozet.sezon_randiman, rEski0.body.ozet.sezon_randiman, "S3 Ek 1: hazır işareti yoksa bozuk sira_gun_ozet kullanılmaz");
+  esit(rYarim.body.ozet.sezon_yagsiz, rEski0.body.ozet.sezon_yagsiz, "S3 Ek 1: hazır işareti yoksa sezon_yagsiz ham sira'dan gelir");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD18.1 sorgu yükü (sunucu)");

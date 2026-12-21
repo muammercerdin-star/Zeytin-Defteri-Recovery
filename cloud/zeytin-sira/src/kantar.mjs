@@ -3,6 +3,7 @@
 import { bulOzeti, b64u, kodBicimi, rastgele, tokenBicimi, yeniToken } from "./guvenlik.mjs";
 import { durakSutunu, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, gocPatronVar, sutunVar } from "./sema.mjs";
 import { veriSurumArtir } from "./surum.mjs";
+import { siraGunOzetGuncelle } from "./ozet.mjs";
 import { izOlayiYaz, olayKimlik } from "./iz.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
@@ -326,7 +327,7 @@ export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
   }
   const kabulSutunu = (await gocKabulVar(env.DB)) ? ", kabul_id" : "";
   const s = await env.DB.prepare(
-    "SELECT id, durum, kg, yag_kg, teslim, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak" + kabulSutunu + " FROM sira WHERE id = ? AND yaghane_id = ?"
+    "SELECT id, gun, durum, kg, yag_kg, teslim, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak" + kabulSutunu + " FROM sira WHERE id = ? AND yaghane_id = ?"
   ).bind(id, o.yaghane_id).first();
   if (!s) {
     throw new KantarHata(404, "YOK", "Bu müşteri bulunamadı.");
@@ -471,7 +472,11 @@ export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
   if (ureticiDegisti) {
     sonuc.uretici_id = ureticiId;
   }
-  await veriSurumArtir(env.DB, o.yaghane_id);
+  if (s.durum === "bitti" && kiloFarkli(s.kg, netKg) && s.gun) {
+    await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi || Date.now(), o.gun_baslangic), { veriSurum: true });
+  } else {
+    await veriSurumArtir(env.DB, o.yaghane_id);
+  }
   return {
     durum: 200,
     sonuc,
@@ -513,7 +518,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
   await gocKantarGerekli(env.DB);
   await kantarAcikGerekli(env.DB, o.yaghane_id);
   const s = await env.DB.prepare(
-    "SELECT id, durum, kg, yag_kg, teslim, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak FROM sira WHERE id = ? AND yaghane_id = ?"
+    "SELECT id, gun, durum, kg, yag_kg, teslim, brut_kg, ara_kg, dara_kg, plaka_sifreli, tartim_kaynak FROM sira WHERE id = ? AND yaghane_id = ?"
   ).bind(id, o.yaghane_id).first();
   if (!s) {
     throw new KantarHata(404, "YOK", "Bu müşteri bulunamadı.");
@@ -555,7 +560,11 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
       yeni: ara,
       islem: "parca",
     });
-    await veriSurumArtir(env.DB, o.yaghane_id);
+    if (s.durum === "bitti" && kiloFarkli(s.kg, netKg) && s.gun) {
+      await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: true });
+    } else {
+      await veriSurumArtir(env.DB, o.yaghane_id);
+    }
     return { durum: 200, sonuc: { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: ara, kalan_brut_kg: ara } };
   }
   const kasaGelen = tamSayi(sonraki.kasa === undefined && sonraki.kap === "dokme" ? 0 : sonraki.kasa, 0, 500);
@@ -660,7 +669,11 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
       islem: "parca",
     });
   }
-  await veriSurumArtir(env.DB, o.yaghane_id);
+  if (s.durum === "bitti" && kiloFarkli(s.kg, netKg) && s.gun) {
+    await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, gun, { veriSurum: true });
+  } else {
+    await veriSurumArtir(env.DB, o.yaghane_id);
+  }
   return {
     durum: 200,
     sonuc: {

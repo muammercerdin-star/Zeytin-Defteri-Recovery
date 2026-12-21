@@ -9,7 +9,8 @@ import { bulOzeti, b64u, rastgele, yeniToken } from "./guvenlik.mjs";
 import { ARAC_TURU_DESENI } from "./arac.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 import { izOlayiYaz, olayKimlik } from "./iz.mjs";
-import { durakSutunu, gocAracVar, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocAracVar, gocCariVar, gocIzVar, gocKabulVar, gocKantarVar, gocSorguYukuHazir, sutunVar } from "./sema.mjs";
+import { sezonRandimanHesaplaOzet } from "./ozet.mjs";
 import { veriSurumArtir } from "./surum.mjs";
 import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
@@ -143,9 +144,12 @@ export function sezonBaslangici(bugun) {
  * YALNIZ yağı yazılmış (yag_kg > 0) kayıtlar randımana girer; yağı yazılmamışlar yagsiz sayacında döner.
  * Tek UNION ALL sorgusu: /gun K10b bütçesini korur.
  */
-export async function sezonRandimanOzeti(db, yaghaneId, bugun) {
+export async function sezonRandimanOzeti(db, yaghaneId, bugun, secenek = null) {
   if (!bugun || !GUN_DESENI.test(bugun)) {
     return { randiman: null, yagsiz: 0, yagli_kg: 0, yag_kg: 0 };
+  }
+  if (await gocSorguYukuHazir(db)) {
+    return sezonRandimanHesaplaOzet(db, yaghaneId, bugun, secenek || {});
   }
   const bas = sezonBaslangici(bugun);
   const satirlar = (
