@@ -50,6 +50,7 @@ function trSaat(ms) {
 export function yagciIstasyonAcikMi(veri) {
   return Boolean(
     veri &&
+      veri.destek !== true &&
       veri.cihaz &&
       veri.cihaz.rol === "dolum" &&
       veri.ayar &&

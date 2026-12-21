@@ -9,7 +9,8 @@ import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
-import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
+import { cihazIptalCevabiMi, cihazKilidiGeriKoy, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
+import { destekModu, destekOturumunuSonlandir, destekSuresiDolduMu, onbellekDestekTemizle } from "./destekGorunum.js";
 import { nobetEkranKur } from "./nobetEkran.js";
 import { CIKIS_IPTAL_METNI } from "./anahtarGuvenlik.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
@@ -74,6 +75,13 @@ async function yukle() {
     if (cihazIptalCevabiMi(r.status, r.body)) {
       return;
     }
+    const kayitliKilitli = kilitliCihazRoluOku(d);
+    if (destekModu() || kayitliKilitli) {
+      destekOturumunuSonlandir();
+      if (kayitliKilitli === "havuz" || kayitliKilitli === "dolum") {
+        cihazKilidiGeriKoy(kayitliKilitli, document);
+      }
+    }
     if (d.getItem("zs_cihaz_kurulu") === "1") {
       durum.cevrimici = false;
       await ciz();
@@ -82,7 +90,28 @@ async function yukle() {
     window.location.replace("/yaghane/");
     return;
   }
+  if (r && r.status === 304) {
+    const kayitliKilitli = kilitliCihazRoluOku(d);
+    if (r.destekAktif !== true && (kayitliKilitli === "havuz" || kayitliKilitli === "dolum")) {
+      destekOturumunuSonlandir();
+      cihazKilidiGeriKoy(kayitliKilitli, document);
+    }
+    return;
+  }
   if (r && r.status === 200) {
+    if (r.body.destek === true && r.degismedi !== true) {
+      cihazOturumuUygula(r.body, "havuzcu", d);
+      if (typeof window !== "undefined" && window.location) {
+        window.location.replace("/yaghane/ofis.html");
+      }
+      return;
+    }
+    const kayitliKilitli = kilitliCihazRoluOku(d);
+    if (r.degismedi === true && r.body.destek !== true && (kayitliKilitli === "havuz" || kayitliKilitli === "dolum") && !(r.body.cihaz && r.body.cihaz.rol)) {
+      destekOturumunuSonlandir();
+      cihazKilidiGeriKoy(kayitliKilitli, document);
+      return;
+    }
     const cihaz = cihazOturumuUygula(r.body, "havuzcu", d);
     if (cihaz && cihaz.rol !== "havuz" && cihaz.rol !== "dolum") {
       return;
@@ -92,7 +121,10 @@ async function yukle() {
     if (!cihaz) {
       yardimVerisi(r.body);
     }
-    d.setItem("zs_son_liste", JSON.stringify(r.body));
+    // YD18.2 güvenlik: destek: true bilgisi localStorage'a yazılmaz.
+    if (r.body.destek !== true) {
+      d.setItem("zs_son_liste", JSON.stringify(onbellekDestekTemizle(r.body)));
+    }
     defter().temizle();
     if (durum.anahtarDurumu === null || durum.anahtarIzi !== r.body.ayar.anahtar_izi) {
       durum.anahtarIzi = r.body.ayar.anahtar_izi;
@@ -112,12 +144,20 @@ async function yukle() {
     }
   } else {
     durum.cevrimici = false;
+    if (destekModu() && destekSuresiDolduMu(Date.now())) {
+      destekOturumunuSonlandir();
+    }
+    const kayitliKilitli = kilitliCihazRoluOku(d);
+    if (!destekModu() && (kayitliKilitli === "havuz" || kayitliKilitli === "dolum")) {
+      cihazKilidiGeriKoy(kayitliKilitli, document);
+    }
     if (r && r.body && kesintiKoduMu(r.body.kod) && r.body.mesaj) {
       mesajGoster(r.body.mesaj, "uyari", { kod: r.body.kod });
     }
     if (!durum.veri) {
       try {
-        durum.veri = JSON.parse(d.getItem("zs_son_liste") || "null");
+        const sakli = JSON.parse(d.getItem("zs_son_liste") || "null");
+        durum.veri = onbellekDestekTemizle(sakli);
       } catch {
         durum.veri = null;
       }
@@ -754,7 +794,7 @@ function basla() {
   qrAnahtariniAl();
   const kilitli = kilitliCihazRoluOku(d);
   if (kilitli === "havuz" || kilitli === "dolum") {
-    cihazDomKilitle(kilitli, document);
+    document.documentElement.classList.add("cihaz-oturumu", "cihaz-rol-" + kilitli);
   }
   durum.istasyon = istasyonKur({
     depo: d,

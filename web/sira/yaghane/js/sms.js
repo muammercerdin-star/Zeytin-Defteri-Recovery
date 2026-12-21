@@ -48,7 +48,7 @@ function kabulAcikMi(veri) {
 }
 
 function kantarCihaziMi(veri) {
-  return Boolean(veri && veri.cihaz && veri.cihaz.rol === "kantar");
+  return Boolean(veri && veri.destek !== true && veri.cihaz && veri.cihaz.rol === "kantar");
 }
 
 function mesaj(metin, tur) {

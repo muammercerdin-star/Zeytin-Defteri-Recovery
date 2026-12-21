@@ -22,15 +22,63 @@ export const DESTEK_YASAK_DUGMELER = ".destek-yasak, #yeni-ac, #ust-masraf-gir, 
 
 const durum = { destek: false, bitis: null, serit: null, koruma: false };
 
-/** Bu sekme destek oturumunda mı. */
+/** Bu sekme sunucunun taze 200 cevabıyla doğruladığı destek oturumunda mı. */
 export function destekModu() {
   return durum.destek;
+}
+
+/** Doğrulanmış destek oturumunun bitiş zamanı (ms) veya null. */
+export function destekBitisi() {
+  return durum.bitis;
+}
+
+/** Destek oturumunun bitiş zamanı geçmiş mi (saf zaman denetimi). */
+export function destekSuresiDolduMu(simdi = Date.now()) {
+  if (!durum.destek || durum.bitis === null) {
+    return false;
+  }
+  const an = Number(simdi);
+  return Number.isFinite(an) && Number(durum.bitis) <= an;
+}
+
+/**
+ * YD18.2: 304 cevabında destek durumu denetimi.
+ * - 304 tek başına kapalı kilidi ASLA açmaz (durum.destek false ise false döner).
+ * - Önceden taze 200 ile açılmışsa mevcut durumu korur, ancak bitis <= simdi ise hemen kapatır.
+ */
+export function destekOtuzDortDenetle(simdi = Date.now()) {
+  if (!durum.destek) {
+    return false;
+  }
+  if (destekSuresiDolduMu(simdi)) {
+    destekOturumunuSonlandir();
+    return false;
+  }
+  return true;
+}
+
+/** Destek oturumunu istemcide sonlandırır (401, süre dolumu veya kapanış). Cihaz işaretlerine dokunmaz. */
+export function destekOturumunuSonlandir() {
+  durum.destek = false;
+  durum.bitis = null;
+  seritCiz();
+}
+
+/** Önbelleğe yazılacak veya önbellekten okunacak /gun nesnesinden destek kilit alanlarını ayıklar. */
+export function onbellekDestekTemizle(veri) {
+  if (!veri || typeof veri !== "object") {
+    return veri;
+  }
+  const kopya = { ...veri };
+  delete kopya.destek;
+  delete kopya.destek_bitis;
+  return kopya;
 }
 
 /** Yalnız testler için. */
 export function destekModunuAyarla(acik, bitis) {
   durum.destek = Boolean(acik);
-  durum.bitis = bitis || null;
+  durum.bitis = Number.isFinite(Number(bitis)) ? Number(bitis) : null;
 }
 
 /**
@@ -207,12 +255,32 @@ async function destekOturumunuKapat() {
   location.href = "/destek/";
 }
 
-/** ortak.js api(): her başarılı /gun cevabında. */
-export function destekGunGeldi(body) {
+/**
+ * ortak.js api(): yalnız ağdan yeni gelen 200 /gun cevabında kilidi açar.
+ * 304, gunOnbellek veya çevrimdışı önbellek tek başına destek oturumunu açamaz.
+ */
+export function destekGunGeldi(body, secenek = {}) {
   if (!body || typeof body !== "object") {
     return;
   }
-  durum.destek = body.destek === true;
-  durum.bitis = durum.destek ? body.destek_bitis || null : null;
+  const an = Number.isFinite(Number(secenek.simdi))
+    ? Number(secenek.simdi)
+    : Number.isFinite(Number(body.simdi))
+      ? Number(body.simdi)
+      : Date.now();
+  if (secenek.otuzDort === true) {
+    destekOtuzDortDenetle(an);
+    return;
+  }
+  if (secenek.agdan200 !== true) {
+    if (destekSuresiDolduMu(an)) {
+      destekOturumunuSonlandir();
+    }
+    return;
+  }
+  const bitis = Number.isFinite(Number(body.destek_bitis)) ? Number(body.destek_bitis) : null;
+  const gecerliBitis = bitis === null || bitis > an;
+  durum.destek = body.destek === true && gecerliBitis;
+  durum.bitis = durum.destek ? bitis : null;
   seritCiz();
 }

@@ -37,6 +37,7 @@ function kgYaz(n) {
 export function kantarIstasyonAcikMi(veri) {
   return Boolean(
     veri &&
+      veri.destek !== true &&
       veri.cihaz &&
       veri.cihaz.rol === "kantar" &&
       veri.ayar &&

@@ -23,13 +23,13 @@ import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
 // YD9.1-D1: destek oturumunda yasak sayfalar menüde yok, adresle de açılmaz.
 import { destekModu, destekYasakMesaji } from "./destekGorunum.js";
-// YD12.1 (S7): kantar cihazında menü ve ofis düğmeleri DOM'a hiç eklenmez.
-import { cihazDomKilitle, kilitliCihazRoluOku } from "./cihazEkran.js";
+// YD12.1 (S7) + YD18.2: kantar cihazında menü ve ofis düğmeleri DOM'a hiç eklenmez; destek oturumunda kilit uygulanmaz.
+import { cihazDomKilitle, etkinCihazRolu, kilitliCihazRoluOku } from "./cihazEkran.js";
 // YD18 (D1): Sol menü altında sabit "Yardım ve destek" düğmesi ve çekmece paneli.
 import { yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
 
 const SAAT_MS = 15000;
-const panel = { kuruldu: false, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null, cihazRol: null, kantarKilitli: false };
+const panel = { kuruldu: false, cihazBekliyor: false, bekleyenYardim: null, arayuz: null, sayfa: null, kimlik: null, veri: null, anahtarDurumu: null, menuIzi: "", kaplar: new Map(), ozelUst: false, kapat: null, cihazRol: null, kantarKilitli: false };
 
 function $(id) {
   return document.getElementById(id);
@@ -336,15 +336,7 @@ function panelCihazKilitle() {
   kantarSayfa("kantar");
 }
 
-function kur() {
-  const main = document.querySelector("main.genis");
-  if (!main || !$("tablo")) {
-    return;
-  }
-  if (kilitliCihazRoluOku() === "kantar") {
-    kantarKabuguKur(main);
-    return;
-  }
+function tamKabuguKur(main) {
   const p = parcalariTopla(main);
   const kabuk = yeni("div", "panel-kabuk");
   kabuk.id = "panel-kabuk";
@@ -356,6 +348,7 @@ function kur() {
   icerik.append(main);
   kabuk.append(telefonCubukKur(), yan, icerik);
   panel.kuruldu = true;
+  panel.kantarKilitli = false;
   v6Kur(panel.kaplar);
   menuCiz();
   saatCiz();
@@ -382,6 +375,30 @@ function kur() {
     }, true);
   }
   yonlendir(false);
+  document.documentElement.classList.add("panel-hazir");
+}
+
+function kur() {
+  const main = document.querySelector("main.genis");
+  if (!main || !$("tablo")) {
+    return;
+  }
+  // YD18.2: Kayıtlı kilitli cihazda /gun yanıtı gelmeden önce DOM erken silinmez ve tam kabuk açılmaz;
+  // sunucu 200 ile destek: true dönerse tam kabuk, cihaz kilidi dönerse kantar kabuğu kurulur.
+  if (kilitliCihazRoluOku()) {
+    panel.cihazBekliyor = true;
+    return;
+  }
+  tamKabuguKur(main);
+}
+
+/** YD18.2: Destek oturumu kapandığında veya 401/304 süre dolumunda kantar kilidini anında geri uygular. */
+export function panelCihazKilidiniUygula() {
+  panel.cihazBekliyor = false;
+  if (!yeniGorunumMu() && !panel.kuruldu) {
+    return;
+  }
+  panelCihazKilitle();
   document.documentElement.classList.add("panel-hazir");
 }
 
@@ -664,7 +681,7 @@ function ustBaslik(ad, ust) {
 /** Arama başka sayfadayken yazılırsa Canlı sıra açılır; kutu temizlenince bulunulan sayfada kalınır (B3). */
 function aramaSayfasi() {
   const araEl = $("ara");
-  const hedef = aramaHedefSayfa(araEl ? araEl.value : "", panel.sayfa, panel.kantarKilitli);
+  const hedef = aramaHedefSayfa(araEl ? araEl.value : "", panel.sayfa, panel.kantarKilitli, destekModu());
   if (!hedef) {
     return;
   }
@@ -761,10 +778,26 @@ function kullaniciYaz(ben, yetki) {
  * ofis.js her yüklemeden sonra çağırır (aynı /api/yaghane/gun cevabı; ek istek yok). Eski görünümde hiçbir şey yapmaz.
  */
 export function panelVerisi(veri, anahtarDurumu) {
+  const etkinRol = etkinCihazRolu(veri);
+  if (panel.cihazBekliyor) {
+    const main = document.querySelector("main.genis");
+    panel.cihazBekliyor = false;
+    if (main) {
+      if (etkinRol === "kantar") {
+        kantarKabuguKur(main);
+      } else if ($("tablo")) {
+        tamKabuguKur(main);
+      }
+      if (panel.bekleyenYardim) {
+        panel.arayuz = tamYardimBagla(panel.bekleyenYardim);
+        panel.bekleyenYardim = null;
+      }
+    }
+  }
   if (!panel.kuruldu) {
     return;
   }
-  if (veri && veri.cihaz && veri.cihaz.rol === "kantar") {
+  if (etkinRol === "kantar") {
     panelCihazKilitle();
     panel.veri = veri;
     panel.anahtarDurumu = anahtarDurumu || null;
@@ -812,14 +845,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   }
 }
 
-/**
- * ofis.js açılışta bir kez verir: adOf(s) (adı bu bilgisayarda çözer) ve bittiYagYaz(id) (Canlı sıradaki "Bitti"nin
- * aynısı, ardından mevcut yağ formu). Eski görünümde hiçbir şey yapmaz.
- */
-export function panelBagla(yardim) {
-  if (!panel.kuruldu) {
-    return;
-  }
+function tamYardimBagla(yardim) {
   panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
   panel.qrKapat = yardim && yardim.qrKapat ? yardim.qrKapat : null;
   panel.aramaTemizle = yardim && yardim.aramaTemizle ? yardim.aramaTemizle : null;
@@ -874,6 +900,31 @@ export function panelBagla(yardim) {
       yeniMusteri(secim);
     },
   };
+}
+
+/**
+ * ofis.js açılışta bir kez verir: adOf(s) (adı bu bilgisayarda çözer) ve bittiYagYaz(id) (Canlı sıradaki "Bitti"nin
+ * aynısı, ardından mevcut yağ formu). Eski görünümde hiçbir şey yapmaz.
+ */
+export function panelBagla(yardim) {
+  if (panel.cihazBekliyor) {
+    panel.bekleyenYardim = yardim;
+    return {
+      teslimGeri() {
+        return panel.arayuz && panel.arayuz.teslimGeri ? panel.arayuz.teslimGeri() : undefined;
+      },
+      yeniMusteriAc(secim) {
+        if (panel.arayuz && panel.arayuz.yeniMusteriAc) {
+          panel.arayuz.yeniMusteriAc(secim);
+        }
+      },
+    };
+  }
+  if (!panel.kuruldu) {
+    return;
+  }
+  panel.arayuz = tamYardimBagla(yardim);
+  return panel.arayuz;
 }
 
 if (typeof document !== "undefined") {

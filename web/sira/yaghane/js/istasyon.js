@@ -208,7 +208,7 @@ export function istasyonKur(b) {
 
   function kilitliRolBul() {
     const v = b.veri();
-    return v && v.cihaz && (v.cihaz.rol === "havuz" || v.cihaz.rol === "dolum") ? v.cihaz.rol : null;
+    return v && v.destek !== true && v.cihaz && (v.cihaz.rol === "havuz" || v.cihaz.rol === "dolum") ? v.cihaz.rol : null;
   }
 
   function dolumOkut(satir) {

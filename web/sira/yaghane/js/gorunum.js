@@ -88,10 +88,17 @@
 
   var d = depo();
   var kok = document.documentElement;
+  // YD18.2: İlk boyamada kilitli cihaz rolü (kantar / havuz / dolum) geçici gizleme sınıfı alır;
+  // hiçbir istemci bayrağı ya da adres parametresi bu kilidi açmaz. Kilidi yalnız sunucunun 200 /gun
+  // cevabındaki destek: true kaldırır; zs_cihaz_* işaretleri değiştirilmez ve silinmez.
   var cihazRol = kayitliAnahtar(d, "zs_cihaz_rol");
+  var kilitliCihaz = cihazRol === "kantar" || cihazRol === "havuz" || cihazRol === "dolum";
   if (cihazRol === "kantar") {
     kok.classList.add("cihaz-oturumu");
     kok.classList.add("cihaz-rol-kantar");
+  } else if (kilitliCihaz) {
+    kok.classList.add("cihaz-oturumu");
+    kok.classList.add("cihaz-rol-" + cihazRol);
   }
   eskiAdiAktar(d);
   var secim = adrestenSecim();
@@ -105,14 +112,14 @@
   }
   kok.classList.add("yeni-panel");
   // Saha modu (T15 + YD17.1 K6): yalnız yeni görünümde geçerlidir; ?saha=1|0 > localStorage "zd_saha_modu" > AÇIK.
-  // YD12.1 (S7): kantar cihazında Saha modu hiçbir zaman açılmaz.
+  // YD12.1 (S7) + YD18.2: kilitli cihazda Saha modu ilk boyamada açılmaz.
   var sahaSecim = adrestenSaha();
   if (sahaSecim !== null) {
     anahtarKaydet(d, SAHA_ANAHTAR, sahaSecim);
   } else {
     sahaSecim = kayitliAnahtar(d, SAHA_ANAHTAR);
   }
-  if (sahaSecim !== "0" && cihazRol !== "kantar") {
+  if (sahaSecim !== "0" && !kilitliCihaz) {
     kok.classList.add("saha-modu");
   }
   // panel.js yüklenemezse içerik sonsuza dek gizli kalmasın.

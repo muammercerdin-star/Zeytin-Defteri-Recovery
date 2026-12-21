@@ -69,6 +69,9 @@ function aracAnahtarAl() {
 }
 
 function kantarCihaziMi() {
+  if (ap.veri && ap.veri.destek === true) {
+    return false;
+  }
   const d = ap.yardim && ap.yardim.durum ? ap.yardim.durum : {};
   if (d.kantarCihazi) {
     return true;

@@ -1037,7 +1037,7 @@ function bolumKorumaliMi(kap) {
 }
 
 function kantarIstasyonModuMu() {
-  return Boolean(kb.veri && kb.veri.cihaz && kb.veri.cihaz.rol === "kantar" && kabulAcikMi());
+  return Boolean(kb.veri && kb.veri.destek !== true && kb.veri.cihaz && kb.veri.cihaz.rol === "kantar" && kabulAcikMi());
 }
 
 function bolumIcerigiCiz(kap, onek, zorla) {

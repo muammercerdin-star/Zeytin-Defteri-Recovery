@@ -172,11 +172,11 @@ function esit(a, b, m) {
   esit(GO.gunOnbellekDurumu().dolu, false, "401 sonrası önbellek temizlenir");
 }
 
-// ===================================================================== 4) Sürüm ve önbellek listesi (zs-57)
+// ===================================================================== 4) Sürüm ve önbellek listesi (zs-58)
 {
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SR.SURUM, "zs-57", "surum.js = zs-57");
-  check(sw.includes('const SURUM = "zs-57";'), "sw.js = zs-57");
+  esit(SR.SURUM, "zs-58", "surum.js = zs-58");
+  check(sw.includes('const SURUM = "zs-58";'), "sw.js = zs-58");
   check(sw.includes('"/yaghane/js/gunOnbellek.js"'), "sw.js DOSYALAR içinde gunOnbellek.js var");
 }
 

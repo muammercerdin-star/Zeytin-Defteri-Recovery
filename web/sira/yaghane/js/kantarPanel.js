@@ -2341,7 +2341,7 @@ function acikTartimlarKarti() {
 }
 
 function kantarIstasyonModuMu() {
-  return Boolean(kp.veri && kp.veri.cihaz && kp.veri.cihaz.rol === "kantar" && kabulAcikMi());
+  return Boolean(kp.veri && kp.veri.destek !== true && kp.veri.cihaz && kp.veri.cihaz.rol === "kantar" && kabulAcikMi());
 }
 
 function kantarSayfasiCiz(zorla = false) {

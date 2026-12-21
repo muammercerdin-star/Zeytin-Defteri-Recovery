@@ -149,11 +149,11 @@ export function yeniAcHedefSayfa(sayfa, sahaModu) {
 export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
 
 /**
- * YD17.2 (B3): Üst aramaya yazınca gidilecek sayfa. Kutu temizlenince (boş metin) bulunulan sayfada kalınır
- * (Canlı sıra'ya atlamaz); arama sayfalarındayken de yerinde kalır.
+ * YD17.2 (B3) + YD18.2: Üst aramaya yazınca gidilecek sayfa. Kutu temizlenince (boş metin) bulunulan sayfada kalınır
+ * (Canlı sıra'ya atlamaz); arama sayfalarındayken de yerinde kalır. Destek oturumunda kantar kilidi uygulanmaz.
  */
-export function aramaHedefSayfa(metin, mevcutSayfa, kantarKilitli) {
-  if (kantarKilitli) {
+export function aramaHedefSayfa(metin, mevcutSayfa, kantarKilitli, destek = false) {
+  if (kantarKilitli && !destek) {
     return null;
   }
   if (!String(metin || "").trim()) {
@@ -191,11 +191,11 @@ export function ogeAdi(o, ayar) {
  */
 export function gorunurOgeler(menu, ayar, secenek) {
   const a = ayar || {};
+  const destek = Boolean(secenek && secenek.destek);
   const cihazRol = secenek && secenek.cihazRol ? String(secenek.cihazRol) : "";
-  if (cihazRol === "kantar" || cihazRol === "havuz" || cihazRol === "dolum") {
+  if (!destek && (cihazRol === "kantar" || cihazRol === "havuz" || cihazRol === "dolum")) {
     return [];
   }
-  const destek = Boolean(secenek && secenek.destek);
   return menu.filter((o) => {
     if (destek && DESTEK_YASAK_SAYFALAR.includes(o.id)) {
       return false;
@@ -229,12 +229,13 @@ export function menuGruplari(ogeler) {
  * YD9.1-D1: secenek.destek ise yasak sayfa (ve "#yeni") varsayılana düşer, cevapta destekYasak: true olur.
  */
 export function sayfaCoz(hash, ayar, secenek) {
+  const destek = Boolean(secenek && secenek.destek);
   const cihazRol = secenek && secenek.cihazRol ? String(secenek.cihazRol) : "";
-  if (cihazRol === "kantar") {
+  if (!destek && cihazRol === "kantar") {
     return { sayfa: "kantar", eylem: null, cihazKilitli: true };
   }
   const c = sayfaCozTemel(hash, ayar);
-  if (secenek && secenek.destek && (c.eylem === "yeni" || DESTEK_YASAK_SAYFALAR.includes(anaSayfa(c.sayfa)))) {
+  if (destek && (c.eylem === "yeni" || DESTEK_YASAK_SAYFALAR.includes(anaSayfa(c.sayfa)))) {
     return { sayfa: VARSAYILAN_SAYFA, eylem: null, destekYasak: true };
   }
   return c;

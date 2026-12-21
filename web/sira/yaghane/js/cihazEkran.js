@@ -250,9 +250,42 @@ function cihazStilYukle() {
   document.head.append(link);
 }
 
+/**
+ * YD18.2: /gun cevabındaki etkin cihaz bilgisi. Sunucunun doğruladığı destek oturumunda (veri.destek === true)
+ * cihaz kilidi uygulanmaz → null döner.
+ */
+export function etkinCihaz(veri) {
+  if (!veri || typeof veri !== "object" || veri.destek === true) {
+    return null;
+  }
+  return veri.cihaz && veri.cihaz.rol ? veri.cihaz : null;
+}
+
+/** YD18.2: /gun cevabındaki etkin cihaz rolü; destek oturumunda null. */
+export function etkinCihazRolu(veri) {
+  const c = etkinCihaz(veri);
+  return c ? String(c.rol) : null;
+}
+
+/**
+ * YD18.2: Destek oturumu kapandığında, süresi dolduğunda veya ağ erişilemezken kilitli cihazı (kantar/havuz/dolum)
+ * eski kilitli haline geri döndürür; localStorage'daki cihaz işaretlerine dokunmaz.
+ */
+export function cihazKilidiGeriKoy(rol, doc) {
+  if (!KILITLI_CIHAZ_ROLLERI.includes(rol)) {
+    return 0;
+  }
+  const belge = doc || (typeof document !== "undefined" ? document : null);
+  cihazStilYukle();
+  if (belge && belge.documentElement && belge.documentElement.classList) {
+    belge.documentElement.classList.add("cihaz-oturumu", "cihaz-rol-" + rol);
+  }
+  return cihazDomKilitle(rol, belge);
+}
+
 /** Cihaz oturumunu bu sayfaya uygular: sınıfları koyar, yanlış sayfadaysa doğru ekrana yönlendirir. */
 export function cihazOturumuUygula(veri, sayfa, d) {
-  const cihaz = veri && veri.cihaz;
+  const cihaz = etkinCihaz(veri);
   const kok = typeof document !== "undefined" ? document.documentElement : null;
   if (!cihaz || !cihaz.rol) {
     if (kok) {

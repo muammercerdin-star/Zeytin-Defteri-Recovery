@@ -141,16 +141,22 @@ export function gunZamanGuncelle(veri, simdi) {
   };
 }
 
-/** Son tam /gun yanıtını ve ETag değerini belleğe kaydeder. */
+/**
+ * Son tam /gun yanıtını ve ETag değerini belleğe kaydeder.
+ * YD18.2 güvenlik: destek: true oturumu önbelleğe "kilit açık" anlamında yazılmaz; önbellek temizlenir.
+ */
 export function gunOnbellekKaydet(etag, veri, simdi = Date.now()) {
-  if (!etag || !veri || typeof veri !== "object") {
+  if (!etag || !veri || typeof veri !== "object" || veri.destek === true) {
     durum.etag = null;
     durum.veri = null;
     durum.sonTamZaman = 0;
     return;
   }
+  const temiz = { ...veri };
+  delete temiz.destek;
+  delete temiz.destek_bitis;
   durum.etag = String(etag);
-  durum.veri = veri;
+  durum.veri = temiz;
   durum.sonTamZaman = Number(simdi) || Date.now();
 }
 
@@ -183,7 +189,7 @@ export function gunIfNoneMatch(simdi = Date.now()) {
   return durum.etag;
 }
 
-/** Sunucudan 304 gelince önbellekteki veriyi yeni sunucu zamanıyla günceller ve döner. */
+/** Sunucudan 304 gelince önbellekteki veriyi yeni sunucu zamanıyla günceller; destek alanını asla taşımaz. */
 export function gunOtuzDortUygula(yeniEtag, sunucuSimdi) {
   if (!durum.veri) {
     return null;
@@ -192,6 +198,10 @@ export function gunOtuzDortUygula(yeniEtag, sunucuSimdi) {
     durum.etag = String(yeniEtag);
   }
   const taze = gunZamanGuncelle(durum.veri, sunucuSimdi);
+  if (taze && typeof taze === "object") {
+    delete taze.destek;
+    delete taze.destek_bitis;
+  }
   durum.veri = taze;
   return taze;
 }

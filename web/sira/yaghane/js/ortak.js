@@ -7,7 +7,7 @@ import { apiHatasi, buSayfa, hataGonder } from "./hataBildir.js";
 import { KESINTI_BEKLEME_MS, cloudflareCevapGovdesi, cloudflareHataKodu, kesintiKoduMu } from "./hataKodlari.js";
 import { gunGeldi, istekBasladi, istekBitti } from "./guncelle.js";
 import { gunIfNoneMatch, gunOnbellekKaydet, gunOnbellekTemizle, gunOtuzDortUygula } from "./gunOnbellek.js";
-import { DESTEK_YASAK_METNI, destekGunGeldi, destekYasakIstek, destekYasakMesaji } from "./destekGorunum.js";
+import { DESTEK_YASAK_METNI, destekBitisi, destekGunGeldi, destekOtuzDortDenetle, destekYasakIstek, destekYasakMesaji } from "./destekGorunum.js";
 import { destekEkraniGunGeldi } from "./destekEkrani.js";
 import { ANAHTAR_UYUSMAZ_MESAJ, anahtarUyusmazGoster, anahtarUyusmazMi, apiCihazIptalDenetle } from "./cihazEkran.js";
 import { SURUM } from "./surum.js";
@@ -215,26 +215,41 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
   }
   // YD9.1-A4: destek ekranının "bağlantı süresi" ve "saat farkı" ölçümü bu isteğin kendisidir.
   const olcum = { rtt_ms: anMs() - bas, bitis: Date.now() };
-  // YD18.1 (S1): /gun 304 Not Modified — veri değişmedi; zamana bağlı alanlar yerel güncellenir.
+  // YD18.1 (S1) + YD18.2: /gun 304 Not Modified — veri değişmedi; 304 tek başına destek kilidini açamaz,
+  // mevcut destek oturumunun bitişi geçmişse kilidi hemen geri koyar.
   if (gunMu && res.status === 304) {
     if (zamanlayici) {
       clearTimeout(zamanlayici);
     }
     const hdr = res.headers && typeof res.headers.get === "function" ? res.headers : null;
     const sunucuZaman = hdr ? Number(hdr.get("X-Sunucu-Zaman")) : NaN;
+    const an = Number.isFinite(sunucuZaman) && sunucuZaman > 0 ? sunucuZaman : olcum.bitis;
     const yeniEtag = hdr ? hdr.get("ETag") : null;
-    const taze = gunOtuzDortUygula(yeniEtag, Number.isFinite(sunucuZaman) && sunucuZaman > 0 ? sunucuZaman : olcum.bitis);
+    const destekAktif = destekOtuzDortDenetle(an);
+    const taze = gunOtuzDortUygula(yeniEtag, an);
     if (taze) {
+      if (destekAktif) {
+        taze.destek = true;
+        taze.destek_bitis = destekBitisi();
+      } else {
+        delete taze.destek;
+        delete taze.destek_bitis;
+      }
       if (kesinti.kod) {
         kesintiKapatVeKaydet(yol, olcum.bitis);
       }
       sonOlcum.rttMs = olcum.rtt_ms;
       sonOlcum.zaman = olcum.bitis;
       gunGeldi(taze);
-      destekGunGeldi(taze);
       destekEkraniGunGeldi(taze, olcum);
-      return { status: 200, body: taze, degismedi: true };
+      return { status: 200, body: taze, degismedi: true, destekAktif };
     }
+    if (kesinti.kod) {
+      kesintiKapatVeKaydet(yol, olcum.bitis);
+    }
+    sonOlcum.rttMs = olcum.rtt_ms;
+    sonOlcum.zaman = olcum.bitis;
+    return { status: 304, body: null, degismedi: true, destekAktif };
   }
   let hamMetin = "";
   let body = null;
@@ -295,11 +310,12 @@ export async function api(yol, yontem = "GET", govde, secenek = {}) {
   if (gunMu && res.ok && body) {
     const hdr = res.headers && typeof res.headers.get === "function" ? res.headers : null;
     const etag = hdr ? hdr.get("ETag") : null;
+    const sunucuAn = Number.isFinite(Number(body.simdi)) ? Number(body.simdi) : olcum.bitis;
     gunOnbellekKaydet(etag, body, olcum.bitis);
     sonOlcum.rttMs = olcum.rtt_ms;
     sonOlcum.zaman = olcum.bitis;
     gunGeldi(body);
-    destekGunGeldi(body);
+    destekGunGeldi(body, { agdan200: true, simdi: sunucuAn });
     destekEkraniGunGeldi(body, olcum);
     if (body.yaghane && body.yaghane.kisa_ad) {
       await yerelIziGuncelle(depo(), body.yaghane.kisa_ad).catch(() => {});

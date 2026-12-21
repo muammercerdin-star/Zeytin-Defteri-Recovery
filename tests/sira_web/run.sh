@@ -54,3 +54,5 @@ node --no-warnings tests/sira_web/destek_konsol_yd18.mjs
 node --no-warnings tests/sira_web/sorgu_yuku.mjs
 # YD18.2 (A): Destek merkezi (/destek/) telefon ve geniş ekran düzeni (1100 px / 760 px, kartlar, kaydırma kabı).
 node --no-warnings tests/sira_web/yd18_2_konsol.mjs
+# YD18.2 (B): Destek oturumunda cihaz kilidi atlama, cihaz işaretlerini koruma ve 304/önbellek güvenliği (zs-58).
+node --no-warnings tests/sira_web/yd18_2_cihaz_destek.mjs

@@ -5,13 +5,13 @@ import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir,
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
 import { bitenleriGrupla, kisaGunTarih } from "./ozet.js";
-import { panelBagla, panelVerisi } from "./panel.js";
+import { panelBagla, panelCihazKilidiniUygula, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
 import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
-import { adGosterimi } from "./destekGorunum.js";
+import { adGosterimi, destekModu, destekOturumunuSonlandir, destekSuresiDolduMu } from "./destekGorunum.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
 import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
@@ -36,8 +36,8 @@ import { kantarIstasyonKur } from "./kantarIstasyon.js";
 import { etiketKuyruguKur } from "./etiketKuyrugu.js";
 import { dolumAyarBagla, dolumAyarVerisi } from "./dolumAyar.js";
 import { KANTAR_YENILEME_MS } from "./kantarIstasyonHesap.js";
-// YD11: cihaz kurulumu, cihaz listesi, kurtarma kartı ve ilk fabrika kurulum sihirbazı.
-import { cihazDomKilitle, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
+// YD11 + YD18.2: cihaz kurulumu, cihaz listesi, kurtarma kartı, ilk kurulum sihirbazı ve destek kilidi.
+import { cihazKilidiGeriKoy, cihazIptalCevabiMi, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
 import { cihazPanelCiz } from "./cihazPanel.js";
 import { kurtarmaKartiBolumuEkle, kurtarmaKartiOkutEkle } from "./kurtarma.js";
 import { sihirbazDenetle } from "./sihirbaz.js";
@@ -73,6 +73,9 @@ const durum = {
   cikisZamanlayici: null,
   yenilemeZamanlayici: null,
   kantarCihazi: false,
+  ofisEklentileriKuruldu: false,
+  kullanicilarYuklendi: false,
+  baslatilanSaha: false,
   eskiKasaBagli: false,
   kantarIstasyon: null,
   personelAnahtar: null,
@@ -148,11 +151,94 @@ function defter() {
   return new TelefonDefteri(d, durum.veri ? durum.veri.gun : "bilinmiyor");
 }
 
+/** YD18.2: Kayıtlı kilitli cihazda ofis eklentileri yalnız sunucu kilitli cihaz dönmediğinde (ör. 200 destek: true) kurulur. */
+function ofisEklentileriniKur(veri) {
+  if (!durum.ofisEklentileriKuruldu) {
+    durum.ofisEklentileriKuruldu = true;
+    if ($("rapor-aralik")) {
+      raporKur(() => (durum.veri ? durum.veri.yaghane.kisa_ad : ""));
+    }
+    if (!durum.baslatilanSaha && document.documentElement.classList.contains("saha-modu")) {
+      durum.baslatilanSaha = true;
+      sahaBaslat({ d, durum, adOf, islem, baslatYap, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
+    }
+    if (!durum.etiketKuyrugu) {
+      durum.etiketKuyrugu = etiketKuyruguKur({
+        depo: d,
+        el,
+        dugme,
+        adOf,
+        fisBas,
+        yagEtiketi58Yazdir,
+        yagEtiketiA4Yazdir,
+        satirBilgisi: (s, ad) => ({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) }),
+      });
+    }
+    if (!durum.istasyon) {
+      durum.istasyon = ofisIstasyonBagla({
+        veri: () => durum.veri,
+        adOf,
+        teslimEt: (s) => teslimEt(s, "/api/yaghane/sira/" + s.id + "/"),
+        mesaj: mesajGoster,
+        yukle,
+      });
+    }
+    yardimBagla({ kantarOku: kantarKiloOku, mesajGoster });
+    if (!document.documentElement.classList.contains("yeni-panel")) {
+      const ustDugmeler = document.querySelector(".ust .dugmeler");
+      if (ustDugmeler && !document.getElementById("yardim-destek-dugme")) {
+        ustDugmeler.append(yardimDugmesiOlustur("eski-gorunum"));
+      }
+    }
+  }
+  if (!durum.kullanicilarYuklendi && (!veri || !veri.destek)) {
+    durum.kullanicilarYuklendi = true;
+    kullanicilariYukle();
+  }
+}
+
+/** YD18.2: Destek oturumu kapanınca, 401 dönünce veya bitiş süresi dolunca cihazı eski kilitli haline döndürür. */
+function cihazKilidiniGeriUygula(rol) {
+  destekOturumunuSonlandir();
+  if (rol === "kantar") {
+    durum.kantarCihazi = true;
+    cihazKilidiGeriKoy("kantar", document);
+    panelCihazKilidiniUygula();
+    eskiKantarHazirla();
+    return;
+  }
+  if (rol === "havuz" || rol === "dolum") {
+    cihazKilidiGeriKoy(rol, document);
+  }
+}
+
+/** YD18.2: Destek oturumu bitişi geçmişse sunucu cevabını beklemeden kilidi geri koyar. */
+function destekSureDenetle() {
+  if (!destekModu() || !destekSuresiDolduMu(Date.now())) {
+    return;
+  }
+  const kayitli = kilitliCihazRoluOku(d);
+  if (kayitli) {
+    cihazKilidiniGeriUygula(kayitli);
+  } else {
+    destekOturumunuSonlandir();
+  }
+}
+
 async function yukle() {
+  destekSureDenetle();
   const r = await api("/api/yaghane/gun", "GET", undefined, { zamanAsimiMs: GUN_ZAMAN_ASIMI_MS }).catch(() => null);
   if (r && r.status === 401) {
     if (cihazIptalCevabiMi(r.status, r.body)) {
       return;
+    }
+    const kayitliKilitli = kilitliCihazRoluOku(d);
+    if (destekModu() || kayitliKilitli) {
+      if (kayitliKilitli) {
+        cihazKilidiniGeriUygula(kayitliKilitli);
+      } else {
+        destekOturumunuSonlandir();
+      }
     }
     if (d.getItem("zs_cihaz_kurulu") === "1") {
       if (durum.ilkOkumaTamam) {
@@ -163,7 +249,20 @@ async function yukle() {
     window.location.replace("/yaghane/");
     return;
   }
+  if (r && r.status === 304) {
+    if (r.destekAktif === true) {
+      okumaBasarili();
+      tazelikDenetle();
+      return;
+    }
+    const kayitliKilitli = kilitliCihazRoluOku(d);
+    if (kayitliKilitli) {
+      cihazKilidiniGeriUygula(kayitliKilitli);
+    }
+    return;
+  }
   if (!r || r.status !== 200) {
+    destekSureDenetle();
     // YD17.1 (K10a): İlk başarılı okumadan önce "Sunucuya ulaşılamadı" / "Bağlantı yok" uyarısı gösterme;
     // "Yükleniyor…" gösterip kısa süre içinde otomatik yeniden dene.
     if (!durum.ilkOkumaTamam) {
@@ -187,6 +286,11 @@ async function yukle() {
     tazelikDenetle();
     return;
   }
+  const kayitliKilitli = kilitliCihazRoluOku(d);
+  if (r.degismedi === true && r.body.destek !== true && kayitliKilitli && !(r.body.cihaz && r.body.cihaz.rol)) {
+    cihazKilidiniGeriUygula(kayitliKilitli);
+    return;
+  }
   durum.ilkOkumaTamam = true;
   if (durum.ilkYenidenZamanlayici) {
     clearTimeout(durum.ilkYenidenZamanlayici);
@@ -208,6 +312,9 @@ async function yukle() {
     if (window.location.hash !== "#kantar") {
       window.location.hash = "#kantar";
     }
+  } else {
+    durum.kantarCihazi = false;
+    ofisEklentileriniKur(r.body);
   }
   const izDegisti = !durum.veri || durum.veri.ayar.anahtar_izi !== r.body.ayar.anahtar_izi;
   const yeniPatron = patronOturumuMu(r.body);
@@ -397,6 +504,7 @@ function baglantiBandiKur() {
 
 /** Bağlantı bandı ve hat düğmeleri: son başarılı okuma 30 sn'den eskiyse bant görünür, Başlat / Bitti pasif olur. */
 function tazelikDenetle() {
+  destekSureDenetle();
   const metin = bayatsaMetin();
   const bant = $("baglanti-bant");
   if (bant) {
@@ -2075,11 +2183,7 @@ function acikOlanlariKapat() {
 function basla() {
   baglantiBandiKur();
   qrAnahtariniAl();
-  if (kilitliCihazRoluOku(d) === "kantar") {
-    durum.kantarCihazi = true;
-    cihazDomKilitle("kantar", document);
-    eskiKantarHazirla();
-  }
+  const kayitliKilitli = kilitliCihazRoluOku(d);
   if ($("yeni-ac") && $("yeni-form")) {
     $("yeni-ac").addEventListener("click", () => {
       $("yeni-form").classList.remove("gizli");
@@ -2099,9 +2203,6 @@ function basla() {
     durum.kapSecim = kapSecimiBagla($("yeni-form"));
     yeniAdOneriKur();
   }
-  if (!durum.kantarCihazi && $("rapor-aralik")) {
-    raporKur(() => (durum.veri ? durum.veri.yaghane.kisa_ad : ""));
-  }
   if ($("qr-kapat")) {
     $("qr-kapat").addEventListener("click", qrKapat);
   }
@@ -2120,9 +2221,6 @@ function basla() {
   }
   if ($("k-rol")) {
     $("k-rol").addEventListener("change", patronNotunuGuncelle);
-  }
-  if (!durum.kantarCihazi) {
-    kullanicilariYukle();
   }
   if ($("ara")) {
     $("ara").addEventListener("input", () => {
@@ -2208,9 +2306,6 @@ function basla() {
       mesaj: mesajGoster,
     });
   }
-  if (!durum.kantarCihazi && document.documentElement.classList.contains("saha-modu")) {
-    sahaBaslat({ d, durum, adOf, islem, baslatYap, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
-  }
   kantarBagla({ d, durum, yukle, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
   aracBagla({ d, durum, yukle, mesajGoster });
@@ -2219,35 +2314,8 @@ function basla() {
   izPanelBaglaEski({ durum });
   durum.nobetEkran = nobetEkranKur({ durum, yukle, mesajGoster });
   durum.kantarIstasyon = kantarIstasyonKur({ durum, yukle, mesajGoster, adOf, defter });
-  if (kilitliCihazRoluOku(d) !== "kantar") {
-    durum.etiketKuyrugu = etiketKuyruguKur({
-      depo: d,
-      el,
-      dugme,
-      adOf,
-      fisBas,
-      yagEtiketi58Yazdir,
-      yagEtiketiA4Yazdir,
-      satirBilgisi: (s, ad) => ({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) }),
-    });
-  }
-  if (!durum.kantarCihazi) {
-    durum.istasyon = ofisIstasyonBagla({
-      veri: () => durum.veri,
-      adOf,
-      teslimEt: (s) => teslimEt(s, "/api/yaghane/sira/" + s.id + "/"),
-      mesaj: mesajGoster,
-      yukle,
-    });
-  }
-  if (!durum.kantarCihazi && kilitliCihazRoluOku(d) !== "kantar") {
-    yardimBagla({ kantarOku: kantarKiloOku, mesajGoster });
-    if (!document.documentElement.classList.contains("yeni-panel")) {
-      const ustDugmeler = document.querySelector(".ust .dugmeler");
-      if (ustDugmeler) {
-        ustDugmeler.append(yardimDugmesiOlustur("eski-gorunum"));
-      }
-    }
+  if (!kayitliKilitli) {
+    ofisEklentileriniKur(null);
   }
   yukle();
 }

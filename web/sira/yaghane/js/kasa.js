@@ -74,7 +74,7 @@ function veriAnahtari() {
 
 /** Kasa sayfaları çalışabilir mi: kasa açık, anahtar var ve oturum kantar cihazı değil (kantar /cari'de 403 alır). */
 export function kasaHazirMi(veri, anahtarDurumu, veriAnahtar) {
-  if (veri && veri.cihaz && veri.cihaz.rol === "kantar") {
+  if (veri && veri.destek !== true && veri.cihaz && veri.cihaz.rol === "kantar") {
     return false;
   }
   const a = (veri && veri.ayar) || {};
