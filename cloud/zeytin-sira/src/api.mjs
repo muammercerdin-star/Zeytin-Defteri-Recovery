@@ -55,7 +55,7 @@ import {
 import { kantarAcikMi, kantarAyari, kantarAyariYaz, kantarBilgisiEkle, kantarCagir, kantarIstegi, kantarSatirKaydet, kantarSatiriEkle, kantarSonucEkle, kantarYeniMusteriHazirla, kokpitKantarEkle } from "./kantar.mjs";
 import { adilKonumHesapla, kabulAcikMi, kabulAyari, kabulAyariYaz, kabulBilgisiEkle, kabulGunAlani, kabulIstegi, kabulRaporYerSatirlari, kabulSatiriEkle, kokpitKabulEkle, sezonRandimanOzeti } from "./kabul.mjs";
 import { aracAyari, aracIstegi } from "./arac.mjs";
-import { YEDEK_GECERLILIK_MS, cevrimdisiOku, yedekGecerliMi, yedekKalanHak, yedekSahibi } from "./cevrimdisi.mjs";
+import { YEDEK_GECERLILIK_MS, cevrimdisiOku, paraZamani, yedekGecerliMi, yedekKalanHak, yedekSahibi } from "./cevrimdisi.mjs";
 import { smsBekleyenIptal, smsGonderildiMi, smsGunAlani, smsHazirBilgisiEkle, smsIstegi, smsNetKesinlesti, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
@@ -1778,11 +1778,16 @@ async function cariEkle(request, env, simdi, ctx) {
     }
     await kasaOplariBos(db, kasa ? [kasa] : []);
   }
+  // YD19 (Ç3): çevrimdışı tahsilat kayıt anıyla ve kayıt anının kasa gününe yazılır (ters kayıt çevrimdışı yapılmaz).
+  if (tersId !== null && veri.cevrimdisi !== undefined) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Düzeltme (ters kayıt) internet varken yapılır.");
+  }
+  const pz = await paraZamani(db, o, veri, simdi, Hata, kasaGunu);
   const sorgular = [
     db.prepare(
       "INSERT INTO cari_hareket (yaghane_id, uretici_id, sira_id, zaman, veri_sifreli, ters_id, kullanici_id, silindi, op_id) " +
         "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)"
-    ).bind(o.yaghane_id, ureticiId, siraId, simdi, sifreli, tersId, o.kullanici_id, op),
+    ).bind(o.yaghane_id, ureticiId, siraId, pz.zaman, sifreli, tersId, o.kullanici_id, op),
   ];
   if (siraId !== null) {
     sorgular.push(
@@ -1790,7 +1795,7 @@ async function cariEkle(request, env, simdi, ctx) {
     );
   }
   if (kasa) {
-    sorgular.push(cariKasaSorgusu(db, o, simdi, { ...kasa, cariOp: op }, "", []));
+    sorgular.push(cariKasaSorgusu(db, o, pz.zaman, { ...kasa, cariOp: op }, "", [], pz.gun));
   }
   const olayVar = await gocOlayVar(db);
   let duzeltmeYeri = -1;
@@ -1929,22 +1934,25 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   const digerOplar = [...hareketler.map((h) => h.op), ...kasa.map((k) => k.op)];
   const stokPlan = await teslimStokHazirla(db, o, id, ureticiId, veri, digerOplar, simdi, Hata);
   const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
+  // YD19 (Ç3): çevrimdışı tahsilatlı teslim: teslim, cari ve kasa zamanı kayıt anı; kasa günü kayıt anının günü.
+  const pz = await paraZamani(db, o, veri, simdi, Hata, kasaGunu);
+  const tz = pz.zaman;
   const sorgular = [
     db.prepare(
       "UPDATE sira SET teslim = ?, uretici_id = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL"
-    ).bind(simdi, ureticiId, id, o.yaghane_id),
+    ).bind(tz, ureticiId, id, o.yaghane_id),
   ];
   for (const h of hareketler) {
     sorgular.push(
       db.prepare(
         "INSERT INTO cari_hareket (yaghane_id, uretici_id, sira_id, zaman, veri_sifreli, ters_id, kullanici_id, silindi, op_id) " +
           "SELECT ?, ?, ?, ?, ?, NULL, ?, 0, ? WHERE " + teslimSarti
-      ).bind(o.yaghane_id, ureticiId, id, simdi, h.sifreli, o.kullanici_id, h.op, id, o.yaghane_id, simdi)
+      ).bind(o.yaghane_id, ureticiId, id, tz, h.sifreli, o.kullanici_id, h.op, id, o.yaghane_id, tz)
     );
   }
   // Kasa satırı yalnız kendi cari satırı bu batch'te (teslim anıyla) yazıldıysa yazılır.
   for (const k of kasa) {
-    sorgular.push(cariKasaSorgusu(db, o, simdi, k, " AND c.zaman = ? AND c.sira_id = ?", [simdi, id]));
+    sorgular.push(cariKasaSorgusu(db, o, tz, k, " AND c.zaman = ? AND c.sira_id = ?", [tz, id], pz.gun));
   }
   for (const stSorgu of stokPlan.sorgular) {
     sorgular.push(stSorgu);
@@ -1974,7 +1982,7 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   if (tarifeYeri >= 0 && sonuclar[tarifeYeri].meta.changes === 1) {
     yazilanOlaylar.push("TARIFE_ALTI");
   }
-  const sonuc = { id, durum: "bitti", teslim: simdi, uretici_id: ureticiId, cari: hareketler.length };
+  const sonuc = { id, durum: "bitti", teslim: tz, uretici_id: ureticiId, cari: hareketler.length };
   if (veri.kasa !== undefined && (await gocKasaVar(db))) {
     sonuc.kasa = kasa.length;
   }
@@ -2177,11 +2185,13 @@ function elleDegisirMi(h) {
 }
 
 /** Kasa satırı INSERT'ü (CARI): cari satırı aynı batch'te yazıldıysa onun kimliğiyle; yazılmadıysa hiçbir şey. */
-function cariKasaSorgusu(db, o, simdi, k, ek, ekBag) {
+function cariKasaSorgusu(db, o, simdi, k, ek, ekBag, gun) {
+  // YD19 (Ç3): çevrimdışı kayıtta zaman kayıt anı, gün kayıt anının kasa günü (paraZamani).
+  const kasaGun = gun || kasaGunu(o, simdi);
   return db.prepare(
     "INSERT INTO kasa_hareket (yaghane_id, zaman, gun, veri_sifreli, kaynak, cari_id, kullanici_id, iptal, surum, op_id) " +
       "SELECT ?, ?, ?, ?, 'CARI', c.id, ?, 0, 1, ? FROM cari_hareket c WHERE c.op_id = ? AND c.yaghane_id = ?" + ek
-  ).bind(o.yaghane_id, simdi, kasaGunu(o, simdi), k.sifreli, o.kullanici_id, k.op, k.cariOp, o.yaghane_id, ...ekBag);
+  ).bind(o.yaghane_id, simdi, kasaGun, k.sifreli, o.kullanici_id, k.op, k.cariOp, o.yaghane_id, ...ekBag);
 }
 
 /** Aynı kasa op_id'si daha önce yazılmışsa 409 (kasa satırları çoğalmaz). */
@@ -2311,12 +2321,14 @@ async function kasaEkle(request, env, simdi) {
     tekrarDenetle(once, o);
     return json({ hareket: kasaSatiri(once), tekrar: true });
   }
+  // YD19 (Ç3): çevrimdışı masraf kayıt anının kasa gününe; o gün kapandıysa 409 GUN_KAPANDI (kâtip bugüne yazabilir).
+  const pz = await paraZamani(env.DB, o, veri, simdi, Hata, kasaGunu);
   let eklendi = false;
   try {
     await env.DB.prepare(
       "INSERT INTO kasa_hareket (yaghane_id, zaman, gun, veri_sifreli, kaynak, cari_id, kullanici_id, iptal, surum, op_id) " +
         "VALUES (?, ?, ?, ?, ?, NULL, ?, 0, 1, ?)"
-    ).bind(o.yaghane_id, simdi, kasaGunu(o, simdi), sifreli, veri.kaynak, o.kullanici_id, op).run();
+    ).bind(o.yaghane_id, pz.zaman, pz.gun, sifreli, veri.kaynak, o.kullanici_id, op).run();
     eklendi = true;
   } catch (e) {
     if (!kisitHatasi(e)) {

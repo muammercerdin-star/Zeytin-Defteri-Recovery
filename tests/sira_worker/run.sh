@@ -76,3 +76,5 @@ node --no-warnings tests/sira_worker/destek_konsol_yd18.mjs
 node --no-warnings tests/sira_worker/sorgu_yuku.mjs
 # YD19 (Ç2): çevrimdışı kayıt — kayıt anına göre adil yer (yalnız bekleyenler), 48 saat, yedek kod havuzu (20/cihaz, 24 saat, iptal).
 node --no-warnings tests/sira_worker/yd19.mjs
+# YD19 (Ç3): çevrimdışı para — tahsilat/masraf/teslim kayıt anında ve kayıt anının kasa gününde; GUN_KAPANDI; bugune.
+node --no-warnings tests/sira_worker/yd19_para.mjs

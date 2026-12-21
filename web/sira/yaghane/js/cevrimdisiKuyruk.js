@@ -178,7 +178,7 @@ export function kuyrukOrtusu(govde, d, simdi = Date.now()) {
     return govde;
   }
   const l = cihazKuyrugu(d).liste();
-  if (!l.some((x) => x.tur === "yeni" || x.tur === "tartim")) {
+  if (!l.some((x) => x.tur === "yeni" || x.tur === "tartim" || x.tur === "teslim")) {
     return govde;
   }
   return { ...govde, sira: yerelGorunum(govde.sira, l, simdi) };

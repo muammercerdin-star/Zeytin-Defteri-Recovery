@@ -151,7 +151,7 @@ function bekleyenSirasi(liste) {
     }
   }
   esit(CD.cevrimdisiOku({}, T0, H), null, "alan yoksa null (çevrimiçi akış değişmez)");
-  esit(CD.cevrimdisiOku({ cevrimdisi: { gecen_ms: 5 * DK } }, T0, H), { kayitAni: T0 - 5 * DK, gecenMs: 5 * DK, onay: false }, "kayıt anı = sunucu saati - geçen süre");
+  esit(CD.cevrimdisiOku({ cevrimdisi: { gecen_ms: 5 * DK } }, T0, H), { kayitAni: T0 - 5 * DK, gecenMs: 5 * DK, onay: false, bugune: false }, "kayıt anı = sunucu saati - geçen süre");
   for (const kotu of [{ gecen_ms: -1 }, { gecen_ms: 1.5 }, { gecen_ms: "abc" }, "x", [1]]) {
     let h = null;
     try {

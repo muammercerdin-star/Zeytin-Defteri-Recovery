@@ -16,7 +16,8 @@ import {
 } from "./kasaHesap.js";
 import { tahsilatIcinSec, ureticiAdi } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
-import { api, dugme, el, saat } from "./ortak.js";
+import { api, depo, dugme, el, saat } from "./ortak.js";
+import { bekleyenParaSayisi, kuyruktakiKasaSatirlari, paraKuyruga } from "./cevrimdisiPara.js";
 
 /** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR'da "kasa_defteri" koşullu). */
 export const KASA_DEFTERI_SAYFALARI = ["kasa", "masraflar", "gunsonu"];
@@ -649,6 +650,10 @@ async function kasaCiz(kap) {
     return;
   }
   if (!bilgi) {
+    if (gun === bugun() && (cevrimdisiMi() || bekleyenParaSayisi(dp()) > 0)) {
+      await cevrimdisiKasaCiz(kap, gun);
+      return;
+    }
     hataCiz(kap, "Kasa yüklenemedi (internet?).", () => kasaDefteriSayfa("kasa"));
     return;
   }
@@ -682,6 +687,37 @@ async function kasaCiz(kap) {
       g.focus();
     }
   }
+}
+
+function cevrimdisiMi() {
+  return Boolean(d.veri && d.veri.cevrimdisi) || (typeof navigator !== "undefined" && navigator.onLine === false);
+}
+
+/**
+ * YD19 (Ç3, T4/T6): internet yokken kasa: yalnız hızlı masraf ve bu cihazda bekleyen kasa satırları. Kapanış, sayım,
+ * dünden kalan para, düzeltme ve iptal internet varken yapılır (B-104); toplam ve devir gösterilmez (eksik olur).
+ */
+async function cevrimdisiKasaCiz(kap, gun) {
+  baslik("Kasa", el("span", null, gunYazisi(gun) + " · çevrimdışı"));
+  kap.textContent = "";
+  const bilgi = kart("Çevrimdışı kasa", "panel-kasa-cevrimdisi");
+  bilgi.id = "kasa-cevrimdisi";
+  bilgi.append(el("p", "uyari", "İnternet yok. Masraf yazılabilir; kayıt bu cihazda şifreli bekler ve internet gelince gönderilir."));
+  bilgi.append(el("p", "not", "Gün sonu kapanışı, kasa sayımı, dünden kalan para, düzeltme ve iptal internet varken yapılır. (B-104)"));
+  const bekleyen = await Promise.all(kuyruktakiKasaSatirlari(dp()).map(satirCoz));
+  if (bekleyen.length) {
+    const ul = el("ul", "panel-kasa-bekleyen");
+    ul.id = "kasa-bekleyen-liste";
+    for (const s of bekleyen) {
+      const m = satirMetni(s);
+      const li = el("li", null, saat(s.zaman) + " · " + m.ana + (s.cozulemedi ? "" : " · " + tlYaz(Number(s.tutar_kurus) || 0)) + " · gönderilmedi");
+      ul.append(li);
+    }
+    bilgi.append(el("h4", null, "Bu cihazda bekleyen kasa satırları (" + bekleyen.length + ")"), ul);
+  } else {
+    bilgi.append(el("p", "not", "Bu cihazda bekleyen kasa satırı yok."));
+  }
+  kap.append(bilgi, hizliMasraf(gun));
 }
 
 function kasaAraclari(gun, bugunMu) {
@@ -989,6 +1025,11 @@ async function kasaYaz(yol, govde, gun) {
   if (!r && d.yardim.paraBeklet && govde && govde.kaynak === "MASRAF") {
     return { agHatasi: true, govde };
   }
+  if (!r && !d.yardim.paraBeklet && govde && govde.kaynak === "MASRAF" && yol === "/api/yaghane/kasa") {
+    // YD19 (Ç3, T4): masraf cihaz kuyruğuna girer (şifreli); internet gelince kayıt anının kasa gününe yazılır.
+    paraKuyruga(dp(), d.veri, { tur: "para", yol, govde, ozet: "Masraf" });
+    return { kuyrukta: true, govde };
+  }
   if (!r || (r.status !== 200 && r.status !== 201)) {
     mesaj(hataMetni(r), "hata");
     return null;
@@ -1061,6 +1102,11 @@ function hizliMasraf(gun) {
       return;
     }
     d.masraf = { kategori: f.kategori, tutar: "", sekil: f.sekil, not: "", op: null, iz: null };
+    if (cevap.kuyrukta) {
+      mesaj(kategoriAdi(sonuc.nesne.kategori) + " · " + tlYaz(kurus) + " masraf çevrimdışı kaydedildi; internet gelince gönderilecek.", "uyari");
+      await kasaDefteriSayfa("kasa");
+      return;
+    }
     mesaj(kategoriAdi(sonuc.nesne.kategori) + " · " + tlYaz(kurus) + " masraf kaydedildi.");
     await kasaDefteriSayfa("kasa");
   });
@@ -1323,7 +1369,7 @@ async function gunSonuCiz(kap) {
     return;
   }
   if (!bilgi || !sonlar) {
-    hataCiz(kap, "Gün sonu yüklenemedi (internet?).", () => kasaDefteriSayfa("gunsonu"));
+    hataCiz(kap, cevrimdisiMi() ? "İnternet yok. Gün sonu kapanışı ve kasa sayımı internet varken yapılır. (B-104)" : "Gün sonu yüklenemedi (internet?).", () => kasaDefteriSayfa("gunsonu"));
     return;
   }
   rozetleriYenile();
@@ -1517,6 +1563,15 @@ function gunSonuDugmeleri(durum) {
   kapat.id = "gunsonu-kapat";
   const kapatFissiz = dugme(durum.bilgi.kapanis ? "Yeniden kapat (yazdırmadan)" : "Günü kapat (yazdırmadan)", "genis", () => gunuKapat(durum, kapatFissiz, true));
   kapatFissiz.id = "gunsonu-kapat-fissiz";
+  const kuyrukEngeli = gunKapanisEngeli();
+  if (kuyrukEngeli) {
+    // YD19 (Ç3): bekleyen para kaydı varken kapanış düğmeleri kapalı ve nedeni yazılı.
+    const uyari = el("p", "uyari", kuyrukEngeli + " (B-104)");
+    uyari.id = "gunsonu-kuyruk-engel";
+    kutu.append(uyari);
+    kapat.disabled = true;
+    kapatFissiz.disabled = true;
+  }
   const yaz = dugme("Yalnız yazdır (58 mm)", "", () => yazdir(durum, false));
   yaz.id = "gunsonu-yazdir";
   const a4 = dugme("A4 yazdır", "", () => yazdir(durum, true));
@@ -1648,8 +1703,27 @@ function yazdir(durum, a4) {
   gunSonuFisiYazdir(b);
 }
 
+let cevrimdisiDepo = null;
+function dp() {
+  if (!cevrimdisiDepo) {
+    cevrimdisiDepo = depo();
+  }
+  return cevrimdisiDepo;
+}
+
+/** YD19 (Ç3, T4): bu cihazda gönderilmemiş para kaydı varken gün kapanmaz (kapanış eksik toplamla yazılmasın). */
+export function gunKapanisEngeli() {
+  const n = bekleyenParaSayisi(dp());
+  return n > 0 ? "Bu cihazda gönderilmemiş " + n + " para kaydı var. Gün, internet gelip kayıtlar gidince kapanır." : "";
+}
+
 async function gunuKapat(durum, dugmesi, fissiz = false) {
   const g = d.gunsonu;
+  const kuyrukEngeli = gunKapanisEngeli();
+  if (kuyrukEngeli) {
+    mesaj(kuyrukEngeli + " (B-104)", "hata");
+    return;
+  }
   const h = gunSonuHesabi(durum);
   if (h.hata) {
     mesaj(h.hata, "hata");

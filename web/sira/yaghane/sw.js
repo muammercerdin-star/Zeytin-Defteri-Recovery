@@ -39,6 +39,7 @@ const DOSYALAR = [
   "/yaghane/js/gunOnbellek.js",
   "/yaghane/js/cevrimdisi.js",
   "/yaghane/js/cevrimdisiKuyruk.js",
+  "/yaghane/js/cevrimdisiPara.js",
   "/yaghane/js/ortak.js",
   "/yaghane/js/anahtar.js",
   "/yaghane/js/kuyruk.js",

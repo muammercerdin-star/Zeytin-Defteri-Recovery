@@ -358,6 +358,14 @@ async function cevrimdisiArkaPlan(govde) {
   } else if (sonuc.durdu === "kosul" && sonuc.kosul) {
     mesajGoster((sonuc.kosul.mesaj || "Bekleyen kayıtlar duruyor.") + " Bekleyen kayıtlar silinmedi.", "uyari", { kod: sonuc.kosul.hata });
   }
+  if (sonuc.sonuclar.some((x) => x.islem && (x.islem.tur === "para" || x.islem.tur === "teslim"))) {
+    // YD19 (Ç3): gönderilen para kayıtlarından sonra cari ve kasa sunucudan yeniden okunur ("gönderilmedi" işareti kalkar).
+    if (durum.panelArayuz && durum.panelArayuz.teslimGeri) {
+      durum.panelArayuz.teslimGeri();
+    } else {
+      cariOnbellekTemizle();
+    }
+  }
   if (sonuc.gonderilen > 0) {
     await yukle();
   }
@@ -444,6 +452,7 @@ async function veriUygula(govdeHam, cevrimdisi) {
       kasaYardimi({
         anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar }),
         yenile: yukle,
+        yerelYenile,
         mesaj: mesajGoster,
         ureticilerHazir: () => kantarUreticilerYenilendi(),
       });
@@ -2450,6 +2459,8 @@ function basla() {
     // T3a (kasa ve cari): veri anahtarı, listeyi yenileme ve mesaj.
     anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar, personel: durum.personelAnahtar }),
     yenile: yukle,
+    // YD19 (Ç3): çevrimdışı teslim kuyruğa girince liste ağa gitmeden yeniden çizilir.
+    yerelYenile,
     mesaj: mesajGoster,
     kapat: acikOlanlariKapat,
     qrKapat,

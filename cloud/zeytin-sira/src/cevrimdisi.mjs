@@ -47,7 +47,33 @@ export function cevrimdisiOku(veri, simdi, Hata) {
   }
   // Onaylı eski kayıt bile en çok 7 gün geriye yazılır (saklı veri ömrü).
   const sinirli = Math.min(gecen, 7 * 24 * 60 * 60 * 1000);
-  return { kayitAni: Number(simdi) - sinirli, gecenMs: sinirli, onay };
+  return { kayitAni: Number(simdi) - sinirli, gecenMs: sinirli, onay, bugune: c.bugune === true };
+}
+
+/**
+ * YD19 (Ç3, T4): para kaydının zamanı ve kasa günü. Çevrimdışı kayıtta zaman kayıt anı, kasa günü kayıt anının günü.
+ * O gün kapatılmışsa 409 GUN_KAPANDI (V-204): kâtip "Bugünün kasasına yaz" derse (bugune: true) bugüne yazılır.
+ * Bugün kapatılmışsa bugünkü davranış aynıdır (yazılır, kapanış yeniden yapılır). Alan yoksa {zaman: simdi, gun: bugün}.
+ */
+export async function paraZamani(db, o, veri, simdi, Hata, kasaGunuHesapla) {
+  const c = cevrimdisiOku(veri, simdi, Hata);
+  const bugun = kasaGunuHesapla(o, simdi);
+  if (!c || c.bugune) {
+    return { zaman: Number(simdi), gun: bugun, cevrimdisi: c };
+  }
+  const gun = kasaGunuHesapla(o, c.kayitAni);
+  if (gun !== bugun) {
+    let kapali = null;
+    try {
+      kapali = await db.prepare("SELECT 1 AS x FROM gun_kapanis WHERE yaghane_id = ? AND gun = ?").bind(o.yaghane_id, gun).first();
+    } catch {
+      kapali = null;
+    }
+    if (kapali) {
+      throw new Hata(409, "GUN_KAPANDI", gun + " kasa günü kapatılmış; bu kayıt bugünün kasasına yazılabilir (kâtip onayıyla).", { gun });
+    }
+  }
+  return { zaman: c.kayitAni, gun, cevrimdisi: c };
 }
 
 /** Yedek kodun sahibi: cihaz oturumunda "c:<cihaz_id>", kişisel oturumda "k:<kullanici_id>". Kişisel veri değil. */

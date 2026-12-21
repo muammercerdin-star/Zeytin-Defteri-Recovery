@@ -120,6 +120,8 @@ export class Kuyruk {
   /**
    * Çakışan kaydı kuyruğa geri koyar. Sunucu ilk sonucu 3 gün sakladığı için yeni dış op_id verilir; kayıt anı korunur.
    * onay: 48 saati geçen kayıt için kâtip onayı. Bağlı kayıtlar (yol "{op:eski}") yeni kimliğe bağlanır.
+   * YD19 (Ç3): bugune: kapanmış güne düşen para kaydı bugünün kasasına yazılır (kâtip onayı). op_sabit kayıtta
+   * (şifreli /cari, /kasa) op_id değişmez: şifreli veri op'a bağlıdır ve sunucu bu uçlarda reddi saklamaz.
    */
   cakisanYenidenGonder(opId, secenek = {}) {
     const l = this.cakisanlar();
@@ -128,10 +130,13 @@ export class Kuyruk {
       return null;
     }
     const islem = { ...l[i].islem, govde: { ...l[i].islem.govde } };
-    const yeniOp = islemKimligi();
+    const yeniOp = islem.op_sabit ? opId : islemKimligi();
     islem.govde.op_id = yeniOp;
     if (secenek.onay) {
       islem.eski_onay = true;
+    }
+    if (secenek.bugune) {
+      islem.bugune = true;
     }
     l.splice(i, 1);
     const bagliYeni = [];
@@ -234,6 +239,9 @@ export class Kuyruk {
         govde = { ...islem.govde, cevrimdisi: { gecen_ms: Math.max(0, Math.round(simdi() - Number(islem.zaman))) } };
         if (islem.eski_onay) {
           govde.cevrimdisi.onay = true;
+        }
+        if (islem.bugune) {
+          govde.cevrimdisi.bugune = true;
         }
       }
       let cevap;

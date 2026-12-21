@@ -16,10 +16,11 @@ import {
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
+import { cariOku, cariSakla, itibarenMetni, kuyruktaTeslimVar, kuyruktakiCariSatirlari, paraKuyruga } from "./cevrimdisiPara.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { kabulTeslimOzeti } from "./kabulPanel.js";
 import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
-import { api, asitYazi, dugme, el, kg, randiman, randimanHesapla, saat, yagMiktar, yagsizNotu } from "./ortak.js";
+import { api, asitYazi, depo, dugme, el, kg, randiman, randimanHesapla, saat, yagMiktar, yagsizNotu } from "./ortak.js";
 import { telAlanlari, telefonAyarBolumu, telefonMaskesi, telefonuKoru, ureticiTelefonKarti } from "./ureticiTelefon.js";
 
 /** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR ile aynı). */
@@ -40,6 +41,9 @@ const k = {
   yukHatasi: null,
   onbellek: new Map(),
   sonAnahtar: null,
+  // YD19 (Ç3): bakiyenin dayandığı saat ve saklı veriden mi açıldığı.
+  cariZamani: 0,
+  cariSakli: false,
   kaplar: new Map(),
   ayarKap: null,
   ayarOnay: false,
@@ -61,6 +65,28 @@ function ayar() {
 /** goc-kasa uygulanmış mı (/gun ayar.kasa_gunu dolu): öyleyse tahsilatlar kasaya aynı işlemde yazılır (T4a). */
 export function kasaDefteriVar() {
   return Boolean(ayar().kasa_gunu);
+}
+
+let cevrimdisiDepo = null;
+function dp() {
+  if (!cevrimdisiDepo) {
+    cevrimdisiDepo = depo();
+  }
+  return cevrimdisiDepo;
+}
+
+function anahtarIzi() {
+  return k.veri && k.veri.ayar ? k.veri.ayar.anahtar_izi || null : null;
+}
+
+/** YD19 (Ç3): son /gun saklı veriden mi açıldı (çevrimdışı açılış). */
+function cevrimdisiAcik() {
+  return Boolean(k.veri && k.veri.cevrimdisi);
+}
+
+/** YD19 (Ç3): para kaydı internet yokken cihaz kuyruğuna girebilir mi (saha modu kendi bekleyen-para yolunu kullanır). */
+function paraKuyrugaAlinir() {
+  return !k.yardim.paraBeklet;
 }
 
 function kisaAd() {
@@ -222,8 +248,44 @@ async function hareketCoz(r) {
   return n ? { ...n, ...meta } : { ...meta, cozulemedi: true };
 }
 
+/** YD19 (Ç3): saklı (şifreli) cari ile ekranları doldurur; yoksa false. Bakiye "HH:MM itibarıyla" yazılır. */
+async function sakliCariYukle() {
+  const s = cariOku(dp(), { kisaAd: kisaAd(), iz: anahtarIzi() });
+  if (!s) {
+    return false;
+  }
+  k.cariZamani = s.zaman;
+  k.cariSakli = true;
+  await cariUygula(s.ureticiler, s.hareketler);
+  return true;
+}
+
+async function cariUygula(ureticiHam, hareketHam) {
+  const bekleyen = kuyruktakiCariSatirlari(dp()).filter((x) => !hareketHam.some((h) => h.op_id === x.op_id));
+  k.ureticiler = await Promise.all(ureticiHam.map(ureticiCoz));
+  k.hareketler = await Promise.all([...hareketHam, ...bekleyen].map(async (r) => ({ ...(await hareketCoz(r)), ...(r.bekliyor ? { bekliyor: true } : {}) })));
+  k.yuklendi = true;
+  k.ureticilerYuklendi = true;
+  k.yukHatasi = null;
+  if (k.yardim.rozet) {
+    k.yardim.rozet();
+  }
+  if (k.yardim.ureticilerHazir) {
+    k.yardim.ureticilerHazir(k.ureticiler);
+  }
+  if (k.yardim.listeCiz) {
+    k.yardim.listeCiz();
+  }
+  if (k.yardim.cariGuncellendi) {
+    k.yardim.cariGuncellendi();
+  }
+}
+
 async function cariCek() {
   const u = await api("/api/yaghane/uretici").catch(() => null);
+  if (!u && (await sakliCariYukle())) {
+    return true;
+  }
   if (!u || u.status !== 200) {
     k.yukHatasi = (u && u.body && u.body.mesaj) || "Cari kayıtları yüklenemedi; internet bağlantısını denetle.";
     return false;
@@ -232,6 +294,9 @@ async function cariCek() {
   let sonra = 0;
   for (let i = 0; i < CARI_EN_COK_SAYFA; i++) {
     const r = await api("/api/yaghane/cari?sonra=" + sonra + "&limit=" + CARI_SAYFA_LIMIT).catch(() => null);
+    if (!r && (await sakliCariYukle())) {
+      return true;
+    }
     if (!r || r.status !== 200) {
       k.yukHatasi = (r && r.body && r.body.mesaj) || "Cari kayıtları yüklenemedi; internet bağlantısını denetle.";
       return false;
@@ -242,29 +307,30 @@ async function cariCek() {
     }
     sonra = r.body.hareketler[r.body.hareketler.length - 1].id;
   }
-  k.ureticiler = await Promise.all(u.body.ureticiler.map(ureticiCoz));
-  k.hareketler = await Promise.all(satirlar.map(hareketCoz));
-  k.yuklendi = true;
-  k.ureticilerYuklendi = true;
-  k.yukHatasi = null;
-  if (k.yardim.rozet) {
-    k.yardim.rozet();
-  }
-  if (k.yardim.ureticilerHazir) {
-    k.yardim.ureticilerHazir(k.ureticiler);
-  }
+  // YD19 (Ç3): şifreli satırlar 7 gün saklanır (çevrimdışı açılışta tahsilat ve bakiye için).
+  k.cariZamani = Date.now();
+  k.cariSakli = false;
+  cariSakla(dp(), { kisaAd: kisaAd(), iz: anahtarIzi(), ureticiler: u.body.ureticiler, hareketler: satirlar });
   // YD17 (M3): sıra listesindeki ödeme rozetleri çözülmüş cari satırlarından hesaplanır; yüklenince liste yeniden çizilir.
-  if (k.yardim.listeCiz) {
-    k.yardim.listeCiz();
-  }
-  if (k.yardim.cariGuncellendi) {
-    k.yardim.cariGuncellendi();
-  }
+  await cariUygula(u.body.ureticiler, satirlar);
   return true;
 }
 
 async function yalnizUreticilerCek() {
   const u = await api("/api/yaghane/uretici").catch(() => null);
+  if (!u) {
+    // YD19 (Ç3): çevrimdışı açılışta üretici adları saklı şifreli listeden (kantar plaka hafızası, yeni müşteri seçimi).
+    const s = cariOku(dp(), { kisaAd: kisaAd(), iz: anahtarIzi() });
+    if (!s) {
+      return false;
+    }
+    k.ureticiler = await Promise.all(s.ureticiler.map(ureticiCoz));
+    k.ureticilerYuklendi = true;
+    if (k.yardim.ureticilerHazir) {
+      k.yardim.ureticilerHazir(k.ureticiler);
+    }
+    return true;
+  }
   if (!u || u.status !== 200) {
     return false;
   }
@@ -516,10 +582,38 @@ async function cariYaz(ureticiId, op, nesne, ek, kasaNesne, kaynakYazi) {
     }
   }
   const r = await api("/api/yaghane/cari", "POST", govde).catch(() => null);
+  if (!r && paraKuyrugaAlinir()) {
+    // YD19 (Ç3, T4): düzeltme (ters kayıt) çevrimdışı yapılmaz; tahsilat ve "yalnız kaydet" kuyruğa girer.
+    if (ek && ek.ters_id) {
+      return { hata: "Düzeltme internet varken yapılır. İnternet gelince yeniden dene.", kod: "B-104" };
+    }
+    paraKuyruga(dp(), k.veri, { tur: "para", yol: "/api/yaghane/cari", govde, ozet: (kaynakYazi === "yalnız kaydet" ? "Cari kaydı" : "Tahsilat") + " · üretici no " + ureticiId + (ek && ek.sira_id ? " · sıra " + ek.sira_id : "") });
+    await cariKuyrukYansit();
+    return { kuyrukta: true };
+  }
   if (!r || (r.status !== 201 && r.status !== 200)) {
     return { hata: (r && r.body && r.body.mesaj) || "İnternet yok; kayıt yazılmadı. Yeniden dene (aynı kayıt iki kez yazılmaz)." };
   }
   return { hareket: r.body.hareket };
+}
+
+/** YD19 (Ç3): kuyruğa giren cari satırları bellekteki listeye ("gönderilmedi" işaretiyle) eklenir; bakiye günceldir. */
+async function cariKuyrukYansit() {
+  const eklenecek = kuyruktakiCariSatirlari(dp()).filter((x) => !k.hareketler.some((h) => h.op_id === x.op_id));
+  for (const r of eklenecek) {
+    k.hareketler.push({ ...(await hareketCoz(r)), bekliyor: true });
+  }
+  if (k.yardim.rozet) {
+    k.yardim.rozet();
+  }
+  if (k.yardim.cariGuncellendi) {
+    k.yardim.cariGuncellendi();
+  }
+}
+
+/** YD19 (Ç3): bakiyenin dayandığı saat (çevrimdışı açılışta saklı veri saati). İnternet varken boş. */
+export function cariItibaren() {
+  return k.cariSakli && k.cariZamani ? itibarenMetni(k.cariZamani) : "";
 }
 
 // ---------------------------------------------------------------- panel bağlantısı
@@ -1850,7 +1944,7 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
           return;
         }
       }
-      mesaj("Sıra " + s.sira_no + " · tahsilat kaydedildi; yağ teslimi bekliyor.");
+      mesaj("Sıra " + s.sira_no + " · tahsilat kaydedildi; yağ teslimi bekliyor." + (cevrimdisiAcik() || kuyruktakiCariSatirlari(dp()).some((x) => t.oplar.includes(x.op_id)) ? " Çevrimdışı: internet gelince gönderilecek." : ""));
     } else {
       const hareketler = [];
       const kasa = [];
@@ -1891,6 +1985,14 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
         }
         await teslimSonra(s.id, teslimBildirimMetni(s.sira_no));
       } })) {
+        return;
+      }
+      if (!r && paraKuyrugaAlinir()) {
+        await teslimKuyruga(s, govde, () => {
+          if (!fissiz) {
+            fisBas(s, t.ad, Date.now(), hesap, h.ucret.yagOdeme, fisEk);
+          }
+        });
         return;
       }
       if (!r || r.status !== 200) {
@@ -1953,6 +2055,10 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
       bidonYesil: yesilAdet,
     });
     const r = await api("/api/yaghane/sira/" + s.id + "/teslim", "POST", govde).catch(() => null);
+    if (!r && !k.yardim.paraBeklet) {
+      await teslimKuyruga(s, govde, null);
+      return;
+    }
     if (!r && k.yardim.paraBeklet && k.yardim.paraBeklet({ yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · kod " + s.kod, basari: async (c) => {
       const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
       if (!fissiz) {
@@ -1987,6 +2093,32 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
       k.t.gonderiliyor = false;
       teslimGuncelle();
     }
+  }
+}
+
+/**
+ * YD19 (Ç3, T4/T5): internet yokken teslim cihaz kuyruğuna girer (aynı sıra ikinci kez girmez). Fiş "teslim kaydı"
+ * olarak basılır; sunucu kabul etmezse (başka cihaz teslim ettiyse) kayıt "Çakışan kayıtlar"a düşer, sessizce kaybolmaz.
+ */
+async function teslimKuyruga(s, govde, fis) {
+  if (kuyruktaTeslimVar(dp(), s.id)) {
+    mesaj("Sıra " + s.sira_no + " teslimi zaten bekliyor; internet gelince gönderilecek.", "uyari");
+    return;
+  }
+  paraKuyruga(dp(), k.veri, { tur: "teslim", id: s.id, yol: "/api/yaghane/sira/" + s.id + "/teslim", govde, ozet: "Teslim · sıra " + s.sira_no + " · kod " + s.kod });
+  if (fis) {
+    fis();
+  }
+  if (k.t && k.t.siraId === s.id) {
+    k.t = null;
+  }
+  await cariKuyrukYansit();
+  mesaj("Sıra " + s.sira_no + " teslimi çevrimdışı kaydedildi; internet gelince gönderilecek.", "uyari");
+  if (k.yardim.yerelYenile) {
+    k.yardim.yerelYenile();
+  }
+  if (window.location.hash === "#teslim/" + s.id) {
+    window.location.hash = "#teslim";
   }
 }
 
@@ -2483,6 +2615,12 @@ function tahsilatFormu(c, u, oz, kap) {
     c.tahsilat = false;
     c.tahsilOp = null;
     c.tahsilIz = null;
+    if (r.kuyrukta) {
+      // YD19 (Ç3): kuyruktaki satır bakiyeye "gönderilmedi" işaretiyle yansıdı; internet gelince kendiliğinden gider.
+      mesaj(tlYaz(kurus) + " tahsilat çevrimdışı kaydedildi; internet gelince gönderilecek.", "uyari");
+      ureticiKartCiz(kap, u.id);
+      return;
+    }
     await cariYukle();
     mesaj(tlYaz(kurus) + " tahsilat kaydedildi.");
     ureticiKartCiz(kap, u.id);

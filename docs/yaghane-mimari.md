@@ -968,3 +968,22 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
     akışı internet ister.
   - K10b: `/gun` sorgu sayısı değişmedi. Çevrimdışı gelen her yazmada +2..3 okuma (sıradaki bekleyenler, sayım; konum
     sıkışırsa toplu güncelleme). `/yedek` başına +1 sayım (+1 hazır işareti, ilk seferde).
+- **Ç3 — Para ve teslim (T4, T5).**
+  - Tahsilat (`/cari`), masraf (`/kasa`, yalnız `MASRAF`) ve tahsilatlı teslim internet yokken cihaz kuyruğuna
+    (`zs_ofis_kuyruk`) girer (`js/cevrimdisiPara.js`). Kuyruk kaydı gidecek gövdenin aynısıdır: tutar/kategori/not
+    şifreli; özet yalnız "Tahsilat · üretici no 12", "Teslim · sıra 9 · kod 4821". Saha modu bugünkü bekleyen-para
+    yolunu kullanır (değişmedi).
+  - Sunucu (`paraZamani`, `src/cevrimdisi.mjs`): `cevrimdisi.gecen_ms` gelirse cari, kasa ve teslim zamanı kayıt anı;
+    kasa günü kayıt anının kasa günü. O gün kapatılmışsa 409 `GUN_KAPANDI` (V-204, `{gun}`); kâtip "Bugünün kasasına
+    yaz" derse `cevrimdisi.bugune: true` ile bugüne yazılır. Bugün kapatılmışsa bugünkü kural (yazılır). Ters kayıt
+    çevrimdışı alınmaz (400). Alan yoksa hiçbir şey değişmez.
+  - `/cari` ve `/kasa` op_id'si şifreli verinin parçasıdır: çakışan kayıt yeniden gönderilirken op_id değişmez
+    (`op_sabit`; bu uçlar reddi saklamaz, aynı op ikinci kez yazılmaz). Teslimde dış op yenilenir, cari op'ları aynı.
+  - Saklı cari: üretici ve cari satırları sunucudan geldiği gibi şifreli, 7 gün (`zs_cevrimdisi_cari`, fabrika kısa adı
+    ve anahtar iziyle; personel adı saklanmaz). Çevrimdışı açılışta bakiye ve tahsilat bu veriyle; kuyruktaki satırlar
+    "gönderilmedi" işaretiyle bakiyeye eklenir.
+  - Teslim çevrimdışı yalnız son veride "bitti" ve yağı yazılmış sıraya; aynı sıra kuyruğa iki kez girmez. Başka cihaz
+    teslim ettiyse kayıt "Çakışan kayıtlar"a düşer.
+  - Kasa defteri çevrimdışı: yalnız hızlı masraf ve bu cihazda bekleyen kasa satırları; kapanış, sayım, dünden kalan
+    para, düzeltme ve iptal B-104. Bu cihazda bekleyen para kaydı varken gün kapanmaz (düğmeler kapalı, nedeni yazılı).
+  - Göç yok. K10b: `/gun` etkisi 0; çevrimdışı para yazması başına geçmiş güne düşerse +1 okuma (`gun_kapanis`).
