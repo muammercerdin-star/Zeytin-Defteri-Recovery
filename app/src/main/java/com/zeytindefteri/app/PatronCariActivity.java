@@ -227,20 +227,12 @@ public final class PatronCariActivity extends Activity {
         }
         sol.addView(YaghaneUi.text(this, bilgi, 13, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 2));
         r.addView(sol, new LinearLayout.LayoutParams(0, -2, 1));
-        String bakiye = bakiyeYazisi(s.bakiye);
+        String bakiye = CariModel.bakiyeYaz(s.bakiye);
         r.addView(YaghaneUi.text(this, bakiye, 17, bakiyeRengi(s.bakiye), true));
         r.setContentDescription(s.uretici.ad + ", " + bilgi + ", bakiye " + CariModel.bakiyeCumlesi(s.bakiye));
         final long id = s.uretici.id;
         r.setOnClickListener(v -> PatronUreticiActivity.ac(this, id));
         return r;
-    }
-
-    /** "8.400 TL B" / "500 TL A" / "0 TL". */
-    static String bakiyeYazisi(long kurus) {
-        if (kurus == 0) {
-            return "0 TL";
-        }
-        return CariModel.tlYaz(Math.abs(kurus)) + (kurus > 0 ? " B" : " A");
     }
 
     static int bakiyeRengi(long kurus) {

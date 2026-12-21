@@ -214,6 +214,8 @@ check('"Kasa ve cari için fabrika parolası gerekli"' in pe and "parolaEkrani(a
 for metin in ["TOPLAM VERESİYE ALACAK", "Üretici ara", "İsimler ve tutarlar bu telefonda fabrika parolasıyla çözülür; sunucu göremez.",
               "CariModel.ara(satirlar", "PatronUreticiActivity.ac(this, id)", "model.liste("]:
     check(metin in cari, "Cari ekranında: " + metin)
+check("CariModel.bakiyeYaz(" in cari and '" B"' not in cari and '" A"' not in cari,
+      "Cari ekranı: bakiye tek kaynaktan CariModel.bakiyeYaz ile yazılır (' B'/' A' yok)")
 check("Kayıtlar salt okunur; tahsilat ve düzeltme ofisten yapılır." in ure, "Üretici: salt okunur alt satırı")
 for metin in ["BAKİYE", "Bu sezon", "Toplam yağ", "EKSTRE · ", "Typeface.ITALIC", "CariModel.ekstre(hs)", "\"Not\""]:
     check(metin in ure, "Üretici ekranında: " + metin)
