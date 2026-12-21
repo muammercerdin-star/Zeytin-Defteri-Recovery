@@ -152,9 +152,10 @@ const KANTAR_YASAKLAR = [
   "#durakla-yer",
   "#gorunum-dugme",
   "#panel-destek-dugme",
+  "#yardim-destek-dugme",
 ];
 
-const HAVUZ_DOLUM_YASAKLAR = ["#cikis", "#istasyon-sec", ".istasyon-sec", "#yeni-ac", "#yeni-form", "#liste-bolum", "#biten-bolum"];
+const HAVUZ_DOLUM_YASAKLAR = ["#cikis", "#istasyon-sec", ".istasyon-sec", "#yeni-ac", "#yeni-form", "#liste-bolum", "#biten-bolum", "#yardim-destek-dugme"];
 
 try {
   // ------------------------------------------------ 1) Patron kurulumu: anahtar + kabul + box darası + SMS
