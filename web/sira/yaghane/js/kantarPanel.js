@@ -6,6 +6,7 @@
 // CSP: satır içi stil ve HTML yok; plaka bu cihazda fabrika anahtarıyla şifrelenir/çözülür, depoya yazılmaz.
 import { adSifrele, maskeSifrele, plakaCoz } from "./anahtar.js";
 import { ureticiAra } from "./cari.js";
+import { cihazModulBayraklariOku } from "./cihazEkran.js";
 import { kantarCikisFisiYazdir, kantarGirisFisiYazdir } from "./fis.js";
 import {
   AYRAC_SECENEKLERI, BAUD_SECENEKLERI, DUR_BIT_SECENEKLERI, ESLIK_SECENEKLERI,
@@ -110,6 +111,32 @@ function kabulAcikMi() {
 
 function tartimAcikMi() {
   return kantarAcikMi() || kabulAcikMi();
+}
+
+function cevrimdisiKantarUyariGerekliMi() {
+  if (kp.veri) {
+    return false;
+  }
+  const sakli = cihazModulBayraklariOku(depoOku());
+  return Boolean(sakli && (sakli.kantar_acik || sakli.kabul_acik));
+}
+
+function cevrimdisiGirisUyariKarti() {
+  const kart = el("section", "kart panel-kantar-kart panel-kantar-cevrimdisi");
+  kart.id = "kantar-cevrimdisi-uyari";
+  kart.setAttribute("role", "alert");
+  kart.dataset.hataKod = "B-101";
+  const ust = el("div", "panel-kantar-cevrimdisi-ust");
+  const baslik = el("h3", "panel-kasa-baslik", "İnternet yok — araç girişi şu an kaydedilemiyor");
+  const kod = el("span", "panel-kantar-cevrimdisi-kod", "B-101");
+  ust.append(baslik, kod);
+  const metin = el(
+    "p",
+    "panel-kantar-cevrimdisi-metin",
+    "Göstergedeki kiloyu ve plakayı kağıda not edin. Bağlantı gelince bu ekrandan girin; sıra numarası o zaman verilir."
+  );
+  kart.append(ust, metin);
+  return kart;
 }
 
 function kisaAd() {
@@ -2408,6 +2435,8 @@ function kantarSayfasiCiz(zorla = false) {
   const istasyon = el("div", "panel-kantar-istasyon");
   if (kantarAcikMi()) {
     istasyon.append(girisTartimKarti(), acikTartimlarKarti());
+  } else if (cevrimdisiKantarUyariGerekliMi()) {
+    istasyon.append(cevrimdisiGirisUyariKarti(), acikTartimlarKarti());
   } else {
     istasyon.append(acikTartimlarKarti());
   }
@@ -2506,7 +2535,10 @@ export async function kantarVerisi(veri, anahtarDurumu) {
   ayarKartiIcerigi(kp.ayarKap);
   ayarKartiIcerigi(kp.eskiAyarKap);
   yeniFormEslesmeGuncelle();
-  kantarSayfasiCiz(false);
+  const uyaridanDondu = Boolean(
+    kp.sayfaKap && typeof kp.sayfaKap.querySelector === "function" && kp.sayfaKap.querySelector("#kantar-cevrimdisi-uyari")
+  );
+  kantarSayfasiCiz(uyaridanDondu);
   if (plakaEklendi && kp.yardim && kp.yardim.ciz) {
     kp.yardim.ciz(false);
   }

@@ -13,7 +13,8 @@ export const CIHAZ_ROL_ADLARI = {
 };
 
 const CIHAZ_ANAHTAR_ONEK = "zs_anahtar_";
-const CIHAZ_ISARET_ANAHTARLARI = ["zs_cihaz_kurulu", "zs_cihaz_kisa_ad", "zs_cihaz_rol"];
+export const CIHAZ_AYAR_ANAHTARI = "zs_cihaz_ayar";
+const CIHAZ_ISARET_ANAHTARLARI = ["zs_cihaz_kurulu", "zs_cihaz_kisa_ad", "zs_cihaz_rol", CIHAZ_AYAR_ANAHTARI];
 export const KILITLI_CIHAZ_ROLLERI = ["kantar", "havuz", "dolum"];
 
 /**
@@ -102,14 +103,7 @@ export const HAVUZ_DOLUM_YASAK_SECICILER = [
 
 /** Yerel depoda kayıtlı kilitli cihaz rolü ("kantar" | "havuz" | "dolum") varsa döner; yoksa null. */
 export function kilitliCihazRoluOku(d) {
-  let depo = d;
-  if (!depo && typeof window !== "undefined") {
-    try {
-      depo = window.localStorage;
-    } catch {
-      depo = null;
-    }
-  }
+  const depo = yerelDepoAl(d);
   if (!depo || typeof depo.getItem !== "function") {
     return null;
   }
@@ -120,6 +114,84 @@ export function kilitliCihazRoluOku(d) {
     rol = null;
   }
   return KILITLI_CIHAZ_ROLLERI.includes(rol) ? rol : null;
+}
+
+function yerelDepoAl(d) {
+  if (d) {
+    return d;
+  }
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * YD18.3 (Ç1'): Son başarılı /gun cevabından yalnız kişisel verisiz modül bayraklarını ayıklar.
+ * İsim, plaka, tutar, telefon, kayıt, anahtar veya destek oturumu bilgisi ASLA girmez.
+ */
+export function cihazModulBayraklariAyikla(veri) {
+  if (!veri || typeof veri !== "object" || veri.destek === true) {
+    return null;
+  }
+  const ayar = veri.ayar;
+  if (!ayar || typeof ayar !== "object") {
+    return null;
+  }
+  return {
+    kantar_acik: Boolean(ayar.kantar_acik),
+    kabul_acik: Boolean(ayar.kabul && ayar.kabul.acik),
+  };
+}
+
+/** YD18.3 (Ç1'): Kişisel verisiz modül bayraklarını cihazda (zs_cihaz_ayar) saklar; destek oturumunda yazmaz. */
+export function cihazModulBayraklariKaydet(veri, d) {
+  const bayraklar = cihazModulBayraklariAyikla(veri);
+  if (!bayraklar) {
+    return null;
+  }
+  const depo = yerelDepoAl(d);
+  if (depo && typeof depo.setItem === "function") {
+    try {
+      depo.setItem(CIHAZ_AYAR_ANAHTARI, JSON.stringify(bayraklar));
+    } catch {
+      // depolama kapalıysa sessiz devam edilir
+    }
+  }
+  return bayraklar;
+}
+
+/** YD18.3 (Ç1'): Cihazda saklı modül bayraklarını okur; yoksa ya da bozuksa null döner. */
+export function cihazModulBayraklariOku(d) {
+  const depo = yerelDepoAl(d);
+  if (!depo || typeof depo.getItem !== "function") {
+    return null;
+  }
+  let ham = null;
+  try {
+    ham = depo.getItem(CIHAZ_AYAR_ANAHTARI);
+  } catch {
+    return null;
+  }
+  if (!ham) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(ham);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return null;
+    }
+    return {
+      kantar_acik: Boolean(parsed.kantar_acik),
+      kabul_acik: Boolean(parsed.kabul_acik),
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -300,6 +372,7 @@ export function cihazOturumuUygula(veri, sayfa, d) {
     if (veri.yaghane && veri.yaghane.kisa_ad) {
       d.setItem("zs_cihaz_kisa_ad", String(veri.yaghane.kisa_ad));
     }
+    cihazModulBayraklariKaydet(veri, d);
   }
   if (kok) {
     kok.classList.add("cihaz-oturumu", "cihaz-rol-" + cihaz.rol);

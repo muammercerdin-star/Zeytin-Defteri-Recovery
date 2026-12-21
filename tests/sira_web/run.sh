@@ -56,3 +56,5 @@ node --no-warnings tests/sira_web/sorgu_yuku.mjs
 node --no-warnings tests/sira_web/yd18_2_konsol.mjs
 # YD18.2 (B): Destek oturumunda cihaz kilidi atlama, cihaz işaretlerini koruma ve 304/önbellek güvenliği (zs-58).
 node --no-warnings tests/sira_web/yd18_2_cihaz_destek.mjs
+# YD18.3 (Ç1'+Ç3): Soğuk çevrimdışı kantar B-101 uyarı kartı, kişisel verisiz zs_cihaz_ayar ve zs-59.
+node --no-warnings tests/sira_web/yd18_3_borclar.mjs
