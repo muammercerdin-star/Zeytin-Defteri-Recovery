@@ -250,6 +250,14 @@ export const HATA_KODLARI = [
     ajan_yetki: null,
   },
   {
+    kod: "V-301",
+    ad: "ozet_tutarsiz",
+    mesaj: "Özet tablosunda tutarsızlık bulundu ve otomatik düzeltildi.",
+    onem: "uyari",
+    cozum_kart: "rakam",
+    ajan_yetki: null,
+  },
+  {
     kod: "M-101",
     ad: "sms_durdu",
     mesaj: "Otomatik SMS gönderimi hata ya da limit yüzünden durdurulmuş.",
@@ -495,6 +503,7 @@ export const SUNUCU_HATA_ESLEME = {
   NOBET_GEREKLI: "C-108",
   ORTAK_CIHAZ_DEGIL: "C-106",
   OTURUM_YOK: "C-101",
+  OZET_TUTARSIZ: "V-301",
   PASIF_TANK: "V-205",
   PATRON_GEREKLI: "C-103",
   PATRON_YOK: "C-103",

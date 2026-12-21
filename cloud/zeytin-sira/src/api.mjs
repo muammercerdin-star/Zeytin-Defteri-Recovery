@@ -536,7 +536,14 @@ async function gunListesi(request, env, ctx, simdi) {
     kabulGunAlani(env.DB, o, gun, ySatir),
     smsGunAlani(env, o, satirlar, simdi, ySatir),
     destekGunAlani(env, o, request, simdi, ctx, siteOrigin(env, request), ySatir),
-    bakimAyari(env.DB, o.yaghane_id, simdi, o.gun_baslangic, ySatir),
+    bakimAyari(
+      env.DB,
+      o.yaghane_id,
+      simdi,
+      o.gun_baslangic,
+      ySatir,
+      hazir ? { gecmisOzet: sezonVeyaGecmis, bugunSatirlar: satirlar, ozetSurum: o.ozet_surum } : null
+    ),
     stokGunAlani(env.DB, o.yaghane_id, kasaAyar.kasa_acik, ySatir, gun, o.gun_baslangic),
   ]);
   const govde = {

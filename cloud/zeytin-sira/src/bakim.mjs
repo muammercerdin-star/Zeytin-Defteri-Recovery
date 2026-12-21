@@ -2,7 +2,8 @@
 // Çalışma saati her sıkımda yazılmaz; sayac_baz_saat + (sayac_baz_zaman'dan sonra biten sıraların süresi -
 // duraklama) ile hesaplanır. Bakım kaydının yapılan iş, değişen parça, usta adı, tutar ve not alanları tarayıcıda
 // fabrika anahtarıyla şifrelenir (veri_sifreli); sunucu okumaz ve loga yazmaz.
-import { gocBakimVar, gocDurakla2Var, gocIzVar, gocOlayVar, sutunVar } from "./sema.mjs";
+import { gocBakimVar, gocDurakla2Var, gocIzVar, gocOlayVar, gocSorguYukuHazir, sutunVar } from "./sema.mjs";
+import { gecmisGunOzetleriOku } from "./ozet.mjs";
 import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { islemEtiketi, olayEkleSorgusu, olayKimlik } from "./iz.mjs";
 import { DAKIKA, SAAT, TR_OFFSET_MS, dakikaOf, yaghaneGunu } from "./zaman.mjs";
@@ -125,8 +126,45 @@ export function makineSaatHesapla(m, bitenler, duraklama) {
   return yuvarla2(bazSaat + toplamMs / SAAT);
 }
 
-function makineZenginlestir(m, bitenler, duraklama) {
-  const guncelSaat = makineSaatHesapla(m, bitenler, duraklama);
+function makineOzetSaatHesapla(m, gecmisGunler, sinirHarita, bugunBitenler, duraklama) {
+  const bazSaat = Number(m.sayac_baz_saat) || 0;
+  const bazZaman = Number(m.sayac_baz_zaman) || 0;
+  let toplamMs = 0;
+  const satirEkle = (liste) => {
+    for (const s of liste) {
+      const bit = Number(s.bitis);
+      if (!(bit > bazZaman)) {
+        continue;
+      }
+      const bas = Math.max(Number(s.baslama) + Math.max(0, Number(s.durak_ms) || 0), bazZaman);
+      if (bit <= bas) {
+        continue;
+      }
+      let etkinBit = bit;
+      if (duraklama !== null && duraklama < bit) {
+        etkinBit = Math.max(bas, duraklama);
+      }
+      toplamMs += Math.max(0, etkinBit - bas);
+    }
+  };
+  for (const g of gecmisGunler) {
+    if (g.min_etkin_bas === null || g.max_bitis === null || g.max_bitis <= bazZaman) {
+      continue;
+    }
+    if (duraklama !== null && duraklama <= g.min_etkin_bas) {
+      continue;
+    }
+    if (g.min_etkin_bas >= bazZaman && (duraklama === null || duraklama >= g.max_bitis)) {
+      toplamMs += g.calisma_ms;
+      continue;
+    }
+    satirEkle(sinirHarita.get(g.gun) || []);
+  }
+  satirEkle(bugunBitenler);
+  return yuvarla2(bazSaat + toplamMs / SAAT);
+}
+
+function makineZenginlestirSaat(m, guncelSaat) {
   const periyot = Number(m.periyot_saat) || 500;
   const sonBakim = Number(m.son_bakim_saat) || 0;
   const bakimdanBeri = Math.max(0, guncelSaat - sonBakim);
@@ -151,6 +189,10 @@ function makineZenginlestir(m, bitenler, duraklama) {
   };
 }
 
+function makineZenginlestir(m, bitenler, duraklama) {
+  return makineZenginlestirSaat(m, makineSaatHesapla(m, bitenler, duraklama));
+}
+
 async function duraklamaSafOku(db, yaghaneId) {
   try {
     const r = await db.prepare("SELECT duraklama FROM yaghane WHERE id = ?").bind(yaghaneId).first();
@@ -160,7 +202,7 @@ async function duraklamaSafOku(db, yaghaneId) {
   }
 }
 
-async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir = null, yalnizUyari = false) {
+async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir = null, yalnizUyari = false, ek = null) {
   const r = await db.prepare(
     "SELECT id, yaghane_id, ad, tur, periyot_saat, sayac_baz_saat, sayac_baz_zaman, son_bakim_saat, aktif, surum " +
       "FROM makine WHERE yaghane_id = ? ORDER BY aktif DESC, id ASC"
@@ -170,6 +212,97 @@ async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir = nu
     return { makineler: [], hatCalismaSaat: 0 };
   }
   const sezonMs = sezonBasiMs(simdi, gunBaslangic);
+  const duraklama = ySatir ? (ySatir.duraklama ? Number(ySatir.duraklama) : null) : await duraklamaSafOku(db, yaghaneId);
+
+  // YD18.1 (S5): hazır işareti varsa geçmiş günler sira_gun_ozet önbelleğinden, bugün gorunenSatirlar'dan,
+  // yalnız sayac_baz_zaman veya duraklama ile kesişen sınır günleri sira_durum_bitis indeksiyle okunur.
+  if (await gocSorguYukuHazir(db)) {
+    const bugun = yaghaneGunu(simdi, gunBaslangic);
+    const gecmis =
+      ek && ek.gecmisOzet
+        ? ek.gecmisOzet
+        : await gecmisGunOzetleriOku(db, yaghaneId, bugun, ek && ek.ozetSurum !== undefined ? ek.ozetSurum : null, simdi);
+    const gecmisGunler = gecmis.siraGunler || [];
+    const bazlar = hamlar.map((m) => Number(m.sayac_baz_zaman) || 0);
+    if (!yalnizUyari) {
+      bazlar.push(sezonMs);
+    }
+    const sinirAraliklari = new Map();
+    for (const g of gecmisGunler) {
+      if (g.min_etkin_bas === null || g.max_bitis === null) {
+        continue;
+      }
+      const durakKeser = duraklama !== null && duraklama > g.min_etkin_bas && duraklama < g.max_bitis;
+      let minKesenBaz = null;
+      for (const b of bazlar) {
+        if (b > g.min_etkin_bas && b < g.max_bitis) {
+          if (minKesenBaz === null || b < minKesenBaz) {
+            minKesenBaz = b;
+          }
+        }
+      }
+      if (durakKeser) {
+        sinirAraliklari.set(g.gun, { alt: g.min_etkin_bas, ust: g.max_bitis });
+      } else if (minKesenBaz !== null) {
+        sinirAraliklari.set(g.gun, { alt: minKesenBaz, ust: g.max_bitis });
+      }
+    }
+    const durakAlani = (await gocDurakla2Var(db)) ? ", durak_ms" : "";
+    let bugunBitenler;
+    if (ek && Array.isArray(ek.bugunSatirlar)) {
+      bugunBitenler = ek.bugunSatirlar.filter(
+        (s) =>
+          s.gun === bugun &&
+          s.durum === "bitti" &&
+          s.baslama !== null &&
+          s.baslama !== undefined &&
+          s.bitis !== null &&
+          s.bitis !== undefined &&
+          Number(s.bitis) > Number(s.baslama)
+      );
+    } else {
+      const br = await db
+        .prepare(
+          "SELECT baslama, bitis" + durakAlani + " FROM sira WHERE yaghane_id = ? AND gun = ? AND durum = 'bitti' " +
+            "AND baslama IS NOT NULL AND bitis IS NOT NULL AND bitis > baslama"
+        )
+        .bind(yaghaneId, bugun)
+        .all();
+      bugunBitenler = br.results || [];
+    }
+    const sinirHarita = new Map();
+    if (sinirAraliklari.size > 0) {
+      const sorgular = [...sinirAraliklari.entries()].map(async ([gunAd, aralik]) => {
+        const sr = await db
+          .prepare(
+            "SELECT gun, baslama, bitis" + durakAlani + " FROM sira INDEXED BY sira_durum_bitis " +
+              "WHERE yaghane_id = ? AND durum = 'bitti' AND bitis > ? AND bitis <= ? " +
+              "AND baslama IS NOT NULL AND bitis > baslama"
+          )
+          .bind(yaghaneId, aralik.alt, aralik.ust)
+          .all();
+        sinirHarita.set(
+          gunAd,
+          (sr.results || []).filter((s) => s.gun === gunAd)
+        );
+      });
+      await Promise.all(sorgular);
+    }
+    const makineler = hamlar.map((m) =>
+      makineZenginlestirSaat(m, makineOzetSaatHesapla(m, gecmisGunler, sinirHarita, bugunBitenler, duraklama))
+    );
+    const sezonSiraSaat = yalnizUyari
+      ? 0
+      : makineOzetSaatHesapla({ sayac_baz_saat: 0, sayac_baz_zaman: sezonMs }, gecmisGunler, sinirHarita, bugunBitenler, duraklama);
+    let enBuyukMakine = 0;
+    for (const m of makineler) {
+      if (m.aktif === 1 && m.guncel_saat > enBuyukMakine) {
+        enBuyukMakine = m.guncel_saat;
+      }
+    }
+    return { makineler, hatCalismaSaat: Math.max(sezonSiraSaat, enBuyukMakine) };
+  }
+
   let minZaman = sezonMs;
   for (const m of hamlar) {
     const z = Number(m.sayac_baz_zaman) || 0;
@@ -183,7 +316,6 @@ async function makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir = nu
       "AND baslama IS NOT NULL AND bitis IS NOT NULL AND bitis > ? AND bitis > baslama"
   ).bind(yaghaneId, minZaman).all();
   const bitenler = bitenlerR.results || [];
-  const duraklama = ySatir ? (ySatir.duraklama ? Number(ySatir.duraklama) : null) : await duraklamaSafOku(db, yaghaneId);
   const makineler = hamlar.map((m) => makineZenginlestir(m, bitenler, duraklama));
   const sezonSiraSaat = makineSaatHesapla({ sayac_baz_saat: 0, sayac_baz_zaman: sezonMs }, bitenler, duraklama);
   let enBuyukMakine = 0;
@@ -216,12 +348,12 @@ async function bakimAcikGerekli(db, yaghaneId, Hata) {
 }
 
 /** /api/yaghane/gun cevabı için bakım ayarı ve yalnız bakim_acik=1 iken yaklaşan bakım uyarıları. */
-export async function bakimAyari(db, yaghaneId, simdi, gunBaslangic, ySatir = null) {
+export async function bakimAyari(db, yaghaneId, simdi, gunBaslangic, ySatir = null, ek = null) {
   const acik = ySatir ? (await gocBakimVar(db)) && Number(ySatir.bakim_acik) === 1 : await bakimAcikMi(db, yaghaneId);
   if (!acik) {
     return { bakim_acik: false, bakim_uyari: [] };
   }
-  const { makineler } = await makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir, true);
+  const { makineler } = await makineleriHesapla(db, yaghaneId, simdi, gunBaslangic, ySatir, true, ek);
   const uyari = makineler
     .filter((m) => m.uyari)
     .map((m) => ({

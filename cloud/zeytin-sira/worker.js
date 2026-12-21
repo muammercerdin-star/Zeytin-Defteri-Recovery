@@ -54,7 +54,7 @@ export function zamanli(event, env, ctx, simdi) {
     ctx.waitUntil(smsZamanli(env, simdi));
     return "hat";
   }
-  ctx.waitUntil(temizle(env.DB, simdi));
+  ctx.waitUntil(temizle(env.DB, simdi, env, ctx));
   return "temizlik";
 }
 

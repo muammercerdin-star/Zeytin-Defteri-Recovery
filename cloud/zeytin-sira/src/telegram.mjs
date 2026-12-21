@@ -31,6 +31,7 @@ const DURUM_ADLARI = {
 
 const saatlikPencere = new Map();
 const sonHataUyarisi = new Map();
+const sonOzetUyarisi = new Map();
 let ozelFetch = null;
 
 /** Yalnız testler için sahte fetch enjekte eder (null = varsayılan globalThis.fetch). */
@@ -42,6 +43,7 @@ export function telegramFetchAyarla(fn) {
 export function telegramDurumSifirla() {
   saatlikPencere.clear();
   sonHataUyarisi.clear();
+  sonOzetUyarisi.clear();
 }
 
 /** İki secret de tanımlı ve boş değil mi. Değerler okunup loglanmaz. */
@@ -137,6 +139,20 @@ export function telegramMetniKur(olay) {
     ].join("\n");
   }
 
+  if (olay.tur === "ozet_tutarsiz") {
+    const arizaKod = temizKod(olay.ariza_kodu, "V-301");
+    const izinli = new Set(["sira_gun_ozet", "tank_bakiye", "ambalaj_bakiye"]);
+    const tablolar = Array.isArray(olay.tablolar)
+      ? olay.tablolar.filter((t) => izinli.has(t)).join(", ")
+      : "ozet";
+    return [
+      "Özet tutarsızlığı düzeltildi · " + kisa,
+      "Arıza: " + arizaKod + " · Tablo: " + (tablolar || "ozet"),
+      "Saat: " + saat + " · Durum: Otomatik düzeltildi",
+      KONSOL_BAGLANTISI,
+    ].join("\n");
+  }
+
   return null;
 }
 
@@ -195,6 +211,14 @@ export async function telegramBildir(olay) {
       return { gonderildi: false, neden: "hata_artisi_sinir" };
     }
     sonHataUyarisi.set(fKey, simdi);
+  }
+  if (olay.tur === "ozet_tutarsiz") {
+    const fKey = String(olay.yaghane_id || "0");
+    const son = sonOzetUyarisi.get(fKey) || 0;
+    if (son > 0 && simdi - son < HATA_ARTISI_ARALIK_MS) {
+      return { gonderildi: false, neden: "ozet_tutarsiz_sinir" };
+    }
+    sonOzetUyarisi.set(fKey, simdi);
   }
   const kova = olay.yaghane_id ? "f:" + olay.yaghane_id : "sistem";
   if (!fabrikaSiniriKontrol(kova, simdi)) {

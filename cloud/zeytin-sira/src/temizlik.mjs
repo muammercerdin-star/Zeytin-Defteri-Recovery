@@ -6,7 +6,7 @@ import { talepTemizle } from "./talep.mjs";
 import { cihazTemizle } from "./cihaz.mjs";
 import { izTemizle } from "./iz.mjs";
 import { topluVeriSurumArtir } from "./surum.mjs";
-import { siraGunOzetSilinenleriYenile } from "./ozet.mjs";
+import { ozetleriDenetle, siraGunOzetSilinenleriYenile } from "./ozet.mjs";
 
 export const AD_OMRU_MS = GUN_MS;
 export const BILDIRIM_OMRU_MS = GUN_MS;
@@ -16,7 +16,7 @@ export const YEDEK_OMRU_MS = 2 * GUN_MS;
 export const SAYAC_OMRU_GUN = 30;
 export const OLAY_OMRU_MS = 90 * GUN_MS;
 
-export async function temizle(db, simdi) {
+export async function temizle(db, simdi, env = null, ctx = null) {
   const sinirAd = simdi - AD_OMRU_MS;
   const sinirSatir = simdi - SATIR_OMRU_MS;
   // Gün toplamı, o günün ilk satırı 90 günü doldurduğunda bir kez yazılır (o an günün bütün satırları duruyor).
@@ -120,4 +120,6 @@ export async function temizle(db, simdi) {
   if (siraDegisti) {
     await topluVeriSurumArtir(db, null);
   }
+  // YD18.1 (Ek 2): saatlik kendini düzelten özet kontrolü (dün+bugün sira_gun_ozet, tank_bakiye, ambalaj_bakiye).
+  await ozetleriDenetle(db, simdi, env, ctx);
 }

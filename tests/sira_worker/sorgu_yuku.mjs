@@ -13,8 +13,10 @@ const { kotaBellekDurumu, kotaDurumSifirla } = await import(join(root, "cloud/ze
 const { webSurumOnbellegiSifirla } = await import(join(root, "cloud/zeytin-sira/src/destek.mjs"));
 const { temizle } = await import(join(root, "cloud/zeytin-sira/src/temizlik.mjs"));
 const { smsZamanli } = await import(join(root, "cloud/zeytin-sira/src/sms.mjs"));
-const { siraGunOzetOnbellegiSifirla } = await import(join(root, "cloud/zeytin-sira/src/ozet.mjs"));
+const { siraGunOzetOnbellegiSifirla, ozetleriDenetle } = await import(join(root, "cloud/zeytin-sira/src/ozet.mjs"));
 const { sezonRandimanOzeti } = await import(join(root, "cloud/zeytin-sira/src/kabul.mjs"));
+const { telegramDurumSifirla, telegramFetchAyarla } = await import(join(root, "cloud/zeytin-sira/src/telegram.mjs"));
+const { kotaDbSar } = await import(join(root, "cloud/zeytin-sira/src/kota.mjs"));
 
 const SITE = "https://sira.zeytindefteri.tr";
 const TUZ = "test-tuzu-yd18-1-sorgu-yuku-0123456789abcd";
@@ -882,6 +884,330 @@ function kiyasTemizle(govde) {
     const ky = await yeni.istek("GET", yol, undefined, yeni.O, {}, T);
     esit(ky.body, ke.body, "S4 GET " + yol + " eski=yeni bire bir aynı");
   }
+}
+
+// ===================================================================== S5) stok, ambalaj, bakimAyari + 90 gün kabul ölçümü + Ek 2/3/4
+{
+  const T = Date.parse("2026-12-21T09:00:00Z");
+  const eski = await doksanGunOrtam("yok", T);
+  const yeni = await doksanGunOrtam("tam", T);
+  await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T);
+  await yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T);
+
+  // 1) EXPLAIN + 90 gün tam /gun satır ölçümü (soğuk & sıcak önbellek) + gerçek rows_read
+  siraGunOzetOnbellegiSifirla();
+  const kSogukOnce = kotaBellekDurumu(yeni.db).rows_read;
+  const olcSoguk = await gunOkumaOlc(yeni.db, () => yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T));
+  const rrSoguk = kotaBellekDurumu(yeni.db).rows_read - kSogukOnce;
+
+  const kSicakOnce = kotaBellekDurumu(yeni.db).rows_read;
+  const olcSicak = await gunOkumaOlc(yeni.db, () => yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T + 5000));
+  const rrSicak = kotaBellekDurumu(yeni.db).rows_read - kSicakOnce;
+
+  const kEskiOnce = kotaBellekDurumu(eski.db).rows_read;
+  const olcEski = await gunOkumaOlc(eski.db, () => eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T));
+  const rrEski = kotaBellekDurumu(eski.db).rows_read - kEskiOnce;
+
+  esit(kiyasTemizle(olcSoguk.sonuc.body), kiyasTemizle(olcEski.sonuc.body), "S5 90 günlük tam /gun eski=yeni bire bir aynı");
+
+  check(olcSicak.sorgular.some((q) => q.sql.includes("LEFT JOIN tank_bakiye")), "S5 tanklariHesapla tank_bakiye okuyor");
+  check(!olcSicak.sorgular.some((q) => q.sql.includes("LEFT JOIN stok_hareket")), "S5 tanklariHesapla stok_hareket taramıyor");
+  check(olcSicak.sorgular.some((q) => q.sql.includes("FROM ambalaj_bakiye")), "S5 ambalajDurumuHesapla ambalaj_bakiye okuyor");
+  check(!olcSicak.sorgular.some((q) => q.sql.includes("FROM ambalaj_hareket")), "S5 ambalajDurumuHesapla ambalaj_hareket taramıyor");
+
+  const hakQ = olcSicak.sorgular.find((q) => q.sql.includes("INDEXED BY stok_yaghane_zaman"));
+  check(Boolean(hakQ) && hakQ.plan.includes("stok_yaghane_zaman"), "S5 bugunHakYagiHesapla stok_yaghane_zaman indeksini kullanıyor -> " + (hakQ && hakQ.plan));
+  check(!olcSicak.sorgular.some((q) => q.sql.includes("AND bitis > ? AND bitis > baslama")), "S5 bakimAyari tüm sira tablosunu taramıyor");
+
+  // 304 yolu satır ölçümü (90 gün ortamında)
+  const etag90 = olcSicak.sonuc.headers.get("etag");
+  const k304Once = kotaBellekDurumu(yeni.db).rows_read;
+  const r304 = await yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, { "If-None-Match": etag90 }, T + 10000);
+  const rr304 = kotaBellekDurumu(yeni.db).rows_read - k304Once;
+  esit(r304.status, 304, "S5 90 günlük ortamda 304 çalışıyor");
+  check(rr304 <= 5, "S5 KABUL: 304 yolu <= 5 satır okuma (gerçek: " + rr304 + ")");
+
+  // Gerçek EXPLAIN + dönen satır toplamı (soğuk & sıcak <= 400 kabul eşiği!)
+  const topSoguk = olcSoguk.sorgular.reduce((a, q) => a + q.ret, 0);
+  const topSicak = olcSicak.sorgular.reduce((a, q) => a + q.ret, 0);
+  const topEski = olcEski.sorgular.reduce((a, q) => a + q.ret, 0);
+  check(rrSoguk <= 400 && topSoguk <= 400, "S5 KABUL: 90. günde soğuk tam /gun <= 400 satır (ret=" + topSoguk + ", rows_read=" + rrSoguk + ")");
+  check(rrSicak <= 400 && topSicak <= 400, "S5 KABUL: 90. günde sıcak tam /gun <= 400 satır (ret=" + topSicak + ", rows_read=" + rrSicak + ")");
+  check(rrEski > 1000, "S5 referans eski 90. gün okuma yüksek (" + rrEski + " satır, ret=" + topEski + ")");
+
+  // 2) bakimAyari sınır günü + aktif duraklama senaryosu (sira_durum_bitis indeksi + eski=yeni bire bir)
+  const sinirOrta = T - 10 * GUN_MS - 1200000; // g=10 gününün tam baslama..bitis arası!
+  eski.db.exec("UPDATE makine SET sayac_baz_zaman = " + sinirOrta + " WHERE id = 1");
+  yeni.db.exec("UPDATE makine SET sayac_baz_zaman = " + sinirOrta + " WHERE id = 1");
+  const olcSinir = await gunOkumaOlc(yeni.db, () => yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, T + 12000));
+  const rEskiSinir = await eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, T + 12000);
+  esit(kiyasTemizle(olcSinir.sonuc.body), kiyasTemizle(rEskiSinir.body), "S5 bakimAyari sınır günü /gun eski=yeni bire bir aynı");
+  const sinirQ = olcSinir.sorgular.find((q) => q.sql.includes("INDEXED BY sira_durum_bitis"));
+  check(Boolean(sinirQ) && sinirQ.plan.includes("sira_durum_bitis"), "S5 EXPLAIN sınır günü sira_durum_bitis kullandı -> " + (sinirQ && sinirQ.plan));
+
+  // GET /api/yaghane/bakim (hat_calisma_saat dahil) eski=yeni
+  const bEski = await eski.istek("GET", "/api/yaghane/bakim", undefined, eski.O, {}, T + 12000);
+  const bYeni = await yeni.istek("GET", "/api/yaghane/bakim", undefined, yeni.O, {}, T + 12000);
+  esit(bYeni.body, bEski.body, "S5 GET /api/yaghane/bakim (sınır günü + hat_calisma_saat) eski=yeni");
+
+  // Aktif duraklama geçmiş bir günün ortasını keserse bile eski=yeni
+  const durakOrta = T - 5 * GUN_MS - 1500000;
+  eski.db.exec("UPDATE yaghane SET duraklama = " + durakOrta + " WHERE id = 1");
+  yeni.db.exec("UPDATE yaghane SET duraklama = " + durakOrta + " WHERE id = 1");
+  const bEskiD = await eski.istek("GET", "/api/yaghane/bakim", undefined, eski.O, {}, T + 13000);
+  const bYeniD = await yeni.istek("GET", "/api/yaghane/bakim", undefined, yeni.O, {}, T + 13000);
+  esit(bYeniD.body, bEskiD.body, "S5 bakimAyari duraklama sınır günü eski=yeni");
+  eski.db.exec("UPDATE yaghane SET duraklama = NULL WHERE id = 1");
+  yeni.db.exec("UPDATE yaghane SET duraklama = NULL WHERE id = 1");
+
+  // 3) Canlı stok, ambalaj, teslim ve teslim geri alma yazmaları (eski = yeni)
+  async function stokKiyas(etiket, zaman) {
+    const [ge, gy, de, dy, ae, ay] = await Promise.all([
+      eski.istek("GET", "/api/yaghane/gun", undefined, eski.O, {}, zaman),
+      yeni.istek("GET", "/api/yaghane/gun", undefined, yeni.O, {}, zaman),
+      eski.istek("GET", "/api/yaghane/depo?limit=5", undefined, eski.O, {}, zaman),
+      yeni.istek("GET", "/api/yaghane/depo?limit=5", undefined, yeni.O, {}, zaman),
+      eski.istek("GET", "/api/yaghane/ambalaj?limit=5", undefined, eski.O, {}, zaman),
+      yeni.istek("GET", "/api/yaghane/ambalaj?limit=5", undefined, yeni.O, {}, zaman),
+    ]);
+    esit(kiyasTemizle(gy.body), kiyasTemizle(ge.body), "S5 /gun kıyas (" + etiket + ")");
+    esit(dy.body.tanklar, de.body.tanklar, "S5 /depo tanklar kıyas (" + etiket + ")");
+    esit(ay.body.stok, ae.body.stok, "S5 /ambalaj stok kıyas (" + etiket + ")");
+  }
+
+  const tS5 = T + 20000;
+  // Tank ekle + depo giriş + depo çıkış (ambalajla) + ambalaj giriş + ambalaj çıkış
+  for (const [yol, govde] of [
+    ["/api/yaghane/depo", { islem: "tank_ekle", ad: "Alım Tankı", tur: "ALIM", kapasite_lt: 8000 }],
+    ["/api/yaghane/depo", { islem: "hareket", op_id: "s5_dep_g1", tank_id: 1, yon: "GIRIS", lt: 125.5, aciklama_sifreli: VERI_SIFRELI }],
+    ["/api/yaghane/depo", { islem: "hareket", op_id: "s5_dep_c1", tank_id: 1, yon: "CIKIS", lt: 40.25, aciklama_sifreli: VERI_SIFRELI, ambalaj: { teneke16: 2 } }],
+    ["/api/yaghane/ambalaj", { islem: "hareket", op_id: "s5_amb_g1", tur: "BIDON5", yon: "GIRIS", adet: 30 }],
+    ["/api/yaghane/ambalaj", { islem: "hareket", op_id: "s5_amb_g2", tur: "BIDON_YESIL", yon: "GIRIS", adet: 20 }],
+    ["/api/yaghane/ambalaj", { islem: "hareket", op_id: "s5_amb_c1", tur: "BIDON5", yon: "CIKIS", adet: 5, aciklama_sifreli: VERI_SIFRELI }],
+  ]) {
+    const re = await eski.istek("POST", yol, govde, eski.O, {}, tS5);
+    const ry = await yeni.istek("POST", yol, govde, yeni.O, {}, tS5);
+    esit(ry.status, re.status, "S5 yazma durumu aynı: " + yol + " (" + (govde.op_id || govde.islem) + ")");
+  }
+  await stokKiyas("depo+ambalaj yazmaları", tS5 + 1000);
+
+  // Kasalı teslim (uretici + cari + hak + emanet + teneke16 + bidon5 + bidon_yesil) ve 30 dk teslim geri al
+  for (const ort of [eski, yeni]) {
+    ort.db.exec("INSERT INTO uretici (yaghane_id, veri_sifreli, olusturma) VALUES (1, '" + VERI_SIFRELI + "', " + T + ")");
+  }
+  const teslimAday = yeni.db.db
+    .prepare("SELECT id FROM sira WHERE gun = '2026-12-21' AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL LIMIT 1")
+    .get();
+  const teslimGovde = {
+    op_id: "s5_teslim_01",
+    uretici_id: 1,
+    hareketler: [{ op_id: "s5_cari_0001", veri_sifreli: VERI_SIFRELI }],
+    kasa: [],
+    stok: { hak_lt: 12.5, emanet_lt: 20, teneke16: 1, bidon5: 2, bidon_yesil: 1 },
+  };
+  const te = await eski.istek("POST", "/api/yaghane/sira/" + teslimAday.id + "/teslim", teslimGovde, eski.O, {}, tS5 + 2000);
+  const ty = await yeni.istek("POST", "/api/yaghane/sira/" + teslimAday.id + "/teslim", teslimGovde, yeni.O, {}, tS5 + 2000);
+  esit([ty.status, ty.body.stok], [200, 5], "S5 kasalı teslim 200 ve 5 stok hareketi yazıldı");
+  esit([ty.status, ty.body.stok], [te.status, te.body.stok], "S5 kasalı teslim stok hareket sayısı eski=yeni");
+  await stokKiyas("kasalı teslim sonrası", tS5 + 3000);
+
+  const geGeri = await eski.istek("POST", "/api/yaghane/sira/" + teslimAday.id + "/geri", { op_id: "s5_geri_t1", beklenen: "teslim" }, eski.O, {}, tS5 + 4000);
+  const gyGeri = await yeni.istek("POST", "/api/yaghane/sira/" + teslimAday.id + "/geri", { op_id: "s5_geri_t1", beklenen: "teslim" }, yeni.O, {}, tS5 + 4000);
+  esit([gyGeri.status, geGeri.status], [200, 200], "S5 kasalı teslim geri al 200");
+  await stokKiyas("kasalı teslim geri al sonrası", tS5 + 5000);
+
+  // 4) Ek 1 — Yarım göç: tank_bakiye, ambalaj_bakiye ve sira_gun_ozet bozuk ama hazır işareti yok -> ham tablodan doğru değer!
+  const yarim = await doksanGunOrtam("tam", T);
+  yarim.db.exec("DELETE FROM goc_durum WHERE ad = 'sorgu_yuku_hazir'");
+  yarim.db.exec("UPDATE tank_bakiye SET net_lt = 999999");
+  yarim.db.exec("UPDATE ambalaj_bakiye SET giris = 999999, cikis = 0");
+  yarim.db.exec("UPDATE sira_gun_ozet SET calisma_ms = 999999999");
+  sutunOnbellegiSifirla();
+  siraGunOzetOnbellegiSifirla();
+  const [yDepo, eDepo, yAmb, eAmb] = await Promise.all([
+    yarim.istek("GET", "/api/yaghane/depo?limit=5", undefined, yarim.O, {}, T),
+    eski.istek("GET", "/api/yaghane/depo?limit=5", undefined, eski.O, {}, T),
+    yarim.istek("GET", "/api/yaghane/ambalaj?limit=5", undefined, yarim.O, {}, T),
+    eski.istek("GET", "/api/yaghane/ambalaj?limit=5", undefined, eski.O, {}, T),
+  ]);
+  // eski ortamına S5 yazmaları yapılmıştı; bozuk 999999 değerlerinin gelmediğini doğrula
+  check(yDepo.body.tanklar.every((t) => t.net_lt < 100000), "S5 Ek 1: hazır işareti yoksa bozuk tank_bakiye kullanılmaz");
+  check(yAmb.body.stok.TENEKE16.giris < 100000, "S5 Ek 1: hazır işareti yoksa bozuk ambalaj_bakiye kullanılmaz");
+  check(eDepo.status === 200 && eAmb.status === 200, "S5 Ek 1 referans sağlam");
+
+  // 5) Ek 2 & Ek 4 — Saatlik kendini düzelten kontrol (temizle + ozetleriDenetle + V-301 + Telegram)
+  const den = await doksanGunOrtam("tam", T);
+  telegramDurumSifirla();
+  const tgMesajlar = [];
+  telegramFetchAyarla(async (_url, init) => {
+    tgMesajlar.push(JSON.parse(init.body));
+    return { ok: true, status: 200, text: async () => '{"ok":true}' };
+  });
+  const denEnv = { ...den.env, TELEGRAM_BOT_TOKEN: "test-bot-tok", TELEGRAM_CHAT_ID: "-100123456" };
+  try {
+    // 5a) Doğru özetlere DOKUNMAZ (0 yazma, veri_surum / ozet_surum değişmez, hata_kaydi yok, Telegram yok)
+    const sariliDen = kotaDbSar(den.db, T);
+    const rrOnce = kotaBellekDurumu(den.db).rows_read;
+    const rwOnce = kotaBellekDurumu(den.db).rows_written;
+    const vOnce = den.db.db.prepare("SELECT veri_surum, ozet_surum FROM yaghane WHERE id = 1").get();
+    const resSaglam = await ozetleriDenetle(sariliDen, T, denEnv, null);
+    const kontrolOkuma = kotaBellekDurumu(den.db).rows_read - rrOnce;
+    const kontrolYazma = kotaBellekDurumu(den.db).rows_written - rwOnce;
+    const vSonra = den.db.db.prepare("SELECT veri_surum, ozet_surum FROM yaghane WHERE id = 1").get();
+    esit(resSaglam.duzeltilenFabrika, 0, "Ek 2/4: sağlıklı özette 0 düzeltme");
+    esit(kontrolYazma, 0, "Ek 2/4: sağlıklı özette 0 satır yazma");
+    esit([vSonra.veri_surum, vSonra.ozet_surum], [vOnce.veri_surum, vOnce.ozet_surum], "Ek 2/4: sağlıklı özette veri_surum/ozet_surum değişmedi");
+    esit(tgMesajlar.length, 0, "Ek 2/4: sağlıklı özette Telegram gitmedi");
+    esit(den.db.db.prepare("SELECT COUNT(*) AS c FROM hata_kaydi WHERE ariza_kodu = 'V-301'").get().c, 0, "Ek 2/4: sağlıklı özette V-301 yok");
+
+    // 5b) Bozuk sira_gun_ozet + tank_bakiye + ambalaj_bakiye -> temizle() hepsini düzeltir, sürüm artırır, V-301 + Telegram yazar
+    const dogruOzet = den.db.db.prepare("SELECT * FROM sira_gun_ozet WHERE yaghane_id = 1 AND gun = '2026-12-21'").get();
+    const dogruTank = den.db.db.prepare("SELECT * FROM tank_bakiye WHERE yaghane_id = 1 AND tank_id = 1").get();
+    const dogruAmb = den.db.db.prepare("SELECT * FROM ambalaj_bakiye WHERE yaghane_id = 1 AND tur = 'TENEKE16'").get();
+    den.db.exec("UPDATE sira_gun_ozet SET yag_kg = 1, yagsiz = 999 WHERE yaghane_id = 1 AND gun = '2026-12-21'");
+    den.db.exec("UPDATE tank_bakiye SET net_lt = 42 WHERE yaghane_id = 1 AND tank_id = 1");
+    den.db.exec("UPDATE ambalaj_bakiye SET giris = 1 WHERE yaghane_id = 1 AND tur = 'TENEKE16'");
+
+    await temizle(den.db, T + 1000, denEnv, null);
+
+    esit(den.db.db.prepare("SELECT * FROM sira_gun_ozet WHERE yaghane_id = 1 AND gun = '2026-12-21'").get(), dogruOzet, "Ek 2/4: bozuk sira_gun_ozet ham kayıtlardan düzeltildi");
+    esit(den.db.db.prepare("SELECT * FROM tank_bakiye WHERE yaghane_id = 1 AND tank_id = 1").get(), dogruTank, "Ek 2/4: bozuk tank_bakiye ham kayıtlardan düzeltildi");
+    esit(den.db.db.prepare("SELECT * FROM ambalaj_bakiye WHERE yaghane_id = 1 AND tur = 'TENEKE16'").get(), dogruAmb, "Ek 2/4: bozuk ambalaj_bakiye ham kayıtlardan düzeltildi");
+
+    const vOnarim = den.db.db.prepare("SELECT veri_surum, ozet_surum FROM yaghane WHERE id = 1").get();
+    check(vOnarim.veri_surum > vOnce.veri_surum && vOnarim.ozet_surum > vOnce.ozet_surum, "Ek 2/4: onarım sonrası veri_surum ve ozet_surum arttı");
+
+    const hk = den.db.db.prepare("SELECT ariza_kodu, mesaj, uc FROM hata_kaydi WHERE ariza_kodu = 'V-301'").get();
+    check(Boolean(hk) && hk.ariza_kodu === "V-301", "Ek 2/4: hata_kaydi V-301 yazıldı -> " + JSON.stringify(hk));
+    esit(tgMesajlar.length, 1, "Ek 2/4: tutarsızlıkta Telegram gitti");
+    check(
+      tgMesajlar[0].text.includes("V-301") &&
+        tgMesajlar[0].text.includes("ortahan") &&
+        tgMesajlar[0].text.includes("sira_gun_ozet") &&
+        tgMesajlar[0].text.includes("tank_bakiye") &&
+        tgMesajlar[0].text.includes("ambalaj_bakiye"),
+      "Ek 2/4: Telegram mesajı V-301, kısa ad ve tablo adlarını taşır (kişisel veri yok)"
+    );
+
+    // 5c) Aynı saat içinde 2. bozulmada onarım yapılır ama 2. Telegram GİTMEZ (saatte en çok 1)
+    den.db.exec("UPDATE tank_bakiye SET net_lt = 0 WHERE yaghane_id = 1 AND tank_id = 1");
+    await ozetleriDenetle(den.db, T + 10 * 60 * 1000, denEnv, null);
+    esit(den.db.db.prepare("SELECT * FROM tank_bakiye WHERE yaghane_id = 1 AND tank_id = 1").get(), dogruTank, "Ek 2/4: aynı saatteki 2. bozulma yine onarıldı");
+    esit(tgMesajlar.length, 1, "Ek 2/4: aynı fabrika için saatte en çok 1 Telegram");
+
+    // 5d) 61 dk sonra tekrar Telegram gider; secret yokken sessiz geçiş
+    den.db.exec("UPDATE tank_bakiye SET net_lt = 0 WHERE yaghane_id = 1 AND tank_id = 1");
+    await ozetleriDenetle(den.db, T + 65 * 60 * 1000, denEnv, null);
+    esit(tgMesajlar.length, 2, "Ek 2/4: 1 saat sonra yeniden Telegram gitti");
+
+    den.db.exec("UPDATE tank_bakiye SET net_lt = 0 WHERE yaghane_id = 1 AND tank_id = 1");
+    await ozetleriDenetle(den.db, T + 130 * 60 * 1000, den.env, null); // secret yok
+    esit(den.db.db.prepare("SELECT * FROM tank_bakiye WHERE yaghane_id = 1 AND tank_id = 1").get(), dogruTank, "Ek 2/4: secret yokken onarım sessizce tamamlandı");
+    esit(tgMesajlar.length, 2, "Ek 2/4: secret yokken Telegram atlandı");
+
+    // 6) Kabul hedefi: 3 cihazla 90. günde tahmini günlük toplam (saatlik kontrol dahil) <= 500.000 satır/gün
+    // 14 saat aktif çalışma: 3 cihaz (ofis 15 sn + kantar/havuz 15 sn + TV 20 sn) ≈ 12.600 istek/gün
+    // 304 oranı %85 (~10.710 × rr304) + tam /gun %15 (güvenlik ağı 5 dk + değişiklikler ≈ ~750 sıcak + ~280 soğuk)
+    const saatlikGunlukOkuma = kontrolOkuma * 24;
+    const gunluk3CihazTahmin = Math.round(10710 * rr304 + 750 * rrSicak + 280 * rrSoguk + saatlikGunlukOkuma);
+    check(
+      gunluk3CihazTahmin <= 500000,
+      "S5 KABUL: 3 cihaz + saatlik kontrol 90. gün tahmini <= 500.000 satır/gün (gerçek: " + gunluk3CihazTahmin + ")"
+    );
+    console.log(
+      "YD18.1 90g ölçüm -> eski /gun: " + rrEski +
+        " | yeni soğuk /gun: " + rrSoguk + " (ret=" + topSoguk + ")" +
+        " | yeni sıcak /gun: " + rrSicak + " (ret=" + topSicak + ")" +
+        " | 304: " + rr304 +
+        " | saatlik kontrol: " + kontrolOkuma + "/saat (" + saatlikGunlukOkuma + "/gün)" +
+        " | 3 cihaz 90g tahmini: " + gunluk3CihazTahmin + "/gün"
+    );
+  } finally {
+    telegramFetchAyarla(null);
+    telegramDurumSifirla();
+  }
+
+  // 7) Ek 3 — Yazma yükü (rows_written) ölçümü (eski vs yeni) ve yoğun gün projeksiyonu
+  const yzEski = await ortamKur({ sorguYuku: "yok", simdi: T });
+  const yzYeni = await ortamKur({ sorguYuku: "tam", simdi: T });
+  for (const ort of [yzEski, yzYeni]) {
+    ort.db.exec("UPDATE yaghane SET kasa_acik=1, kantar_acik=1, kabul_acik=1 WHERE id=1");
+    ort.db.exec("INSERT INTO tank (yaghane_id, ad, tur, kapasite_lt, aktif) VALUES (1, 'Hak', 'HAK', 10000, 1)");
+    ort.db.exec("INSERT INTO uretici (yaghane_id, veri_sifreli, olusturma) VALUES (1, '" + VERI_SIFRELI + "', " + T + ")");
+    if (ort === yzYeni) {
+      ort.db.exec("INSERT OR IGNORE INTO tank_bakiye (yaghane_id, tank_id, net_lt) VALUES (1, 1, 0)");
+    }
+    await ort.istek("GET", "/api/yaghane/gun", undefined, ort.O, {}, T);
+  }
+  async function yazmaOlc(ort, fn) {
+    const once = kotaBellekDurumu(ort.db).rows_written;
+    const res = await fn();
+    const sonra = kotaBellekDurumu(ort.db).rows_written;
+    return { res, rw: sonra - once };
+  }
+  const sEkleE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/sira", { op_id: "rw_sira_ekle_1", kasa: 5, kg: 300 }, yzEski.O, {}, T + 1000));
+  const sEkleY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/sira", { op_id: "rw_sira_ekle_1", kasa: 5, kg: 300 }, yzYeni.O, {}, T + 1000));
+  esit([sEkleE.res.status, sEkleY.res.status], [201, 201], "Ek 3 sira ekle 201");
+  const sBasE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/sira/" + sEkleE.res.body.id + "/baslat", { op_id: "rw_sira_baslat_1" }, yzEski.O, {}, T + 2000));
+  const sBasY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/sira/" + sEkleY.res.body.id + "/baslat", { op_id: "rw_sira_baslat_1" }, yzYeni.O, {}, T + 2000));
+  esit([sBasE.res.status, sBasY.res.status], [200, 200], "Ek 3 sira baslat 200");
+  const sBitE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/sira/" + sEkleE.res.body.id + "/bitti", { op_id: "rw_sira_bitti_1", yag_kg: 60 }, yzEski.O, {}, T + 3000));
+  const sBitY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/sira/" + sEkleY.res.body.id + "/bitti", { op_id: "rw_sira_bitti_1", yag_kg: 60 }, yzYeni.O, {}, T + 3000));
+  esit([sBitE.res.status, sBitY.res.status], [200, 200], "Ek 3 sira bitti 200");
+  const sYagE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/sira/" + sEkleE.res.body.id + "/yag", { op_id: "rw_sira_yag_1", yag_kg: 62 }, yzEski.O, {}, T + 4000));
+  const sYagY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/sira/" + sEkleY.res.body.id + "/yag", { op_id: "rw_sira_yag_1", yag_kg: 62 }, yzYeni.O, {}, T + 4000));
+  esit([sYagE.res.status, sYagY.res.status], [200, 200], "Ek 3 sira yag 200");
+  const sDuzE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/sira/" + sEkleE.res.body.id + "/duzelt", { op_id: "rw_sira_duzelt_1", kasa: 5, kg: 320 }, yzEski.O, {}, T + 4500));
+  const sDuzY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/sira/" + sEkleY.res.body.id + "/duzelt", { op_id: "rw_sira_duzelt_1", kasa: 5, kg: 320 }, yzYeni.O, {}, T + 4500));
+  esit([sDuzE.res.status, sDuzY.res.status], [200, 200], "Ek 3 sira duzelt 200");
+  const rwTesGovde = {
+    op_id: "rw_sira_teslim_1",
+    uretici_id: 1,
+    hareketler: [{ op_id: "rw_cari_teslim_1", veri_sifreli: VERI_SIFRELI }],
+    kasa: [],
+    stok: { hak_lt: 6, teneke16: 1 },
+  };
+  const sTesE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/sira/" + sEkleE.res.body.id + "/teslim", rwTesGovde, yzEski.O, {}, T + 5000));
+  const sTesY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/sira/" + sEkleY.res.body.id + "/teslim", rwTesGovde, yzYeni.O, {}, T + 5000));
+  esit([sTesE.res.status, sTesY.res.status, sTesY.res.body.stok], [200, 200, 2], "Ek 3 kasalı stoklu teslim 200 (stok=2)");
+  const kAcE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/kabul", { op_id: "rw_kabul_ac_1", tur: "dokme", brut_kg: 2000 }, yzEski.O, {}, T + 6000));
+  const kAcY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/kabul", { op_id: "rw_kabul_ac_1", tur: "dokme", brut_kg: 2000 }, yzYeni.O, {}, T + 6000));
+  esit([kAcE.res.status, kAcY.res.status], [201, 201], "Ek 3 kabul ac 201");
+  const depE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/depo", { islem: "hareket", op_id: "rw_depo_har_1", tank_id: 1, yon: "GIRIS", lt: 50, aciklama_sifreli: VERI_SIFRELI }, yzEski.O, {}, T + 7000));
+  const depY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/depo", { islem: "hareket", op_id: "rw_depo_har_1", tank_id: 1, yon: "GIRIS", lt: 50, aciklama_sifreli: VERI_SIFRELI }, yzYeni.O, {}, T + 7000));
+  esit([depE.res.status, depY.res.status], [201, 201], "Ek 3 depo hareket 201");
+  const ambE = await yazmaOlc(yzEski, () => yzEski.istek("POST", "/api/yaghane/ambalaj", { islem: "hareket", op_id: "rw_amb_har_1", tur: "TENEKE16", yon: "GIRIS", adet: 10 }, yzEski.O, {}, T + 8000));
+  const ambY = await yazmaOlc(yzYeni, () => yzYeni.istek("POST", "/api/yaghane/ambalaj", { islem: "hareket", op_id: "rw_amb_har_1", tur: "TENEKE16", yon: "GIRIS", adet: 10 }, yzYeni.O, {}, T + 8000));
+  esit([ambE.res.status, ambY.res.status], [201, 201], "Ek 3 ambalaj hareket 201");
+  check(sBitY.rw > sBitE.rw && sTesY.rw > sTesE.rw && depY.rw > depE.rw && ambY.rw > ambE.rw, "Ek 3: özet+sürüm güncellemeleri gerçek rows_written artışı olarak ölçüldü");
+
+  // Yoğun gün (50 sıra tam yaşam döngüsü + 25 kabul + 17 depo + 17 ambalaj + kota/sayac ~1680)
+  const yogunYeni =
+    50 * (sEkleY.rw + sBasY.rw + sBitY.rw + sYagY.rw + sTesY.rw) +
+    10 * sDuzY.rw +
+    25 * kAcY.rw +
+    17 * depY.rw +
+    17 * ambY.rw +
+    1680;
+  const yogunEk =
+    50 * ((sEkleY.rw - sEkleE.rw) + (sBasY.rw - sBasE.rw) + (sBitY.rw - sBitE.rw) + (sYagY.rw - sYagE.rw) + (sTesY.rw - sTesE.rw)) +
+    10 * (sDuzY.rw - sDuzE.rw) +
+    25 * (kAcY.rw - kAcE.rw) +
+    17 * (depY.rw - depE.rw) +
+    17 * (ambY.rw - ambE.rw);
+  check(yogunYeni < 10000, "Ek 3: yoğun gün rows_written 100.000 sınırının çok altında (" + yogunYeni + "/gün, %" + (yogunYeni / 1000).toFixed(2) + ")");
+  console.log(
+    "YD18.1 Ek 3 rows_written -> ekle:" + sEkleE.rw + "->" + sEkleY.rw +
+      " baslat:" + sBasE.rw + "->" + sBasY.rw +
+      " bitti:" + sBitE.rw + "->" + sBitY.rw +
+      " yag:" + sYagE.rw + "->" + sYagY.rw +
+      " duzelt:" + sDuzE.rw + "->" + sDuzY.rw +
+      " teslim:" + sTesE.rw + "->" + sTesY.rw +
+      " kabul:" + kAcE.rw + "->" + kAcY.rw +
+      " depo:" + depE.rw + "->" + depY.rw +
+      " ambalaj:" + ambE.rw + "->" + ambY.rw +
+      " | yoğun gün ek: +" + yogunEk + " toplam: " + yogunYeni + "/100.000 (%" + (yogunYeni / 1000).toFixed(2) + ")"
+  );
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD18.1 sorgu yükü (sunucu)");

@@ -2,7 +2,7 @@
 // Litre, adet ve günlük pirina tonu düz (anonim işletme sayısı); açıklama, düzeltme sebebi, tedarikçi, birim fiyat,
 // tutar ve not tarayıcıda fabrika anahtarıyla şifrelenir (aciklama_sifreli: "1." + b64u(iv || şifreli)).
 // Sunucu şifreli içeriği okuyamaz ve hiçbir şeyi loglamaz. Telefon numarası kabul edilmez.
-import { gocHakTankVar, gocOlayVar, gocStokVar, gocStokYesilVar, sutunVar } from "./sema.mjs";
+import { gocHakTankVar, gocOlayVar, gocSorguYukuHazir, gocStokVar, gocStokYesilVar, sutunVar } from "./sema.mjs";
 import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { gunBasiMs, sonrakiGun, yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
@@ -166,14 +166,45 @@ async function ureticiVarMi(db, yaghaneId, ureticiId) {
 
 // ---------------------------------------------------------------- Hesaplar ve özet sorguları
 
+function tankBakiyeDeltaSorgusu(db, yaghaneId, tankId, deltaLt) {
+  return db
+    .prepare(
+      "INSERT INTO tank_bakiye (yaghane_id, tank_id, net_lt) VALUES (?, ?, ?) " +
+        "ON CONFLICT(yaghane_id, tank_id) DO UPDATE SET net_lt = net_lt + excluded.net_lt"
+    )
+    .bind(yaghaneId, tankId, yuvarla2(deltaLt));
+}
+
+function ambalajBakiyeDeltaSorgusu(db, yaghaneId, tur, girisDelta, cikisDelta) {
+  return db
+    .prepare(
+      "INSERT INTO ambalaj_bakiye (yaghane_id, tur, giris, cikis) VALUES (?, ?, ?, ?) " +
+        "ON CONFLICT(yaghane_id, tur) DO UPDATE SET giris = giris + excluded.giris, cikis = cikis + excluded.cikis"
+    )
+    .bind(yaghaneId, tur, girisDelta, cikisDelta);
+}
+
 async function tanklariHesapla(db, yaghaneId) {
-  const tr = await db.prepare(
-    "SELECT t.id, t.ad, t.tur, t.kapasite_lt, t.aktif, " +
-      "COALESCE(SUM(CASE WHEN h.silindi = 0 AND h.yon = 'GIRIS' THEN h.lt " +
-      "WHEN h.silindi = 0 AND h.yon = 'CIKIS' THEN -h.lt ELSE 0 END), 0) AS net_lt " +
-      "FROM tank t LEFT JOIN stok_hareket h ON h.tank_id = t.id AND h.yaghane_id = t.yaghane_id " +
-      "WHERE t.yaghane_id = ? GROUP BY t.id ORDER BY t.aktif DESC, t.id ASC"
-  ).bind(yaghaneId).all();
+  const hazir = await gocSorguYukuHazir(db);
+  const tr = hazir
+    ? await db
+        .prepare(
+          "SELECT t.id, t.ad, t.tur, t.kapasite_lt, t.aktif, COALESCE(b.net_lt, 0) AS net_lt " +
+            "FROM tank t LEFT JOIN tank_bakiye b ON b.yaghane_id = t.yaghane_id AND b.tank_id = t.id " +
+            "WHERE t.yaghane_id = ? ORDER BY t.aktif DESC, t.id ASC"
+        )
+        .bind(yaghaneId)
+        .all()
+    : await db
+        .prepare(
+          "SELECT t.id, t.ad, t.tur, t.kapasite_lt, t.aktif, " +
+            "COALESCE(SUM(CASE WHEN h.silindi = 0 AND h.yon = 'GIRIS' THEN h.lt " +
+            "WHEN h.silindi = 0 AND h.yon = 'CIKIS' THEN -h.lt ELSE 0 END), 0) AS net_lt " +
+            "FROM tank t LEFT JOIN stok_hareket h ON h.tank_id = t.id AND h.yaghane_id = t.yaghane_id " +
+            "WHERE t.yaghane_id = ? GROUP BY t.id ORDER BY t.aktif DESC, t.id ASC"
+        )
+        .bind(yaghaneId)
+        .all();
   const liste = [];
   for (const r of tr.results || []) {
     const kapasite = yuvarla2(Number(r.kapasite_lt));
@@ -251,12 +282,17 @@ async function ambalajDurumuHesapla(db, yaghaneId, ySatir = null) {
   const tenekeEsik = yr && !bosIse(yr.teneke16_esik) ? Number(yr.teneke16_esik) : 20;
   const bidonEsik = yr && !bosIse(yr.bidon5_esik) ? Number(yr.bidon5_esik) : 20;
   const yesilEsik = yesilVar && yr && !bosIse(yr.bidon_yesil_esik) ? Number(yr.bidon_yesil_esik) : 10;
-  const hr = await db.prepare(
-    "SELECT tur, " +
-      "COALESCE(SUM(CASE WHEN yon = 'GIRIS' THEN adet ELSE 0 END), 0) AS giris, " +
-      "COALESCE(SUM(CASE WHEN yon = 'CIKIS' THEN adet ELSE 0 END), 0) AS cikis " +
-      "FROM ambalaj_hareket WHERE yaghane_id = ? AND silindi = 0 GROUP BY tur"
-  ).bind(yaghaneId).all();
+  const hr = (await gocSorguYukuHazir(db))
+    ? await db.prepare("SELECT tur, giris, cikis FROM ambalaj_bakiye WHERE yaghane_id = ?").bind(yaghaneId).all()
+    : await db
+        .prepare(
+          "SELECT tur, " +
+            "COALESCE(SUM(CASE WHEN yon = 'GIRIS' THEN adet ELSE 0 END), 0) AS giris, " +
+            "COALESCE(SUM(CASE WHEN yon = 'CIKIS' THEN adet ELSE 0 END), 0) AS cikis " +
+            "FROM ambalaj_hareket WHERE yaghane_id = ? AND silindi = 0 GROUP BY tur"
+        )
+        .bind(yaghaneId)
+        .all();
   const harita = new Map();
   for (const x of hr.results || []) {
     harita.set(x.tur, { giris: Number(x.giris) || 0, cikis: Number(x.cikis) || 0 });
@@ -405,8 +441,9 @@ async function bugunHakYagiHesapla(db, yaghaneId, gun, gunBaslangic) {
   }
   const basMs = gunBasiMs(gun, gunBaslangic);
   const sonMs = gunBasiMs(sonrakiGun(gun), gunBaslangic);
+  const indeks = (await gocSorguYukuHazir(db)) ? " INDEXED BY stok_yaghane_zaman" : "";
   const r = await db.prepare(
-    "SELECT COALESCE(SUM(h.lt), 0) AS toplam FROM stok_hareket h " +
+    "SELECT COALESCE(SUM(h.lt), 0) AS toplam FROM stok_hareket h" + indeks + " " +
       "LEFT JOIN tank t ON t.id = h.tank_id AND t.yaghane_id = h.yaghane_id " +
       "WHERE h.yaghane_id = ? AND h.silindi = 0 AND h.yon = 'GIRIS' " +
       "AND h.zaman >= ? AND h.zaman < ? " +
@@ -557,7 +594,14 @@ async function otomatikTankBulVeyaAc(db, yaghaneId, tur, istenenId, Hata) {
   const ekle = await db.prepare(
     "INSERT INTO tank (yaghane_id, ad, tur, kapasite_lt, aktif) VALUES (?, ?, ?, ?, 1)"
   ).bind(yaghaneId, varsayilanAd, tur, VARSAYILAN_KAPASITE_LT).run();
-  return Number(ekle.meta.last_row_id);
+  const yeniId = Number(ekle.meta.last_row_id);
+  if (await gocSorguYukuHazir(db)) {
+    await db
+      .prepare("INSERT OR IGNORE INTO tank_bakiye (yaghane_id, tank_id, net_lt) VALUES (?, ?, 0)")
+      .bind(yaghaneId, yeniId)
+      .run();
+  }
+  return yeniId;
 }
 
 /**
@@ -592,7 +636,9 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
     throw new Hata(400, "GECERSIZ_ISTEK", "Teslim stok miktarları geçersiz.");
   }
   const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
+  const hazir = await gocSorguYukuHazir(db);
   const sorgular = [];
+  let hareketSayisi = 0;
   if (hakLt > 0) {
     const op = opSec(st.hak_op_id, "-sh");
     if (await db.prepare("SELECT 1 AS x FROM stok_hareket WHERE op_id = ?").bind(op).first()) {
@@ -600,12 +646,25 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
     }
     const tankId = await otomatikTankBulVeyaAc(db, o.yaghane_id, "HAK", st.hak_tank_id, Hata);
     const aciklama = veriOku(st.hak_aciklama_sifreli, false, Hata);
+    const netHak = yuvarla2(hakLt);
     sorgular.push(
       db.prepare(
         "INSERT INTO stok_hareket (yaghane_id, tank_id, zaman, lt, yon, sira_id, uretici_id, aciklama_sifreli, op_id, silindi) " +
           "SELECT ?, ?, ?, ?, 'GIRIS', ?, ?, ?, ?, 0 WHERE " + teslimSarti
-      ).bind(o.yaghane_id, tankId, simdi, yuvarla2(hakLt), siraId, ureticiId, aciklama, op, siraId, o.yaghane_id, simdi)
+      ).bind(o.yaghane_id, tankId, simdi, netHak, siraId, ureticiId, aciklama, op, siraId, o.yaghane_id, simdi)
     );
+    if (hazir) {
+      sorgular.push(
+        db
+          .prepare(
+            "INSERT INTO tank_bakiye (yaghane_id, tank_id, net_lt) SELECT ?, ?, ? WHERE " +
+              teslimSarti +
+              " ON CONFLICT(yaghane_id, tank_id) DO UPDATE SET net_lt = net_lt + excluded.net_lt"
+          )
+          .bind(o.yaghane_id, tankId, netHak, siraId, o.yaghane_id, simdi)
+      );
+    }
+    hareketSayisi++;
   }
   if (emanetLt > 0) {
     const op = opSec(st.emanet_op_id, "-se");
@@ -614,12 +673,25 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
     }
     const tankId = await otomatikTankBulVeyaAc(db, o.yaghane_id, "EMANET", st.emanet_tank_id, Hata);
     const aciklama = veriOku(st.emanet_aciklama_sifreli, false, Hata);
+    const netEmanet = yuvarla2(emanetLt);
     sorgular.push(
       db.prepare(
         "INSERT INTO stok_hareket (yaghane_id, tank_id, zaman, lt, yon, sira_id, uretici_id, aciklama_sifreli, op_id, silindi) " +
           "SELECT ?, ?, ?, ?, 'GIRIS', ?, ?, ?, ?, 0 WHERE " + teslimSarti
-      ).bind(o.yaghane_id, tankId, simdi, yuvarla2(emanetLt), siraId, ureticiId, aciklama, op, siraId, o.yaghane_id, simdi)
+      ).bind(o.yaghane_id, tankId, simdi, netEmanet, siraId, ureticiId, aciklama, op, siraId, o.yaghane_id, simdi)
     );
+    if (hazir) {
+      sorgular.push(
+        db
+          .prepare(
+            "INSERT INTO tank_bakiye (yaghane_id, tank_id, net_lt) SELECT ?, ?, ? WHERE " +
+              teslimSarti +
+              " ON CONFLICT(yaghane_id, tank_id) DO UPDATE SET net_lt = net_lt + excluded.net_lt"
+          )
+          .bind(o.yaghane_id, tankId, netEmanet, siraId, o.yaghane_id, simdi)
+      );
+    }
+    hareketSayisi++;
   }
   const ambalajKalemleri = [
     ["TENEKE16", teneke16, st.teneke16_op_id, "-at", st.teneke16_aciklama_sifreli],
@@ -643,8 +715,20 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
           "SELECT ?, ?, ?, 'CIKIS', ?, ?, ?, ?, 0 WHERE " + teslimSarti
       ).bind(o.yaghane_id, tur, adet, siraId, aciklama, simdi, op, siraId, o.yaghane_id, simdi)
     );
+    if (hazir) {
+      sorgular.push(
+        db
+          .prepare(
+            "INSERT INTO ambalaj_bakiye (yaghane_id, tur, giris, cikis) SELECT ?, ?, 0, ? WHERE " +
+              teslimSarti +
+              " ON CONFLICT(yaghane_id, tur) DO UPDATE SET cikis = cikis + excluded.cikis"
+          )
+          .bind(o.yaghane_id, tur, adet, siraId, o.yaghane_id, simdi)
+      );
+    }
+    hareketSayisi++;
   }
-  return { aktif: true, sorgular, sayi: sorgular.length };
+  return { aktif: true, sorgular, sayi: hareketSayisi };
 }
 
 export async function teslimStokSonrasi(db, o, simdi, stokPlan, yazilanOlaylar, sonuc) {
@@ -684,14 +768,54 @@ export async function teslimGeriAlStokSorgulari(db, o, siraId, teslimAni, Hata) 
     }
   }
   const kosul = " AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim IS NULL)";
-  return [
+  const sorgular = [];
+  if (await gocSorguYukuHazir(db)) {
+    const [etkilenenTankR, etkilenenAmbR] = await Promise.all([
+      db
+        .prepare("SELECT DISTINCT tank_id FROM stok_hareket WHERE yaghane_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0")
+        .bind(o.yaghane_id, siraId, teslimAni)
+        .all(),
+      db
+        .prepare("SELECT DISTINCT tur FROM ambalaj_hareket WHERE yaghane_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0")
+        .bind(o.yaghane_id, siraId, teslimAni)
+        .all(),
+    ]);
+    for (const row of etkilenenTankR.results || []) {
+      const tid = Number(row.tank_id);
+      sorgular.push(
+        db
+          .prepare(
+            "UPDATE tank_bakiye SET net_lt = net_lt - COALESCE((" +
+              "SELECT SUM(CASE WHEN yon = 'GIRIS' THEN lt ELSE -lt END) FROM stok_hareket " +
+              "WHERE yaghane_id = ? AND tank_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0" +
+              "), 0) WHERE yaghane_id = ? AND tank_id = ?" + kosul
+          )
+          .bind(o.yaghane_id, tid, siraId, teslimAni, o.yaghane_id, tid, siraId, o.yaghane_id)
+      );
+    }
+    for (const row of etkilenenAmbR.results || []) {
+      const tur = row.tur;
+      sorgular.push(
+        db
+          .prepare(
+            "UPDATE ambalaj_bakiye SET " +
+              "giris = MAX(0, giris - COALESCE((SELECT SUM(CASE WHEN yon = 'GIRIS' THEN adet ELSE 0 END) FROM ambalaj_hareket WHERE yaghane_id = ? AND tur = ? AND sira_id = ? AND zaman = ? AND silindi = 0), 0)), " +
+              "cikis = MAX(0, cikis - COALESCE((SELECT SUM(CASE WHEN yon = 'CIKIS' THEN adet ELSE 0 END) FROM ambalaj_hareket WHERE yaghane_id = ? AND tur = ? AND sira_id = ? AND zaman = ? AND silindi = 0), 0)) " +
+              "WHERE yaghane_id = ? AND tur = ?" + kosul
+          )
+          .bind(o.yaghane_id, tur, siraId, teslimAni, o.yaghane_id, tur, siraId, teslimAni, o.yaghane_id, tur, siraId, o.yaghane_id)
+      );
+    }
+  }
+  sorgular.push(
     db.prepare(
       "UPDATE stok_hareket SET silindi = 1 WHERE yaghane_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0" + kosul
     ).bind(o.yaghane_id, siraId, teslimAni, siraId, o.yaghane_id),
     db.prepare(
       "UPDATE ambalaj_hareket SET silindi = 1 WHERE yaghane_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0" + kosul
-    ).bind(o.yaghane_id, siraId, teslimAni, siraId, o.yaghane_id),
-  ];
+    ).bind(o.yaghane_id, siraId, teslimAni, siraId, o.yaghane_id)
+  );
+  return sorgular;
 }
 
 // ---------------------------------------------------------------- HTTP uçları (/depo, /ambalaj, /pirina)
@@ -806,8 +930,17 @@ async function tankEkle(env, o, veri, y) {
   const r = await env.DB.prepare(
     "INSERT INTO tank (yaghane_id, ad, tur, kapasite_lt, aktif) VALUES (?, ?, ?, ?, ?)"
   ).bind(o.yaghane_id, ad, tur, yuvarla2(kapasite), aktif).run();
-  await veriSurumArtir(env.DB, o.yaghane_id);
   const id = Number(r.meta.last_row_id);
+  if (await gocSorguYukuHazir(env.DB)) {
+    const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+    const toplu = [
+      env.DB.prepare("INSERT OR IGNORE INTO tank_bakiye (yaghane_id, tank_id, net_lt) VALUES (?, ?, 0)").bind(o.yaghane_id, id),
+    ];
+    if (surumSorgu) {
+      toplu.push(surumSorgu);
+    }
+    await env.DB.batch(toplu);
+  }
   const tanklar = await tanklariHesapla(env.DB, o.yaghane_id);
   return y.json({ tank: tanklar.find((t) => t.id === id) || null }, 201);
 }
@@ -893,12 +1026,17 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
       throw new y.Hata(409, "YETERSIZ_STOK", "Tankta bu kadar yağ yok.");
     }
   }
+  const hazir = await gocSorguYukuHazir(env.DB);
+  const netLt = yuvarla2(lt);
   const sorgular = [
     env.DB.prepare(
       "INSERT INTO stok_hareket (yaghane_id, tank_id, zaman, lt, yon, sira_id, uretici_id, aciklama_sifreli, op_id, silindi) " +
         "VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, 0)"
-    ).bind(o.yaghane_id, tankId, simdi, yuvarla2(lt), veri.yon, ureticiId, aciklama, op),
+    ).bind(o.yaghane_id, tankId, simdi, netLt, veri.yon, ureticiId, aciklama, op),
   ];
+  if (hazir) {
+    sorgular.push(tankBakiyeDeltaSorgusu(env.DB, o.yaghane_id, tankId, veri.yon === "GIRIS" ? netLt : -netLt));
+  }
   if (veri.ambalaj && typeof veri.ambalaj === "object") {
     const t16 = veri.ambalaj.teneke16 ? tamSayi(veri.ambalaj.teneke16, 1, ADET_EN_COK) : 0;
     const b5 = veri.ambalaj.bidon5 ? tamSayi(veri.ambalaj.bidon5, 1, ADET_EN_COK) : 0;
@@ -914,6 +1052,9 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
             "VALUES (?, 'TENEKE16', ?, 'CIKIS', NULL, ?, ?, ?, 0)"
         ).bind(o.yaghane_id, t16, veriOku(veri.ambalaj.teneke16_aciklama_sifreli, false, y.Hata), simdi, aOp)
       );
+      if (hazir) {
+        sorgular.push(ambalajBakiyeDeltaSorgusu(env.DB, o.yaghane_id, "TENEKE16", 0, t16));
+      }
     }
     if (b5 > 0) {
       const bOp = opOku(op.slice(0, 36) + "-ab", y.Hata);
@@ -923,6 +1064,9 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
             "VALUES (?, 'BIDON5', ?, 'CIKIS', NULL, ?, ?, ?, 0)"
         ).bind(o.yaghane_id, b5, veriOku(veri.ambalaj.bidon5_aciklama_sifreli, false, y.Hata), simdi, bOp)
       );
+      if (hazir) {
+        sorgular.push(ambalajBakiyeDeltaSorgusu(env.DB, o.yaghane_id, "BIDON5", 0, b5));
+      }
     }
     if (by > 0 && (await gocStokYesilVar(env.DB))) {
       const yOp = opOku(op.slice(0, 36) + "-ay", y.Hata);
@@ -932,6 +1076,9 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
             "VALUES (?, 'BIDON_YESIL', ?, 'CIKIS', NULL, ?, ?, ?, 0)"
         ).bind(o.yaghane_id, by, veriOku(veri.ambalaj.bidon_yesil_aciklama_sifreli, false, y.Hata), simdi, yOp)
       );
+      if (hazir) {
+        sorgular.push(ambalajBakiyeDeltaSorgusu(env.DB, o.yaghane_id, "BIDON_YESIL", 0, by));
+      }
     }
   }
   const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
@@ -1084,12 +1231,26 @@ async function ambalajHareketYaz(env, o, veri, simdi, ctx, y) {
       throw new y.Hata(409, "YETERSIZ_STOK", "Mevcut ambalaj stoğu yetersiz.");
     }
   }
+  const hazir = await gocSorguYukuHazir(env.DB);
   try {
-    await env.DB.prepare(
-      "INSERT INTO ambalaj_hareket (yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
-        "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 0)"
-    ).bind(o.yaghane_id, veri.tur, adet, yon, aciklama, simdi, op).run();
-    await veriSurumArtir(env.DB, o.yaghane_id);
+    const sorgular = [
+      env.DB.prepare(
+        "INSERT INTO ambalaj_hareket (yaghane_id, tur, adet, yon, sira_id, aciklama_sifreli, zaman, op_id, silindi) " +
+          "VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 0)"
+      ).bind(o.yaghane_id, veri.tur, adet, yon, aciklama, simdi, op),
+    ];
+    if (hazir) {
+      sorgular.push(
+        ambalajBakiyeDeltaSorgusu(env.DB, o.yaghane_id, veri.tur, yon === "GIRIS" ? adet : 0, yon === "CIKIS" ? adet : 0)
+      );
+      const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
+      if (surumSorgu) {
+        sorgular.push(surumSorgu);
+      }
+      await env.DB.batch(sorgular);
+    } else {
+      await sorgular[0].run();
+    }
   } catch (e) {
     if (!kisitHatasi(e)) {
       throw e;
