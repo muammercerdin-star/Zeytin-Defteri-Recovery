@@ -24,6 +24,7 @@ const KH = await import(pathToFileURL(join(js, "kantarIstasyonHesap.js")).href);
 const YH = await import(pathToFileURL(join(js, "yagciHesap.js")).href);
 const KA = await import(pathToFileURL(join(js, "kasa.js")).href);
 const PM = await import(pathToFileURL(join(js, "panel-menu.js")).href);
+const AH = await import(pathToFileURL(join(js, "aramaHesap.js")).href);
 const DG = await import(pathToFileURL(join(js, "destekGorunum.js")).href);
 const DE = await import(pathToFileURL(join(js, "destekEkrani.js")).href);
 const GO = await import(pathToFileURL(join(js, "gunOnbellek.js")).href);
@@ -69,8 +70,9 @@ function esit(a, b, m) {
   check(PM.gorunurOgeler(PM.MENU, tamAyar, { cihazRol: "havuz", destek: true }).length >= 3, "gorunurOgeler destek=true iken havuz kilidini atlar");
   check(PM.gorunurOgeler(PM.MENU, tamAyar, { cihazRol: "dolum", destek: true }).length >= 3, "gorunurOgeler destek=true iken dolum kilidini atlar");
   esit(PM.sayfaCoz("#kantar", tamAyar, { cihazRol: "kantar", destek: true }), { sayfa: "ozet", eylem: null, destekYasak: true }, "sayfaCoz destek=true iken kantar kilidi atlanır, #ozet açılır");
-  esit(PM.aramaHedefSayfa("1234", "ozet", true, true), "sira", "aramaHedefSayfa destek=true iken kantar kilidini atlar");
-  esit(PM.aramaHedefSayfa("1234", "ozet", true, false), null, "aramaHedefSayfa normal kantar cihazında null");
+  // YD19.5 (1): arama sayfa değiştirmez; destek oturumunda kantar kilidine takılmadan sonuç listesi açılır.
+  esit(AH.aramaListesiAcilirMi("1234", "ozet", { satirlar: [] }, true, true), true, "arama listesi destek=true iken kantar kilidini atlar");
+  esit(AH.aramaListesiAcilirMi("1234", "ozet", { satirlar: [] }, true, false), false, "arama listesi normal kantar cihazında açılmaz");
 }
 
 // ===================================================================== 2) gunOnbellek + destekGorunum + destekEkrani güvenlik kuralları

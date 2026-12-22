@@ -15,6 +15,7 @@ const DOSYALAR = [
   "/yaghane/js/gorunum.js",
   "/yaghane/js/panel.js",
   "/yaghane/js/panel-menu.js",
+  "/yaghane/js/aramaHesap.js",
   "/yaghane/js/ozet.js",
   "/yaghane/js/gosterge.js",
   "/yaghane/js/rapor.js",

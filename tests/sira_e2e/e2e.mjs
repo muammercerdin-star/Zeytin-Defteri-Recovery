@@ -409,8 +409,15 @@ try {
   await ofis.keyboard.press("/");
   check(await ofis.evaluate(() => document.activeElement && document.activeElement.id === "ara"), "/ arama kutusuna odaklanır");
   await ofis.keyboard.type(yeniKod);
-  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "sira");
-  check(true, "başka sayfada aranınca Canlı sıra açılır");
+  // YD19.5 (1): aramaya yazınca sayfa değişmez; kutunun altında sonuç listesi açılır.
+  await ofis.waitForSelector("#ara-liste:not(.gizli) .ara-liste-satir", { timeout: 15000 });
+  check(await ofis.evaluate(() => document.documentElement.dataset.sayfa) === "ozet", "başka sayfada aranınca sayfa değişmez (Gösterge'de kalır)");
+  const araSatir = ofis.locator("#ara-liste .ara-liste-satir").filter({ hasText: yeniKod });
+  check((await araSatir.textContent()).includes("Teslim edildi"), "sonuç satırında durum: Teslim edildi");
+  await araSatir.locator("button", { hasText: "Bitenler'de göster" }).click();
+  await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "bitenler");
+  check(await ofis.inputValue("#ara") === yeniKod && await ofis.locator("#biten-tablo tr").filter({ hasText: yeniKod }).isVisible(), "Bitenler'de göster: arama korunur, satır görünür");
+  check(!(await ofis.locator("#ara-liste").isVisible()), "düğmeden sonra liste kapanır");
   await ofis.fill("#ara", "");
   // Telefon (390 px): menü katlanır, açılır, kapanır
   await ofis.setViewportSize({ width: 390, height: 844 });

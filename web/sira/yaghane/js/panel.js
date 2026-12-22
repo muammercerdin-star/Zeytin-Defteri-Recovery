@@ -10,9 +10,11 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { ARAMA_SAYFALARI, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, aramaHedefSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
+import { GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
-import { kantarAyarKabi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
+import { kantarAyarKabi, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
+// YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
+import { ARAMA_SONUC_YOK, aramaDugmesi, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirKimligi, aramaSecimKaydir, aramaSonuclari } from "./aramaHesap.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
 import { aracAyarKabi } from "./aracPanel.js";
 import { dolumAyarKabi } from "./dolumAyar.js";
@@ -22,6 +24,7 @@ import { yetkiKisitliMi } from "./yetki.js";
 import { smsAyarKabi, smsVerisi, smsYardimi } from "./sms.js";
 // YD5: v6 düzeni (yalnız yeni görünüm; kur() içinden bağlanır).
 import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";
+import { v6SuzgecSifirla } from "./v6Gunluk.js";
 // YD9.1-D1: destek oturumunda yasak sayfalar menüde yok, adresle de açılmaz.
 import { destekModu, destekYasakMesaji } from "./destekGorunum.js";
 // YD12.1 (S7) + YD18.2: kantar cihazında menü ve ofis düğmeleri DOM'a hiç eklenmez; destek oturumunda kilit uygulanmaz.
@@ -357,7 +360,7 @@ function tamKabuguKur(main) {
   window.setInterval(saatCiz, SAAT_MS);
   window.addEventListener("hashchange", () => yonlendir(true));
   document.addEventListener("keydown", kisayol);
-  $("ara").addEventListener("input", aramaSayfasi);
+  aramaListesiKur();
   // YD17.1 (K4): Sağ üst "+ Yeni müşteri" düğmesi her sayfada menüdeki "Yeni müşteri" ile aynı formu açar.
   const araclar = document.querySelector(".panel-araclar");
   if (araclar) {
@@ -648,6 +651,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   raporPanelSayfa(panel.sayfa);
   v6Sayfa(panel.sayfa);
   sayfaNotuYaz();
+  aramaYenile();
   if (odakla) {
     window.scrollTo(0, 0);
     // YD17.1 (E4): Yeni müşteri formunda yazılırken gelen gecikmiş adres değişimi (ör. tıklanan "#sira" bağlantısı
@@ -730,16 +734,271 @@ function ustBaslik(ad, ust) {
   }
 }
 
-/** Arama başka sayfadayken yazılırsa Canlı sıra açılır; kutu temizlenince bulunulan sayfada kalınır (B3). */
-function aramaSayfasi() {
+// ---------------------------------------------------------------- YD19.5 (1): arama sonuç listesi
+
+/**
+ * Üst aramaya yazınca sayfa değişmez; kutunun altında en çok 8 satırlık sonuç listesi açılır (aramaHesap.js). Canlı
+ * sıra, Teslim ve Bitenler'de tablo bugünkü gibi süzülür; liste orada yalnız sonuçlardan biri başka sayfadaysa açılır.
+ * Veri ekrana yalnız textContent ile yazılır; arama metni adrese, günlüğe ya da sunucuya gitmez.
+ */
+function aramaListesiKur() {
   const araEl = $("ara");
-  const hedef = aramaHedefSayfa(araEl ? araEl.value : "", panel.sayfa, panel.kantarKilitli, destekModu());
-  if (!hedef) {
+  const kutu = araEl ? araEl.closest(".ara-kutu") : null;
+  if (!araEl || !kutu) {
     return;
   }
-  history.pushState(null, "", "#" + hedef);
-  panel.aramadanGecis = true;
-  sayfaGoster(hedef, false);
+  const liste = yeni("div", "ara-liste gizli");
+  liste.id = "ara-liste";
+  const satirlar = yeni("ul", "ara-liste-satirlar");
+  satirlar.id = "ara-liste-satirlar";
+  satirlar.setAttribute("role", "listbox");
+  satirlar.setAttribute("aria-label", "Arama sonuçları");
+  const alt = yeni("p", "ara-liste-alt gizli");
+  alt.setAttribute("role", "status");
+  liste.append(satirlar, alt);
+  kutu.classList.add("ara-kutu-listeli");
+  kutu.append(liste);
+  araEl.setAttribute("role", "combobox");
+  araEl.setAttribute("aria-autocomplete", "list");
+  araEl.setAttribute("aria-controls", "ara-liste-satirlar");
+  araEl.setAttribute("aria-expanded", "false");
+  panel.arama = { liste, satirlar, alt, kutu, aktif: -1, kapali: false, sayac: 0, secenekler: [] };
+  araEl.addEventListener("input", () => {
+    panel.arama.kapali = false;
+    panel.arama.aktif = -1;
+    aramaListesiCiz();
+  });
+  araEl.addEventListener("keydown", aramaKlavye);
+  document.addEventListener("pointerdown", (olay) => {
+    if (aramaListesiAcik() && !kutu.contains(olay.target)) {
+      aramaListesiKapat(true);
+    }
+  });
+}
+
+function aramaListesiAcik() {
+  return Boolean(panel.arama) && !panel.arama.liste.classList.contains("gizli");
+}
+
+/** Listeyi gizler. kalici: yeni bir şey yazılana (ya da aşağı ok basılana) kadar yeniden açılmaz. */
+function aramaListesiKapat(kalici) {
+  const a = panel.arama;
+  if (!a) {
+    return;
+  }
+  if (kalici) {
+    a.kapali = true;
+  }
+  a.sayac += 1;
+  a.aktif = -1;
+  a.secenekler = [];
+  a.liste.classList.add("gizli");
+  const araEl = $("ara");
+  if (araEl) {
+    araEl.setAttribute("aria-expanded", "false");
+    araEl.removeAttribute("aria-activedescendant");
+  }
+}
+
+/** Gidilebilen sayfalar (menüdeki gibi; destek oturumunda yasak sayfalar yok) ve teslim ekranı açılabilir mi. */
+function aramaErisimi() {
+  const ayar = panel.veri && panel.veri.ayar ? panel.veri.ayar : {};
+  const destek = destekModu();
+  const sayfalar = gorunurOgeler(MENU, ayar, { destek }).map((o) => o.id);
+  return { sayfalar, teslimEkrani: !destek && Boolean(ayar.kasa_acik) && sayfalar.includes("teslim") };
+}
+
+async function aramaAdlari(sira) {
+  // Destek oturumunda ad hiç çözülmez ve gösterilmez.
+  if (destekModu() || !panel.adOf) {
+    return sira.map(() => "");
+  }
+  return Promise.all(sira.map((s) => Promise.resolve().then(() => panel.adOf(s)).catch(() => "")));
+}
+
+async function aramaListesiCiz() {
+  const a = panel.arama;
+  const araEl = $("ara");
+  if (!a || !araEl) {
+    return;
+  }
+  const metin = araEl.value;
+  const destek = destekModu();
+  a.sayac += 1;
+  const sayac = a.sayac;
+  if (a.kapali || !String(metin).trim() || (panel.kantarKilitli && !destek)) {
+    aramaListesiKapat(false);
+    return;
+  }
+  const sira = panel.veri && Array.isArray(panel.veri.sira) ? panel.veri.sira : [];
+  const adlar = await aramaAdlari(sira);
+  if (sayac !== a.sayac) {
+    return;
+  }
+  const adHarita = new Map(sira.map((s, i) => [s, adlar[i] || ""]));
+  const sonuc = aramaSonuclari(sira, (s) => adHarita.get(s) || "", metin, kantarPlakasi);
+  if (panel.veri && !aramaListesiAcilirMi(metin, panel.sayfa, sonuc, panel.kantarKilitli, destek)) {
+    aramaListesiKapat(false);
+    return;
+  }
+  const erisim = aramaErisimi();
+  // Veri yenilenince yeniden çizilir; ok tuşuyla seçilen satır (sınır içindeyse) seçili kalır.
+  const oncekiAktif = a.aktif;
+  a.satirlar.textContent = "";
+  a.secenekler = [];
+  a.aktif = -1;
+  sonuc.satirlar.forEach((x, i) => {
+    const li = yeni("li", "ara-liste-satir");
+    li.id = "ara-secenek-" + i;
+    li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", "false");
+    const bilgi = yeni("div", "ara-liste-bilgi");
+    bilgi.append(yeni("strong", "ara-liste-kimlik", aramaSatirKimligi(x.s)));
+    const ad = destek ? "" : adHarita.get(x.s);
+    if (ad) {
+      bilgi.append(yeni("span", "ara-liste-ad", ad));
+    }
+    bilgi.append(yeni("span", "ara-liste-durum ara-durum-" + x.durum, x.durumAd));
+    li.append(bilgi);
+    const hedef = aramaDugmesi(x.durum, x.s, erisim);
+    let dugme = null;
+    if (hedef) {
+      dugme = yeni("button", "kucuk ara-liste-dugme" + (hedef.goster ? "" : " ana"), hedef.ad);
+      dugme.type = "button";
+      dugme.addEventListener("click", () => aramaSec(hedef, x.s));
+      li.append(dugme);
+    }
+    a.secenekler.push({ li, dugme });
+    a.satirlar.append(li);
+  });
+  let altMetin = "";
+  if (!panel.veri) {
+    altMetin = "Yükleniyor…";
+  } else if (!sonuc.satirlar.length) {
+    altMetin = ARAMA_SONUC_YOK;
+  } else {
+    altMetin = aramaFazlaMetni(sonuc.fazla);
+  }
+  a.alt.textContent = altMetin;
+  a.alt.classList.toggle("gizli", !altMetin);
+  a.liste.classList.remove("gizli");
+  araEl.setAttribute("aria-expanded", "true");
+  a.aktif = oncekiAktif < a.secenekler.length ? oncekiAktif : -1;
+  aramaAktifYaz(false);
+}
+
+/** Sayfa ya da /gun verisi değişince (kutu doluysa ve liste kapatılmadıysa) liste yeniden hesaplanır. */
+function aramaYenile() {
+  const a = panel.arama;
+  const araEl = $("ara");
+  if (!a || a.kapali || !araEl || !String(araEl.value).trim()) {
+    if (a && araEl && !String(araEl.value).trim()) {
+      aramaListesiKapat(false);
+    }
+    return;
+  }
+  aramaListesiCiz();
+}
+
+/** Seçili satırı işaretler; kaydir: ok tuşuyla seçildiyse satır listede görünür kılınır. */
+function aramaAktifYaz(kaydir) {
+  const a = panel.arama;
+  const araEl = $("ara");
+  a.secenekler.forEach((o, i) => {
+    o.li.setAttribute("aria-selected", i === a.aktif ? "true" : "false");
+    o.li.classList.toggle("ara-liste-aktif", i === a.aktif);
+  });
+  const secili = a.secenekler[a.aktif];
+  if (secili && araEl) {
+    araEl.setAttribute("aria-activedescendant", secili.li.id);
+    if (kaydir && secili.li.scrollIntoView) {
+      secili.li.scrollIntoView({ block: "nearest" });
+    }
+  } else if (araEl) {
+    araEl.removeAttribute("aria-activedescendant");
+  }
+}
+
+/** Aşağı/yukarı ok satır seçer, Enter seçili (yoksa ilk) satırın düğmesine basar, Esc listeyi kapatır. */
+function aramaKlavye(olay) {
+  const a = panel.arama;
+  if (!a || olay.isComposing) {
+    return;
+  }
+  const acik = aramaListesiAcik();
+  if (olay.key === "ArrowDown" || olay.key === "ArrowUp") {
+    if (!acik) {
+      if (olay.key === "ArrowDown" && String(olay.target.value || "").trim()) {
+        olay.preventDefault();
+        a.kapali = false;
+        aramaListesiCiz();
+      }
+      return;
+    }
+    if (!a.secenekler.length) {
+      return;
+    }
+    olay.preventDefault();
+    a.aktif = aramaSecimKaydir(a.aktif, a.secenekler.length, olay.key === "ArrowDown" ? 1 : -1);
+    aramaAktifYaz(true);
+    return;
+  }
+  if (olay.key === "Enter" && acik) {
+    olay.preventDefault();
+    const secili = a.secenekler[a.aktif >= 0 ? a.aktif : 0];
+    if (secili && secili.dugme) {
+      secili.dugme.click();
+    }
+    return;
+  }
+  if (olay.key === "Escape" && acik) {
+    olay.preventDefault();
+    olay.stopPropagation();
+    aramaListesiKapat(true);
+  }
+}
+
+/**
+ * Satırın düğmesi. "…göster": aramayı koruyarak sayfayı açar ve satırı ekrana getirir (işlem yapmaz).
+ * "Teslim et →": yalnız teslim ekranını (#teslim/ID) açar; teslim orada onayla yapılır.
+ */
+function aramaSec(hedef, s) {
+  aramaListesiKapat(true);
+  if (!hedef.goster) {
+    window.location.hash = hedef.href;
+    return;
+  }
+  if (hedef.sayfa === "bitenler" || hedef.sayfa === "teslim") {
+    // Bitenler süzgeci (ör. yalnız iptaller) aranan satırı gizlemesin; eski görünümdeki katlanır bölüm açık olsun.
+    v6SuzgecSifirla();
+    if ($("bitenler")) {
+      $("bitenler").open = true;
+    }
+  }
+  if (hedef.sayfa !== panel.sayfa) {
+    history.pushState(null, "", hedef.href);
+    panel.aramadanGecis = true;
+    sayfaGoster(hedef.sayfa, false);
+  }
+  aramaSatiriGoster(s.id, 0);
+}
+
+/** Süzülmüş tablo yeniden çizildikten sonra aranan satırı ekranın ortasına getirir ve kısa süre işaretler. */
+function aramaSatiriGoster(siraId, deneme) {
+  window.setTimeout(() => {
+    const satir = document.querySelector('#tablo tr[data-sira-id="' + Number(siraId) + '"], #biten-tablo tr[data-sira-id="' + Number(siraId) + '"]');
+    if (!satir) {
+      if (deneme < 5) {
+        aramaSatiriGoster(siraId, deneme + 1);
+      }
+      return;
+    }
+    if (satir.scrollIntoView) {
+      satir.scrollIntoView({ block: "center" });
+    }
+    satir.classList.add("ara-vurgu");
+    window.setTimeout(() => satir.classList.remove("ara-vurgu"), 2500);
+  }, deneme ? 120 : 0);
 }
 
 function kisayol(olay) {
@@ -883,6 +1142,7 @@ export function panelVerisi(veri, anahtarDurumu) {
   v6Verisi(veri, anahtarDurumu, cariV6Hareketleri());
   yardimVerisi(veri);
   sayfaNotuYaz();
+  aramaYenile();
   if (veri) {
     // Ayar gelince adres yeniden çözülür: kasa kapalıyken #cari gibi adresler Gösterge paneline düşer; başlık
     // koşullu adı ("Teslim ve tahsilat") alır.
@@ -902,6 +1162,7 @@ function tamYardimBagla(yardim) {
   panel.kapat = yardim && yardim.kapat ? yardim.kapat : null;
   panel.qrKapat = yardim && yardim.qrKapat ? yardim.qrKapat : null;
   panel.aramaTemizle = yardim && yardim.aramaTemizle ? yardim.aramaTemizle : null;
+  panel.adOf = yardim && yardim.adOf ? yardim.adOf : null;
   panel.yeniUreticiSec = yardim && yardim.yeniUreticiSec ? yardim.yeniUreticiSec : null;
   if (panel.kantarKilitli) {
     kasaYardimi({

@@ -78,3 +78,5 @@ node --no-warnings tests/sira_web/yd19_3_bitis_gunu.mjs
 node --no-warnings tests/sira_web/yd19_4_para.mjs
 # YD19.4 (C): yazı ve görünüm — bugün/geliş yazısı, gece takvim tarihi, işlem bağlantısı, önceki gün ödeme, Raporlar sığma, telefon sırası, sürüm, zs-64.
 node --no-warnings tests/sira_web/yd19_4_yazi.mjs
+# YD19.5 (1): arama sonuç listesi — sayfa değişmez, durum–düğme eşlemesi, sıralama, en çok 8, klavye, destekte ad yok.
+node --no-warnings tests/sira_web/yd19_5_arama.mjs

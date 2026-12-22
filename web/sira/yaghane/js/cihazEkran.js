@@ -69,6 +69,7 @@ export const KANTAR_YASAK_SECICILER = [
   ".ofis-ust",
   ".sira-baslik",
   "#ara-sonuc",
+  "#ara-liste",
   "#bitenler",
   "#qr-panel",
   "#takili-uyari",

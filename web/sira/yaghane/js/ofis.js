@@ -1490,6 +1490,8 @@ function aktifTablo(aktifler, adMap, v) {
   let takiliSayi = 0;
   for (const s of aktifler) {
     const tr = el("tr");
+    // YD19.5 (1): aramadan "Canlı sırada göster" bu satırı bulur (iç kimlik; kişisel veri değil).
+    tr.dataset.siraId = String(s.id);
     const ad = adMap.get(s.id);
     let tahmini = "";
     if (s.durum === "sirada" && s.tahmini) {
@@ -1552,6 +1554,7 @@ function bitenTablo(bitenler, adMap) {
   const { bugunkuler, oncekiler } = bitenleriGrupla(bitenler, bugun, baslangic);
   const satirEkle = (s) => {
     const tr = el("tr");
+    tr.dataset.siraId = String(s.id);
     const ad = adMap.get(s.id);
     let sonuc = "iptal edildi";
     let sinif = "bilgi-h sonuc-yok";

@@ -145,25 +145,11 @@ export function yeniAcHedefSayfa(sayfa, sahaModu) {
   return SIRA_SAYFASI;
 }
 
-/** Arama kutusunun süzdüğü sayfalar: başka sayfada aranırsa Canlı sıra açılır. */
-export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
-
 /**
- * YD17.2 (B3) + YD18.2: Üst aramaya yazınca gidilecek sayfa. Kutu temizlenince (boş metin) bulunulan sayfada kalınır
- * (Canlı sıra'ya atlamaz); arama sayfalarındayken de yerinde kalır. Destek oturumunda kantar kilidi uygulanmaz.
+ * Arama kutusunun tabloyu süzdüğü sayfalar. YD19.5 (1): başka sayfada aranınca sayfa değişmez (eskiden Canlı sıra
+ * açılırdı); kutunun altında sonuç listesi açılır (aramaHesap.js, panel.js aramaListesiCiz).
  */
-export function aramaHedefSayfa(metin, mevcutSayfa, kantarKilitli, destek = false) {
-  if (kantarKilitli && !destek) {
-    return null;
-  }
-  if (!String(metin || "").trim()) {
-    return null;
-  }
-  if (ARAMA_SAYFALARI.includes(mevcutSayfa)) {
-    return null;
-  }
-  return SIRA_SAYFASI;
-}
+export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
 
 /** YD17.2 (B3): Sayfa değişince üst arama kutusu doluysa boşaltılır (arama yazarak geçiş hariç). */
 export function sayfaDegisinceAramaTemizlenirMi(eskiSayfa, yeniSayfa, aramaMetni, aramadan = false) {

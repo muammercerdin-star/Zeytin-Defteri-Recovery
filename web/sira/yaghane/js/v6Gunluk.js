@@ -205,6 +205,13 @@ function suzgecSec(deger) {
   }
 }
 
+/** YD19.5 (1): aramadan "Bitenler'de göster" basılınca süzgeç "Tümü"ne döner (aranan satır gizli kalmasın). */
+export function v6SuzgecSifirla() {
+  if (u.suzgec) {
+    suzgecSec("");
+  }
+}
+
 function bitenlerKur() {
   const bolum = $("bitenler");
   if (!bolum) {

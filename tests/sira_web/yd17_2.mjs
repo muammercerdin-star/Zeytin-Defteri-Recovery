@@ -13,6 +13,7 @@ const yukle = (d) => import(pathToFileURL(join(js, d)).href);
 const oku = (...yol) => readFileSync(join(...yol), "utf8");
 
 const PM = await yukle("panel-menu.js");
+const AH = await yukle("aramaHesap.js");
 const KH = await yukle("kabulHesap.js");
 const VP = await yukle("v6ParaHesap.js");
 const OZ = await yukle("ozet.js");
@@ -160,12 +161,15 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
 
 // ---------------------------------------------------------------- 2) B3: Arama davranışı
 {
-  esit(PM.aramaHedefSayfa("ahmet", "ozet", false), "sira", "B3 özet sayfasında arama Canlı sıra'ya geçirir");
-  esit(PM.aramaHedefSayfa("ahmet", "bitenler", false), null, "B3 Bitenler'de arama sayfayı değiştirmez");
-  esit(PM.aramaHedefSayfa("ahmet", "teslim", false), null, "B3 Teslim'de arama sayfayı değiştirmez");
-  esit(PM.aramaHedefSayfa("", "kasa", false), null, "B3 arama boşaltılınca Kasa'da kalır (Canlı sıra'ya atlamaz)");
-  esit(PM.aramaHedefSayfa("   ", "ozet", false), null, "B3 arama boşlukken Gösterge'de kalır");
-  esit(PM.aramaHedefSayfa("ahmet", "kantar", true), null, "B3 kantar kilitliyken arama sayfa değiştirmez");
+  // YD19.5 (1): arama hiçbir sayfada sayfayı değiştirmez (eski aramaHedefSayfa kalktı); başka sayfada sonuç listesi açılır.
+  esit(typeof PM.aramaHedefSayfa, "undefined", "B3/YD19.5 aramayla sayfa değiştiren yardımcı yok");
+  const bitenSonuc = { satirlar: [{ durum: "teslimEdildi" }] };
+  esit(AH.aramaListesiAcilirMi("ahmet", "ozet", { satirlar: [] }, false), true, "YD19.5 özet sayfasında liste açılır (sonuç yoksa da)");
+  esit(AH.aramaListesiAcilirMi("ahmet", "bitenler", bitenSonuc, false), false, "B3 Bitenler'de tablo süzülür; sonuç oradaysa liste yok");
+  esit(AH.aramaListesiAcilirMi("ahmet", "teslim", { satirlar: [{ durum: "teslim" }] }, false), false, "B3 Teslim'de tablo süzülür");
+  esit(AH.aramaListesiAcilirMi("", "kasa", bitenSonuc, false), false, "B3 arama boşaltılınca liste kapanır");
+  esit(AH.aramaListesiAcilirMi("   ", "ozet", bitenSonuc, false), false, "B3 arama boşlukken liste yok");
+  esit(AH.aramaListesiAcilirMi("ahmet", "kantar", bitenSonuc, true), false, "B3 kantar kilitliyken liste açılmaz");
 
   esit(PM.sayfaDegisinceAramaTemizlenirMi("sira", "kasa", "ali", false), true, "B3 başka sayfaya geçince arama temizlenir");
   esit(PM.sayfaDegisinceAramaTemizlenirMi("sira", "sira", "ali", false), false, "B3 aynı sayfada arama korunur");
