@@ -162,28 +162,137 @@ const kokpit = await istek("GET", "/api/yaghane/kokpit", undefined, P);
 check(!kokpit.text.includes("plaka_sifreli") && !kokpit.text.includes(PLAKA1) && !kokpit.text.includes(PLAKA2),
   "/kokpit plaka taşımaz");
 
-// D1'in BÜTÜN tabloları dökülür.
-const tablolar = (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all())
-  .results.map((x) => x.name);
-let dokum = "";
-for (const tb of tablolar) {
-  const r = await db.prepare("SELECT * FROM " + tb).all();
-  dokum += tb + ": " + JSON.stringify(r.results) + "\n";
-}
-
+// D1'in BÜTÜN tabloları dökülür; her hücre ayrı denetlenir.
+// YD19.2: "2495" / "3115" (şifreli araç geçmişindeki dara kiloları) rastgele üretilen alanlarda (4 haneli sıra kodu,
+// token, link, parola/oturum özeti, tuz, şifreli metin) tesadüfen çıkabiliyordu (main CI 22.12). Bu iki sayı YALNIZ
+// alan adı rastgele listesinde olan VE değeri o alanın rastgele biçimine birebir uyan hücrelerde aranmaz; düz yazı,
+// JSON, boşluklu ya da biçime uymayan her değerde (şifreli alan adına düz yazılmış olsa bile) aranmaya devam eder.
+// Diğer bütün aranan sözler her hücrede, rastgele alanlar dahil, aranır.
+const SAYISAL_ARANAN = ["2495", "3115"];
 const ARANAN = [
   "45 ABC 123", "45ABC123", "45 abc",
   "09 ZYT 99", "09ZYT99", "09 zyt",
-  "Ahmet", "Öztürk", "Salihli", "2495", "3115", "son_dara_kg", "araclar",
+  "Ahmet", "Öztürk", "Salihli", ...SAYISAL_ARANAN, "son_dara_kg", "araclar",
   "0532", "5321112233", "telefon",
 ];
-for (const a of ARANAN) {
-  check(!dokum.includes(a), "D1 dökümünde düz geçmiyor: " + a);
+const B64 = "[A-Za-z0-9_-]";
+const RASTGELE_BICIM = [
+  { alan: /^kod$/, bicim: /^\d{4}$/ },
+  { alan: /^token$/, bicim: new RegExp("^" + B64 + "{16,}$") },
+  { alan: /^link$/, bicim: new RegExp("^https://sira\\.zeytindefteri\\.tr/" + B64 + "{16,}$") },
+  { alan: /^sifre_ozeti$/, bicim: new RegExp("^pbkdf2-sha256\\$\\d+\\$" + B64 + "{16,}\\$" + B64 + "{32,}$") },
+  { alan: /(^|_)(ozet|tuz)$/, bicim: new RegExp("^" + B64 + "{16,}$") },
+  { alan: /_sifreli$|^ad_maske$/, bicim: new RegExp("^\\d+\\." + B64 + "{24,}$") },
+];
+
+/** Bu hücre rastgele üretilmiş bir değer mi: alan adı listede VE değer o alanın biçimine birebir uyuyor. */
+function rastgeleHucre(alan, deger) {
+  if (typeof deger !== "string") {
+    return false;
+  }
+  return RASTGELE_BICIM.some((r) => r.alan.test(alan) && r.bicim.test(deger));
 }
-const cevaplar = JSON.stringify([ureticiKayit.body, ureticiGunc.body, ilk.body, tartim.body, ikinci.body, parca.body, kokpit.body]);
-for (const a of ARANAN) {
-  check(!cevaplar.includes(a), "sunucu yanıtlarında düz geçmiyor: " + a);
+
+/** JSON metni (islem_kaydi.sonuc gibi) açılır ve içindeki alanlar da tek tek denetlenir. */
+function jsonAc(deger) {
+  if (typeof deger !== "string" || !/^[[{]/.test(deger)) {
+    return null;
+  }
+  try {
+    return JSON.parse(deger);
+  } catch {
+    return null;
+  }
 }
+
+/** Değeri gezer; bulunan her yasak söz için "yol: söz" döner. Ham metin (açılan JSON dahil) ayrıca aranır. */
+function yasakBul(deger, yol, alan, bulunan) {
+  if (deger === null || deger === undefined) {
+    return bulunan;
+  }
+  if (typeof deger === "object") {
+    for (const [k, v] of Object.entries(deger)) {
+      yasakBul(v, yol + "." + k, Array.isArray(deger) ? alan : k, bulunan);
+    }
+    return bulunan;
+  }
+  const ic = jsonAc(deger);
+  if (ic !== null) {
+    yasakBul(ic, yol, alan, bulunan);
+    for (const a of ARANAN) {
+      if (!SAYISAL_ARANAN.includes(a) && String(deger).includes(a)) {
+        bulunan.push(yol + ": " + a);
+      }
+    }
+    return bulunan;
+  }
+  const metin = String(deger);
+  const rastgele = rastgeleHucre(alan, deger);
+  for (const a of ARANAN) {
+    if (rastgele && SAYISAL_ARANAN.includes(a)) {
+      continue;
+    }
+    if (metin.includes(a)) {
+      bulunan.push(yol + ": " + a);
+    }
+  }
+  return bulunan;
+}
+
+async function dokumDenetle() {
+  const tablolar = (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all())
+    .results.map((x) => x.name);
+  const bulunan = [];
+  let satir = 0;
+  for (const tb of tablolar) {
+    const r = await db.prepare("SELECT * FROM " + tb).all();
+    satir += r.results.length;
+    // Tablo adı ve sütun adları da aranır (ör. "araclar" adlı bir sütun açılırsa yakalanır).
+    yasakBul(tb, tb, "", bulunan);
+    for (const [i, row] of r.results.entries()) {
+      for (const k of Object.keys(row)) {
+        yasakBul(k, tb + "[" + i + "]#" + k, "", bulunan);
+      }
+      yasakBul(row, tb + "[" + i + "]", "", bulunan);
+    }
+  }
+  return { bulunan, satir };
+}
+
+const ilkDokum = await dokumDenetle();
+check(ilkDokum.satir > 0, "D1 dökümünde satır var (" + ilkDokum.satir + ")");
+for (const a of ARANAN) {
+  const yer = ilkDokum.bulunan.filter((b) => b.endsWith(": " + a));
+  check(!yer.length, "D1 dökümünde düz geçmiyor: " + a + (yer.length ? " → " + yer.slice(0, 3).join(", ") : ""));
+}
+const cevapBulunan = yasakBul([ureticiKayit.body, ureticiGunc.body, ilk.body, tartim.body, ikinci.body, parca.body, kokpit.body], "cevap", "", []);
+for (const a of ARANAN) {
+  const yer = cevapBulunan.filter((b) => b.endsWith(": " + a));
+  check(!yer.length, "sunucu yanıtlarında düz geçmiyor: " + a + (yer.length ? " → " + yer.slice(0, 3).join(", ") : ""));
+}
+
+// Denetim zayıflamadı: rastgele alanlarda tesadüfen geçen sayı geçer, bilerek düz yazılan değer hâlâ yakalanır.
+check(!yasakBul({ kod: "2495", token: "ab2495cdEFGH3115ijkl", bul_tuz: "xx3115yyyyyyyyyyyyyy" }, "ornek", "", []).length,
+  "rastgele biçimdeki kod/token/tuz içinde tesadüfen geçen 2495/3115 hata sayılmaz");
+check(yasakBul({ not: "dara 2495" }, "ornek", "", []).length === 1, "düz alanda 2495 yakalanır");
+check(yasakBul({ kod: "2495 kg" }, "ornek", "", []).length === 1, "kod alanında biçime uymayan düz 2495 yakalanır");
+check(yasakBul({ veri_sifreli: '{"son_dara_kg":3115}' }, "ornek", "", []).some((b) => b.endsWith(": 3115")),
+  "şifreli alan adına düz JSON yazılırsa 3115 yakalanır");
+check(yasakBul({ sonuc: JSON.stringify({ kod: "3115", token: "ybg4op02HzhBnRtfmeZq7Q" }) }, "ornek", "", []).length === 0,
+  "islem_kaydi.sonuc içindeki rastgele kod/token tesadüfen 3115 içerse de geçer");
+check(yasakBul({ sonuc: JSON.stringify({ not: "dara 3115" }) }, "ornek", "", []).length === 1,
+  "islem_kaydi.sonuc içinde düz yazılan 3115 yakalanır");
+// Gerçek D1'e bilerek düz değer yazılınca döküm denetimi yakalar (sonra geri alınır).
+const uId = ureticiKayit.body.uretici.id;
+const asilVeri = (await db.prepare("SELECT veri_sifreli FROM uretici WHERE id = ?").bind(uId).first()).veri_sifreli;
+await db.prepare("UPDATE uretici SET veri_sifreli = ? WHERE id = ?").bind('{"araclar":[{"son_dara_kg":2495}]}', uId).run();
+await db.prepare("UPDATE sira SET token = ? WHERE id = ?").bind("dara 3115 kg duz yazi.", ilk.body.id).run();
+const bozukDokum = await dokumDenetle();
+check(bozukDokum.bulunan.some((b) => b.startsWith("uretici[") && b.endsWith(": 2495")), "D1'e bilerek düz yazılan 2495 (uretici.veri_sifreli) yakalanır");
+check(bozukDokum.bulunan.some((b) => b.startsWith("sira[") && b.endsWith(": 3115")), "D1'e bilerek düz yazılan 3115 (sira.token, biçime uymayan) yakalanır");
+await db.prepare("UPDATE uretici SET veri_sifreli = ? WHERE id = ?").bind(asilVeri, uId).run();
+await db.prepare("UPDATE sira SET token = ? WHERE id = ?").bind(ilk.body.token, ilk.body.id).run();
+check((await dokumDenetle()).bulunan.length === 0, "geri alınınca döküm yine temiz");
 check(loglar.every((l) => !ARANAN.some((a) => l.includes(a))), "sunucu log'unda düz plaka/ad/telefon yok (" + loglar.length + " satır)");
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " T8 D1 dökümü: plaka düz değil ve telefon yok");

@@ -2,14 +2,19 @@
 // kasa kartı (kasaDefteri.js) ve stok kartı (stok.js) AYNEN çalışır; burada yalnız:
 //  - üstte üç kart (Sıra & hat · Üretim & randıman · Günlük kasa & hak ediş) ve Dikkat şeridi eklenir,
 //  - "Son 7 gün" bölümüne günlük randıman noktaları eklenir (mevcut rapor cevabından; ek istek yok),
-//  - kasa ve stok kartları alt ızgarada iki sütuna taşınır (öğeler ve id'ler aynı).
-// Veri ekrana yalnız textContent ile yazılır; isim gösterilmez. Kasa tutarları kasaDefteri önbelleğinden okunur.
+//  - stok kartı alt ızgaraya taşınır (öğeler ve id'ler aynı).
+// YD19.2: uyarılar tek yerde en üstte (her uyarının kendi düğmesi); "Teslim bekleyen / Henüz ödenmeyen / Toplam
+// veresiye" şeridi; T2'nin Dikkat kutusu, Kasa & günlük hareketler kutusu (#ozet-kasa) ve Hat durumunun üst kartla
+// tekrar eden kısmı v6.css ile gizlenir (DOM'da kalır; "Bitti · yağı yaz", ilerleme çubuğu ve sıradakiler görünür).
+// Veri ekrana yalnız textContent ile yazılır. Ad yalnız bu bilgisayarda çözülmüş olarak (gosterge.js) "Sıradaki"
+// satırında görünür; sunucuya hiçbir şey gönderilmez, yeni istek yoktur. Kasa ve cari tutarları önbelleklerden okunur.
 import { el } from "./ortak.js";
-import { gostergeHaftaSerisi, gostergeRaporVerisi } from "./gosterge.js";
+import { gostergeAdlari, gostergeHaftaSerisi, gostergeRaporVerisi } from "./gosterge.js";
+import { kasaVeresiyeOzeti } from "./kasa.js";
 import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari, kasaGunSatirlari, kasaOncekiKapanis } from "./kasaDefteri.js";
 import { gunKaydir } from "./raporHesap.js";
 import { stokV6Ozeti } from "./stok.js";
-import { YOK, bugunAlinanHakYagi, bugunKazancOzeti, dikkatSeridi, kasaSekilOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar } from "./v6Hesap.js";
+import { bekleyenlerSeridi, bugunKazancOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar, v6Uyarilar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
 const g = { kap: null, veri: null, anahtarDurumu: null, cari: null, gorunur: false, zamanlayici: 0 };
@@ -54,10 +59,20 @@ function kazancSeridiKur() {
   return serit;
 }
 
+/** YD19.2: tek uyarı yeri (en üstte); her uyarı ayrı satır ve kendi düğmesiyle. */
 function dikkatKur() {
-  const serit = el("div", "v6-dikkat gizli");
+  const serit = el("section", "v6-dikkat gizli");
   serit.id = "v6-dikkat";
   serit.setAttribute("role", "status");
+  serit.setAttribute("aria-label", "Uyarılar");
+  return serit;
+}
+
+/** YD19.2: Teslim bekleyen · Henüz ödenmeyen · Toplam veresiye (ayrı satırlar; tutarlar toplanmaz). */
+function bekleyenlerKur() {
+  const serit = el("section", "v6-bekleyenler");
+  serit.id = "v6-bekleyenler";
+  serit.setAttribute("aria-label", "Bekleyen işler ve alacak");
   return serit;
 }
 
@@ -71,21 +86,14 @@ function altSutun(id, baslik) {
   return s;
 }
 
-/** Kasa (#ozet-kasa) ve stok (#ozet-depo) kartları alt ızgaraya taşınır; boşken açıklama satırı görünür. */
+/**
+ * Stok (#ozet-depo) kartı alt ızgaraya taşınır; boşken açıklama satırı görünür. YD19.2: Kasa & günlük hareketler
+ * kutusu artık kurulmaz (üst kasa kartıyla tekrar ediyordu; havale ve bugün alınan hak yağı üst kartlarda).
+ * #ozet-kasa öğesi yerinde kalır (kasaDefteri çizer; v6.css gizler) — eski görünüm ve kasa önbelleği değişmez.
+ */
 function altIzgaraKur(kap) {
   const izgara = el("div", "v6-alt-izgara");
   izgara.id = "v6-ozet-alt";
-  const kasa = altSutun("v6-ozet-kasa", "Kasa & günlük hareketler");
-  const kasaBos = el("p", "v6-bos", "Yükleniyor…");
-  kasaBos.id = "v6-kasa-bos";
-  const sekil = el("p", "v6-kasa-sekil gizli");
-  sekil.id = "v6-kasa-sekil";
-  const kasaKart = $("ozet-kasa");
-  kasa.append(kasaBos);
-  if (kasaKart) {
-    kasa.append(kasaKart);
-  }
-  kasa.append(sekil, baglanti("#kasa", "Kasa hareketlerine git →"));
   const stok = altSutun("v6-ozet-stok", "Yağ deposu & stok durumu");
   const stokBos = el("p", "v6-bos", "Yükleniyor…");
   stokBos.id = "v6-stok-bos";
@@ -94,7 +102,7 @@ function altIzgaraKur(kap) {
   if (stokKart) {
     stok.append(stokKart);
   }
-  izgara.append(kasa, stok);
+  izgara.append(stok);
   kap.append(izgara);
 }
 
@@ -126,14 +134,15 @@ export function v6GostergeKur(kap) {
   }
   g.kap = kap;
   const ozet = kap.querySelector(".panel-ozet");
+  const dikkat = dikkatKur();
   const patronOzet = patronOzetKur();
   const ust = ustKartlarKur();
+  const bekleyenler = bekleyenlerKur();
   const kazanc = kazancSeridiKur();
-  const dikkat = dikkatKur();
   if (ozet) {
-    ozet.before(patronOzet, ust, kazanc, dikkat);
+    ozet.before(dikkat, patronOzet, ust, bekleyenler, kazanc);
   } else {
-    kap.append(patronOzet, ust, kazanc, dikkat);
+    kap.append(dikkat, patronOzet, ust, bekleyenler, kazanc);
   }
   bolumleriDuzenle();
   altIzgaraKur(kap);
@@ -156,12 +165,21 @@ function kartCiz(k) {
     ust.append(el("span", "v6-rozet", k.rozet));
   }
   kart.append(ust, el("p", "v6-ust-deger", k.deger));
+  if (k.devir) {
+    kart.append(el("p", "v6-ust-devir", k.devir));
+  }
+  if (k.not) {
+    kart.append(el("p", "v6-ust-not", k.not));
+  }
   if (k.alt) {
     kart.append(el("p", "v6-ust-alt", k.alt));
   }
   const alt = el("div", "v6-ust-kart-alt");
   const sol = el("div", "v6-ust-kart-sol");
   sol.append(el("strong", "v6-ust-satir", k.satir));
+  if (k.ipucu) {
+    sol.append(el("span", "v6-ust-ipucu", k.ipucu));
+  }
   if (k.satirAlt) {
     sol.append(el("span", "v6-ust-satir-alt", k.satirAlt));
   }
@@ -176,7 +194,7 @@ function kartCiz(k) {
 }
 
 function kartlarCiz(kasaSatirlari, stok) {
-  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri(), g.cari, stok);
+  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri(), g.cari, stok, gostergeAdlari());
   for (const k of kartlar) {
     kartCiz(k);
   }
@@ -187,18 +205,62 @@ function dikkatCiz() {
   if (!serit) {
     return;
   }
-  const d = dikkatSeridi(g.veri, g.anahtarDurumu, g.veri.simdi);
+  const uyarilar = v6Uyarilar(g.veri, g.anahtarDurumu, g.veri.simdi);
   serit.textContent = "";
-  serit.classList.toggle("gizli", !d);
-  if (!d) {
+  serit.classList.toggle("gizli", !uyarilar.length);
+  if (!uyarilar.length) {
     return;
   }
-  const metin = el("p", "v6-dikkat-metin");
-  metin.append(el("strong", null, "DİKKAT: "), d.maddeler.join(" • "));
-  serit.append(metin);
-  if (d.dugme) {
-    serit.append(baglanti(d.dugme.href, d.dugme.ad));
+  const liste = el("ul", "v6-uyari-liste");
+  for (const u of uyarilar) {
+    const li = el("li", "v6-uyari");
+    li.dataset.uyari = u.tur;
+    const metin = el("p", "v6-dikkat-metin");
+    metin.append(el("strong", null, u.baslik + ": "), u.metin);
+    li.append(metin, baglanti(u.dugme.href, u.dugme.ad));
+    liste.append(li);
   }
+  serit.append(liste);
+}
+
+function bekleyenlerCiz() {
+  const yer = $("v6-bekleyenler");
+  if (!yer) {
+    return;
+  }
+  yer.textContent = "";
+  const kalemler = bekleyenlerSeridi(g.veri, g.cari, kasaVeresiyeOzeti());
+  yer.classList.toggle("gizli", !kalemler.length);
+  for (const k of kalemler) {
+    const kutu = el("div", "v6-bekleyen");
+    kutu.dataset.kalem = k.id;
+    if (k.id === "teslim") {
+      kutu.append(baglanti(k.href, k.ad));
+    } else {
+      kutu.append(el("strong", "v6-bekleyen-metin", k.metin));
+    }
+    if (k.alt) {
+      kutu.append(el("span", "v6-bekleyen-alt", k.alt));
+    }
+    if (k.not) {
+      kutu.append(el("span", "v6-bekleyen-not", k.not));
+    }
+    if (k.id !== "teslim" && k.href) {
+      kutu.append(baglanti(k.href, k.ad));
+    }
+    yer.append(kutu);
+  }
+}
+
+/** Hat durumu bölümü: işlenen de sıradaki de yoksa v6'da tamamen gizlenir (üst kart "Hatta: işlenen yok" der). */
+function hatCiz() {
+  const hat = $("ozet-hat");
+  if (!hat) {
+    return;
+  }
+  const sira = g.veri && Array.isArray(g.veri.sira) ? g.veri.sira : [];
+  const dolu = sira.some((s) => s.durum === "isleniyor" || s.durum === "sirada");
+  hat.classList.toggle("v6-hat-bos", !dolu);
 }
 
 function randimanCiz() {
@@ -222,26 +284,8 @@ function randimanCiz() {
   }
 }
 
-function altCiz(kasaSatirlari, stok) {
+function altCiz() {
   const ayar = (g.veri && g.veri.ayar) || {};
-  const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
-  const kasaBos = $("v6-kasa-bos");
-  if (kasaBos) {
-    kasaBos.textContent = "Kasa defteri kapalı.";
-    kasaBos.classList.toggle("gizli", defter);
-  }
-  const sekil = $("v6-kasa-sekil");
-  if (sekil) {
-    const birim = ayar.yag_birimi === "kg" ? "kg" : "litre";
-    const bugunHak = bugunAlinanHakYagi(g.veri, stok);
-    const parcalar = kasaSekilOzeti(kasaSatirlari, bugunHak, birim);
-    sekil.textContent = parcalar ? parcalar.join(" · ") : YOK;
-    sekil.classList.toggle("gizli", !defter);
-  }
-  const kasaGit = document.querySelector('#v6-ozet-kasa > a.v6-git');
-  if (kasaGit) {
-    kasaGit.classList.toggle("gizli", !defter);
-  }
   const stokBos = $("v6-stok-bos");
   if (stokBos) {
     stokBos.textContent = "Stok takibi kapalı.";
@@ -265,6 +309,7 @@ function patronOzetCiz(kasaSatirlari) {
     dunKasaSatirlari: dun ? kasaGunSatirlari(dun) : null,
     dunKapanis: kasaOncekiKapanis(),
     cariHareketler: g.cari,
+    veresiyeOzeti: kasaVeresiyeOzeti(),
   });
   if (!kalemler.length) {
     yer.append(el("p", "v6-bos", "Veri bekleniyor…"));
@@ -332,12 +377,14 @@ function ciz() {
   }
   const kasaSatirlari = kasaBugunSatirlari();
   const stok = stokV6Ozeti();
+  dikkatCiz();
   patronOzetCiz(kasaSatirlari);
   kartlarCiz(kasaSatirlari, stok);
+  bekleyenlerCiz();
   kazancCiz(kasaSatirlari);
-  dikkatCiz();
+  hatCiz();
   randimanCiz();
-  altCiz(kasaSatirlari, stok);
+  altCiz();
 }
 
 /** Kasa satırları ve haftalık rapor kendi modüllerinde eşzamansız gelir; kısa bir gecikmeyle bir kez daha çizilir. */

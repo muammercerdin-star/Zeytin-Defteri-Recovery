@@ -70,3 +70,5 @@ node --no-warnings tests/sira_web/yd19_ekran.mjs
 node --no-warnings tests/sira_web/yd19_cizim.mjs
 # YD19.1: çevrimdışıyken tek uyarı (Bağlantı yok bandı satır varken gizli, Başlat/Bitti notu satırda), yerden bağımsız kantar metni, zs-61.
 node --no-warnings tests/sira_web/yd19_1_uyari.mjs
+# YD19.2: gösterge — devir metni, toplam veresiye, henüz ödenmeyen, teslim bekleyen, sıradaki, uyarı başına düğme, gün grupları, Kayıt yok, zs-62.
+node --no-warnings tests/sira_web/yd19_2_gosterge.mjs

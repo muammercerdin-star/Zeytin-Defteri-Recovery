@@ -92,7 +92,7 @@ function esit(a, b, m) {
   esit(v6Uretim.deger, "12.836 kg zeytin → 1.660 lt yağ", "P1 Gösterge: toplam işlenen kilo ve yağ korunur");
   esit(v6Uretim.satir, "Ortalama randıman: 4,1 kg/lt", "P1 Gösterge: bugünkü randıman yalnız yağlılardan");
   check(v6Uretim.satirAlt.includes("yağı yazılmamış 2 kayıt"), "P1 Gösterge: bugünkü yağsız notu");
-  esit(v6Uretim.satirEk, "Sezon ortalaması: 4,23 kg/lt (yağı yazılmamış 5 kayıt)", "P1 Gösterge: sezon ortalaması + yağsız notu");
+  esit(v6Uretim.satirEk, "Sezon ortalaması: 4,23 kg/lt (yağı yazılmamış 5 kayıt · sezon)", "P1 Gösterge: sezon ortalaması + yağsız notu");
 
   const t2Yag = Z.ozetKartlari(gunVeri).find((k) => k.id === "yag");
   esit(t2Yag.alt, "randıman 4,1 kg/lt · yağı yazılmamış 2 kayıt", "P1 T2 Gösterge: randıman + yağsız notu");
@@ -270,16 +270,16 @@ function esit(a, b, m) {
     dunKapanis: { gun: DUN, sayilan_kurus: 1200000, cozulemedi: false }, // dün çekmece: 12.000 TL
     cariHareketler: cari,
   });
-  esit(oz.map((x) => x.id), ["zeytin", "yag", "randiman", "nakit", "kart", "veresiye", "masraf"], "P3: 7 özet kalemi sırası");
+  esit(oz.map((x) => x.id), ["zeytin", "yag", "randiman", "nakit", "kart", "veresiye", "masraf", "toplam-veresiye"], "P3: 7 özet kalemi sırası (+ YD19.2 toplam veresiye, kasa açık)");
   const bul = (id) => oz.find((x) => x.id === id);
   esit([bul("zeytin").deger, bul("zeytin").fark, bul("zeytin").yon], ["6.000 kg", "↑ 1.200 kg", "artis"], "P3: bugünkü zeytin ve dünle fark ↑");
   esit([bul("yag").deger, bul("yag").fark, bul("yag").yon], ["1.000 lt", "dünle aynı", "ayni"], "P3: çıkan yağ dünle aynı");
   esit(
     [bul("randiman").deger, bul("randiman").alt, bul("randiman").fark, bul("randiman").yon],
-    ["5 kg/lt", "yağı yazılmamış 1 kayıt", "↑ 0,2", "artis"],
+    ["5 kg/lt", "yağı yazılmamış 1 kayıt · 1 lt yağ için kaç kg zeytin", "↑ 0,2", "artis"],
     "P3: randıman P1'e göre (5000/1000=5,0; dün 4,8 → ↑ 0,2) + yağsız notu"
   );
-  esit([bul("nakit").deger, bul("nakit").fark, bul("nakit").yon], ["14.000 TL", "↑ 2.000 TL", "artis"], "P3: çekmecedeki nakit ve dünle fark");
+  esit([bul("nakit").deger, bul("nakit").fark, bul("nakit").yon, bul("nakit").alt], ["14.000 TL", "dünkü kapanış 12.000 TL", "", "Devir 1.000 + bugün 13.000"], "P3/YD19.2: çekmecedeki nakit; devir yeşil ↑ gibi gösterilmez, dünkü kapanış yansız");
   esit([bul("kart").deger, bul("kart").fark, bul("kart").yon], ["8.000 TL", "↓ 1.000 TL", "azalis"], "P3: kart ve dünle fark ↓");
   esit([bul("veresiye").deger, bul("veresiye").fark, bul("veresiye").yon], ["5.000 TL", "↓ 2.000 TL", "azalis"], "P3: veresiye P2'ye göre (peşin hariç 5.000 TL; dün 7.000 → ↓ 2.000)");
   esit([bul("masraf").deger, bul("masraf").fark, bul("masraf").yon], ["2.000 TL", "↑ 500 TL", "artis"], "P3: masraf ve dünle fark");
@@ -621,10 +621,10 @@ function esit(a, b, m) {
   check(tvCss.includes("visibility: hidden"), "P7d: tv.css bosta durumunda düğmeleri tamamen gizler");
   check(tvJs.includes("imzaCiz()") && tvCss.includes(".tv2-imza"), "P7e: tv.js sade imzayı dinamik ekler ve tv.css biçimlendirir");
 
-  // Sürüm zs-61
+  // Sürüm zs-62
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SR.SURUM, "zs-61", "YD18.3 sürüm: surum.js = zs-61");
-  check(sw.includes('const SURUM = "zs-61";'), "YD18.3 sürüm: sw.js = zs-61");
+  esit(SR.SURUM, "zs-62", "YD18.3 sürüm: surum.js = zs-62");
+  check(sw.includes('const SURUM = "zs-62";'), "YD18.3 sürüm: sw.js = zs-62");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");

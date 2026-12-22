@@ -6,6 +6,7 @@ import { teslimBekliyor } from "./panel-menu.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { aralikHesapla } from "./rapor.js";
+import { gunKaydir, yaghaneGunu } from "./raporHesap.js";
 import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randimanGunlerden, randimanHesapla, saat, takiliDakika, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { smsDikkatUyarilari } from "./smsHesap.js";
 
@@ -351,6 +352,8 @@ export function haftalikSeri(rapor, bugun, canli) {
   const gunler = [];
   const hamGunler = [];
   for (let gun = a.bas; gun <= a.son; gun = gunEkle(gun, 1)) {
+    // YD19.2: raporda satırı olmayan gün "Kayıt yok" (kapalı mıydı bilinmiyor); bugün her zaman canlı veriden.
+    const kayitYok = !kayit.has(gun);
     const g = kayit.get(gun) || {};
     const kgDeger = sayi(g.islenen_kg);
     const gunRand = randimanGunlerden([g]);
@@ -359,7 +362,8 @@ export function haftalikSeri(rapor, bugun, canli) {
       gun,
       etiket: gunEtiketi(gun),
       kg: kgDeger,
-      kgYazi: kg(kgDeger),
+      kgYazi: kayitYok ? KAYIT_YOK : kg(kgDeger),
+      kayitYok,
       randiman: gunRand.metin,
       yagsiz: gunRand.yagsiz,
       bugun: gun === bugun,
@@ -380,7 +384,38 @@ export function haftalikSeri(rapor, bugun, canli) {
   };
 }
 
+/** Haftalık grafikte raporda satırı olmayan günün yazısı (fabrika kapalı mıydı bilinmiyor). */
+export const KAYIT_YOK = "Kayıt yok";
+
 // ---------------------------------------------------------------- d) son işlemler
+
+/**
+ * YD19.2: Son işlemler gün başlıklarıyla: "Bugün", "Dün" ya da "20.12". Gün, olayın anından fabrikanın gün
+ * başlangıcı ayarıyla (raporHesap.yaghaneGunu) bulunur. Sıra korunur (yeniden eskiye). Dönen: [{ gun, baslik, olaylar }].
+ */
+export function islemGunGruplari(olaylar, bugun, gunBaslangic = "05:00") {
+  const gruplar = [];
+  const dun = bugun ? gunKaydir(bugun, -1) : null;
+  for (const o of Array.isArray(olaylar) ? olaylar : []) {
+    if (!o || !o.zaman) {
+      continue;
+    }
+    const gun = yaghaneGunu(o.zaman, gunBaslangic || "05:00");
+    let son = gruplar[gruplar.length - 1];
+    if (!son || son.gun !== gun) {
+      let baslik = kisaGunTarih(gun);
+      if (gun === bugun) {
+        baslik = "Bugün";
+      } else if (gun === dun) {
+        baslik = "Dün";
+      }
+      son = { gun, baslik, olaylar: [] };
+      gruplar.push(son);
+    }
+    son.olaylar.push(o);
+  }
+  return gruplar;
+}
 
 // Aynı dakikadaki olaylar: sonra olan üstte (teslim > bitti/iptal > başladı > eklendi).
 const OLAY_SIRASI = { teslim: 4, bitti: 3, iptal: 3, basladi: 2, eklendi: 1 };

@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-61";') && oku(js, "surum.js").includes('SURUM = "zs-61"'), "K1 sürüm zs-61");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-62";') && oku(js, "surum.js").includes('SURUM = "zs-62"'), "K1 sürüm zs-62");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
@@ -268,7 +268,7 @@ function esit(a, b, m) {
   ];
   const kKart = VH.v6UstKartlar(veri, kasaSatir, false, { devir: 200000, cozulemedi: false })[2];
   esit(kKart.deger, "Çekmecedeki nakit: 10.200 TL", "K8b Göstergede çekmecedeki nakit kartla karışmaz");
-  esit(kKart.alt, "Kart: 6.550 TL", "K8b Göstergede kart ayrı satır");
+  esit(kKart.alt, "Kart: 6.550 TL · Havale: 0 TL", "K8b Göstergede kart ayrı satır");
 
   // K8d: Stokta yeşil bidon ayrı tür, teslimde düşüm planı ve bugünkü teslim çıkışı
   check(STH.AMBALAJ_TURLERI.some(([kod, ad]) => kod === "BIDON_YESIL" && ad === "Yeşil bidon"), "K8d AMBALAJ_TURLERI içinde BIDON_YESIL var");

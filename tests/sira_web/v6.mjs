@@ -147,7 +147,7 @@ function ornek() {
   const kartlar = H.v6UstKartlar(v, null, false);
   esit(kartlar.map((k) => k.id), ["sira", "uretim", "kasa"], "üç kart sırası");
   esit(kartlar.map((k) => k.etiket), ["Sıra & hat durumu", "Üretim & randıman", "Bugünkü para"], "kart başlıkları");
-  esit([kartlar[0].deger, kartlar[0].alt, kartlar[0].satir], ["1 kişi bekliyor", "2.700 kg zeytin · tahmini bitiş: 02:00", "Hatta: işlenen yok"], "sıra kartı");
+  esit([kartlar[0].deger, kartlar[0].alt, kartlar[0].satir], ["1 kişi bekliyor", "2.700 kg zeytin · tahmini bitiş: 02:00", "Hat boş · sıradaki başlatılabilir"], "sıra kartı (YD19.2: hat boş, bekleyen var)");
   esit([kartlar[1].deger, kartlar[1].satir, kartlar[1].satirAlt, kartlar[1].satirEk], ["900 kg zeytin → 150 lt yağ", "Ortalama randıman: 6 kg/lt", "2 müşteri · yağı yazılmamış 1 kayıt", "Sezon ortalaması: —"], "üretim kartı (P1: yağsız notu var, sezon verisi yok → —)");
   esit([kartlar[2].deger, kartlar[2].alt, kartlar[2].satir], ["—", "kasa okunamadı", "Alınan: —"], "kasa kartı: defter açık ama satır yok → — (P4)");
   const kasaSatir = [
@@ -199,19 +199,20 @@ function ornek() {
 // ---------------------------------------------------------------- 8) Gösterge yapısı (v6-01)
 {
   const gs = oku(js, "v6Gosterge.js");
-  for (const id of ["v6-ust-kartlar", "v6-dikkat", "v6-randiman", "v6-ozet-alt", "v6-ozet-kasa", "v6-ozet-stok", "v6-kasa-sekil"]) {
+  for (const id of ["v6-ust-kartlar", "v6-dikkat", "v6-bekleyenler", "v6-randiman", "v6-ozet-alt", "v6-ozet-stok"]) {
     check(gs.includes('"' + id + '"'), "gösterge kimliği " + id);
   }
   check(gs.includes('for (const id of ["sira", "uretim", "kasa"])') && gs.includes('kart.id = "v6-kart-" + id;'), "üç kart kimliği v6-kart-sira/uretim/kasa");
-  check(gs.includes('"Kasa & günlük hareketler"') && gs.includes('"Yağ deposu & stok durumu"') && gs.includes('"Son 7 gün · işlenen zeytin ve günlük randıman"'), "bölüm başlıkları");
-  check(gs.includes('$("ozet-kasa")') && gs.includes('$("ozet-depo")'), "mevcut kasa ve stok kartları taşınır (yeniden yazılmaz)");
+  check(!gs.includes('"Kasa & günlük hareketler"') && gs.includes('"Yağ deposu & stok durumu"') && gs.includes('"Son 7 gün · işlenen zeytin ve günlük randıman"'), "bölüm başlıkları");
+  check(!gs.includes('$("ozet-kasa")') && gs.includes('$("ozet-depo")'), "YD19.2: kasa kartı taşınmaz (gizli kalır), stok kartı taşınır (yeniden yazılmaz)");
   check(gs.includes('"v6-nokta v6-r-" + n.basamak'), "randıman noktası basamak sınıfıyla (satır içi stil yok)");
   const css = oku(yag, "v6.css");
   for (let i = 0; i <= 100; i += 5) {
     check(css.includes("html.yeni-panel.v6 .v6-r-" + i + " { bottom: " + i + "%; }"), "randıman basamağı " + i);
   }
   check(css.includes("html.yeni-panel.v6 #ozet-kartlar { display: none; }"), "T2'nin altı küçük kartı yalnız v6'da gizli (DOM'da kalır)");
-  check(!/#ozet-hat[^{]*\{[^}]*display: none/.test(css) && !/#ozet-dikkat[^{]*\{[^}]*display: none/.test(css), "hat durumu (Bitti · yağı yaz) ve Dikkat kartı görünür kalır");
+  check(!/#ozet-hat \{[^}]*display: none/.test(css) && !/#ozet-hat( [^,{]*)?(\.panel-hat|panel-ilerleme|panel-siradaki|panel-hat-bitti)/.test(css), "hat durumu (Bitti · yağı yaz, ilerleme, sıradakiler) görünür kalır");
+  check(css.includes("html.yeni-panel.v6 #ozet-dikkat { display: none; }"), "YD19.2: T2 Dikkat kutusu yeni görünümde gizli (uyarılar üstte tek yerde)");
   const go = oku(js, "gosterge.js");
   const getir = go.slice(go.indexOf("export function gostergeHaftaSerisi"));
   check(getir.length > 0 && !/api\(|await|g\.[a-z]+ =/.test(getir), "gostergeHaftaSerisi salt okunur (istek ve atama yok)");

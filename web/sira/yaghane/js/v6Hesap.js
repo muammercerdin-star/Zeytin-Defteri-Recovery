@@ -2,14 +2,14 @@
 // Node'da tests/sira_web/v6.mjs kullanır. Yeni iş kuralı ya da para hesabı yoktur: değerler mevcut yardımcılardan
 // (ozet.js, ortak.js, kantar.js, kasaHesap.js) gelir; burada yalnız ekrana yazılacak biçime getirilir.
 // Veri yoksa değer "—" olur (uç uydurulmaz).
-import { teslimBekliyor } from "./panel-menu.js";
+import { rozetSayilari, teslimBekliyor } from "./panel-menu.js";
 import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari, ilerlemeYuzdesi, kisaGunTarih, randimanEki, satirBeklenenUcret, siraCariHaritasi } from "./ozet.js";
 import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
-import { netKiloHesapla, sayiOku } from "./kantar.js";
+import { acikTartimlar, netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
 import { cariDonemOzeti, gunKaydir, yaghaneGunu } from "./raporHesap.js";
 import { gercekHakYagiLt } from "./stokHesap.js";
-import { tlYaz } from "./cari.js";
+import { tlYaz, tutarYaz } from "./cari.js";
 
 /** Veri olmayan alanın yazısı. */
 export const YOK = "—";
@@ -59,7 +59,20 @@ function siraKimligi(s) {
 
 // ---------------------------------------------------------------- Gösterge: üç üst kart
 
-function siraKarti(veri) {
+/** YD19.2: Sıradaki müşterinin satırı: çözülmüş ad (yalnız bu bilgisayarda) ve kilo; ad yoksa sıra no ve kod. */
+export function siradakiMetni(veri, adlar = null) {
+  const sirada = satirlar(veri).filter((s) => s.durum === "sirada");
+  sirada.sort((a, b) => sayi(a.konum) - sayi(b.konum));
+  if (!sirada.length) {
+    return "";
+  }
+  const s = sirada[0];
+  const ad = adlar && typeof adlar.get === "function" ? adlar.get(s.id) : "";
+  const kimlik = ad ? String(ad) : siraKimligi(s);
+  return "Sıradaki: " + kimlik + " · " + kg(s.kg);
+}
+
+function siraKarti(veri, adlar = null) {
   const o = veri.ozet || {};
   const ayar = veri.ayar || {};
   let bitis = YOK;
@@ -70,8 +83,12 @@ function siraKarti(veri) {
   }
   const islenenler = satirlar(veri).filter((s) => s.durum === "isleniyor");
   islenenler.sort((a, b) => sayi(a.baslama) - sayi(b.baslama));
+  const siradaVar = satirlar(veri).some((s) => s.durum === "sirada");
   let hat = "Hatta: işlenen yok";
   let hatEk = "";
+  if (!islenenler.length && siradaVar) {
+    hat = ayar.duraklama ? "Hat boş · sıra duraklatıldı" : "Hat boş · sıradaki başlatılabilir";
+  }
   if (islenenler.length) {
     const s = islenenler[0];
     hat = "Hatta: " + siraKimligi(s);
@@ -84,6 +101,7 @@ function siraKarti(veri) {
     alt: kg(o.bekleyen_kg) + " zeytin · tahmini bitiş: " + bitis,
     rozet: "",
     satir: hat,
+    satirAlt: siradakiMetni(veri, adlar),
     satirEk: hatEk,
     baglanti: { href: "#sira", ad: "Canlı sıraya git →" },
   };
@@ -99,7 +117,8 @@ function sezonRandimanMetni(veri) {
         ? kabul.sezon_randiman
         : null;
   const deger = Number(ham);
-  const yagsiz = yagsizNotu(ozet.sezon_yagsiz);
+  const yagsizHam = yagsizNotu(ozet.sezon_yagsiz);
+  const yagsiz = yagsizHam ? yagsizHam + " · sezon" : "";
   if (ham === null || !Number.isFinite(deger) || !(deger > 0)) {
     return yagsiz ? "Sezon ortalaması: " + YOK + " (" + yagsiz + ")" : "Sezon ortalaması: " + YOK;
   }
@@ -130,14 +149,17 @@ function uretimKarti(veri, stok = null) {
   const yagsiz = yagsizNotu(t.yagsiz);
   const satirAlt = yagsiz ? t.islenen + " müşteri · " + yagsiz : t.islenen + " müşteri";
   const hakLt = bugunAlinanHakYagi(veri, stok);
-  const alt = hakLt !== null && hakLt > 0 ? "Bugün alınan hak yağı: " + yagMiktar(hakLt, birim) : "";
+  // YD19.2: kaldırılan Kasa & günlük hareketler kutusundaki hak yağı bilgisi burada her zaman görünür.
+  const alt = "Bugün alınan hak yağı: " + (hakLt !== null ? yagMiktar(hakLt, birim) : YOK);
   return {
     id: "uretim",
     etiket: "Üretim & randıman",
     deger: kg(t.islenen_kg) + " zeytin → " + yag + " yağ",
+    not: darasizNotu(veri),
     alt,
     rozet: "",
     satir: "Ortalama randıman: " + ort,
+    ipucu: randimanAciklamasi(veri),
     satirAlt,
     satirEk: sezonRandimanMetni(veri),
     baglanti: null,
@@ -152,13 +174,16 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
   let satir = "Alınan: " + YOK;
   let satirAlt = "";
   let satirEk = "";
+  let devir = "";
   if (Array.isArray(kasaSatirlari)) {
     const t = gunToplami(kasaSatirlari);
     const nakitNet = t.nakitGiris - t.nakitCikis;
     const cekmece = gunDevri && !gunDevri.cozulemedi ? gunDevri.devir + nakitNet : nakitNet;
     deger = "Çekmecedeki nakit: " + tlYaz(cekmece);
+    devir = kasaDevirMetni(gunDevri, nakitNet);
     const kartParca = "Kart: " + tlYaz(t.giris.kart) + (t.cikis.kart > 0 ? " (çıkış " + tlYaz(t.cikis.kart) + ")" : "");
-    const havaleParca = t.giris.havale > 0 || t.cikis.havale > 0 ? " · Havale: " + tlYaz(t.giris.havale) : "";
+    // YD19.2: havale (eski Kasa & günlük hareketler kutusundaki IBAN / Havale) burada her zaman görünür.
+    const havaleParca = " · Havale: " + tlYaz(t.giris.havale);
     alt = kartParca + havaleParca;
     const gunOz = gunKazancHesapla({
       gun: veri.gun,
@@ -175,6 +200,7 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
     id: "kasa",
     etiket: "Bugünkü para",
     deger,
+    devir,
     alt,
     rozet: gunSonuAcik ? "Gün sonu açık" : "",
     satir,
@@ -188,11 +214,141 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
  * Göstergenin üç üst kartı (sırasıyla sira, uretim, kasa). kasaSatirlari: kasa defterinin bugünkü çözülmüş satırları
  * (önbellekten; yoksa null → "—"). gunSonuAcik: kasaDefteri.gunSonuAcikMi(). gunDevri: kasaDefteri.kasaBugunDevri().
  */
-export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null, stok = null) {
+export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null, stok = null, adlar = null) {
   if (!veri || !veri.ozet) {
     return [];
   }
-  return [siraKarti(veri), uretimKarti(veri, stok), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler)];
+  return [siraKarti(veri, adlar), uretimKarti(veri, stok), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler)];
+}
+
+// ---------------------------------------------------------------- YD19.2: patronun ve kâtibin soruları
+
+/**
+ * Çekmece tutarının nereden geldiği: "Devir 24.900 + bugün 0" (bugünkü nakit net eksiyse "− bugün 500").
+ * gunDevri: kasaDefteri.kasaBugunDevri() (null → önceki kapanış yok; cozulemedi → okunamadı). Yeni hesap yok:
+ * çekmece = devir + bugünkü nakit giriş − çıkış (kasa kartıyla aynı).
+ */
+export function kasaDevirMetni(gunDevri, nakitNetKurus) {
+  const net = Math.round(sayi(nakitNetKurus));
+  const bugunParca = net < 0 ? "− bugün " + tutarYaz(-net) : "+ bugün " + tutarYaz(net);
+  if (gunDevri && !gunDevri.cozulemedi && Number.isSafeInteger(gunDevri.devir)) {
+    return "Devir " + tutarYaz(gunDevri.devir) + " " + bugunParca;
+  }
+  const tekBasina = net < 0 ? "bugün −" + tutarYaz(-net) : "bugün " + tutarYaz(net);
+  if (gunDevri && gunDevri.cozulemedi) {
+    return "Devir okunamadı · " + tekBasina;
+  }
+  return "Önceki kapanış yok · " + tekBasina;
+}
+
+/**
+ * Toplam veresiye satırı. oz: kasa.js kasaVeresiyeOzeti() — Veresiye defteri sayfasının AYNI hesabı
+ * (borclular().toplam, borçlu kişi sayısı, okunamayan kayıt sayısı); yüklenmediyse null.
+ */
+export function veresiyeToplamMetni(oz) {
+  if (!oz || !Number.isFinite(Number(oz.toplamKurus))) {
+    return null;
+  }
+  const okunamayan = Math.max(0, Math.floor(sayi(oz.okunamayan)));
+  return {
+    metin: "Toplam veresiye " + tlYaz(oz.toplamKurus) + " · " + Math.max(0, Math.floor(sayi(oz.kisi))) + " kişi",
+    deger: tlYaz(oz.toplamKurus),
+    kisi: Math.max(0, Math.floor(sayi(oz.kisi))) + " kişi",
+    not: okunamayan > 0 ? okunamayan + " kayıt okunamadı" : "",
+  };
+}
+
+/** Teslim bekleyen sayısı: menü rozetiyle AYNI kaynak (panel-menu.rozetSayilari().teslim). */
+export function teslimBekleyenSayisi(veri) {
+  if (!veri) {
+    return 0;
+  }
+  return rozetSayilari(veri, null).teslim;
+}
+
+/**
+ * Henüz ödenmeyen: teslim edilmemiş biten işlerin sıkım ücreti (ozet.satirBeklenenUcret; Teslim sayfasındaki
+ * "Beklenen sıkım ücreti" ile aynı liste). Alınan ya da veresiye ile toplanmaz. Ücret bilinmiyorsa deger "—".
+ */
+export function henuzOdenmeyen(veri, cariHareketler = null) {
+  const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
+  const liste = satirlar(veri).filter(teslimBekliyor);
+  const ucret = ucretToplami(liste, ayarUcret, cariHareketler);
+  return {
+    tl: ucret,
+    deger: ucret === null ? YOK : tlYazi(ucret),
+    alt: "teslim edilmemiş " + liste.length + " işin sıkım ücreti",
+  };
+}
+
+/**
+ * Gösterge "bekleyenler" şeridi: teslim bekleyen (#teslim), henüz ödenmeyen, toplam veresiye (kasa açıkken, #cari).
+ * Her kalem ayrı satırdır; tutarlar birbirine eklenmez.
+ */
+export function bekleyenlerSeridi(veri, cariHareketler = null, veresiyeOz = null) {
+  if (!veri || !veri.ozet) {
+    return [];
+  }
+  const ayar = veri.ayar || {};
+  const n = teslimBekleyenSayisi(veri);
+  const kalemler = [
+    { id: "teslim", metin: "Teslim bekleyen " + n, alt: "", not: "", href: "#teslim", ad: "Teslim bekleyen " + n + " →" },
+  ];
+  const od = henuzOdenmeyen(veri, cariHareketler);
+  kalemler.push({ id: "odenmeyen", metin: "Henüz ödenmeyen " + od.deger, alt: od.alt, not: "", href: "", ad: "" });
+  if (ayar.kasa_acik) {
+    const v = veresiyeToplamMetni(veresiyeOz);
+    kalemler.push({
+      id: "veresiye",
+      metin: v ? v.metin : "Toplam veresiye " + YOK,
+      alt: v ? "" : "veresiye defteri okunuyor",
+      not: v ? v.not : "",
+      href: "#cari",
+      ad: "Veresiye defteri →",
+    });
+  }
+  return kalemler;
+}
+
+/** Randımanın kısa açıklaması; birim fabrikanın yağ birimine göre (lt ya da kg). */
+export function randimanAciklamasi(veri) {
+  return "Randıman: 1 " + (birimOf(veri) === "kg" ? "kg" : "lt") + " yağ için kaç kg zeytin";
+}
+
+/** Darası (boş araç tartısı) alınmamış bugün biten araç sayısı: kantar.acikTartimlar (Kantar rozetiyle aynı süzgeç). */
+export function darasizBitenSayisi(veri) {
+  return acikTartimlar(bugunBitenler(veri)).length;
+}
+
+/** "2 aracın darası bekliyor, kesin değil" ya da "". */
+export function darasizNotu(veri) {
+  const n = darasizBitenSayisi(veri);
+  return n > 0 ? n + " aracın darası bekliyor, kesin değil" : "";
+}
+
+/** Varsayılan düğmesi olmayan uyarı türleri için gidilecek sayfa (her uyarının kendi düğmesi olsun). */
+const UYARI_VARSAYILAN_DUGME = {
+  isabet: { href: "#ayarlar", ad: "Ayarlar ve tarife →" },
+  takili: { href: "#sira", ad: "Canlı sıraya git →" },
+};
+
+/**
+ * YD19.2: Göstergenin tek uyarı yeri (üstte). ozet.dikkatUyarilari'nın her maddesi ayrı satır ve KENDİ düğmesiyle:
+ * { tur, baslik, metin, dugme: { href, ad } }. Dara uyarısının başlığına kısa açıklama eklenir.
+ */
+export function v6Uyarilar(veri, anahtarDurumu, simdi) {
+  return dikkatUyarilari(veri, anahtarDurumu, simdi).map((u) => {
+    let dugme = null;
+    if (u.tur === "kantar") {
+      dugme = { href: "#kantar", ad: "Darayı onayla →" };
+    } else if (u.baglanti) {
+      dugme = { href: u.baglanti.href, ad: u.baglanti.ad + " →" };
+    } else {
+      dugme = UYARI_VARSAYILAN_DUGME[u.tur] || { href: "#sira", ad: "Canlı sıraya git →" };
+    }
+    const baslik = u.tur === "kantar" ? "Dara (boş araç tartısı) bekleyen araçlar" : u.baslik;
+    return { tur: u.tur, baslik, metin: u.metin, dugme };
+  });
 }
 
 /**
@@ -460,6 +616,7 @@ export function patronTelefonOzeti({
   dunKasaSatirlari = null,
   dunKapanis = null,
   cariHareketler = null,
+  veresiyeOzeti = null,
 } = {}) {
   if (!veri || !veri.ozet) {
     return [];
@@ -497,23 +654,24 @@ export function patronTelefonOzeti({
   let kartKurus = null;
   let masrafDeger = YOK;
   let masrafKurus = null;
+  let nakitAlt = "";
   if (Array.isArray(kasaSatirlari)) {
     const kt = gunToplami(kasaSatirlari);
     const nakitNet = kt.nakitGiris - kt.nakitCikis;
     nakitKurus = gunDevri && !gunDevri.cozulemedi ? gunDevri.devir + nakitNet : nakitNet;
     nakitDeger = tlYaz(nakitKurus);
+    nakitAlt = kasaDevirMetni(gunDevri, nakitNet);
     kartKurus = kt.giris.kart;
     kartDeger = tlYaz(kartKurus);
     masrafKurus = kasaMasrafKurus(kasaSatirlari);
     masrafDeger = tlYaz(masrafKurus);
   }
 
-  let dunNakitKurus = null;
+  // YD19.2: çekmece devri içerir; dünle "↑" artış gibi gösterilmez. Dünkü kapanış (sayılan nakit) varsa yalnız
+  // yansız bilgi olarak yazılır; yoksa fark hiç yazılmaz (dünün hareket toplamı devirsiz olduğu için karşılaştırılmaz).
+  let dunKapanisKurus = null;
   if (dunKapanis && dun && dunKapanis.gun === dun && !dunKapanis.cozulemedi && Number.isSafeInteger(dunKapanis.sayilan_kurus)) {
-    dunNakitKurus = dunKapanis.sayilan_kurus;
-  } else if (Array.isArray(dunKasaSatirlari)) {
-    const dt = gunToplami(dunKasaSatirlari);
-    dunNakitKurus = dt.nakitGiris - dt.nakitCikis;
+    dunKapanisKurus = dunKapanis.sayilan_kurus;
   }
   const dunKartKurus = Array.isArray(dunKasaSatirlari) ? gunToplami(dunKasaSatirlari).giris.kart : null;
   const dunMasrafKurus = kasaMasrafKurus(dunKasaSatirlari);
@@ -529,13 +687,14 @@ export function patronTelefonOzeti({
     }
   }
 
-  const nakitFark = farkBicim(nakitKurus, dunNakitKurus, (v) => tlYaz(v), 0);
+  const nakitFark = { metin: dunKapanisKurus !== null && nakitKurus !== null ? "dünkü kapanış " + tlYaz(dunKapanisKurus) : "", yon: "" };
   const kartFark = farkBicim(kartKurus, dunKartKurus, (v) => tlYaz(v), 0);
   const veresiyeFark = farkBicim(veresiyeKurus, dunVeresiyeKurus, (v) => tlYaz(v), 0);
   const masrafFark = farkBicim(masrafKurus, dunMasrafKurus, (v) => tlYaz(v), 0);
 
-  return [
-    { id: "zeytin", etiket: "Bugünkü zeytin", deger: kg(t.islenen_kg), fark: zeytinFark.metin, yon: zeytinFark.yon, alt: "" },
+  const randAlt = [yagsizNotu(t.yagsiz), randimanAciklamasi(veri).replace(/^Randıman: /, "")].filter(Boolean).join(" · ");
+  const kalemler = [
+    { id: "zeytin", etiket: "Bugünkü zeytin", deger: kg(t.islenen_kg), fark: zeytinFark.metin, yon: zeytinFark.yon, alt: darasizNotu(veri) },
     {
       id: "yag",
       etiket: "Çıkan yağ",
@@ -550,13 +709,25 @@ export function patronTelefonOzeti({
       deger: bugunRand.metin ? bugunRand.metin + randimanEki(veri) : YOK,
       fark: randFark.metin,
       yon: randFark.yon,
-      alt: yagsizNotu(t.yagsiz),
+      alt: randAlt,
     },
-    { id: "nakit", etiket: "Çekmecedeki nakit", deger: nakitDeger, fark: nakitFark.metin, yon: nakitFark.yon, alt: "" },
+    { id: "nakit", etiket: "Çekmecedeki nakit", deger: nakitDeger, fark: nakitFark.metin, yon: nakitFark.yon, alt: nakitAlt },
     { id: "kart", etiket: "Kart", deger: kartDeger, fark: kartFark.metin, yon: kartFark.yon, alt: "" },
     { id: "veresiye", etiket: "Veresiye yazılan", deger: veresiyeDeger, fark: veresiyeFark.metin, yon: veresiyeFark.yon, alt: "" },
     { id: "masraf", etiket: "Masraf", deger: masrafDeger, fark: masrafFark.metin, yon: masrafFark.yon, alt: "" },
   ];
+  if (veri.ayar && veri.ayar.kasa_acik) {
+    const v = veresiyeToplamMetni(veresiyeOzeti);
+    kalemler.push({
+      id: "toplam-veresiye",
+      etiket: "Toplam veresiye",
+      deger: v ? v.deger : YOK,
+      fark: "",
+      yon: "",
+      alt: v ? [v.kisi, v.not].filter(Boolean).join(" · ") : "",
+    });
+  }
+  return kalemler;
 }
 
 /** Kasa kartının alt satırı: nakit / kart / havale girişleri ve bugün alınan gerçek hak yağı; kasa yoksa null. */

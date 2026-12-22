@@ -98,9 +98,16 @@ html.yeni-panel.v6 .v6-ozet-deger { margin: 0; font-size: 30px; font-weight: 800
 html.yeni-panel.v6 .v6-ozet-alt { margin: 6px 0 0; color: var(--p-soluk); font-size: 15px; }
 
 /* ---------------------------------------------------------------- Gösterge paneli (v6-01) */
-/* T2'nin altı küçük kartı yerine v6'nın üç kartı (öğeler DOM'da kalır). Hat durumu ("Bitti · yağı yaz" eylemi) ve
-   ayrıntılı Dikkat kartı işlev taşıdığı için görünür kalır; üstteki şerit uyarıların tek satırlık özetidir. */
+/* T2'nin altı küçük kartı yerine v6'nın üç kartı (öğeler DOM'da kalır). Hat durumu ("Bitti · yağı yaz" eylemi,
+   ilerleme çubuğu, sıradakiler) görünür kalır. YD19.2: uyarılar tek yerde en üstte (#v6-dikkat, her uyarının kendi
+   düğmesi); T2'nin Dikkat kutusu, "Kasa & günlük hareketler" kutusu (#ozet-kasa) ve Hat durumunun üst kartla tekrar
+   eden kısmı (bağlantı, "işlenen yok" / "bekleyen yok" yazıları; ikisi de boşsa bölümün tamamı) gizlenir. */
 html.yeni-panel.v6 #ozet-kartlar { display: none; }
+html.yeni-panel.v6 #ozet-dikkat { display: none; }
+html.yeni-panel.v6 #ozet-kasa { display: none; }
+html.yeni-panel.v6 #ozet-hat .panel-ozet-git,
+html.yeni-panel.v6 #ozet-hat .panel-ozet-bos { display: none; }
+html.yeni-panel.v6 #ozet-hat.v6-hat-bos { display: none; }
 html.yeni-panel.v6 .v6-ust-kartlar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin: 0 0 18px; }
 html.yeni-panel.v6 .v6-ust-kart {
   display: flex; flex-direction: column; margin: 0; padding: 22px 24px; min-width: 0; background: var(--v6-kart);
@@ -119,6 +126,10 @@ html.yeni-panel.v6 .v6-ust-deger + .v6-ust-kart-alt { margin-top: 18px; }
 html.yeni-panel.v6 .v6-ust-kart-sol { display: flex; flex-direction: column; min-width: 0; }
 html.yeni-panel.v6 .v6-ust-satir { font-size: 16px; }
 html.yeni-panel.v6 .v6-ust-satir-alt, html.yeni-panel.v6 .v6-ust-satir-ek { font-size: 14px; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-ust-devir { margin: 4px 0 0; font-size: 15px; font-weight: 600; color: var(--p-soluk); overflow-wrap: anywhere; }
+html.yeni-panel.v6 .v6-ust-not { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: #8A5A00; overflow-wrap: anywhere; }
+html.yeni-panel.v6 .v6-ust-ipucu { font-size: 14px; color: var(--p-soluk); }
+html.yeni-panel.v6 #v6-kart-sira .v6-ust-satir-alt { font-size: 15px; font-weight: 600; color: var(--yazi); overflow-wrap: anywhere; }
 html.yeni-panel.v6 #v6-kart-sira .v6-ust-satir {
   padding: 5px 12px; border-radius: 8px; background: var(--p-yesil-acik); border: 1px solid #BFE3B0; color: var(--p-yesil-koyu); font-size: 15px;
 }
@@ -147,10 +158,10 @@ html.yeni-panel.v6 .v6-kazanc-kutu {
   border-left: 1px solid var(--p-cizgi);
 }
 html.yeni-panel.v6 .v6-kazanc-kutu:first-child { padding-left: 0; border-left: 0; }
-html.yeni-panel.v6 .v6-kazanc-ad { font-size: 12px; font-weight: 700; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-kazanc-ad { font-size: 14px; font-weight: 700; color: var(--p-soluk); }
 html.yeni-panel.v6 .v6-kazanc-deger { font-size: 20px; font-weight: 800; color: var(--yazi); }
 html.yeni-panel.v6 .v6-kazanc-kutu.net .v6-kazanc-deger { color: var(--p-yesil-koyu); }
-html.yeni-panel.v6 .v6-kazanc-kiyas { font-size: 12px; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-kazanc-kiyas { font-size: 14px; color: var(--p-soluk); }
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-kazanc-satir { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html.yeni-panel.v6 .v6-kazanc-kutu { padding-left: 0; border-left: 0; padding-top: 8px; border-top: 1px solid var(--p-cizgi); }
@@ -158,15 +169,41 @@ html.yeni-panel.v6 .v6-kazanc-kiyas { font-size: 12px; color: var(--p-soluk); }
 }
 
 html.yeni-panel.v6 .v6-dikkat {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap;
-  margin: 0 0 18px; padding: 14px 20px; border-radius: var(--p-kose); background: var(--p-sari-acik); border: 1px solid #F0D28E;
+  margin: 0 0 18px; padding: 6px 20px; border-radius: var(--p-kose); background: var(--p-sari-acik); border: 1px solid #F0D28E;
 }
 html.yeni-panel.v6 .v6-dikkat.gizli { display: none; }
-html.yeni-panel.v6 .v6-dikkat-metin { margin: 0; flex: 1 1 420px; color: #5B3B00; font-size: 16px; }
+html.yeni-panel.v6 .v6-uyari-liste { list-style: none; margin: 0; padding: 0; }
+html.yeni-panel.v6 .v6-uyari {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; flex-wrap: wrap;
+  padding: 8px 0; border-top: 1px solid #F0D28E;
+}
+html.yeni-panel.v6 .v6-uyari:first-child { border-top: 0; }
+html.yeni-panel.v6 .v6-dikkat-metin { margin: 0; flex: 1 1 260px; min-width: 0; color: #5B3B00; font-size: 16px; overflow-wrap: anywhere; }
 html.yeni-panel.v6 .v6-dikkat-metin strong { color: #8A5A00; }
 html.yeni-panel.v6 .v6-dikkat .v6-git {
   padding: 6px 14px; border-radius: 8px; border: 1px solid #D9A33A; background: var(--v6-kart); color: #6E4700; font-size: 14px;
 }
+
+/* YD19.2: Teslim bekleyen · Henüz ödenmeyen · Toplam veresiye — ayrı kutular, dar ekranda alt alta. */
+html.yeni-panel.v6 .v6-bekleyenler {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin: 0 0 18px;
+}
+html.yeni-panel.v6 .v6-bekleyenler.gizli { display: none; }
+html.yeni-panel.v6 .v6-bekleyen {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 16px; background: var(--v6-kart);
+  border: 1px solid var(--p-cizgi); border-radius: var(--p-kose); box-shadow: var(--v6-golge);
+}
+html.yeni-panel.v6 .v6-bekleyen-metin { font-size: 17px; font-weight: 800; color: var(--yazi); overflow-wrap: anywhere; }
+html.yeni-panel.v6 .v6-bekleyen[data-kalem="teslim"] > .v6-git { font-size: 17px; font-weight: 800; white-space: normal; }
+html.yeni-panel.v6 .v6-bekleyen-alt { font-size: 14px; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-bekleyen-not { font-size: 14px; font-weight: 600; color: #8A5A00; }
+html.yeni-panel.v6 .v6-bekleyen > .v6-git { white-space: normal; }
+
+/* YD19.2: Son işlemler gün başlıkları (Bugün / Dün / 20.12). */
+html.yeni-panel.v6 .panel-islem-gun {
+  margin: 12px 0 2px; font-size: 14px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--p-soluk);
+}
+html.yeni-panel.v6 .panel-islem-gun:first-child { margin-top: 0; }
 
 /* Son 7 gün: randıman noktaları çubukların üstünde (aynı 7 sütun); yükseklik %5 basamak sınıfıyla. */
 html.yeni-panel.v6 #ozet-hafta { display: flex; flex-direction: column; }
@@ -209,8 +246,8 @@ html.yeni-panel.v6 .v6-r-95 { bottom: 95%; }
 html.yeni-panel.v6 .v6-r-100 { bottom: 100%; }
 html.yeni-panel.v6 .v6-bolum-alt { margin: 14px 0 0; }
 
-/* Alt ızgara: Kasa & günlük hareketler · Yağ deposu & stok durumu */
-html.yeni-panel.v6 .v6-alt-izgara { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; align-items: start; }
+/* Alt ızgara: Yağ deposu & stok durumu (YD19.2: kasa kutusu kaldırıldı; tek sütun). */
+html.yeni-panel.v6 .v6-alt-izgara { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 18px; align-items: start; }
 html.yeni-panel.v6 .v6-alt-sutun {
   min-width: 0; padding: 22px 24px; background: var(--v6-kart); border: 1px solid var(--p-cizgi);
   border-radius: var(--p-kose); box-shadow: var(--v6-golge);
@@ -585,4 +622,12 @@ html.yeni-panel #patron-telefon-ozet { display: none; }
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark { font-size: 12px; font-weight: 600; color: var(--p-soluk); }
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.artis { color: var(--p-yesil-koyu); }
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.azalis { color: #A6341E; }
+  /* YD19.2: toplam veresiye patron telefonunda özet listesinde; şeritte ikinci kez görünmez. */
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .v6-bekleyen[data-kalem="veresiye"] { display: none; }
+}
+
+/* YD19.2: telefonda grafik kilosu ("1.200 kg") alt satıra düşmez; "Kayıt yok" iki satır olabilir. */
+@media (max-width: 600px) {
+  html.yeni-panel.v6 .panel-cubuk::before { width: max-content; max-width: none; white-space: nowrap; font-size: 10px; letter-spacing: -0.02em; }
+  html.yeni-panel.v6 .panel-cubuk-yok::before { width: min-content; max-width: 44px; white-space: normal; }
 }

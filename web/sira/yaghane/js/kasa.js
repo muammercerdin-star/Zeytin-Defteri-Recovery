@@ -476,6 +476,18 @@ export function kasaBorcluSayisi() {
 }
 
 /**
+ * YD19.2: Gösterge "Toplam veresiye" satırı — Veresiye defteri sayfasının (cariCiz) AYNI hesabı: borclular().toplam,
+ * borçlu kişi sayısı ve bakiye().eksik (okunamayan kayıt). Salt okunur: istek atmaz. Yüklenmediyse null.
+ */
+export function kasaVeresiyeOzeti() {
+  if (!k.yuklendi) {
+    return null;
+  }
+  const b = borclular(k.ureticiler, k.hareketler);
+  return { toplamKurus: b.toplam, kisi: b.liste.length, okunamayan: bakiye(k.hareketler).eksik };
+}
+
+/**
  * YD17 (M1): kilo düzeltmesinden önce sıranın cari durumu. Cari bu bilgisayarda yüklenemiyorsa (kasa kapalı, anahtar
  * yok, eski görünüm) { durum: "bilinmiyor" } döner; sunucu cari satırı varsa 409 CARI_DUZELTME_GEREKLI ile korur.
  * Dönen: { durum: "yok" } | { durum: "var", ureticiId, hareketler } | { durum: "bilinmiyor" }.

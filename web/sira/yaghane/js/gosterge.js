@@ -5,7 +5,7 @@
 import { api, dugme, el, yagsizNotu } from "./ortak.js";
 import { gunKaydir } from "./raporHesap.js";
 import { hatDugmesi } from "./tazelik.js";
-import { DIKKAT_YOK, besBasamak, bugunToplami, dikkatUyarilari, haftaAraligi, haftalikSeri, hatDurumu, ozetKartlari, randimanEki, sonIslemler, uyariMetni } from "./ozet.js";
+import { DIKKAT_YOK, besBasamak, bugunToplami, dikkatUyarilari, haftaAraligi, haftalikSeri, hatDurumu, islemGunGruplari, ozetKartlari, randimanEki, sonIslemler, uyariMetni } from "./ozet.js";
 
 const HAFTA_YENIDEN_DENE_MS = 5 * 60 * 1000;
 const g = {
@@ -175,16 +175,19 @@ function haftaCiz() {
   for (const gun of seri.gunler) {
     const sutun = el("div", "panel-cubuk-gun" + (gun.bugun ? " panel-cubuk-bugun" : ""));
     const kuyu = el("div", "panel-cubuk-kuyu");
-    const cubuk = el("span", "panel-cubuk panel-y-" + gun.yukseklik);
+    const cubuk = el("span", "panel-cubuk panel-y-" + gun.yukseklik + (gun.kayitYok ? " panel-cubuk-yok" : ""));
     cubuk.dataset.kg = gun.kgYazi;
     kuyu.append(cubuk);
     sutun.append(kuyu, el("span", "panel-cubuk-ad", gun.etiket), el("span", "panel-cubuk-rand", gun.randiman || "–"));
     cubuklar.append(sutun);
     const tr = el("tr");
     const gunYagsiz = yagsizNotu(gun.yagsiz);
-    const randHucre = gun.randiman
+    let randHucre = gun.randiman
       ? gun.randiman + (gunYagsiz ? " (" + gunYagsiz + ")" : "")
       : gunYagsiz || "yağ yazılmadı";
+    if (gun.kayitYok) {
+      randHucre = "–";
+    }
     tr.append(el("th", null, gun.etiket + (gun.bugun ? " (bugün)" : "")), el("td", null, gun.kgYazi), el("td", null, randHucre));
     tbody.append(tr);
   }
@@ -195,7 +198,7 @@ function haftaCiz() {
   }
   const haftaYagsiz = yagsizNotu(seri.yagsiz);
   if (haftaYagsiz) {
-    ozet += " · " + haftaYagsiz;
+    ozet += " · " + haftaYagsiz + " (7 gün)";
   }
   const alt = el("figcaption", "panel-hafta-ozet", ozet);
   tabloKap.append(tablo);
@@ -211,13 +214,19 @@ function islemlerCiz() {
     yer.append(el("p", "panel-ozet-bos", "Bugün henüz işlem yok."));
     return;
   }
-  const liste = el("ol", "panel-islemler");
-  for (const o of olaylar) {
-    const li = el("li", "panel-islem" + (o.iptal ? " panel-islem-iptal" : ""));
-    li.append(el("time", "panel-islem-saat", o.saat), el("span", null, o.metin));
-    liste.append(li);
+  // YD19.2: gün başlıkları (Bugün / Dün / 20.12), fabrikanın gün başlangıcı ayarıyla.
+  const gunBaslangic = g.veri.ayar && g.veri.ayar.gun_baslangic ? g.veri.ayar.gun_baslangic : "05:00";
+  for (const grup of islemGunGruplari(olaylar, g.veri.gun, gunBaslangic)) {
+    const baslik = el("h4", "panel-islem-gun", grup.baslik);
+    const liste = el("ol", "panel-islemler");
+    liste.setAttribute("aria-label", "Son işlemler · " + grup.baslik);
+    for (const o of grup.olaylar) {
+      const li = el("li", "panel-islem" + (o.iptal ? " panel-islem-iptal" : ""));
+      li.append(el("time", "panel-islem-saat", o.saat), el("span", null, o.metin));
+      liste.append(li);
+    }
+    yer.append(baslik, liste);
   }
-  yer.append(liste);
 }
 
 function dikkatCiz() {
@@ -329,6 +338,11 @@ export function gostergeHaftaSerisi() {
     return null;
   }
   return haftalikSeri(g.hafta, g.veri.gun, bugunToplami(g.veri));
+}
+
+/** YD19.2: Bu bilgisayarda çözülmüş adların salt okunur kopyası (v6 sıra kartındaki "Sıradaki"; istek yok). */
+export function gostergeAdlari() {
+  return new Map(g.adlar);
 }
 
 /** YD17.4 (P3/P4): Gösterge rapor cevabının salt okunur hâli (yeni istek atmaz). */
