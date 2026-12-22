@@ -105,6 +105,8 @@ input:focus { outline: none; border-color: var(--yesil-dolu); box-shadow: 0 0 0 
 .ofis-ust.rapor-ust { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin: 14px 0; }
 .ofis-ust.rapor-ust .kutu { min-width: 0; }
 .ofis-ust.rapor-ust .kutu .deger { white-space: nowrap; }
+/* YD19.4 (C5): açıklama (ör. "2 kayıtta yağ yazılmadı") değerin altında, kaydırılarak; tek satırlık değerde kesiliyordu. */
+.ofis-ust.rapor-ust .kutu .kutu-not { margin-top: 4px; padding-left: 8px; font-size: 13px; font-weight: 600; color: var(--soluk); white-space: normal; overflow-wrap: anywhere; }
 #rapor-aralik button[aria-pressed="true"] { background: var(--lacivert); border-color: var(--lacivert); color: var(--koyu-yazi); }
 @media (max-width: 600px) { .ofis-ust.rapor-ust { grid-template-columns: repeat(2, 1fr); } }
 .durum { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }

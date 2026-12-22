@@ -4,7 +4,7 @@
 // Göç (goc-istasyon.sql) yoksa hiçbir şey eklenmez; göç var ama akış kapalıyken yalnız ayar kartı görünür.
 import { api, dugme, el } from "./ortak.js";
 import { haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
-import { istasyonAcikMi, odemeBekleyenler, okutulanCoz, satirBul } from "./okutmaHesap.js";
+import { istasyonAcikMi, odemeBekleyenYokMetni, odemeBekleyenler, oncekiGunTeslimBekleyenSayisi, okutulanCoz, satirBul } from "./okutmaHesap.js";
 
 const HAVUZ_SECENEKLERI = [1, 2, 3, 4, 5];
 const GOZ_SECENEKLERI = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -178,7 +178,17 @@ export function ofisIstasyonBagla(b) {
     const bekleyenler = odemeBekleyenler(v.sira, v.gun, v.ayar && v.ayar.gun_baslangic);
     d.liste.textContent = "";
     if (bekleyenler.length === 0) {
-      d.liste.append(el("li", "not", "Ödeme bekleyen yok."));
+      // YD19.4 (C4): bugün yoksa önceki günlerden bekleyenler Teslim sayfasına yönlendirilir.
+      const onceki = oncekiGunTeslimBekleyenSayisi(v.sira, v.gun, v.ayar && v.ayar.gun_baslangic);
+      const li = el("li", "not");
+      if (onceki > 0) {
+        const a = el("a", "ofis-istasyon-onceki", odemeBekleyenYokMetni(onceki));
+        a.href = "#teslim";
+        li.append(a);
+      } else {
+        li.textContent = odemeBekleyenYokMetni(0);
+      }
+      d.liste.append(li);
       return;
     }
     const adlar = await Promise.all(bekleyenler.map((s) => Promise.resolve(b.adOf(s)).catch(() => "")));

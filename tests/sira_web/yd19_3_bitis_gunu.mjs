@@ -5,7 +5,7 @@
 // e) Gösterge 7 günlük çubuğundaki "bugün" = bugunToplami.
 // g) (a) durumundaki iş TV'de, etiket kuyruğunda, ödeme bekleyende, yağcı özetinde ve teslim listelerinde bugün görünür.
 // Ekran tarihi: bitiş saatinin yanında bitiş günü ("22.12 · 09:09"); geliş günü farklıysa "geliş 20.12".
-// Kod eşleştirme (okutmaHesap.satirBul) geliş gününde kalır. Çevrimdışı (saklı /gun) aynı tanımla çalışır. zs-63.
+// Kod eşleştirme (okutmaHesap.satirBul) geliş gününde kalır. Çevrimdışı (saklı /gun) aynı tanımla çalışır. zs-64.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -101,7 +101,8 @@ const veri = {
   const tA23 = OZ.bitenTarihYazilari(A, "2026-12-23", "05:00", saat);
   esit([tA23.bitis, tA23.gelisNotu], ["22.12 · 09:09", "geliş 20.12"], "ertesi gün: bitiş saatinin yanında BİTİŞ günü (22.12 · 09:09), geliş günü değil");
   const tC = OZ.bitenTarihYazilari(C, "2026-12-22", "05:00", saat);
-  esit([tC.bitis, tC.gelisNotu], ["02:00", ""], "(b) gece 02:00 biten C bugünün satırı, not yok");
+  // YD19.4 (C2): bugünün (22.12) satırı ama gece yarısından sonra; saatin yanında gerçek takvim tarihi.
+  esit([tC.bitis, tC.gelisNotu], ["23.12 02:00", ""], "(b) gece 02:00 biten C bugünün satırı, takvim tarihiyle, not yok");
   const ofis = readFileSync(join(js, "ofis.js"), "utf8");
   check(ofis.includes("bitenTarihYazilari(s, bugun, baslangic, saat)") && !ofis.includes("tarih + \" · \" + saat(s.bitis)"), "ofis Bitenler tablosu bitenTarihYazilari kullanır (geliş tarihi bitiş saatine yazılmaz)");
 }
@@ -147,8 +148,8 @@ const veri = {
 // ===================================================================== Sürüm ve önbellek listesi
 {
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SURUM, "zs-63", "surum.js = zs-63");
-  check(sw.includes('const SURUM = "zs-63";'), "sw.js = zs-63");
+  esit(SURUM, "zs-64", "surum.js = zs-64");
+  check(sw.includes('const SURUM = "zs-64";'), "sw.js = zs-64");
   check(sw.includes('"/yaghane/js/gunHesap.js"'), "sw.js önbellek listesinde gunHesap.js");
 }
 

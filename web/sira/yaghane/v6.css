@@ -632,3 +632,25 @@ html.yeni-panel #patron-telefon-ozet { display: none; }
   html.yeni-panel.v6 .panel-cubuk::before { width: max-content; max-width: none; white-space: nowrap; font-size: 10px; letter-spacing: -0.02em; }
   html.yeni-panel.v6 .panel-cubuk-yok::before { width: min-content; max-width: 44px; white-space: normal; }
 }
+
+/* YD19.4 (C5): Raporlar (hafta ve diğer dönemler) — 7 basamaklı tutar ("1.245.610 TL") 1366 px'te dar kutudan taşıyordu.
+   Yazı boyu kutunun kendi genişliğine göre küçülür (container query); desteklemeyen tarayıcıda 20 px. */
+html.yeni-panel.v6 .v6-rapor .panel-ozet-kart { container-type: inline-size; min-width: 0; overflow: hidden; }
+html.yeni-panel.v6 .v6-rapor .panel-ozet-deger { font-size: 20px; font-size: clamp(15px, 11.5cqi, 30px); }
+html.yeni-panel.v6 .v6-rapor .panel-ozet-alt { overflow-wrap: anywhere; }
+
+/* YD19.4 (C6): Patron telefonunda (≤ 600 px) sıradaki müşteri ve hat durumu, bugünün özetinden hemen sonra gelir.
+   DOM değişmez: Gösterge sayfası tek sütun esnek düzen olur, ara kaplar (display: contents) açılır ve yalnız sıra
+   (order) değişir. Gizli sayfaya ([hidden]) dokunulmaz. */
+@media (max-width: 600px) {
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"]:not([hidden]) { display: flex; flex-direction: column; gap: 14px; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] .panel-ozet,
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] .panel-ozet-izgara,
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] .panel-ozet-sutun { display: contents; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] > *,
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] .panel-ozet > *,
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] .panel-ozet-sutun > * { order: 3; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] > #v6-dikkat { order: 0; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] > #patron-telefon-ozet { order: 1; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] #ozet-hat { order: 2; margin: 0; }
+}

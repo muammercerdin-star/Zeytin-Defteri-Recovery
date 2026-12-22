@@ -11,6 +11,7 @@ import { cariDonemOzeti, gunKaydir, yaghaneGunu } from "./raporHesap.js";
 import { bitisGunu } from "./gunHesap.js";
 import { gercekHakYagiLt } from "./stokHesap.js";
 import { tlYaz, tutarYaz } from "./cari.js";
+import { yetkiKisitliMi } from "./yetki.js";
 
 /** Veri olmayan alanın yazısı. */
 export const YOK = "—";
@@ -335,6 +336,19 @@ export function bekleyenlerSeridi(veri, cariHareketler = null, veresiyeOz = null
     });
   }
   return kalemler;
+}
+
+/**
+ * YD19.4 (C3): Son işlemler altındaki bağlantı. Gerçek işlem listesi "Kim ne yaptı" (#iz) sayfasıdır: iz kaydı açık
+ * ve kullanıcının yetkisi varsa "Tüm işlemleri gör →". Yoksa bağlantı oraya gitmez; Kayıtlar gün toplamlarını
+ * gösterdiği için adı "Gün toplamları →".
+ */
+export function islemlerBaglantisi(veri) {
+  const ayar = (veri && veri.ayar) || {};
+  if (ayar.iz_acik && !yetkiKisitliMi(veri)) {
+    return { href: "#iz", ad: "Tüm işlemleri gör →" };
+  }
+  return { href: "#kayitlar", ad: "Gün toplamları →" };
 }
 
 /** Randımanın kısa açıklaması; birim fabrikanın yağ birimine göre (lt ya da kg). */

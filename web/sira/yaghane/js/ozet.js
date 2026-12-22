@@ -98,10 +98,52 @@ export function bitenTarihYazilari(s, bugun, baslangic, saatYaz) {
   const bitisG = bitisGunu(s, baslangic);
   const gelisTarih = s && s.gun && s.gun !== bugun ? kisaGunTarih(s.gun) : "";
   const bitisTarih = bitisG && bitisG !== bugun ? kisaGunTarih(bitisG) : "";
-  const gelis = gelisTarih ? gelisTarih + " · " + saatYaz(s.gelis) : saatYaz(s.gelis);
-  const bitis = bitisTarih && s.bitis ? bitisTarih + " · " + saatYaz(s.bitis) : saatYaz(s.bitis);
+  // YD19.4 (C2): gece yarısından sonra (gün başlangıcından önce) olan saatin yanında gerçek takvim tarihi.
+  const gelisGece = s && s.gun ? geceTarihi(s.gelis, s.gun) : "";
+  const bitisGece = s && s.bitis && bitisG ? geceTarihi(s.bitis, bitisG) : "";
+  let gelis = gelisTarih ? gelisTarih + " · " + saatYaz(s.gelis) : saatYaz(s.gelis);
+  let bitis = bitisTarih && s.bitis ? bitisTarih + " · " + saatYaz(s.bitis) : saatYaz(s.bitis);
+  if (gelisGece) {
+    gelis = gelisGece + " " + saatYaz(s.gelis);
+  }
+  if (bitisGece) {
+    bitis = bitisGece + " " + saatYaz(s.bitis);
+  }
   const farkli = Boolean(s && s.durum === "bitti" && s.bitis && s.gun && bitisG && s.gun !== bitisG);
   return { gelis, bitis, gelisTarih, bitisTarih, gelisNotu: farkli ? "geliş " + kisaGunTarih(s.gun) : "" };
+}
+
+/**
+ * YD19.4 (C2): Fabrika günü 05:00'te başlar; gece 00:00–05:00 arasındaki işlem önceki fabrika gününe yazılır ama takvimde
+ * ertesi gündür. Takvim günü fabrika gününden farklıysa kısa takvim tarihi ("22.12"), değilse "". Gruplama değişmez.
+ */
+export function geceTarihi(ms, fabrikaGunu) {
+  const n = Number(ms);
+  if (!fabrikaGunu || !Number.isFinite(n) || n <= 0) {
+    return "";
+  }
+  const takvim = yaghaneGunu(n, "00:00");
+  return takvim !== fabrikaGunu ? kisaGunTarih(takvim) : "";
+}
+
+/** "00:17" ya da gece yarısından sonraysa "22.12 00:17" (fabrika günü 21.12 iken). */
+export function takvimTarihliSaat(ms, fabrikaGunu, saatYaz = saat) {
+  const tarih = geceTarihi(ms, fabrikaGunu);
+  return tarih ? tarih + " " + saatYaz(ms) : saatYaz(ms);
+}
+
+/**
+ * YD19.4 (C1): Teslim/Bitenler satırındaki bitiş yazısı. t: bitenTarihYazilari sonucu. Bugün biten ama önceki gün
+ * gelmiş iş "bugün 09:09 · geliş 20.12"; başka gün biten "21.12 · 09:09 · geliş 20.12"; aynı gün "09:09".
+ */
+export function bitisSatirYazisi(t) {
+  if (!t) {
+    return "";
+  }
+  if (!t.gelisNotu) {
+    return t.bitis;
+  }
+  return (t.bitisTarih ? t.bitis : "bugün " + t.bitis) + " · " + t.gelisNotu;
 }
 
 /** YD17.2 (C6): "2026-12-19" → "19.12". Geçersizse "". */

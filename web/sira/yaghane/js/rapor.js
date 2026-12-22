@@ -76,9 +76,13 @@ export function csvOlustur(veri) {
 const durum = { tur: "bugun", veri: null, bugun: null, kisaAd: "yaghane", yukleniyor: false };
 const $ = (id) => document.getElementById(id);
 
-function kutu(etiket, deger) {
+function kutu(etiket, deger, not = "") {
   const k = el("div", "kutu");
   k.append(el("div", "etiket", etiket), el("div", "deger", deger));
+  // YD19.4 (C5): açıklama (ör. "2 kayıtta yağ yazılmadı") değerin altında ayrı satır; tek satırlık değerde kesiliyordu.
+  if (not) {
+    k.append(el("div", "kutu-not", not));
+  }
   return k;
 }
 
@@ -98,15 +102,13 @@ function ciz() {
   const eskiVar = v.gunler.some((g) => g.ozet);
   const tRand = randimanGunlerden([t]);
   const tYagsiz = yagsizNotu(t.yagsiz);
-  const tRandMetin = tRand.metin
-    ? tRand.metin + " kg / 1 lt yağ" + (tYagsiz ? " (" + tYagsiz + ")" : "")
-    : tYagsiz || "–";
+  const tRandMetin = tRand.metin ? tRand.metin + " kg / 1 lt yağ" : "–";
   ust.append(
     kutu("Gelen müşteri", eskiVar ? String(t.gelen) + "+" : String(t.gelen)),
     kutu("Gelen zeytin", kg(t.gelen_kg)),
     kutu("İşlenen zeytin", kg(t.islenen_kg)),
     kutu("Çıkan yağ", litre(t.yag_kg)),
-    kutu("Randıman", tRandMetin),
+    kutu("Randıman", tRandMetin, tYagsiz),
     kutu("Ort. bekleme", sureYaz(t.bekleme_ms, t.baslayan))
   );
   if (!v.gunler.length) {

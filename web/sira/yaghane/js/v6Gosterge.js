@@ -14,7 +14,7 @@ import { cariV6Durumu, kasaVeresiyeOzeti } from "./kasa.js";
 import { gunSonuAcikMi, kasaBugunDevri, kasaBugunDurumu, kasaBugunSatirlari, kasaGunSatirlari, kasaKiyasDurumu, kasaOncekiKapanis } from "./kasaDefteri.js";
 import { gunKaydir } from "./raporHesap.js";
 import { stokV6Ozeti } from "./stok.js";
-import { bekleyenlerSeridi, bugunKazancOzeti, farkAnlami, patronTelefonOzeti, randimanNoktalari, v6UstKartlar, v6Uyarilar } from "./v6Hesap.js";
+import { bekleyenlerSeridi, bugunKazancOzeti, farkAnlami, islemlerBaglantisi, patronTelefonOzeti, randimanNoktalari, v6UstKartlar, v6Uyarilar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
 const g = { kap: null, veri: null, anahtarDurumu: null, cari: null, gorunur: false, zamanlayici: 0 };
@@ -122,7 +122,10 @@ function bolumleriDuzenle() {
   const islemler = $("ozet-islemler");
   if (islemler) {
     const alt = el("p", "v6-bolum-alt");
-    alt.append(baglanti("#kayitlar", "Tüm işlemleri gör →"));
+    // YD19.4 (C3): adres ve ad veriye göre (islemlerBaglantisi); ilk çizimde gün toplamları.
+    const a = baglanti("#kayitlar", "Gün toplamları →");
+    a.id = "v6-tum-islemler";
+    alt.append(a);
     islemler.append(alt);
   }
 }
@@ -398,6 +401,17 @@ function ciz() {
   hatCiz();
   randimanCiz();
   altCiz();
+  islemBaglantisiCiz();
+}
+
+function islemBaglantisiCiz() {
+  const a = $("v6-tum-islemler");
+  if (!a) {
+    return;
+  }
+  const b = islemlerBaglantisi(g.veri);
+  a.href = b.href;
+  a.textContent = b.ad;
 }
 
 /** Kasa satırları ve haftalık rapor kendi modüllerinde eşzamansız gelir; kısa bir gecikmeyle bir kez daha çizilir. */

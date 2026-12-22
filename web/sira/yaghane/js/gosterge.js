@@ -5,7 +5,7 @@
 import { api, dugme, el, yagsizNotu } from "./ortak.js";
 import { gunKaydir } from "./raporHesap.js";
 import { hatDugmesi } from "./tazelik.js";
-import { DIKKAT_YOK, besBasamak, bugunDarasizSayisi, bugunToplami, dikkatUyarilari, haftaAraligi, haftalikSeri, hatDurumu, islemGunGruplari, ozetKartlari, randimanEki, sonIslemler, uyariMetni } from "./ozet.js";
+import { DIKKAT_YOK, besBasamak, bugunDarasizSayisi, bugunToplami, dikkatUyarilari, haftaAraligi, haftalikSeri, hatDurumu, islemGunGruplari, ozetKartlari, randimanEki, sonIslemler, takvimTarihliSaat, uyariMetni } from "./ozet.js";
 
 const HAFTA_YENIDEN_DENE_MS = 5 * 60 * 1000;
 const g = {
@@ -237,7 +237,8 @@ function islemlerCiz() {
     liste.setAttribute("aria-label", "Son işlemler · " + grup.baslik);
     for (const o of grup.olaylar) {
       const li = el("li", "panel-islem" + (o.iptal ? " panel-islem-iptal" : ""));
-      li.append(el("time", "panel-islem-saat", o.saat), el("span", null, o.metin));
+      // YD19.4 (C2): gece yarısından sonraki işlemin yanında gerçek takvim tarihi ("22.12 00:17").
+      li.append(el("time", "panel-islem-saat", takvimTarihliSaat(o.zaman, grup.gun) || o.saat), el("span", null, o.metin));
       liste.append(li);
     }
     yer.append(baslik, liste);

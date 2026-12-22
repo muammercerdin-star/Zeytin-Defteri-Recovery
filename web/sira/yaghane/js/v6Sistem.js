@@ -5,6 +5,7 @@
 import { el } from "./ortak.js";
 import { v6Kartlar, v6Oge } from "./v6Para.js";
 import { KISAYOLLAR, SAKLAMA_KURALLARI, YOK, baglantiOzeti, isabetOzeti, surumBul } from "./v6YonetimHesap.js";
+import { SURUM } from "./surum.js";
 
 /** Veri sorumlusu yağhanedir; Zeytin Defteri veri işleyendir. Liste hukuki görüş yerine geçmez. */
 const KVKK_GOREVLERI = [
@@ -16,7 +17,18 @@ const KVKK_GOREVLERI = [
   "VERBİS kaydı gerekip gerekmediğini muhasebecine ya da avukatına sor.",
 ];
 
+// YD19.4 (C7): sürüm, çalışan sayfanın kendi sürümüdür (surum.js, sw.js ile aynı); önbellek adı yalnız ek bilgi.
+// Önbellek okunamasa ya da hiç yoksa (ilk açılış, gizli pencere) "—" yazılmaz.
 const s = { kap: null, kartlar: null, isabet: null, veri: null, surum: YOK, cevrimici: true };
+
+/** "zs-64" ve önbellek notu: önbellekteki sürüm aynıysa "önbellek güncel", farklıysa "önbellekte zs-63", yoksa "önbellek yok". */
+export function surumKarti(onbellek) {
+  let alt = "önbellek yok";
+  if (onbellek && onbellek !== YOK) {
+    alt = onbellek === SURUM ? "Bu tarayıcının önbelleği güncel" : "Önbellekte " + onbellek + " (yenilenince güncellenir)";
+  }
+  return { deger: SURUM, alt };
+}
 
 function $(id) {
   return document.getElementById(id);
@@ -47,7 +59,7 @@ function ustKartlar() {
     { id: "sistem-baglanti", etiket: "Bağlantı ve kuyruk", deger: b.deger, alt: b.alt },
     { id: "sistem-isabet", etiket: "Tahmin isabeti (son 7 gün)", deger: i.deger, alt: i.alt },
     { id: "sistem-saklama", etiket: "Veri silme kuralı", deger: "24 saat · 7 gün / 90 gün", alt: "Şifreli isim teslimden 24 saat sonra (yağını almamışta en çok 7 gün) · maske 24 saat · sıra satırları 90 gün" },
-    { id: "sistem-surum", etiket: "Uygulama sürümü", deger: s.surum, alt: "Bu tarayıcının önbelleğindeki sürüm" },
+    { id: "sistem-surum", etiket: "Uygulama sürümü", ...surumKarti(s.surum) },
   ]);
 }
 

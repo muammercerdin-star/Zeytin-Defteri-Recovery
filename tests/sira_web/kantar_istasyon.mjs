@@ -872,8 +872,8 @@ console.log(JSON.stringify({ hatalar, istekler, kalanYasak, istasyonAktif }));
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-63", "S8: sw.js SURUM = zs-63 (YD18.3)");
-  esit(SURUM, "zs-63", "S8: surum.js SURUM = zs-63");
+  esit(swSurum, "zs-64", "S8: sw.js SURUM = zs-64 (YD18.3)");
+  esit(SURUM, "zs-64", "S8: surum.js SURUM = zs-64");
   for (const dosya of ["/yaghane/kantar-istasyon.css", "/yaghane/js/kantarIstasyonHesap.js", "/yaghane/js/kantarIstasyon.js"]) {
     check(sw.includes('"' + dosya + '"'), "S8: sw.js DOSYALAR içinde " + dosya);
   }

@@ -1041,3 +1041,22 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - `sira.teslim` yoksa (goc-sonuc.sql uygulanmamış) eski kural: ad da 24 saatte silinir. Göç yok.
 - Cihazdaki çevrimdışı liste (`zs_cevrimdisi_gun`) 24 saatte kalır. Daha önce silinmiş adlar geri gelmez.
 - Test: `tests/sira_worker/temizlik_ad.mjs` (teslim sütunlu ve sütunsuz düzen, EXPLAIN ve okunan satır ölçümü).
+
+### YD19.4 — Para güveni ve yazılar (zs-64)
+
+- **B1:** "Henüz ödenmeyen" ve Teslim "Beklenen sıkım ücreti" tek hesap (`ozet.odenmeyenHesabi`): teslim edilen ve cari
+  hareketi olan (hepsi okunabilen) iş sayılmaz (kalanı "Toplam veresiye"de, tam ödendiyse borç yok); iş sayısı yalnız
+  tutara girenler. Cari kaydı okunamayan iş atılmaz: kg × fiyat ile tahmini sayılır, "N işin cari kaydı okunamadı" notu.
+  Eski görünümün `ozet.beklenenUcret` kartı değişmedi.
+- **B2:** "N aracın darası bekliyor, kesin değil" notu: sıkım ücreti kutusu, henüz ödenmeyen, Teslim kartı ve listedeki
+  ücret, 7 günlük grafik, Raporlar, Gün sonu. `/api/yaghane/rapor` isteğe bağlı `darasiz_sayi` ve `darasiz_gunler`
+  ({gün: sayı}) döndürür; yalnız sayı, aynı sorgunun ek SUM sütunu, kantar sütunları yoksa alan yok. Mevcut alanlar aynı.
+- **B3:** Teslim ekranında dara eksikse "Teslim et" (ve "Fişsiz teslim et") kapalıdır; "Dara alınamadı, brüt kiloyla devam
+  et" kutusu işaretlenince açılır (`k.t.daraOnay`, her müşteride işaretsiz). Gönderimde de `teslimEngel` denetlenir.
+- **B4:** Kasa, cari ve rapor okunurken "Yükleniyor…" (`kasaBugunDurumu`, `kasaKiyasDurumu`, `cariV6Durumu`,
+  `gostergeRaporDurumu`); "okunamadı" ya da "—" yalnız gerçek hatada. Yeni sunucu isteği yok.
+- **C:** Teslim'de "bugün 09:09 · geliş 20.12"; gece yarısından sonraki saatte takvim tarihi ("22.12 00:17", gruplama aynı);
+  "Tüm işlemleri gör →" yetkiliyse Kim ne yaptı (#iz), değilse "Gün toplamları →"; ofis istasyonunda "Bugün yok · önceki
+  günlerden N kişi →" (#teslim); Raporlar tutarı kutu genişliğine göre küçülür; patron telefonunda hat durumu özetten
+  hemen sonra (yalnız CSS sırası); Sistem & Kullanım sürümü `surum.js`'ten.
+- Testler: `tests/sira_web/yd19_4_para.mjs`, `tests/sira_web/yd19_4_yazi.mjs`, `tests/sira_worker/yd19_4.mjs`.

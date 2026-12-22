@@ -76,3 +76,5 @@ node --no-warnings tests/sira_web/yd19_2_gosterge.mjs
 node --no-warnings tests/sira_web/yd19_3_bitis_gunu.mjs
 # YD19.4 (B): para güveni — ödenmeyen/veresiye çift sayım yok, dara notu, dara eksikken teslim kapalı, veri gelmeden Yükleniyor….
 node --no-warnings tests/sira_web/yd19_4_para.mjs
+# YD19.4 (C): yazı ve görünüm — bugün/geliş yazısı, gece takvim tarihi, işlem bağlantısı, önceki gün ödeme, Raporlar sığma, telefon sırası, sürüm, zs-64.
+node --no-warnings tests/sira_web/yd19_4_yazi.mjs

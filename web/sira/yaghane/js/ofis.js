@@ -4,7 +4,7 @@ import { SEBEP_SECENEKLERI, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
-import { bitenTarihYazilari, bitenleriGrupla, darasizMi, darasizNotuSayi } from "./ozet.js";
+import { bitenTarihYazilari, bitenleriGrupla, bitisSatirYazisi, darasizMi, darasizNotuSayi } from "./ozet.js";
 import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
@@ -1568,7 +1568,8 @@ function bitenTablo(bitenler, adMap) {
     }
     const t = bitenTarihYazilari(s, bugun, baslangic, saat);
     const gelisYazi = t.gelis;
-    const bitisYazi = t.gelisNotu ? t.bitis + " · " + t.gelisNotu : t.bitis;
+    // YD19.4 (C1): bugün biten (önceki gün gelmiş) iş "bugün 09:09 · geliş 20.12".
+    const bitisYazi = bitisSatirYazisi(t);
     tr.append(
       hucre("no", s.sira_no),
       adHucresi(s, ad),

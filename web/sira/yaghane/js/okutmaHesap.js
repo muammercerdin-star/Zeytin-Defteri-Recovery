@@ -197,6 +197,23 @@ export function odemeBekleyenler(sira, gun, baslangic = "05:00") {
     .sort((a, b) => Number(a.bitis || 0) - Number(b.bitis || 0));
 }
 
+/**
+ * YD19.4 (C4): önceki günlerde bitmiş, hâlâ teslim edilmemiş iş sayısı (Teslim sayfasında "Önceki günler"de görünenler).
+ * "Ödeme bekleyen yok" yalnız bugüne bakıyordu; önceki günlerden bekleyen varsa ofis ona yönlendirilir.
+ */
+export function oncekiGunTeslimBekleyenSayisi(sira, gun, baslangic = "05:00") {
+  if (!Array.isArray(sira) || !gun) {
+    return 0;
+  }
+  return sira.filter((s) => s && s.durum === "bitti" && !s.teslim && !gununBiteni(s, gun, baslangic)).length;
+}
+
+/** "Bugün yok · önceki günlerden 3 kişi →" ya da önceki gün yoksa "Ödeme bekleyen yok." */
+export function odemeBekleyenYokMetni(oncekiSayi) {
+  const k = Math.max(0, Math.floor(Number(oncekiSayi) || 0));
+  return k > 0 ? "Bugün yok · önceki günlerden " + k + " kişi →" : "Ödeme bekleyen yok.";
+}
+
 /** İstasyon akışı açık mı (/gun → ayar.istasyon.acik). Göç yoksa ya da alan yoksa kapalı. */
 export function istasyonAcikMi(ayar) {
   return Boolean(ayar && ayar.istasyon && ayar.istasyon.acik);
