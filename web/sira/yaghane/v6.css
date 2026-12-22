@@ -369,6 +369,7 @@ html.yeni-panel.v6 .v6-sayfa-ust .v6-cipler { margin: 0 0 18px; }
 html.yeni-panel.v6[data-sayfa="teslim"][data-v6-teslim="hazir"] #biten-tablo tr:not([data-yag="hazir"]),
 html.yeni-panel.v6[data-sayfa="teslim"][data-v6-teslim="yagsiz"] #biten-tablo tr:not([data-yag="yagsiz"]) { display: none; }
 html.yeni-panel.v6 .v6-teslim-suzgec { margin: 0; }
+html.yeni-panel.v6 .v6-onizleme-alt.uyarili { color: #7A4300; font-weight: 800; }
 html.yeni-panel.v6 .v6-teslim-suzgec .v6-cip:disabled { opacity: 0.5; cursor: default; }
 html.yeni-panel.v6 .v6-cip.gizli { display: none; }
 html.yeni-panel.v6 .v6-liste-baslik {

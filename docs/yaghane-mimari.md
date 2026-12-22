@@ -1133,3 +1133,14 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Gün kapalıysa önce yazdırma düğmeleri; "Yeniden kapat" yeşil büyük düğme değil. Kasa'daki ikinci "Masraf gir" kalktı.
 - K4: dara uyarısı çıkınca son tuş sırası sabit alt bölümün arkasında kalmaz.
 - Testler: `tests/sira_web/yd23_para.mjs`, `tests/sira_e2e/e2e_yd23.mjs`. Göç yok, sunucu değişmedi.
+
+## YD24 — Yeni müşteri ve Canlı sıra düzeltmeleri (zs-70)
+
+- Fazla sıfır: `ortak.kasaUyarisi` dökmede 10.000 kg, kasa/çuval/box'ta 20.000 kg üstünü de bir kez sorar (ofis, düzeltme ve
+  havuzcu aynı işlev); Yeni müşteri önizlemesinde yazarken görünür.
+- Aynı isim sıradaysa ya da işleniyorsa bilgi notu (`#y-ad-sirada`; engellemez, isimler yalnız bu bilgisayarda çözülür).
+- QR kartında "+ Sonraki müşteri" (F2 ile aynı form). "Bugünkü sıra" başlığında kısa özet; kutular altta kalır (YD17.1 K3).
+- Önünde bekleyen varken satırdaki "Başlat" bir kez sorar (6 sn'de vazgeçer); ilk sıradaki sormaz. Sunucu değişmedi.
+- Satırdaki "Bitti" bildirimi: "… bitti. Yanlışsa Bitenler'den geri al." + "Yağı yaz". 1,5 sn'lik hat kilidi aynı (YD17 M2).
+- `#mesajlar` doluyken sayfa kaydırılmışsa üstte yapışık; kırmızı hata sayfa değişince kalkar.
+- Test: `tests/sira_e2e/e2e_yd24.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.

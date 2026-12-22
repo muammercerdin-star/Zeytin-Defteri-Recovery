@@ -28,6 +28,16 @@ if (!chromium) {
 
 let n = 0;
 let bad = 0;
+/** YD24: yeni görünümde önünde bekleyen varsa Başlat bir kez sorar; ikinci basış onaylar. */
+async function baslatSatir(satir) {
+  await satir.locator("button", { hasText: "Başlat" }).click();
+  const onay = satir.locator("button", { hasText: "yine de başlat" });
+  await satir.page().waitForTimeout(150);
+  if (await onay.count()) {
+    await onay.click();
+  }
+}
+
 function check(ok, m) {
   n++;
   if (!ok) {
@@ -378,7 +388,7 @@ try {
   await ofis.click("#qr-kapat");
   await ofis.click("#yeni-vazgec");
   const ySatir = ofis.locator("#tablo tr").filter({ hasText: yeniKod });
-  await ySatir.locator("button", { hasText: "Başlat" }).click();
+  await baslatSatir(ySatir);
   await ySatir.locator("button", { hasText: /^Bitti$/ }).waitFor();
   await ySatir.locator("button", { hasText: /^Bitti$/ }).click();
   await ofis.click('#panel-nav a[href="#teslim"]');
@@ -468,7 +478,7 @@ try {
   await ofis.click("#qr-kapat");
   await ofis.click("#yeni-vazgec");
   const hatSatir = ofis.locator("#tablo tr").filter({ has: ofis.getByText(hatKod, { exact: true }) });
-  await hatSatir.locator("button", { hasText: "Başlat" }).click();
+  await baslatSatir(hatSatir);
   await hatSatir.locator("button", { hasText: /^Bitti$/ }).waitFor();
   await ozeteGit();
   await ofis.waitForFunction(() => document.querySelector("#ozet-hat .panel-hat-ad") && document.querySelector("#ozet-hat .panel-hat-ad").textContent.includes("Ayşe Öztürk"));
@@ -594,7 +604,7 @@ try {
     await ofis.click("#qr-kapat");
     await ofis.click("#yeni-vazgec");
     const satir = ofis.locator("#tablo tr").filter({ hasText: kod });
-    await satir.locator("button", { hasText: "Başlat" }).click();
+    await baslatSatir(satir);
     await satir.locator("button", { hasText: /^Bitti$/ }).waitFor();
     await satir.locator("button", { hasText: /^Bitti$/ }).click();
     await ofis.click('#panel-nav a[href="#teslim"]');

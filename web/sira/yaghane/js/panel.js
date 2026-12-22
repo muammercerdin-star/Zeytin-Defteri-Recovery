@@ -572,6 +572,11 @@ function sayfaDegisimiTemizle(oncekiSayfa, hedefSayfa) {
   if (!oncekiSayfa || oncekiSayfa === hedefSayfa) {
     return;
   }
+  // YD24: önceki sayfanın kırmızı hata bildirimi yeni sayfada kalmasın (başarı ve uyarı bildirimleri kalır).
+  const eskiHata = document.querySelector("#mesajlar > .mesaj-oge.hata");
+  if (eskiHata) {
+    eskiHata.remove();
+  }
   // YD17.2 (B6): Bir önceki müşterinin QR kartı başka sayfalarda açık kalmasın.
   if (panel.qrKapat) {
     panel.qrKapat();

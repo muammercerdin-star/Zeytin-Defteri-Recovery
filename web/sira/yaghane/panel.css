@@ -45,6 +45,16 @@ html.yeni-panel #mesajlar {
   pointer-events: auto;
 }
 html.yeni-panel #mesajlar:empty { display: flex; }
+/* Bildirim (YD24): sayfa aşağı kaydırılmışken bildirim üstte yapışık görünür (form altındaki düğmeye basan uyarıyı görsün). */
+html.yeni-panel #mesajlar:not(:empty) { position: sticky; top: 8px; z-index: 40; }
+html.yeni-panel.saha-modu #mesajlar:not(:empty) { top: 72px; z-index: 39; }
+@media (max-width: 900px) { html.yeni-panel #mesajlar:not(:empty) { top: 80px; z-index: 39; } }
+html.yeni-panel .sira-kisa-ozet { margin: 6px 0 10px; font-size: 16px; font-weight: 700; color: var(--yazi); }
+html.yeni-panel .sira-kisa-ozet:empty { display: none; }
+html.yeni-panel .ofis-ust.alti { margin-top: 14px; }
+html.yeni-panel .ofis-ust.alti .kutu { min-width: 0; }
+html.yeni-panel .ofis-ust.alti .kutu .deger { font-size: clamp(17px, 1.5vw, 24px); white-space: normal; }
+html.yeni-panel .yeni-ayni-isim { margin: 8px 0 0; font-size: 15px; }
 html.yeni-panel #mesajlar > .mesaj-oge {
   width: 100%;
   height: 44px;

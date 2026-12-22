@@ -637,6 +637,10 @@ export function kapSecimiBagla(form) {
 export function kasaUyarisi(kasa, kgDeger, kap = "kasa") {
   const k = Number(kasa);
   const z = Number(kgDeger);
+  // YD24: fazla sıfır. Dökmede kap sayısı olmadığı için yalnız kiloya bakılır.
+  if (z > ((kap || "kasa") === "dokme" ? DOKME_COK_KG : KAPLI_COK_KG)) {
+    return z.toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg yazdın; bir sıfır fazla olabilir.";
+  }
   if (kap === "dokme" || kap === "box" || !(k > 0) || !(z > 0)) {
     return "";
   }
@@ -649,6 +653,10 @@ export function kasaUyarisi(kasa, kgDeger, kap = "kasa") {
   }
   return "";
 }
+
+/** YD24: tek müşteride bunun üstündeki net kilo bir kez sorulur (kg). */
+export const DOKME_COK_KG = 10000;
+export const KAPLI_COK_KG = 20000;
 
 /** Randıman olağan dışıysa (1 litreye 3 kg'dan az ya da 12 kg'dan çok zeytin) uyarı metni; olağansa "". */
 export function yagUyarisi(zeytinKg, yagLt) {

@@ -1,6 +1,6 @@
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
 import { adCoz, iz, kayitSifrele, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
-import { SEBEP_SECENEKLERI, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./cari.js";
+import { SEBEP_SECENEKLERI, aramaAnahtari, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./cari.js";
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
@@ -114,6 +114,9 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
     a.addEventListener("click", () => {
       if (ek.href === "#bitenler" && $("bitenler")) {
         $("bitenler").open = true;
+      }
+      if (ek.tikla) {
+        ek.tikla();
       }
       kutu.remove();
     });
@@ -654,6 +657,28 @@ function bittiYap(s, dugmeEl = null) {
   return islem(yol + "bitti", {}, "Bitti · kod " + s.kod, dugmeEl);
 }
 
+/** YD24: satırdan "Bitti": satır listeden kalkınca ne olduğu ve "Yağı yaz" yolu bildirimde görünür (sayfa değişmez). */
+async function bittiYapBildir(s, dugmeEl) {
+  const r = await bittiYap(s, dugmeEl);
+  if (r && r.status === 200) {
+    mesajGoster("Sıra " + s.sira_no + " · kod " + s.kod + " bitti. Yanlışsa Bitenler'den geri al.", "bilgilendirme", {
+      href: "#bitenler",
+      etiket: "Yağı yaz",
+      tikla: () => {
+        durum.acik = s.id;
+        ciz(true);
+      },
+    });
+  }
+  return r;
+}
+
+/** YD24: bu satırdan önce sırada bekleyen kişi sayısı (listedeki sıraya göre). */
+function ondekiSayisi(s) {
+  const sirada = durum.veri && Array.isArray(durum.veri.sira) ? durum.veri.sira.filter((x) => x.durum === "sirada") : [];
+  return Math.max(0, sirada.findIndex((x) => x.id === s.id));
+}
+
 /**
  * Gösterge paneli (yeni görünüm): "Bitti"nin aynısı; başarılıysa Bitenler'de o satırın mevcut yağ formu açılır.
  * Yeni akış yok: aynı bitti işlemi ve aynı yagFormu.
@@ -812,6 +837,36 @@ function qrGoster(bilgi) {
   durum.qrBilgi = bilgi;
   $("qr-panel").classList.remove("gizli");
   $("qr-panel").scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+/**
+ * YD24: yalnız yeni görünümde QR kartına "+ Sonraki müşteri" ve "Bugünkü sıra" başlığına kısa özet eklenir
+ * (ofis.html gövdesi, yani eski görünüm değişmez).
+ */
+function yd24EkleriKur() {
+  if (!document.documentElement.classList.contains("yeni-panel")) {
+    return;
+  }
+  const kapat = $("qr-kapat");
+  if (kapat && kapat.parentElement && !$("qr-sonraki")) {
+    const sonraki = dugme("+ Sonraki müşteri", "ana", () => {
+      qrKapat();
+      if ($("y-sonuc")) {
+        $("y-sonuc").classList.add("gizli");
+      }
+      if ($("yeni-ac")) {
+        $("yeni-ac").click();
+      }
+    });
+    sonraki.id = "qr-sonraki";
+    kapat.parentElement.prepend(sonraki);
+  }
+  const baslik = document.querySelector(".sira-baslik h2");
+  if (baslik && !$("sira-kisa-ozet")) {
+    const ozet = el("p", "sira-kisa-ozet", "");
+    ozet.id = "sira-kisa-ozet";
+    baslik.after(ozet);
+  }
 }
 
 function qrKapat() {
@@ -1150,7 +1205,24 @@ function islemHucresi(s, ilk, son, ad) {
     asagi.setAttribute("aria-label", "Aşağı taşı");
     asagi.disabled = son;
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
-    const baslat = hatDugmesi(dugme("Başlat", "ana kucuk", () => baslatYap(s, baslat)));
+    // YD24: önünde bekleyen varken Başlat bir kez sorar (yanlış satıra basılınca sıra atlanmasın); 6 sn'de vazgeçer.
+    const baslat = hatDugmesi(dugme("Başlat", "ana kucuk", () => {
+      const onde = ilk || !document.documentElement.classList.contains("yeni-panel") ? 0 : ondekiSayisi(s);
+      if (onde > 0 && baslat.dataset.emin !== "1") {
+        baslat.dataset.emin = "1";
+        baslat.textContent = "Önünde " + onde + " kişi var · yine de başlat";
+        setTimeout(() => {
+          if (baslat.isConnected && baslat.dataset.emin === "1" && !baslat.dataset.gonderiliyor) {
+            delete baslat.dataset.emin;
+            baslat.textContent = "Başlat";
+          }
+        }, 6000);
+        return;
+      }
+      delete baslat.dataset.emin;
+      baslat.textContent = "Başlat";
+      baslatYap(s, baslat);
+    }));
     kutu.append(baslat, yukari, asagi);
     kutu.append(menuDugmesi(s, "QR, fiş, düzenle, ara, iptal"));
     const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, yag_kg: s.yag_kg, brut_kg: s.brut_kg, dara_kg: s.dara_kg, duzeltme_no: Number(s.duzeltme_no || 0) };
@@ -1174,7 +1246,7 @@ function islemHucresi(s, ilk, son, ad) {
   if (s.durum === "isleniyor") {
     // YD17.1 (E1): Olağan görünümde "Bitti" yalnız bitirir (Bitenler'e götürmez); yağ Bitenler'deki "Yağ yaz" ile girilir.
     // "Bitti · yağı yaz" Büyük düğmeli ekranda ve Gösterge hat kutusunda kalır. K7: düğme basılınca hemen kilitlenir.
-    const bitti = hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYap(s, bitti)));
+    const bitti = hatDugmesi(dugme("Bitti", "ana kucuk", () => bittiYapBildir(s, bitti)));
     kutu.append(bitti);
     const geri = geriDugmesi(s, yol);
     if (geri) {
@@ -1315,6 +1387,11 @@ async function ciz(zorla = false) {
   if ($("bekleyen-kg")) {
     $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
   }
+  if ($("sira-kisa-ozet")) {
+    $("sira-kisa-ozet").textContent = v.ozet.bekleyen
+      ? v.ozet.bekleyen + " kişi bekliyor · " + kg(v.ozet.bekleyen_kg) + (v.ozet.biter ? " · ~" + v.ozet.biter + " biter" : "")
+      : "";
+  }
   if ($("islenen")) {
     $("islenen").textContent = kg(v.ozet.islenen_kg);
   }
@@ -1381,6 +1458,7 @@ async function ciz(zorla = false) {
   }
   const adlar = await Promise.all(v.sira.map(gorunenAd));
   const adMap = new Map(v.sira.map((s, i) => [s.id, adlar[i]]));
+  durum.adMap = adMap;
   const gorunen = v.sira.filter((s) => aramaEslesir(s, adMap.get(s.id), durum.ara, kantarPlakasi(s)));
   const aktifler = gorunen.filter((s) => s.durum === "sirada" || s.durum === "isleniyor");
   // Bitenler sıra numarasına göre, yeniden eskiye (en son gelen üstte).
@@ -1544,7 +1622,7 @@ function aktifTablo(aktifler, adMap, v) {
   }
   if (!aktifler.length) {
     const tr = el("tr");
-    const td = el("td", "not", "Şu an sırada bekleyen ya da işlenen yok.");
+    const td = el("td", "not", durum.ara.trim() ? "Aramaya uyan bekleyen ya da işlenen yok." : "Şu an sırada bekleyen ya da işlenen yok.");
     td.colSpan = 8;
     tr.append(td);
     tablo.append(tr);
@@ -2104,14 +2182,34 @@ function yeniAdOneriKur() {
   oneriler.id = "y-ad-oneriler";
   oneriler.setAttribute("role", "listbox");
   oneriler.setAttribute("aria-label", "Kayıtlı müşteri önerileri");
-  adGiris.after(secili, oneriler);
+  const ayni = el("p", "uyari yeni-ayni-isim gizli");
+  ayni.id = "y-ad-sirada";
+  ayni.setAttribute("role", "status");
+  adGiris.after(secili, oneriler, ayni);
   adGiris.addEventListener("input", () => {
     if (durum.yeniUretici && adGiris.value.trim() !== durum.yeniUretici.ad) {
       durum.yeniUretici = null;
       yeniUreticiRozetCiz();
     }
     yeniAdOnerileriCiz();
+    ayniIsimNotuCiz();
   });
+}
+
+/** YD24: yazılan isim zaten sıradaysa ya da işleniyorsa bilgi notu (engellemez; isimler yalnız bu bilgisayarda çözülür). */
+function ayniIsimNotuCiz() {
+  const not = $("y-ad-sirada");
+  if (!not) {
+    return;
+  }
+  const ad = $("y-ad") ? aramaAnahtari($("y-ad").value) : "";
+  const satir = ad && durum.veri && durum.adMap
+    ? durum.veri.sira.find((s) => (s.durum === "sirada" || s.durum === "isleniyor") && aramaAnahtari(durum.adMap.get(s.id) || "") === ad)
+    : null;
+  not.classList.toggle("gizli", !satir);
+  not.textContent = satir
+    ? "Bu isim zaten " + (satir.durum === "isleniyor" ? "işleniyor" : "sırada") + ": sıra " + satir.sira_no + " · kod " + satir.kod + " · " + kg(satir.kg) + ". İkinci kez zeytin getirdiyse devam et."
+    : "";
 }
 
 function yeniUreticiRozetCiz() {
@@ -2172,6 +2270,7 @@ function yeniUreticiSec(u) {
   if ($("y-ad") && u.ad) {
     $("y-ad").value = String(u.ad);
   }
+  ayniIsimNotuCiz();
   yeniUreticiRozetCiz();
   const kutu = $("y-ad-oneriler");
   if (kutu) {
@@ -2183,6 +2282,9 @@ function yeniUreticiSec(u) {
 function yeniUreticiTemizle() {
   durum.yeniUretici = null;
   yeniUreticiRozetCiz();
+  if ($("y-ad-sirada")) {
+    $("y-ad-sirada").classList.add("gizli");
+  }
   const kutu = $("y-ad-oneriler");
   if (kutu) {
     kutu.textContent = "";
@@ -2481,6 +2583,9 @@ function basla() {
   }
   if ($("qr-kapat")) {
     $("qr-kapat").addEventListener("click", qrKapat);
+  }
+  if (!kayitliKilitli) {
+    yd24EkleriKur();
   }
   if ($("qr-fis")) {
     $("qr-fis").addEventListener("click", () => {

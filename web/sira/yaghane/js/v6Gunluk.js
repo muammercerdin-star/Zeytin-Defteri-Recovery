@@ -2,7 +2,7 @@
 // görünümde (v6Kabuk → panel.js kur). Mevcut formlar, tablolar, id'ler ve olay dinleyicileri AYNEN kalır; burada yalnız
 // başlık/özet/önizleme öğeleri eklenir ve görünüm sınıfları konur. Gönderim, kayıt, para ve kantar mantığı yoktur:
 // yeni müşteri formunda yalnız alanlar okunup önizleme yazılır (değer değiştirilmez).
-import { el, kg } from "./ortak.js";
+import { el, kg, kasaUyarisi } from "./ortak.js";
 import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, TESLIM_SUZGECLERI, bitenlerOzeti, netOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, teslimSuzgecSayilari, YOK } from "./v6Hesap.js";
 // Yalnız okuma: bugünkü kasa satırlarının önbellek kopyası (Kapanan tahsilat kartı); istek atmaz, yazmaz.
 import { kasaBugunSatirlari } from "./kasaDefteri.js";
@@ -101,7 +101,11 @@ function onizlemeCiz() {
   }
   const net = netOnizleme(alanlar);
   netEl.textContent = net.kg === null ? YOK : kg(net.kg) + (net.gecici ? " · dara bekleniyor" : "");
-  $("v6-yeni-net-alt").textContent = net.hata || net.metin || "kilo girilince hesaplanır";
+  // YD24: kap başına kilo ya da toplam olağan dışıysa yazarken görünür (kaydederken yine bir kez sorulur).
+  const secili = document.querySelector('input[name="y-kap"]:checked');
+  const uyari = net.kg === null || net.gecici || net.hata ? "" : kasaUyarisi(deger("y-kasa"), net.kg, secili ? secili.value : "kasa");
+  $("v6-yeni-net-alt").textContent = net.hata || (uyari ? "⚠ " + uyari : net.metin || "kilo girilince hesaplanır");
+  $("v6-yeni-net-alt").classList.toggle("uyarili", Boolean(uyari));
   const ozet = $("v6-sira-ozeti-yazi");
   if (ozet) {
     ozet.textContent = siraOzetiMetni(u.veri);

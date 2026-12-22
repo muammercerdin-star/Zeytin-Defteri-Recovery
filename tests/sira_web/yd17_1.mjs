@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-69";') && oku(js, "surum.js").includes('SURUM = "zs-69"'), "K1 sürüm zs-69");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-70";') && oku(js, "surum.js").includes('SURUM = "zs-70"'), "K1 sürüm zs-70");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
@@ -188,7 +188,7 @@ function esit(a, b, m) {
   check(sahaJs.includes('"Büyük düğmeli ekran: açık"') && sahaJs.includes('"Büyük düğmeli ekran"'), "K6 düğmenin adı Büyük düğmeli ekran");
   const ofJs = oku(js, "ofis.js");
   // YD17.1 E1: olağan görünümde Bitti eski davranışa döndü (yağ Bitenler'deki "Yağ yaz" ile); yağ kutusunu açan "Bitti · yağı yaz" büyük düğmeli ekranda kaldı.
-  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYap(s, bitti))') && !ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz('), "E1 olağan görünümde Bitti yalnız bitirir (Bitenler'e götürmez)");
+  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYapBildir(s, bitti))') && !/async function bittiYapBildir\([^)]*\) \{[^]*?\n\}/.exec(ofJs)[0].includes("location.hash") && !ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz('), "E1 olağan görünümde Bitti yalnız bitirir (Bitenler'e götürmez)");
   check(sahaJs.includes('dugme("Bitti · yağı yaz"') && sahaJs.includes("await s.ofis.bittiYagYaz(hatta.id)"), "E1 Büyük düğmeli ekranda Bitti · yağı yaz yağ kutusunu açar");
   const pCss = oku(yag, "panel.css");
   check(pCss.includes("html.yeni-panel #bitenler table.kart-tablo th") && pCss.includes("html.yeni-panel #bitenler td.islem-h .islemler"), "K6 Bitenler tablosu 1280 px içinde taşmaz");
@@ -204,7 +204,7 @@ function esit(a, b, m) {
 
   const ofJs = oku(js, "ofis.js");
   check(ofJs.includes('dugmeEl.textContent = "Kaydediliyor…"') && ofJs.includes('dugmeEl.disabled = true'), "K7 ofis.js islem() düğmeyi anında kilitler ve Kaydediliyor… yazar");
-  check(ofJs.includes('dugme("Başlat", "ana kucuk", () => baslatYap(s, baslat))'), "K7 Başlat düğmesi kilitlenir");
+  check(/dugme\("Başlat", "ana kucuk", \(\) => \{[^]*?baslatYap\(s, baslat\);\n/.test(ofJs), "K7 Başlat düğmesi kilitlenir");
   check(ofJs.includes('islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal)'), "K7 İptal düğmesi anında Kaydediliyor… olur");
   check(ofJs.includes('gonderDugme.textContent = "Kaydediliyor…"'), "K7 yeni müşteri eklemede Kaydediliyor… yazar");
   check(ofJs.includes('b.textContent = "Kaydediliyor…";\n        cikisYap('), "K7 Çıkış onayında düğme kilitlenir ve Kaydediliyor… yazar");

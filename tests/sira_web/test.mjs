@@ -325,6 +325,11 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     esit(O.kasaUyarisi(16, 1150), "", "kasa başı 72 kg olağan");
     check(O.kasaUyarisi(10, 45) !== "", "10 kasa · 45 kg uyarı verir");
     esit(O.kasaUyarisi(0, 600), "", "kasa yazılmadıysa uyarı yok");
+    // YD24: fazla sıfır (dökmede de)
+    esit(O.kasaUyarisi(0, 80000, "dokme"), "80.000 kg yazdın; bir sıfır fazla olabilir.", "dökme 80.000 kg sorulur");
+    esit(O.kasaUyarisi(0, 10000, "dokme"), "", "dökme 10.000 kg olağan");
+    check(O.kasaUyarisi(300, 21000).includes("21.000 kg yazdın"), "kasalı 21.000 kg sorulur");
+    esit(O.kasaUyarisi(300, 20000), "", "300 kasa · 20.000 kg olağan");
     check(O.yagUyarisi(800, 750).includes("1,1 kg"), "800 kg'a 750 lt uyarı verir");
     esit(O.yagUyarisi(800, 150), "", "800 kg'a 150 lt olağan");
     check(O.yagUyarisi(800, 50) !== "", "800 kg'a 50 lt (16 kg/lt) uyarı verir");
@@ -1173,7 +1178,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check((gj.match(/api\("\/api\//g) || []).length === 1 && gj.includes('api("/api/yaghane/rapor?bas="') && !/setInterval/.test(gj), "gösterge tek ek istek (rapor), döngüye bağlı değil");
   check(gj.includes("document.hidden"), "sayfa gizliyken haftalık istek atılmaz");
   // YD17.1 (K6 + K7): Canlı sıradaki "Bitti" de bittiYagYaz ile yağ kutusunu açar ve düğmeyi kilitler; bittiYagYaz yine bittiYap'ı çağırır.
-  check(/function bittiYap\(s(?:, dugmeEl = null)?\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod(?:, dugmeEl)?\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYap(s, bitti))') && of2.includes("const r = await bittiYap(s, dugmeEl);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
+  check(/function bittiYap\(s(?:, dugmeEl = null)?\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod(?:, dugmeEl)?\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYapBildir(s, bitti))') && of2.includes('const r = await bittiYap(s, dugmeEl);') && of2.includes("const r = await bittiYap(s, dugmeEl);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
   check(/addEventListener\("visibilitychange", \(\) => \{\s+if \(document\.visibilityState === "visible"\) \{\s+yukle\(\);/.test(of2), "görünür olunca bir kez yenilenir");
   for (let i = 0; i <= 100; i += 5) {
     check(css2.includes(".panel-y-" + i + " { height: " + i + "%; }") && css2.includes(".panel-g-" + i + " { width: " + i + "%; }"), "yükseklik/genişlik sınıfı %" + i);
