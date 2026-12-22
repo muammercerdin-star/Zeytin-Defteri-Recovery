@@ -60,7 +60,7 @@ const yaziciMetin = CK.cozumKartiSec("yazici").adimlar.join(" ");
 check(yaziciMetin.includes("Fişsiz teslim et"), "yazıcı kartında Fişsiz teslim et adımı var");
 
 const kantarMetin = CK.cozumKartiSec("kantar").adimlar.join(" ");
-check(kantarMetin.includes("Kantara bağlan") && kantarMetin.includes("elle"), "kantar kartında Kantara bağlan ve elle giriş var");
+check(kantarMetin.includes("\"Bağlan\" düğmesine") && kantarMetin.includes("elle"), "kantar kartında Kantara bağlan ve elle giriş var");
 
 const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
 check(sw.includes("/yaghane/js/cozumKartlari.js"), "sw.js cozumKartlari.js dosyasını önbelleğe alır");

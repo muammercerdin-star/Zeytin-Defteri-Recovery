@@ -10,7 +10,7 @@ export const COZUM_KART_LISTESI = [
     ozet: "Kantar bağlantısını yenileyin; gerekirse elle kilo girişiyle işinizi aksatmadan devam edin.",
     adimlar: [
       "Kantar kablosunu tabletten ya da bilgisayardan çıkarın, 5 saniye bekleyip geri takın.",
-      "Kantar ekranında \"Kantara bağlan\" düğmesine basın.",
+      "Kantar ekranında \"Bağlan\" düğmesine basın.",
       "Yine okumazsa elle kilo girişiyle tartıma devam edin; destek ekibi bilgilendirildi.",
     ],
   },

@@ -872,7 +872,6 @@ html.yeni-panel .panel-kantar-bugun {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 18px;
   border-radius: var(--p-kose); background: #F1F8EC; border: 1px solid #C8E2B8; font-size: 17px; color: #12390D;
 }
-html.yeni-panel .panel-kantar-bugun-etiket { font-weight: 800; letter-spacing: 0.06em; color: #1E5B17; }
 html.yeni-panel .panel-kantar-bugun-metin { font-weight: 700; font-variant-numeric: tabular-nums; }
 html.yeni-panel .panel-kantar-bugun-not { flex-basis: 100%; margin: 0; font-size: 14px; }
 html.yeni-panel .panel-kantar-secim {
@@ -1106,6 +1105,21 @@ html.yeni-panel tr.ara-vurgu > td { background: #FFF6D6; }
   html.yeni-panel .ara-liste button.ara-liste-dugme { width: 100%; white-space: normal; }
 }
 
+/* Kantar denetimi (YD21): geniş ekranda giriş kartı ile bekleyenler yan yana (liste ilk ekranda); dar ekranda alt alta. */
+html.yeni-panel #kantar-tahmini-net:empty { display: none; }
+@media (min-width: 1200px) {
+  html.yeni-panel .kantar-sade:not(.gizli) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  html.yeni-panel .kantar-sade > * { grid-column: 1 / -1; margin: 0; }
+  html.yeni-panel .kantar-sade > .panel-kantar-giris-kart { grid-column: 1; }
+  html.yeni-panel .kantar-sade > .panel-kantar-giris-kart + .panel-kantar-aciklar { grid-column: 2; }
+  html.yeni-panel .kantar-sade .panel-kantar-bugun-git { display: none; }
+}
+@media (max-width: 600px) {
+  html.yeni-panel .panel-kantar-acik-dugmeler { flex: 1 1 100%; max-width: 100%; flex-wrap: wrap; }
+  html.yeni-panel .panel-kantar-acik-dugmeler button { flex: 1 1 120px; min-width: 0; }
+  html.yeni-panel div.panel-kantar-acik-baslik .panel-kantar-acik-sag { flex: 1 1 100%; text-align: left; }
+}
+
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
 html.yeni-panel .uretici-tel-maske { display: block; font-size: 14px; color: var(--p-soluk); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 html.yeni-panel .panel-tel-kart .uretici-tel-maske { display: inline-block; font-size: 18px; color: inherit; margin-right: 8px; }
@@ -1119,4 +1133,3 @@ html.yeni-panel .panel-tel-ayar { margin-top: 18px; padding-top: 14px; border-to
 html.yeni-panel .panel-tel-pasif { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 html.yeni-panel .panel-tel-pasif select { min-height: 44px; border-radius: 12px; font-size: 16px; max-width: 220px; }
 html.yeni-panel .panel-tel-durum:empty { display: none; }
-

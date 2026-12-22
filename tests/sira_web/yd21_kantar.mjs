@@ -565,6 +565,15 @@ globalThis.setTimeout = zamanlayici;
   check(oku(yag, "sw.js").includes('const SURUM = "zs-67";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-67 ve yeni dosya listede");
 }
 
+// Denetim (tarayıcıda bulundu): açık dara formu her çizimde odağı çekerse yeni aracın kilosu yanlış araca yazılabilir.
+{
+  const kpKod = oku(js, "kantarPanel.js");
+  check(/if \(y\.daraOdakAl\(\)\) \{\s*setTimeout\(\(\) => dara\.giris\.focus\(\), 0\);/.test(kpKod), "kabul dara formu yalnız yeni açıldığında odaklanır");
+  check((kpKod.match(/dara\.giris\.focus\(\)/g) || []).length === 2, "dara odağı başka yerde koşulsuz verilmez");
+  check((kpKod.match(/kabulDarasiniKapat\(\);/g) || []).length === 2 && (oku(js, "kabulPanel.js").match(/kantarSiraDarasiniKapat\(\);/g) || []).length === 2, "aynı anda yalnız bir aracın dara formu açık (sıra ↔ kabul)");
+  check(!oku(js, "kabulPanel.js").includes("Ön dara"), "her yerde aynı ad: Dara gir");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD21 kantar sayfası (web)");
 if (bad) {
   process.exitCode = 1;

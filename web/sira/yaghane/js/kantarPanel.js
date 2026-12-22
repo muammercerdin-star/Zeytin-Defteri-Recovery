@@ -1752,6 +1752,7 @@ export function kantarKaydinaGit(bulunan) {
   }
   kp.seciliAcikId = bulunan.id;
   kp.acikOdakBekliyor = true;
+  kabulDarasiniKapat();
   kp.acikAra = "";
   if (kp.sayfa !== "kantar" && typeof window !== "undefined" && window.location) {
     window.location.hash = "#kantar";
@@ -2373,6 +2374,18 @@ function daraFormuKur({ girisId, brutKg, araKg = null, oncekiDara = null, ekler 
   return { form, giris: daraAlan.g };
 }
 
+/** Aynı anda yalnız bir aracın dara formu açık olur (kilo yanlış araca yazılmasın): sıra ↔ kabul. */
+function kabulDarasiniKapat() {
+  if (kp.kabulYardimci && kp.kabulYardimci.daraKapat) {
+    kp.kabulYardimci.daraKapat();
+  }
+}
+
+export function kantarSiraDarasiniKapat() {
+  kp.seciliAcikId = null;
+  kp.acikOdakBekliyor = false;
+}
+
 function destekOturumuMu() {
   return Boolean(kp.veri && kp.veri.destek);
 }
@@ -2394,6 +2407,7 @@ function bekleyenSatirKarti(s, secili) {
     onDara: () => {
       kp.seciliAcikId = secili ? null : s.id;
       kp.acikOdakBekliyor = !secili;
+      kabulDarasiniKapat();
       kantarSayfasiCiz(true);
     },
   }));
@@ -2628,7 +2642,10 @@ function kabulSatirKarti(k, daraListesinde) {
       vazgec: () => y.daraAcKapat(k),
     });
     kart.append(dara.form);
-    setTimeout(() => dara.giris.focus(), 0);
+    // Yalnız form yeni açıldığında odaklanır; her çizimde odak çekilirse yeni aracın kilosu bu araca yazılabilir.
+    if (y.daraOdakAl()) {
+      setTimeout(() => dara.giris.focus(), 0);
+    }
   }
   if (y && y.malSahibiAcikMi(k)) {
     kart.append(y.parcaFormu(k));
@@ -2793,7 +2810,16 @@ function bugunSeridi() {
   const serit = el("section", "panel-kantar-bugun");
   serit.id = "kantar-bugun";
   serit.setAttribute("aria-label", "Bugün");
-  serit.append(el("strong", "panel-kantar-bugun-etiket", "BUGÜN"), el("span", "panel-kantar-bugun-metin", bugunMetni(ozet)));
+  serit.append(el("strong", "panel-kantar-bugun-metin", bugunMetni(ozet)));
+  if (ozet.daraEksik > 0) {
+    const git = dugme("Bekleyenlere git ↓", "kucuk panel-kantar-bugun-git", () => {
+      const liste = $("kantar-bekleyenler");
+      if (liste && liste.scrollIntoView) {
+        liste.scrollIntoView({ block: "start" });
+      }
+    });
+    serit.append(git);
+  }
   if (ozet.kesinDegil) {
     serit.append(el("span", "not panel-kantar-bugun-not", BUGUN_KESIN_DEGIL));
   }
@@ -2857,6 +2883,7 @@ function kantarSayfasiCiz(zorla = false) {
     return;
   }
   kap.textContent = "";
+  kap.classList.add("kantar-sade");
   kap.append(gostergeKarti());
   if (kp.veri) {
     kap.append(bugunSeridi());

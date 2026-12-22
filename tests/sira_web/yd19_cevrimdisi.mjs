@@ -235,7 +235,7 @@ const bas = harness.indexOf("const altBetik = `");
 const son = harness.indexOf("`;\n\nfunction senaryoKos");
 check(bas > 0 && son > bas, "YD18.2 sayfa koşum betiği bulundu");
 // Şifre çözme (WebCrypto) iş parçacığında biter: alt süreçte bekleme turu artırılır (YD18.2 betiği değişmez).
-const altBetik = new Function("return `" + harness.slice(bas + "const altBetik = `".length, son) + "`;")().replace("for (let i = 0; i < 6; i++) {", "for (let i = 0; i < 4000; i++) {");
+const altBetik = new Function("return `" + harness.slice(bas + "const altBetik = `".length, son) + "`;")().replace("for (let i = 0; i < 6; i++) {", "for (const son = process.hrtime.bigint() + 400000000n; process.hrtime.bigint() < son;) {");
 
 function senaryoKos(cfg) {
   const r = spawnSync(process.execPath, ["--no-warnings", "--input-type=module", "-e", altBetik], {

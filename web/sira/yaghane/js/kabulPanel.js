@@ -27,6 +27,7 @@ import {
   kantarPlakaOnerileri,
   kantarPlakasi,
   kantarSayfaYenile,
+  kantarSiraDarasiniKapat,
 } from "./kantarPanel.js";
 import { ureticiListesiAl, ureticilerYukle } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
@@ -55,6 +56,7 @@ const kb = {
   formDurum: null,
   sonKabulOnay: null,
   sonDaraOnay: null,
+  daraOdakBekliyor: false,
 };
 
 function $(id) {
@@ -317,6 +319,8 @@ function kabulKaydinaGit(id) {
   }
   if (k.tur === "dokme" && (k.dara_kg === null || k.dara_kg === undefined)) {
     kb.onDaraKabulId = k.id;
+    kb.daraOdakBekliyor = true;
+    kantarSiraDarasiniKapat();
   } else {
     kb.acikKabulId = k.id;
     kb.sonEklenen = null;
@@ -662,7 +666,7 @@ function onDaraFormu(k) {
         return;
       }
       kb.onDaraKabulId = null;
-      mesaj("Ön dara kaydedildi: net " + kg(r.body.net_kg));
+      mesaj("Dara kaydedildi: net " + kg(r.body.net_kg));
       if (kb.yardim && kb.yardim.yukle) {
         await kb.yardim.yukle();
       }
@@ -764,8 +768,21 @@ const kantarYardimci = {
   girisFormu: (tur, ortak) => aracAcKarti("kkabul", { tur, ortak }),
   satirDugmeleri: (k) => kantarSatirDugmeleri(k),
   daraAcikMi: (k) => Number(kb.onDaraKabulId) === Number(k.id),
+  daraKapat: () => {
+    kb.onDaraKabulId = null;
+    kb.daraOdakBekliyor = false;
+  },
+  daraOdakAl: () => {
+    const odak = kb.daraOdakBekliyor;
+    kb.daraOdakBekliyor = false;
+    return odak;
+  },
   daraAcKapat: (k) => {
     kb.onDaraKabulId = Number(kb.onDaraKabulId) === Number(k.id) ? null : k.id;
+    kb.daraOdakBekliyor = kb.onDaraKabulId !== null;
+    if (kb.onDaraKabulId !== null) {
+      kantarSiraDarasiniKapat();
+    }
     bolumleriCiz(true);
   },
   daraKaydet: (k, d, kaynak) => kantarDaraKaydet(k, d, kaynak),
@@ -822,7 +839,7 @@ function bekleyenlerKarti() {
     );
     if (k.tur === "dokme" && (k.dara_kg === null || k.dara_kg === undefined)) {
       dugmeler.append(
-        dugme("Ön dara", "kucuk", () => {
+        dugme("Dara gir", "kucuk", () => {
           kb.onDaraKabulId = Number(kb.onDaraKabulId) === Number(k.id) ? null : k.id;
           bolumleriCiz(true);
         })

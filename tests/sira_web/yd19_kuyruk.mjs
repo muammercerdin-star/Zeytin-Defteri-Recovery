@@ -307,7 +307,7 @@ const VERI_OFIS = { gun: "2026-12-22", ben: { rol: "ofis" }, ayar: { anahtar_izi
   const bas = harness.indexOf("const altBetik = `");
   const son = harness.indexOf("`;\n\nfunction senaryoKos");
   const altBetik = new Function("return `" + harness.slice(bas + "const altBetik = `".length, son) + "`;")()
-    .replace("for (let i = 0; i < 6; i++) {", "for (let i = 0; i < 4000; i++) {")
+    .replace("for (let i = 0; i < 6; i++) {", "for (const son = process.hrtime.bigint() + 400000000n; process.hrtime.bigint() < son;) {")
     .replace(
       'tabloMetin: document.querySelector("#tablo") ? document.querySelector("#tablo").textContent : "",',
       'tabloMetin: document.querySelector("#tablo") ? document.querySelector("#tablo").textContent : "", kantarForm: Boolean(document.querySelector("#kantar-giris-kaydet")), kantarUyari: Boolean(document.querySelector("#kantar-cevrimdisi-uyari")),'
