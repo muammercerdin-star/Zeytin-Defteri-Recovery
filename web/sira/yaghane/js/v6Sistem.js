@@ -46,7 +46,7 @@ function ustKartlar() {
   return v6Kartlar("v6-sistem-kartlar", [
     { id: "sistem-baglanti", etiket: "Bağlantı ve kuyruk", deger: b.deger, alt: b.alt },
     { id: "sistem-isabet", etiket: "Tahmin isabeti (son 7 gün)", deger: i.deger, alt: i.alt },
-    { id: "sistem-saklama", etiket: "Veri silme kuralı", deger: "24 saat / 90 gün", alt: "Şifreli isimler 24 saat · sıra satırları 90 gün" },
+    { id: "sistem-saklama", etiket: "Veri silme kuralı", deger: "24 saat · 7 gün / 90 gün", alt: "Şifreli isim teslimden 24 saat sonra (yağını almamışta en çok 7 gün) · maske 24 saat · sıra satırları 90 gün" },
     { id: "sistem-surum", etiket: "Uygulama sürümü", deger: s.surum, alt: "Bu tarayıcının önbelleğindeki sürüm" },
   ]);
 }

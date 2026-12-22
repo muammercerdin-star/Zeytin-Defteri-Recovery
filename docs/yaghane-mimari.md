@@ -355,7 +355,8 @@ yukarıdaki A–H sabit kararları ve sıfır-bilgi ilkeleri aynen geçerlidir):
   (`yetki.yonetim_patron`'u yansıtır). "Pasife al" yok (sunucu ucu yok).
 - **Sistem & Kullanım:** bağlantı (saha modunda kuyruk rozeti), tahmin isabeti (`/gun` → `isabet`), sürüm (önbellek adı = `sw.js` SURUM),
   kısayollar (F2, /, Esc, `?saha=1`). Kapasite önerisi ve ayrıntılı saklama takvimi YD4 ile gelir. Bugünkü saklama kuralları:
-  - Şifreli isimler ve maskeler: Fabrika anahtarıyla tarayıcıda çözülür; sunucuda 24 saat sonra silinir.
+  - Şifreli isimler: Fabrika anahtarıyla tarayıcıda çözülür; sunucuda teslimden 24 saat sonra, iptalde gelişten 24 saat sonra silinir. Yağını almamış müşterinin adı en çok 7 gün (gelişten) durur.
+  - Liste maskeleri ve sıra sayfası özeti: Maskeli ad ve elle giriş özeti sunucuda gelişten 24 saat sonra silinir.
   - Sıra satırları: Kod, sıra no, kasa, kg, durum ve saatler; 90 gün sonra silinir.
   - SMS için telefon numarası: Yalnız SMS açık fabrikada, fabrika anahtarıyla şifreli ve geçici; SMS gidince silinir, gönderilmeyen 24 saatte temizlenir.
   - Onaylı üretici telefonu: Şifreli, silinene kadar; Telefonu sil ya da pasif üretici temizliği (90/180/365 gün) ile silinir.
@@ -919,7 +920,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   - Son başarılı `/gun` cevabı `zs_cevrimdisi_gun` adıyla cihazda saklanır (`js/cevrimdisi.js`). Destek oturumunun verisi
     (`destek: true`) ve destek alanları saklanmaz. Gövde sunucunun gönderdiğinin aynısıdır: isim ve plaka şifreli, telefon yok.
     Sunucuya bir şey gitmez. Aynı veri 60 sn içinde yeniden yazılmaz. `zs_` önekli olduğu için çıkışta silinir.
-  - Süreler: liste (sıra, özet, kabul) 24 saat (sunucudaki şifreli ad ömrü). 24 saat ile 7 gün arası yalnız kişisel verisiz
+  - Süreler: liste (sıra, özet, kabul) 24 saat (YD19.4'te sunucudaki şifreli ad ömrü 7 güne kadar uzadı; cihazdaki liste
+    yine 24 saattir). 24 saat ile 7 gün arası yalnız kişisel verisiz
     ayar alanları (fabrika, rol, cihaz, ayar, yetki) kalır. 7 günden eskisi ya da cihaz saatinin 10 dk'dan fazla ilerisindeki
     kayıt silinir.
   - Soğuk çevrimdışı açılış: `ofis.js` ilk `/gun` başarısızsa saklı veriyi `veriUygula(govde, true)` ile aynı çizim yolundan
@@ -1028,3 +1030,14 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   arşiv kısmını da kaydırırdı. 90 günden eski raporda işlenen geliş gününde görünür; toplamlar doğru kalır.
 - Ekran: Bitenler'de saatin yanındaki tarih kendi gününden (`ozet.bitenTarihYazilari`): bitiş saatinin yanında bitiş günü
   ("22.12 · 09:09"), geliş günü farklıysa "geliş 20.12" notu. Göç yok.
+
+## YD19.4 — Şifreli isim süresi (22.12.2026 proje sahibi onayı)
+
+- `temizlik.mjs` (`adVeBulTemizlikSorgusu`): `sira.ad_sifreli` teslimden 24 saat sonra; iptalde gelişten 24 saat sonra;
+  sırada / işleniyor / bitti ama teslim edilmemiş satırda gelişten 7 gün sonra silinir. Üst sınır her durumda gelişten 7 gün.
+- `ad_maske`, `bul_tuz`, `bul_ozet`, `plaka_sifreli`, SMS numarası ve kabul plakası 24 saatte kalır.
+- Ad ile `bul_*` aynı UPDATE'te ama ayrı kuralla (`CASE`): okunan satır yine `sira_gelis` üzerinde `gelis <= 24 saat önce`
+  aralığıdır, ikinci tarama yok. Teslim gelişten önce olamayacağı için bütün koşullar bu aralığın içindedir.
+- `sira.teslim` yoksa (goc-sonuc.sql uygulanmamış) eski kural: ad da 24 saatte silinir. Göç yok.
+- Cihazdaki çevrimdışı liste (`zs_cevrimdisi_gun`) 24 saatte kalır. Daha önce silinmiş adlar geri gelmez.
+- Test: `tests/sira_worker/temizlik_ad.mjs` (teslim sütunlu ve sütunsuz düzen, EXPLAIN ve okunan satır ölçümü).

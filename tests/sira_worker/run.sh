@@ -80,3 +80,5 @@ node --no-warnings tests/sira_worker/yd19.mjs
 node --no-warnings tests/sira_worker/yd19_para.mjs
 # YD19.3: işlenen, yağ ve randıman bitiş gününe (yaghaneGunu(bitis)); gelen geliş gününde; /gun, kokpit, rapor, sezon, EXPLAIN.
 node --no-warnings tests/sira_worker/yd19_3.mjs
+# YD19.4 (A): şifreli ad ömrü (teslim+24 s, iptal 24 s, bekleyen 7 gün; maske/bul_*/plaka 24 s; teslim sütunsuz eski kural), okunan satır ölçümü.
+node --no-warnings tests/sira_worker/temizlik_ad.mjs

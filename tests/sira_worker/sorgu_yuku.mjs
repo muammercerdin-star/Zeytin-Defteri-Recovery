@@ -633,8 +633,9 @@ const GUN_ETKILEMEYEN_UCLAR = [
 
   // 9) Cron işleri: temizle ve smsZamanli
   const vCronOnce = surumOku();
-  await temizle(e.db, e.simdi + 2 * GUN_MS);
-  check(surumOku() > vCronOnce, "temizle() 24s ad siliminde veri_surum artırdı");
+  // YD19.4: teslim edilmemiş işin şifreli adı 7 gün durur; sürüm artışını ad silinen ana (8. gün) göre sına.
+  await temizle(e.db, e.simdi + 8 * GUN_MS);
+  check(surumOku() > vCronOnce, "temizle() ad siliminde (7 gün üst sınır) veri_surum artırdı");
 
   e.db.db.prepare(
     "INSERT INTO sms_kuyruk (yaghane_id, sira_id, olay_tur, tel_sifreli, durum, olusturma_zaman) VALUES (1, ?, 'SIKIM_BITTI', ?, 'BEKLIYOR', ?)"

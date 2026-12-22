@@ -88,7 +88,7 @@ function ornek() {
   const ofis = oku(yag, "ofis.html");
   const govde = ofis.slice(ofis.indexOf("<body>"));
   // Bu özetler origin/main cbc1de3'ten alındı; eski görünümün DOM'u (body) ve havuzcu ekranı birebir aynı kalmalı.
-  esit(sha(govde), "2bb38fff6761e30e8073f41355370a8c4ccf6bdd163440295ac0b44c9ec9e4dc", "ofis.html <body> (eski görünüm DOM) değişmedi (YD17.2-C4/D: görünüm ve gizlilik notu güncellendi)");
+  esit(sha(govde), "3a5daec4bb674e3e0c7204f5053fa5d8d2c861b99c5c28050bd0825348eb0de6", "ofis.html <body> (eski görünüm DOM) değişmedi (YD17.2-C4/D ve YD19.4: yalnız gizlilik notundaki saklama süresi güncellendi)");
   esit(sha(oku(yag, "havuzcu.html")), "686a9535aebf250aa2b194711b0b40b2f7314ff339ed74683cfe109e197b7efe", "havuzcu.html değişmedi");
   check(!oku(yag, "havuzcu.html").includes("v6"), "havuzcu v6 dosyalarını yüklemez");
   const bas = ofis.slice(0, ofis.indexOf("<body>"));

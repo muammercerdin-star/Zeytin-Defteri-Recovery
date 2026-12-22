@@ -274,8 +274,15 @@ export function baglantiOzeti(cevrimici, sahaRozetMetni) {
  */
 export const SAKLAMA_KURALLARI = [
   {
-    ad: "Şifreli isimler ve maskeler",
-    metin: "Fabrika anahtarıyla tarayıcıda çözülür; sunucuda 24 saat sonra silinir.",
+    ad: "Şifreli isimler",
+    metin:
+      "Fabrika anahtarıyla tarayıcıda çözülür; sunucuda teslimden 24 saat sonra, iptalde gelişten 24 saat sonra silinir. " +
+      "Yağını almamış müşterinin adı en çok 7 gün (gelişten) durur.",
+    sure: "Teslim + 24 saat · en çok 7 gün",
+  },
+  {
+    ad: "Liste maskeleri ve sıra sayfası özeti",
+    metin: "Maskeli ad ve elle giriş özeti sunucuda gelişten 24 saat sonra silinir.",
     sure: "24 saat",
   },
   {

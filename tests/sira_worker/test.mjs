@@ -662,8 +662,11 @@ const m = [];
   esit((await istek("GET", "/api/sira/" + m[0].token)).status, 404, "biten sıranın linki 24 saat sonra kapanır");
   esit((await istek("GET", "/api/sira/" + m[3].token)).status, 200, "süren sıranın linki açık kalır");
   await temizle(db, simdi);
-  const s = await db.prepare("SELECT COUNT(*) AS n FROM sira WHERE ad_sifreli IS NOT NULL OR bul_ozet IS NOT NULL OR bul_tuz IS NOT NULL").first();
-  esit(s.n, 0, "24 saat sonra şifreli ad ve elle giriş özeti silinir");
+  const s = await db.prepare("SELECT COUNT(*) AS n FROM sira WHERE bul_ozet IS NOT NULL OR bul_tuz IS NOT NULL").first();
+  esit(s.n, 0, "24 saat sonra elle giriş özeti silinir");
+  // YD19.4: teslim edilen ve iptal edilenin şifreli adı 24 saatte gider; yağını almamışın adı 7 güne kadar durur.
+  const kalan = await db.prepare("SELECT COUNT(*) AS n FROM sira WHERE ad_sifreli IS NOT NULL AND (durum = 'iptal' OR teslim IS NOT NULL)").first();
+  esit(kalan.n, 0, "24 saat sonra iptal ve teslim edilenin şifreli adı silinir");
   const sayi = await db.prepare("SELECT COUNT(*) AS n FROM sira").first();
   check(sayi.n > 0, "satırların kendisi 90 güne kadar durur");
   await db.prepare("INSERT INTO oturum (ozet, kullanici_id, bitis) VALUES ('eski', 1, ?)").bind(simdi - 1).run();

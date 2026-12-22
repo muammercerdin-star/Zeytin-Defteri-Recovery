@@ -90,8 +90,8 @@ const mimari = oku(root, "docs/yaghane-mimari.md");
   esit(H.KISAYOLLAR.map((k) => k.tus), ["F2", "/", "Esc", "?saha=1"], "kısayol listesi");
 
   // Saklama: metinler mimari belgeyle birebir.
-  esit(H.SAKLAMA_KURALLARI.map((r) => r.ad), ["Şifreli isimler ve maskeler", "Sıra satırları", "SMS için telefon numarası", "Onaylı üretici telefonu"], "saklama: dört kural");
-  check(H.SAKLAMA_KURALLARI[3].metin === "Şifreli, silinene kadar; Telefonu sil ya da pasif üretici temizliği (90/180/365 gün) ile silinir.", "saklama: YD2 üretici telefonu metni");
+  esit(H.SAKLAMA_KURALLARI.map((r) => r.ad), ["Şifreli isimler", "Liste maskeleri ve sıra sayfası özeti", "Sıra satırları", "SMS için telefon numarası", "Onaylı üretici telefonu"], "saklama: beş kural (YD19.4 ad ile maske ayrı)");
+  check(H.SAKLAMA_KURALLARI[4].metin === "Şifreli, silinene kadar; Telefonu sil ya da pasif üretici temizliği (90/180/365 gün) ile silinir.", "saklama: YD2 üretici telefonu metni");
   for (const r of H.SAKLAMA_KURALLARI) {
     check(mimari.includes(r.metin), "saklama: metin docs/yaghane-mimari.md'de birebir: " + r.ad);
   }

@@ -365,9 +365,13 @@ esit([tartimBagli.status, tartimBagli.body.kg, tartimBagli.body.uretici_id, tart
 
 // ---------------------------------------------------------------- 7. 24 saat temizliği plaka_sifreli'yi NULL yapar, kg'leri korur
 await temizle(db, simdi + 25 * SAAT);
-const temizSonra = await db.prepare("SELECT kg, brut_kg, ara_kg, dara_kg, ad_sifreli, plaka_sifreli FROM sira WHERE id = ?").bind(brutDarali.body.id).first();
-esit([temizSonra.ad_sifreli, temizSonra.plaka_sifreli, temizSonra.brut_kg, temizSonra.kg],
-  [null, null, 3420, 850], "24 saat sonra ad_sifreli ve plaka_sifreli NULL, tartım sayıları korunur");
+const temizSonra = await db.prepare("SELECT kg, brut_kg, ara_kg, dara_kg, ad_sifreli, plaka_sifreli, teslim FROM sira WHERE id = ?").bind(brutDarali.body.id).first();
+// YD19.4: plaka 24 saatte silinir; teslim edilmemiş işin şifreli adı 7 güne kadar durur.
+esit([temizSonra.teslim, temizSonra.ad_sifreli !== null, temizSonra.plaka_sifreli, temizSonra.brut_kg, temizSonra.kg],
+  [null, true, null, 3420, 850], "24 saat sonra plaka_sifreli NULL, teslimsiz işin adı durur, tartım sayıları korunur");
+await temizle(db, simdi + 7 * 24 * SAAT + SAAT);
+const yediGun = await db.prepare("SELECT ad_sifreli FROM sira WHERE id = ?").bind(brutDarali.body.id).first();
+esit(yediGun.ad_sifreli, null, "7 gün sonra teslimsiz işin adı da silinir");
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " T8 kantar sunucu akışı ve güvenlik");
 process.exit(bad ? 1 : 0);

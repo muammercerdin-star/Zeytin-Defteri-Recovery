@@ -105,8 +105,9 @@ Her akıllı özellik şu döngüye uyar: **topla → iyileştir → ölç → g
 - Yağhane sırası (`cloud/zeytin-sira`, `web/sira`, adres `sira.zeytindefteri.tr`): görünen ad tarayıcıda fabrika
   anahtarıyla şifrelenir, sunucuda yalnız anahtarın parmak izi durur; telefon numarası sunucuya gitmez (yalnız
   havuzcunun tarayıcısında, o gün); elle giriş için son 2 hanenin yalnız tuzlu özeti. Sunucuda düz yalnız: kod,
-  token, sıra no, konum, kasa, kg, durum, saatler, yağ kg. Şifreli ad ve özet 24 saat, satırlar 90 gün sonra
-  silinir.
+  token, sıra no, konum, kasa, kg, durum, saatler, yağ kg. Elle giriş özeti, maske ve plaka 24 saat; şifreli ad (YD19.4)
+  teslimden 24 saat sonra, iptalde gelişten 24 saat sonra, yağını almamış müşteride gelişten 7 gün sonra (üst sınır
+  her durumda gelişten 7 gün; `sira.teslim` yoksa eski 24 saat kuralı); satırlar 90 gün sonra silinir.
   İstisna (YD2 / Karar A1): üretici telefonu yalnız açık onayla, üretici kartının fabrika anahtarıyla şifreli veri nesnesi içinde saklanabilir; başka hiçbir yerde (D1 düz alan, log, URL, arama parametresi) telefon yoktur.
 - Çiftçinin gördüğü sıra listesi (İP9-C): başka müşteriler maskeli adla ("Al* Özd**") görünür. Maske tarayıcıda
   üretilir ve fabrika sırrından türetilen liste anahtarıyla ŞİFRELİ gider (`ad_maske`); sunucu okuyamaz. Liste
