@@ -1082,3 +1082,22 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - **5–7** Grafik çubuğunda yalnız kilo, tek taban çizgisi; Teslim/Bitenler açılışında "Yükleniyor…"; telefon özetinde
   işlenen var yağ yoksa "Yağ yazılmadı".
 - Testler: `tests/sira_web/yd19_5_arama.mjs`, `tests/sira_web/yd19_5_gun.mjs`.
+
+### YD21 — Ofisteki Kantar sayfası sade (zs-67, yalnız web)
+
+- **A Aynı araç iki kez açılmaz:** `kantarBekleyen.icerdekiAracBul` (saf) plakayı (`kantar.plakaAnahtar`; boşluk, tire,
+  harf farkı önemsiz) sıradaki açık tartımlarda ve isim bekleyen kabullerde (dökme, parçalı) arar. 1. Tartım ve kabul formu
+  yazarken "Bu araç zaten içeride (…)" + "Kaydına git →" gösterir, kaydet düğmesini kapatır, gönderirken yeniden denetler.
+  Üst arama ve bekleyen listesi isim bekleyen kabulü de bulur ("Kantarda · isim bekliyor" / "Kantarda göster"); destek
+  oturumunda kabul ve plaka aranmaz. Şifreli plakanın 24 saatte silinmesi aynı; eski araçta "plaka silindi".
+- **B Sade sayfa (yukarıdan aşağı):** gösterge (bağlı değilken tek satır "Kantar bağlı değil, elle yaz · Bağlan") →
+  BUGÜN şeridi (`bugunOzeti`: kabulden sıraya geçen araç bir kez; brütsüz elle kilo satırları araç sayılmaz; darası eksik
+  araç brütle, "kesin değil") → tek giriş kartı "Dolu araç geldi" (Sıraya al = 1. Tartım `/sira`; İsmi sonra yazılacak =
+  dökme `/kabul`; Box / çuval, parçalı = parçalı `/kabul`; plaka ve brüt `kp.giris`'te durur, seçim değişince korunur;
+  kabul kapalıyken seçim yok) → tek liste "Boş dönüşü beklenen araçlar" (`bekleyenAraclar`, iki kaynak, en eski üstte) ve
+  altında "İsim bekleyenler" → en altta kapalı seri ayarları. Kabul satırlarını ve formlarını `kabulPanel` yardımcı
+  nesnesi (`kantarKabulSlotBagla`'nın ikinci bağımsız değişkeni) çizer; kabul işinden sonra `kantarSayfaYenile`.
+  "Dara gir" iki kaynakta aynı form (`daraDenetle`: dara ≥ brüt engellenir, net büyük). Brüt 20.000 kg üstü bir kez daha
+  sorulur; 0 ve boş brüt iki formda aynı uyarı (`brutDenetle`). Canlı sıradaki kabul bölümü, kantar tableti ve eski
+  görünüm değişmedi.
+- Testler: `tests/sira_web/yd21_kantar.mjs`.

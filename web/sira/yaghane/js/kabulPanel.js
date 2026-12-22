@@ -17,13 +17,16 @@ import {
   sonYerOnerileri,
 } from "./kabulHesap.js";
 import { plakaBicimle, sayiOku, serialSupported } from "./kantar.js";
-import { icerdekiAracBul, plakaYazisi } from "./kantarBekleyen.js";
+import { brutDenetle, icerdekiAracBul, plakaYazisi } from "./kantarBekleyen.js";
 import {
+  brutOnayKutusuDoldur,
+  formuGonder,
   icerdeKutusuDoldur,
   kantarKabulSlotBagla,
   kantarKararliOku,
   kantarPlakaOnerileri,
   kantarPlakasi,
+  kantarSayfaYenile,
 } from "./kantarPanel.js";
 import { ureticiListesiAl, ureticilerYukle } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
@@ -50,6 +53,8 @@ const kb = {
   kantarSlot: null,
   ureticiYuklendiIzi: "",
   formDurum: null,
+  sonKabulOnay: null,
+  sonDaraOnay: null,
 };
 
 function $(id) {
@@ -300,7 +305,7 @@ export function kabulAyarKabi() {
 /** YD21 (A1): plaka → içerideki kayıt (sıradaki açık tartım ya da isim bekleyen kabul); yoksa null. */
 function kabulIcerdekiArac(yazilan) {
   const veri = kb.veri || {};
-  return icerdekiAracBul(yazilan, veri.sira, veri.kabuller, kabulPlakasi);
+  return icerdekiAracBul(yazilan, veri.sira, veri.kabuller, (o) => kabulPlakasi(o) || kantarPlakasi(o));
 }
 
 /** YD21 (A2): içerideki kabulün kaydını açar (dökme ve darası yoksa dara formu, değilse mal sahibi formu). */
@@ -348,9 +353,17 @@ function alanKur(etiketMetni, id, giris) {
   return kap;
 }
 
-function aracAcKarti(onek) {
-  const kart = el("div", "kabul-alt-kart");
-  kart.append(el("h3", null, "Araç geldi, tart"));
+/**
+ * Araç kabulü açma formu. opts (YD21, Kantar sayfası): { tur: "dokme" | "parcali", ortak: plaka ve brüt (seçim
+ * değişince korunur) }; o zaman tür düğmeleri çıkmaz, brüt iki formdaki gibi denetlenir (B6). /kabul gövdesi aynıdır.
+ */
+function aracAcKarti(onek, opts = null) {
+  const kantarKipi = Boolean(opts && opts.tur);
+  const ortak = kantarKipi && opts.ortak ? opts.ortak : null;
+  const kart = el("div", "kabul-alt-kart" + (kantarKipi ? " kabul-kantar-form" : ""));
+  if (!kantarKipi) {
+    kart.append(el("h3", null, "Araç geldi, tart"));
+  }
 
   const turKap = el("div", "kabul-tur-secim");
   turKap.setAttribute("role", "group");
@@ -374,6 +387,13 @@ function aracAcKarti(onek) {
   let tartimKaynak = "ELLE";
 
   const brutEtiket = el("label", null, "Brüt kg");
+  if (ortak) {
+    plakaGiris.value = ortak.plaka || "";
+    brutGiris.value = ortak.brut || "";
+  }
+  let brutOnay = ortak ? ortak.brutOnay ?? null : null;
+  const brutOnayKap = el("div", "panel-kantar-brut-onay gizli");
+  brutOnayKap.setAttribute("role", "alert");
   brutEtiket.htmlFor = onek + "-brut";
   brutGiris.id = onek + "-brut";
 
@@ -391,20 +411,30 @@ function aracAcKarti(onek) {
         }
         brutGiris.value = girisMetni(ok.kg);
         tartimKaynak = "KANTAR";
+        if (ortak) {
+          ortak.brut = brutGiris.value;
+          ortak.brutOnay = null;
+        }
       })
     );
   }
-  const gonderBtn = el("button", "ana", "Araç geldi, tart");
+  const gonderMetni = !kantarKipi ? "Araç geldi, tart" : opts.tur === "dokme" ? "Brütü kaydet · isim sonra" : "Aracı aç · mal sahiplerini gir";
+  const gonderBtn = el("button", "ana", gonderMetni);
   gonderBtn.type = "submit";
   dugmeSatir.append(gonderBtn);
 
+  const seciliTur = () => (kantarKipi ? opts.tur : kb.seciliTur);
   const turGuncelle = () => {
-    const dokme = kb.seciliTur === "dokme";
+    const dokme = seciliTur() === "dokme";
     dokmeBtn.className = "kabul-tur-dugme" + (dokme ? " ana" : "");
     dokmeBtn.setAttribute("aria-pressed", dokme ? "true" : "false");
     parcaliBtn.className = "kabul-tur-dugme" + (dokme ? "" : " ana");
     parcaliBtn.setAttribute("aria-pressed", dokme ? "false" : "true");
-    brutEtiket.textContent = dokme ? "Brüt kg (zorunlu)" : "Brüt kg (isteğe bağlı)";
+    if (kantarKipi) {
+      brutEtiket.textContent = dokme ? "Brüt (dolu araç) · kg" : "Brüt (dolu araç) · kg (isteğe bağlı)";
+    } else {
+      brutEtiket.textContent = dokme ? "Brüt kg (zorunlu)" : "Brüt kg (isteğe bağlı)";
+    }
     plakaGiris.placeholder = dokme ? "örn. 45 ABC 123 (önerilen)" : "örn. 45 TR 101 (zorunlu)";
   };
 
@@ -433,6 +463,10 @@ function aracAcKarti(onek) {
         dugme(o.plaka, "kucuk kabul-cip", () => {
           plakaGiris.value = o.plaka;
           oneriKap.classList.add("gizli");
+          if (ortak) {
+            ortak.plaka = plakaGiris.value;
+          }
+          icerdeGuncelle();
         })
       );
     }
@@ -440,7 +474,18 @@ function aracAcKarti(onek) {
   plakaGiris.addEventListener("input", oneriCiz);
   brutGiris.addEventListener("input", () => {
     tartimKaynak = "ELLE";
+    brutOnay = null;
+    brutOnayKap.classList.add("gizli");
+    if (ortak) {
+      ortak.brut = brutGiris.value;
+      ortak.brutOnay = null;
+    }
   });
+  if (ortak) {
+    plakaGiris.addEventListener("input", () => {
+      ortak.plaka = plakaGiris.value;
+    });
+  }
 
   const plakaKap = alanKur("Plaka", onek + "-plaka", plakaGiris);
   // YD21 (A2): araç zaten içerideyse uyarı ve "Kaydına git →"; kaydet düğmesi kapanır.
@@ -473,7 +518,7 @@ function aracAcKarti(onek) {
       mesaj("Bu araç zaten içeride; aynı araç ikinci kez açılmaz.", "uyari");
       return;
     }
-    const tur = kb.seciliTur;
+    const tur = seciliTur();
     const plakaMetin = plakaBicimle(plakaGiris.value);
     const a = anahtarlarAl();
     if (tur === "parcali" && !plakaMetin) {
@@ -486,7 +531,28 @@ function aracAcKarti(onek) {
     }
     const hamBrut = brutGiris.value.trim();
     let brut = null;
-    if (tur === "dokme" || hamBrut !== "") {
+    if (kantarKipi) {
+      // YD21 (B6): 0 ve boş brüt 1. Tartım formundakiyle aynı uyarı; 20.000 kg üstü bir kez daha sorulur.
+      const brutSonuc = brutDenetle(hamBrut, brutOnay, tur === "dokme");
+      if (brutSonuc.hata) {
+        mesaj(brutSonuc.hata, "hata");
+        brutOnayKap.textContent = brutSonuc.hata;
+        brutOnayKap.classList.remove("gizli");
+        return;
+      }
+      if (brutSonuc.onayGerekli) {
+        brutOnayKutusuDoldur(brutOnayKap, brutSonuc.metin, () => {
+          brutOnay = brutSonuc.deger;
+          if (ortak) {
+            ortak.brutOnay = brutOnay;
+          }
+          brutOnayKap.classList.add("gizli");
+          formuGonder(form);
+        }, () => brutGiris.focus());
+        return;
+      }
+      brut = brutSonuc.deger;
+    } else if (tur === "dokme" || hamBrut !== "") {
       const okunan = sayiOku(hamBrut);
       if (okunan === null || okunan < 1 || okunan > 200000) {
         mesaj("Brüt kilo 1 ile 200.000 kg arasında olmalı.", "hata");
@@ -517,10 +583,17 @@ function aracAcKarti(onek) {
       brutGiris.value = "";
       tartimKaynak = "ELLE";
       oneriKap.classList.add("gizli");
+      if (ortak) {
+        ortak.plaka = "";
+        ortak.brut = "";
+        ortak.brutOnay = null;
+      }
       if (tur === "parcali" && r.body && r.body.kabul) {
         kb.acikKabulId = r.body.kabul.id;
       }
-      mesaj(tur === "dokme" ? "Dökme araç kabulü açıldı; isim bekliyor." : "Parçalı araç kabulü açıldı; mal sahiplerini girebilirsin.");
+      const onayMetni = tur === "dokme" ? "Dökme araç kabulü açıldı; isim bekliyor." : "Parçalı araç kabulü açıldı; mal sahiplerini girebilirsin.";
+      kb.sonKabulOnay = kantarKipi ? { tur, metin: (plakaMetin ? plakaMetin + " · " : "") + (brut !== null ? "Brüt " + kg(brut) + " · " : "") + onayMetni } : null;
+      mesaj(onayMetni);
       if (kb.yardim && kb.yardim.yukle) {
         await kb.yardim.yukle();
       }
@@ -531,7 +604,23 @@ function aracAcKarti(onek) {
     }
   });
 
-  form.append(turKap, plakaKap, brutKap, dugmeSatir);
+  if (kantarKipi) {
+    form.append(plakaKap, brutKap);
+    // YD21 (B8): box darası yalnız Parçalı seçiliyken görünür.
+    const boxDara = kabulAyari() ? kabulAyari().box_dara_kg : null;
+    if (opts.tur === "parcali" && boxDara !== null && boxDara !== undefined) {
+      form.append(el("p", "not kabul-box-dara-not", "Box darası: " + sayiMetin(boxDara) + " kg / box (mal sahibi girilirken düşülür)"));
+    }
+    form.append(brutOnayKap, dugmeSatir);
+    // YD21 (B5): kayıt onayı kaydet düğmesinin hemen altında.
+    if (kb.sonKabulOnay && kb.sonKabulOnay.tur === opts.tur) {
+      const onay = el("p", "panel-kantar-satir-onay", "✓ " + kb.sonKabulOnay.metin);
+      onay.setAttribute("role", "status");
+      form.append(onay);
+    }
+  } else {
+    form.append(turKap, plakaKap, brutKap, dugmeSatir);
+  }
   icerdeGuncelle();
   kart.append(form);
   return kart;
@@ -584,6 +673,106 @@ function onDaraFormu(k) {
   });
   return form;
 }
+
+/** "Aracı tamamla" (parçalı, en az bir mal sahibi girilmiş). Canlı sıra ve Kantar sayfasında aynı. */
+function tamamlaDugmesi(k) {
+  return dugme("Aracı tamamla", "kucuk", async () => {
+    const r = await api("/api/yaghane/kabul/" + k.id + "/kapat", "POST", { op_id: islemKimligi() }).catch(() => null);
+    if (!r || r.status !== 200) {
+      mesaj((r && r.body && r.body.mesaj) || "Kabul kapatılamadı.", "hata");
+      return;
+    }
+    if (Number(kb.acikKabulId) === Number(k.id)) {
+      kb.acikKabulId = null;
+    }
+    mesaj("Araç kabulü tamamlandı (" + r.body.parca_sayisi + " parça, toplam " + kg(r.body.net_kg) + ").");
+    if (kb.yardim && kb.yardim.yukle) {
+      await kb.yardim.yukle();
+    }
+  });
+}
+
+/** "İptal" (iki dokunuş; mal sahibi girilmemiş kabul). Canlı sıra ve Kantar sayfasında aynı. */
+function iptalDugmesi(k) {
+  const iptalBtn = dugme("İptal", "kucuk tehlike", async () => {
+    if (iptalBtn.dataset.emin !== "1") {
+      iptalBtn.dataset.emin = "1";
+      iptalBtn.textContent = "Evet, iptal";
+      return;
+    }
+    const r = await api("/api/yaghane/kabul/" + k.id + "/iptal", "POST", { op_id: islemKimligi() }).catch(() => null);
+    if (!r || r.status !== 200) {
+      mesaj((r && r.body && r.body.mesaj) || "Kabul iptal edilemedi.", "hata");
+      return;
+    }
+    if (Number(kb.acikKabulId) === Number(k.id)) {
+      kb.acikKabulId = null;
+    }
+    mesaj("Araç kabulü iptal edildi.");
+    if (kb.yardim && kb.yardim.yukle) {
+      await kb.yardim.yukle();
+    }
+  });
+  return iptalBtn;
+}
+
+/** YD21 (B3): Kantar sayfasındaki kabul satırının düğmeleri: Mal sahibi gir, Aracı tamamla, İptal. */
+function kantarSatirDugmeleri(k) {
+  const secili = Number(kb.acikKabulId) === Number(k.id);
+  // Darası beklenen dökme araçta ana düğme "Dara gir"dir; isim bekleyenlerde "Mal sahibi gir".
+  const daraBekliyor = k.tur === "dokme" && (k.dara_kg === null || k.dara_kg === undefined);
+  const liste = [
+    dugme(secili ? "Formu kapat" : "Mal sahibi gir", secili || daraBekliyor ? "kucuk" : "ana kucuk", () => {
+      kb.acikKabulId = secili ? null : k.id;
+      kb.sonEklenen = null;
+      bolumleriCiz(true);
+    }),
+  ];
+  if (k.tur === "parcali" && Number(k.parca_sayisi || 0) > 0) {
+    liste.push(tamamlaDugmesi(k));
+  }
+  if (Number(k.parca_sayisi || 0) === 0) {
+    liste.push(iptalDugmesi(k));
+  }
+  return liste;
+}
+
+/** YD21 (B3): Kantar sayfasındaki "Dara gir" (dökme kabul); gövde eskisiyle aynı: op_id, dara_kg, tartim_kaynak. */
+async function kantarDaraKaydet(k, d, kaynak) {
+  const r = await api("/api/yaghane/kabul/" + k.id + "/dara", "POST", {
+    op_id: islemKimligi(),
+    dara_kg: Math.round(d * 100) / 100,
+    tartim_kaynak: kaynak === "KANTAR" ? "KANTAR" : "ELLE",
+  }).catch(() => null);
+  if (!r || r.status !== 200) {
+    mesaj((r && r.body && r.body.mesaj) || "Dara kaydedilemedi.", "hata");
+    return false;
+  }
+  kb.onDaraKabulId = null;
+  kb.sonDaraOnay = { id: k.id, metin: "Dara kaydedildi · Net " + kg(r.body.net_kg) + " · şimdi mal sahibini gir" };
+  mesaj("Dara kaydedildi: net " + kg(r.body.net_kg));
+  if (kb.yardim && kb.yardim.yukle) {
+    await kb.yardim.yukle();
+  }
+  bolumleriCiz(true);
+  return true;
+}
+
+/** YD21: Kantar sayfası (kantarPanel) kabul satırlarını ve giriş formlarını bu yardımcıyla çizer. */
+const kantarYardimci = {
+  git: (id) => kabulKaydinaGit(id),
+  girisFormu: (tur, ortak) => aracAcKarti("kkabul", { tur, ortak }),
+  satirDugmeleri: (k) => kantarSatirDugmeleri(k),
+  daraAcikMi: (k) => Number(kb.onDaraKabulId) === Number(k.id),
+  daraAcKapat: (k) => {
+    kb.onDaraKabulId = Number(kb.onDaraKabulId) === Number(k.id) ? null : k.id;
+    bolumleriCiz(true);
+  },
+  daraKaydet: (k, d, kaynak) => kantarDaraKaydet(k, d, kaynak),
+  daraOnayi: (k) => (kb.sonDaraOnay && Number(kb.sonDaraOnay.id) === Number(k.id) ? kb.sonDaraOnay.metin : ""),
+  malSahibiAcikMi: (k) => Number(kb.acikKabulId) === Number(k.id),
+  parcaFormu: (k) => parcaFormuKarti(k, "kkabul"),
+};
 
 function bekleyenlerKarti() {
   const kart = el("div", "kabul-alt-kart");
@@ -640,44 +829,10 @@ function bekleyenlerKarti() {
       );
     }
     if (k.tur === "parcali" && Number(k.parca_sayisi || 0) > 0) {
-      dugmeler.append(
-        dugme("Aracı tamamla", "kucuk", async () => {
-          const r = await api("/api/yaghane/kabul/" + k.id + "/kapat", "POST", { op_id: islemKimligi() }).catch(() => null);
-          if (!r || r.status !== 200) {
-            mesaj((r && r.body && r.body.mesaj) || "Kabul kapatılamadı.", "hata");
-            return;
-          }
-          if (Number(kb.acikKabulId) === Number(k.id)) {
-            kb.acikKabulId = null;
-          }
-          mesaj("Araç kabulü tamamlandı (" + r.body.parca_sayisi + " parça, toplam " + kg(r.body.net_kg) + ").");
-          if (kb.yardim && kb.yardim.yukle) {
-            await kb.yardim.yukle();
-          }
-        })
-      );
+      dugmeler.append(tamamlaDugmesi(k));
     }
     if (Number(k.parca_sayisi || 0) === 0) {
-      const iptalBtn = dugme("İptal", "kucuk tehlike", async () => {
-        if (iptalBtn.dataset.emin !== "1") {
-          iptalBtn.dataset.emin = "1";
-          iptalBtn.textContent = "Evet, iptal";
-          return;
-        }
-        const r = await api("/api/yaghane/kabul/" + k.id + "/iptal", "POST", { op_id: islemKimligi() }).catch(() => null);
-        if (!r || r.status !== 200) {
-          mesaj((r && r.body && r.body.mesaj) || "Kabul iptal edilemedi.", "hata");
-          return;
-        }
-        if (Number(kb.acikKabulId) === Number(k.id)) {
-          kb.acikKabulId = null;
-        }
-        mesaj("Araç kabulü iptal edildi.");
-        if (kb.yardim && kb.yardim.yukle) {
-          await kb.yardim.yukle();
-        }
-      });
-      dugmeler.append(iptalBtn);
+      dugmeler.append(iptalDugmesi(k));
     }
     li.append(dugmeler);
     if (Number(kb.onDaraKabulId) === Number(k.id)) {
@@ -1154,7 +1309,8 @@ function bolumIcerigiCiz(kap, onek, zorla) {
 
 function bolumleriCiz(zorla = false) {
   bolumIcerigiCiz(kb.bolumKap, "kabul", zorla);
-  bolumIcerigiCiz(kb.kantarSlot, "kkabul", zorla);
+  // YD21: Kantar sayfasında kabul ayrı bölüm değil; giriş kartı ve tek bekleyen listesi kantarPanel'de çizilir.
+  kantarSayfaYenile(zorla);
 }
 
 // ---------------------------------------------------------------- Satır ve teslim ayrıntısı (K5)
@@ -1342,7 +1498,7 @@ export function kabulBagla(yardim) {
       kb.kantarSlot = slot;
       bolumIcerigiCiz(slot, "kkabul", true);
     },
-    { git: kabulKaydinaGit }
+    kantarYardimci
   );
 }
 

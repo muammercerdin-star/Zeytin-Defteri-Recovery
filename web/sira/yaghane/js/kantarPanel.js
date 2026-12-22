@@ -9,7 +9,10 @@ import { ureticiAra } from "./cari.js";
 import { cihazModulBayraklariOku } from "./cihazEkran.js";
 import { kantarCikisFisiYazdir, kantarGirisFisiYazdir } from "./fis.js";
 import { aramaKabulSonuclari } from "./aramaHesap.js";
-import { icerdeMetni, icerdekiAracBul, plakaYazisi } from "./kantarBekleyen.js";
+import {
+  BUGUN_KESIN_DEGIL, GIRIS_SECIMLERI, beklemeYazisi, bekleyenAraclar, brutDenetle, bugunMetni, bugunOzeti, daraDenetle,
+  gelisYazisi, girisSecimiSec, girisSecimleri, icerdeMetni, icerdekiAracBul, plakaYazisi,
+} from "./kantarBekleyen.js";
 import {
   AYRAC_SECENEKLERI, BAUD_SECENEKLERI, DUR_BIT_SECENEKLERI, ESLIK_SECENEKLERI,
   KantarOkuyucu, VERI_BIT_SECENEKLERI, acikTartimlar, baskaUreticiSecimi, daraFarkUyarisi,
@@ -42,6 +45,7 @@ function bosGirisDurumu() {
     kap: "dokme",
     kasa: "",
     tel: "",
+    brutOnay: null,
     gonderiliyor: false,
     bekleyenOp: {},
   };
@@ -92,6 +96,7 @@ const kp = {
   seciliAcikId: null,
   acikOdakBekliyor: false,
   sonOnay: null,
+  girisSecim: "sira",
   ureticiYuklendiIzi: "",
   kabulSlotDinleyici: null,
   kabulYardimci: null,
@@ -405,6 +410,8 @@ function okuyucuyuHazirla() {
       }
       canliGostergeGuncelle();
       kiloDinleyicileriBildir();
+      // YD21 (B4): bağlıyken büyük gösterge, değilken tek satır; yazı yazılırken sayfa yeniden çizilmez.
+      kantarSayfasiCiz(false);
     },
   });
   return kp.okuyucu;
@@ -458,7 +465,7 @@ function canliGostergeGuncelle() {
   }
   const baglanD = $("kantar-baglan-dugme");
   if (baglanD) {
-    baglanD.textContent = kp.baglantiDurum === "bagli" ? "Bağlantıyı kes" : "Kantara bağlan";
+    baglanD.textContent = kp.baglantiDurum === "bagli" ? "Bağlantıyı kes" : "Bağlan";
   }
 }
 
@@ -1737,6 +1744,7 @@ export function kantarKaydinaGit(bulunan) {
     return;
   }
   if (bulunan.kaynak === "kabul") {
+    kp.acikAra = "";
     if (kp.kabulYardimci && kp.kabulYardimci.git) {
       kp.kabulYardimci.git(bulunan.id);
     }
@@ -1885,10 +1893,38 @@ async function cevrimdisiDaraKaydet(s, govde, plaka, daraKg) {
   kantarSayfasiCiz(true);
 }
 
+/** YD21 (B6): "34.200 kg yazdın, doğru mu?" kutusu (iki giriş formunda aynı). */
+export function brutOnayKutusuDoldur(kap, metin, onEvet, onHayir) {
+  kap.textContent = "";
+  kap.classList.remove("gizli");
+  kap.append(el("strong", null, metin));
+  const dugmeler = el("div", "dugmeler");
+  dugmeler.append(
+    dugme("Evet, doğru · kaydet", "ana", onEvet),
+    dugme("Hayır, düzelteyim", "", () => {
+      kap.textContent = "";
+      kap.classList.add("gizli");
+      if (onHayir) {
+        onHayir();
+      }
+    })
+  );
+  kap.append(dugmeler);
+}
+
+/** Formu kaydet düğmesine basılmış gibi gönderir. */
+export function formuGonder(form) {
+  if (typeof form.requestSubmit === "function") {
+    form.requestSubmit();
+    return;
+  }
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+}
+
+/** YD21 (B2): "Sıraya al" seçiminin formu (bugünkü 1. Tartım; alan id'leri ve /sira gövdesi aynı). */
 function girisTartimKarti() {
   const g = kp.giris;
-  const kart = el("section", "kart panel-kantar-kart panel-kantar-giris");
-  kart.append(el("h3", "panel-kasa-baslik", "1. Tartım · Giriş (Brüt)"));
+  const kart = el("div", "panel-kantar-giris");
   const form = el("form", "panel-kantar-giris-form");
   form.id = "kantar-giris-form";
   form.noValidate = true;
@@ -1904,7 +1940,7 @@ function girisTartimKarti() {
   eslesmeKap.setAttribute("aria-live", "polite");
 
   const brutSatir = el("div", "panel-kantar-brut-satir");
-  const brut = alanKutusu("Brüt kilo (kg)", "kantar-brut", "text", "decimal");
+  const brut = alanKutusu("Brüt (dolu araç) · kg", "kantar-brut", "text", "decimal");
   brut.g.placeholder = "örn. 3420";
   brut.g.value = g.brut;
   brutSatir.append(brut.sar);
@@ -1924,7 +1960,7 @@ function girisTartimKarti() {
     brutSatir.append(alBtn);
   }
 
-  const tahmini = alanKutusu("Boş araç kilosu (yaklaşık, kg)", "kantar-tahmini-dara", "text", "decimal");
+  const tahmini = alanKutusu("Dara (boş araç, yaklaşık) · kg", "kantar-tahmini-dara", "text", "decimal");
   tahmini.g.placeholder = "boş olabilir";
   tahmini.g.value = g.tahminiDara;
 
@@ -1935,6 +1971,9 @@ function girisTartimKarti() {
   const hataEl = el("p", "hata panel-kantar-hata gizli", "");
   hataEl.id = "kantar-giris-hata";
   hataEl.setAttribute("role", "alert");
+  const brutOnayKap = el("div", "panel-kantar-brut-onay gizli");
+  brutOnayKap.id = "kantar-brut-onay";
+  brutOnayKap.setAttribute("role", "alert");
 
   const detay = el("details", "panel-kantar-detay");
   detay.append(el("summary", null, "İsteğe bağlı: İsim, telefon, kap/kasa"));
@@ -1997,6 +2036,8 @@ function girisTartimKarti() {
   brut.g.addEventListener("input", () => {
     g.brut = brut.g.value;
     g.tartimKaynak = "ELLE";
+    g.brutOnay = null;
+    brutOnayKap.classList.add("gizli");
     girisNetOnizlemeGuncelle(netOnizleme, hataEl);
   });
   tahmini.g.addEventListener("input", () => {
@@ -2016,6 +2057,23 @@ function girisTartimKarti() {
       girisEslesmeKutusuGuncelle(eslesmeKap, tahmini.g, ad.g, kaydet, netOnizleme, hataEl);
       hataEl.textContent = icerdeMetni(icerde, Date.now()) + ". Aynı araç ikinci kez açılmaz.";
       hataEl.classList.remove("gizli");
+      return;
+    }
+    // YD21 (B6): 0 ve boş brüt kabul formundakiyle aynı uyarıyı verir; 20.000 kg üstü bir kez daha sorulur.
+    const brutSonuc = brutDenetle(g.brut, g.brutOnay, true);
+    if (brutSonuc.hata) {
+      hataEl.textContent = brutSonuc.hata;
+      hataEl.classList.remove("gizli");
+      sesCal("uyari");
+      return;
+    }
+    if (brutSonuc.onayGerekli) {
+      sesCal("uyari");
+      brutOnayKutusuDoldur(brutOnayKap, brutSonuc.metin, () => {
+        g.brutOnay = brutSonuc.deger;
+        brutOnayKap.classList.add("gizli");
+        formuGonder(form);
+      }, () => brut.g.focus());
       return;
     }
     const temizPlaka = plakaBicimle(g.plaka);
@@ -2119,8 +2177,14 @@ function girisTartimKarti() {
     }
   });
 
-  form.append(plaka.sar, eslesmeKap, brutSatir, tahmini.sar, netOnizleme, hataEl, detay, otoFisEtiket, kaydet);
+  const kaydetSatir = el("div", "panel-kantar-kaydet-satir");
+  kaydetSatir.append(kaydet);
+  form.append(plaka.sar, eslesmeKap, brutSatir, tahmini.sar, netOnizleme, hataEl, detay, otoFisEtiket, brutOnayKap, kaydetSatir);
   kart.append(form);
+  // YD21 (B5): kayıt onayı kaydet düğmesinin hemen altında (ekranın üstünde değil).
+  if (kp.sonOnay && kp.sonOnay.tur === "giris") {
+    kart.append(onayBandiKarti());
+  }
   girisEslesmeKutusuGuncelle(eslesmeKap, tahmini.g, ad.g, kaydet, netOnizleme, hataEl);
   return kart;
 }
@@ -2153,52 +2217,51 @@ function acikFiltreEslesir(s, aranan) {
   return String(s.sira_no || "") === q;
 }
 
-function bekleyenSatirKarti(s, secili) {
-  const kart = el("article", "panel-kantar-acik-kart" + (secili ? " secili" : ""));
-  kart.dataset.siraId = String(s.id);
-  const plaka = kantarPlakasi(s);
-  const ad = acikSatirAd(s);
-  const baslikButon = el("button", "panel-kantar-acik-baslik");
-  baslikButon.type = "button";
-  baslikButon.setAttribute("aria-expanded", secili ? "true" : "false");
+/** YD21 (B3): satır başlığı iki kaynakta aynı: plaka, ad ya da "isim bekliyor", brüt, geliş ve bekleme süresi. */
+function bekleyenBaslikKur({ plaka, ad, kimlik, brutKg, gelis, secili, onDara, ekDugmeler }) {
+  const simdi = Date.now();
+  const ust = el("div", "panel-kantar-acik-baslik");
   const sol = el("div", "panel-kantar-acik-sol");
   sol.append(
-    el("strong", "panel-kantar-acik-plaka", plaka || (plakaYazisi(s, "") + " · Sıra " + (s.sira_no || s.gecici_no || "–"))),
-    el("span", "not", (ad ? ad + " · " : "") + "Sıra " + (s.sira_no || s.gecici_no || "–") + " · Kod " + s.kod + (s.gelis ? " · " + saat(s.gelis) : ""))
+    el("strong", "panel-kantar-acik-plaka", plaka),
+    el("span", "panel-kantar-acik-ad" + (ad ? "" : " isim-bekliyor"), ad || "isim bekliyor")
   );
-  const sag = el("div", "panel-kantar-acik-sag");
-  sag.append(
-    el("strong", null, "Brüt " + kg(s.brut_kg)),
-    el("span", "not", "Geçici " + kg(s.kg))
-  );
-  baslikButon.append(sol, sag);
-  baslikButon.addEventListener("click", () => {
-    kp.seciliAcikId = secili ? null : s.id;
-    kp.acikOdakBekliyor = !secili;
-    kantarSayfasiCiz(true);
-  });
-  kart.append(baslikButon);
-
-  if (!secili) {
-    return kart;
+  if (kimlik) {
+    sol.append(el("span", "not", kimlik));
   }
+  const sag = el("div", "panel-kantar-acik-sag");
+  sag.append(el("strong", null, "Brüt " + (brutKg === null || brutKg === undefined ? "–" : kg(brutKg))));
+  const gelisMetni = gelisYazisi(gelis, simdi);
+  if (gelisMetni) {
+    sag.append(el("span", "not", "geliş " + gelisMetni + " · " + beklemeYazisi(gelis, simdi) + " bekliyor"));
+  }
+  const dugmeler = el("div", "dugmeler panel-kantar-acik-dugmeler");
+  if (onDara) {
+    const daraD = dugme(secili ? "Kapat" : "Dara gir", secili ? "" : "ana", onDara);
+    daraD.setAttribute("aria-expanded", secili ? "true" : "false");
+    daraD.dataset.daraGir = "1";
+    dugmeler.append(daraD);
+  }
+  for (const d of ekDugmeler || []) {
+    if (d) {
+      dugmeler.append(d);
+    }
+  }
+  ust.append(sol, sag, dugmeler);
+  return ust;
+}
 
-  const oncekiDara = kayitliOncekiDara(plaka, s.uretici_id);
+/**
+ * YD21 (B3): "Dara gir" formu iki kaynakta aynı: net kilo yazarken büyük çıkar, dara brütten büyük ya da eşitse uyarı
+ * çıkar ve kaydet kapanır. gonder(dara, kaynak, btn) kaydı yapar.
+ */
+function daraFormuKur({ girisId, brutKg, araKg = null, oncekiDara = null, ekler = [], dugmeMetni, gonder, vazgec }) {
   const form = el("form", "panel-kantar-dara-form");
   form.noValidate = true;
-
-  const daraBaslik = el("div", "panel-kantar-dara-baslik");
-  daraBaslik.append(
-    el("strong", "panel-kantar-dara-plaka", plaka || "Plakasız"),
-    el("span", "panel-kantar-dara-ad", ad || ("Kod " + s.kod)),
-    el("span", "not", "Sıra " + (s.sira_no || s.gecici_no || "–") + " · Brüt " + kg(s.brut_kg))
-  );
-  form.append(daraBaslik);
-
   const daraSatir = el("div", "panel-kantar-brut-satir");
   const daraAlan = alanKutusu(
-    "Boş araç darası (kg)" + (oncekiDara !== null ? " · önceki: " + sayiMetin(oncekiDara) + " kg" : ""),
-    "kantar-dara-" + s.id,
+    "Dara (boş araç) · kg" + (oncekiDara !== null ? " · önceki: " + sayiMetin(oncekiDara) + " kg" : ""),
+    girisId,
     "text",
     "decimal"
   );
@@ -2211,44 +2274,36 @@ function bekleyenSatirKarti(s, secili) {
   daraSapma.setAttribute("role", "status");
   const daraHata = el("p", "hata panel-kantar-hata gizli", "");
   daraHata.setAttribute("role", "alert");
+  const btn = el("button", "ana genis", dugmeMetni || "Darayı kaydet");
+  btn.type = "submit";
+  btn.disabled = true;
 
   let daraKaynak = "ELLE";
   let sapmaSesiCaldi = false;
+  let gonderiliyor = false;
   const daraKontrol = () => {
-    const val = girisSayisi(daraAlan.g.value);
-    if (val === null) {
-      daraHata.textContent = "";
-      daraHata.classList.add("gizli");
-      daraSapma.textContent = "";
-      daraSapma.classList.add("gizli");
-      netKutu.classList.add("gizli");
-      sapmaSesiCaldi = false;
-      return true;
-    }
-    if (!Number.isFinite(val) || val < 0 || val >= Number(s.brut_kg)) {
-      daraHata.textContent = "Dara 0 ile brüt kilo (" + s.brut_kg + " kg) arasında olmalı.";
-      daraHata.classList.remove("gizli");
-      daraSapma.classList.add("gizli");
-      netKutu.classList.add("gizli");
-      return false;
-    }
+    const sonuc = daraDenetle(daraAlan.g.value, brutKg, araKg);
     daraHata.textContent = "";
     daraHata.classList.add("gizli");
-    const netHesap = netKiloHesapla({ brut: s.brut_kg, dara: val });
-    if (netHesap.hata) {
-      daraHata.textContent = netHesap.hata;
-      daraHata.classList.remove("gizli");
+    if (sonuc.durum !== "tamam") {
       netKutu.classList.add("gizli");
-      return false;
+      daraSapma.classList.add("gizli");
+      sapmaSesiCaldi = false;
+      if (sonuc.durum === "hata") {
+        daraHata.textContent = sonuc.hata;
+        daraHata.classList.remove("gizli");
+      }
+      btn.disabled = true;
+      return sonuc;
     }
     netKutu.textContent = "";
     netKutu.append(
-      el("span", "panel-kantar-net-etiket", "NET ZEYTİN"),
-      el("strong", "panel-kantar-net-sayi", sayiMetin(netHesap.kg) + " kg"),
-      el("span", "not", "Brüt " + sayiMetin(s.brut_kg) + " − Dara " + sayiMetin(val))
+      el("span", "panel-kantar-net-etiket", "Net (zeytin)"),
+      el("strong", "panel-kantar-net-sayi", sayiMetin(sonuc.net) + " kg"),
+      el("span", "not", "Brüt " + sayiMetin(brutKg) + (araKg ? " − Ara " + sayiMetin(araKg) : "") + " − Dara " + sayiMetin(sonuc.dara))
     );
     netKutu.classList.remove("gizli");
-    const sapma = daraFarkUyarisi(val, oncekiDara);
+    const sapma = daraFarkUyarisi(sonuc.dara, oncekiDara);
     if (sapma) {
       daraSapma.textContent = sapma;
       daraSapma.classList.remove("gizli");
@@ -2261,14 +2316,13 @@ function bekleyenSatirKarti(s, secili) {
       daraSapma.classList.add("gizli");
       sapmaSesiCaldi = false;
     }
-    return true;
+    btn.disabled = gonderiliyor;
+    return sonuc;
   };
-
   daraAlan.g.addEventListener("input", () => {
     daraKaynak = "ELLE";
     daraKontrol();
   });
-
   if (serialSupported()) {
     daraSatir.append(dugme("Kantardan al", "panel-kantar-al", () => {
       const ok = kararliKantarOkumasi(kp.baglantiDurum, kp.sonOkuma);
@@ -2282,7 +2336,73 @@ function bekleyenSatirKarti(s, secili) {
       daraKontrol();
     }));
   }
+  const dugmeKutu = el("div", "dugmeler");
+  dugmeKutu.append(btn);
+  if (vazgec) {
+    dugmeKutu.append(dugme("Vazgeç", "", vazgec));
+  }
+  form.append(daraSatir, netKutu, daraSapma, daraHata, ...ekler, dugmeKutu);
+  form.addEventListener("submit", async (olay) => {
+    olay.preventDefault();
+    if (gonderiliyor) {
+      return;
+    }
+    const sonuc = daraKontrol();
+    if (sonuc.durum !== "tamam") {
+      sesCal("uyari");
+      if (sonuc.durum === "bos") {
+        daraHata.textContent = "Boş aracın darasını yaz.";
+        daraHata.classList.remove("gizli");
+      }
+      return;
+    }
+    const eskiMetin = btn.textContent;
+    gonderiliyor = true;
+    btn.disabled = true;
+    btn.textContent = "Kaydediliyor…";
+    try {
+      await gonder(sonuc.dara, daraKaynak, btn);
+    } finally {
+      gonderiliyor = false;
+      btn.textContent = eskiMetin;
+      if (btn.isConnected !== false) {
+        daraKontrol();
+      }
+    }
+  });
+  return { form, giris: daraAlan.g };
+}
 
+function destekOturumuMu() {
+  return Boolean(kp.veri && kp.veri.destek);
+}
+
+function bekleyenSatirKarti(s, secili) {
+  const kart = el("article", "panel-kantar-acik-kart" + (secili ? " secili" : ""));
+  kart.dataset.siraId = String(s.id);
+  const destek = destekOturumuMu();
+  const plaka = destek ? "" : kantarPlakasi(s);
+  const ad = destek ? "" : acikSatirAd(s);
+  const siraYazi = "Sıra " + (s.sira_no || s.gecici_no || "–") + " · Kod " + s.kod;
+  kart.append(bekleyenBaslikKur({
+    plaka: destek ? "Plaka gizli" : plaka || plakaYazisi(s, ""),
+    ad,
+    kimlik: siraYazi,
+    brutKg: s.brut_kg,
+    gelis: s.gelis,
+    secili,
+    onDara: () => {
+      kp.seciliAcikId = secili ? null : s.id;
+      kp.acikOdakBekliyor = !secili;
+      kantarSayfasiCiz(true);
+    },
+  }));
+
+  if (!secili) {
+    return kart;
+  }
+
+  const oncekiDara = kayitliOncekiDara(plaka, s.uretici_id);
   // Girişte üretici bağlanmadıysa çıkışta isteğe bağlı bağlanabilir.
   let secilenUretici = null;
   const ureticiBagKap = el("div", "panel-kantar-cikis-uretici");
@@ -2313,28 +2433,14 @@ function bekleyenSatirKarti(s, secili) {
     ureticiBagKap.append(bagDetay);
   }
 
-  const btn = el("button", "ana genis", "Darayı kaydet ve neti kesinleştir");
-  btn.type = "submit";
-  form.append(daraSatir, netKutu, daraSapma, daraHata, ureticiBagKap, btn);
-
-  let daraGonderiliyor = false;
-  form.addEventListener("submit", async (olay) => {
-    olay.preventDefault();
-    if (daraGonderiliyor) {
-      return;
-    }
-    const d = girisSayisi(daraAlan.g.value);
-    if (d === null || !Number.isFinite(d) || d < 0 || d >= Number(s.brut_kg)) {
-      daraKontrol();
-      sesCal("uyari");
-      mesaj("Dara 0 ile brüt kilo arasında olmalı.", "hata");
-      return;
-    }
-    const eskiMetin = btn.textContent;
-    daraGonderiliyor = true;
-    btn.disabled = true;
-    btn.textContent = "Kaydediliyor…";
-    try {
+  const dara = daraFormuKur({
+    girisId: "kantar-dara-" + s.id,
+    brutKg: Number(s.brut_kg),
+    araKg: s.ara_kg ?? null,
+    oncekiDara,
+    ekler: [ureticiBagKap],
+    dugmeMetni: "Darayı kaydet ve neti kesinleştir",
+    gonder: async (d, daraKaynak) => {
       const govde = {
         op_id: islemKimligi(),
         dara_kg: d,
@@ -2384,6 +2490,7 @@ function bekleyenSatirKarti(s, secili) {
         kap: s.kap,
         kasa: s.kasa,
         zaman: Date.now(),
+        siraId: s.id,
       };
       kp.seciliAcikId = null;
       await plakaHafizasiniArkaPlandaGuncelle(hedefUreticiId, plaka, d);
@@ -2391,11 +2498,7 @@ function bekleyenSatirKarti(s, secili) {
         await kp.yardim.yukle();
       }
       kantarSayfasiCiz(true);
-    } finally {
-      daraGonderiliyor = false;
-      btn.disabled = false;
-      btn.textContent = eskiMetin;
-    }
+    },
   });
 
   const parcaDetay = el("details", "panel-kantar-parca");
@@ -2480,55 +2583,124 @@ function bekleyenSatirKarti(s, secili) {
     }
   });
   parcaDetay.append(pForm);
-  kart.append(form, parcaDetay);
+  kart.append(dara.form, parcaDetay);
 
   if (kp.acikOdakBekliyor) {
     kp.acikOdakBekliyor = false;
-    setTimeout(() => daraAlan.g.focus(), 0);
+    setTimeout(() => dara.giris.focus(), 0);
   }
   return kart;
 }
 
+/** YD21 (B3): kabuldeki araç satırı (dökme ya da parçalı); düğmeler ve mal sahibi formu kabulPanel'den gelir. */
+function kabulSatirKarti(k, daraListesinde) {
+  const y = kp.kabulYardimci;
+  const daraAcik = Boolean(daraListesinde && y && y.daraAcikMi(k));
+  const kart = el("article", "panel-kantar-acik-kart panel-kantar-kabul-kart" + (daraAcik ? " secili" : ""));
+  kart.dataset.kabulId = String(k.id);
+  const destek = destekOturumuMu();
+  const plaka = destek ? "Plaka gizli" : kantarPlakasi(k) || plakaYazisi(k, "");
+  const kimlik = k.tur === "parcali"
+    ? "Parçalı · " + Number(k.parca_sayisi || 0) + " mal sahibi girildi"
+    : "Dökme" + (k.dara_kg !== null && k.dara_kg !== undefined ? " · Dara " + kg(k.dara_kg) + " · Net " + kg(k.net_kg) : "");
+  kart.append(bekleyenBaslikKur({
+    plaka,
+    ad: "",
+    kimlik,
+    brutKg: k.brut_kg,
+    gelis: k.olusturma,
+    secili: daraAcik,
+    onDara: daraListesinde && y ? () => y.daraAcKapat(k) : null,
+    ekDugmeler: y ? y.satirDugmeleri(k) : [],
+  }));
+  const daraOnayi = y && y.daraOnayi ? y.daraOnayi(k) : "";
+  if (daraOnayi) {
+    const onay = el("p", "panel-kantar-satir-onay", "✓ " + daraOnayi);
+    onay.setAttribute("role", "status");
+    kart.append(onay);
+  }
+  if (daraAcik) {
+    const dara = daraFormuKur({
+      girisId: "kantar-kabul-dara-" + k.id,
+      brutKg: Number(k.brut_kg),
+      dugmeMetni: "Darayı kaydet",
+      gonder: (d, kaynak) => y.daraKaydet(k, d, kaynak),
+      vazgec: () => y.daraAcKapat(k),
+    });
+    kart.append(dara.form);
+    setTimeout(() => dara.giris.focus(), 0);
+  }
+  if (y && y.malSahibiAcikMi(k)) {
+    kart.append(y.parcaFormu(k));
+  }
+  return kart;
+}
+
+/** Sıra satırı ya da kabul satırı aramaya uyuyor mu (kabulde yalnız plaka; destekte plaka aranmaz). */
+function bekleyenFiltreEslesir(x, aranan) {
+  if (x.kaynak === "sira") {
+    return acikFiltreEslesir(x.kayit, aranan);
+  }
+  if (!String(aranan || "").trim()) {
+    return true;
+  }
+  if (destekOturumuMu()) {
+    return false;
+  }
+  return aramaKabulSonuclari([x.kayit], aranan, kantarPlakasi).length > 0;
+}
+
+/** YD21 (B3): tek liste "Boş dönüşü beklenen araçlar (M)" + altta ayrı küçük grup "İsim bekleyenler". */
 function acikTartimlarKarti() {
   const kart = el("section", "kart panel-kantar-kart panel-kantar-aciklar");
-  const tumu = acikTartimlar(kp.veri && kp.veri.sira ? kp.veri.sira : []);
-  kart.append(el("h3", "panel-kasa-baslik", "2. Tartım · Açık Tartımlar (" + tumu.length + ")"));
+  kart.id = "kantar-bekleyenler";
+  const kabuller = kp.veri && Array.isArray(kp.veri.kabuller) && kabulAcikMi() && kp.kabulYardimci ? kp.veri.kabuller : [];
+  const { daraBekleyen, isimBekleyen } = bekleyenAraclar(kp.veri && kp.veri.sira ? kp.veri.sira : [], kabuller);
+  kart.append(el("h3", "panel-kasa-baslik", "Boş dönüşü beklenen araçlar (" + daraBekleyen.length + ")"));
+  // YD21 (B5): darası kaydedilen araç listeden düşer; onayı listenin başında, kaydedilen yerin hemen üstünde görünür.
+  if (kp.sonOnay && kp.sonOnay.tur === "cikis") {
+    kart.append(onayBandiKarti());
+  }
 
   const ara = el("input", "panel-kantar-ara");
   ara.type = "search";
   ara.id = "kantar-acik-ara";
   ara.autocomplete = "off";
   ara.placeholder = "Plaka, isim, kod ya da sıra no süz…";
-  ara.setAttribute("aria-label", "Açık tartımlarda ara");
+  ara.setAttribute("aria-label", "Bekleyen araçlarda ara");
   ara.value = kp.acikAra;
 
   const listeKap = el("div", "panel-kantar-acik-liste");
+  const isimKap = el("div", "panel-kantar-isim-bekleyen");
   const listeCiz = () => {
     listeKap.textContent = "";
-    const suzulen = tumu.filter((s) => acikFiltreEslesir(s, kp.acikAra));
-    // YD21 (A3): aranan plaka isim bekleyen bir kabuldeyse o da bulunur (destek oturumunda plaka aranmaz).
-    const destek = Boolean(kp.veri && kp.veri.destek);
-    const kabulBulunan = destek ? [] : aramaKabulSonuclari(kp.veri ? kp.veri.kabuller : null, kp.acikAra, kantarPlakasi);
-    for (const x of kabulBulunan) {
-      const satir = el("div", "panel-kantar-acik-kart panel-kantar-kabul-bulunan");
-      const bilgi = el("div", "panel-kantar-acik-sol");
-      bilgi.append(el("strong", "panel-kantar-acik-plaka", kantarPlakasi(x.s)), el("span", "not", x.durumAd));
-      satir.append(bilgi, dugme("Kantarda göster", "kucuk", () => kantarKaydinaGit({ kaynak: "kabul", id: x.s.id })));
-      listeKap.append(satir);
-    }
-    if (!suzulen.length && kabulBulunan.length) {
-      return;
-    }
+    isimKap.textContent = "";
+    const suzulen = daraBekleyen.filter((x) => bekleyenFiltreEslesir(x, kp.acikAra));
     if (!suzulen.length) {
-      const metin = tumu.length
-        ? "Aramanla eşleşen açık tartım yok."
-        : "Şu an havuzda dara bekleyen araç yok. 1. Tartım kutusundan brüt tartım açabilirsin.";
+      const metin = daraBekleyen.length
+        ? "Aramanla eşleşen araç yok."
+        : "Şu an boş dönüşü beklenen araç yok. Dolu araç gelince yukarıdaki karttan kaydet.";
       listeKap.append(el("p", "not", metin));
-      return;
     }
-    const tekAcik = suzulen.length === 1 && kp.seciliAcikId === null ? suzulen[0].id : kp.seciliAcikId;
-    for (const s of suzulen) {
-      listeKap.append(bekleyenSatirKarti(s, Number(tekAcik) === Number(s.id)));
+    const siraSuzulen = suzulen.filter((x) => x.kaynak === "sira");
+    const tekAcik = suzulen.length === 1 && siraSuzulen.length === 1 && kp.seciliAcikId === null ? siraSuzulen[0].id : kp.seciliAcikId;
+    for (const x of suzulen) {
+      if (x.kaynak === "sira") {
+        listeKap.append(bekleyenSatirKarti(x.kayit, Number(tekAcik) === Number(x.id)));
+      } else {
+        listeKap.append(kabulSatirKarti(x.kayit, true));
+      }
+    }
+    const isimSuzulen = isimBekleyen.filter((x) => bekleyenFiltreEslesir(x, kp.acikAra));
+    if (isimBekleyen.length) {
+      isimKap.append(el("h4", "panel-kantar-alt-baslik", "İsim bekleyenler (" + isimBekleyen.length + ")"));
+      isimKap.append(el("p", "not", "Darası girilmiş dökme araçlar ve parçalı araçlar: mal sahibi yazılınca sıraya girer."));
+      if (!isimSuzulen.length) {
+        isimKap.append(el("p", "not", "Aramanla eşleşen araç yok."));
+      }
+      for (const x of isimSuzulen) {
+        isimKap.append(kabulSatirKarti(x.kayit, false));
+      }
     }
   };
   ara.addEventListener("input", () => {
@@ -2536,16 +2708,140 @@ function acikTartimlarKarti() {
     listeCiz();
   });
 
-  if (tumu.length || (kp.veri && Array.isArray(kp.veri.kabuller) && kp.veri.kabuller.length)) {
+  if (daraBekleyen.length || isimBekleyen.length) {
     kart.append(ara);
   }
   listeCiz();
-  kart.append(listeKap);
+  kart.append(listeKap, isimKap);
   return kart;
 }
 
 function kantarIstasyonModuMu() {
   return Boolean(kp.veri && !kp.veri.cevrimdisi && kp.veri.destek !== true && kp.veri.cihaz && kp.veri.cihaz.rol === "kantar" && kabulAcikMi());
+}
+
+/** YD21 (B4): kantar bağlıyken bugünkü gösterge; bağlı değilken tek satır "Kantar bağlı değil, elle yaz · Bağlan". */
+function gostergeKarti() {
+  const bagli = kp.baglantiDurum === "bagli";
+  if (!bagli) {
+    const satir = el("section", "kart panel-kantar-kart panel-kantar-ust-kart panel-kantar-ust-tek");
+    satir.id = "kantar-gosterge";
+    const metin = kp.baglantiDurum === "koptu" ? "Kantar bağlantısı koptu, elle yaz" : "Kantar bağlı değil, elle yaz";
+    const yazi = el("span", "panel-kantar-tek-metin", metin);
+    yazi.id = "kantar-sayfa-canli";
+    satir.append(yazi);
+    if (serialSupported()) {
+      const bag = dugme("Bağlan", "kucuk", baglanTikla);
+      bag.id = "kantar-baglan-dugme";
+      satir.append(bag);
+    }
+    return satir;
+  }
+  const gostergeKart = el("section", "kart panel-kantar-kart panel-kantar-ust-kart");
+  gostergeKart.id = "kantar-gosterge";
+  const ust = el("div", "panel-kantar-ust");
+  const sol = el("div");
+  sol.append(el("span", "not", "Kantar göstergesi"));
+  const okumaVar = Boolean(kp.sonOkuma);
+  const deger = el("strong", "panel-kantar-deger" + (okumaVar && kp.sonOkuma.kararli ? " kararli" : ""), okumaVar ? sayiMetin(kp.sonOkuma.kg) + " kg" : "–");
+  deger.id = "kantar-sayfa-deger";
+  const canli = el("p", "not", canliDurumMetni());
+  canli.id = "kantar-sayfa-canli";
+  sol.append(deger, canli);
+  ust.append(sol);
+  const ustDugmeler = el("div", "dugmeler");
+  ustDugmeler.append(sesDugmesi());
+  const dugmeB = dugme("Bağlantıyı kes", "ana", baglanTikla);
+  dugmeB.id = "kantar-baglan-dugme";
+  ustDugmeler.append(dugmeB);
+  ust.append(ustDugmeler);
+  gostergeKart.append(ust);
+  return gostergeKart;
+}
+
+function sesDugmesi() {
+  const sesD = dugme(sesAcikMi() ? "Ses: Açık" : "Ses: Kapalı", "kucuk", () => {
+    kp.sesAcik = !sesAcikMi();
+    kantarSesAcikKaydet(depoOku(), kp.sesAcik);
+    sesD.textContent = kp.sesAcik ? "Ses: Açık" : "Ses: Kapalı";
+    sesD.setAttribute("aria-pressed", kp.sesAcik ? "true" : "false");
+    if (kp.sesAcik) {
+      sesCal("kararli");
+    }
+  });
+  sesD.id = "kantar-ses-dugme";
+  sesD.setAttribute("aria-pressed", sesAcikMi() ? "true" : "false");
+  return sesD;
+}
+
+/** YD21 (B4): seri kablo ayarları (ve kantar bağlı değilken ses) sayfanın en altında kapalı bölüm. */
+function altAyarKarti() {
+  const kart = el("section", "kart panel-kantar-kart panel-kantar-alt-ayar");
+  const detay = seriAyarFormu();
+  if (kp.baglantiDurum !== "bagli") {
+    const sesKutu = el("div", "dugmeler");
+    sesKutu.append(sesDugmesi());
+    detay.append(sesKutu);
+  }
+  kart.append(detay);
+  return kart;
+}
+
+/** YD21 (B1): "Bugün gelen N araç · toplam X kg · darası eksik M" (yalnız eldeki /gun verisinden). */
+function bugunSeridi() {
+  const ozet = bugunOzeti(kp.veri);
+  const serit = el("section", "panel-kantar-bugun");
+  serit.id = "kantar-bugun";
+  serit.setAttribute("aria-label", "Bugün");
+  serit.append(el("strong", "panel-kantar-bugun-etiket", "BUGÜN"), el("span", "panel-kantar-bugun-metin", bugunMetni(ozet)));
+  if (ozet.kesinDegil) {
+    serit.append(el("span", "not panel-kantar-bugun-not", BUGUN_KESIN_DEGIL));
+  }
+  return serit;
+}
+
+/** YD21 (B2): tek giriş kartı "Dolu araç geldi" — üç seçim, aynı anda yalnız biri açık. */
+function girisKarti() {
+  const kabulVar = kabulAcikMi() && Boolean(kp.kabulYardimci) && !destekOturumuMu();
+  const secimler = girisSecimleri(kantarAcikMi(), kabulVar);
+  const uyari = cevrimdisiKantarUyariGerekliMi();
+  if (!secimler.length) {
+    return uyari ? cevrimdisiGirisUyariKarti() : null;
+  }
+  kp.girisSecim = girisSecimiSec(kp.girisSecim, secimler);
+  const kart = el("section", "kart panel-kantar-kart panel-kantar-giris-kart");
+  kart.id = "kantar-giris-kart";
+  kart.append(el("h3", "panel-kasa-baslik", "Dolu araç geldi"));
+  if (secimler.length > 1) {
+    const grup = el("div", "panel-kantar-secim");
+    grup.setAttribute("role", "group");
+    grup.setAttribute("aria-label", "Araç nasıl kaydedilsin");
+    for (const anahtar of secimler) {
+      const secili = anahtar === kp.girisSecim;
+      const b = dugme(GIRIS_SECIMLERI[anahtar].ad, "panel-kantar-secim-dugme" + (secili ? " ana" : ""), () => {
+        if (kp.girisSecim === anahtar) {
+          return;
+        }
+        // Seçim değişince yazılmış plaka ve brüt (kp.giris) korunur; kart yeniden çizilir.
+        kp.girisSecim = anahtar;
+        kantarSayfasiCiz(true);
+      });
+      b.dataset.secim = anahtar;
+      b.setAttribute("aria-pressed", secili ? "true" : "false");
+      grup.append(b);
+    }
+    kart.append(grup);
+  }
+  kart.append(el("p", "not panel-kantar-secim-aciklama", GIRIS_SECIMLERI[kp.girisSecim].aciklama));
+  if (kp.girisSecim === "sira") {
+    kart.append(uyari ? cevrimdisiGirisUyariKarti() : girisTartimKarti());
+  } else {
+    if (uyari && !kantarAcikMi()) {
+      kart.append(cevrimdisiGirisUyariKarti());
+    }
+    kart.append(kp.kabulYardimci.girisFormu(kp.girisSecim, kp.giris));
+  }
+  return kart;
 }
 
 function kantarSayfasiCiz(zorla = false) {
@@ -2561,63 +2857,22 @@ function kantarSayfasiCiz(zorla = false) {
     return;
   }
   kap.textContent = "";
-
-  const gostergeKart = el("section", "kart panel-kantar-kart panel-kantar-ust-kart");
-  const ust = el("div", "panel-kantar-ust");
-  const sol = el("div");
-  sol.append(el("span", "not", "Kantar göstergesi"));
-  const bagli = kp.sonOkuma && kp.baglantiDurum === "bagli";
-  const deger = el("strong", "panel-kantar-deger" + (bagli && kp.sonOkuma.kararli ? " kararli" : ""), bagli ? sayiMetin(kp.sonOkuma.kg) + " kg" : "–");
-  deger.id = "kantar-sayfa-deger";
-  const canli = el("p", "not", canliDurumMetni());
-  canli.id = "kantar-sayfa-canli";
-  sol.append(deger, canli);
-  ust.append(sol);
-
-  const ustDugmeler = el("div", "dugmeler");
-  const sesD = dugme(sesAcikMi() ? "Ses: Açık" : "Ses: Kapalı", "kucuk", () => {
-    kp.sesAcik = !sesAcikMi();
-    kantarSesAcikKaydet(depoOku(), kp.sesAcik);
-    sesD.textContent = kp.sesAcik ? "Ses: Açık" : "Ses: Kapalı";
-    sesD.setAttribute("aria-pressed", kp.sesAcik ? "true" : "false");
-    if (kp.sesAcik) {
-      sesCal("kararli");
-    }
-  });
-  sesD.id = "kantar-ses-dugme";
-  sesD.setAttribute("aria-pressed", sesAcikMi() ? "true" : "false");
-  ustDugmeler.append(sesD);
-  if (serialSupported()) {
-    const dugmeB = dugme(kp.baglantiDurum === "bagli" ? "Bağlantıyı kes" : "Kantara bağlan", "ana", baglanTikla);
-    dugmeB.id = "kantar-baglan-dugme";
-    ustDugmeler.append(dugmeB);
+  kap.append(gostergeKarti());
+  if (kp.veri) {
+    kap.append(bugunSeridi());
   }
-  ust.append(ustDugmeler);
-  gostergeKart.append(ust, seriAyarFormu());
-  kap.append(gostergeKart);
-
-  const bant = onayBandiKarti();
-  if (bant) {
-    kap.append(bant);
+  const giris = girisKarti();
+  if (giris) {
+    kap.append(giris);
   }
+  kap.append(acikTartimlarKarti(), altAyarKarti());
+}
 
-  if (kabulAcikMi() && kp.kabulSlotDinleyici) {
-    const slot = el("section", "kart kabul-bolum");
-    slot.id = "kantar-kabul-slot";
-    slot.setAttribute("aria-label", "Mal kabul");
-    kap.append(slot);
-    kp.kabulSlotDinleyici(slot);
+/** YD21: kabulPanel kendi işinden sonra (dara, mal sahibi, iptal) Kantar sayfasını yeniden çizdirir. */
+export function kantarSayfaYenile(zorla = false) {
+  if (kp.sayfa === "kantar") {
+    kantarSayfasiCiz(zorla);
   }
-
-  const istasyon = el("div", "panel-kantar-istasyon");
-  if (cevrimdisiKantarUyariGerekliMi()) {
-    istasyon.append(cevrimdisiGirisUyariKarti(), acikTartimlarKarti());
-  } else if (kantarAcikMi()) {
-    istasyon.append(girisTartimKarti(), acikTartimlarKarti());
-  } else {
-    istasyon.append(acikTartimlarKarti());
-  }
-  kap.append(istasyon);
 }
 
 /** YD12: kabulPanel ve kantarIstasyon Web Serial / yerel kararlı okumasını ve plaka hafızasını paylaşır. */

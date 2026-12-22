@@ -2,7 +2,7 @@
 // - YD19 çevrimdışı satırı görünürken tazelik.js'in "Bağlantı yok" bandı gizlenir; "Başlat/Bitti kapalı" satırın sonuna
 //   ve açılır ayrıntıya taşınır.
 // - Satır görünmezken (saha, satır kurulmamış) "Bağlantı yok" bandı eskisi gibi çalışır.
-// - Kantar ve bakım metinleri yerden bağımsız ("Soldaki / sağdaki" yok); sürüm zs-66.
+// - Kantar ve bakım metinleri yerden bağımsız ("Soldaki / sağdaki" yok); sürüm zs-67.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -167,13 +167,14 @@ E.cevrimdisiEkranSifirla();
 {
   const kantar = readFileSync(join(js, "kantarPanel.js"), "utf8");
   const bakim = readFileSync(join(js, "bakim.js"), "utf8");
-  check(kantar.includes("Şu an havuzda dara bekleyen araç yok. 1. Tartım kutusundan brüt tartım açabilirsin."), "kantar boş liste metni yerden bağımsız");
+  // YD21 (B3): liste "Boş dönüşü beklenen araçlar" oldu, "1. Tartım kutusu" yok; boş liste metni yine yerden bağımsız.
+  check(kantar.includes("Şu an boş dönüşü beklenen araç yok. Dolu araç gelince yukarıdaki karttan kaydet."), "kantar boş liste metni yerden bağımsız");
   check(!/[Ss]oldaki|[Ss]ağdaki/.test(kantar) && !/soldan makine/.test(bakim), "kantar ve bakımda Soldaki / sağdaki yok");
 }
 {
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SURUM, "zs-66", "surum.js = zs-66");
-  check(sw.includes('const SURUM = "zs-66";'), "sw.js = zs-66");
+  esit(SURUM, "zs-67", "surum.js = zs-67");
+  check(sw.includes('const SURUM = "zs-67";'), "sw.js = zs-67");
 }
 
 if (bad) {

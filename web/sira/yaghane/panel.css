@@ -858,6 +858,52 @@ html.yeni-panel .panel-uretici-araclar { margin: 0 0 10px; font-weight: 600; col
   html.yeni-panel .panel-kantar-istasyon { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel .panel-kantar-detay-ic { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------------- YD21: sade Kantar sayfası (ofis) */
+/* Alan adları en az 16 px, düğmeler en az 48 px (kimlik seçicisi sınıf kurallarının önüne geçer). */
+html.yeni-panel #kantar-sayfa-kap label,
+html.yeni-panel #kantar-sayfa-kap summary { font-size: 16px; }
+html.yeni-panel #kantar-sayfa-kap button { min-height: 48px; }
+html.yeni-panel .panel-kantar-ust-tek {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 18px;
+}
+html.yeni-panel .panel-kantar-tek-metin { font-size: 16px; font-weight: 700; }
+html.yeni-panel .panel-kantar-bugun {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 18px;
+  border-radius: var(--p-kose); background: #F1F8EC; border: 1px solid #C8E2B8; font-size: 17px; color: #12390D;
+}
+html.yeni-panel .panel-kantar-bugun-etiket { font-weight: 800; letter-spacing: 0.06em; color: #1E5B17; }
+html.yeni-panel .panel-kantar-bugun-metin { font-weight: 700; font-variant-numeric: tabular-nums; }
+html.yeni-panel .panel-kantar-bugun-not { flex-basis: 100%; margin: 0; font-size: 14px; }
+html.yeni-panel .panel-kantar-secim {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 8px 0 4px;
+}
+html.yeni-panel .panel-kantar-secim-dugme { min-height: 52px; font-size: 16px; font-weight: 700; }
+html.yeni-panel .panel-kantar-secim-aciklama { margin: 4px 0 12px; font-size: 15px; line-height: 1.45; }
+html.yeni-panel .panel-kantar-brut-onay {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px;
+  background: #FFF2DC; border: 2px solid #D47A1E; color: #6E3B00; font-size: 16px;
+}
+html.yeni-panel .panel-kantar-brut-onay .dugmeler { margin: 0; }
+html.yeni-panel .panel-kantar-satir-onay {
+  margin: 0; padding: 10px 14px; border-radius: 10px; background: #E4F4DC; border: 2px solid #2D7A1E;
+  color: #12390D; font-size: 16px; font-weight: 700;
+}
+html.yeni-panel .panel-kantar-giris-kart .panel-kantar-onay { margin-top: 12px; }
+html.yeni-panel .panel-kantar-aciklar .panel-kantar-onay { margin: 10px 0 4px; }
+html.yeni-panel div.panel-kantar-acik-baslik { flex-wrap: wrap; align-items: center; }
+html.yeni-panel .panel-kantar-acik-sol { flex: 1 1 200px; }
+html.yeni-panel .panel-kantar-acik-dugmeler { margin: 0; flex: 0 0 auto; }
+html.yeni-panel .panel-kantar-acik-ad { font-size: 16px; font-weight: 700; }
+html.yeni-panel .panel-kantar-acik-ad.isim-bekliyor { color: #8A5A00; font-weight: 600; }
+html.yeni-panel .panel-kantar-isim-bekleyen { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+html.yeni-panel .panel-kantar-isim-bekleyen:empty { display: none; }
+html.yeni-panel .panel-kantar-alt-baslik { margin: 0; font-size: 17px; }
+html.yeni-panel .panel-kantar-alt-ayar { padding: 8px 22px; }
+html.yeni-panel .panel-kantar-alt-ayar .panel-kantar-ayar { margin-top: 0; }
+html.yeni-panel .kabul-kantar-form { border: 0; padding: 0; background: transparent; }
+html.yeni-panel .kabul-box-dara-not { margin: 0; font-size: 15px; }
+html.yeni-panel .panel-kantar-kaydet-satir { display: flex; flex-direction: column; gap: 10px; }
 /* ---------------------------------------------------------------- T11: otomatik SMS */
 html.yeni-panel .panel-sms-ayar { max-width: 720px; }
 html.yeni-panel .panel-sms-izin { margin-top: 8px; }
