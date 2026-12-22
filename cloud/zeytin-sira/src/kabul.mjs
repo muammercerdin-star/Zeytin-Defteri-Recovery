@@ -1245,6 +1245,55 @@ async function kabulIptal(env, o, kabulId, simdi, baglam) {
   return { durum: 200, sonuc: { id: kabulId, durum: "iptal" } };
 }
 
+/**
+ * YD22 (2): isim bekleyen DÖKME aracın brüt kilosunu düzeltir (POST /api/yaghane/kabul/:id/brut).
+ * Gövde yalnız op_id ve brut_kg alır. Yalnız kendi fabrikası, tur=dokme, durum=isim_bekliyor, dara_kg boş ve bağlı
+ * sıra satırı yokken değişir; koşullar UPDATE'in WHERE kısmında da vardır, değişen satır 0 ise 409. Göç gerekmez.
+ */
+async function kabulBrutDuzelt(env, o, kabulId, veri, simdi, baglam) {
+  const { Hata } = baglam;
+  for (const alan of Object.keys(veri || {})) {
+    if (alan !== "op_id" && alan !== "brut_kg") {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Bu istek yalnız brüt kilo alır.");
+    }
+  }
+  const brut = sayi(veri.brut_kg, 1, 200000);
+  if (brut === null) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Brüt kilo 1 ile 200.000 kg arasında olmalı.");
+  }
+  const k = await env.DB.prepare(
+    "SELECT id, tur, durum, brut_kg, dara_kg FROM kabul WHERE id = ? AND yaghane_id = ?"
+  )
+    .bind(kabulId, o.yaghane_id)
+    .first();
+  if (!k) {
+    throw new Hata(404, "YOK", "Bu kabul kaydı bulunamadı.");
+  }
+  if (k.tur !== "dokme" || k.durum !== "isim_bekliyor" || !bosIse(k.dara_kg)) {
+    throw new Hata(409, "CAKISMA", "Bu aracın kilosu artık buradan düzeltilemez.");
+  }
+  const r = await env.DB.prepare(
+    "UPDATE kabul SET brut_kg = ?, tartim_kaynak = 'ELLE' " +
+      "WHERE id = ? AND yaghane_id = ? AND tur = 'dokme' AND durum = 'isim_bekliyor' AND dara_kg IS NULL " +
+      "AND NOT EXISTS (SELECT 1 FROM sira s WHERE s.yaghane_id = kabul.yaghane_id AND s.kabul_id = kabul.id)"
+  )
+    .bind(brut, kabulId, o.yaghane_id)
+    .run();
+  if (!r.meta || r.meta.changes !== 1) {
+    throw new Hata(409, "CAKISMA", "Bu aracın kilosu artık buradan düzeltilemez.");
+  }
+  await izOlayiYaz(env.DB, o, {
+    simdi,
+    kod: "TARTIM_DEGISTI",
+    kabul_id: kabulId,
+    eski: bosIse(k.brut_kg) ? null : Number(k.brut_kg),
+    yeni: brut,
+    islem: "kabul",
+  });
+  await veriSurumArtir(env.DB, o.yaghane_id);
+  return { durum: 200, sonuc: { id: kabulId, brut_kg: brut, tartim_kaynak: "ELLE" } };
+}
+
 /** Tüm /api/yaghane/kabul* isteklerini yönlendirir; eşleşmezse null döner. */
 export async function kabulIstegi(yol, yontem, request, env, simdi, baglam) {
   if (!yol.startsWith("/api/yaghane/kabul")) {
@@ -1270,7 +1319,7 @@ export async function kabulIstegi(yol, yontem, request, env, simdi, baglam) {
     anahtarIziDenetle(request, o, veri, Hata);
     return tekSefer(env, o, veri, simdi, () => kabulAc(request, env, o, veri, simdi, baglam));
   }
-  const m = /^\/api\/yaghane\/kabul\/([0-9]{1,12})\/(parca|dara|kapat|iptal)$/.exec(yol);
+  const m = /^\/api\/yaghane\/kabul\/([0-9]{1,12})\/(parca|dara|kapat|iptal|brut)$/.exec(yol);
   if (m && yontem === "POST") {
     await kabulAcikGerekli(env.DB, o.yaghane_id, Hata);
     const id = Number(m[1]);
@@ -1286,6 +1335,9 @@ export async function kabulIstegi(yol, yontem, request, env, simdi, baglam) {
       }
       if (eylem === "kapat") {
         return kabulKapat(env, o, id, veri, simdi, baglam);
+      }
+      if (eylem === "brut") {
+        return kabulBrutDuzelt(env, o, id, veri, simdi, baglam);
       }
       return kabulIptal(env, o, id, simdi, baglam);
     });

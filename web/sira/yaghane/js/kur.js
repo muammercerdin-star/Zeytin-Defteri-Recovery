@@ -3,6 +3,7 @@
 // sunucuya, D1'e, günlüğe ya da hata bildirimine HİÇ gönderilmez.
 import { parolaYaz } from "./anahtar.js";
 import { anahtarPaketiAc, davetParcala, ecdhAnahtarUret, eslesmeKodu, kurAdimMetinleri } from "./eslesme.js";
+import { kurKapisi, kullaniciOturumuVarMi } from "./kurKapisi.js";
 import { kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import { depo } from "./ortak.js";
 import { SURUM } from "./surum.js";
@@ -13,6 +14,7 @@ const k = {
   kamera: null,
   kurulumIstemi: null,
   suruyor: false,
+  oturumDenetimi: null,
 };
 
 function $(id) {
@@ -101,6 +103,36 @@ function hashTemizle() {
   }
 }
 
+/**
+ * YD22 (10): kullanıcı oturumu sorusu. Okutma kartı gizlenir, soru kartı açılır; "Bu cihazı kur" → true,
+ * "Vazgeç" → false. Davet bu aşamada harcanmamıştır (/api/kur/esles henüz çağrılmadı).
+ */
+function oturumSorusu(metin) {
+  const kart = $("kur-oturum-soru");
+  const metinEl = $("kur-oturum-soru-metin");
+  const devam = $("kur-oturum-devam");
+  const vazgec = $("kur-oturum-vazgec");
+  if (!kart || !metinEl || !devam || !vazgec) {
+    return Promise.resolve(true);
+  }
+  metinEl.textContent = metin;
+  $("kur-okut-kart").classList.add("gizli");
+  kart.classList.remove("gizli");
+  return new Promise((coz) => {
+    const bitir = (sonuc) => {
+      devam.removeEventListener("click", evet);
+      vazgec.removeEventListener("click", hayir);
+      kart.classList.add("gizli");
+      coz(sonuc);
+    };
+    const evet = () => bitir(true);
+    const hayir = () => bitir(false);
+    devam.addEventListener("click", evet);
+    vazgec.addEventListener("click", hayir);
+    devam.focus();
+  });
+}
+
 async function eslesmeyiBaslat(hamMetin) {
   if (k.suruyor) {
     return;
@@ -121,6 +153,24 @@ async function eslesmeyiBaslat(hamMetin) {
     iptalUyari.classList.add("gizli");
   }
   hashTemizle();
+  const oncekiBilgi = $("kur-oturum-bilgi");
+  if (oncekiBilgi) {
+    oncekiBilgi.classList.add("gizli");
+  }
+  // YD22 (10): üç yol (yapıştırma, QR, bağlantı) aynı kapıdan geçer; kullanıcı oturumu açıksa esles'ten önce sorulur.
+  if (!k.oturumDenetimi) {
+    k.oturumDenetimi = kullaniciOturumuVarMi();
+  }
+  const devam = await kurKapisi({ denetim: k.oturumDenetimi, sor: oturumSorusu });
+  if (!devam) {
+    k.suruyor = false;
+    $("kur-okut-kart").classList.remove("gizli");
+    const bilgi = $("kur-oturum-bilgi");
+    if (bilgi) {
+      bilgi.classList.remove("gizli");
+    }
+    return;
+  }
   let cift;
   try {
     cift = await ecdhAnahtarUret();
@@ -276,6 +326,8 @@ function kurBaslat() {
   if (arama.get("iptal") === "1") {
     $("kur-iptal-uyari").classList.remove("gizli");
   }
+  // YD22 (10): oturum denetimi sayfa açılınca bir kez başlar (davet okutulmadan; davet parçası gönderilmez).
+  k.oturumDenetimi = kullaniciOturumuVarMi();
   const kutuYer = $("kur-kutu-yer");
   const kutu = okutmaKutusu({
     etiket: "Davet bağlantısı",

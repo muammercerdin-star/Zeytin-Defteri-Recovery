@@ -45,6 +45,37 @@ export function girisHedefi(rol, arama = "", cihaz = null) {
   return "/yaghane/ofis.html";
 }
 
+/** YD22 (11): iptal sayfasındaki "Kullanıcı girişi yap" bağlantısı (/yaghane/?kullanici=1). */
+export function kullaniciGirisiIstendiMi(arama = "") {
+  try {
+    return new URLSearchParams(String(arama || "")).get("kullanici") === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * YD22 (11): /gun'u ortak api() yerine düz fetch ile sorar; 401 CIHAZ_IPTAL'da /kur/?iptal=1'e YÖNLENDİRMEZ.
+ * Dönen: { status, body } ya da ağ hatasında null. (İptalde yerel anahtar zaten /kur'a düşülmeden önce silinmişti.)
+ */
+export async function gunYonlendirmesizSor(getir = typeof fetch === "function" ? fetch : null) {
+  if (typeof getir !== "function") {
+    return null;
+  }
+  try {
+    const res = await getir("/api/yaghane/gun", { method: "GET", credentials: "same-origin", cache: "no-store" });
+    let body = null;
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
+    return { status: Number(res.status), body };
+  } catch {
+    return null;
+  }
+}
+
 /** YD17 (M5): çıkıştan sonra bir kez "Çıkış yapıldı. Fabrika anahtarı bu cihazdan silindi." (sessionStorage; sunucuya gitmez). */
 function cikisBilgisiGoster(form) {
   let metin = null;
@@ -68,8 +99,11 @@ function cikisBilgisiGoster(form) {
 async function basla() {
   qrAnahtariniAl();
   const arama = window.location.search;
-  const acik = await api("/api/yaghane/gun").catch(() => null);
-  if (acik && acik.status === 200) {
+  // YD22 (11): ?kullanici=1 ile açılınca iptal edilmiş cihaz çerezi /kur'a geri atmaz: 200 → bugünkü hedef, 401 → form.
+  const acik = kullaniciGirisiIstendiMi(arama)
+    ? await gunYonlendirmesizSor()
+    : await api("/api/yaghane/gun").catch(() => null);
+  if (acik && acik.status === 200 && acik.body && acik.body.ben) {
     window.location.replace(girisHedefi(acik.body.ben.rol, arama, acik.body.cihaz));
     return;
   }

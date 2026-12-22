@@ -19,8 +19,19 @@
 <main class="kur-ana">
   <p class="fabrika">Yağhane cihaz kurulumu</p>
   <h1 id="kur-baslik">Hoş geldiniz</h1>
-  <div id="kur-iptal-uyari" class="hata gizli" role="alert">Bu cihazın yetkisi iptal edildi. Patrondan yeni davet isteyin.</div>
+  <div id="kur-iptal-uyari" class="hata gizli" role="alert">Bu cihazın yetkisi iptal edildi. Patrondan yeni davet isteyin.
+    <a id="kur-kullanici-giris" class="kur-kullanici-giris" href="/yaghane/?kullanici=1">Kullanıcı girişi yap</a></div>
   <div id="kur-hata" class="hata gizli" role="alert"></div>
+
+  <section id="kur-oturum-soru" class="kart gizli" role="alertdialog" aria-labelledby="kur-oturum-soru-metin">
+    <h2>Kullanıcı girişi açık</h2>
+    <p id="kur-oturum-soru-metin"></p>
+    <div class="dugmeler">
+      <button id="kur-oturum-vazgec" type="button">Vazgeç</button>
+      <button id="kur-oturum-devam" class="ana" type="button">Bu cihazı kur</button>
+    </div>
+  </section>
+  <p id="kur-oturum-bilgi" class="not gizli" role="status">Kurulum yapılmadı; davet hâlâ geçerli. Kurmak için daveti yeniden okutun ya da yapıştırın.</p>
 
   <section id="kur-okut-kart" class="kart">
     <h2>Davet okut ya da yapıştır</h2>

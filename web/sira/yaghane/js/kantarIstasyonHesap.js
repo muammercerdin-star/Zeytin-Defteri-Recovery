@@ -8,6 +8,7 @@ import {
   tumDaraBekleyenler,
 } from "./kabulHesap.js";
 import { farkTartimHesapla } from "./aracHesap.js";
+import { bugunOzeti } from "./kantarBekleyen.js";
 import { acikTartimlar, plakaAnahtar, plakaBicimle, plakaEslesmeBul, sayiOku } from "./kantar.js";
 import { telefonDuzelt } from "./telefon.js";
 import { sonIslemZamani } from "./telefonHesap.js";
@@ -140,26 +141,20 @@ export function k4DaraListesi(sira, kabuller) {
   );
 }
 
-/** K1 alt özet: bugün araç, bugün net kg, sırada kişi. */
-export function k1GunOzeti(sira, kabuller, ozet) {
-  const aktifKabuller = (Array.isArray(kabuller) ? kabuller : []).filter((k) => k && k.durum !== "iptal");
-  const kabulIdler = new Set(aktifKabuller.map((k) => Number(k.id)));
-  const aktifSira = (Array.isArray(sira) ? sira : []).filter((s) => s && s.durum !== "iptal");
-  let kabulDisiArac = 0;
-  let toplamNet = 0;
-  for (const s of aktifSira) {
-    if (!s.kabul_id || !kabulIdler.has(Number(s.kabul_id))) {
-      kabulDisiArac += 1;
-    }
-    const kg = Number(s.kg);
-    if (Number.isFinite(kg) && kg > 0) {
-      toplamNet += kg;
-    }
-  }
+/**
+ * K1 alt özet (YD22 (4)): ofis Kantar sayfasıyla aynı hesap (bugunOzeti) — yalnız bugünün fabrika gününde kantardan
+ * geçen araçlar; kabulden sıraya geçen araç bir kez; darası eksik araç brütle sayılır ve etiket "Bugün kilo" olur.
+ * veri: /gun cevabı (gun, sira, kabuller, ozet). Dönen: { bugunArac, bugunKg, daraEksik, kgEtiket, siradaKisi }.
+ */
+export function k1GunOzeti(veri) {
+  const o = bugunOzeti(veri || null);
+  const daraEksik = Number(o.daraEksik || 0);
   return {
-    bugunArac: aktifKabuller.length + kabulDisiArac,
-    bugunNetKg: Math.round(toplamNet),
-    siradaKisi: Number((ozet && ozet.bekleyen) || 0),
+    bugunArac: o.arac,
+    bugunKg: Number(o.kg || 0),
+    daraEksik,
+    kgEtiket: daraEksik > 0 ? "Bugün kilo" : "Bugün net",
+    siradaKisi: Number((veri && veri.ozet && veri.ozet.bekleyen) || 0),
   };
 }
 
@@ -531,11 +526,16 @@ export function k4SmsBilgiMetni({ secili, veri, ad, netKg }) {
   if (!secili) {
     return "";
   }
+  const sms = veri && veri.sms;
+  const smsKapali = smsKayitKapaliMi(veri);
   if (secili.kaynak === "kabul") {
+    // YD22 (7): SMS kapalıyken "SMS sıraya alınır" yazılmaz.
+    if (smsKapali) {
+      return "İsim henüz girilmedi. Onaylayınca yalnız boş araç darası kaydedilir; isim girilince araç sıraya alınır.";
+    }
     return "İsim henüz girilmedi. Onaylayınca yalnız boş araç darası kaydedilir; isim girilince sıra ve SMS sıraya alınır.";
   }
-  const sms = veri && veri.sms;
-  if (!sms || !sms.acik || !sms.kayit_acik) {
+  if (smsKapali) {
     return "Otomatik kayıt SMS'i kapalı; onaylayınca yalnız net kilo kesinleşir.";
   }
   if (!(sms.saglayici_hazir || sms.kopru) || sms.durdu) {
@@ -556,20 +556,28 @@ export function k4SmsBilgiMetni({ secili, veri, ad, netKg }) {
   return "Onaylayınca " + kisi + " (onayı varsa) mal kabul SMS'i sıraya alınır.";
 }
 
+/** YD22 (7): otomatik kayıt SMS'i kapalı mı (SMS kapalı ya da kayıt SMS'i kapalı ya da /gun'da sms yok). */
+export function smsKayitKapaliMi(veri) {
+  const sms = veri && veri.sms;
+  return !sms || !sms.acik || !sms.kayit_acik;
+}
+
 /**
  * K5 SMS durum satırı (S5 + Karar 3):
  * Kantar cihazı SMS'i yalnız kuyruğa alır → yeşil "✓ SMS sıraya alındı".
  * Kuyruğa alınmadıysa turuncu neden: "SMS kapalı" / "sağlayıcı hazır değil" / "telefon yok".
  */
 export function k5SmsDurumu({ tur, veri, telGirildi, smsOnayli, smsSonuc, daraBekliyor }) {
+  const sms = veri && veri.sms;
+  const smsKapali = smsKayitKapaliMi(veri);
+  // YD22 (7): SMS kapalıyken isim bekleyen araçta (isim_bekliyor / on_dara) SMS satırı hiç çıkmaz.
   if (tur === "isim_bekliyor") {
-    return { renk: "turuncu", metin: "İsim ve dara sonrası SMS sıraya alınır" };
+    return smsKapali ? { renk: "", metin: "" } : { renk: "turuncu", metin: "İsim ve dara sonrası SMS sıraya alınır" };
   }
   if (tur === "on_dara") {
-    return { renk: "turuncu", metin: "İsim girilince SMS sıraya alınır" };
+    return smsKapali ? { renk: "", metin: "" } : { renk: "turuncu", metin: "İsim girilince SMS sıraya alınır" };
   }
-  const sms = veri && veri.sms;
-  if (!sms || !sms.acik || !sms.kayit_acik) {
+  if (smsKapali) {
     return { renk: "turuncu", metin: "SMS sıraya alınmadı · SMS kapalı" };
   }
   if (!(sms.saglayici_hazir || sms.kopru) || sms.durdu) {

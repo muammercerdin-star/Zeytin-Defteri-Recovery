@@ -84,3 +84,5 @@ node --no-warnings tests/sira_worker/yd19_3.mjs
 node --no-warnings tests/sira_worker/temizlik_ad.mjs
 # YD19.4 (B2): /rapor isteğe bağlı darasiz_sayi / darasiz_gunler (yalnız sayı; gün alanları değişmez; göçsüzde yok).
 node --no-warnings tests/sira_worker/yd19_4.mjs
+# YD22 (2): isim bekleyen dökme araçta brüt düzeltme (/kabul/:id/brut; WHERE koşulları, 409, tekSefer, cihaz izinleri, göçsüz).
+node --no-warnings tests/sira_worker/yd22.mjs

@@ -84,3 +84,6 @@ node --no-warnings tests/sira_web/yd19_5_arama.mjs
 node --no-warnings tests/sira_web/yd19_5_gun.mjs
 # YD21: Kantar sayfası — aynı araç iki kez açılmaz (sıra + kabul), arama kabulü bulur, tek giriş kartı, tek bekleyen listesi.
 node --no-warnings tests/sira_web/yd21_kantar.mjs
+# YD22: kantar tableti düzeltmeleri (brüt onayı, kiloyu düzelt, K2 kilo taşıma, K1 özeti = ofis, K4 alt bölüm, kaydırma/imleç,
+# SMS kapalı metinleri, tablet yazıları, ofis seçim adları, /kur oturum kapısı, iptal → kullanıcı girişi; zs-68).
+node --no-warnings tests/sira_web/yd22_kantar.mjs

@@ -153,13 +153,32 @@ export function plakaYazisi(o, plaka, simdi = Date.now()) {
 // ---------------------------------------------------------------- B1: BUGÜN şeridi
 
 /**
+ * YD22 (4): fabrika günü. /gun cevabının "gun" alanı (sunucu yaghaneGunu(simdi, gun_baslangic)); yoksa aynı hesap
+ * cevaptaki simdi ve ayar.gun_baslangic'ten yapılır. İkisi de yoksa null (gün süzgeci uygulanmaz).
+ */
+export function fabrikaGunu(veri) {
+  if (!veri) {
+    return null;
+  }
+  if (veri.gun) {
+    return veri.gun;
+  }
+  const simdi = Number(veri.simdi);
+  if (!Number.isFinite(simdi) || simdi <= 0) {
+    return null;
+  }
+  const baslangic = veri.ayar && veri.ayar.gun_baslangic ? veri.ayar.gun_baslangic : "05:00";
+  return yaghaneGunu(simdi, baslangic);
+}
+
+/**
  * Bugün gelen araçlar (yalnız eldeki /gun verisinden). Araç = bugünkü kabul (iptal değil) ya da kabulsüz, brütü olan
  * sıra satırı (kantardan geçen). Kabulden sıraya geçmiş araç (sira.kabul_id) kabul olarak BİR kez sayılır; kabulü
  * listede olmayan aynı kabul_id'li satırlar da tek araçtır. Brütsüz (elle kilo girilen) satırlar araç sayılmaz.
  * Kilo: darası alınmışsa net; darası eksikse brüt (kesinDegil). Dönen: { arac, kg, daraEksik, kesinDegil }.
  */
 export function bugunOzeti(veri) {
-  const gun = veri && veri.gun ? veri.gun : null;
+  const gun = fabrikaGunu(veri);
   const bugunMu = (o) => !gun || !o.gun || o.gun === gun;
   const sira = veri && Array.isArray(veri.sira) ? veri.sira.filter((s) => s && s.durum !== "iptal") : [];
   const kabuller = veri && Array.isArray(veri.kabuller) ? veri.kabuller.filter((k) => k && k.durum !== "iptal") : [];
@@ -237,15 +256,18 @@ export const BUGUN_KESIN_DEGIL = "Darası eksik araçların kilosu brüt yazıld
 
 // ---------------------------------------------------------------- B2: tek giriş kartı
 
-/** Seçimler: "sira" (Sıraya al, varsayılan), "dokme" (İsmi sonra yazılacak), "parcali" (Box / çuval, parçalı). */
+/**
+ * Seçimler: "sira" (Hemen sıraya al, varsayılan), "dokme" (İsmi gelince sıraya al), "parcali" (Box / çuval, parçalı).
+ * YD22 (9): yalnız seçim yazıları ve açıklamalar değişti; anahtarlar, formlar ve istekler aynı.
+ */
 export const GIRIS_SECIMLERI = {
   sira: {
-    ad: "Sıraya al",
+    ad: "Hemen sıraya al",
     aciklama: "Brütü kaydet, araç hemen sıraya girer; isim, telefon ve kasa isteğe bağlı.",
   },
   dokme: {
-    ad: "İsmi sonra yazılacak",
-    aciklama: "Dökme araç: brütü şimdi kaydet, mal sahibi sonra yazılınca sıraya girer.",
+    ad: "İsmi gelince sıraya al",
+    aciklama: "Dökme araç: brütü şimdi kaydet; mal sahibinin ismi yazılınca araç sıraya girer.",
   },
   parcali: {
     ad: "Box / çuval, parçalı",

@@ -1490,3 +1490,155 @@ html.kantar-istasyon-acik #panel-kabuk {
     font-size: 16px;
   }
 }
+
+/* ---------------------------------------------------------------- Kantar tableti düzeltmeleri (YD22) */
+/* K4: Brüt/Dara/Net, uyarı ve "Darayı onayla" ekranın altında sabit; içerikle akar, son satırı örtmez. */
+.ki-k4-alt {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--ki-zemin);
+  border-top: 1.5px solid var(--ki-cizgi);
+  box-shadow: 0 -10px 18px -12px rgba(12, 30, 42, 0.35);
+}
+
+.ki-k4-alt .ki-uclu {
+  padding: 12px 14px;
+}
+
+.ki-uclu-deger.brut {
+  font-size: 34px;
+}
+
+/* 20.000 kg üstü brüt onayı (dökme brüt, parçalı ilk tartım, kayıt düzeltme, kilo düzeltme) */
+.ki-brut-onay {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--ki-turuncu-zemin);
+  border: 2px solid var(--ki-turuncu);
+  color: var(--ki-turuncu-koyu);
+}
+
+.ki-brut-onay-metin {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.ki-brut-onay .dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ki-brut-onay .ki-cip {
+  min-height: 56px;
+  min-width: 120px;
+}
+
+/* K1: isim bekleyen dökme araçta küçük kilo düzeltme formu */
+.ki-kilo-duzelt {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1.5px dashed var(--ki-cizgi);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ki-kilo-duzelt-satir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.ki-kilo-duzelt-etiket {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ki-yazi);
+}
+
+.ki-kilo-duzelt-giris {
+  width: 180px;
+  max-width: 100%;
+}
+
+.ki-ozet-not {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ki-turuncu-koyu);
+}
+
+/* "Aracı tartmadan küçük kantara geç": düğme gibi görünür, en az 56 px */
+.ki-ikincil-bag {
+  min-height: 56px;
+  padding: 10px 20px;
+  border: 2px solid var(--ki-koyu, #0c1e2a);
+  background: var(--ki-kart);
+  color: var(--ki-yazi);
+  font-weight: 800;
+  box-shadow: 0 2px 0 rgba(12, 30, 42, 0.18);
+}
+
+.ki-ikincil-bag:hover {
+  border-color: var(--ki-yesil);
+  color: var(--ki-yazi);
+}
+
+@media (max-width: 600px) {
+  .ki-ikincil-bag {
+    min-height: 56px;
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+
+  .ki-uclu-deger.brut {
+    font-size: 24px;
+  }
+
+  .ki-k4-alt {
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .ki-brut-onay-metin {
+    font-size: 17px;
+  }
+}
+
+/* Tablet genişliğinde kart alt yazıları, saat, bölüm başlıkları ve küçük yazılar en az 16 px */
+@media (min-width: 601px) {
+  .ki-ust-alt,
+  .ki-ust-etiket,
+  .ki-baglanti,
+  .ki-buyuk-dugme span,
+  .ki-bolum-baslik,
+  .ki-bekleyen-meta,
+  .ki-ozet-etiket,
+  .ki-ozet-not,
+  .ki-ilerleme-yazi,
+  .ki-etiket,
+  .ki-gecen-sefer,
+  .ki-cip.kaydedilen,
+  .ki-kilo-baslik,
+  .ki-uclu-etiket,
+  .ki-k5-etiket,
+  .ki-k5-sayac,
+  .ki-akis-btn span,
+  .ki-ikincil-bag,
+  .ki-duzelt-etiket,
+  .ki-duzelt-sms-not,
+  .ki-duzelt-etiket-not {
+    font-size: 16px;
+  }
+
+  .ki-uclu-deger.brut {
+    font-size: 40px;
+  }
+}

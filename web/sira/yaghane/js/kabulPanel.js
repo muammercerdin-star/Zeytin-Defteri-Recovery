@@ -422,7 +422,7 @@ function aracAcKarti(onek, opts = null) {
       })
     );
   }
-  const gonderMetni = !kantarKipi ? "Araç geldi, tart" : opts.tur === "dokme" ? "Brütü kaydet · isim sonra" : "Aracı aç · mal sahiplerini gir";
+  const gonderMetni = !kantarKipi ? "Araç geldi, tart" : opts.tur === "dokme" ? "Brütü kaydet · ismi gelince sıraya al" : "Aracı aç · mal sahiplerini gir";
   const gonderBtn = el("button", "ana", gonderMetni);
   gonderBtn.type = "submit";
   dugmeSatir.append(gonderBtn);

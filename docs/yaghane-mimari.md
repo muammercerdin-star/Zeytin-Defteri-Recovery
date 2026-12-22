@@ -1101,3 +1101,21 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   sorulur; 0 ve boş brüt iki formda aynı uyarı (`brutDenetle`). Canlı sıradaki kabul bölümü, kantar tableti ve eski
   görünüm değişmedi.
 - Testler: `tests/sira_web/yd21_kantar.mjs`.
+
+## YD22 — Kantar tableti düzeltmeleri (zs-68)
+
+- Brüt 20.000 kg üstü tablette de ofisteki `brutDenetle` ile bir kez sorulur ("34.200 kg yazdın, doğru mu?"; Evet / Hayır,
+  düzelt). Yerler: dökme brüt, parçalı ilk tartım, kayıt düzeltmede brüt (değişmeyen eski değer sorulmaz), K1 kilo düzeltme.
+- `POST /api/yaghane/kabul/:id/brut` (gövde yalnız `op_id`, `brut_kg`): kendi fabrikası + dökme + isim_bekliyor + dara boş +
+  bağlı sıra satırı yokken; koşullar UPDATE WHERE'de de; 0 satır → 409; `tartim_kaynak = ELLE`, veri_surum artar, iz olayı
+  `TARTIM_DEGISTI`. Cihaz izni yalnız ofis ve kantar rolünde. Göç yok.
+- K2 kilosu "Değiştir" ile plakaya dönüp devam edince korunur; ana ekrana dönünce silinir, sonraki araca geçmez.
+- K1 özeti `bugunOzeti` (ofisle aynı); darası eksik varken "Bugün kilo" + "darası eksik N". Fabrika günü /gun `gun`
+  alanından, yoksa `simdi` + `ayar.gun_baslangic`.
+- K4 alt bölümü (Brüt/Dara/Net, uyarı, SMS bilgisi, Darayı onayla) sticky. Ekran değişince sayfa başa döner; aynı ekranın
+  yeniden çiziminde kaydırma ve odaktaki kutunun imleci korunur.
+- SMS kapalıyken isim bekleyen araçta SMS satırı çıkmaz; K4 bilgi yazısı SMS demez.
+- Ofis seçimleri: "Hemen sıraya al", "İsmi gelince sıraya al".
+- /kur/: kullanıcı oturumu açıksa `/api/kur/esles`'ten önce sorulur (Vazgeç daveti harcamaz; denetim ağ hatasında kurulumu
+  engellemez; üç yol aynı kapı, `kurKapisi.js`). İptal sayfasında "Kullanıcı girişi yap" → `/yaghane/?kullanici=1`; giriş
+  sayfası bu parametreyle /gun'u yönlendirmesiz sorar (200 → hedef, 401 → form).

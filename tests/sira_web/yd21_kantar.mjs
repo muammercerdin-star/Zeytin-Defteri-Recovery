@@ -4,7 +4,7 @@
 //    plaka ve ad yok; 24 saatten eski plakasız araçta "plaka silindi".
 // B: sade sayfa — BUGÜN şeridi (çift sayım yok), tek giriş kartı (üç seçim, plaka/brüt korunur, kabul kapalıyken
 //    seçim yok), tek bekleyen listesi (en eski üstte, kayıp/tekrar yok, "Dara gir" aynı, dara ≥ brüt engellenir),
-//    brüt 20.000 kg üstü onay, 0/boş brüt aynı uyarı, destekte plaka yok, zs-67. DOM bölümü gerçek panel kodunu çizer.
+//    brüt 20.000 kg üstü onay, 0/boş brüt aynı uyarı, destekte plaka yok, zs-68. DOM bölümü gerçek panel kodunu çizer.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -193,7 +193,7 @@ const kabuller = [
   esit(KB.girisSecimleri(true, false), ["sira"], "kabul kapalı: yalnız 1. Tartım (seçim düğmesi yok)");
   esit(KB.girisSecimiSec(undefined, ["sira", "dokme", "parcali"]), "sira", "varsayılan Sıraya al");
   esit(KB.girisSecimiSec("parcali", ["sira"]), "sira", "kabul kapanınca seçim Sıraya al'a döner");
-  esit(Object.keys(KB.GIRIS_SECIMLERI).map((x) => KB.GIRIS_SECIMLERI[x].ad), ["Sıraya al", "İsmi sonra yazılacak", "Box / çuval, parçalı"], "seçim adları");
+  esit(Object.keys(KB.GIRIS_SECIMLERI).map((x) => KB.GIRIS_SECIMLERI[x].ad), ["Hemen sıraya al", "İsmi gelince sıraya al", "Box / çuval, parçalı"], "seçim adları (YD22)");
   check(/sonraki adımda, mal sahibi girilirken/.test(KB.GIRIS_SECIMLERI.parcali.aciklama), "parçalı açıklaması: box sayısı sonraki adımda");
 
   // B6: brüt
@@ -561,8 +561,8 @@ globalThis.setTimeout = zamanlayici;
   check(/#kantar-sayfa-kap label[^{]*\{[^}]*font-size: 16px/.test(css), "alan adları en az 16 px");
   check(/#kantar-sayfa-kap button[^{]*\{[^}]*min-height: 48px/.test(css), "düğmeler en az 48 px");
   const SR = await import(pathToFileURL(join(js, "surum.js")).href);
-  esit(SR.SURUM, "zs-67", "surum.js zs-67");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-67";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-67 ve yeni dosya listede");
+  esit(SR.SURUM, "zs-68", "surum.js zs-68");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-68";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-68 ve yeni dosya listede");
 }
 
 // Denetim (tarayıcıda bulundu): açık dara formu her çizimde odağı çekerse yeni aracın kilosu yanlış araca yazılabilir.

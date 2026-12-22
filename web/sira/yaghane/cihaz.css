@@ -173,3 +173,6 @@ html.cihaz-rol-kantar .panel-kabuk { display: block; }
 .cevrimdisi-dugmeler { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .cevrimdisi-dugmeler button { min-height: 44px; }
 .cevrimdisi-sayfa-notu { margin: 0.5rem 0; }
+/* İptal edilen cihazda kullanıcı girişi bağlantısı ve kurulum öncesi oturum sorusu (YD22) */
+.kur-kullanici-giris { display: inline-flex; align-items: center; min-height: 48px; margin-top: 0.5rem; font-weight: 700; }
+#kur-oturum-soru .dugmeler button { min-height: 52px; }
