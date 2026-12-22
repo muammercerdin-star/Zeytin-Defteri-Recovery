@@ -286,6 +286,7 @@ function akisCalistir(dosya, ekEnv) {
   esit(b.soruAninda, { esles: 0, hashTemiz: true }, "(10) soru açıkken esles yok; gizli parça adresten silinmiş");
   esit(b.vazgec, { esles: 0, okutAcik: true, bilgi: true, soruKapandi: true }, "(10) Vazgeç: esles yok (davet hâlâ geçerli), okutma kartı geri");
   esit(b.yapistirSoru, { acik: true, esles: 0 }, "(10) yapıştırma yolu da aynı soruya düşer");
+  esit(b.hataSonrasi, { okutAcik: true, soruGizli: true }, "(10) eşleşme başarısız olursa yapıştırma kutusu yine görünür");
   esit(b.devam, { esles: 1, govdeAnahtarlar: ["belirtec", "cihaz_acik_anahtar"], gizliYok: true }, "(10) Bu cihazı kur → esles; gizli parça hiçbir istekte yok");
   esit(b.gunIstekleri, ["GET"], "(10) oturum denetimi tek, gövdesiz GET");
   for (const tur of ["ag", "cihaz", "yok"]) {

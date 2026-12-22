@@ -1568,6 +1568,39 @@ html.kantar-istasyon-acik #panel-kabuk {
   max-width: 100%;
 }
 
+/* K1 bekleyen kartı: "İsim gir" / "Devam et" en büyük; "Aracı iptal et" ayrı satırda küçük yazı düğmesi */
+.ki-bekleyen-kart.isim-bekliyor .ki-kart-aksiyon.yesil {
+  min-width: 150px;
+  font-size: 19px;
+}
+
+.ki-bekleyen-kart .ki-iptal-satir {
+  margin: 6px 0 -8px;
+}
+
+.ki-k4-secili {
+  margin: 2px 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ki-iptal-yazi {
+  min-height: 48px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ki-kirmizi);
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .ki-ozet-not {
   margin-top: 4px;
   font-size: 15px;

@@ -129,7 +129,8 @@ function oturumSorusu(metin) {
     const hayir = () => bitir(false);
     devam.addEventListener("click", evet);
     vazgec.addEventListener("click", hayir);
-    devam.focus();
+    // Güvenli seçenek odakta: yanlışlıkla Enter oturumu kapatmaz.
+    vazgec.focus();
   });
 }
 
@@ -171,6 +172,8 @@ async function eslesmeyiBaslat(hamMetin) {
     }
     return;
   }
+  // Soru kartı okutma kartını gizlemişti; eşleşme başarısız olursa yapıştırma kutusu görünür kalmalı.
+  $("kur-okut-kart").classList.remove("gizli");
   let cift;
   try {
     cift = await ecdhAnahtarUret();

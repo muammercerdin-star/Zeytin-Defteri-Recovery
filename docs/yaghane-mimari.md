@@ -1119,3 +1119,5 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - /kur/: kullanıcı oturumu açıksa `/api/kur/esles`'ten önce sorulur (Vazgeç daveti harcamaz; denetim ağ hatasında kurulumu
   engellemez; üç yol aynı kapı, `kurKapisi.js`). İptal sayfasında "Kullanıcı girişi yap" → `/yaghane/?kullanici=1`; giriş
   sayfası bu parametreyle /gun'u yönlendirmesiz sorar (200 → hedef, 401 → form).
+- Denetim: K1'de "Aracı iptal et" ayrı satırda küçük yazı düğmesi (12); K4'te araç seçilince kilo kutusu görünür yere
+  gelir ve seçili plaka kutuda yazar; /kur sorusunda odak "Vazgeç"te, eşleşme başarısızsa yapıştırma kutusu yine açık.

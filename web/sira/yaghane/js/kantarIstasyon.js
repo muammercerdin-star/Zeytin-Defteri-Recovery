@@ -758,6 +758,25 @@ export function kantarIstasyonKur(yardim = {}) {
     return form;
   }
 
+  /**
+   * YD22 (12): "Aracı iptal et" yeşil düğmenin yanında durmaz; kartın altında ayrı satırda, sağda, küçük kırmızı
+   * yazı düğmesidir (eldivenle yanlış basılmasın). Onay sorusu aynıdır.
+   */
+  function k1IptalSatiriEkle(kart, b) {
+    if (!b.iptalEdilebilir || st.k1IptalOnayId === b.kabulId) {
+      return;
+    }
+    const satir = el("div", "ki-iptal-satir");
+    const iptalBtn = dugme("Aracı iptal et", "ki-iptal-yazi", () => {
+      st.k1KiloDuzelt = null;
+      st.k1IptalOnayId = b.kabulId;
+      ciz();
+    });
+    iptalBtn.dataset.kiAracIptal = String(b.kabulId);
+    satir.append(iptalBtn);
+    kart.append(satir);
+  }
+
   function k1Ciz() {
     const veri = st.veri || {};
     const d = kiloOku();
@@ -875,16 +894,9 @@ export function kantarIstasyonKur(yardim = {}) {
             kiloBtn.dataset.kiKiloDuzelt = String(b.kabulId);
             aksiyonlar.append(kiloBtn);
           }
-          if (b.iptalEdilebilir && st.k1IptalOnayId !== b.kabulId) {
-            const iptalBtn = dugme("Aracı iptal et", "ki-kart-aksiyon iptal", () => {
-              st.k1IptalOnayId = b.kabulId;
-              ciz();
-            });
-            iptalBtn.dataset.kiAracIptal = String(b.kabulId);
-            aksiyonlar.append(iptalBtn);
-          }
           ustSatir.append(bilgi, aksiyonlar);
           kart.append(ustSatir);
+          k1IptalSatiriEkle(kart, b);
         } else if (b.tur === "transit_acik") {
           const baslikMetin = aracBasligiBul(b.kabul, plaka, "Parçalı araç");
           const metaParca = [b.parca_sayisi + " mal sahibi kaydedildi"];
@@ -901,16 +913,9 @@ export function kantarIstasyonKur(yardim = {}) {
           });
           btn.dataset.kiBekleyenTransit = String(b.kabulId);
           aksiyonlar.append(btn);
-          if (b.iptalEdilebilir && st.k1IptalOnayId !== b.kabulId) {
-            const iptalBtn = dugme("Aracı iptal et", "ki-kart-aksiyon iptal", () => {
-              st.k1IptalOnayId = b.kabulId;
-              ciz();
-            });
-            iptalBtn.dataset.kiAracIptal = String(b.kabulId);
-            aksiyonlar.append(iptalBtn);
-          }
           ustSatir.append(bilgi, aksiyonlar);
           kart.append(ustSatir);
+          k1IptalSatiriEkle(kart, b);
         } else {
           const ad = adBul(b.satir);
           const kayitli = plaka ? aracBulPlaka(plaka) : null;
@@ -927,6 +932,7 @@ export function kantarIstasyonKur(yardim = {}) {
           const btn = dugme("Dara al", "ki-kart-aksiyon", () => {
             st.k4 = bosK4("sira:" + b.siraId);
             ekranaGec("K4");
+            k4KiloKutusunuGoster();
           });
           btn.dataset.kiBekleyenDara = String(b.siraId);
           aksiyonlar.append(btn);
@@ -1882,6 +1888,14 @@ export function kantarIstasyonKur(yardim = {}) {
       ekranaGec("K5");
     } finally {
       st.gonderiliyor = false;
+    }
+  }
+
+  /** YD22 (5): araç seçilince dara kutusu ve rakamlar görünür yere gelir (uzun listede sabit alt bölümün arkasında kalmasın). */
+  function k4KiloKutusunuGoster() {
+    const kutu = st.kok ? st.kok.querySelector("[data-ki-k4-kilo]") : null;
+    if (kutu && typeof kutu.scrollIntoView === "function") {
+      kutu.scrollIntoView({ block: "start" });
     }
   }
 
@@ -2901,14 +2915,24 @@ export function kantarIstasyonKur(yardim = {}) {
       kart.addEventListener("click", () => {
         st.k4.secimAnahtari = anahtar;
         ciz();
+        k4KiloKutusunuGoster();
       });
       liste.append(kart);
     }
     govde.append(liste);
 
-    // Dara kilo kutusu
+    // Dara kilo kutusu (seçili araç burada da yazar: liste yukarıda kalsa da hangi araca dara girildiği görünür)
     const kiloKutu = el("section", "ki-kilo-kutu");
+    kiloKutu.dataset.kiK4Kilo = "1";
     kiloKutu.append(el("div", "ki-kilo-baslik", "BOŞ ARAÇ DARASI (KG)"));
+    if (secili) {
+      const seciliPlaka = plakaBul(secili.kabul || secili.satir);
+      const seciliAd = secili.kaynak === "sira" ? adBul(secili.satir) : "";
+      const seciliYazi = [seciliPlaka, seciliAd].filter(Boolean).join(" · ") || (secili.sira_no ? "Sıra " + secili.sira_no : "İsimsiz araç");
+      const seciliEl = el("div", "ki-k4-secili", seciliYazi);
+      seciliEl.dataset.kiK4Secili = "1";
+      kiloKutu.append(seciliEl);
+    }
     const daraGiris = el("input", "ki-kilo-giris-koyu");
     daraGiris.id = "ki-k4-dara";
     daraGiris.type = "text";

@@ -538,6 +538,8 @@ if (gunDurumu === "kullanici") {
   b.yapistirSoru = { acik: !gizli("kur-oturum-soru"), esles: eslesSayisi() };
   document.getElementById("kur-oturum-devam").click();
   await bekle(() => eslesSayisi() > 0);
+  await bekle(() => !gizli("kur-hata"));
+  b.hataSonrasi = { okutAcik: !gizli("kur-okut-kart"), soruGizli: gizli("kur-oturum-soru") };
   const esles = kurIstekleri.find((x) => x.yol === "/api/kur/esles");
   b.devam = { esles: eslesSayisi(), govdeAnahtarlar: Object.keys(JSON.parse(esles.govde)).sort(), gizliYok: !kurIstekleri.some((x) => x.yol.includes(gizliParca) || x.govde.includes(gizliParca)) };
 } else {
