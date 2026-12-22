@@ -143,6 +143,12 @@ body.tv.bosta .tv2-dugmeler:focus-within button { opacity: 1; visibility: visibl
 .tv2-hazir-liste { display: flex; flex-wrap: wrap; align-items: center; gap: .6vh .8vw; min-width: 0; }
 .tv2-hazir-kart { display: inline-flex; align-items: center; gap: .6vw; background: #3A2F17; border-radius: 10px; padding: .3vh .9vw; font-size: clamp(16px, 3vh, 46px); font-weight: 700; }
 .tv2-hazir-kart .tv2-hazir-no { background: var(--tv-kehribar); color: #0B1D28; border-radius: 8px; padding: 0 .5vw; font-variant-numeric: tabular-nums; }
+/* YD25: sıkımı bitti, yağı henüz yazılmadı */
+.tv2-hazir-kart.olculuyor { opacity: .82; }
+.tv2-olculuyor { font-size: .68em; font-weight: 600; color: #F6DFAE; white-space: nowrap; }
+.tv2-ayar-not.uyarili { color: var(--tv-kehribar); font-size: 17px; font-weight: 700; }
+/* YD25: büyük çağrı kutusu açıkken alttaki anons şeridi gizlenir (ses sürer; kişi "Yağı hazır" listesindedir). */
+body:has(.tv2-cagri:not(.gizli)) .tv2-anons { display: none; }
 .tv2-hazir-fazla { display: inline-flex; align-items: center; background: var(--tv-kehribar); color: #0B1D28; border-radius: 10px; padding: .3vh .9vw; font-size: clamp(15px, 2.5vh, 38px); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------ bekleyen üretim sırası */
@@ -158,7 +164,7 @@ body.tv.bosta .tv2-dugmeler:focus-within button { opacity: 1; visibility: visibl
   grid-template-columns: clamp(64px, 8vw, 160px) minmax(0, 1fr) auto;
   align-items: center;
   gap: 1.6vw;
-  min-height: 8.6vh;
+  min-height: 9.6vh;
   padding-right: 1.6vw;
   background: var(--tv-satir);
   border: 1px solid var(--tv-satir-cizgi);
@@ -185,7 +191,7 @@ body.tv.bosta .tv2-dugmeler:focus-within button { opacity: 1; visibility: visibl
 .tv2-ad { display: flex; flex-direction: column; min-width: 0; }
 .tv2-ad-metin { font-size: clamp(22px, 4.8vh, 76px); font-weight: 800; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tv2-kantar { color: #DCE6EF; }
-.tv2-tahmini { color: var(--tv-soluk); font-size: clamp(12px, 2.2vh, 34px); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tv2-tahmini { color: #DCE6EF; font-size: clamp(14px, 2.9vh, 46px); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tv2-kg { font-size: clamp(22px, 4.8vh, 76px); font-weight: 800; color: var(--tv-net); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 .tv2-kg.elle { color: var(--tv-yazi); }
 .tv2-bos { color: var(--tv-soluk); font-size: clamp(16px, 3vh, 46px); text-align: center; padding: 3vh 0; list-style: none; }

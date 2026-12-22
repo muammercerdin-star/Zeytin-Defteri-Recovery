@@ -104,7 +104,7 @@ export function tvV6Ciz(v) {
   durum.classList.toggle("durdu", !b.hatAktif);
   $("tv6-tarife").textContent = b.tarife;
   $("tv6-tamamlanan").textContent = b.tamamlanan;
-  const i = b.hatAktif ? tvIlerleme(v, Date.now()) : null;
+  const i = b.hatAktif ? tvIlerleme(v, Number(v.simdi) || Date.now()) : null;
   const cubuk = $("tv6-ilerleme");
   const yazi = $("tv6-ilerleme-yazi");
   cubuk.classList.toggle("gizli", !i);

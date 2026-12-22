@@ -108,11 +108,43 @@ function ikiHane(n) {
   return String(n).padStart(2, "0");
 }
 
-/** Üst şeritteki tarih ve saat: "6 Aralık 2026 Pazar · 19:52" (ekranın yerel saati). */
-export function tarihSaatMetni(t) {
-  const tarih = t.getDate() + " " + AYLAR[t.getMonth()] + " " + t.getFullYear();
-  const saat = ikiHane(t.getHours()) + ":" + ikiHane(t.getMinutes());
-  return tarih + " " + GUNLER[t.getDay()] + " · " + saat;
+/** Türkiye saati UTC+3'tür (2016'dan beri yaz/kış değişimi yok); televizyonun saat dilimi ayarına güvenilmez. */
+const TR_FARK_MS = 3 * 60 * 60 * 1000;
+
+/** Üst şeritteki tarih ve saat: "6 Aralık 2026 Pazar · 19:52" (YD25: her zaman Türkiye saati). */
+export function tarihSaatMetni(an) {
+  const t = new Date(an.getTime() + TR_FARK_MS);
+  const tarih = t.getUTCDate() + " " + AYLAR[t.getUTCMonth()] + " " + t.getUTCFullYear();
+  const saat = ikiHane(t.getUTCHours()) + ":" + ikiHane(t.getUTCMinutes());
+  return tarih + " " + GUNLER[t.getUTCDay()] + " · " + saat;
+}
+
+/** YD25: bekleyenin satırındaki yazı: "Sıradaki · ~02:30" ya da "Önünde 9 kişi · ~yarın 02:30". */
+export function onundeMetni(indeks, tahmini) {
+  const onde = Math.max(0, Math.trunc(Number(indeks) || 0));
+  const bas = onde === 0 ? "Sıradaki" : "Önünde " + onde + " kişi";
+  return tahmini ? bas + " · " + tahmini : bas;
+}
+
+/** YD25: sıkımı bitti ama yağı henüz yazılmadı; en çok bu süre "yağı ölçülüyor" diye görünür. */
+export const OLCULUYOR_MS = 45 * 60 * 1000;
+
+export function olculenler(sira, simdi) {
+  return (Array.isArray(sira) ? sira : [])
+    .filter((s) => s.durum === "bitti" && !s.yag_kg && !s.teslim && Number(s.bitis) > 0 && simdi - Number(s.bitis) < OLCULUYOR_MS)
+    .sort((a, b) => Number(b.bitis) - Number(a.bitis));
+}
+
+/**
+ * YD25: 60 sn'lik çağrı kutusu yazısı (ad yok). Kod da yazılır: önceki günden aynı sıra no'lu biri olabilir.
+ * Yağ henüz yazılmadıysa ofise çağrılmaz.
+ */
+export function cagriYazisi(aktif, satir) {
+  if (!satir) {
+    return aktif.metin;
+  }
+  const kim = String(satir.sira_no || "–") + (satir.kod ? " · Kod " + satir.kod : "");
+  return satir.yag_kg ? "Yağınız çıktı · " + kim + " · Ofise geçebilirsiniz" : "Sıkımınız bitti · " + kim + " · Yağınız ölçülüyor";
 }
 
 /** Sıra no kutusunun rengi sıra numarasına bağlıdır; liste kaysa da bir kişinin rengi değişmez (11 turuncu, 12 mavi…). */
@@ -359,7 +391,8 @@ function azHareket() {
 }
 
 function saatCiz() {
-  $("saat").textContent = tarihSaatMetni(new Date());
+  // Cihazın saati yanlışsa sunucu saatiyle düzeltilir (farkı her /gun cevabı günceller).
+  $("saat").textContent = tarihSaatMetni(new Date(Date.now() + durum.saatFarki));
 }
 
 async function kahramanModeli(v) {
@@ -418,7 +451,7 @@ function kahramanCiz(m) {
     alt.textContent = "Makineler durdu; saatler ara bitince güncellenir.";
     return true;
   }
-  $("kahraman-etiket").textContent = "ÜRETİME SON GİREN (ŞU AN İŞLENEN)";
+  $("kahraman-etiket").textContent = "ŞU AN SIKILAN";
   if (m.tur === "bos") {
     ad.textContent = "Şu an işlenen yok";
     return true;
@@ -461,6 +494,10 @@ function hazirCiz(liste, zorla = false) {
   for (const h of parca.gorunen) {
     const kart = el("div", "tv2-hazir-kart");
     kart.append(el("span", "tv2-hazir-no", String(h.no)), el("span", "tv2-buyuk", h.ad));
+    if (h.olculuyor) {
+      kart.classList.add("olculuyor");
+      kart.append(el("span", "tv2-olculuyor", "yağı ölçülüyor"));
+    }
     kutu.append(kart);
   }
   if (parca.kalan > 0) {
@@ -486,7 +523,7 @@ async function siraModeli(v) {
       kod: s.kod,
       ad: await gosterilenAd(v, s),
       kantar: kantarMi(s),
-      tahmini: s.tahmini ? "~" + s.tahmini : "",
+      tahmini: onundeMetni(satirlar.length, s.tahmini ? "~" + s.tahmini : ""),
       kilo: kiloMetni(s),
       renk: noRengi(s.sira_no),
     });
@@ -680,7 +717,7 @@ function cagriCiz(v) {
     kutu.setAttribute("aria-live", "polite");
     document.body.append(kutu);
   }
-  kutu.textContent = aktif.metin;
+  kutu.textContent = cagriYazisi(aktif, v.sira.find((s) => Number(s.id) === Number(aktif.id)));
   kutu.classList.remove("gizli");
   const bekle = Math.max(250, Math.min(aktif.kalanMs + 100, 61000));
   durum.cagriZamanlayici = setTimeout(() => {
@@ -702,6 +739,10 @@ async function ekranCiz(v) {
   for (const s of hazir) {
     adlar.set(s.id, await kisaAd(v, s));
     hazirListe.push({ no: s.sira_no, kod: s.kod, ad: await gosterilenAd(v, s) });
+  }
+  // YD25: sıkımı biten ama yağı yazılmayan kişi hiçbir listede kaybolmasın.
+  for (const s of olculenler(v.sira, Date.now() + durum.saatFarki)) {
+    hazirListe.push({ no: s.sira_no, kod: s.kod, ad: await gosterilenAd(v, s), olculuyor: true });
   }
   const satirlar = await siraModeli(v);
 
@@ -779,6 +820,7 @@ async function yukleIc() {
   }
   if (Number.isFinite(Number(v.simdi))) {
     durum.saatFarki = Number(v.simdi) - Date.now();
+    saatCiz();
   }
   if (durum.iz !== v.ayar.anahtar_izi || (!durum.anahtar && v.ayar.anahtar_izi)) {
     durum.iz = v.ayar.anahtar_izi;
@@ -792,6 +834,8 @@ async function yukleIc() {
 
 function ayarAc() {
   const a = durum.ayar;
+  durum.tamAdOnay = false;
+  $("ayar-tam-ad-not").classList.remove("uyarili");
   $("ayar-karsilama").value = a.karsilama;
   $("ayar-duyuru").value = a.duyuru;
   const kutucuk = $("ayar-tam-ad");
@@ -831,6 +875,13 @@ function ayarKaydet(olay) {
     duyuru: $("ayar-duyuru").value,
     tamAd: $("ayar-tam-ad").checked,
   };
+  // YD25 (KVKK): tam ad salondaki herkese görünür; açarken bir kez sorulur.
+  if (ham.tamAd && !durum.ayar.tamAd && !durum.tamAdOnay) {
+    durum.tamAdOnay = true;
+    $("ayar-tam-ad-not").textContent = "Salondaki herkes müşterilerin tam adını görecek. Müşterilerin izni varsa yeniden Kaydet'e bas.";
+    $("ayar-tam-ad-not").classList.add("uyarili");
+    return;
+  }
   const metin = tvAyarYaz(ham);
   d.setItem(AYAR_ANAHTARI, metin);
   ayarDegisti(tvAyarOku(metin));
@@ -875,6 +926,35 @@ function imzaCiz() {
   ana.append(imza);
 }
 
+/** YD25: bu ekranda daha önce ses açıldıysa hatırlanır. Tarayıcı, sayfa yenilenince ses için bir dokunuş ister. */
+const SES_ANAHTARI = "zd_tv_ses";
+
+function sesUyarisiCiz() {
+  let kutu = $("tv-ses-kapali");
+  if (!kutu) {
+    const alt = $("dugmeler");
+    if (!alt) {
+      return;
+    }
+    kutu = el("span", "tv2-uyari gizli", "Ses kapalı · açmak için ekrana bir kez dokun");
+    kutu.id = "tv-ses-kapali";
+    alt.prepend(kutu);
+  }
+  kutu.classList.toggle("gizli", durum.sesAcik || d.getItem(SES_ANAHTARI) !== "1");
+}
+
+function sesiAc(metin) {
+  durum.sesAcik = true;
+  d.setItem(SES_ANAHTARI, "1");
+  void ekranKilidiAl();
+  zil();
+  if (metin) {
+    konus(metin, () => {});
+  }
+  $("ses").textContent = "Ses açık · Test et";
+  sesUyarisiCiz();
+}
+
 async function ekranKilidiAl() {
   if (typeof navigator === "undefined" || !navigator.wakeLock || typeof navigator.wakeLock.request !== "function") {
     return;
@@ -910,12 +990,20 @@ function baslat() {
   d = depo();
   durum.ayar = tvAyarOku(d.getItem(AYAR_ANAHTARI));
   $("ses").addEventListener("click", () => {
-    durum.sesAcik = true;
-    void ekranKilidiAl();
-    zil();
-    konus("Ses açık. Yağı hazır olanlar okunacak.", () => {});
-    $("ses").textContent = "Ses açık · Test et";
+    sesiAc("Ses açık. Yağı hazır olanlar okunacak.");
   });
+  for (const olay of ["pointerdown", "keydown"]) {
+    document.addEventListener(olay, (e) => {
+      if (!durum.sesAcik && d.getItem(SES_ANAHTARI) === "1" && e.target !== $("ses")) {
+        sesiAc("");
+      }
+    });
+  }
+  sesUyarisiCiz();
+  const siraEtiketi = document.querySelector(".tv2-etiket");
+  if (siraEtiketi) {
+    siraEtiketi.textContent = "SIRA BEKLEYENLER";
+  }
   $("tam-ekran").addEventListener("click", () => {
     void ekranKilidiAl();
     if (document.fullscreenElement) {

@@ -1144,3 +1144,14 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Satırdaki "Bitti" bildirimi: "… bitti. Yanlışsa Bitenler'den geri al." + "Yağı yaz". 1,5 sn'lik hat kilidi aynı (YD17 M2).
 - `#mesajlar` doluyken sayfa kaydırılmışsa üstte yapışık; kırmızı hata sayfa değişince kalkar.
 - Test: `tests/sira_e2e/e2e_yd24.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.
+
+## YD25 — TV ekranı düzeltmeleri (zs-71)
+
+- Saat her zaman Türkiye saati (UTC+3) ve sunucu saatiyle düzeltilir; televizyonun saat dilimi ya da saati yanlış olabilir.
+- Bekleyen satırında "Sıradaki" / "Önünde N kişi · ~saat" (daha büyük yazı). Başlıklar: "ŞU AN SIKILAN", "SIRA BEKLEYENLER".
+- Çağrı kutusunda sıra no + kod (ad yine yok). Yağ yazılmadıysa "Sıkımınız bitti · … · Yağınız ölçülüyor"; kişi en çok 45 dk
+  yağı hazır listesinde "yağı ölçülüyor" diye durur. Kutu açıkken alttaki anons şeridi gizli (ses sürer).
+- Ses tercihi bu tarayıcıda hatırlanır (`zd_tv_ses`); yenilenince "Ses kapalı · açmak için ekrana bir kez dokun".
+- "Tam ad göster" açılırken bir kez sorulur. `tv.html` gövdesi değişmedi.
+- Canlı sıra: arama açıkken de önünde bekleyen varsa "Başlat" sorar (YD24'teki eksik).
+- Test: `tests/sira_e2e/e2e_yd25.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.

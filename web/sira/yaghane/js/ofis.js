@@ -1207,7 +1207,8 @@ function islemHucresi(s, ilk, son, ad) {
     // Sık kullanılan üçü görünür; QR, Fiş, Düzenle, Ara ve İptal "⋯" menüsünde (satır kalabalık olmasın).
     // YD24: önünde bekleyen varken Başlat bir kez sorar (yanlış satıra basılınca sıra atlanmasın); 6 sn'de vazgeçer.
     const baslat = hatDugmesi(dugme("Başlat", "ana kucuk", () => {
-      const onde = ilk || !document.documentElement.classList.contains("yeni-panel") ? 0 : ondekiSayisi(s);
+      // Sayım listenin tamamından yapılır: arama açıkken satır tabloda ilk görünse de önündekiler sorulur (YD25).
+      const onde = !document.documentElement.classList.contains("yeni-panel") ? 0 : ondekiSayisi(s);
       if (onde > 0 && baslat.dataset.emin !== "1") {
         baslat.dataset.emin = "1";
         baslat.textContent = "Önünde " + onde + " kişi var · yine de başlat";

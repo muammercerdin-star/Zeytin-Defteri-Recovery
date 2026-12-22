@@ -1774,8 +1774,19 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const T = await import(join(js, "tv.js"));
 
   // 1) Tarih-saat, sıra rengi, kantar ve NET kilo biçimi
-  esit(T.tarihSaatMetni(new Date(2026, 11, 6, 19, 52)), "6 Aralık 2026 Pazar · 19:52", "TV tarih-saat: 6 Aralık 2026 Pazar · 19:52");
-  esit(T.tarihSaatMetni(new Date(2026, 0, 5, 8, 5)), "5 Ocak 2026 Pazartesi · 08:05", "TV tarih-saat: tek haneli saat ve dakika sıfır dolgulu");
+  esit(T.tarihSaatMetni(new Date("2026-12-06T16:52:00Z")), "6 Aralık 2026 Pazar · 19:52", "TV tarih-saat: 6 Aralık 2026 Pazar · 19:52");
+  // YD25: gece yarısından sonra Türkiye günü (UTC'de hâlâ önceki gün), önündeki kişi, ölçülen yağ, çağrı yazısı
+  esit(T.tarihSaatMetni(new Date("2026-12-22T21:30:00Z")), "23 Aralık 2026 Çarşamba · 00:30", "TV saati cihaz dilimine bakmaz, Türkiye saatidir");
+  esit([T.onundeMetni(0, "~23:10"), T.onundeMetni(9, "~yarın 02:30"), T.onundeMetni(3, "")], ["Sıradaki · ~23:10", "Önünde 9 kişi · ~yarın 02:30", "Önünde 3 kişi"], "bekleyenin önündeki kişi");
+  const an = 1000 * 60 * 1000;
+  const bitenler25 = [
+    { id: 1, durum: "bitti", bitis: an - 60000 }, { id: 2, durum: "bitti", bitis: an - 60000, yag_kg: 80 },
+    { id: 3, durum: "bitti", bitis: an - 46 * 60000 }, { id: 4, durum: "isleniyor" }, { id: 5, durum: "bitti", bitis: an - 1000, teslim: 1 },
+  ];
+  esit(T.olculenler(bitenler25, an).map((x) => x.id), [1], "yağı ölçülenler: yağsız, teslimsiz, en çok 45 dk");
+  esit(T.cagriYazisi({ metin: "x" }, { sira_no: 16, kod: "2368", yag_kg: 80 }), "Yağınız çıktı · 16 · Kod 2368 · Ofise geçebilirsiniz", "çağrıda kod");
+  esit(T.cagriYazisi({ metin: "x" }, { sira_no: 16, kod: "2368" }), "Sıkımınız bitti · 16 · Kod 2368 · Yağınız ölçülüyor", "yağ yazılmadan ofise çağrılmaz");
+  esit(T.tarihSaatMetni(new Date("2026-01-05T05:05:00Z")), "5 Ocak 2026 Pazartesi · 08:05", "TV tarih-saat: tek haneli saat ve dakika sıfır dolgulu");
 
   const renkler = [11, 12, 13, 14, 15, 16, 17].map((no) => T.noRengi(no));
   esit(renkler, ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber", "turuncu"], "sıra numarası renk paleti döngüsel ve sabit");
