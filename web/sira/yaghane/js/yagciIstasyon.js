@@ -638,7 +638,7 @@ export function yagciIstasyonKur(b) {
       govde.append(sonKart);
     }
 
-    const ozet = yagciGunOzeti(tumListe, v ? v.gun : "");
+    const ozet = yagciGunOzeti(tumListe, v ? v.gun : "", v && v.ayar ? v.ayar.gun_baslangic : "05:00");
     const cubuk = el("section", "yi-ozet-cubuk");
     cubuk.id = "yi-gun-ozet";
     const kutu = (etiket, deger) => {

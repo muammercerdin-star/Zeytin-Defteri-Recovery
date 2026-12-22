@@ -175,7 +175,7 @@ export function ofisIstasyonBagla(b) {
   }
 
   async function listeCiz(v) {
-    const bekleyenler = odemeBekleyenler(v.sira, v.gun);
+    const bekleyenler = odemeBekleyenler(v.sira, v.gun, v.ayar && v.ayar.gun_baslangic);
     d.liste.textContent = "";
     if (bekleyenler.length === 0) {
       d.liste.append(el("li", "not", "Ödeme bekleyen yok."));

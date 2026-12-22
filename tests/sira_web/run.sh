@@ -72,3 +72,5 @@ node --no-warnings tests/sira_web/yd19_cizim.mjs
 node --no-warnings tests/sira_web/yd19_1_uyari.mjs
 # YD19.2: gösterge — devir metni, toplam veresiye, henüz ödenmeyen, teslim bekleyen, sıradaki, uyarı başına düğme, gün grupları, Kayıt yok, zs-62.
 node --no-warnings tests/sira_web/yd19_2_gosterge.mjs
+# YD19.3: bitiş günü — bugün bitenler, Bitenler tarihi ("22.12 · 09:09", "geliş 20.12"), TV, etiket, okutma, yağcı, saha, çevrimdışı, zs-63.
+node --no-warnings tests/sira_web/yd19_3_bitis_gunu.mjs

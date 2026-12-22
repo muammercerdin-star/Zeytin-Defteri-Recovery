@@ -10,6 +10,7 @@
  * Sunucuya hiçbir şey gitmez; ad tarayıcıda çözülür (yağ etiketinde ad basılmaz).
  */
 import { yagEtiketleriOlustur } from "./yagciHesap.js";
+import { gununBiteni } from "./gunHesap.js";
 
 const DEPO_ANAHTARI = "zs_etiket_basildi";
 const OTOMATIK_ANAHTARI = "zs_etiket_otomatik";
@@ -95,13 +96,20 @@ export function yagEtiketBekleyenler(sira, basilanlar, ayar, fabrikaAdi, gun = n
     return [];
   }
   const set = basilanlar || new Set();
+  const baslangic = ayar && ayar.gun_baslangic ? ayar.gun_baslangic : "05:00";
+  // YD19.3: bugün BİTEN sıralar (dün gelip bugün biten de); kod geliş gününde tekildir.
   const bitenler = sira
-    .filter((s) => s && s.durum === "bitti" && s.dolum && (!gun || !s.gun || s.gun === gun))
+    .filter((s) => s && s.dolum && gununBiteni(s, gun, baslangic))
     .sort((a, b) => Number(a.sira_no || 0) - Number(b.sira_no || 0) || Number(a.id || 0) - Number(b.id || 0));
   const out = [];
   for (const s of bitenler) {
     const etiketler = yagEtiketleriOlustur(s, ayar, fabrikaAdi);
+    // Geliş günü bugün değilse anahtara geliş günü eklenir: dünkü "A12" ile bugünkü "A12" çakışmasın.
+    const baskaGun = Boolean(gun && s.gun && s.gun !== gun);
     for (const e of etiketler) {
+      if (baskaGun) {
+        e.anahtar = String(s.kod) + "@" + s.gun + ":yag:" + e.kapNo;
+      }
       if (!set.has(e.anahtar)) {
         out.push(e);
       }

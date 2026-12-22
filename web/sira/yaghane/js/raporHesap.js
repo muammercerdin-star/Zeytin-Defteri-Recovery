@@ -5,6 +5,7 @@ import { tlYaz } from "./cari.js";
 import { KASA_SEKILLERI, kategoriAdi, sayilirMi } from "./kasaHesap.js";
 import { randimanGunlerden, yagsizNotu } from "./ortak.js";
 import { TANK_TURLERI, hakYagiHareketiMi } from "./stokHesap.js";
+import { baslangicDakikasi, yaghaneGunu } from "./gunHesap.js";
 
 export const DONEMLER = [
   { id: "gun", ad: "Gün" },
@@ -20,14 +21,6 @@ export const VARSAYILAN_GUN_BASLANGIC = "05:00";
 
 const SAAT_DESENI = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
 const GRAFIK_EN_COK_GUN = 31;
-
-function baslangicDakikasi(baslangic) {
-  const m = SAAT_DESENI.exec(String(baslangic || ""));
-  if (!m) {
-    return 5 * 60;
-  }
-  return Number(m[1]) * 60 + Number(m[2]);
-}
 
 function temizSaat(baslangic) {
   const metin = String(baslangic || "");
@@ -65,11 +58,8 @@ export function besBasamak(yuzde) {
   return Math.round(sinirli / 5) * 5;
 }
 
-/** Yağhane günü (YYYY-AA-GG): Europe/Istanbul (UTC+3) saatinden gün başlangıcı çıkarılır. */
-export function yaghaneGunu(ms, baslangic) {
-  const kaydir = baslangicDakikasi(baslangic) * DAKIKA_MS;
-  return new Date(Number(ms) + TR_OFFSET_MS - kaydir).toISOString().slice(0, 10);
-}
+/** Yağhane günü (YYYY-AA-GG): tek tanım gunHesap.js'de (YD19.3). */
+export { yaghaneGunu };
 
 /** Bir yağhane gününün başladığı an (ms): YYYY-AA-GG + gün başlangıcı (Europe/Istanbul). */
 export function gunBasiMs(gun, baslangic) {

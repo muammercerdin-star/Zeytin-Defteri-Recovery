@@ -16,6 +16,7 @@ import {
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
+import { gununBiteni } from "./gunHesap.js";
 import { cariOku, cariSakla, itibarenMetni, kuyruktaTeslimVar, kuyruktakiCariSatirlari, paraKuyruga } from "./cevrimdisiPara.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { kabulTeslimOzeti } from "./kabulPanel.js";
@@ -1214,7 +1215,8 @@ function gununRandimani() {
   if (!v || !Array.isArray(v.sira)) {
     return "";
   }
-  const bitenler = v.sira.filter((s) => s.durum === "bitti" && s.gun === v.gun);
+  // YD19.3: günün randımanı bitiş gününe göre.
+  const bitenler = v.sira.filter((s) => v.gun && gununBiteni(s, v.gun, v.ayar && v.ayar.gun_baslangic));
   return randimanHesapla(bitenler).metin;
 }
 

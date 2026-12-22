@@ -254,8 +254,9 @@ function satir(id, durum, ek = {}) {
   esit([H.yagOku("63,5", 400), H.yagOku("0", 400), H.yagOku("401", 400), H.yagOku("", 400)], [63.5, null, null, null], "yağ okuma ve sınırlar");
 
   const odeme = H.odemeBekleyenler([
-    satir(1, "bitti", { yag_kg: 50, bitis: 20 }),
-    satir(2, "bitti", { yag_kg: 40, bitis: 10 }),
+    // YD19.3: bitis gerçek an (bitiş günü = GUN); önce biten önde.
+    satir(1, "bitti", { yag_kg: 50, bitis: Date.parse(GUN + "T10:20:00+03:00") }),
+    satir(2, "bitti", { yag_kg: 40, bitis: Date.parse(GUN + "T10:10:00+03:00") }),
     satir(3, "bitti", { yag_kg: null }),
     satir(4, "bitti", { yag_kg: 30, teslim: 5 }),
     { ...satir(5, "bitti", { yag_kg: 30 }), gun: "2026-12-11" },
@@ -488,7 +489,8 @@ function ofisDom() {
   return { html, body, main };
 }
 {
-  const liste = [satir(61, "bitti", { yag_kg: 50, bitis: 2 }), satir(62, "isleniyor"), satir(63, "bitti", { yag_kg: 40, bitis: 1 }), satir(64, "bitti", { yag_kg: 40, teslim: 9 })];
+  // YD19.3: bitis gerçek an (bitiş günü = GUN).
+  const liste = [satir(61, "bitti", { yag_kg: 50, bitis: Date.parse(GUN + "T09:02:00+03:00") }), satir(62, "isleniyor"), satir(63, "bitti", { yag_kg: 40, bitis: Date.parse(GUN + "T09:01:00+03:00") }), satir(64, "bitti", { yag_kg: 40, teslim: 9 })];
   for (const [ayar, ad] of [[{}, "göç yok"]]) {
     const dom = ofisDom();
     const once = dom.html.tumu().length;

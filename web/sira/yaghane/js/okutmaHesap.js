@@ -3,6 +3,8 @@
 // listesindeki satırla eşleştirilir. QR'ın # parçası (liste anahtarı) daha ilk adımda atılır; hiçbir yere
 // (sunucuya, günlüğe, ekrana) geçirilmez.
 
+import { gununBiteni } from "./gunHesap.js";
+
 export const ISTASYONLAR = ["liste", "havuz", "dolum"];
 export const ISTASYON_ANAHTARI = "zd_istasyon";
 export const HAVUZ_ANAHTARI = "zd_istasyon_havuz";
@@ -182,13 +184,16 @@ export function yagOku(metin, kg) {
   return n;
 }
 
-/** "Ödeme bekliyor": bugün yağı yazılmış ve teslim edilmemiş biten satırlar (önce biten önde). */
-export function odemeBekleyenler(sira, gun) {
+/**
+ * "Ödeme bekliyor": bugün yağı yazılmış ve teslim edilmemiş biten satırlar (önce biten önde).
+ * YD19.3: "bugün" bitiş günüdür. (Kod eşleştiren satirBul geliş gününde kalır: kod gün içinde tekildir.)
+ */
+export function odemeBekleyenler(sira, gun, baslangic = "05:00") {
   if (!Array.isArray(sira)) {
     return [];
   }
   return sira
-    .filter((s) => s.durum === "bitti" && s.gun === gun && s.yag_kg !== null && s.yag_kg !== undefined && Number(s.yag_kg) > 0 && !s.teslim)
+    .filter((s) => gun && gununBiteni(s, gun, baslangic) && s.yag_kg !== null && s.yag_kg !== undefined && Number(s.yag_kg) > 0 && !s.teslim)
     .sort((a, b) => Number(a.bitis || 0) - Number(b.bitis || 0));
 }
 

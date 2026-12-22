@@ -264,10 +264,11 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
 // ---------------------------------------------------------------- 5) C6: Bitenler bugün / önceki günler ayrımı ve tarih
 {
   const liste = [
-    { id: 1, gun: "2026-12-20", bitis: 300 },
-    { id: 2, gun: "2026-12-19", bitis: 200 },
-    { id: 3, gun: "2026-12-18", bitis: 100 },
-    { id: 4, bitis: 400 },
+    // YD19.3: bitis gerçek an; grup bitiş gününe göre.
+    { id: 1, gun: "2026-12-20", bitis: Date.parse("2026-12-20T10:00:00+03:00") },
+    { id: 2, gun: "2026-12-19", bitis: Date.parse("2026-12-19T10:00:00+03:00") },
+    { id: 3, gun: "2026-12-18", bitis: Date.parse("2026-12-18T10:00:00+03:00") },
+    { id: 4, bitis: Date.parse("2026-12-20T12:00:00+03:00") },
   ];
   const gr = OZ.bitenleriGrupla(liste, "2026-12-20");
   esit(gr.bugunkuler.map((x) => x.id), [1, 4], "C6 bugün satırları (ve gunsüz kayıtlar) üst grupta");
@@ -334,8 +335,8 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
 {
   // C7: TV eski günleri dışlar ve aynı kısaltmalı iki ismi ayırır
   const tvSira = [
-    { id: 1, gun: "2026-12-20", durum: "bitti", yag_kg: 50, teslim: null, bitis: 200 },
-    { id: 2, gun: "2026-12-19", durum: "bitti", yag_kg: 40, teslim: null, bitis: 300 },
+    { id: 1, gun: "2026-12-20", durum: "bitti", yag_kg: 50, teslim: null, bitis: Date.parse("2026-12-20T10:00:00+03:00") },
+    { id: 2, gun: "2026-12-19", durum: "bitti", yag_kg: 40, teslim: null, bitis: Date.parse("2026-12-19T11:00:00+03:00") },
   ];
   esit(TV.hazirlar(tvSira, "2026-12-20").map((x) => x.id), [1], "C7 TV hazırlar eski günleri dışlar");
   const ayrik = TV.ayniAdlariAyirt([
@@ -386,9 +387,9 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
     "D Taslak 2 v6Guvenlik.js içinde",
   );
 
-  // Sürüm zs-62
-  esit(SR.SURUM, "zs-62", "surum.js SURUM = zs-62");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-62";'), "sw.js SURUM = zs-62");
+  // Sürüm zs-63
+  esit(SR.SURUM, "zs-63", "surum.js SURUM = zs-63");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-63";'), "sw.js SURUM = zs-63");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.2 metin sadeleştirme, hızlı kazanımlar ve düzeltmeler");

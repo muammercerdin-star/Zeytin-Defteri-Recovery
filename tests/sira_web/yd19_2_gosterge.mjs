@@ -6,7 +6,7 @@
 // - sıra kartında sıradaki müşteri (çözülmüş ad + kilo), "Hat boş · sıradaki başlatılabilir",
 // - uyarılar üstte tek yerde, her uyarının kendi düğmesi; T2 Dikkat kutusu ve Kasa & günlük hareketler gizli,
 // - Son işlemler "Bugün / Dün / 20.12" (gün başlangıcı ayarıyla), grafikte "Kayıt yok", "sezon" / "7 gün",
-// - darası alınmamış biten araç notu, 14 px yazılar, randıman açıklaması birimle, zs-62.
+// - darası alınmamış biten araç notu, 14 px yazılar, randıman açıklaması birimle, zs-63.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -305,8 +305,8 @@ esit(H.kasaDevirMetni(null, 10000), "Önceki kapanış yok · bugün 100", "önc
   const css = oku(yag, "v6.css");
   const kurallar = css.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((r) => r.split("{")[0].trim()).filter((r) => r && !r.startsWith("@"));
   check(kurallar.every((r) => r.split(",").every((s) => s.trim().startsWith("html.yeni-panel") || s.trim().startsWith("@media"))), "v6.css kuralları yalnız yeni görünümde");
-  esit(SURUM, "zs-62", "surum.js = zs-62");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-62";'), "sw.js = zs-62");
+  esit(SURUM, "zs-63", "surum.js = zs-63");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-63";'), "sw.js = zs-63");
 }
 
 // ===================================================================== 13) Sahte DOM ile gerçek çizim (v6Gosterge)

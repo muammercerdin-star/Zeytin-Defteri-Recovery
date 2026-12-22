@@ -7,6 +7,7 @@ import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { aralikHesapla } from "./rapor.js";
 import { gunKaydir, yaghaneGunu } from "./raporHesap.js";
+import { bitisGunu, gununBiteni, veriBaslangic } from "./gunHesap.js";
 import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randimanGunlerden, randimanHesapla, saat, takiliDakika, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { smsDikkatUyarilari } from "./smsHesap.js";
 
@@ -57,27 +58,50 @@ export function randimanEki(veri) {
   return randimanBirimi(birimOf(veri));
 }
 
-/** Bugün (yağhane günü) bitmiş satırlar: sunucunun islenen_kg toplamıyla aynı süzgeç (durum bitti, gun = bugün). */
+/**
+ * Bugün (yağhane günü) bitmiş satırlar: sunucunun islenen_kg toplamıyla aynı süzgeç.
+ * YD19.3: bitiş gününe göre (gunHesap.bitisGunu; bitis yoksa sira.gun) — dün gelip bugün biten bugündedir.
+ */
 export function bugunBitenler(veri) {
   const gun = veri ? veri.gun : null;
-  return satirlar(veri).filter((s) => s.durum === "bitti" && (!gun || !s.gun || s.gun === gun));
+  const baslangic = veriBaslangic(veri);
+  return satirlar(veri).filter((s) => gununBiteni(s, gun, baslangic));
 }
 
-/** YD17.2 (C6): Bitenleri bugünküler ve önceki günler olarak ayırır (tarih bilgisi olmayan bugüne düşer). */
-export function bitenleriGrupla(bitenler, bugun) {
+/**
+ * YD17.2 (C6): Bitenleri bugünküler ve önceki günler olarak ayırır (tarih bilgisi olmayan bugüne düşer).
+ * YD19.3: grup bitiş gününe göredir (iptal ve bitişi olmayan satırda geliş günü).
+ */
+export function bitenleriGrupla(bitenler, bugun, baslangic = "05:00") {
   const bugunkuler = [];
   const oncekiler = [];
   for (const s of Array.isArray(bitenler) ? bitenler : []) {
     if (!s) {
       continue;
     }
-    if (bugun && s.gun && s.gun !== bugun) {
+    const gun = bitisGunu(s, baslangic);
+    if (bugun && gun && gun !== bugun) {
       oncekiler.push(s);
     } else {
       bugunkuler.push(s);
     }
   }
   return { bugunkuler, oncekiler };
+}
+
+/**
+ * YD19.3: Bitenler satırının tarih yazıları. Saatin yanındaki tarih kendi gününden: bitiş saatinin yanında bitiş
+ * günü ("22.12 · 09:09"), geliş saatinin yanında geliş günü; bugünse yalnız saat. Geliş günü bitiş gününden farklıysa
+ * kısa not ("geliş 20.12"). saatYaz: ms → "SS:DD".
+ */
+export function bitenTarihYazilari(s, bugun, baslangic, saatYaz) {
+  const bitisG = bitisGunu(s, baslangic);
+  const gelisTarih = s && s.gun && s.gun !== bugun ? kisaGunTarih(s.gun) : "";
+  const bitisTarih = bitisG && bitisG !== bugun ? kisaGunTarih(bitisG) : "";
+  const gelis = gelisTarih ? gelisTarih + " · " + saatYaz(s.gelis) : saatYaz(s.gelis);
+  const bitis = bitisTarih && s.bitis ? bitisTarih + " · " + saatYaz(s.bitis) : saatYaz(s.bitis);
+  const farkli = Boolean(s && s.durum === "bitti" && s.bitis && s.gun && bitisG && s.gun !== bitisG);
+  return { gelis, bitis, gelisTarih, bitisTarih, gelisNotu: farkli ? "geliş " + kisaGunTarih(s.gun) : "" };
 }
 
 /** YD17.2 (C6): "2026-12-19" → "19.12". Geçersizse "". */

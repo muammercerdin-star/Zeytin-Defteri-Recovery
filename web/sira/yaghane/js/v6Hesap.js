@@ -8,6 +8,7 @@ import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar,
 import { acikTartimlar, netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
 import { cariDonemOzeti, gunKaydir, yaghaneGunu } from "./raporHesap.js";
+import { bitisGunu } from "./gunHesap.js";
 import { gercekHakYagiLt } from "./stokHesap.js";
 import { tlYaz, tutarYaz } from "./cari.js";
 
@@ -906,15 +907,18 @@ export function teslimOzeti(veri, cariHareketler = null) {
   const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
   const bugun = veri && veri.gun ? veri.gun : null;
   const liste = satirlar(veri).filter(teslimBekliyor);
-  const bugunMu = (s) => !bugun || !s.gun || s.gun === bugun;
+  // YD19.3: gün bitiş günüdür (dün gelip bugün biten bugünküler arasında; tarih bitiş günü).
+  const baslangic = veri && veri.ayar && veri.ayar.gun_baslangic ? veri.ayar.gun_baslangic : "05:00";
+  const gunOf = (s) => bitisGunu(s, baslangic);
+  const bugunMu = (s) => !bugun || !gunOf(s) || gunOf(s) === bugun;
   liste.sort((a, b) => {
     const ab = bugunMu(a);
     const bb = bugunMu(b);
     if (ab !== bb) {
       return ab ? -1 : 1;
     }
-    if (!ab && !bb && a.gun !== b.gun) {
-      return String(b.gun || "").localeCompare(String(a.gun || ""));
+    if (!ab && !bb && gunOf(a) !== gunOf(b)) {
+      return String(gunOf(b) || "").localeCompare(String(gunOf(a) || ""));
     }
     return sayi(a.sira_no) - sayi(b.sira_no);
   });
@@ -926,7 +930,7 @@ export function teslimOzeti(veri, cariHareketler = null) {
   let ilk = "teslim bekleyen yok";
   if (liste.length) {
     const s0 = liste[0];
-    const eskiTarih = !bugunMu(s0) ? kisaGunTarih(s0.gun) : "";
+    const eskiTarih = !bugunMu(s0) ? kisaGunTarih(gunOf(s0)) : "";
     ilk = siraKimligi(s0) + (eskiTarih ? " · " + eskiTarih : "") + (liste.length > 1 ? " · +" + (liste.length - 1) + " kişi" : "");
   }
   const yagAltParca = [];

@@ -4,6 +4,7 @@
 // DOM, ağ ve depolama yok; tarayıcı ve Node testleri aynı kodu çalıştırır.
 import { fabrikaKisalt, smsAdTemizle, smsKgBicimi, smsSayfaSayisi } from "./kabulHesap.js";
 import { randimanHesapla } from "./ortak.js";
+import { gununBiteni } from "./gunHesap.js";
 
 export const TENEKE16_LT = 16;
 export const BIDON5_LT = 5;
@@ -402,17 +403,15 @@ export function yagciBekleyenListesi(sira) {
 }
 
 /** Y1 alt özet şeridi: bugünün toplam yağı (lt), ağırlıklı ortalama randımanı (yalnız yağı yazılmışlar) ve teslim sayısı. */
-export function yagciGunOzeti(sira, gun) {
+export function yagciGunOzeti(sira, gun, baslangic = "05:00") {
   if (!Array.isArray(sira)) {
     return { toplamYagLt: 0, ortalamaRandiman: null, ortalamaRandimanMetni: "–", bitenSayisi: 0, yagsiz: 0, teslimSayisi: 0 };
   }
   const bitenler = [];
   let teslimSayisi = 0;
   for (const s of sira) {
-    if (!s || s.durum !== "bitti") {
-      continue;
-    }
-    if (gun && s.gun && s.gun !== gun) {
+    // YD19.3: "bugün" bitiş günüdür (dün gelip bugün biten bugüne yazılır).
+    if (!gununBiteni(s, gun, baslangic)) {
       continue;
     }
     bitenler.push(s);

@@ -85,7 +85,7 @@ import {
   olayEkleSorgusu,
   olayKimlik,
 } from "./iz.mjs";
-import { DAKIKA, GUN_MS, gecerliSaat, gunGeri, oncekiGun, saatDakika, utcGunu, yaghaneGunu } from "./zaman.mjs";
+import { DAKIKA, GUN_MS, gecerliSaat, gunBasiMs, gunGeri, gunKaydirmaMs, gununBiteni, oncekiGun, saatDakika, sonrakiGun, utcGunu, yaghaneGunu } from "./zaman.mjs";
 
 // YD18 (D4): Telegram bildirim kancaları (secret yoksa sessizce atlanır; kullanıcıyı bekletmez).
 kotaBildirimBagla(telegramBildir);
@@ -354,6 +354,10 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
   const devirVar = await sutunVar(db, "sira", "teslim");
   const hazir = await gocSorguYukuHazir(db);
   const devirGun = devirVar ? gunEksi(gun, 7) : null;
+  // YD19.3: o gün BİTEN satır (geliş günü önce olsa, teslim de edilmiş olsa) listede olur; yoksa teslim anında
+  // "bugün işlenen" düşerdi. Yalnız [gün başı, ertesi gün başı) aralığında biten satırlar okunur (sira_durum_bitis).
+  const bitisAlt = gunBasiMs(gun, o.gun_baslangic);
+  const bitisUst = gunBasiMs(sonrakiGun(gun), o.gun_baslangic);
   const sorguKur = (secim) => {
     // YD18.1 (S2): hazır işareti varsa OR yerine UNION ile indeks kullanan parçalara böl (sira_gun, sira_durum, sira_teslim_bekleyen).
     if (hazir) {
@@ -362,6 +366,10 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
         "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF,
       ];
       const bag = [o.yaghane_id, gun, o.yaghane_id];
+      kollar.push(
+        "SELECT " + secim + " FROM sira INDEXED BY sira_durum_bitis WHERE yaghane_id = ? AND durum = 'bitti' AND bitis >= ? AND bitis < ?"
+      );
+      bag.push(o.yaghane_id, bitisAlt, bitisUst);
       if (devirVar) {
         kollar.push(
           "SELECT " + secim + " FROM sira INDEXED BY sira_teslim_bekleyen WHERE yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND gun >= ?"
@@ -371,9 +379,13 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
       return { sql: kollar.join(" UNION "), bag };
     }
     const devir = devirVar ? " OR (durum = 'bitti' AND teslim IS NULL AND gun >= ?)" : "";
-    const bag = devirVar ? [o.yaghane_id, gun, devirGun] : [o.yaghane_id, gun];
+    const bag = [o.yaghane_id, gun, bitisAlt, bitisUst];
+    if (devirVar) {
+      bag.push(devirGun);
+    }
+    const biten = " OR (durum = 'bitti' AND bitis >= ? AND bitis < ?)";
     return {
-      sql: "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + devir + ")",
+      sql: "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + biten + devir + ")",
       bag,
     };
   };
@@ -432,8 +444,9 @@ async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
   const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi);
   let islenenKg = 0;
   let yagKg = 0;
+  // YD19.3: işlenen kilo ve yağ bitiş gününe yazılır (geliş gününe değil).
   for (const s of satirlar) {
-    if (s.durum === "bitti" && s.gun === gun) {
+    if (gununBiteni(s, gun, o.gun_baslangic)) {
       islenenKg += Number(s.kg);
       yagKg += Number(s.yag_kg || 0);
     }
@@ -640,7 +653,7 @@ async function patronAyari(db, yaghaneId) {
 }
 
 /** Kokpit özeti: sayılar isimsizdir. Randıman = yağı yazılmış satırların kilosu ÷ çıkan yağ (2 ondalık). */
-function kokpitOzeti(h, satirlar, gun, teslimVar) {
+function kokpitOzeti(h, satirlar, gun, teslimVar, gunBaslangic) {
   const oz = {
     sirada_sayi: 0,
     sirada_kg: 0,
@@ -659,7 +672,7 @@ function kokpitOzeti(h, satirlar, gun, teslimVar) {
     if (s.durum === "isleniyor") {
       oz.isleniyor_sayi++;
     }
-    if (s.durum !== "bitti" || s.gun !== gun) {
+    if (!gununBiteni(s, gun, gunBaslangic)) {
       continue;
     }
     oz.bitti_sayi++;
@@ -837,7 +850,8 @@ async function kokpit(request, env, simdi) {
   }
   let satirlar = await gorunenSatirlar(env.DB, o, gun);
   if (gun !== bugun) {
-    satirlar = satirlar.filter((s) => s.gun === gun);
+    // Geçmiş gün: o gün gelenler ve (YD19.3) o gün bitenler.
+    satirlar = satirlar.filter((s) => s.gun === gun || gununBiteni(s, gun, o.gun_baslangic));
   }
   const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
   await kantarBilgisiEkle(env.DB, h.sira);
@@ -863,7 +877,7 @@ async function kokpit(request, env, simdi) {
       anahtar_izi: o.anahtar_izi,
       duraklama: h.duraklama,
     },
-    ozet: kokpitOzeti(h, satirlar, gun, teslimVar),
+    ozet: kokpitOzeti(h, satirlar, gun, teslimVar, o.gun_baslangic),
     sira: h.sira.map(kokpitSatiri),
     olay: await olayDurumu(env.DB, o),
     bildirim: await bildirimDurumu(env.DB, o),
@@ -4229,6 +4243,7 @@ async function anahtarIzi(request, env, simdi) {
 
 const GUN_DESENI = /^\d{4}-\d{2}-\d{2}$/;
 const RAPOR_EN_COK_GUN = 400;
+const RAPOR_SAYI_ALANLARI = ["gelen", "iptal", "gelen_kg", "islenen", "islenen_kg", "yag_kg", "yagli_kg", "yagsiz", "baslayan", "bekleme_ms"];
 
 function gunSayisi(bas, son) {
   return Math.round((Date.parse(son + "T00:00:00Z") - Date.parse(bas + "T00:00:00Z")) / GUN_MS) + 1;
@@ -4249,23 +4264,68 @@ async function rapor(request, env, simdi) {
   if (n < 1 || n > RAPOR_EN_COK_GUN) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Aralık 1 ile " + RAPOR_EN_COK_GUN + " gün arasında olmalı.");
   }
+  // YD19.3: gelen, iptal, gelen kg ve bekleme GELİŞ gününe (sira.gun); işlenen, kilo, yağ, yağlı kg ve yağsız BİTİŞ
+  // gününe (yaghaneGunu(bitis), bitis boşsa sira.gun) yazılır. Tek sorgu iki indeks aralığını okur (sira_gun ∪
+  // sira_durum_bitis): aralıktan önce gelip aralıkta biten iş sayılır, aralıkta gelip sonra biten işin yalnız geliş
+  // değerleri sayılır. Satırlar (geliş günü, bitiş günü) çiftine göre toplanır; günlere JS'de dağıtılır.
+  const kaydir = gunKaydirmaMs(o.gun_baslangic);
+  const bitisAlt = gunBasiMs(bas, o.gun_baslangic);
+  const bitisUst = gunBasiMs(sonrakiGun(son), o.gun_baslangic);
+  const bitisliMi = "durum = 'bitti' AND bitis IS NOT NULL";
+  const yagli = "yag_kg IS NOT NULL AND yag_kg > 0";
   const sql =
     "SELECT gun, " +
+    "CASE WHEN " + bitisliMi + " THEN strftime('%Y-%m-%d', (bitis + ?) / 1000, 'unixepoch') ELSE gun END AS bgun, " +
     "SUM(CASE WHEN durum != 'iptal' THEN 1 ELSE 0 END) AS gelen, " +
     "SUM(CASE WHEN durum = 'iptal' THEN 1 ELSE 0 END) AS iptal, " +
     "SUM(CASE WHEN durum != 'iptal' THEN kg ELSE 0 END) AS gelen_kg, " +
     "SUM(CASE WHEN durum = 'bitti' THEN 1 ELSE 0 END) AS islenen, " +
     "SUM(CASE WHEN durum = 'bitti' THEN kg ELSE 0 END) AS islenen_kg, " +
-    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL AND yag_kg > 0 THEN yag_kg ELSE 0 END) AS yag_kg, " +
-    "SUM(CASE WHEN durum = 'bitti' AND yag_kg IS NOT NULL AND yag_kg > 0 THEN kg ELSE 0 END) AS yagli_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' AND " + yagli + " THEN yag_kg ELSE 0 END) AS yag_kg, " +
+    "SUM(CASE WHEN durum = 'bitti' AND " + yagli + " THEN kg ELSE 0 END) AS yagli_kg, " +
     "SUM(CASE WHEN durum = 'bitti' AND (yag_kg IS NULL OR yag_kg <= 0) THEN 1 ELSE 0 END) AS yagsiz, " +
     "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN 1 ELSE 0 END) AS baslayan, " +
     "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN baslama - gelis ELSE 0 END) AS bekleme_ms " +
-    "FROM sira WHERE yaghane_id = ? AND gun >= ? AND gun <= ? GROUP BY gun";
-  const canli = (await env.DB.prepare(sql).bind(o.yaghane_id, bas, son).all()).results || [];
+    "FROM sira WHERE (yaghane_id = ? AND gun >= ? AND gun <= ?) " +
+    "OR (yaghane_id = ? AND durum = 'bitti' AND bitis >= ? AND bitis < ?) GROUP BY gun, bgun";
+  const ciftler = (
+    await env.DB.prepare(sql).bind(kaydir, o.yaghane_id, bas, son, o.yaghane_id, bitisAlt, bitisUst).all()
+  ).results || [];
   const eski = (await env.DB.prepare(
     "SELECT gun, toplam_kg, toplam_yag_kg, islem_sayisi FROM gun_ozet WHERE yaghane_id = ? AND gun >= ? AND gun <= ?"
   ).bind(o.yaghane_id, bas, son).all()).results || [];
+  const GELIS_ALANLARI = ["gelen", "iptal", "gelen_kg", "baslayan", "bekleme_ms"];
+  const BITIS_ALANLARI = ["islenen", "islenen_kg", "yag_kg", "yagli_kg", "yagsiz"];
+  const canli = new Map();
+  const gelisGunleri = new Set();
+  const canliGun = (g) => {
+    let satir = canli.get(g);
+    if (!satir) {
+      // Alan sırası eskisiyle aynı (patron uygulaması ve rapor örnekleri).
+      satir = { gun: g, ozet: false };
+      for (const k of RAPOR_SAYI_ALANLARI) {
+        satir[k] = 0;
+      }
+      canli.set(g, satir);
+    }
+    return satir;
+  };
+  for (const c of ciftler) {
+    if (c.gun >= bas && c.gun <= son) {
+      const satir = canliGun(c.gun);
+      gelisGunleri.add(c.gun);
+      for (const k of GELIS_ALANLARI) {
+        satir[k] += Number(c[k] || 0);
+      }
+    }
+    const bgun = c.bgun || c.gun;
+    if (bgun >= bas && bgun <= son && Number(c.islenen || 0) > 0) {
+      const satir = canliGun(bgun);
+      for (const k of BITIS_ALANLARI) {
+        satir[k] += Number(c[k] || 0);
+      }
+    }
+  }
   const gunler = new Map();
   for (const g of eski) {
     gunler.set(g.gun, {
@@ -4274,12 +4334,12 @@ async function rapor(request, env, simdi) {
       yagli_kg: Number(g.toplam_yag_kg) > 0 ? Number(g.toplam_kg) : 0, yagsiz: 0, baslayan: 0, bekleme_ms: 0,
     });
   }
-  for (const g of canli) {
-    const satir = { gun: g.gun, ozet: false };
-    for (const k of ["gelen", "iptal", "gelen_kg", "islenen", "islenen_kg", "yag_kg", "yagli_kg", "yagsiz", "baslayan", "bekleme_ms"]) {
-      satir[k] = Number(g[k] || 0);
+  // 90 günden eski gün (gun_ozet, geliş gününe yazılmış) canlı geliş satırı yoksa olduğu gibi kalır.
+  for (const satir of canli.values()) {
+    if (!gelisGunleri.has(satir.gun) && gunler.has(satir.gun)) {
+      continue;
     }
-    gunler.set(g.gun, satir);
+    gunler.set(satir.gun, satir);
   }
   const liste = [...gunler.values()].sort((a, b) => (a.gun < b.gun ? 1 : -1));
   const toplam = { gun_sayisi: liste.length, gelen: 0, iptal: 0, gelen_kg: 0, islenen: 0, islenen_kg: 0, yag_kg: 0, yagli_kg: 0, yagsiz: 0, baslayan: 0, bekleme_ms: 0 };

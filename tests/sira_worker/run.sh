@@ -78,3 +78,5 @@ node --no-warnings tests/sira_worker/sorgu_yuku.mjs
 node --no-warnings tests/sira_worker/yd19.mjs
 # YD19 (Ç3): çevrimdışı para — tahsilat/masraf/teslim kayıt anında ve kayıt anının kasa gününde; GUN_KAPANDI; bugune.
 node --no-warnings tests/sira_worker/yd19_para.mjs
+# YD19.3: işlenen, yağ ve randıman bitiş gününe (yaghaneGunu(bitis)); gelen geliş gününde; /gun, kokpit, rapor, sezon, EXPLAIN.
+node --no-warnings tests/sira_worker/yd19_3.mjs

@@ -258,7 +258,7 @@ function bitenlerCiz() {
     b.textContent = c.ad + " (" + sayilar[c.deger] + ")";
   }
   const bitenListe = sira.filter((s) => s.durum === "bitti" || s.durum === "iptal");
-  const gruplar = bitenleriGrupla(bitenListe, u.veri ? u.veri.gun : null);
+  const gruplar = bitenleriGrupla(bitenListe, u.veri ? u.veri.gun : null, u.veri && u.veri.ayar ? u.veri.ayar.gun_baslangic : "05:00");
   const baslikKutu = $("v6-bitenler-liste-baslik");
   if (baslikKutu) {
     const h = baslikKutu.querySelector("h3");

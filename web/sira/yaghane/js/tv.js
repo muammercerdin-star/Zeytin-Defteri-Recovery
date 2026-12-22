@@ -11,6 +11,7 @@ import { tvV6Ciz } from "./tvV6.js";
 import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
 import { tvYerYazisi } from "./okutmaHesap.js";
 import { tvCagriHesapla } from "./yagciHesap.js";
+import { gununBiteni } from "./gunHesap.js";
 
 const YENILEME_MS = 10000;
 const SAAT_MS = 5000;
@@ -61,10 +62,13 @@ let d = null;
 
 // ---------------------------------------------------------------- saf yardımcılar (Node testinde sınanır)
 
-/** Yağı hazır (yağ yazılmış, teslim edilmemiş) satırlar; bugun verilirse eski günler dışlanır, en yeni bitiş önce. */
-export function hazirlar(sira, bugun = null) {
+/**
+ * Yağı hazır (yağ yazılmış, teslim edilmemiş) satırlar; bugun verilirse eski günler dışlanır, en yeni bitiş önce.
+ * YD19.3: "bugün" bitiş günüdür (dün gelip bugün biten görünür).
+ */
+export function hazirlar(sira, bugun = null, baslangic = "05:00") {
   return sira
-    .filter((s) => s.durum === "bitti" && s.yag_kg && !s.teslim && (!bugun || !s.gun || s.gun === bugun))
+    .filter((s) => s.yag_kg && !s.teslim && gununBiteni(s, bugun, baslangic))
     .sort((a, b) => Number(b.bitis || 0) - Number(a.bitis || 0));
 }
 
@@ -692,7 +696,7 @@ async function ekranCiz(v) {
 
   // Önce bütün adlar çözülür, sonra ekran tek seferde çizilir (yarım çizim görünmez).
   const kahraman = await kahramanModeli(v);
-  const hazir = hazirlar(v.sira, v.gun);
+  const hazir = hazirlar(v.sira, v.gun, v.ayar && v.ayar.gun_baslangic);
   const hazirListe = [];
   const adlar = new Map();
   for (const s of hazir) {

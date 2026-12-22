@@ -1003,3 +1003,28 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   - "Yardım ve destek" → "İnternet yok" kartı gerçeğe göre yeniden yazıldı (ön koşul: cihaz en az bir kez internetle
     açılmış olmalı; yapılabilenler, B-104/B-105, çakışanlar).
   - e2e: `tests/sira_e2e/e2e_yd19.mjs` (yazıldı, bu oturumda çalıştırılmadı).
+
+## YD19.3 — İşlenen, yağ ve randıman bitiş gününe (zs-63)
+
+- **Tanım (tek yer):** bitiş günü = `yaghaneGunu(bitis, gun_baslangic)`; `bitis` boşsa `sira.gun`. Sunucuda
+  `src/zaman.mjs` (`bitisGunu`, `gununBiteni`, `gunKaydirmaMs`), web'de `js/gunHesap.js` (aynı fonksiyonlar; `yaghaneGunu`
+  da artık burada, `raporHesap.js` buradan alır). Gece 02:00'de biten iş önceki fabrika gününe yazılır (gün başı 05:00).
+- **Bitiş gününe göre:** işlenen, işlenen kg, yağ kg, yağlı kg, yağsız, günlük randıman, "bugün işlenen" sıkım ücreti,
+  TV yağı hazır, etiket kuyruğundaki yağ etiketi, ödeme bekleyen, yağcı gün özeti, teslim listelerinde "bugün / önceki".
+- **Geliş gününde kalır:** gelen, gelen kg, iptal, bekleme, sıra no, kod; kod eşleştirme (`okutmaHesap.satirBul`), aynı
+  kişinin diğer kaydı uyarısındaki "Kod 9259, 19.12" tarihi, `sira_gun_ozet`, sezon randımanı, makine saati, `gun_ozet`.
+- `/gun`: hazır şemada UNION'a dördüncü kol `INDEXED BY sira_durum_bitis ... bitis >= gün başı AND bitis < ertesi gün
+  başı` (dün gelip bugün biten ve teslim edilen satır listede kalır); göçsüz şemada aynı koşul OR ile.
+- `/rapor`: tek sorgu `(sira_gun aralığı) OR (bitti AND sira_durum_bitis aralığı)` → `GROUP BY gun, bitiş günü`; geliş
+  alanları geliş gününe, işlenen alanları bitiş gününe JS'de dağıtılır. Aralıktan önce gelip aralıkta biten iş sayılır.
+  JSON alan adları ve sırası değişmedi. 90 günden eski gün (`gun_ozet`) geliş gününe yazılı kalır (aşağıda).
+- `/kokpit`: `islenen_kg`, `cikan_yag`, `randiman`, `bitti_sayi`, ücret ve hak yağı bitiş gününe; geçmiş gün
+  (`?gun=`) listesi o gün gelenler + o gün bitenler.
+- **Sezon randımanı** geliş gününe göre kalır: geçmiş günler `sira_gun_ozet`'ten (geliş günü), bugün yalnız
+  `s.gun === bugun` satırlarından; böylece hiçbir iş iki kez sayılmaz ya da atlanmaz (`tests/sira_worker/yd19_3.mjs` (f)).
+- **`gun_ozet` (90 gün temizliği) değişmedi:** satırlar `gelis`'e göre silinir ve gün toplamı `ON CONFLICT DO NOTHING`
+  ile bir kez yazılır; bitiş gününe yazmak için bir günün toplamı, o güne biten ama daha önce gelmiş (ve daha önce
+  silinmiş) işleri de kapsamalıydı. Bu, artımlı toplama (silinirken bitiş gününe ekle) ve göç ister; sezon randımanının
+  arşiv kısmını da kaydırırdı. 90 günden eski raporda işlenen geliş gününde görünür; toplamlar doğru kalır.
+- Ekran: Bitenler'de saatin yanındaki tarih kendi gününden (`ozet.bitenTarihYazilari`): bitiş saatinin yanında bitiş günü
+  ("22.12 · 09:09"), geliş günü farklıysa "geliş 20.12" notu. Göç yok.

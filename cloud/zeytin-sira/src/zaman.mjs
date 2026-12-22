@@ -32,6 +32,32 @@ export function yaghaneGunu(ms, baslangic) {
   return isoTarih(ms + TR_OFFSET_MS - kaydir);
 }
 
+/**
+ * YD19.3: Bir sıranın BİTİŞ günü (YYYY-AA-GG) = yaghaneGunu(bitis, gun_baslangic); bitis boşsa sira.gun.
+ * İşlenen, işlenen kg, yağ, yağlı kg, yağsız, günlük randıman ve "bugün işlenen" sıkım ücreti bu güne yazılır.
+ * Gelen, gelen kg, iptal, bekleme, sıra no ve kod geliş gününde (sira.gun) kalır. Web eşi: web/sira/yaghane/js/gunHesap.js.
+ */
+export function bitisGunu(s, baslangic) {
+  if (!s) {
+    return null;
+  }
+  const ms = Number(s.bitis);
+  if (s.bitis !== null && s.bitis !== undefined && s.bitis !== "" && Number.isFinite(ms) && ms > 0) {
+    return yaghaneGunu(ms, baslangic);
+  }
+  return s.gun || null;
+}
+
+/** YD19.3: Bir sıra o yağhane gününde mi bitti (durum bitti ve bitiş günü = gun)? */
+export function gununBiteni(s, gun, baslangic) {
+  return Boolean(s) && s.durum === "bitti" && bitisGunu(s, baslangic) === gun;
+}
+
+/** YD19.3: yaghaneGunu'nun SQL karşılığı için bitis'e eklenecek kaydırma (ms): Türkiye saati − gün başlangıcı. */
+export function gunKaydirmaMs(baslangic) {
+  return TR_OFFSET_MS - dakikaOf(baslangic) * DAKIKA;
+}
+
 /** Bir önceki yağhane günü. */
 export function oncekiGun(gun) {
   const ms = Date.parse(gun + "T00:00:00Z");

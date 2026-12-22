@@ -4,7 +4,7 @@ import { SEBEP_SECENEKLERI, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
-import { bitenleriGrupla, kisaGunTarih } from "./ozet.js";
+import { bitenTarihYazilari, bitenleriGrupla } from "./ozet.js";
 import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
@@ -1547,8 +1547,10 @@ function bitenTablo(bitenler, adMap) {
   tablo.textContent = "";
   let yagsiz = 0;
   const bugun = durum.veri ? durum.veri.gun : null;
-  const { bugunkuler, oncekiler } = bitenleriGrupla(bitenler, bugun);
-  const satirEkle = (s, eskiGun) => {
+  const baslangic = durum.veri && durum.veri.ayar ? durum.veri.ayar.gun_baslangic : "05:00";
+  // YD19.3: gruplar ve tarihler bitiş gününe göre; geliş günü farklıysa "geliş 20.12" notu.
+  const { bugunkuler, oncekiler } = bitenleriGrupla(bitenler, bugun, baslangic);
+  const satirEkle = (s) => {
     const tr = el("tr");
     const ad = adMap.get(s.id);
     let sonuc = "iptal edildi";
@@ -1560,15 +1562,15 @@ function bitenTablo(bitenler, adMap) {
       sonuc = "yağ yazılmadı";
       yagsiz += 1;
     }
-    const tarih = eskiGun ? kisaGunTarih(s.gun) : "";
-    const gelisYazi = tarih ? tarih + " · " + saat(s.gelis) : saat(s.gelis);
-    const bitisYazi = tarih && s.bitis ? tarih + " · " + saat(s.bitis) : saat(s.bitis);
+    const t = bitenTarihYazilari(s, bugun, baslangic, saat);
+    const gelisYazi = t.gelis;
+    const bitisYazi = t.gelisNotu ? t.bitis + " · " + t.gelisNotu : t.bitis;
     tr.append(
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
       hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
-      hucre("bilgi-h", gelisYazi, tarih ? "Tarih / Geliş" : "Geliş"),
+      hucre("bilgi-h", gelisYazi, t.gelisTarih ? "Tarih / Geliş" : "Geliş"),
       hucre("bilgi-h", bitisYazi, "Bitiş"),
       hucre(sinif, sonuc, "Sonuç"),
       durumHucresi(s),
@@ -1583,7 +1585,7 @@ function bitenTablo(bitenler, adMap) {
     }
   };
   for (const s of bugunkuler) {
-    satirEkle(s, false);
+    satirEkle(s);
   }
   if (oncekiler.length) {
     const baslikTr = el("tr", "biten-grup-satir");
@@ -1593,7 +1595,7 @@ function bitenTablo(bitenler, adMap) {
     baslikTr.append(baslikTd);
     tablo.append(baslikTr);
     for (const s of oncekiler) {
-      satirEkle(s, true);
+      satirEkle(s);
     }
   }
   let ozet = bitenler.length ? bitenler.length + " müşteri" : "bugün biten yok";

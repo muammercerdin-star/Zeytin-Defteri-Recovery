@@ -3,6 +3,7 @@
 import { teslimBekliyor } from "./panel-menu.js";
 import { kg, saat, tartimYazi } from "./ortak.js";
 import { kisaGunTarih } from "./ozet.js";
+import { bitisGunu } from "./gunHesap.js";
 
 /** Saha modu tarayıcı ayarı ("1" = açık; "0" ya da yok = kapalı). "zd_" önekli olduğu için çıkışta silinmez. */
 export const SAHA_ANAHTARI = "zd_saha_modu";
@@ -122,16 +123,18 @@ export function oneriyiKapat(depo) {
  * YD17.3 (H2): Teslim bekleyenleri sıralar: önce bugünküler, sonra önceki günler (tarih yeniden eskiye).
  * Aynı gün grubunda yağı yazılmış hazır satırlar önce, sonra sıra numarası artan.
  */
-export function teslimOncelikSirala(liste, bugun) {
-  const bugunMu = (s) => !bugun || !s.gun || s.gun === bugun;
+export function teslimOncelikSirala(liste, bugun, baslangic = "05:00") {
+  // YD19.3: gün bitiş günüdür (dün gelip bugün biten bugünküler arasında).
+  const gunOf = (s) => bitisGunu(s, baslangic);
+  const bugunMu = (s) => !bugun || !gunOf(s) || gunOf(s) === bugun;
   return (liste || []).slice().sort((a, b) => {
     const aBugun = bugunMu(a);
     const bBugun = bugunMu(b);
     if (aBugun !== bBugun) {
       return aBugun ? -1 : 1;
     }
-    if (!aBugun && !bBugun && a.gun !== b.gun) {
-      return String(b.gun || "").localeCompare(String(a.gun || ""));
+    if (!aBugun && !bBugun && gunOf(a) !== gunOf(b)) {
+      return String(gunOf(b) || "").localeCompare(String(gunOf(a) || ""));
     }
     const aHazir = Boolean(a.yag_kg) ? 1 : 0;
     const bHazir = Boolean(b.yag_kg) ? 1 : 0;
@@ -151,11 +154,12 @@ export function sahaKartVerisi(veri, adlar) {
   const hepsi = satirlar(veri);
   const ayar = (veri && veri.ayar) || {};
   const bugun = veri && veri.gun ? veri.gun : null;
+  const baslangic = ayar.gun_baslangic || "05:00";
   const islenenler = hepsi.filter((s) => s.durum === "isleniyor");
   islenenler.sort((a, b) => sayi(a.baslama) - sayi(b.baslama));
   const sirada = hepsi.filter((s) => s.durum === "sirada");
   sirada.sort((a, b) => sayi(a.konum) - sayi(b.konum));
-  const teslimler = teslimOncelikSirala(hepsi.filter(teslimBekliyor), bugun);
+  const teslimler = teslimOncelikSirala(hepsi.filter(teslimBekliyor), bugun, baslangic);
 
   let hatta = null;
   if (islenenler.length) {
@@ -192,14 +196,16 @@ export function sahaKartVerisi(veri, adlar) {
   const hazirlar = teslimler.filter((s) => Boolean(s.yag_kg));
   const yagsizlar = teslimler.filter((s) => !s.yag_kg);
   const teslimListe = teslimler.map((s) => {
-    const eskiGun = Boolean(bugun && s.gun && s.gun !== bugun);
+    // YD19.3: tarih bitiş günü (teslim bekleyen iş o gün bitti); gun alanı geliş günü olarak kalır.
+    const bGun = bitisGunu(s, baslangic);
+    const eskiGun = Boolean(bugun && bGun && bGun !== bugun);
     return {
       id: s.id,
       siraNo: s.sira_no,
       kod: s.kod,
       gun: s.gun || null,
       eskiGun,
-      eskiTarih: eskiGun ? kisaGunTarih(s.gun) : "",
+      eskiTarih: eskiGun ? kisaGunTarih(bGun) : "",
       ad: kimlik(s, adlar),
       tartim: tartimYazi(s.kap, s.kasa, s.kg),
       kg: kg(s.kg),
