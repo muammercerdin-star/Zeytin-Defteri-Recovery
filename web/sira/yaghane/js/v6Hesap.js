@@ -3,9 +3,9 @@
 // (ozet.js, ortak.js, kantar.js, kasaHesap.js) gelir; burada yalnız ekrana yazılacak biçime getirilir.
 // Veri yoksa değer "—" olur (uç uydurulmaz).
 import { rozetSayilari, teslimBekliyor } from "./panel-menu.js";
-import { beklenenUcret, besBasamak, bugunBitenler, bugunToplami, dikkatUyarilari, ilerlemeYuzdesi, kisaGunTarih, randimanEki, satirBeklenenUcret, siraCariHaritasi } from "./ozet.js";
+import { beklenenUcret, besBasamak, bugunBitenler, bugunDarasizSayisi, bugunToplami, darasizNotuSayi, dikkatUyarilari, ilerlemeYuzdesi, kisaGunTarih, odenmeyenHesabi, odenmeyenNotu, randimanEki } from "./ozet.js";
 import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
-import { acikTartimlar, netKiloHesapla, sayiOku } from "./kantar.js";
+import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
 import { cariDonemOzeti, gunKaydir, yaghaneGunu } from "./raporHesap.js";
 import { bitisGunu } from "./gunHesap.js";
@@ -14,6 +14,8 @@ import { tlYaz, tutarYaz } from "./cari.js";
 
 /** Veri olmayan alanın yazısı. */
 export const YOK = "—";
+/** YD19.4 (B4): veri gelmeden "0 TL" ya da "okunamadı" yerine. */
+export const YUKLENIYOR = "Yükleniyor…";
 
 /** Yönetim sayfaları: üst barda yalnız Saha modu görünür (CSS bu listeyle aynı; test ikisini karşılaştırır). */
 export const YONETIM_SAYFALARI = ["ayarlar", "anahtar", "kullanicilar", "kullanim"];
@@ -167,12 +169,18 @@ function uretimKarti(veri, stok = null) {
   };
 }
 
-function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null) {
+/** YD19.4 (B4): kasa okunurken (ya da henüz istenmemişken) yazılan; "okunamadı" yalnız gerçek hatada. */
+function okumaBekleniyor(durum) {
+  return durum === "yukleniyor" || durum === "bekliyor";
+}
+
+function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null, kasaDurum = null) {
   const ayar = veri.ayar || {};
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
-  let deger = YOK;
-  let alt = defter ? "kasa okunamadı" : "kasa defteri kapalı";
-  let satir = "Alınan: " + YOK;
+  const bekleniyor = defter && okumaBekleniyor(kasaDurum);
+  let deger = bekleniyor ? YUKLENIYOR : YOK;
+  let alt = defter ? (bekleniyor ? "kasa okunuyor" : kasaDurum === "anahtar" ? "fabrika anahtarı gerekli" : "kasa okunamadı") : "kasa defteri kapalı";
+  let satir = "Alınan: " + (bekleniyor ? YUKLENIYOR : YOK);
   let satirAlt = "";
   let satirEk = "";
   let devir = "";
@@ -215,11 +223,11 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
  * Göstergenin üç üst kartı (sırasıyla sira, uretim, kasa). kasaSatirlari: kasa defterinin bugünkü çözülmüş satırları
  * (önbellekten; yoksa null → "—"). gunSonuAcik: kasaDefteri.gunSonuAcikMi(). gunDevri: kasaDefteri.kasaBugunDevri().
  */
-export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null, stok = null, adlar = null) {
+export function v6UstKartlar(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null, stok = null, adlar = null, kasaDurum = null) {
   if (!veri || !veri.ozet) {
     return [];
   }
-  return [siraKarti(veri, adlar), uretimKarti(veri, stok), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler)];
+  return [siraKarti(veri, adlar), uretimKarti(veri, stok), kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri, cariHareketler, kasaDurum)];
 }
 
 // ---------------------------------------------------------------- YD19.2: patronun ve kâtibin soruları
@@ -259,6 +267,17 @@ export function veresiyeToplamMetni(oz) {
   };
 }
 
+/** YD19.4 (B4): veresiye toplamı yokken alt satır; "okunamadı" yalnız gerçek hatada. */
+function veresiyeBosAlt(cariDurum) {
+  if (cariDurum === "hata") {
+    return "veresiye defteri okunamadı";
+  }
+  if (cariDurum === "kapali") {
+    return "fabrika anahtarı gerekli";
+  }
+  return "veresiye defteri okunuyor";
+}
+
 /** Teslim bekleyen sayısı: menü rozetiyle AYNI kaynak (panel-menu.rozetSayilari().teslim). */
 export function teslimBekleyenSayisi(veri) {
   if (!veri) {
@@ -268,17 +287,24 @@ export function teslimBekleyenSayisi(veri) {
 }
 
 /**
- * Henüz ödenmeyen: teslim edilmemiş biten işlerin sıkım ücreti (ozet.satirBeklenenUcret; Teslim sayfasındaki
- * "Beklenen sıkım ücreti" ile aynı liste). Alınan ya da veresiye ile toplanmaz. Ücret bilinmiyorsa deger "—".
+ * Henüz ödenmeyen: teslim edilmemiş biten işlerin sıkım ücreti. YD19.4 (B1): ozet.odenmeyenHesabi — cariye
+ * (veresiyeye) yazılmış iş burada sayılmaz (kalanı "Toplam veresiye"de); iş sayısı yalnız tutara girenleri gösterir.
+ * Teslim sayfasındaki "Beklenen sıkım ücreti" aynı hesabı kullanır. Ücret bilinmiyorsa deger "—".
  */
-export function henuzOdenmeyen(veri, cariHareketler = null) {
+export function henuzOdenmeyen(veri, cariHareketler = null, cariDurum = null) {
   const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
   const liste = satirlar(veri).filter(teslimBekliyor);
-  const ucret = ucretToplami(liste, ayarUcret, cariHareketler);
+  // YD19.4 (B4): cari okunurken tutar yazılmaz (cariye yazılanlar düşülmeden yanlış tutar görünürdü).
+  if (!Array.isArray(cariHareketler) && cariDurum === "yukleniyor") {
+    return { tl: null, sayi: 0, deger: YUKLENIYOR, alt: "", not: "" };
+  }
+  const h = odenmeyenHesabi(liste, ayarUcret, cariHareketler);
   return {
-    tl: ucret,
-    deger: ucret === null ? YOK : tlYazi(ucret),
-    alt: "teslim edilmemiş " + liste.length + " işin sıkım ücreti",
+    tl: h.tl,
+    sayi: h.sayi,
+    deger: h.tl === null ? YOK : tlYazi(h.tl),
+    alt: "teslim edilmemiş " + h.sayi + " işin sıkım ücreti",
+    not: odenmeyenNotu(h),
   };
 }
 
@@ -286,7 +312,7 @@ export function henuzOdenmeyen(veri, cariHareketler = null) {
  * Gösterge "bekleyenler" şeridi: teslim bekleyen (#teslim), henüz ödenmeyen, toplam veresiye (kasa açıkken, #cari).
  * Her kalem ayrı satırdır; tutarlar birbirine eklenmez.
  */
-export function bekleyenlerSeridi(veri, cariHareketler = null, veresiyeOz = null) {
+export function bekleyenlerSeridi(veri, cariHareketler = null, veresiyeOz = null, cariDurum = null) {
   if (!veri || !veri.ozet) {
     return [];
   }
@@ -295,14 +321,14 @@ export function bekleyenlerSeridi(veri, cariHareketler = null, veresiyeOz = null
   const kalemler = [
     { id: "teslim", metin: "Teslim bekleyen " + n, alt: "", not: "", href: "#teslim", ad: "Teslim bekleyen " + n + " →" },
   ];
-  const od = henuzOdenmeyen(veri, cariHareketler);
-  kalemler.push({ id: "odenmeyen", metin: "Henüz ödenmeyen " + od.deger, alt: od.alt, not: "", href: "", ad: "" });
+  const od = henuzOdenmeyen(veri, cariHareketler, cariDurum);
+  kalemler.push({ id: "odenmeyen", metin: "Henüz ödenmeyen " + od.deger, alt: od.alt, not: od.not, href: "", ad: "" });
   if (ayar.kasa_acik) {
     const v = veresiyeToplamMetni(veresiyeOz);
     kalemler.push({
       id: "veresiye",
-      metin: v ? v.metin : "Toplam veresiye " + YOK,
-      alt: v ? "" : "veresiye defteri okunuyor",
+      metin: v ? v.metin : "Toplam veresiye " + (okumaBekleniyor(cariDurum) ? YUKLENIYOR : YOK),
+      alt: v ? "" : veresiyeBosAlt(cariDurum),
       not: v ? v.not : "",
       href: "#cari",
       ad: "Veresiye defteri →",
@@ -318,13 +344,12 @@ export function randimanAciklamasi(veri) {
 
 /** Darası (boş araç tartısı) alınmamış bugün biten araç sayısı: kantar.acikTartimlar (Kantar rozetiyle aynı süzgeç). */
 export function darasizBitenSayisi(veri) {
-  return acikTartimlar(bugunBitenler(veri)).length;
+  return bugunDarasizSayisi(veri);
 }
 
 /** "2 aracın darası bekliyor, kesin değil" ya da "". */
 export function darasizNotu(veri) {
-  const n = darasizBitenSayisi(veri);
-  return n > 0 ? n + " aracın darası bekliyor, kesin değil" : "";
+  return darasizNotuSayi(darasizBitenSayisi(veri));
 }
 
 /** Varsayılan düğmesi olmayan uyarı türleri için gidilecek sayfa (her uyarının kendi düğmesi olsun). */
@@ -429,7 +454,7 @@ function kasaKazancKurus(satirlar) {
  * Her sira_id en çok bir kez sayılır: caride net SIKIM kaydı varsa o (indirim/yağla ödeme dahil),
  * yoksa bugünün canlı biten satırından kg × (satır fiyatı ?? ayar fiyatı). Çifte sayım olmaz.
  */
-function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu }) {
+function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporBekleniyor = false }) {
   const ayar = (veri && veri.ayar) || {};
   const gunBaslangic = ayar.gun_baslangic || "05:00";
   const ayarFiyat = !bosMu(ayar.ucret_kg) && sayi(ayar.ucret_kg) > 0 ? sayi(ayar.ucret_kg) : null;
@@ -508,6 +533,10 @@ function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu }) {
       return toplam;
     }
   }
+  // YD19.4 (B4): rapor henüz gelmediyse geçmiş günün ücreti bilinmiyor; "0 TL" yazılmaz.
+  if (raporBekleniyor && !(rapor && Array.isArray(rapor.gunler))) {
+    return null;
+  }
   const raporGun =
     rapor && Array.isArray(rapor.gunler) && gun
       ? rapor.gunler.find((g) => g && g.gun === gun) || null
@@ -518,9 +547,9 @@ function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu }) {
   return cariVar ? 0 : null;
 }
 
-function gunKazancHesapla({ gun, veri, rapor = null, kasaSatirlari = null, cariHareketler = null, bugunMu = false }) {
+function gunKazancHesapla({ gun, veri, rapor = null, kasaSatirlari = null, cariHareketler = null, bugunMu = false, raporBekleniyor = false }) {
   const gunBaslangic = veri && veri.ayar && veri.ayar.gun_baslangic ? veri.ayar.gun_baslangic : "05:00";
-  const sikimUcretiKurus = gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu });
+  const sikimUcretiKurus = gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporBekleniyor });
   const kasa = kasaKazancKurus(kasaSatirlari);
   const veresiyeKurus =
     Array.isArray(cariHareketler) && gun
@@ -536,8 +565,11 @@ function gunKazancHesapla({ gun, veri, rapor = null, kasaSatirlari = null, cariH
   };
 }
 
-function paraYazi(kurus) {
-  return kurus === null || kurus === undefined ? YOK : tlYaz(kurus);
+function paraYazi(kurus, durum = null) {
+  if (kurus === null || kurus === undefined) {
+    return okumaBekleniyor(durum) ? YUKLENIYOR : YOK;
+  }
+  return tlYaz(kurus);
 }
 
 /**
@@ -552,15 +584,19 @@ export function bugunKazancOzeti({
   dunKasa = null,
   haftaKasa = null,
   cariHareketler = null,
+  durumlar = null,
 } = {}) {
   if (!veri || !veri.gun) {
     return null;
   }
+  // YD19.4 (B4): durumlar { bugun, dun, hafta (kasa okuma durumu), rapor, cari }; verilmezse eski davranış ("—").
+  const dr = durumlar || {};
+  const raporBekleniyor = okumaBekleniyor(dr.rapor);
   const gun = veri.gun;
   const dunGun = gunKaydir(gun, -1);
   const haftaGun = gunKaydir(gun, -7);
   const bugun = gunKazancHesapla({ gun, veri, rapor, kasaSatirlari: bugunKasa, cariHareketler, bugunMu: true });
-  const dun = gunKazancHesapla({ gun: dunGun, veri, rapor, kasaSatirlari: dunKasa, cariHareketler, bugunMu: false });
+  const dun = gunKazancHesapla({ gun: dunGun, veri, rapor, kasaSatirlari: dunKasa, cariHareketler, bugunMu: false, raporBekleniyor });
   const gecenHafta = gunKazancHesapla({
     gun: haftaGun,
     veri,
@@ -568,42 +604,46 @@ export function bugunKazancOzeti({
     kasaSatirlari: haftaKasa,
     cariHareketler,
     bugunMu: false,
+    raporBekleniyor,
   });
+  const sikimDurum = okumaBekleniyor(dr.cari) || raporBekleniyor ? "yukleniyor" : null;
   const kalemler = [
     {
       id: "sikim",
       etiket: "Sıkım ücreti (bugün işlenen)",
-      deger: paraYazi(bugun.sikimUcretiKurus),
-      dun: paraYazi(dun.sikimUcretiKurus),
-      gecenHafta: paraYazi(gecenHafta.sikimUcretiKurus),
+      deger: paraYazi(bugun.sikimUcretiKurus, dr.cari),
+      dun: paraYazi(dun.sikimUcretiKurus, sikimDurum),
+      gecenHafta: paraYazi(gecenHafta.sikimUcretiKurus, sikimDurum),
+      // YD19.4 (B2): darası alınmamış işin ücreti brüt kiloyla hesaplanır.
+      not: darasizNotu(veri),
     },
     {
       id: "alinan",
       etiket: "Alınan (nakit + kart + havale)",
-      deger: paraYazi(bugun.alinanKurus),
-      dun: paraYazi(dun.alinanKurus),
-      gecenHafta: paraYazi(gecenHafta.alinanKurus),
+      deger: paraYazi(bugun.alinanKurus, dr.bugun),
+      dun: paraYazi(dun.alinanKurus, dr.dun),
+      gecenHafta: paraYazi(gecenHafta.alinanKurus, dr.hafta),
     },
     {
       id: "veresiye",
       etiket: "Veresiyede kalan",
-      deger: paraYazi(bugun.veresiyeKurus),
-      dun: paraYazi(dun.veresiyeKurus),
-      gecenHafta: paraYazi(gecenHafta.veresiyeKurus),
+      deger: paraYazi(bugun.veresiyeKurus, dr.cari),
+      dun: paraYazi(dun.veresiyeKurus, dr.cari),
+      gecenHafta: paraYazi(gecenHafta.veresiyeKurus, dr.cari),
     },
     {
       id: "masraf",
       etiket: "Masraf",
-      deger: paraYazi(bugun.masrafKurus),
-      dun: paraYazi(dun.masrafKurus),
-      gecenHafta: paraYazi(gecenHafta.masrafKurus),
+      deger: paraYazi(bugun.masrafKurus, dr.bugun),
+      dun: paraYazi(dun.masrafKurus, dr.dun),
+      gecenHafta: paraYazi(gecenHafta.masrafKurus, dr.hafta),
     },
     {
       id: "net",
       etiket: "Net (alınan − masraf)",
-      deger: paraYazi(bugun.netKurus),
-      dun: paraYazi(dun.netKurus),
-      gecenHafta: paraYazi(gecenHafta.netKurus),
+      deger: paraYazi(bugun.netKurus, dr.bugun),
+      dun: paraYazi(dun.netKurus, dr.dun),
+      gecenHafta: paraYazi(gecenHafta.netKurus, dr.hafta),
     },
   ];
   return { bugun, dun, gecenHafta, kalemler };
@@ -630,6 +670,7 @@ export function patronTelefonOzeti({
   dunKapanis = null,
   cariHareketler = null,
   veresiyeOzeti = null,
+  kasaDurum = null,
 } = {}) {
   if (!veri || !veri.ozet) {
     return [];
@@ -661,11 +702,13 @@ export function patronTelefonOzeti({
     0.04
   );
 
-  let nakitDeger = YOK;
+  // YD19.4 (B4): kasa okunurken "—" yerine "Yükleniyor…".
+  const kasaBos = okumaBekleniyor(kasaDurum) ? YUKLENIYOR : YOK;
+  let nakitDeger = kasaBos;
   let nakitKurus = null;
-  let kartDeger = YOK;
+  let kartDeger = kasaBos;
   let kartKurus = null;
-  let masrafDeger = YOK;
+  let masrafDeger = kasaBos;
   let masrafKurus = null;
   let nakitAlt = "";
   if (Array.isArray(kasaSatirlari)) {
@@ -884,25 +927,11 @@ export function siraOzetiMetni(veri) {
 
 // ---------------------------------------------------------------- Teslim ve Bitenler: özet kartları
 
-function ucretToplami(liste, ayarUcret, cariHareketler) {
-  const harita = siraCariHaritasi(cariHareketler);
-  let toplam = 0;
-  let bulundu = false;
-  for (const s of liste) {
-    const u = satirBeklenenUcret(s, ayarUcret, harita);
-    if (u !== null && u !== undefined) {
-      toplam += sayi(u);
-      bulundu = true;
-    }
-  }
-  return bulundu ? Math.round(toplam * 100) / 100 : null;
-}
-
 /**
  * Teslim sayfasının üç kartı: teslim bekleyen kişi, teslim edilecek yağ, beklenen sıkım ücreti.
  * YD17.2 (C12): yağı henüz yazılmamış satırlar da ayar TL/kg ile dahil edilir; ödenen satırlar düşülür.
  */
-export function teslimOzeti(veri, cariHareketler = null) {
+export function teslimOzeti(veri, cariHareketler = null, cariDurum = null) {
   const birim = birimOf(veri);
   const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
   const bugun = veri && veri.gun ? veri.gun : null;
@@ -926,7 +955,11 @@ export function teslimOzeti(veri, cariHareketler = null) {
   const yag = hesap.yag;
   const toplamKg = hesap.toplamKg;
   const yagsiz = yagsizNotu(hesap.yagsiz);
-  const ucret = ucretToplami(liste, ayarUcret, cariHareketler);
+  // YD19.4 (B1): "Henüz ödenmeyen" ile aynı hesap ve sayı (cariye yazılmış iş sayılmaz).
+  const od = odenmeyenHesabi(liste, ayarUcret, cariHareketler);
+  const ucretBekleniyor = !Array.isArray(cariHareketler) && cariDurum === "yukleniyor";
+  const ucret = od.tl;
+  const ucretAlt = ucretBekleniyor ? "" : [od.tl === null ? "" : od.sayi + " işin sıkım ücreti", odenmeyenNotu(od)].filter(Boolean).join(" · ");
   let ilk = "teslim bekleyen yok";
   if (liste.length) {
     const s0 = liste[0];
@@ -949,7 +982,7 @@ export function teslimOzeti(veri, cariHareketler = null) {
       deger: yag ? yagMiktar(Math.round(yag * 100) / 100, birim) : YOK,
       alt: yagAltParca.join(" · "),
     },
-    { id: "teslim-ucret", etiket: "Beklenen sıkım ücreti", deger: ucret === null ? YOK : tlYazi(ucret), alt: "" },
+    { id: "teslim-ucret", etiket: "Beklenen sıkım ücreti", deger: ucretBekleniyor ? YUKLENIYOR : ucret === null ? YOK : tlYazi(ucret), alt: ucretAlt },
   ];
 }
 

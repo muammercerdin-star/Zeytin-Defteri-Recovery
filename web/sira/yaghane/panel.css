@@ -255,6 +255,7 @@ html.yeni-panel .panel-hat-bitti { flex: 0 0 auto; min-height: 52px; padding: 10
 .panel-cubuk-bugun .panel-cubuk { background: #3F8F2A; }
 .panel-cubuk-ad { margin-top: 8px; font-size: 15px; font-weight: 800; }
 .panel-cubuk-rand { font-size: 14px; color: var(--p-soluk); }
+.panel-cubuk-dara { font-size: 12px; color: var(--p-uyari, #9a5b00); font-weight: 600; }
 .panel-hafta-ozet { margin-top: 12px; font-size: 15px; color: var(--p-soluk); }
 .panel-y-0 { height: 0%; }
 .panel-y-5 { height: 5%; }
@@ -843,6 +844,8 @@ html.yeni-panel .panel-teslim-dara-uyari {
   margin: 0 0 14px; padding: 12px 16px; border-radius: 12px;
   background: #FFF4DC; border: 1px solid #D9A33A; color: #6E4700; font-weight: 600;
 }
+html.yeni-panel .panel-teslim-dara-onay { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; cursor: pointer; }
+html.yeni-panel .panel-teslim-dara-onay input { width: 22px; height: 22px; }
 html.yeni-panel .panel-gunsonu-kantar {
   background: #FFF8EA; border: 2px solid #D9A33A;
 }

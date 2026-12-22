@@ -9,9 +9,9 @@
 // Veri ekrana yalnız textContent ile yazılır. Ad yalnız bu bilgisayarda çözülmüş olarak (gosterge.js) "Sıradaki"
 // satırında görünür; sunucuya hiçbir şey gönderilmez, yeni istek yoktur. Kasa ve cari tutarları önbelleklerden okunur.
 import { el } from "./ortak.js";
-import { gostergeAdlari, gostergeHaftaSerisi, gostergeRaporVerisi } from "./gosterge.js";
-import { kasaVeresiyeOzeti } from "./kasa.js";
-import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari, kasaGunSatirlari, kasaOncekiKapanis } from "./kasaDefteri.js";
+import { gostergeAdlari, gostergeHaftaSerisi, gostergeRaporDurumu, gostergeRaporVerisi } from "./gosterge.js";
+import { cariV6Durumu, kasaVeresiyeOzeti } from "./kasa.js";
+import { gunSonuAcikMi, kasaBugunDevri, kasaBugunDurumu, kasaBugunSatirlari, kasaGunSatirlari, kasaKiyasDurumu, kasaOncekiKapanis } from "./kasaDefteri.js";
 import { gunKaydir } from "./raporHesap.js";
 import { stokV6Ozeti } from "./stok.js";
 import { bekleyenlerSeridi, bugunKazancOzeti, farkAnlami, patronTelefonOzeti, randimanNoktalari, v6UstKartlar, v6Uyarilar } from "./v6Hesap.js";
@@ -194,7 +194,7 @@ function kartCiz(k) {
 }
 
 function kartlarCiz(kasaSatirlari, stok) {
-  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri(), g.cari, stok, gostergeAdlari());
+  const kartlar = v6UstKartlar(g.veri, kasaSatirlari, gunSonuAcikMi(), kasaBugunDevri(), g.cari, stok, gostergeAdlari(), kasaBugunDurumu());
   for (const k of kartlar) {
     kartCiz(k);
   }
@@ -229,7 +229,7 @@ function bekleyenlerCiz() {
     return;
   }
   yer.textContent = "";
-  const kalemler = bekleyenlerSeridi(g.veri, g.cari, kasaVeresiyeOzeti());
+  const kalemler = bekleyenlerSeridi(g.veri, g.cari, kasaVeresiyeOzeti(), cariV6Durumu());
   yer.classList.toggle("gizli", !kalemler.length);
   for (const k of kalemler) {
     const kutu = el("div", "v6-bekleyen");
@@ -310,6 +310,7 @@ function patronOzetCiz(kasaSatirlari) {
     dunKapanis: kasaOncekiKapanis(),
     cariHareketler: g.cari,
     veresiyeOzeti: kasaVeresiyeOzeti(),
+    kasaDurum: kasaBugunDurumu(),
   });
   if (!kalemler.length) {
     yer.append(el("p", "v6-bos", "Veri bekleniyor…"));
@@ -353,6 +354,14 @@ function kazancCiz(kasaSatirlari) {
     dunKasa: dun ? kasaGunSatirlari(dun) : null,
     haftaKasa: hafta ? kasaGunSatirlari(hafta) : null,
     cariHareketler: g.cari,
+    // YD19.4 (B4): veri gelmeden "0 TL" / "Dün: 0 TL" yazılmasın; "Okunamadı" (—) yalnız gerçek hatada.
+    durumlar: {
+      bugun: kasaBugunDurumu(),
+      dun: dun ? kasaKiyasDurumu(dun) : null,
+      hafta: hafta ? kasaKiyasDurumu(hafta) : null,
+      rapor: gostergeRaporDurumu(),
+      cari: cariV6Durumu(),
+    },
   });
   yer.classList.toggle("gizli", !oz);
   if (!oz) {
@@ -367,6 +376,9 @@ function kazancCiz(kasaSatirlari) {
       el("strong", "v6-kazanc-deger", k.deger),
       el("span", "v6-kazanc-kiyas", "Dün: " + k.dun + " · Geçen hafta: " + k.gecenHafta)
     );
+    if (k.not) {
+      kutu.append(el("span", "v6-kazanc-not", k.not));
+    }
     satir.append(kutu);
   }
   yer.append(satir);

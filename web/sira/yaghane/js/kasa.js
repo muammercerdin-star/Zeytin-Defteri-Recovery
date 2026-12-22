@@ -373,6 +373,20 @@ export function cariV6Hareketleri() {
   return k.yuklendi ? k.hareketler.slice() : null;
 }
 
+/**
+ * YD19.4 (B4): cari önbelleğinin durumu (salt okunur). "hazir" | "yukleniyor" | "hata" | "kapali" (kasa kapalı ya da
+ * anahtar yok: hesaplar cari olmadan bugünkü gibi yapılır). Veri gelmeden tutar yazılmasın diye.
+ */
+export function cariV6Durumu() {
+  if (k.yuklendi) {
+    return "hazir";
+  }
+  if (!kasaHazir()) {
+    return "kapali";
+  }
+  return k.yukHatasi ? "hata" : "yukleniyor";
+}
+
 /** Kantar ekranından hızlı yeni üretici ekler (isteğe bağlı ilk araç/dara ile). */
 export async function ureticiHizliEkle(ad, koy, araclar, bekleyen) {
   if (!ureticiHazir()) {
@@ -962,8 +976,22 @@ function teslimDurumu(s, ad) {
     oplarIzi: "",
     teslimOp: null,
     gonderiliyor: false,
+    // YD19.4 (B3): darası alınmamış araçta "brüt kiloyla devam et" onayı; her müşteride işaretsiz başlar.
+    daraOnay: false,
     el: {},
   };
+}
+
+/** YD19.4 (B3): satırın darası alınmamış mı (brüt var, dara yok): ücret brüt kiloyla hesaplanır. */
+export function teslimDarasiEksik(s) {
+  return Boolean(s && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined));
+}
+
+/** YD19.4 (B3): teslim engeli metni; dara eksik ve onay kutusu işaretsizse dolu. */
+export const DARA_ENGEL_METNI = "Dara alınmadı: darayı gir ya da \"Dara alınamadı, brüt kiloyla devam et\" kutusunu işaretle.";
+
+export function daraEngeli(s, daraOnay) {
+  return teslimDarasiEksik(s) && !daraOnay ? DARA_ENGEL_METNI : "";
 }
 
 /** Teslim ekranının bütün hesabı (cari.js). Engeller boşsa "Teslim et", kayıt engelleri boşsa "Yalnız kaydet" açılır. */
@@ -1043,6 +1071,10 @@ function teslimHesabi(s) {
     engel.push("İndirim sebebi zorunlu.");
   }
   const teslimEngel = [...engel];
+  const daraEngel = daraEngeli(s, t.daraOnay);
+  if (daraEngel) {
+    teslimEngel.push(daraEngel);
+  }
   if (!dagitim.tamam) {
     teslimEngel.push("Yağ dağıtımı çıkan yağı tutmuyor (fark " + litreYaz(dagitim.fark) + ").");
   }
@@ -1126,15 +1158,8 @@ async function teslimCiz(kap, siraId) {
   eksikUyari.setAttribute("role", "alert");
   k.t.el.eksikUyari = eksikUyari;
   kap.append(eksikUyari);
-  if (s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)) {
-    const uyari = el("p", "uyari panel-teslim-dara-uyari");
-    uyari.id = "teslim-dara-uyari";
-    uyari.setAttribute("role", "alert");
-    uyari.append(
-      el("span", null, "⚠ Bu aracın boş darası henüz alınmadı (geçici kilo üzerinden hesaplanıyor). Doğru sıkım ücreti için önce darayı kesinleştirin. "),
-      baglanti("#kantar", "Darayı gir (#kantar) →", "panel-ozet-git")
-    );
-    kap.append(uyari);
+  if (teslimDarasiEksik(s)) {
+    kap.append(daraUyariKutusu());
   }
   const izgara = el("div", "panel-teslim");
   const sol = el("div", "panel-teslim-sol");
@@ -1153,6 +1178,34 @@ async function teslimCiz(kap, siraId) {
   izgara.append(sol, sag);
   kap.append(izgara);
   teslimGuncelle();
+}
+
+/**
+ * YD19.4 (B3): dara eksikken teslim düğmesi kapalıdır; "Dara alınamadı, brüt kiloyla devam et" kutusu işaretlenince
+ * açılır. Kutu müşteriye özel durumdan (k.t.daraOnay) okunur: yeni müşteride işaretsiz başlar.
+ */
+function daraUyariKutusu() {
+  const uyari = el("div", "uyari panel-teslim-dara-uyari");
+  uyari.id = "teslim-dara-uyari";
+  uyari.setAttribute("role", "alert");
+  uyari.append(
+    el("span", null, "⚠ Bu aracın boş darası henüz alınmadı; sıkım ücreti brüt kiloyla (araç ağırlığıyla) hesaplanıyor. Doğru ücret için önce darayı girin. "),
+    baglanti("#kantar", "Darayı gir →", "panel-ozet-git")
+  );
+  const etiket = el("label", "panel-teslim-dara-onay");
+  const kutu = document.createElement("input");
+  kutu.type = "checkbox";
+  kutu.id = "teslim-dara-onay";
+  kutu.checked = Boolean(k.t && k.t.daraOnay);
+  kutu.addEventListener("change", () => {
+    if (k.t) {
+      k.t.daraOnay = kutu.checked;
+      teslimGuncelle();
+    }
+  });
+  etiket.append(kutu, " Dara alınamadı, brüt kiloyla devam et");
+  uyari.append(etiket);
+  return uyari;
 }
 
 function sonucKarti(s) {

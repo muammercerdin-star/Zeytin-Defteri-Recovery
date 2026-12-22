@@ -162,6 +162,7 @@ html.yeni-panel.v6 .v6-kazanc-ad { font-size: 14px; font-weight: 700; color: var
 html.yeni-panel.v6 .v6-kazanc-deger { font-size: 20px; font-weight: 800; color: var(--yazi); }
 html.yeni-panel.v6 .v6-kazanc-kutu.net .v6-kazanc-deger { color: var(--p-yesil-koyu); }
 html.yeni-panel.v6 .v6-kazanc-kiyas { font-size: 14px; color: var(--p-soluk); }
+html.yeni-panel.v6 .v6-kazanc-not { font-size: 13px; color: #8a5a00; font-weight: 600; }
 @media (max-width: 1000px) {
   html.yeni-panel.v6 .v6-kazanc-satir { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   html.yeni-panel.v6 .v6-kazanc-kutu { padding-left: 0; border-left: 0; padding-top: 8px; border-top: 1px solid var(--p-cizgi); }

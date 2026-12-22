@@ -4273,6 +4273,12 @@ async function rapor(request, env, simdi) {
   const bitisUst = gunBasiMs(sonrakiGun(son), o.gun_baslangic);
   const bitisliMi = "durum = 'bitti' AND bitis IS NOT NULL";
   const yagli = "yag_kg IS NOT NULL AND yag_kg > 0";
+  // YD19.4 (B2): darası alınmamış biten iş sayısı (ücreti brüt kiloyla hesaplanır). Aynı sorguda, yalnız SAYI;
+  // gün satırlarının alanları değişmez, cevapta ayrı ve isteğe bağlı alan (göçsüz şemada yok).
+  const kantarVar = await gocKantarVar(env.DB);
+  const darasizSutun = kantarVar
+    ? ", SUM(CASE WHEN durum = 'bitti' AND brut_kg IS NOT NULL AND dara_kg IS NULL THEN 1 ELSE 0 END) AS darasiz "
+    : " ";
   const sql =
     "SELECT gun, " +
     "CASE WHEN " + bitisliMi + " THEN strftime('%Y-%m-%d', (bitis + ?) / 1000, 'unixepoch') ELSE gun END AS bgun, " +
@@ -4285,7 +4291,8 @@ async function rapor(request, env, simdi) {
     "SUM(CASE WHEN durum = 'bitti' AND " + yagli + " THEN kg ELSE 0 END) AS yagli_kg, " +
     "SUM(CASE WHEN durum = 'bitti' AND (yag_kg IS NULL OR yag_kg <= 0) THEN 1 ELSE 0 END) AS yagsiz, " +
     "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN 1 ELSE 0 END) AS baslayan, " +
-    "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN baslama - gelis ELSE 0 END) AS bekleme_ms " +
+    "SUM(CASE WHEN baslama IS NOT NULL AND durum != 'iptal' THEN baslama - gelis ELSE 0 END) AS bekleme_ms" +
+    darasizSutun +
     "FROM sira WHERE (yaghane_id = ? AND gun >= ? AND gun <= ?) " +
     "OR (yaghane_id = ? AND durum = 'bitti' AND bitis >= ? AND bitis < ?) GROUP BY gun, bgun";
   const ciftler = (
@@ -4298,6 +4305,8 @@ async function rapor(request, env, simdi) {
   const BITIS_ALANLARI = ["islenen", "islenen_kg", "yag_kg", "yagli_kg", "yagsiz"];
   const canli = new Map();
   const gelisGunleri = new Set();
+  const darasizGunler = {};
+  let darasizSayi = 0;
   const canliGun = (g) => {
     let satir = canli.get(g);
     if (!satir) {
@@ -4323,6 +4332,11 @@ async function rapor(request, env, simdi) {
       const satir = canliGun(bgun);
       for (const k of BITIS_ALANLARI) {
         satir[k] += Number(c[k] || 0);
+      }
+      const d = Number(c.darasiz || 0);
+      if (kantarVar && d > 0) {
+        darasizGunler[bgun] = (darasizGunler[bgun] || 0) + d;
+        darasizSayi += d;
       }
     }
   }
@@ -4367,6 +4381,7 @@ async function rapor(request, env, simdi) {
     gunler: liste,
     toplam,
     ...(yerSatirlari !== null ? { yer_satirlari: yerSatirlari } : {}),
+    ...(kantarVar ? { darasiz_sayi: darasizSayi, darasiz_gunler: darasizGunler } : {}),
   });
 }
 

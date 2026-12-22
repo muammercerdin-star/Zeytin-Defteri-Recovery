@@ -166,6 +166,79 @@ export function satirBeklenenUcret(s, ayarUcret, siraHarita) {
   return Math.round(sayi(s.kg) * fiyat * 100) / 100;
 }
 
+// ---------------------------------------------------------------- YD19.4 (B1, B2): ödenmeyen ve dara notu
+
+/** Darası alınmamış (brüt var, dara yok) ve iptal olmayan satır: kilosu ve ücreti kesin değil. */
+export function darasizMi(s) {
+  return acikTartimlar([s]).length === 1;
+}
+
+/** "2 aracın darası bekliyor, kesin değil" ya da "". */
+export function darasizNotuSayi(n) {
+  const k = Math.max(0, Math.floor(sayi(n)));
+  return k > 0 ? k + " aracın darası bekliyor, kesin değil" : "";
+}
+
+/** Bugün biten ve darası alınmamış araç sayısı (Kantar rozetiyle aynı süzgeç). */
+export function bugunDarasizSayisi(veri) {
+  return acikTartimlar(bugunBitenler(veri)).length;
+}
+
+/**
+ * YD19.4 (B1): "Henüz ödenmeyen" ve Teslim sayfasındaki "Beklenen sıkım ücreti"nin ORTAK hesabı.
+ * - Teslim edilen satır sayılmaz.
+ * - Cari hareketi olan (hepsi okunabilen) satır sayılmaz: kalan borcu "Toplam veresiye"de, tam ödendiyse borç yok.
+ *   Böylece aynı alacak iki toplamda birden görünmez.
+ * - Cari kaydı okunamayan satır ATILMAZ: kg × fiyat ile sayılır ve "okunamayan" olarak ayrıca bildirilir (gerçekte
+ *   veresiyeye yazılmış olabilir; bu bilgisayarda doğrulanamadığı için tahmini sayılır).
+ * - Diğerleri kg × (satırda dondurulan fiyat ?? ayar ücreti). Darası alınmamışsa kg brüttür; "darasiz" sayılır.
+ * Dönen: { tl (null: hiçbir satırın fiyatı yok), sayi (tutara giren iş), cariye, okunamayan, darasiz }.
+ */
+export function odenmeyenHesabi(liste, ayarUcret, cariHareketler) {
+  const harita = siraCariHaritasi(cariHareketler);
+  let toplam = 0;
+  let bulundu = false;
+  const sonuc = { tl: null, sayi: 0, cariye: 0, okunamayan: 0, darasiz: 0 };
+  for (const s of Array.isArray(liste) ? liste : []) {
+    if (!s || s.teslim) {
+      continue;
+    }
+    const g = harita ? harita.get(Number(s.id)) : null;
+    if (g && g.sayi > 0 && g.eksik === 0) {
+      sonuc.cariye += 1;
+      continue;
+    }
+    const fiyat = !bosMu(s.ucret_kg) ? sayi(s.ucret_kg) : !bosMu(ayarUcret) ? sayi(ayarUcret) : 0;
+    if (!(fiyat > 0)) {
+      continue;
+    }
+    toplam += Math.round(sayi(s.kg) * fiyat * 100) / 100;
+    bulundu = true;
+    sonuc.sayi += 1;
+    if (g && g.eksik > 0) {
+      sonuc.okunamayan += 1;
+    }
+    if (darasizMi(s)) {
+      sonuc.darasiz += 1;
+    }
+  }
+  sonuc.tl = bulundu ? Math.round(toplam * 100) / 100 : null;
+  return sonuc;
+}
+
+/** odenmeyenHesabi'nın açıklama notları: okunamayan cari ve dara. Boşsa "". */
+export function odenmeyenNotu(h) {
+  const parca = [];
+  if (h && h.okunamayan > 0) {
+    parca.push(h.okunamayan + " işin cari kaydı okunamadı, tahmini sayıldı");
+  }
+  const dara = darasizNotuSayi(h ? h.darasiz : 0);
+  if (dara) {
+    parca.push(dara);
+  }
+  return parca.join(" · ");
+}
+
 /** Bugünün işlenen, yağ, yağı yazılmış zeytin toplamı ve yağı yazılmamış kayıt sayısı (Kayıtlar'la aynı alanlar). */
 export function bugunToplami(veri) {
   const bitenler = bugunBitenler(veri);
@@ -382,8 +455,12 @@ export function haftalikSeri(rapor, bugun, canli) {
     const kgDeger = sayi(g.islenen_kg);
     const gunRand = randimanGunlerden([g]);
     hamGunler.push(g);
+    // YD19.4 (B2): bugün canlıdan (canli.darasiz), geçmiş gün raporun isteğe bağlı darasiz_gunler alanından.
+    const darasiz = gun === bugun && canli ? sayi(canli.darasiz) : sayi(rapor && rapor.darasiz_gunler ? rapor.darasiz_gunler[gun] : 0);
     gunler.push({
       gun,
+      darasiz,
+      darasizNotu: darasizNotuSayi(darasiz),
       etiket: gunEtiketi(gun),
       kg: kgDeger,
       kgYazi: kayitYok ? KAYIT_YOK : kg(kgDeger),

@@ -82,3 +82,5 @@ node --no-warnings tests/sira_worker/yd19_para.mjs
 node --no-warnings tests/sira_worker/yd19_3.mjs
 # YD19.4 (A): şifreli ad ömrü (teslim+24 s, iptal 24 s, bekleyen 7 gün; maske/bul_*/plaka 24 s; teslim sütunsuz eski kural), okunan satır ölçümü.
 node --no-warnings tests/sira_worker/temizlik_ad.mjs
+# YD19.4 (B2): /rapor isteğe bağlı darasiz_sayi / darasiz_gunler (yalnız sayı; gün alanları değişmez; göçsüzde yok).
+node --no-warnings tests/sira_worker/yd19_4.mjs

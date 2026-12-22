@@ -4,7 +4,7 @@ import { SEBEP_SECENEKLERI, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
-import { bitenTarihYazilari, bitenleriGrupla } from "./ozet.js";
+import { bitenTarihYazilari, bitenleriGrupla, darasizMi, darasizNotuSayi } from "./ozet.js";
 import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
@@ -1558,6 +1558,10 @@ function bitenTablo(bitenler, adMap) {
     if (s.durum === "bitti" && s.yag_kg) {
       sonuc = sonucOzeti(s, durum.veri.ayar.yag_birimi);
       sinif = "bilgi-h";
+      // YD19.4 (B2): darası alınmamışsa ücret brüt kiloyla hesaplandı.
+      if (darasizMi(s) && sonuc.includes("ücret ")) {
+        sonuc += " (" + darasizNotuSayi(1) + ")";
+      }
     } else if (s.durum === "bitti") {
       sonuc = "yağ yazılmadı";
       yagsiz += 1;

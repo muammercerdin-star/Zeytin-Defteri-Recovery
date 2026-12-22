@@ -74,3 +74,5 @@ node --no-warnings tests/sira_web/yd19_1_uyari.mjs
 node --no-warnings tests/sira_web/yd19_2_gosterge.mjs
 # YD19.3: bitiş günü — bugün bitenler, Bitenler tarihi ("22.12 · 09:09", "geliş 20.12"), TV, etiket, okutma, yağcı, saha, çevrimdışı, zs-63.
 node --no-warnings tests/sira_web/yd19_3_bitis_gunu.mjs
+# YD19.4 (B): para güveni — ödenmeyen/veresiye çift sayım yok, dara notu, dara eksikken teslim kapalı, veri gelmeden Yükleniyor….
+node --no-warnings tests/sira_web/yd19_4_para.mjs

@@ -9,7 +9,7 @@ import { kasaBugunSatirlari } from "./kasaDefteri.js";
 import { bitenleriGrupla } from "./ozet.js";
 import { teslimBekliyor } from "./panel-menu.js";
 
-const u = { veri: null, sayfa: null, kuruldu: false, suzgec: "", kasaDurum: null };
+const u = { veri: null, sayfa: null, kuruldu: false, suzgec: "", kasaDurum: null, cariDurum: null };
 
 function $(id) {
   return document.getElementById(id);
@@ -187,7 +187,7 @@ function teslimCiz() {
       a.removeAttribute("aria-current");
     }
   }
-  kartlariYaz(teslimOzeti(u.veri, u.cari));
+  kartlariYaz(teslimOzeti(u.veri, u.cari, u.cariDurum));
 }
 
 // ---------------------------------------------------------------- Bitenler (v6-05)
@@ -307,10 +307,12 @@ export function v6GunlukSayfa(sayfa, kasaDurum = null) {
 }
 
 /** Her /gun yüklemesinden sonra (ek istek yok). */
-export function v6GunlukVerisi(veri, cariHareketler = null, kasaDurum = null) {
+export function v6GunlukVerisi(veri, cariHareketler = null, kasaDurum = null, cariDurum = null) {
   u.veri = veri || null;
   u.cari = Array.isArray(cariHareketler) ? cariHareketler : null;
   u.kasaDurum = kasaDurum;
+  // YD19.4 (B4): cari okunurken Teslim "Beklenen sıkım ücreti" "Yükleniyor…" yazar (v6Kabuk → kasa.cariV6Durumu).
+  u.cariDurum = cariDurum;
   onizlemeCiz();
   teslimCiz();
   bitenlerCiz();

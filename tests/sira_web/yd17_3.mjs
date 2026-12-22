@@ -424,7 +424,8 @@ function esit(a, b, m) {
   check(
     kabuk.includes('import { kasaBugunDurumu } from "./kasaDefteri.js";') &&
       kabuk.includes("v6GunlukSayfa(sayfa, kasaBugunDurumu())") &&
-      kabuk.includes("v6GunlukVerisi(veri, cariHareketler, kasaBugunDurumu())"),
+      // YD19.4 (B4): cari durumu da iletilir (Teslim kartı cari okunurken "Yükleniyor…").
+      kabuk.includes("v6GunlukVerisi(veri, cariHareketler, kasaBugunDurumu(), cariV6Durumu())"),
     "H7: v6Kabuk kasaBugunDurumu'nu v6Gunluk'a iletir"
   );
   check(gunluk.includes("bitenlerOzeti(u.veri, kasaSatirlari, kasaDurum)"), "H7: v6Gunluk kasaDurum'u bitenlerOzeti'ne geçirir");

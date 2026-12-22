@@ -316,10 +316,11 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
   // Ödemelerden sonra: 2000 (id 10) + 600 (id 11) + 0 (id 12) = 2600 TL
   esit(OZ.beklenenUcret(veri, cariHareketler), 2600, "C12 ödemelerden sonra beklenen sıkım ücreti güncellenir");
 
-  // Teslim sayfasındaki beklenen ücret kartı da aynı şekilde güncellenir (id 10: 2000 + id 11: 600 + id 12: 0 = 2.600 TL)
+  // YD19.4 (B1): Teslim kartı "Henüz ödenmeyen" ile aynı hesabı kullanır: cariye yazılmış iş (id 11 kalanı 600 TL
+  // "Toplam veresiye"de, id 12 tam ödenmiş) burada sayılmaz → yalnız id 10: 2.000 TL, 1 iş.
   const teslimKartlar = VH.teslimOzeti(veri, cariHareketler);
   const ucretKart = teslimKartlar.find((k) => k.id === "teslim-ucret");
-  esit(ucretKart.deger, "2.600 TL", "C12 teslimOzeti ödenenleri düşer, yağsız kaydı ve kalanı gösterir");
+  esit([ucretKart.deger, ucretKart.alt], ["2.000 TL", "1 işin sıkım ücreti"], "C12/YD19.4 teslimOzeti cariye yazılanı düşer, yağsız kaydı gösterir");
 
   // Yağı henüz yazılmamış ama teslim bekleyen listedeki bir satırda da ayar.ucret_kg kullanılır
   const yagsizBitti = {

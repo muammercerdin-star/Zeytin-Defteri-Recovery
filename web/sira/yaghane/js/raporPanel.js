@@ -7,6 +7,7 @@ import { tlYaz } from "./cari.js";
 import { a4RaporYazdir } from "./fis.js";
 import { yerRaporuHesapla } from "./kabulHesap.js";
 import { api, dugme, el, yagsizNotu } from "./ortak.js";
+import { darasizNotuSayi } from "./ozet.js";
 import {
   DONEMLER,
   a4RaporVerisi,
@@ -337,6 +338,9 @@ async function donemVerisiniGetir(donem) {
 
   return {
     ozet,
+    // YD19.4 (B2): sunucunun isteğe bağlı darası bekleyen iş SAYISI (yalnız sayı; tutar istemcide hesaplanır).
+    darasizSayi: Number(raporBody.darasiz_sayi) || 0,
+    darasizGunler: raporBody.darasiz_gunler && typeof raporBody.darasiz_gunler === "object" ? raporBody.darasiz_gunler : {},
     kasaAcik,
     paraKilitli,
     stokAcik,
@@ -469,8 +473,11 @@ function aracCubuguKur() {
   return kart;
 }
 
-function isletmeBolumu(oz) {
+function isletmeBolumu(oz, sonuc = null) {
   const bolum = el("section", "panel-rapor-bolum");
+  const darasizSayi = sonuc ? sonuc.darasizSayi : 0;
+  const darasizGunler = (sonuc && sonuc.darasizGunler) || {};
+  const darasizNot = darasizNotuSayi(darasizSayi);
   const iz = oz.isletme;
   const kartlar = el("div", "panel-ozet-kartlar panel-rapor-kartlar");
   const donemYagsiz = yagsizNotu(iz.yagsizSayisi);
@@ -479,7 +486,11 @@ function isletmeBolumu(oz) {
     randAlt += " · " + donemYagsiz;
   }
   kartlar.append(
-    kartKutusu("İşlenen zeytin", kgYaz(iz.islenenKg), iz.gelenKg > 0 ? "Gelen " + kgYaz(iz.gelenKg) : null),
+    kartKutusu(
+      "İşlenen zeytin",
+      kgYaz(iz.islenenKg),
+      [iz.gelenKg > 0 ? "Gelen " + kgYaz(iz.gelenKg) : "", darasizNot].filter(Boolean).join(" · ") || null
+    ),
     kartKutusu("Çıkan yağ", yagYaz(iz.yag, oz.yagBirimi), "Birim: " + birimEtiketi(oz.yagBirimi)),
     kartKutusu("Ortalama randıman", randimanYaz(iz.ortalamaRandiman), randAlt),
     kartKutusu(
@@ -505,7 +516,8 @@ function isletmeBolumu(oz) {
       const ikili = el("div", "panel-rapor-ikili");
       const kgCubuk = el("span", "panel-rapor-cubuk kg panel-y-" + g.kgBasamak);
       kgCubuk.setAttribute("aria-hidden", "true");
-      kgCubuk.title = g.kisaTarih + " · İşlenen " + kgYaz(g.islenenKg);
+      const gunDara = darasizNotuSayi(darasizGunler[g.gun]);
+      kgCubuk.title = g.kisaTarih + " · İşlenen " + kgYaz(g.islenenKg) + (gunDara ? " (" + gunDara + ")" : "");
       const randCubuk = el("span", "panel-rapor-cubuk randiman panel-y-" + g.randimanBasamak);
       randCubuk.setAttribute("aria-hidden", "true");
       const gunYagsiz = yagsizNotu(g.yagsiz);
@@ -527,6 +539,9 @@ function isletmeBolumu(oz) {
     aciklama.append(kgGoster, " İşlenen zeytin (kg) · ", randGoster, " Günlük randıman (" + randimanBirimi(oz.yagBirimi) + ")");
     if (donemYagsiz) {
       aciklama.append(" · " + donemYagsiz);
+    }
+    if (darasizNot) {
+      aciklama.append(" · " + darasizNot);
     }
     grafikKart.append(kaydir, aciklama);
   }
@@ -771,7 +786,7 @@ function ciz() {
     return;
   }
   const oz = r.ozet.ozet;
-  r.kap.append(isletmeBolumu(oz));
+  r.kap.append(isletmeBolumu(oz, r.ozet));
   const para = paraBolumu(r.ozet);
   if (para) {
     r.kap.append(para);

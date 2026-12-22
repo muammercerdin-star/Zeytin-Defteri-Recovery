@@ -8,6 +8,7 @@ import { kurusOku, tutarYaz, tlYaz, uzunTarih } from "./cari.js";
 import { a4GunSonuYazdir, farkYaz, gunSonuFisiYazdir } from "./fis.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
+import { bugunDarasizSayisi, darasizNotuSayi } from "./ozet.js";
 import { kantarPlakasi } from "./kantarPanel.js";
 import {
   KASA_FILTRELERI, KASA_SEKILLERI, MASRAF_KATEGORILERI, acilisDevriNesnesi, acilisOpu, beklenenNakit, devirBul,
@@ -43,6 +44,8 @@ const d = {
   gunler: new Map(),
   kiyas: new Map(),
   kiyasYukleniyor: false,
+  // YD19.4 (B4): okuma gerçekten başarısız olan kıyas günleri ("Okunamadı" yalnız bunlarda).
+  kiyasHata: new Set(),
   sonKapanislar: null,
   gun: null,
   filtre: "hepsi",
@@ -56,6 +59,7 @@ const d = {
   tumSatirlar: null,
   gostergeZamani: 0,
   gostergeYukleniyor: false,
+  gostergeHata: false,
   bugunYukleniyor: false,
   bugunHata: false,
   bugunHataZamani: 0,
@@ -393,10 +397,30 @@ export function kasaBugunDurumu() {
   if (d.bugunYukleniyor || d.gostergeYukleniyor) {
     return "yukleniyor";
   }
-  if (d.bugunHata) {
+  if (d.bugunHata || d.gostergeHata) {
     return "hata";
   }
   return "bekliyor";
+}
+
+/**
+ * YD19.4 (B4): dün / geçen hafta kasa satırlarının okuma durumu (salt okunur). "hazir" | "yukleniyor" | "hata" |
+ * "kapali" | "anahtar". Okunmadıysa ve hata yoksa "yukleniyor": veri gelmeden "0 TL" ya da "okunamadı" yazılmaz.
+ */
+export function kasaKiyasDurumu(gun) {
+  if (!defterAcik()) {
+    return "kapali";
+  }
+  if (!defterHazir()) {
+    return "anahtar";
+  }
+  if (gun && (d.gunler.has(gun) || d.kiyas.has(gun))) {
+    return "hazir";
+  }
+  if (gun && d.kiyasHata.has(gun)) {
+    return "hata";
+  }
+  return "yukleniyor";
 }
 
 // ---------------------------------------------------------------- panel bağlantısı
@@ -1445,6 +1469,13 @@ function gunSonuKantarUyarisi(aciklar) {
   k.id = "gunsonu-kantar-uyari";
   k.setAttribute("role", "alert");
   k.append(el("p", "not", "Bu araçların net zeytin kilosu henüz kesinleşmedi. Kapatmadan önce Kantar ekranından dara tartımlarını tamamlaman önerilir."));
+  // YD19.4 (B2): biten işlerin sıkım ücreti brüt kiloyla hesaplandı.
+  const bitenDarasiz = d.veri ? bugunDarasizSayisi(d.veri) : 0;
+  if (bitenDarasiz > 0) {
+    const not = el("p", "uyari", "Sıkım ücreti: " + darasizNotuSayi(bitenDarasiz) + " (brüt kiloyla hesaplandı).");
+    not.id = "gunsonu-dara-not";
+    k.append(not);
+  }
   const liste = el("ul", "panel-gunsonu-kantar-liste");
   for (const s of aciklar.slice(0, 6)) {
     const plaka = kantarPlakasi(s);
@@ -1830,6 +1861,10 @@ async function kiyasGunleriYukle() {
     hedefler.forEach((g, idx) => {
       if (Array.isArray(sonuclar[idx])) {
         d.kiyas.set(g, sonuclar[idx]);
+        d.kiyasHata.delete(g);
+        degisti = true;
+      } else if (!d.kiyasHata.has(g)) {
+        d.kiyasHata.add(g);
         degisti = true;
       }
     });
@@ -1853,7 +1888,7 @@ async function gostergeYenile(zorla) {
     return;
   }
   if (!defterHazir()) {
-    gostergeCiz(null);
+    gostergeCiz(null, "anahtar");
     return;
   }
   const bugunBilgi = d.gunler.get(bugun());
@@ -1863,7 +1898,7 @@ async function gostergeYenile(zorla) {
     return;
   }
   if (d.gostergeYukleniyor || (!zorla && d.sayfa !== "ozet")) {
-    gostergeCiz(bugunBilgi || null);
+    gostergeCiz(bugunBilgi || null, d.gostergeHata ? "hata" : "yukleniyor");
     return;
   }
   d.gostergeYukleniyor = true;
@@ -1871,6 +1906,7 @@ async function gostergeYenile(zorla) {
     d.gunler.delete(bugun());
     const bilgi = await gunBilgisi(bugun());
     d.gostergeZamani = Date.now();
+    d.gostergeHata = false;
     gostergeCiz(bilgi);
     rozetleriYenile();
     if (d.yardim.kasaGuncellendi) {
@@ -1878,21 +1914,27 @@ async function gostergeYenile(zorla) {
     }
     kiyasGunleriYukle();
   } catch {
-    gostergeCiz(null);
+    d.gostergeHata = true;
+    gostergeCiz(null, "hata");
+    if (d.yardim.kasaGuncellendi) {
+      d.yardim.kasaGuncellendi();
+    }
   } finally {
     d.gostergeYukleniyor = false;
   }
 }
 
-function gostergeCiz(bilgi) {
+/** durum (bilgi yokken): "yukleniyor" | "hata" | "anahtar". YD19.4 (B4): veri gelmeden "okunamadı" yazılmaz. */
+function gostergeCiz(bilgi, durum = "hata") {
   const kap = d.gostergeKap;
   kap.textContent = "";
   const izgara = el("div", "panel-kasa-gosterge-izgara");
   const t = bilgi ? gunToplami(bilgi.satirlar) : null;
   const devir = bilgi ? devirOf(bilgi, bugun()) : null;
   const nakit = t && devir ? kasadakiNakit(devir, t) : null;
-  const cekmeceDeger = t ? tlYaz(nakit !== null ? nakit : t.nakitGiris - t.nakitCikis) : "—";
-  let kartAlt = "kasa okunamadı";
+  const yukleniyor = !t && durum === "yukleniyor";
+  const cekmeceDeger = t ? tlYaz(nakit !== null ? nakit : t.nakitGiris - t.nakitCikis) : yukleniyor ? "Yükleniyor…" : "—";
+  let kartAlt = yukleniyor ? "kasa okunuyor" : durum === "anahtar" ? "fabrika anahtarı gerekli" : "kasa okunamadı";
   if (t) {
     kartAlt = "Kart: " + tlYaz(t.giris.kart) + (t.giris.havale > 0 ? " · Havale: " + tlYaz(t.giris.havale) : "");
   }
