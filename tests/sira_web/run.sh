@@ -82,3 +82,5 @@ node --no-warnings tests/sira_web/yd19_4_yazi.mjs
 node --no-warnings tests/sira_web/yd19_5_arama.mjs
 # YD19.5 (2–8): dara notu üç yerde, geliş takvim tarihi, ödeme sayısı = odenmeyenHesabi, grafik, açılışta Yükleniyor…, telefon "Yağ yazılmadı", zs-66.
 node --no-warnings tests/sira_web/yd19_5_gun.mjs
+# YD21: Kantar sayfası — aynı araç iki kez açılmaz (sıra + kabul), arama kabulü bulur, tek giriş kartı, tek bekleyen listesi.
+node --no-warnings tests/sira_web/yd21_kantar.mjs

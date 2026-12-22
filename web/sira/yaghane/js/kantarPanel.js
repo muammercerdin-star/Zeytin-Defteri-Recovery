@@ -8,6 +8,8 @@ import { adSifrele, maskeSifrele, plakaCoz } from "./anahtar.js";
 import { ureticiAra } from "./cari.js";
 import { cihazModulBayraklariOku } from "./cihazEkran.js";
 import { kantarCikisFisiYazdir, kantarGirisFisiYazdir } from "./fis.js";
+import { aramaKabulSonuclari } from "./aramaHesap.js";
+import { icerdeMetni, icerdekiAracBul, plakaYazisi } from "./kantarBekleyen.js";
 import {
   AYRAC_SECENEKLERI, BAUD_SECENEKLERI, DUR_BIT_SECENEKLERI, ESLIK_SECENEKLERI,
   KantarOkuyucu, VERI_BIT_SECENEKLERI, acikTartimlar, baskaUreticiSecimi, daraFarkUyarisi,
@@ -92,6 +94,7 @@ const kp = {
   sonOnay: null,
   ureticiYuklendiIzi: "",
   kabulSlotDinleyici: null,
+  kabulYardimci: null,
   kiloDinleyiciler: new Set(),
   yerelKopru: null,
   yerelKopruKapat: null,
@@ -1484,13 +1487,6 @@ function onayBandiKarti() {
   return bant;
 }
 
-function acikKartSec(id) {
-  kp.seciliAcikId = id;
-  kp.acikOdakBekliyor = true;
-  kp.acikAra = "";
-  kantarSayfasiCiz(true);
-}
-
 function girisEslesmeKutusuGuncelle(eslesmeKap, tahminiInput, adInput, kaydetDugme, netOnizleme, hataEl) {
   const g = kp.giris;
   const anahtar = plakaAnahtar(g.plaka);
@@ -1534,8 +1530,16 @@ function girisEslesmeKutusuGuncelle(eslesmeKap, tahminiInput, adInput, kaydetDug
     return eslesme;
   }
   eslesmeKap.textContent = "";
+  const icerde = girisIcerdekiArac(eslesme);
   if (kaydetDugme) {
-    kaydetDugme.disabled = g.gonderiliyor || eslesme.durum === "acik";
+    kaydetDugme.disabled = g.gonderiliyor || Boolean(icerde);
+  }
+
+  // YD21 (A2): araç zaten içerideyse (sırada dara bekliyor ya da kabulde isim bekliyor) ikinci kayıt açılmaz.
+  if (icerde) {
+    eslesmeKap.className = "panel-kantar-eslesme acik";
+    icerdeKutusuDoldur(eslesmeKap, icerde);
+    return eslesme;
   }
 
   if (eslesme.durum === "bos") {
@@ -1544,14 +1548,6 @@ function girisEslesmeKutusuGuncelle(eslesmeKap, tahminiInput, adInput, kaydetDug
   }
   eslesmeKap.className = "panel-kantar-eslesme " + eslesme.durum;
 
-  if (eslesme.durum === "acik" && eslesme.acikTartim) {
-    const a = eslesme.acikTartim;
-    const baslik = "Bu araç zaten havuzda (" + a.plaka + " · Brüt " + kg(a.brutKg) + (a.gelis ? " · " + saat(a.gelis) : "") + ")";
-    eslesmeKap.append(el("strong", null, baslik));
-    eslesmeKap.append(el("p", "not", "Aynı plakayla ikinci açık tartım açılmaz; boş çıkışta darayı 2. Tartım kutusundaki açık tartım kartından al."));
-    eslesmeKap.append(dugme("2. Tartım (Dara) Al →", "ana kucuk", () => acikKartSec(a.id)));
-    return eslesme;
-  }
 
   if (eslesme.durum === "tek" && eslesme.uretici && !g.degistirildi) {
     const bilgi = ureticiEtiketi(eslesme.uretici) + (eslesme.sonDaraKg !== null ? " · Son dara: " + kg(eslesme.sonDaraKg) : "");
@@ -1701,6 +1697,59 @@ function girisEslesmeKutusuGuncelle(eslesmeKap, tahminiInput, adInput, kaydetDug
     }));
   }
   return eslesme;
+}
+
+/** YD21 (A1): plaka → içerideki kayıt (sıradaki açık tartım ya da isim bekleyen kabul); yoksa null. */
+export function kantarIcerdekiArac(yazilan) {
+  const veri = kp.veri || {};
+  return icerdekiAracBul(yazilan, veri.sira, veri.kabuller, kantarPlakasi);
+}
+
+/** 1. Tartım formu için: ortak denetim; plaka indeksindeki açık tartım da (aynı kaynak) içeride sayılır. */
+function girisIcerdekiArac(eslesme) {
+  const bulunan = kantarIcerdekiArac(kp.giris.plaka);
+  if (bulunan) {
+    return bulunan;
+  }
+  if (eslesme && eslesme.durum === "acik" && eslesme.acikTartim) {
+    const a = eslesme.acikTartim;
+    return { kaynak: "sira", id: a.id, plaka: a.plaka, brutKg: a.brutKg, gelis: a.gelis || null };
+  }
+  return null;
+}
+
+/** YD21 (A2): "Bu araç zaten içeride (…)" ve "Kaydına git →" (iki giriş formunda aynı). */
+export function icerdeKutusuDoldur(kap, bulunan) {
+  kap.textContent = "";
+  kap.append(el("strong", null, icerdeMetni(bulunan, Date.now())));
+  const aciklama = bulunan.kaynak === "kabul"
+    ? "Aynı araç ikinci kez açılmaz; kabuldeki kaydından devam et."
+    : "Aynı araç ikinci kez açılmaz; boş çıkışta darayı açık kaydından al.";
+  kap.append(el("p", "not", aciklama));
+  const git = dugme("Kaydına git →", "ana kucuk", () => kantarKaydinaGit(bulunan));
+  git.dataset.icerdeGit = bulunan.kaynak;
+  kap.append(git);
+}
+
+/** YD21 (A2): içerideki aracın kaydını açar (Kantar sayfasında; sıra satırı ya da kabul satırı). */
+export function kantarKaydinaGit(bulunan) {
+  if (!bulunan) {
+    return;
+  }
+  if (bulunan.kaynak === "kabul") {
+    if (kp.kabulYardimci && kp.kabulYardimci.git) {
+      kp.kabulYardimci.git(bulunan.id);
+    }
+    return;
+  }
+  kp.seciliAcikId = bulunan.id;
+  kp.acikOdakBekliyor = true;
+  kp.acikAra = "";
+  if (kp.sayfa !== "kantar" && typeof window !== "undefined" && window.location) {
+    window.location.hash = "#kantar";
+    return;
+  }
+  kantarSayfasiCiz(true);
 }
 
 function girisNetOnizlemeGuncelle(netEl, hataEl) {
@@ -1960,11 +2009,13 @@ function girisTartimKarti() {
     if (g.gonderiliyor) {
       return;
     }
-    const eslesme = plakaEslesmeBul(kp.indeks, g.plaka);
-    if (eslesme.durum === "acik" && eslesme.acikTartim) {
+    // YD21 (A2): gönderirken de yeniden denetlenir (bu arada başka cihazdan açılmış olabilir).
+    const icerde = girisIcerdekiArac(plakaEslesmeBul(kp.indeks, g.plaka));
+    if (icerde) {
       sesCal("uyari");
-      mesaj("Bu araç zaten havuzda; darayı 2. Tartım kutusundaki açık tartımdan al.", "uyari");
-      acikKartSec(eslesme.acikTartim.id);
+      girisEslesmeKutusuGuncelle(eslesmeKap, tahmini.g, ad.g, kaydet, netOnizleme, hataEl);
+      hataEl.textContent = icerdeMetni(icerde, Date.now()) + ". Aynı araç ikinci kez açılmaz.";
+      hataEl.classList.remove("gizli");
       return;
     }
     const temizPlaka = plakaBicimle(g.plaka);
@@ -2112,7 +2163,7 @@ function bekleyenSatirKarti(s, secili) {
   baslikButon.setAttribute("aria-expanded", secili ? "true" : "false");
   const sol = el("div", "panel-kantar-acik-sol");
   sol.append(
-    el("strong", "panel-kantar-acik-plaka", plaka || ("Plakasız · Sıra " + (s.sira_no || s.gecici_no || "–"))),
+    el("strong", "panel-kantar-acik-plaka", plaka || (plakaYazisi(s, "") + " · Sıra " + (s.sira_no || s.gecici_no || "–"))),
     el("span", "not", (ad ? ad + " · " : "") + "Sıra " + (s.sira_no || s.gecici_no || "–") + " · Kod " + s.kod + (s.gelis ? " · " + saat(s.gelis) : ""))
   );
   const sag = el("div", "panel-kantar-acik-sag");
@@ -2455,6 +2506,19 @@ function acikTartimlarKarti() {
   const listeCiz = () => {
     listeKap.textContent = "";
     const suzulen = tumu.filter((s) => acikFiltreEslesir(s, kp.acikAra));
+    // YD21 (A3): aranan plaka isim bekleyen bir kabuldeyse o da bulunur (destek oturumunda plaka aranmaz).
+    const destek = Boolean(kp.veri && kp.veri.destek);
+    const kabulBulunan = destek ? [] : aramaKabulSonuclari(kp.veri ? kp.veri.kabuller : null, kp.acikAra, kantarPlakasi);
+    for (const x of kabulBulunan) {
+      const satir = el("div", "panel-kantar-acik-kart panel-kantar-kabul-bulunan");
+      const bilgi = el("div", "panel-kantar-acik-sol");
+      bilgi.append(el("strong", "panel-kantar-acik-plaka", kantarPlakasi(x.s)), el("span", "not", x.durumAd));
+      satir.append(bilgi, dugme("Kantarda göster", "kucuk", () => kantarKaydinaGit({ kaynak: "kabul", id: x.s.id })));
+      listeKap.append(satir);
+    }
+    if (!suzulen.length && kabulBulunan.length) {
+      return;
+    }
     if (!suzulen.length) {
       const metin = tumu.length
         ? "Aramanla eşleşen açık tartım yok."
@@ -2472,7 +2536,7 @@ function acikTartimlarKarti() {
     listeCiz();
   });
 
-  if (tumu.length) {
+  if (tumu.length || (kp.veri && Array.isArray(kp.veri.kabuller) && kp.veri.kabuller.length)) {
     kart.append(ara);
   }
   listeCiz();
@@ -2583,8 +2647,9 @@ export function kantarPlakaHaritasiAl() {
   return kp.plakalar;
 }
 
-export function kantarKabulSlotBagla(dinleyici) {
+export function kantarKabulSlotBagla(dinleyici, yardimci = null) {
   kp.kabulSlotDinleyici = typeof dinleyici === "function" ? dinleyici : null;
+  kp.kabulYardimci = yardimci && typeof yardimci === "object" ? yardimci : null;
 }
 
 // ---------------------------------------------------------------- yaşam döngüsü bağlantıları

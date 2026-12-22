@@ -16,10 +16,22 @@ export const ARAMA_DURUM_ADLARI = {
   yagsiz: "Yağ yazılmadı",
   teslimEdildi: "Teslim edildi",
   iptal: "İptal",
+  kantar: "Kantarda · isim bekliyor",
 };
 
 /** Sıralama: teslim bekleyen, işleniyor, sırada, yağ yazılmadı, teslim edildi, iptal. */
 export const ARAMA_DURUM_SIRASI = ["teslim", "isleniyor", "sirada", "yagsiz", "teslimEdildi", "iptal"];
+
+/**
+ * YD21 (A3): isim bekleyen kabuller (sıraya girmemiş araç) "kantar" durumuyla, sırada olanlardan sonra gelir.
+ * ARAMA_DURUM_SIRASI (sıra satırlarının durumları) aynen kalır.
+ */
+const SIRALAMA = ["teslim", "isleniyor", "sirada", "kantar", "yagsiz", "teslimEdildi", "iptal"];
+
+/** Kabul satırı mı (isim bekleyen araç; sıra satırı değil). */
+export function aramaKabulMu(s) {
+  return Boolean(s && s.durum === "isim_bekliyor");
+}
 
 /** Hiç sonuç yokken yazan metin. */
 export const ARAMA_SONUC_YOK = "Bu aramaya uyan kayıt yok (bugün ve teslim bekleyenler)";
@@ -59,6 +71,9 @@ export function aramaGorunduguSayfalar(durum) {
   if (durum === "teslimEdildi" || durum === "iptal") {
     return ["bitenler"];
   }
+  if (durum === "kantar") {
+    return ["kantar"];
+  }
   return [];
 }
 
@@ -69,6 +84,9 @@ function sayi(x) {
 
 /** Aynı durum içinde: sırada ve işleniyor sıra numarasına göre (önce gelen üstte), bitenler en yeni üstte. */
 function gurupIciKarsilastir(durum, a, b) {
+  if (durum === "kantar") {
+    return sayi(a.olusturma) - sayi(b.olusturma) || sayi(a.id) - sayi(b.id);
+  }
   if (durum === "sirada" || durum === "isleniyor") {
     return sayi(a.sira_no) - sayi(b.sira_no) || sayi(a.gelis) - sayi(b.gelis);
   }
@@ -78,15 +96,38 @@ function gurupIciKarsilastir(durum, a, b) {
 }
 
 /**
+ * YD21 (A3): isim bekleyen kabullerden (dökme ve parçalı) aramaya uyanlar. Kabulün adı ve kodu yoktur; yalnız plakayla
+ * bulunur (plakaOf boş dönerse — destek oturumu, plakası silinmiş araç — bulunmaz). En eski üstte.
+ */
+export function aramaKabulSonuclari(kabuller, metin, plakaOf) {
+  const q = String(metin || "").trim();
+  if (!q || !Array.isArray(kabuller)) {
+    return [];
+  }
+  const bulunan = [];
+  for (const k of kabuller) {
+    if (!aramaKabulMu(k)) {
+      continue;
+    }
+    const plaka = plakaOf ? plakaOf(k) : "";
+    if (plaka && aramaEslesir({ kod: "", sira_no: "" }, "", q, plaka)) {
+      bulunan.push({ s: k, durum: "kantar", durumAd: ARAMA_DURUM_ADLARI.kantar });
+    }
+  }
+  return bulunan.sort((a, b) => gurupIciKarsilastir("kantar", a.s, b.s));
+}
+
+/**
  * Arama sonuçları. adOf(s) → çözülmüş ad ya da "" (eşleşme için), plakaOf(s) → plaka ya da "".
+ * kabuller (YD21): isim bekleyen kabuller de aranır ("Kantarda · isim bekliyor").
  * Dönen: { satirlar: [{ s, durum, durumAd }], fazla (listeye sığmayan), toplam }.
  */
-export function aramaSonuclari(sira, adOf, metin, plakaOf, enCok = ARAMA_EN_COK) {
+export function aramaSonuclari(sira, adOf, metin, plakaOf, enCok = ARAMA_EN_COK, kabuller = null) {
   const q = String(metin || "").trim();
   if (!q || !Array.isArray(sira)) {
     return { satirlar: [], fazla: 0, toplam: 0 };
   }
-  const bulunan = [];
+  const bulunan = aramaKabulSonuclari(kabuller, q, plakaOf);
   for (const s of sira) {
     const durum = aramaDurumu(s);
     if (!durum) {
@@ -99,7 +140,7 @@ export function aramaSonuclari(sira, adOf, metin, plakaOf, enCok = ARAMA_EN_COK)
     }
   }
   bulunan.sort((a, b) => {
-    const fark = ARAMA_DURUM_SIRASI.indexOf(a.durum) - ARAMA_DURUM_SIRASI.indexOf(b.durum);
+    const fark = SIRALAMA.indexOf(a.durum) - SIRALAMA.indexOf(b.durum);
     return fark || gurupIciKarsilastir(a.durum, a.s, b.s);
   });
   const sinir = Math.max(1, Math.floor(sayi(enCok)) || ARAMA_EN_COK);
@@ -137,6 +178,9 @@ export function aramaDugmesi(durum, s, erisim) {
   if (durum === "teslimEdildi" || durum === "iptal") {
     return bitenler();
   }
+  if (durum === "kantar") {
+    return goster("Kantarda göster", "kantar");
+  }
   return null;
 }
 
@@ -161,6 +205,9 @@ export function aramaListesiAcilirMi(metin, sayfa, sonuc, kantarKilitli, destek 
 
 /** Satırın kimlik yazısı: "#12 · 4821" (sıra no yoksa "–"). Ad ayrı yazılır. */
 export function aramaSatirKimligi(s) {
+  if (aramaKabulMu(s)) {
+    return "Kantar · " + (s.tur === "parcali" ? "Parçalı" : "Dökme");
+  }
   return "#" + (s && s.sira_no ? s.sira_no : "–") + " · " + (s && s.kod ? s.kod : "–");
 }
 
@@ -170,6 +217,12 @@ export function aramaSatirEki(s, veri) {
     return "";
   }
   const parca = [];
+  if (aramaKabulMu(s)) {
+    if (s.brut_kg !== null && s.brut_kg !== undefined && sayi(s.brut_kg) > 0) {
+      parca.push("Brüt " + kg(s.brut_kg));
+    }
+    return parca.join(" · ");
+  }
   if (s.gun && veri && veri.gun && s.gun !== veri.gun) {
     const t = gelisTakvimTarihi(s);
     if (t) {

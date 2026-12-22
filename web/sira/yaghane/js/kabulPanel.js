@@ -17,7 +17,9 @@ import {
   sonYerOnerileri,
 } from "./kabulHesap.js";
 import { plakaBicimle, sayiOku, serialSupported } from "./kantar.js";
+import { icerdekiAracBul, plakaYazisi } from "./kantarBekleyen.js";
 import {
+  icerdeKutusuDoldur,
   kantarKabulSlotBagla,
   kantarKararliOku,
   kantarPlakaOnerileri,
@@ -295,6 +297,48 @@ export function kabulAyarKabi() {
 
 // ---------------------------------------------------------------- Araç kabulü açma formu
 
+/** YD21 (A1): plaka → içerideki kayıt (sıradaki açık tartım ya da isim bekleyen kabul); yoksa null. */
+function kabulIcerdekiArac(yazilan) {
+  const veri = kb.veri || {};
+  return icerdekiAracBul(yazilan, veri.sira, veri.kabuller, kabulPlakasi);
+}
+
+/** YD21 (A2): içerideki kabulün kaydını açar (dökme ve darası yoksa dara formu, değilse mal sahibi formu). */
+function kabulKaydinaGit(id) {
+  const kabuller = kb.veri && Array.isArray(kb.veri.kabuller) ? kb.veri.kabuller : [];
+  const k = kabuller.find((x) => Number(x.id) === Number(id) && x.durum === "isim_bekliyor");
+  if (!k) {
+    return;
+  }
+  if (k.tur === "dokme" && (k.dara_kg === null || k.dara_kg === undefined)) {
+    kb.onDaraKabulId = k.id;
+  } else {
+    kb.acikKabulId = k.id;
+    kb.sonEklenen = null;
+  }
+  bolumleriCiz(true);
+  kabulSatiriGoster(k.id);
+}
+
+/** Açılan kabul satırını ekranda görünür yere getirir ve kısa süre işaretler. */
+function kabulSatiriGoster(id) {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return;
+  }
+  window.setTimeout(() => {
+    const adaylar = [...document.querySelectorAll('[data-kabul-id="' + Number(id) + '"]')];
+    const satir = adaylar.find((x) => x.offsetParent !== null) || adaylar[0];
+    if (!satir) {
+      return;
+    }
+    if (satir.scrollIntoView) {
+      satir.scrollIntoView({ block: "center" });
+    }
+    satir.classList.add("ara-vurgu");
+    window.setTimeout(() => satir.classList.remove("ara-vurgu"), 2500);
+  }, 0);
+}
+
 function alanKur(etiketMetni, id, giris) {
   const kap = el("div", "kabul-alan");
   const l = el("label", null, etiketMetni);
@@ -399,12 +443,34 @@ function aracAcKarti(onek) {
   });
 
   const plakaKap = alanKur("Plaka", onek + "-plaka", plakaGiris);
-  plakaKap.append(oneriKap);
+  // YD21 (A2): araç zaten içerideyse uyarı ve "Kaydına git →"; kaydet düğmesi kapanır.
+  const icerdeKap = el("div", "panel-kantar-eslesme acik gizli");
+  icerdeKap.id = onek + "-icerde";
+  icerdeKap.setAttribute("aria-live", "polite");
+  plakaKap.append(oneriKap, icerdeKap);
 
   let gonderiliyor = false;
+  const icerdeGuncelle = () => {
+    const bulunan = kabulIcerdekiArac(plakaGiris.value);
+    icerdeKap.classList.toggle("gizli", !bulunan);
+    if (bulunan) {
+      icerdeKutusuDoldur(icerdeKap, bulunan);
+    } else {
+      icerdeKap.textContent = "";
+    }
+    gonderBtn.disabled = gonderiliyor || Boolean(bulunan);
+    return bulunan;
+  };
+  plakaGiris.addEventListener("input", icerdeGuncelle);
+
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
     if (gonderiliyor) {
+      return;
+    }
+    // Gönderirken de yeniden denetlenir.
+    if (icerdeGuncelle()) {
+      mesaj("Bu araç zaten içeride; aynı araç ikinci kez açılmaz.", "uyari");
       return;
     }
     const tur = kb.seciliTur;
@@ -461,11 +527,12 @@ function aracAcKarti(onek) {
       bolumleriCiz(true);
     } finally {
       gonderiliyor = false;
-      gonderBtn.disabled = false;
+      icerdeGuncelle();
     }
   });
 
   form.append(turKap, plakaKap, brutKap, dugmeSatir);
+  icerdeGuncelle();
   kart.append(form);
   return kart;
 }
@@ -532,7 +599,8 @@ function bekleyenlerKarti() {
   for (const k of kabuller) {
     const secili = Number(kb.acikKabulId) === Number(k.id);
     const li = el("li", "kabul-bekleyen-oge" + (secili ? " secili" : ""));
-    const plaka = kabulPlakasi(k) || (k.plaka_sifreli ? "(kilitli plaka)" : "Plakasız");
+    li.dataset.kabulId = String(k.id);
+    const plaka = plakaYazisi(k, kabulPlakasi(k));
     const ust = el("div", "kabul-bekleyen-ust");
     ust.append(
       el("span", "kabul-plaka-rozet", plaka),
@@ -1269,10 +1337,13 @@ export function kabulBagla(yardim) {
     $("ayar-form").after(kap);
     kb.eskiAyarKap = kap;
   }
-  kantarKabulSlotBagla((slot) => {
-    kb.kantarSlot = slot;
-    bolumIcerigiCiz(slot, "kkabul", true);
-  });
+  kantarKabulSlotBagla(
+    (slot) => {
+      kb.kantarSlot = slot;
+      bolumIcerigiCiz(slot, "kkabul", true);
+    },
+    { git: kabulKaydinaGit }
+  );
 }
 
 export async function kabulVerisi(veri, anahtarDurumu) {

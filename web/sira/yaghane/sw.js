@@ -100,6 +100,7 @@ const DOSYALAR = [
   "/yaghane/js/aracHesap.js",
   "/yaghane/js/aracPanel.js",
   "/yaghane/kantar-istasyon.css",
+  "/yaghane/js/kantarBekleyen.js",
   "/yaghane/js/kantarIstasyonHesap.js",
   "/yaghane/js/kantarIstasyon.js",
   "/yaghane/js/etiketKuyrugu.js",

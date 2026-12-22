@@ -12,9 +12,9 @@ import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemi
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
 import { GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, teslimBosMetni, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
-import { kantarAyarKabi, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
+import { kantarAyarKabi, kantarKaydinaGit, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 // YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
-import { ARAMA_SONUC_YOK, aramaDugmesi, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirEki, aramaSatirKimligi, aramaSecimKaydir, aramaSonuclari } from "./aramaHesap.js";
+import { ARAMA_SONUC_YOK, aramaDugmesi, aramaKabulMu, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirEki, aramaSatirKimligi, aramaSecimKaydir, aramaSonuclari } from "./aramaHesap.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
 import { aracAyarKabi } from "./aracPanel.js";
 import { dolumAyarKabi } from "./dolumAyar.js";
@@ -838,7 +838,10 @@ async function aramaListesiCiz() {
     return;
   }
   const adHarita = new Map(sira.map((s, i) => [s, adlar[i] || ""]));
-  const sonuc = aramaSonuclari(sira, (s) => adHarita.get(s) || "", metin, kantarPlakasi);
+  // YD21 (A3): isim bekleyen kabuller de aranır (yalnız plakayla; destek oturumunda /gun kabul taşımaz, plaka aranmaz).
+  const kabuller = !destek && panel.veri && Array.isArray(panel.veri.kabuller) ? panel.veri.kabuller : [];
+  const plakaOf = destek ? () => "" : kantarPlakasi;
+  const sonuc = aramaSonuclari(sira, (s) => adHarita.get(s) || "", metin, plakaOf, undefined, kabuller);
   if (panel.veri && !aramaListesiAcilirMi(metin, panel.sayfa, sonuc, panel.kantarKilitli, destek)) {
     aramaListesiKapat(false);
     return;
@@ -847,7 +850,7 @@ async function aramaListesiCiz() {
   // YD19.6: içerik aynıysa satırlar yeniden kurulmaz; tıklama tam yenilenme anına denk gelince boşa gitmesin.
   const imza = JSON.stringify([
     Boolean(panel.veri), sonuc.fazla, erisim,
-    sonuc.satirlar.map((x) => [x.s.id, x.durum, aramaSatirKimligi(x.s), destek ? "" : adHarita.get(x.s), aramaSatirEki(x.s, panel.veri)]),
+    sonuc.satirlar.map((x) => [x.s.id, x.durum, aramaSatirKimligi(x.s), destek ? "" : adHarita.get(x.s) || kantarPlakasi(x.s), aramaSatirEki(x.s, panel.veri)]),
   ]);
   if (aramaListesiAcik() && a.imza === imza) {
     return;
@@ -868,6 +871,11 @@ async function aramaListesiCiz() {
     const ad = destek ? "" : adHarita.get(x.s);
     if (ad) {
       bilgi.append(yeni("span", "ara-liste-ad", ad));
+    }
+    // YD21 (A3): kabul satırının adı yoktur; destek oturumu dışında plakası yazılır.
+    const kabulPlaka = destek || !aramaKabulMu(x.s) ? "" : kantarPlakasi(x.s);
+    if (kabulPlaka) {
+      bilgi.append(yeni("span", "ara-liste-ad", kabulPlaka));
     }
     const ek = aramaSatirEki(x.s, panel.veri);
     if (ek) {
@@ -981,6 +989,16 @@ function aramaSec(hedef, s) {
   aramaListesiKapat(true);
   if (!hedef.goster) {
     window.location.hash = hedef.href;
+    return;
+  }
+  if (hedef.sayfa === "kantar") {
+    // YD21 (A3): isim bekleyen araç Kantar sayfasındaki kaydında açılır (sıra tablosunda yoktur).
+    if (panel.sayfa !== "kantar") {
+      history.pushState(null, "", hedef.href);
+      panel.aramadanGecis = true;
+      sayfaGoster("kantar", false);
+    }
+    kantarKaydinaGit({ kaynak: "kabul", id: s.id });
     return;
   }
   if (hedef.sayfa === "bitenler" || hedef.sayfa === "teslim") {
