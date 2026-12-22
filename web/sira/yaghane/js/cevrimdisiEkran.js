@@ -6,6 +6,7 @@
 // Kuyruk metinleri yalnız özet ("Tahsilat · üretici no 12"); isim, telefon, plaka, tutar gösterilmez ve saklanmaz.
 import { SUNUCU_HATA_ESLEME } from "./hataKodlari.js";
 import { cihazKuyrugu } from "./cevrimdisiKuyruk.js";
+import { BAYAT_NEDEN } from "./tazelik.js";
 
 /** T6: çevrimdışında hiç yapılamayan işler (sayfa → tek satır mesaj). Kod hep B-104. */
 export const CEVRIMDISI_YAPILAMAZ = {
@@ -34,11 +35,15 @@ function ss(zaman) {
   return String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
 }
 
+/** YD19.1: liste bayatken satırın sonuna eklenen kısa not ("Bağlantı yok" bandı bu satır varken gizlenir). */
+export const HAT_KAPALI_NOT = "Başlat/Bitti kapalı";
+
 /**
  * Üst satır metni. cevrimdisi: saklı veriyle açık ya da son okuma bayat; sonVeri: son başarılı okuma saati.
+ * hatKapali: liste bayat, Başlat / Bitti kapalı (YD17 tazelik kuralı).
  * İnternet varken ve kuyruk/çakışan boşken "" (satır gizlenir: internet varken ekran değişmez).
  */
-export function ustSatirMetni({ cevrimdisi, sonVeri, bekleyen, cakisan }) {
+export function ustSatirMetni({ cevrimdisi, sonVeri, bekleyen, cakisan, hatKapali = false }) {
   const parca = [];
   if (cevrimdisi) {
     parca.push("Çevrimdışı");
@@ -53,6 +58,9 @@ export function ustSatirMetni({ cevrimdisi, sonVeri, bekleyen, cakisan }) {
   parca.push(bekleyen + " kayıt bekliyor");
   if (cakisan > 0) {
     parca.push(cakisan + " çakışan kayıt");
+  }
+  if (cevrimdisi && hatKapali) {
+    parca.push(HAT_KAPALI_NOT);
   }
   return parca.join(" · ");
 }
@@ -121,7 +129,12 @@ export function bekleyenSatirMetni(is, sunucuIzi) {
 
 // ---------------------------------------------------------------- DOM
 
-const ek = { d: null, yardim: {}, acik: false, silOnay: null, silZaman: null };
+const ek = { d: null, yardim: {}, acik: false, silOnay: null, silZaman: null, gorunur: false };
+
+/** YD19.1: çevrimdışı satırı şu an görünüyor mu (son güncellemeye göre). "Bağlantı yok" bandı buna bakar. */
+export function cevrimdisiSatirGorunur() {
+  return ek.gorunur;
+}
 
 function el(tag, sinif, metin) {
   const e = document.createElement(tag);
@@ -135,8 +148,8 @@ function el(tag, sinif, metin) {
 }
 
 /**
- * Bandı kurar (bir kez). yardim: {durum() → {cevrimdisi, sonVeri, sunucuIzi, saha}, gonder() (kuyruğu şimdi gönder),
- * yenile() (yerel yeniden çizim), mesaj(metin, tur, ek)}. Bant #baglanti-bant'ın arkasına konur.
+ * Bandı kurar (bir kez). yardim: {durum() → {cevrimdisi, sonVeri, sunucuIzi, saha, hatKapali}, gonder() (kuyruğu şimdi gönder),
+ * yenile() (yerel yeniden çizim), mesaj(metin, tur, ek), gorunurlukDegisti(gorunur) (YD19.1: "Bağlantı yok" bandı için)}. Bant #baglanti-bant'ın arkasına konur.
  */
 export function cevrimdisiEkranKur(d, yardim) {
   ek.d = d;
@@ -185,8 +198,12 @@ export function cevrimdisiEkranGuncelle() {
   const k = cihazKuyrugu(ek.d);
   const bekleyen = k.liste();
   const cakisan = k.cakisanlar();
-  const metin = dur.saha ? "" : ustSatirMetni({ cevrimdisi: Boolean(dur.cevrimdisi), sonVeri: dur.sonVeri, bekleyen: bekleyen.length, cakisan: cakisan.length });
+  const metin = dur.saha ? "" : ustSatirMetni({ cevrimdisi: Boolean(dur.cevrimdisi), sonVeri: dur.sonVeri, bekleyen: bekleyen.length, cakisan: cakisan.length, hatKapali: Boolean(dur.hatKapali) });
   bant.classList.toggle("gizli", !metin);
+  ek.gorunur = Boolean(metin);
+  if (ek.yardim.gorunurlukDegisti) {
+    ek.yardim.gorunurlukDegisti(ek.gorunur);
+  }
   bant.classList.toggle("cakisan-var", cakisan.length > 0);
   const satir = document.getElementById("cevrimdisi-satir");
   satir.textContent = metin + (metin ? (ek.acik ? " ▲" : " ▼") : "");
@@ -197,6 +214,9 @@ export function cevrimdisiEkranGuncelle() {
     return;
   }
   ayrinti.textContent = "";
+  if (dur.cevrimdisi && dur.hatKapali) {
+    ayrinti.append(el("p", "not", BAYAT_NEDEN));
+  }
   // Bekleyenler
   const b = el("section", "cevrimdisi-bekleyen");
   b.append(el("h3", null, "Bekleyen kayıtlar (" + bekleyen.length + ")"));
@@ -315,6 +335,7 @@ export function cevrimdisiEkranSifirla() {
   ek.yardim = {};
   ek.acik = false;
   ek.silOnay = null;
+  ek.gorunur = false;
 }
 
 /** Testler için: yardım ve depo bağlar (DOM kurmadan). */

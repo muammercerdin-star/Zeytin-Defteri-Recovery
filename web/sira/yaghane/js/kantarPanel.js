@@ -1548,7 +1548,7 @@ function girisEslesmeKutusuGuncelle(eslesmeKap, tahminiInput, adInput, kaydetDug
     const a = eslesme.acikTartim;
     const baslik = "Bu araç zaten havuzda (" + a.plaka + " · Brüt " + kg(a.brutKg) + (a.gelis ? " · " + saat(a.gelis) : "") + ")";
     eslesmeKap.append(el("strong", null, baslik));
-    eslesmeKap.append(el("p", "not", "Aynı plakayla ikinci açık tartım açılmaz; boş çıkışta darayı sağdaki açık tartım kartından al."));
+    eslesmeKap.append(el("p", "not", "Aynı plakayla ikinci açık tartım açılmaz; boş çıkışta darayı 2. Tartım kutusundaki açık tartım kartından al."));
     eslesmeKap.append(dugme("2. Tartım (Dara) Al →", "ana kucuk", () => acikKartSec(a.id)));
     return eslesme;
   }
@@ -1963,7 +1963,7 @@ function girisTartimKarti() {
     const eslesme = plakaEslesmeBul(kp.indeks, g.plaka);
     if (eslesme.durum === "acik" && eslesme.acikTartim) {
       sesCal("uyari");
-      mesaj("Bu araç zaten havuzda; darayı sağdaki açık tartımdan al.", "uyari");
+      mesaj("Bu araç zaten havuzda; darayı 2. Tartım kutusundaki açık tartımdan al.", "uyari");
       acikKartSec(eslesme.acikTartim.id);
       return;
     }
@@ -2458,7 +2458,7 @@ function acikTartimlarKarti() {
     if (!suzulen.length) {
       const metin = tumu.length
         ? "Aramanla eşleşen açık tartım yok."
-        : "Şu an havuzda dara bekleyen araç yok. Soldaki 1. Tartım kutusundan brüt tartım açabilirsin.";
+        : "Şu an havuzda dara bekleyen araç yok. 1. Tartım kutusundan brüt tartım açabilirsin.";
       listeKap.append(el("p", "not", metin));
       return;
     }

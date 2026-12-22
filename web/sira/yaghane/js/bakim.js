@@ -595,7 +595,7 @@ function yeniKayitKarti() {
   k.append(el("h3", "panel-kasa-baslik", "Yeni kayıt"));
   const aktifler = b.makineler.filter((m) => Number(m.aktif) === 1);
   if (!aktifler.length) {
-    k.append(el("p", "not", "Kayıt girmek için önce soldan makine ekleyin."));
+    k.append(el("p", "not", "Kayıt girmek için önce \"+ Makine ekle\" ile makine ekleyin."));
     sag.append(k);
     return sag;
   }

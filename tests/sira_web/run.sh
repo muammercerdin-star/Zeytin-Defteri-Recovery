@@ -68,3 +68,5 @@ node --no-warnings tests/sira_web/yd19_para.mjs
 node --no-warnings tests/sira_web/yd19_ekran.mjs
 # YD19 sonrası e2e kırılması: yeni teslim açılırken önceki müşterinin formu görünmez, geç biten çizim üste yazmaz.
 node --no-warnings tests/sira_web/yd19_cizim.mjs
+# YD19.1: çevrimdışıyken tek uyarı (Bağlantı yok bandı satır varken gizli, Başlat/Bitti notu satırda), yerden bağımsız kantar metni, zs-61.
+node --no-warnings tests/sira_web/yd19_1_uyari.mjs

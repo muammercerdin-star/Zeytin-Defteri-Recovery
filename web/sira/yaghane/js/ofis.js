@@ -47,8 +47,8 @@ import {
 } from "./anahtarGuvenlik.js";
 import { sonGunBuCihazinMi, sonGunKaydet, sonGunOku } from "./cevrimdisi.js";
 import { bekleyenSayisi, cakisanSayisi, kuyrukGonder, kuyrukOrtusu, yedekAl, yedekGeriKoy, yedekHavuzuTamamla, yeniKayitKuyruga } from "./cevrimdisiKuyruk.js";
-import { bayatsaMetin, BAYAT_NEDEN, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili, sonOkuma } from "./tazelik.js";
-import { cevrimdisiEkranGuncelle, cevrimdisiEkranKur } from "./cevrimdisiEkran.js";
+import { baglantiBandiMetni, bayatsaMetin, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, okumaBasarili, sonOkuma } from "./tazelik.js";
+import { cevrimdisiEkranGuncelle, cevrimdisiEkranKur, cevrimdisiSatirGorunur } from "./cevrimdisiEkran.js";
 
 const YENILEME_MS = 15000;
 // YD17 (M2): /gun okuması bu süreyi aşarsa kesilir; yenileme döngüsü takılı kalmaz ("son güncelleme" eskir, rozet düşer).
@@ -620,15 +620,21 @@ function baglantiBandiKur() {
   }
 }
 
+/** YD19.1: "Bağlantı yok" bandı; YD19 çevrimdışı satırı görünürken gizli (Başlat/Bitti notu o satırda). */
+function baglantiBandiCiz() {
+  const bant = $("baglanti-bant");
+  if (!bant) {
+    return;
+  }
+  const metin = baglantiBandiMetni(bayatsaMetin(), cevrimdisiSatirGorunur());
+  bant.textContent = metin;
+  bant.classList.toggle("gizli", !metin);
+}
+
 /** Bağlantı bandı ve hat düğmeleri: son başarılı okuma 30 sn'den eskiyse bant görünür, Başlat / Bitti pasif olur. */
 function tazelikDenetle() {
   destekSureDenetle();
-  const metin = bayatsaMetin();
-  const bant = $("baglanti-bant");
-  if (bant) {
-    bant.textContent = metin ? metin + " — " + BAYAT_NEDEN : "";
-    bant.classList.toggle("gizli", !metin);
-  }
+  baglantiBandiCiz();
   hatDugmeleriniGuncelle();
   sahaTazelikCiz();
   cevrimdisiEkranGuncelle();
@@ -2403,6 +2409,7 @@ function basla() {
       sonVeri: sonOkuma(),
       sunucuIzi: durum.veri && durum.veri.ayar ? durum.veri.ayar.anahtar_izi : null,
       saha: sahaModuMu(),
+      hatKapali: Boolean(bayatsaMetin()),
     }),
     gonder: async () => {
       if (!durum.cevrimdisi && durum.sonGovde && !durum.sonGovde.cevrimdisi) {
@@ -2411,6 +2418,7 @@ function basla() {
     },
     yenile: yerelYenile,
     mesaj: mesajGoster,
+    gorunurlukDegisti: baglantiBandiCiz,
   });
   // YD19: tarayıcı bağlantının koptuğunu bildirince 15 sn'lik yenilemeyi beklemeden "Çevrimdışı" gösterilir;
   // bağlantı gelince hemen yeniden okunur (bekleyen kayıtlar başarılı /gun'dan sonra gönderilir).

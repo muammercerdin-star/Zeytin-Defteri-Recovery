@@ -30,6 +30,17 @@ export function bayatMetni(sonOkuma) {
   return "Bağlantı yok · son güncelleme " + saatYaz(sonOkuma);
 }
 
+/**
+ * YD19.1: "Bağlantı yok" bandının metni. YD19 çevrimdışı satırı görünürken "" (aynı şey iki kez söylenmez;
+ * "Başlat/Bitti kapalı" bilgisi o satıra taşınır). Satır yokken (saha, satır kurulmamış) eski bant aynen çalışır.
+ */
+export function baglantiBandiMetni(bayatMetin, cevrimdisiSatiriVar) {
+  if (!bayatMetin || cevrimdisiSatiriVar) {
+    return "";
+  }
+  return bayatMetin + " — " + BAYAT_NEDEN;
+}
+
 /** Hat düğmeleri pasif mi ve neden. {pasif, neden, bayat}. Bayatlık kilitten önce gelir (nedeni daha önemli). */
 export function hatDugmeDurumu({ sonOkuma, simdi, kilitBitis }) {
   if (listeBayatMi(sonOkuma, simdi)) {
