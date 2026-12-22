@@ -11,11 +11,11 @@ import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { bugunDarasizSayisi, darasizNotuSayi } from "./ozet.js";
 import { kantarPlakasi } from "./kantarPanel.js";
 import {
-  KASA_FILTRELERI, KASA_SEKILLERI, MASRAF_KATEGORILERI, acilisDevriNesnesi, acilisOpu, beklenenNakit, devirBul,
+  KASA_FILTRELERI, KASA_SEKILLERI, MASRAF_KATEGORILERI, acilisDevriNesnesi, acilisOpu, atlananGunler, beklenenNakit, buyukTutarSorusu, devirBul,
   donemAraligi, donemMasraflari, duzeltilmisNesne, girisNesnesi, gunDevriBul, gunKaydir, gunToplami, iptalNesnesi,
   kapanisNesnesi, kapanisOpu, kasaSuz, kasadakiNakit, kategoriAdi, kategoriListesi, masrafNesnesi, nakitFarki,
 } from "./kasaHesap.js";
-import { tahsilatIcinSec, ureticiAdi } from "./kasa.js";
+import { tahsilatIcinSec, tutarOnayla, ureticiAdi } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
 import { api, depo, dugme, el, saat } from "./ortak.js";
 import { bekleyenParaSayisi, kuyruktakiKasaSatirlari, paraKuyruga } from "./cevrimdisiPara.js";
@@ -777,14 +777,8 @@ function kasaAraclari(gun, bugunMu) {
       kasaDefteriSayfa("kasa").then(() => odakla("kasa-giris-tutar"));
     });
     gir.id = "kasa-diger-giris";
-    const masraf = dugme("− Masraf gir", "", () => {
-      d.giris.acik = false;
-      d.duzelt = null;
-      d.iptal = null;
-      kasaDefteriSayfa("kasa").then(() => odakla("kasa-masraf-tutar"));
-    });
-    masraf.id = "kasa-masraf-gir";
-    sag.append(gir, masraf);
+    // YD23: "− Masraf gir" üst şeritte zaten var ve aynı formu açar; burada ikincisi yok.
+    sag.append(gir);
   }
   sag.append(baglanti("#gunsonu", "Gün sonuna git", "dugme-bag ana"));
   arac.append(sag);
@@ -806,6 +800,39 @@ function gunSec(gun) {
   d.duzelt = null;
   d.iptal = null;
   kasaDefteriSayfa("kasa");
+}
+
+/**
+ * YD23: devir önceki kapanıştan geliyorsa ve arada kapatılmamış gün varsa uyarı (o günlerin nakdi devirde yoktur).
+ * Kâtip dünden kalan parayı kendisi kaydettiyse uyarı çıkmaz.
+ */
+function atlananGunUyarisi(devir, gun) {
+  if (!devir || devir.kaynak !== "kapanis") {
+    return null;
+  }
+  const atlanan = atlananGunler(devir.gun, gun);
+  if (!atlanan.length) {
+    return null;
+  }
+  const kutu = el("p", "uyari panel-atlanan-gun");
+  kutu.dataset.atlananGun = String(atlanan.length);
+  const ilk = atlanan[0];
+  kutu.append(
+    "Bu tutar " + kisaGun(devir.gun) + " gününden kalma. " +
+      (atlanan.length === 1 ? kisaGun(ilk) + " kapatılmamış" : "Aradaki " + atlanan.length + " gün kapatılmamış") +
+      "; o " + (atlanan.length === 1 ? "günün" : "günlerin") + " parası burada yok. Çalışılmadıysa sorun değil. "
+  );
+  kutu.append(
+    dugme(kisaGun(ilk) + " gün sonunu aç", "kucuk", () => {
+      d.gunsonu.gun = ilk;
+      if (window.location.hash === "#gunsonu") {
+        kasaDefteriSayfa("gunsonu");
+        return;
+      }
+      window.location.hash = "#gunsonu";
+    })
+  );
+  return kutu;
 }
 
 /**
@@ -883,6 +910,10 @@ function acilisDevriKarti(bilgi, gun, bugunMu) {
     }
   });
   kutu.append(form, not);
+  const atlanan = atlananGunUyarisi(devirOf(bilgi, gun), gun);
+  if (atlanan) {
+    kutu.append(atlanan);
+  }
   return kutu;
 }
 
@@ -1097,6 +1128,9 @@ function hizliMasraf(gun) {
       mesaj(kurus === null ? "Tutarı TL olarak yaz (örn. 1.800)." : sonuc.hata, "hata");
       return;
     }
+    if (!tutarOnayla(form, kaydet, kurus, buyukTutarSorusu(kurus, tlYaz(kurus)))) {
+      return;
+    }
     const iz = JSON.stringify(sonuc.nesne);
     if (f.iz !== iz) {
       f.op = islemKimligi();
@@ -1167,6 +1201,9 @@ function girisFormu(gun) {
     const sonuc = girisNesnesi(kurus || 0, f.sekil, f.aciklama);
     if (kurus === null || sonuc.hata) {
       mesaj(kurus === null ? "Tutarı TL olarak yaz." : sonuc.hata, "hata");
+      return;
+    }
+    if (!tutarOnayla(form, kaydet, kurus, buyukTutarSorusu(kurus, tlYaz(kurus)))) {
       return;
     }
     const iz = JSON.stringify(sonuc.nesne);
@@ -1532,6 +1569,10 @@ function beklenenKarti(durum) {
       ? "Dünden kalan para"
       : "Devir (" + kisaGun(durum.devir.gun) + " sayılan nakit)";
     k.append(hesapSatiri(devirBaslik, tlYaz(durum.devir.devir)));
+    const atlanan = atlananGunUyarisi(durum.devir, durum.gun);
+    if (atlanan) {
+      k.append(atlanan);
+    }
   } else if (durum.devir && durum.devir.cozulemedi) {
     k.append(el("p", "hata", "Önceki kapanış bu bilgisayarın anahtarıyla okunamadı; devir bilinmiyor."));
   } else {
@@ -1590,9 +1631,9 @@ function sayimKarti(durum) {
 function gunSonuDugmeleri(durum) {
   const kutu = el("div", "panel-gunsonu-dugmeler");
   kutu.id = "gunsonu-dugmeler";
-  const kapat = dugme(durum.bilgi.kapanis ? "Yeniden kapat ve yazdır" : "Günü kapat ve yazdır", "ana genis", () => gunuKapat(durum, kapat, false));
+  const kapat = dugme(durum.bilgi.kapanis ? "Yeniden kapat ve yazdır" : "Günü kapat ve yazdır", durum.bilgi.kapanis ? "" : "ana genis", () => gunuKapat(durum, kapat, false));
   kapat.id = "gunsonu-kapat";
-  const kapatFissiz = dugme(durum.bilgi.kapanis ? "Yeniden kapat (yazdırmadan)" : "Günü kapat (yazdırmadan)", "genis", () => gunuKapat(durum, kapatFissiz, true));
+  const kapatFissiz = dugme(durum.bilgi.kapanis ? "Yeniden kapat (yazdırmadan)" : "Günü kapat (yazdırmadan)", durum.bilgi.kapanis ? "" : "genis", () => gunuKapat(durum, kapatFissiz, true));
   kapatFissiz.id = "gunsonu-kapat-fissiz";
   const kuyrukEngeli = gunKapanisEngeli();
   if (kuyrukEngeli) {
@@ -1607,7 +1648,12 @@ function gunSonuDugmeleri(durum) {
   yaz.id = "gunsonu-yazdir";
   const a4 = dugme("A4 yazdır", "", () => yazdir(durum, true));
   a4.id = "gunsonu-a4";
-  kutu.append(kapat, kapatFissiz, yaz, a4);
+  // YD23: gün kapalıysa önce yazdırma gelir; "Yeniden kapat" büyük yeşil düğme değildir (yanlışlıkla basılmasın).
+  if (durum.bilgi.kapanis) {
+    kutu.append(yaz, a4, kapat, kapatFissiz);
+  } else {
+    kutu.append(kapat, kapatFissiz, yaz, a4);
+  }
   const engel = el("p", "uyari gizli", "");
   engel.id = "gunsonu-engel";
   engel.setAttribute("role", "alert");

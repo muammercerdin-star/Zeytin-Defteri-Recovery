@@ -148,6 +148,10 @@ try {
   await ofis.waitForSelector("#tahsilat-tutar", { timeout: 10000 });
   await ofis.fill("#tahsilat-tutar", "500");
   await ofis.click("button:has-text(\"Tahsilatı kaydet\")");
+  // YD23: borcu olmayan müşteriden tahsilat bir kez sorulur; ikinci basışta kaydedilir (çift tık sayılmaz).
+  check(/Borcu yok, 500 TL yazdın/.test(await ofis.textContent("[data-tutar-onay]")), "borçsuz tahsilat soruldu");
+  await ofis.waitForTimeout(800);
+  await ofis.click("button:has-text(\"Evet, 500 TL kaydet\")");
   await ofis.waitForTimeout(1500);
   check(/tahsilat çevrimdışı kaydedildi/.test(await ofis.textContent("body")), "tahsilat çevrimdışı kaydedildi");
   satir = await satirMetni(ofis);

@@ -1899,6 +1899,19 @@ export function kantarIstasyonKur(yardim = {}) {
     }
   }
 
+  /** YD23: dara uyarısı alt bölümü büyütünce son tuş sırası (Temizle, 0, ⌫) arkada kalmasın. */
+  function k4TuslariGoster() {
+    const tuslar = st.kok ? st.kok.querySelector(".ki-tuslar") : null;
+    const alt = st.kok ? st.kok.querySelector("[data-ki-k4-alt]") : null;
+    if (!tuslar || !alt || typeof tuslar.getBoundingClientRect !== "function" || typeof window === "undefined") {
+      return;
+    }
+    const tasma = tuslar.getBoundingClientRect().bottom - alt.getBoundingClientRect().top;
+    if (tasma > 0 && typeof window.scrollBy === "function") {
+      window.scrollBy(0, tasma + 8);
+    }
+  }
+
   /** YD22 (6): K3 isim kutusu ekranda değilse görünür yere kaydırılır (odak verilmez; klavye kendiliğinden açılmaz). */
   function isimKutusunuGoster() {
     const ad = st.kok ? st.kok.querySelector("#ki-k3-ad") : null;
@@ -2968,6 +2981,7 @@ export function kantarIstasyonKur(yardim = {}) {
           st.k4.tartimKaynak = "ELLE";
           daraGiris.value = st.k4.dara;
           ucluGuncelle();
+          k4TuslariGoster();
         })
       );
     }
@@ -3038,6 +3052,7 @@ export function kantarIstasyonKur(yardim = {}) {
       st.k4.dara = daraGiris.value;
       st.k4.tartimKaynak = "ELLE";
       ucluGuncelle();
+      k4TuslariGoster();
     });
     ucluGuncelle();
     st.kok.append(ust, govde);

@@ -87,3 +87,4 @@ node --no-warnings tests/sira_web/yd21_kantar.mjs
 # YD22: kantar tableti düzeltmeleri (brüt onayı, kiloyu düzelt, K2 kilo taşıma, K1 özeti = ofis, K4 alt bölüm, kaydırma/imleç,
 # SMS kapalı metinleri, tablet yazıları, ofis seçim adları, /kur oturum kapısı, iptal → kullanıcı girişi; zs-68).
 node --no-warnings tests/sira_web/yd22_kantar.mjs
+node --no-warnings tests/sira_web/yd23_para.mjs

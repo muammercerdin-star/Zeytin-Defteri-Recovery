@@ -14,7 +14,7 @@ import {
   ayniKisininDigerBekleyenleri, bekleyenDigerKayitUyarisi,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
-import { cariKasaNesnesi, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
+import { cariKasaNesnesi, fazlaTahsilatSorusu, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
 import { gununBiteni } from "./gunHesap.js";
 import { cariOku, cariSakla, itibarenMetni, kuyruktaTeslimVar, kuyruktakiCariSatirlari, paraKuyruga } from "./cevrimdisiPara.js";
@@ -1361,6 +1361,31 @@ function ureticiSecici(s) {
     listeCiz();
   });
   listeCiz();
+  // YD23: sırada adı yazılı ama kartı olmayan müşteri için tek basışta kart (ad yeniden yazılmaz).
+  const hazirAd = String(t.ad || "").trim();
+  const ayniAdVar = hazirAd && ureticiAra(k.ureticiler, hazirAd).length > 0;
+  if (hazirAd && !ayniAdVar && !t.yeniAcik) {
+    const hizli = dugme("“" + hazirAd + "” adıyla kart aç ve seç", "ana", async () => {
+      hizli.disabled = true;
+      const r = await ureticiEkle(hazirAd, "", t.yeniOp);
+      if (r.hata) {
+        hizli.disabled = false;
+        mesaj(r.hata, "hata");
+        return;
+      }
+      if (k.t !== t) {
+        return;
+      }
+      t.ureticiId = r.id;
+      t.oneri = false;
+      t.secimAcik = false;
+      ureticiSecimiCiz(s);
+      teslimGuncelle();
+      mesaj("Üretici eklendi.");
+    });
+    hizli.id = "teslim-hizli-uretici";
+    kutu.append(hizli);
+  }
   kutu.append(ara.kutu, liste);
   if (!t.yeniAcik) {
     const yeni = dugme("+ Yeni üretici", "", () => {
@@ -2663,6 +2688,48 @@ function islemlerKarti(c, u, oz, satirlar, kap) {
   return kart;
 }
 
+/**
+ * YD23: para formunda ikinci onay. soru null ise hemen true. Soru varsa ilk basışta uyarı çıkar ve düğme "Evet, …"
+ * olur (false); aynı tutarla ikinci basışta true. Formda bir şey değişirse onay düşer. Çift tıklama onay sayılmaz.
+ */
+export function tutarOnayla(form, kaydet, tutarKurus, soru) {
+  const eski = form.querySelector("[data-tutar-onay]");
+  const kaldir = (kutu) => {
+    kaydet.textContent = kutu.dataset.dugmeAdi;
+    kutu.remove();
+  };
+  if (!soru) {
+    if (eski) {
+      kaldir(eski);
+    }
+    return true;
+  }
+  const iz = tutarKurus + "|" + soru;
+  if (eski && eski.dataset.tutarOnay === iz) {
+    if (Date.now() - Number(eski.dataset.zaman) < 700) {
+      return false;
+    }
+    kaldir(eski);
+    return true;
+  }
+  if (eski) {
+    kaldir(eski);
+  }
+  const kutu = el("p", "uyari panel-kasa-onay-metni", soru);
+  kutu.setAttribute("role", "alert");
+  kutu.dataset.tutarOnay = iz;
+  kutu.dataset.zaman = String(Date.now());
+  kutu.dataset.dugmeAdi = kaydet.textContent;
+  kaydet.before(kutu);
+  kaydet.textContent = "Evet, " + tlYaz(tutarKurus) + " kaydet";
+  form.addEventListener("input", () => {
+    if (kutu.parentNode) {
+      kaldir(kutu);
+    }
+  }, { once: true });
+  return false;
+}
+
 function tahsilatFormu(c, u, oz, kap) {
   const form = el("form", "panel-kasa-satir-form");
   form.noValidate = true;
@@ -2688,6 +2755,9 @@ function tahsilatFormu(c, u, oz, kap) {
     const kayit = tahsilatKaydi(kurus || 0, sec.value, not.giris.value);
     if (kurus === null || kayit.hata) {
       mesaj(kurus === null ? "Tutarı TL olarak yaz (örn. 2.350)." : kayit.hata, "hata");
+      return;
+    }
+    if (!tutarOnayla(form, kaydet, kurus, fazlaTahsilatSorusu(kurus, oz.bakiye, tlYaz))) {
       return;
     }
     const iz = JSON.stringify(kayit.nesne);

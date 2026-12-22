@@ -1121,3 +1121,15 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   sayfası bu parametreyle /gun'u yönlendirmesiz sorar (200 → hedef, 401 → form).
 - Denetim: K1'de "Aracı iptal et" ayrı satırda küçük yazı düğmesi (12); K4'te araç seçilince kilo kutusu görünür yere
   gelir ve seçili plaka kutuda yazar; /kur sorusunda odak "Vazgeç"te, eşleşme başarısızsa yapıştırma kutusu yine açık.
+
+## YD23 — Teslim, Kasa ve Gün sonu düzeltmeleri (zs-69)
+
+- Devir önceki kapanıştan geliyorsa ve arada kapatılmamış gün varsa Kasa ve Gün sonu'nda uyarı + "… gün sonunu aç"
+  (`kasaHesap.atlananGunler`). Kâtip dünden kalan parayı kendisi kaydettiyse uyarı çıkmaz. Hesap değişmedi.
+- 50.000 TL üstü elle masraf / giriş ve borçtan fazla tahsilat ikinci basışta kaydedilir (`kasa.tutarOnayla`); çift
+  tıklama onay sayılmaz, form değişince soru kalkar. Boş, 0 ve eksi tutar eskisi gibi reddedilir.
+- Teslim listesi süzgeci: Hepsi / Yağı hazır / Yağı yazılmamış (yalnız görünüm, `html[data-v6-teslim]`).
+- Teslim formunda kartı olmayan müşteri için "“Ad” adıyla kart aç ve seç" (aynı ad varsa çıkmaz).
+- Gün kapalıysa önce yazdırma düğmeleri; "Yeniden kapat" yeşil büyük düğme değil. Kasa'daki ikinci "Masraf gir" kalktı.
+- K4: dara uyarısı çıkınca son tuş sırası sabit alt bölümün arkasında kalmaz.
+- Testler: `tests/sira_web/yd23_para.mjs`, `tests/sira_e2e/e2e_yd23.mjs`. Göç yok, sunucu değişmedi.

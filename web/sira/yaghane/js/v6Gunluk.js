@@ -3,7 +3,7 @@
 // başlık/özet/önizleme öğeleri eklenir ve görünüm sınıfları konur. Gönderim, kayıt, para ve kantar mantığı yoktur:
 // yeni müşteri formunda yalnız alanlar okunup önizleme yazılır (değer değiştirilmez).
 import { el, kg } from "./ortak.js";
-import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, bitenlerOzeti, netOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, YOK } from "./v6Hesap.js";
+import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, TESLIM_SUZGECLERI, bitenlerOzeti, netOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, teslimSuzgecSayilari, YOK } from "./v6Hesap.js";
 // Yalnız okuma: bugünkü kasa satırlarının önbellek kopyası (Kapanan tahsilat kartı); istek atmaz, yazmaz.
 import { kasaBugunSatirlari } from "./kasaDefteri.js";
 import { bitenleriGrupla } from "./ozet.js";
@@ -167,7 +167,46 @@ function teslimKur(kap) {
   kartlar.append(ozetKarti("teslim-kisi"), ozetKarti("teslim-yag"), ozetKarti("teslim-ucret"));
   ust.append(cipler, kartlar);
   const baslik = listeBasligi("v6-teslim-liste-baslik", "Teslimat bekleyenler listesi", "Sıkımı bitmiş, yağ teslimi ve ödeme bekleyen üreticiler");
+  const suzgec = el("div", "v6-cipler v6-teslim-suzgec");
+  suzgec.id = "v6-teslim-suzgec";
+  suzgec.setAttribute("role", "group");
+  suzgec.setAttribute("aria-label", "Teslim bekleyenleri süz");
+  for (const c of TESLIM_SUZGECLERI) {
+    const b = el("button", "v6-cip", c.ad);
+    b.type = "button";
+    b.dataset.teslimSuzgec = c.deger;
+    b.setAttribute("aria-pressed", c.deger === "" ? "true" : "false");
+    b.addEventListener("click", () => teslimSuzgecSec(c.deger));
+    suzgec.append(b);
+  }
+  baslik.append(suzgec);
   kap.prepend(ust, baslik);
+}
+
+/** YD23: Teslim süzgeci yalnız görünümdür: <html data-v6-teslim> değerine göre CSS satır gizler. */
+function teslimSuzgecSec(deger) {
+  if (deger) {
+    document.documentElement.dataset.v6Teslim = deger;
+  } else {
+    delete document.documentElement.dataset.v6Teslim;
+  }
+  for (const b of document.querySelectorAll("#v6-teslim-suzgec .v6-cip")) {
+    b.setAttribute("aria-pressed", b.dataset.teslimSuzgec === (deger || "") ? "true" : "false");
+  }
+}
+
+/** YD23: süzgeç sayıları; seçili grup boşalırsa süzgeç "Hepsi"ne döner (liste boş görünmesin). */
+function teslimSuzgecCiz() {
+  const sayilar = teslimSuzgecSayilari(u.veri);
+  for (const b of document.querySelectorAll("#v6-teslim-suzgec .v6-cip")) {
+    const c = TESLIM_SUZGECLERI.find((x) => x.deger === b.dataset.teslimSuzgec);
+    b.textContent = u.veri ? c.ad + " (" + sayilar[c.deger] + ")" : c.ad;
+    b.disabled = Boolean(c.deger) && Boolean(u.veri) && sayilar[c.deger] === 0;
+  }
+  const secili = document.documentElement.dataset.v6Teslim || "";
+  if (secili && u.veri && !sayilar[secili]) {
+    teslimSuzgecSec("");
+  }
 }
 
 function teslimCiz() {
@@ -188,6 +227,7 @@ function teslimCiz() {
       a.removeAttribute("aria-current");
     }
   }
+  teslimSuzgecCiz();
   kartlariYaz(teslimOzeti(u.veri, u.cari, u.cariDurum));
 }
 
@@ -208,6 +248,7 @@ function suzgecSec(deger) {
 
 /** YD19.5 (1): aramadan "Bitenler'de göster" basılınca süzgeç "Tümü"ne döner (aranan satır gizli kalmasın). */
 export function v6SuzgecSifirla() {
+  teslimSuzgecSec("");
   if (u.suzgec) {
     suzgecSec("");
   }

@@ -175,8 +175,8 @@ function esit(a, b, m) {
 // ===================================================================== 4) Sürüm ve önbellek listesi (zs-58)
 {
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SR.SURUM, "zs-68", "surum.js = zs-68");
-  check(sw.includes('const SURUM = "zs-68";'), "sw.js = zs-68");
+  esit(SR.SURUM, "zs-69", "surum.js = zs-69");
+  check(sw.includes('const SURUM = "zs-69";'), "sw.js = zs-69");
   check(sw.includes('"/yaghane/js/gunOnbellek.js"'), "sw.js DOSYALAR içinde gunOnbellek.js var");
 }
 

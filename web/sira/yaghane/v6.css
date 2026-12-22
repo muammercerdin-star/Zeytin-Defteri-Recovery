@@ -365,6 +365,11 @@ html.yeni-panel.v6 .panel-kantar-acik-kart.secili { border-color: var(--p-yesil)
 html.yeni-panel.v6:not([data-sayfa="teslim"]) #v6-teslim-ust,
 html.yeni-panel.v6:not([data-sayfa="teslim"]) #v6-teslim-liste-baslik { display: none; }
 html.yeni-panel.v6 .v6-sayfa-ust .v6-cipler { margin: 0 0 18px; }
+/* YD23: Teslim süzgeci (yağı hazır / yazılmamış); yalnız görünüm. */
+html.yeni-panel.v6[data-sayfa="teslim"][data-v6-teslim="hazir"] #biten-tablo tr:not([data-yag="hazir"]),
+html.yeni-panel.v6[data-sayfa="teslim"][data-v6-teslim="yagsiz"] #biten-tablo tr:not([data-yag="yagsiz"]) { display: none; }
+html.yeni-panel.v6 .v6-teslim-suzgec { margin: 0; }
+html.yeni-panel.v6 .v6-teslim-suzgec .v6-cip:disabled { opacity: 0.5; cursor: default; }
 html.yeni-panel.v6 .v6-cip.gizli { display: none; }
 html.yeni-panel.v6 .v6-liste-baslik {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap;

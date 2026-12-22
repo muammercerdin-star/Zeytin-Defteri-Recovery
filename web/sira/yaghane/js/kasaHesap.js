@@ -198,6 +198,41 @@ export function devirBul(kapanislar, gun) {
   return { gun: en.gun, cozulemedi: false, devir: en.sayilan_kurus };
 }
 
+/**
+ * YD23: son kapatılan gün ile seçilen gün arasında kapatılmamış günler ("YYYY-AA-GG", eskiden yeniye). O günlerin
+ * nakdi devre girmez; ekran bunu söyler. Okunamayan tarihte boş.
+ */
+export function atlananGunler(oncekiGun, gun) {
+  const liste = [];
+  const bas = Date.parse(String(oncekiGun) + "T12:00:00Z");
+  const son = Date.parse(String(gun) + "T12:00:00Z");
+  if (!Number.isFinite(bas) || !Number.isFinite(son)) {
+    return liste;
+  }
+  const GUN_MS = 24 * 60 * 60 * 1000;
+  for (let t = bas + GUN_MS; t < son && liste.length < 400; t += GUN_MS) {
+    liste.push(new Date(t).toISOString().slice(0, 10));
+  }
+  return liste;
+}
+
+/** YD23: bu tutarın üstündeki elle yazılan masraf ve giriş bir kez sorulur (fazla sıfır). */
+export const BUYUK_TUTAR_KURUS = 50000 * 100;
+
+/** YD23: büyük tutar sorusu ya da null. tutarYazi: "180.000 TL". */
+export function buyukTutarSorusu(tutarKurus, tutarYazi) {
+  return Number(tutarKurus) > BUYUK_TUTAR_KURUS ? tutarYazi + " yazdın, doğru mu?" : null;
+}
+
+/** YD23: borçtan fazla tahsilat sorusu ya da null (fazlası üreticinin alacağına yazılır). */
+export function fazlaTahsilatSorusu(tutarKurus, bakiyeKurus, yaz) {
+  const borc = Math.max(0, Number(bakiyeKurus) || 0);
+  if (!(Number(tutarKurus) > borc)) {
+    return null;
+  }
+  return (borc > 0 ? "Borcu " + yaz(borc) : "Borcu yok") + ", " + yaz(tutarKurus) + " yazdın. Fazlası müşterinin alacağına yazılır. Doğru mu?";
+}
+
 /** Beklenen nakit = devir + nakit giriş − nakit çıkış (iptaller hariç). */
 export function beklenenNakit(devirKurus, toplam) {
   return kurus(devirKurus) + toplam.nakitGiris - toplam.nakitCikis;

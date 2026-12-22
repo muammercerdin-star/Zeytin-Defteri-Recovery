@@ -36,6 +36,20 @@ export const TESLIM_CIPLERI = [
   { href: "#cari", ad: "Veresiye defteri", sayfa: "cari", kosul: "kasa_acik" },
 ];
 
+/** YD23: Teslim listesinin süzgeci (yalnız görünüm). Yağı yazılan iş teslim edilebilir. */
+export const TESLIM_SUZGECLERI = [
+  { deger: "", ad: "Hepsi" },
+  { deger: "hazir", ad: "Yağı hazır" },
+  { deger: "yagsiz", ad: "Yağı yazılmamış" },
+];
+
+/** YD23: teslim bekleyenlerin süzgeç sayıları { "", hazir, yagsiz }. */
+export function teslimSuzgecSayilari(veri) {
+  const liste = satirlar(veri).filter(teslimBekliyor);
+  const hazir = liste.filter((s) => sayi(s.yag_kg) > 0).length;
+  return { "": liste.length, hazir, yagsiz: liste.length - hazir };
+}
+
 function sayi(n) {
   const x = Number(n);
   return Number.isFinite(x) ? x : 0;

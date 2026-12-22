@@ -1563,6 +1563,10 @@ function bitenTablo(bitenler, adMap) {
   const satirEkle = (s) => {
     const tr = el("tr");
     tr.dataset.siraId = String(s.id);
+    // YD23: Teslim süzgeci (yağı hazır / yazılmamış) satırı bu işaretle gizler.
+    if (s.durum === "bitti") {
+      tr.dataset.yag = Number(s.yag_kg) > 0 ? "hazir" : "yagsiz";
+    }
     const ad = adMap.get(s.id);
     let sonuc = "iptal edildi";
     let sinif = "bilgi-h sonuc-yok";

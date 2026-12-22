@@ -239,6 +239,15 @@ try {
   const g4 = await kantar.evaluate(() => { const k = document.querySelector("[data-ki-k4-kilo]").getBoundingClientRect(); const t = document.querySelector('[data-ki-tus="0"]').getBoundingClientRect(); const a = document.querySelector("[data-ki-k4-alt]").getBoundingClientRect(); return [k.top, t.bottom, a.top]; });
   console.log("secince", g4); check(g4[0] >= 0 && g4[1] <= g4[2] + 1, "arac secilince kilo kutusu ve rakamlar gorunur");
   check((await kantar.textContent("[data-ki-k4-secili]")).includes("00 TEST 01"), "secili plaka kilo kutusunda"); await al(kantar, "y22-k4sec");
+  // YD23: kırmızı dara uyarısı çıkınca son tuş sırası sabit alt bölümün arkasında kalmaz (telefon ve 800x992).
+  for (const [w, h] of [[390, 760], [800, 992]]) {
+    await kantar.setViewportSize({ width: w, height: h });
+    await kantar.locator("[data-ki-dara-arac]").first().click();
+    await kantar.click('[data-ki-tus="Temizle"]');
+    for (const t of "9000") await kantar.click('[data-ki-tus="' + t + '"]');
+    const hz = await kantar.evaluate(() => [document.querySelector('[data-ki-tus="0"]').getBoundingClientRect().bottom, document.querySelector("[data-ki-k4-alt]").getBoundingClientRect().top, document.querySelector("[data-ki-dara-hata]").classList.contains("gizli")]);
+    check(hz[0] <= hz[1] + 1 && hz[2] === false, "dara uyarısında tuşlar görünür " + w + ": " + hz);
+  }
   for (const [w, h, a] of boy) {
     await kantar.setViewportSize({ width: w, height: h }); await kantar.evaluate(() => scrollTo(0, 0));
     await kantar.fill("#ki-k4-dara", "1200"); await kantar.evaluate(() => scrollTo(0, 0)); await al(kantar, "y22-k4-" + a);
