@@ -92,7 +92,7 @@ function siraKarti(veri, adlar = null) {
   if (islenenler.length) {
     const s = islenenler[0];
     hat = "Hatta: " + siraKimligi(s);
-    hatEk = s.tahmini ? "~" + s.tahmini : "";
+    hatEk = s.tahmini ? "biter ~" + s.tahmini : "";
   }
   return {
     id: "sira",
@@ -606,6 +606,18 @@ export function bugunKazancOzeti({
     },
   ];
   return { bugun, dun, gecenHafta, kalemler };
+}
+
+// YD19.2: artışı patron için iyi olmayan kalemler (randıman = 1 lt yağ için kg zeytin; yüksekse verim düşük).
+const ARTISI_KOTU = new Set(["randiman", "veresiye", "masraf"]);
+
+/** Farkın rengi, okun yönüne göre değil patron için anlamına göre: "iyi" | "kotu" | "" (değişmedi ya da fark yok). */
+export function farkAnlami(id, yon) {
+  if (yon !== "artis" && yon !== "azalis") {
+    return "";
+  }
+  const artti = yon === "artis";
+  return artti === ARTISI_KOTU.has(id) ? "kotu" : "iyi";
 }
 
 export function patronTelefonOzeti({

@@ -168,7 +168,7 @@ function ornek() {
   const islenen = ornek();
   islenen.sira[3].durum = "isleniyor";
   islenen.sira[3].baslama = SIMDI - 30 * 60000;
-  esit([H.v6UstKartlar(islenen, null, false)[0].satir, H.v6UstKartlar(islenen, null, false)[0].satirEk], ["Hatta: Sıra 4 · Kod 2963", "~01:30"], "hatta işlenen: ad yok, sıra no ve kod");
+  esit([H.v6UstKartlar(islenen, null, false)[0].satir, H.v6UstKartlar(islenen, null, false)[0].satirEk], ["Hatta: Sıra 4 · Kod 2963", "biter ~01:30"], "hatta işlenen: ad yok, sıra no ve kod");
   const durakli = ornek();
   durakli.ayar.duraklama = SIMDI;
   esit(H.v6UstKartlar(durakli, null, false)[0].alt, "2.700 kg zeytin · tahmini bitiş: duraklatıldı", "duraklamada tahmin gizli");

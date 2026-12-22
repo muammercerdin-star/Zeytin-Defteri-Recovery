@@ -620,8 +620,8 @@ html.yeni-panel #patron-telefon-ozet { display: none; }
   }
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-deger { font-size: 18px; font-weight: 800; color: var(--yazi); }
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark { font-size: 12px; font-weight: 600; color: var(--p-soluk); }
-  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.artis { color: var(--p-yesil-koyu); }
-  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.azalis { color: #A6341E; }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.iyi { color: var(--p-yesil-koyu); }
+  html.yeni-panel.v6.rol-patron:not(.saha-modu) .patron-ozet-fark.kotu { color: #A6341E; }
   /* YD19.2: toplam veresiye patron telefonunda özet listesinde; şeritte ikinci kez görünmez. */
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .v6-bekleyen[data-kalem="veresiye"] { display: none; }
 }

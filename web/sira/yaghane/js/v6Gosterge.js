@@ -14,7 +14,7 @@ import { kasaVeresiyeOzeti } from "./kasa.js";
 import { gunSonuAcikMi, kasaBugunDevri, kasaBugunSatirlari, kasaGunSatirlari, kasaOncekiKapanis } from "./kasaDefteri.js";
 import { gunKaydir } from "./raporHesap.js";
 import { stokV6Ozeti } from "./stok.js";
-import { bekleyenlerSeridi, bugunKazancOzeti, patronTelefonOzeti, randimanNoktalari, v6UstKartlar, v6Uyarilar } from "./v6Hesap.js";
+import { bekleyenlerSeridi, bugunKazancOzeti, farkAnlami, patronTelefonOzeti, randimanNoktalari, v6UstKartlar, v6Uyarilar } from "./v6Hesap.js";
 
 const GECIKMELI_CIZIM_MS = 1500;
 const g = { kap: null, veri: null, anahtarDurumu: null, cari: null, gorunur: false, zamanlayici: 0 };
@@ -328,7 +328,8 @@ function patronOzetCiz(kasaSatirlari) {
     const sag = el("dd", "patron-ozet-sag");
     sag.append(el("strong", "patron-ozet-deger", k.deger));
     if (k.fark) {
-      sag.append(el("span", "patron-ozet-fark" + (k.yon ? " " + k.yon : ""), k.fark));
+      const anlam = farkAnlami(k.id, k.yon);
+      sag.append(el("span", "patron-ozet-fark" + (anlam ? " " + anlam : ""), k.fark));
     }
     satir.append(sol, sag);
     liste.append(satir);

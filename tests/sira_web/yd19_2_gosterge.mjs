@@ -441,5 +441,10 @@ esit(H.kasaDevirMetni(null, 10000), "Önceki kapanış yok · bugün 100", "önc
   globalThis.document = oncekiDoc;
 }
 
+// ---------------------------------------------------------------- fark rengi: anlamına göre
+esit(["zeytin", "yag", "kart"].map((id) => H.farkAnlami(id, "artis")), ["iyi", "iyi", "iyi"], "renk: zeytin, yağ, kart artışı iyi");
+esit(["randiman", "veresiye", "masraf"].map((id) => H.farkAnlami(id, "artis")), ["kotu", "kotu", "kotu"], "renk: randıman (kg/lt), veresiye, masraf artışı kötü");
+esit([H.farkAnlami("masraf", "azalis"), H.farkAnlami("zeytin", "azalis"), H.farkAnlami("masraf", "ayni"), H.farkAnlami("nakit", "")], ["iyi", "kotu", "", ""], "renk: masraf azalışı iyi, zeytin azalışı kötü, değişmeyen renksiz");
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD19.2 gösterge (web)");
 process.exit(bad ? 1 : 0);

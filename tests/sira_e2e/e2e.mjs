@@ -526,11 +526,10 @@ try {
   // Telefon (390 px): kartlar iki sütun, bölümler tek sütun, taşma yok
   await ofis.setViewportSize({ width: 390, height: 844 });
   await ofis.waitForTimeout(200);
-  const telefonDuzen = await ofis.evaluate(() => ["ozet-hat", "ozet-hafta", "ozet-islemler", "ozet-dikkat"].map((id) => {
-    const r = document.getElementById(id).getBoundingClientRect();
-    return [Math.round(r.left), Math.round(r.width)];
-  }));
-  check(telefonDuzen.every((d) => d[0] === telefonDuzen[0][0] && d[1] === telefonDuzen[0][1]), "390 px'te bölümler tek sütun: " + JSON.stringify(telefonDuzen));
+  const telefonDuzen = await ofis.evaluate(() => ["ozet-hat", "ozet-hafta", "ozet-islemler"].map((id) => document.getElementById(id).getBoundingClientRect()).filter((r) => r.width > 0).map((r) => [Math.round(r.left), Math.round(r.width)]));
+  // YD19.2: Dikkat kutusu v6'da gizli (uyarılar üstte #v6-dikkat); hat ve sıra boşsa Hat durumu da gizli.
+  check(!(await ofis.locator("#ozet-dikkat").isVisible()), "YD19.2: alttaki Dikkat kutusu yeni görünümde görünmez");
+  check(telefonDuzen.length >= 2 && telefonDuzen.every((d) => d[0] === telefonDuzen[0][0] && d[1] === telefonDuzen[0][1]), "390 px'te bölümler tek sütun: " + JSON.stringify(telefonDuzen));
   const ozetTasma = await ofis.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(ozetTasma <= 1, "390 px'te gösterge panelinde yatay taşma yok: " + ozetTasma);
   await ofis.screenshot({ path: cikti + "/10b-gosterge-telefon.png", fullPage: true });
@@ -560,8 +559,8 @@ try {
   await ofis.waitForSelector("html.yeni-panel.panel-hazir #panel-nav a");
   await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
   check(true, "çıkış + giriş sonrası yeni görünüm ve Gösterge paneli açılır");
-  await ofis.waitForSelector('#ozet-dikkat .panel-dikkat-oge[data-uyari="anahtar"]');
-  check((await ofis.getAttribute('#ozet-dikkat .panel-dikkat-oge[data-uyari="anahtar"] a', "href")) === "#anahtar", "anahtar silinince Dikkat kartı uyarır (menüdeki nokta ile aynı kaynak)");
+  await ofis.waitForSelector('#v6-dikkat li[data-uyari="anahtar"] a');
+  check((await ofis.getAttribute('#v6-dikkat li[data-uyari="anahtar"] a', "href")) === "#anahtar", "anahtar silinince üstteki uyarı çıkar (menüdeki nokta ile aynı kaynak)");
   await ofis.click('#panel-nav a[href="#anahtar"]');
   await ofis.fill("#ofis-parola", parola);
   await ofis.click("#anahtar-icerik button[type=submit]");
@@ -1015,7 +1014,9 @@ try {
   esit(v6Kartlar, ["v6-kart-sira", "v6-kart-uretim", "v6-kart-kasa"], "v6 gösterge: üç üst kart");
   await ofis.waitForFunction(() => (document.querySelector("#v6-kart-sira .v6-ust-deger") || {}).textContent);
   check((await ofis.textContent("#v6-kart-sira .v6-ust-deger")).includes("kişi bekliyor"), "v6 sıra kartı gerçek veriyle");
-  check(await ofis.locator("#ozet-hat").isVisible() && await ofis.locator("#ozet-hafta").isVisible() && await ofis.locator("#v6-ozet-alt").isVisible(), "v6 gösterge: hat durumu, son 7 gün ve alt ızgara görünür");
+  // YD19.2: Hat durumu yalnız işlenen ya da sırada biri varken görünür.
+  const hatDolu = await ofis.evaluate(() => Boolean(document.querySelector("#ozet-hat .panel-hat-simdi, #ozet-hat .panel-siradaki")));
+  check(await ofis.locator("#ozet-hat").isVisible() === hatDolu && await ofis.locator("#v6-bekleyenler").isVisible() && await ofis.locator("#ozet-hafta").isVisible() && await ofis.locator("#v6-ozet-alt").isVisible(), "v6 gösterge: hat durumu (doluysa), bekleyenler, son 7 gün ve alt ızgara görünür");
   const v6Gruplar = await ofis.evaluate(() => [...document.querySelectorAll("#panel-nav .panel-grup")].map((p) => p.textContent));
   const v6Sira = ["Günlük iş", "Para", "Müşteri", "Stok", "Rapor ve işletme", "Yönetim"];
   check(v6Gruplar.every((g, i) => i === 0 || v6Sira.indexOf(g) > v6Sira.indexOf(v6Gruplar[i - 1])) && v6Gruplar[0] === "Günlük iş", "v6 menü grupları sırası: " + v6Gruplar.join(", "));
