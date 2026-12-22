@@ -21,7 +21,7 @@ const KVKK_GOREVLERI = [
 // Önbellek okunamasa ya da hiç yoksa (ilk açılış, gizli pencere) "—" yazılmaz.
 const s = { kap: null, kartlar: null, isabet: null, veri: null, surum: YOK, cevrimici: true };
 
-/** "zs-65" ve önbellek notu: önbellekteki sürüm aynıysa "önbellek güncel", farklıysa "önbellekte zs-64", yoksa "önbellek yok". */
+/** "zs-66" ve önbellek notu: önbellekteki sürüm aynıysa "önbellek güncel", farklıysa "önbellekte zs-64", yoksa "önbellek yok". */
 export function surumKarti(onbellek) {
   let alt = "önbellek yok";
   if (onbellek && onbellek !== YOK) {

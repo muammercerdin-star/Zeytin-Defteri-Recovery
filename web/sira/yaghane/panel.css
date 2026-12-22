@@ -1046,6 +1046,7 @@ html.yeni-panel .ara-liste-satir.ara-liste-aktif { background: #EEF6E9; outline:
 html.yeni-panel .ara-liste-bilgi { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
 html.yeni-panel .ara-liste-kimlik { font-weight: 800; white-space: nowrap; }
 html.yeni-panel .ara-liste-ad { min-width: 0; overflow-wrap: anywhere; }
+html.yeni-panel .ara-liste-ek { color: var(--p-soluk); font-size: 14px; white-space: nowrap; }
 html.yeni-panel .ara-liste-durum { padding: 2px 8px; border-radius: 999px; background: #EEF0EA; font-size: 13px; font-weight: 700; white-space: nowrap; }
 html.yeni-panel .ara-durum-teslim { background: #FFF1DC; color: #7A4300; }
 html.yeni-panel .ara-durum-isleniyor { background: #E6EFFA; color: #1D4A85; }

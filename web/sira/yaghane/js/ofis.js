@@ -22,7 +22,7 @@ import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi, kiloOku as kantarKiloOku } from "./kantarPanel.js";
 import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
-import { cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeRozetleri, ureticiListesiAl } from "./kasa.js";
+import { cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeRozetleri, siraUreticiAdi, ureticiListesiAl } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
@@ -516,6 +516,14 @@ async function adOf(s) {
     durum.adlar.set(s.ad_sifreli, await adCoz(durum.anahtar, durum.veri.yaghane.kisa_ad, s.ad_sifreli));
   }
   return durum.adlar.get(s.ad_sifreli) || "";
+}
+
+/**
+ * YD19.6: listede ve aramada görünen ad. Sıranın kendi şifreli adı yoksa (süresi dolmuş ya da hiç yazılmamış) teslim
+ * edilmemiş işte bağlı üreticinin adı: teslim ekranındaki adla aynı. Maske üretiminde KULLANILMAZ (orada adOf).
+ */
+async function gorunenAd(s) {
+  return (await adOf(s)) || siraUreticiAdi(s);
 }
 
 async function islem(yol, govde, ozet, dugmeEl = null) {
@@ -1371,7 +1379,7 @@ async function ciz(zorla = false) {
     const plakali = Boolean(v.ayar.kantar_acik || (v.ayar.kabul && v.ayar.kabul.acik));
     $("ara").placeholder = plakali ? "Kod, sıra no, isim ya da plaka ara" : "Kod, sıra no ya da isim ara";
   }
-  const adlar = await Promise.all(v.sira.map(adOf));
+  const adlar = await Promise.all(v.sira.map(gorunenAd));
   const adMap = new Map(v.sira.map((s, i) => [s.id, adlar[i]]));
   const gorunen = v.sira.filter((s) => aramaEslesir(s, adMap.get(s.id), durum.ara, kantarPlakasi(s)));
   const aktifler = gorunen.filter((s) => s.durum === "sirada" || s.durum === "isleniyor");
@@ -2551,7 +2559,7 @@ function basla() {
     });
   }
   durum.panelArayuz = panelBagla({
-    adOf,
+    adOf: gorunenAd,
     bittiYagYaz,
     // T3a (kasa ve cari): veri anahtarı, listeyi yenileme ve mesaj.
     anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar, personel: durum.personelAnahtar }),

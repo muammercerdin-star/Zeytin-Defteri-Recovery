@@ -14,7 +14,7 @@ import { GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorun
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 // YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
-import { ARAMA_SONUC_YOK, aramaDugmesi, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirKimligi, aramaSecimKaydir, aramaSonuclari } from "./aramaHesap.js";
+import { ARAMA_SONUC_YOK, aramaDugmesi, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirEki, aramaSatirKimligi, aramaSecimKaydir, aramaSonuclari } from "./aramaHesap.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
 import { aracAyarKabi } from "./aracPanel.js";
 import { dolumAyarKabi } from "./dolumAyar.js";
@@ -844,6 +844,15 @@ async function aramaListesiCiz() {
     return;
   }
   const erisim = aramaErisimi();
+  // YD19.6: içerik aynıysa satırlar yeniden kurulmaz; tıklama tam yenilenme anına denk gelince boşa gitmesin.
+  const imza = JSON.stringify([
+    Boolean(panel.veri), sonuc.fazla, erisim,
+    sonuc.satirlar.map((x) => [x.s.id, x.durum, aramaSatirKimligi(x.s), destek ? "" : adHarita.get(x.s), aramaSatirEki(x.s, panel.veri)]),
+  ]);
+  if (aramaListesiAcik() && a.imza === imza) {
+    return;
+  }
+  a.imza = imza;
   // Veri yenilenince yeniden çizilir; ok tuşuyla seçilen satır (sınır içindeyse) seçili kalır.
   const oncekiAktif = a.aktif;
   a.satirlar.textContent = "";
@@ -859,6 +868,10 @@ async function aramaListesiCiz() {
     const ad = destek ? "" : adHarita.get(x.s);
     if (ad) {
       bilgi.append(yeni("span", "ara-liste-ad", ad));
+    }
+    const ek = aramaSatirEki(x.s, panel.veri);
+    if (ek) {
+      bilgi.append(yeni("span", "ara-liste-ek", ek));
     }
     bilgi.append(yeni("span", "ara-liste-durum ara-durum-" + x.durum, x.durumAd));
     li.append(bilgi);

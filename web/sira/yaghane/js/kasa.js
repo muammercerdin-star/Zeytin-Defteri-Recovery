@@ -553,6 +553,19 @@ export function ureticiAdi(id) {
 }
 
 /**
+ * YD19.6: teslim edilmemiş sıraya bağlı üreticinin adı (sıradaki üretici, yoksa ilk cari satırının üreticisi; teslim
+ * ekranıyla aynı kaynak). Yalnız bu bilgisayarda çözülmüş listeden okunur; bağlantı yoksa ya da teslim edildiyse "".
+ */
+export function siraUreticiAdi(s) {
+  if (!s || s.teslim || s.durum === "iptal") {
+    return "";
+  }
+  const kayitli = s.uretici_id ? null : siraHareketleri(s.id)[0];
+  const id = s.uretici_id || (kayitli ? kayitli.uretici_id : null);
+  return id ? ureticiAdi(id) || "" : "";
+}
+
+/**
  * Üst şeritteki "₺ Tahsilat al" (T4a): Üreticiler sayfası "tahsilat için seç" kipinde açılır; seçilen üreticinin
  * kartında tahsilat formu açık gelir.
  */

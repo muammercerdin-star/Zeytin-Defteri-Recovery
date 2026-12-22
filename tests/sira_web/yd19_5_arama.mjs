@@ -185,6 +185,24 @@ const adOf = (s) => adlar[s.id] || "";
   check(oku(js, "cihazEkran.js").includes('"#ara-liste"'), "kantar cihazında liste DOM'dan sökülür");
 }
 
+// ===================================================================== YD19.6: üretici adı, satır eki, yeniden çizim
+{
+  const O = await import(pathToFileURL(join(js, "ortak.js")).href);
+  const v = { gun: "2026-12-22" };
+  const g = Date.UTC(2026, 11, 20, 9, 0);
+  esit(AH.aramaSatirEki({ gun: "2026-12-20", gelis: g, kg: 7000 }, v), "geliş 20.12 · 7.000 kg", "önceki gün gelen iş: geliş tarihi ve kilo");
+  esit(AH.aramaSatirEki({ gun: "2026-12-22", gelis: g, kg: 850 }, v), "850 kg", "bugün gelen iş: yalnız kilo");
+  const ikisi = O.sonucOzeti({ yag_kg: 450, kg: 1850, hak_yag: 45, ucret_kg: 4 }, "litre");
+  check(ikisi.includes("7.400 TL (para ile) ya da hak 45 lt · kalan 405 lt (yağ ile)"), "ücret ile hak yağı seçenek olarak yazılır: " + ikisi);
+  const p = oku(js, "panel.js");
+  check(islevGovdesi(p, "aramaListesiCiz").includes("a.imza === imza"), "içerik aynıysa liste yeniden kurulmaz");
+  const o = oku(js, "ofis.js");
+  check(o.includes("maskeleriTamamla(govde.sira, adOf,"), "maske yalnız sıranın kendi adından üretilir (üretici adından değil)");
+  check(o.includes("v.sira.map(gorunenAd)") && o.includes("adOf: gorunenAd"), "tablo ve arama aynı görünen adı kullanır");
+  const ka = islevGovdesi(oku(js, "kasa.js"), "siraUreticiAdi");
+  check(ka.includes("s.teslim"), "teslim edilmiş işte üretici adına düşülmez");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD19.5 (1) arama sonuç listesi (web)");
 if (bad) {
   process.exit(1);

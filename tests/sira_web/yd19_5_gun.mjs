@@ -5,7 +5,7 @@
 // 3 Teslim satırında "geliş" notu gerçek takvim tarihi (aynı satırda "Geliş 21.12 00:34" ile "geliş 20.12" yazmasın).
 // 4 "Önceki günlerden N kişi" odenmeyenHesabi ile aynı işleri sayar; bugün yağı yazılmamış ödenmemiş iş "Bugün 1 (yağ
 //   yazılmadı)"; cari okunurken "Yükleniyor…". 5 Grafik çubuğunda yalnız kilo, tek taban çizgisi.
-// 6 Teslim/Bitenler açılışında "Yükleniyor…". 7 Telefon özeti "Yağ yazılmadı". 8 zs-65.
+// 6 Teslim/Bitenler açılışında "Yükleniyor…". 7 Telefon özeti "Yağ yazılmadı". 8 zs-66.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -158,11 +158,11 @@ const NOT1 = "1 aracın darası bekliyor, kesin değil";
 
 // ===================================================================== 8) sürüm
 {
-  esit(SURUM, "zs-65", "surum.js zs-65");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-65";'), "sw.js zs-65");
+  esit(SURUM, "zs-66", "surum.js zs-66");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-66";'), "sw.js zs-66");
 }
 
-console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD19.5 (2–8) dara notu, geliş tarihi, ödeme sayısı, grafik, açılış, telefon, zs-65 (web)");
+console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD19.5 (2–8) dara notu, geliş tarihi, ödeme sayısı, grafik, açılış, telefon, zs-66 (web)");
 if (bad) {
   process.exit(1);
 }

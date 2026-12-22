@@ -434,16 +434,24 @@ export function sonucOzeti(s, birim) {
     return "";
   }
   const parca = [yagMiktar(s.yag_kg, birim) + " · " + randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")];
+  const ucret = sikimUcreti(s);
+  const ucretVar = ucret !== null && ucret > 0;
+  let hak = "";
   if (s.hak_yag) {
     // İki ondalık: toplam çıkan yağa birebir eşit görünsün (9,25 + 175,75 = 185).
     const pay = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + (birim === "kg" ? " kg" : " lt");
-    parca.push("hak " + pay(s.hak_yag) + " · kalan " + pay(kalanYag(s)));
+    hak = "hak " + pay(s.hak_yag) + " · kalan " + pay(kalanYag(s));
+  }
+  if (hak && !ucretVar) {
+    parca.push(hak);
   }
   if (s.asit !== null && s.asit !== undefined) {
     parca.push("asit " + asitYazi(s.asit));
   }
-  const ucret = sikimUcreti(s);
-  if (ucret !== null && ucret > 0) {
+  // YD19.6: ikisi birden ödenmez; "kalan 405 lt" parayla ödeyene eksik yağ verilecek sanılmasın.
+  if (ucretVar && hak) {
+    parca.push("ücret " + tlYazi(ucret) + " (para ile) ya da " + hak + " (yağ ile)");
+  } else if (ucretVar) {
     parca.push("ücret " + tlYazi(ucret));
   }
   return parca.join(" · ");

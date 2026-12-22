@@ -1,7 +1,8 @@
 // YD19.5 (1) — üst arama kutusunun sonuç listesi: saf hesaplar (DOM yok; testler doğrudan sınar).
 // Kaynak eldeki /api/yaghane/gun listesidir (bugün ve teslim bekleyenler); yeni sunucu isteği yoktur. Arama metni
 // yalnız bu bilgisayarda kullanılır: adrese, günlüğe ya da sunucuya yazılmaz. Eşleşme kuralı ortak.js aramaEslesir.
-import { aramaEslesir } from "./ortak.js";
+import { aramaEslesir, kg } from "./ortak.js";
+import { gelisTakvimTarihi } from "./ozet.js";
 import { ARAMA_SAYFALARI } from "./panel-menu.js";
 
 /** Listede en çok kaç satır görünür; fazlası "N sonuç daha, biraz daha yaz" olur. */
@@ -161,6 +162,24 @@ export function aramaListesiAcilirMi(metin, sayfa, sonuc, kantarKilitli, destek 
 /** Satırın kimlik yazısı: "#12 · 4821" (sıra no yoksa "–"). Ad ayrı yazılır. */
 export function aramaSatirKimligi(s) {
   return "#" + (s && s.sira_no ? s.sira_no : "–") + " · " + (s && s.kod ? s.kod : "–");
+}
+
+/** YD19.6: aynı sıra numaralı işler ayrılsın: "geliş 20.12 · 7.000 kg"; bugün gelen işte yalnız kilo. */
+export function aramaSatirEki(s, veri) {
+  if (!s) {
+    return "";
+  }
+  const parca = [];
+  if (s.gun && veri && veri.gun && s.gun !== veri.gun) {
+    const t = gelisTakvimTarihi(s);
+    if (t) {
+      parca.push("geliş " + t);
+    }
+  }
+  if (sayi(s.kg) > 0) {
+    parca.push(kg(s.kg));
+  }
+  return parca.join(" · ");
 }
 
 /** Ok tuşuyla seçili satır: -1 (seçim yok) ile n−1 arasında döner. */
