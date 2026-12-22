@@ -66,3 +66,5 @@ node --no-warnings tests/sira_web/yd19_kuyruk.mjs
 node --no-warnings tests/sira_web/yd19_para.mjs
 # YD19 (Ç4): kâtip ekranı — çevrimdışı satırı, çakışan kayıt eylemleri, B-104 sayfa notları, İnternet yok kartı, çıkış engeli.
 node --no-warnings tests/sira_web/yd19_ekran.mjs
+# YD19 sonrası e2e kırılması: yeni teslim açılırken önceki müşterinin formu görünmez, geç biten çizim üste yazmaz.
+node --no-warnings tests/sira_web/yd19_cizim.mjs

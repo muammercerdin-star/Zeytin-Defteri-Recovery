@@ -307,12 +307,13 @@ async function cariCek() {
     }
     sonra = r.body.hareketler[r.body.hareketler.length - 1].id;
   }
-  // YD19 (Ç3): şifreli satırlar 7 gün saklanır (çevrimdışı açılışta tahsilat ve bakiye için).
   k.cariZamani = Date.now();
   k.cariSakli = false;
-  cariSakla(dp(), { kisaAd: kisaAd(), iz: anahtarIzi(), ureticiler: u.body.ureticiler, hareketler: satirlar });
   // YD17 (M3): sıra listesindeki ödeme rozetleri çözülmüş cari satırlarından hesaplanır; yüklenince liste yeniden çizilir.
   await cariUygula(u.body.ureticiler, satirlar);
+  // YD19 (Ç3): şifreli satırlar 7 gün saklanır (çevrimdışı açılışta tahsilat ve bakiye için). Ekran önce çizilir,
+  // saklama sonra yapılır: internet varken teslim ekranının açılışı bu yazma yüzünden gecikmez.
+  cariSakla(dp(), { kisaAd: kisaAd(), iz: anahtarIzi(), ureticiler: u.body.ureticiler, hareketler: satirlar });
   return true;
 }
 
@@ -706,6 +707,11 @@ export async function kasaSayfa(sayfa, kimlik) {
   if (!k.yuklendi || sayfa !== "teslim-et" || yeniTeslim) {
     if (!k.yuklendi) {
       bekleCiz(kap, "Cari kayıtları bu bilgisayarda çözülüyor…");
+    } else if (yeniTeslim) {
+      // Gizli kapta bir önceki müşterinin teslim formu durur; cari yüklenirken o form yeni müşteri için bir an
+      // görünmesin ve ona yazılmasın (yazılan, yeni form çizilince silinirdi).
+      baslik("Teslim ve tahsilat", null);
+      bekleCiz(kap, "Teslim ekranı hazırlanıyor…");
     }
     await cariYukle();
     if (k.sayfa !== sayfa || k.kimlik !== (kimlik === undefined ? null : kimlik)) {
@@ -1087,6 +1093,10 @@ async function teslimCiz(kap, siraId) {
     const bekleyenler = k.veri.sira.filter((x) => x && x.id !== s.id && x.durum === "bitti" && !x.teslim);
     const cozulenler = await Promise.all(bekleyenler.map((x) => k.yardim.adOf(x).catch(() => "")));
     bekleyenler.forEach((x, i) => digerAdlar.set(x.id, cozulenler[i]));
+  }
+  // Ad çözülürken başka sayfaya ya da başka müşteriye geçildiyse bu (artık eski) çizim yeni ekranın üstüne yazılmaz.
+  if (k.sayfa !== "teslim-et" || k.kimlik !== siraId || !k.t) {
+    return;
   }
   k.t.digerAdlar = digerAdlar;
   const ust = el("span");
