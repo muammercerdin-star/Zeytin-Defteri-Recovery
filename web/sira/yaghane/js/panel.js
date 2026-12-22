@@ -10,7 +10,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
+import { GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, teslimBosMetni, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 // YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
@@ -233,7 +233,7 @@ function parcalariTopla(main) {
 }
 
 function sayfalariKur(main, p) {
-  const teslimBos = yeni("p", "panel-bos gizli", "Teslim bekleyen müşteri yok.");
+  const teslimBos = yeni("p", "panel-bos gizli", teslimBosMetni(null));
   teslimBos.id = "panel-teslim-bos";
   const uyarilar = yeni("div", "panel-uyarilar");
   const sahaOneri = sahaOneriSeridi();
@@ -548,6 +548,8 @@ function rozetleriYaz() {
   }
   const bos = $("panel-teslim-bos");
   if (bos) {
+    // YD19.5 (6): /gun gelmeden "Teslim bekleyen müşteri yok." yerine "Yükleniyor…".
+    bos.textContent = teslimBosMetni(panel.veri);
     bos.classList.toggle("gizli", !(panel.sayfa === "teslim" && sayilar.teslim === 0));
   }
 }

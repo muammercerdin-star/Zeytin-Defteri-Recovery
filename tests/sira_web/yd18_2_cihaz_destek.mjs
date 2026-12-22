@@ -44,11 +44,11 @@ function esit(a, b, m) {
   check(ok, ok ? m : m + " (beklenen " + JSON.stringify(b) + ", gelen " + JSON.stringify(a) + ")");
 }
 
-// ===================================================================== 1) Saf yardımcılar ve sürüm zs-64
+// ===================================================================== 1) Saf yardımcılar ve sürüm zs-65
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
-  esit(SURUM, "zs-64", "surum.js = zs-64");
-  check(sw.includes('const SURUM = "zs-64";'), "sw.js = zs-64");
+  esit(SURUM, "zs-65", "surum.js = zs-65");
+  check(sw.includes('const SURUM = "zs-65";'), "sw.js = zs-65");
 
   for (const rol of ["kantar", "havuz", "dolum"]) {
     esit(CE.etkinCihaz({ destek: true, cihaz: { id: 1, rol } }), null, "etkinCihaz destek=true iken " + rol + " kilidini atlar");

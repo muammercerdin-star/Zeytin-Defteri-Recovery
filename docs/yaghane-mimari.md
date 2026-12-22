@@ -1060,3 +1060,25 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   günlerden N kişi →" (#teslim); Raporlar tutarı kutu genişliğine göre küçülür; patron telefonunda hat durumu özetten
   hemen sonra (yalnız CSS sırası); Sistem & Kullanım sürümü `surum.js`'ten.
 - Testler: `tests/sira_web/yd19_4_para.mjs`, `tests/sira_web/yd19_4_yazi.mjs`, `tests/sira_worker/yd19_4.mjs`.
+
+### YD19.5 — Arama ve son rötuşlar (zs-65, yalnız web)
+
+- **1 Arama:** Yeni görünümde üst aramaya yazınca sayfa değişmez; kutunun altında en çok 8 satırlık liste açılır
+  (`aramaHesap.js` saf, `panel.js aramaListesiCiz`). Kaynak eldeki `/gun` listesi ve `ortak.aramaEslesir`; yeni istek yok,
+  arama metni adrese/günlüğe/sunucuya gitmez. Satır: sıra no, kod, ad (destek oturumunda yok), durum, tek düğme
+  (Sırada/İşleniyor → "Canlı sırada göster", Yağ yazılmadı → "Teslim sayfasında göster", Teslim bekliyor → "Teslim et →"
+  yalnız `#teslim/ID`, Teslim edildi/İptal → "Bitenler'de göster"). Gidilemeyen sayfaya düğme yok (menü izinleri; destekte
+  teslim sayfası yerine Bitenler). "…göster" aramayı korur ve satırı (`tr[data-sira-id]`) ekrana getirir. Canlı sıra,
+  Teslim ve Bitenler'de tablo süzmesi sürer; liste orada yalnız sonuç başka sayfadaysa açılır. Klavye: ok, Enter, Esc.
+  Eski görünüm ve kilitli kantar cihazı değişmedi. `panel-menu.aramaHedefSayfa` kaldırıldı.
+- **2 Dara notu:** Gün sonu üretim kartı (işlenen kilonun yanında), Bitenler özeti (kart ve tablo özeti) ve Kayıtlar (o
+  günün satırı `darasiz_gunler`, özet kutusu `darasiz_sayi`). `darasizNotuSayi` tek tanım `ortak.js`'te (ozet.js yeniden
+  dışa aktarır). Kök neden: v6'da gün sonu şeridi kantar öğesini çizince notun tek yeri olan `#gunsonu-kantar-uyari`
+  kartı `v6.css` ile gizleniyordu.
+- **3** Teslim satırındaki "geliş" notu gelişin takvim tarihi (`ozet.gelisTakvimTarihi`); gruplama aynı.
+- **4** "Önceki günlerden N kişi" `odenmeyenHesabi` ile aynı işleri sayar (sayım işlevi `ofisIstasyon.js`'ten verilir;
+  `okutmaHesap.js` TV/havuzcu sayfasında da yüklendiği için ozet.js'e bağlanmaz). Bugün biten yağı yazılmamış ödenmemiş iş
+  "Bugün 1 (yağ yazılmadı)"; cari okunurken "Yükleniyor…".
+- **5–7** Grafik çubuğunda yalnız kilo, tek taban çizgisi; Teslim/Bitenler açılışında "Yükleniyor…"; telefon özetinde
+  işlenen var yağ yoksa "Yağ yazılmadı".
+- Testler: `tests/sira_web/yd19_5_arama.mjs`, `tests/sira_web/yd19_5_gun.mjs`.

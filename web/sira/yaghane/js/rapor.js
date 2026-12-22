@@ -1,6 +1,6 @@
 // Ofis "Kayıtlar" bölümü: gün gün gelen müşteri, zeytin, işlenen, yağ, randıman, bekleme.
 // Kayıtlarda isim, kod ya da link yoktur. Saf yardımcılar (aralık, süre, CSV) testte DOM'suz çalışır.
-import { api, dugme, el, kg, litre, randimanGunlerden, yagsizNotu } from "./ortak.js";
+import { api, darasizNotuSayi, dugme, el, kg, litre, randimanGunlerden, yagsizNotu } from "./ortak.js";
 
 export const ARALIKLAR = [
   { tur: "bugun", ad: "Bugün" },
@@ -86,6 +86,13 @@ function kutu(etiket, deger, not = "") {
   return k;
 }
 
+/** YD19.5 (2): o günün işlenen kilosunun yanına raporun darasiz_gunler alanından " (N aracın darası bekliyor, kesin değil)". */
+export function gunDaraNotu(rapor, gun) {
+  const gunler = rapor && rapor.darasiz_gunler && typeof rapor.darasiz_gunler === "object" ? rapor.darasiz_gunler : {};
+  const not = darasizNotuSayi(gunler[gun]);
+  return not ? " (" + not + ")" : "";
+}
+
 function ciz() {
   const v = durum.veri;
   for (const b of $("rapor-aralik").querySelectorAll("button")) {
@@ -106,7 +113,7 @@ function ciz() {
   ust.append(
     kutu("Gelen müşteri", eskiVar ? String(t.gelen) + "+" : String(t.gelen)),
     kutu("Gelen zeytin", kg(t.gelen_kg)),
-    kutu("İşlenen zeytin", kg(t.islenen_kg)),
+    kutu("İşlenen zeytin", kg(t.islenen_kg), darasizNotuSayi(v.darasiz_sayi)),
     kutu("Çıkan yağ", litre(t.yag_kg)),
     kutu("Randıman", tRandMetin, tYagsiz),
     kutu("Ort. bekleme", sureYaz(t.bekleme_ms, t.baslayan))
@@ -130,7 +137,7 @@ function ciz() {
       el("td", "", gunYaz(g.gun)),
       el("td", "", bos(g.gelen === null ? null : String(g.gelen))),
       el("td", "", g.gelen_kg === null ? "–" : kg(g.gelen_kg)),
-      el("td", "", String(g.islenen) + " · " + kg(g.islenen_kg)),
+      el("td", "", String(g.islenen) + " · " + kg(g.islenen_kg) + gunDaraNotu(v, g.gun)),
       el("td", "", g.yag_kg ? litre(g.yag_kg) : "–"),
       el("td", "", gRandMetin),
       el("td", "", sureYaz(g.bekleme_ms, g.baslayan)),

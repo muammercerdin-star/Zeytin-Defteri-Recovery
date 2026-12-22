@@ -4,7 +4,7 @@ import { SEBEP_SECENEKLERI, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
-import { bitenTarihYazilari, bitenleriGrupla, bitisSatirYazisi, darasizMi, darasizNotuSayi } from "./ozet.js";
+import { bitenTarihYazilari, bitenleriGrupla, bitisSatirYazisi, bugunDarasizSayisi, darasizMi, darasizNotuSayi } from "./ozet.js";
 import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
@@ -1613,6 +1613,11 @@ function bitenTablo(bitenler, adMap) {
   if (yagsiz) {
     ozet += " · " + yagsiz + " yağ yazılmadı";
   }
+  // YD19.5 (2): bugün biten darasız iş varsa Bitenler özetinde de not.
+  const daraNotu = durum.veri ? darasizNotuSayi(bugunDarasizSayisi(durum.veri)) : "";
+  if (daraNotu) {
+    ozet += " · " + daraNotu;
+  }
   $("bitenler-ozet").textContent = ozet;
   if (!bitenler.length) {
     const tr = el("tr");
@@ -2565,7 +2570,13 @@ function basla() {
     },
     yeniUreticiSec,
     // YD17 (M3): cari yüklenince listedeki ödeme rozetleri yeniden çizilir.
-    listeCiz: () => ciz(),
+    // YD19.5 (4): "Ödeme bekliyor" listesi de (cari okunurken "Yükleniyor…" yazıyordu).
+    listeCiz: () => {
+      ciz();
+      if (durum.istasyon) {
+        durum.istasyon.ciz();
+      }
+    },
   });
   if (!document.documentElement.classList.contains("yeni-panel")) {
     smsYardimi({

@@ -80,3 +80,5 @@ node --no-warnings tests/sira_web/yd19_4_para.mjs
 node --no-warnings tests/sira_web/yd19_4_yazi.mjs
 # YD19.5 (1): arama sonuç listesi — sayfa değişmez, durum–düğme eşlemesi, sıralama, en çok 8, klavye, destekte ad yok.
 node --no-warnings tests/sira_web/yd19_5_arama.mjs
+# YD19.5 (2–8): dara notu üç yerde, geliş takvim tarihi, ödeme sayısı = odenmeyenHesabi, grafik, açılışta Yükleniyor…, telefon "Yağ yazılmadı", zs-65.
+node --no-warnings tests/sira_web/yd19_5_gun.mjs

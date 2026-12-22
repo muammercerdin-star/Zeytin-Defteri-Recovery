@@ -179,7 +179,8 @@ function teslimCiz() {
   const bekleyen = sira.filter(teslimBekliyor).length;
   for (const a of document.querySelectorAll("#v6-teslim-cipler .v6-cip")) {
     const c = TESLIM_CIPLERI.find((x) => x.sayfa === a.dataset.cip);
-    a.textContent = c.sayfa === "teslim" ? c.ad + " (" + bekleyen + ")" : c.ad;
+    // YD19.5 (6): veri gelmeden sayı yazılmaz ("(0)" yanıltıyordu).
+    a.textContent = c.sayfa === "teslim" && u.veri ? c.ad + " (" + bekleyen + ")" : c.ad;
     a.classList.toggle("gizli", Boolean(c.kosul) && !ayar[c.kosul]);
     if (u.sayfa === c.sayfa) {
       a.setAttribute("aria-current", "page");
@@ -262,7 +263,7 @@ function bitenlerCiz() {
   };
   for (const b of document.querySelectorAll("#v6-bitenler-cipler .v6-cip")) {
     const c = BITENLER_SUZGECLERI.find((x) => x.deger === b.dataset.suzgec);
-    b.textContent = c.ad + " (" + sayilar[c.deger] + ")";
+    b.textContent = u.veri ? c.ad + " (" + sayilar[c.deger] + ")" : c.ad;
   }
   const bitenListe = sira.filter((s) => s.durum === "bitti" || s.durum === "iptal");
   const gruplar = bitenleriGrupla(bitenListe, u.veri ? u.veri.gun : null, u.veri && u.veri.ayar ? u.veri.ayar.gun_baslangic : "05:00");

@@ -8,7 +8,7 @@ import { daraBekleyenKabuller } from "./kabulHesap.js";
 import { aralikHesapla } from "./rapor.js";
 import { gunKaydir, yaghaneGunu } from "./raporHesap.js";
 import { bitisGunu, gununBiteni, veriBaslangic } from "./gunHesap.js";
-import { TAKILI_EN_AZ_DK, beklenenDakika, kg, randimanGunlerden, randimanHesapla, saat, takiliDakika, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
+import { TAKILI_EN_AZ_DK, beklenenDakika, darasizNotuSayi, kg, randimanGunlerden, randimanHesapla, saat, takiliDakika, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { smsDikkatUyarilari } from "./smsHesap.js";
 
 /** Dikkat kartı: tahmin isabeti en az bu kadar işlemde ölçülmüş olmalı (azında ortalama gürültüdür). */
@@ -109,8 +109,19 @@ export function bitenTarihYazilari(s, bugun, baslangic, saatYaz) {
   if (bitisGece) {
     bitis = bitisGece + " " + saatYaz(s.bitis);
   }
+  // Not, fabrika günleri farklıysa yazılır (gruplama ve hesap aynı); tarih geliş saatinin GERÇEK takvim tarihidir
+  // (YD19.5: aynı satırda "Geliş 21.12 00:34" ile "geliş 20.12" yazıyordu).
   const farkli = Boolean(s && s.durum === "bitti" && s.bitis && s.gun && bitisG && s.gun !== bitisG);
-  return { gelis, bitis, gelisTarih, bitisTarih, gelisNotu: farkli ? "geliş " + kisaGunTarih(s.gun) : "" };
+  return { gelis, bitis, gelisTarih, bitisTarih, gelisNotu: farkli ? "geliş " + gelisTakvimTarihi(s) : "" };
+}
+
+/** YD19.5 (3): gelişin takvim tarihi ("21.12"); geliş saati yoksa fabrika günü. */
+export function gelisTakvimTarihi(s) {
+  const n = Number(s && s.gelis);
+  if (Number.isFinite(n) && n > 0) {
+    return kisaGunTarih(yaghaneGunu(n, "00:00"));
+  }
+  return kisaGunTarih(s ? s.gun : "");
 }
 
 /**
@@ -215,11 +226,8 @@ export function darasizMi(s) {
   return acikTartimlar([s]).length === 1;
 }
 
-/** "2 aracın darası bekliyor, kesin değil" ya da "". */
-export function darasizNotuSayi(n) {
-  const k = Math.max(0, Math.floor(sayi(n)));
-  return k > 0 ? k + " aracın darası bekliyor, kesin değil" : "";
-}
+// "2 aracın darası bekliyor, kesin değil": tek tanım ortak.js'te (YD19.5: Kayıtlar da kullanır; döngüsel içe aktarma olmasın).
+export { darasizNotuSayi };
 
 /** Bugün biten ve darası alınmamış araç sayısı (Kantar rozetiyle aynı süzgeç). */
 export function bugunDarasizSayisi(veri) {

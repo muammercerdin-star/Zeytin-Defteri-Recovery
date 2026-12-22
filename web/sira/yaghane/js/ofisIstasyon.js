@@ -4,7 +4,10 @@
 // Göç (goc-istasyon.sql) yoksa hiçbir şey eklenmez; göç var ama akış kapalıyken yalnız ayar kartı görünür.
 import { api, dugme, el } from "./ortak.js";
 import { haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
-import { istasyonAcikMi, odemeBekleyenYokMetni, odemeBekleyenler, oncekiGunTeslimBekleyenSayisi, okutulanCoz, satirBul } from "./okutmaHesap.js";
+import { bugunYagsizBekleyenler, istasyonAcikMi, odemeBekleyenYokMetni, odemeBekleyenler, oncekiGunTeslimBekleyenSayisi, okutulanCoz, satirBul } from "./okutmaHesap.js";
+// YD19.5 (4): önceki gün / bugün yağsız sayısı "Henüz ödenmeyen" ile aynı hesap (cariye yazılan ve ödenen sayılmaz).
+import { odenmeyenHesabi } from "./ozet.js";
+import { cariV6Durumu, cariV6Hareketleri } from "./kasa.js";
 
 const HAVUZ_SECENEKLERI = [1, 2, 3, 4, 5];
 const GOZ_SECENEKLERI = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -179,10 +182,20 @@ export function ofisIstasyonBagla(b) {
     d.liste.textContent = "";
     if (bekleyenler.length === 0) {
       // YD19.4 (C4): bugün yoksa önceki günlerden bekleyenler Teslim sayfasına yönlendirilir.
-      const onceki = oncekiGunTeslimBekleyenSayisi(v.sira, v.gun, v.ayar && v.ayar.gun_baslangic);
+      // YD19.5 (4): sayılar odenmeyenHesabi ile (ödenmiş/veresiyeye yazılmış iş sayılmaz); cari okunurken Yükleniyor….
       const li = el("li", "not");
-      if (onceki > 0) {
-        const a = el("a", "ofis-istasyon-onceki", odemeBekleyenYokMetni(onceki));
+      const cari = cariV6Hareketleri();
+      if (!Array.isArray(cari) && cariV6Durumu() === "yukleniyor") {
+        li.textContent = "Yükleniyor…";
+        d.liste.append(li);
+        return;
+      }
+      const baslangic = v.ayar && v.ayar.gun_baslangic;
+      const odenmeyenSayisi = (liste) => odenmeyenHesabi(liste, v.ayar ? v.ayar.ucret_kg : null, cari).sayi;
+      const onceki = oncekiGunTeslimBekleyenSayisi(v.sira, v.gun, baslangic, odenmeyenSayisi);
+      const bugunYagsiz = odenmeyenSayisi(bugunYagsizBekleyenler(v.sira, v.gun, baslangic));
+      if (onceki > 0 || bugunYagsiz > 0) {
+        const a = el("a", "ofis-istasyon-onceki", odemeBekleyenYokMetni(onceki, bugunYagsiz));
         a.href = "#teslim";
         li.append(a);
       } else {

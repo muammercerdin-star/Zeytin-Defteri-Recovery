@@ -149,7 +149,7 @@ function hatCiz() {
   yer.append(liste);
 }
 
-/** Bugünün canlı çubuk verisi; YD19.4 (B2): darası bekleyen araç sayısı da (çubukta "kesin değil" notu). */
+/** Bugünün canlı çubuk verisi; YD19.4 (B2): darası bekleyen araç sayısı da (çubuğun altında "dara?" ve notu). */
 function canliGun(veri) {
   return { ...bugunToplami(veri), darasiz: bugunDarasizSayisi(veri) };
 }
@@ -181,7 +181,8 @@ function haftaCiz() {
     const sutun = el("div", "panel-cubuk-gun" + (gun.bugun ? " panel-cubuk-bugun" : ""));
     const kuyu = el("div", "panel-cubuk-kuyu");
     const cubuk = el("span", "panel-cubuk panel-y-" + gun.yukseklik + (gun.kayitYok ? " panel-cubuk-yok" : ""));
-    cubuk.dataset.kg = gun.kgYazi + (gun.darasiz ? " · kesin değil" : "");
+    // YD19.5 (5): çubuğun üstünde yalnız kilo; darasız gün altta "dara?" işareti ve alttaki notla anlatılır.
+    cubuk.dataset.kg = gun.kgYazi;
     kuyu.append(cubuk);
     sutun.append(kuyu, el("span", "panel-cubuk-ad", gun.etiket), el("span", "panel-cubuk-rand", gun.randiman || "–"));
     if (gun.darasizNotu) {

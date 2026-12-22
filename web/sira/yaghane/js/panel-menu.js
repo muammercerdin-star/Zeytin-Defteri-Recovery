@@ -267,6 +267,11 @@ export function sayfaBasligi(sayfa, ayar) {
   return o ? ogeAdi(o, ayar) : MENU[0].ad;
 }
 
+/** YD19.5 (6): Teslim sayfası boşken yazan metin; /gun gelmeden "Yükleniyor…". */
+export function teslimBosMetni(veri) {
+  return veri ? "Teslim bekleyen müşteri yok." : "Yükleniyor…";
+}
+
 /** Teslim bekleyen: bitmiş, henüz teslim edilmemiş (yağı yazılmamış olan da dahil). */
 export function teslimBekliyor(s) {
   return s.durum === "bitti" && !s.teslim;

@@ -671,6 +671,16 @@ export function onaylandiMi(hafiza, anahtar, imza) {
 }
 
 /**
+ * YD19.4 (B2): "2 aracın darası bekliyor, kesin değil" ya da "". YD19.5 (2): Gün sonu, Bitenler özeti ve Kayıtlar da bu
+ * metni kullanır (ozet.js yeniden dışa aktarır).
+ */
+export function darasizNotuSayi(n) {
+  const sayi = Number(n);
+  const k = Number.isFinite(sayi) ? Math.max(0, Math.floor(sayi)) : 0;
+  return k > 0 ? k + " aracın darası bekliyor, kesin değil" : "";
+}
+
+/**
  * Arama: rakamsa kodun başı, sıra no ya da plaka; yazıysa isim ya da çözülmüş plaka (Türkçe küçük harfle) eşleşir.
  * İsim ve plaka yalnız bu bilgisayarda çözülür; arama sunucuya gitmez.
  */

@@ -240,7 +240,8 @@ html.yeni-panel .panel-hat-bitti { flex: 0 0 auto; min-height: 52px; padding: 10
 
 /* Son 7 gün: CSS çubukları (kütüphane yok). Yükseklik %5'lik sınıflarla; kg yazısı data-kg'den (satır içi stil yok). */
 .panel-hafta { margin: 0; }
-.panel-cubuklar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: end; }
+/* YD19.5 (5): sütunlar üstten hizalı; kuyu yüksekliği sabit olduğu için altta "dara?" satırı olan gün de aynı taban çizgisinde durur. */
+.panel-cubuklar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .panel-cubuk-gun { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .panel-cubuk-kuyu {
   width: 100%; height: 150px; padding-top: 34px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;

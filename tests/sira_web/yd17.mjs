@@ -246,7 +246,8 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   // Rozet bağlantısı: tarayıcıda, cari yüklenince liste yeniden çizilir; sunucuya yeni alan gitmez.
   const ofis = kaynak("ofis.js");
   check(/siraOdemeRozetleri\(s\)/.test(ofis) && /td\.append\(\.\.\.durumEtiketleri\(s\)\)/.test(ofis), "M3: durum hücresi ödeme rozetlerini yazar");
-  check(/listeCiz: \(\) => ciz\(\)/.test(ofis) && /k\.yardim\.listeCiz\(\)/.test(kasa), "M3: cari yüklenince liste yeniden çizilir");
+  // YD19.5 (4): aynı geri çağırma "Ödeme bekliyor" listesini de yeniden çizer.
+  check(/listeCiz: \(\) => \{\s*ciz\(\);/.test(ofis) && /k\.yardim\.listeCiz\(\)/.test(kasa), "M3: cari yüklenince liste yeniden çizilir");
   check(ofis.includes('el("span", "durum teslim", "Teslim edildi")') && /"durum bitti" \+/.test(ofis), "M3: teslim sayfası ve v6 süzgeç sınıfları korunur");
 }
 

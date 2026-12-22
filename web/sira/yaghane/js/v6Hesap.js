@@ -391,6 +391,22 @@ export function v6Uyarilar(veri, anahtarDurumu, simdi) {
   });
 }
 
+/** YD19.5 (7): telefon özetinin "Çıkan yağ" satırı. İşlenen zeytin var, yağ yok → "Yağ yazılmadı", dünle fark yok. */
+export function yagKalemi(t, birim, yagFark) {
+  const yagsizIslendi = sayi(t && t.islenen_kg) > 0 && !(sayi(t && t.yag_kg) > 0);
+  if (yagsizIslendi) {
+    return { id: "yag", etiket: "Çıkan yağ", deger: "Yağ yazılmadı", fark: "", yon: "", alt: "" };
+  }
+  return {
+    id: "yag",
+    etiket: "Çıkan yağ",
+    deger: t && t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK,
+    fark: yagFark ? yagFark.metin : "",
+    yon: yagFark ? yagFark.yon : "",
+    alt: "",
+  };
+}
+
 /**
  * YD17.4 (P3): Patron telefonu (≤ 600 px) Gösterge en üstündeki tek özet kart.
  * 7 kalem: bugünkü zeytin (kg), yağ (lt/kg), randıman (P1), çekmecedeki nakit, kart, veresiye yazılan (P2), masraf.
@@ -765,14 +781,8 @@ export function patronTelefonOzeti({
   const randAlt = [yagsizNotu(t.yagsiz), randimanAciklamasi(veri).replace(/^Randıman: /, "")].filter(Boolean).join(" · ");
   const kalemler = [
     { id: "zeytin", etiket: "Bugünkü zeytin", deger: kg(t.islenen_kg), fark: zeytinFark.metin, yon: zeytinFark.yon, alt: darasizNotu(veri) },
-    {
-      id: "yag",
-      etiket: "Çıkan yağ",
-      deger: t.yag_kg ? yagMiktar(t.yag_kg, birim) : YOK,
-      fark: yagFark.metin,
-      yon: yagFark.yon,
-      alt: "",
-    },
+    // YD19.5 (7): bugün zeytin işlendi ama yağ yazılmadıysa "— dünle aynı" değil "Yağ yazılmadı" (fark yazılmaz).
+    yagKalemi(t, birim, yagFark),
     {
       id: "randiman",
       etiket: "Randıman",
@@ -946,6 +956,14 @@ export function siraOzetiMetni(veri) {
  * YD17.2 (C12): yağı henüz yazılmamış satırlar da ayar TL/kg ile dahil edilir; ödenen satırlar düşülür.
  */
 export function teslimOzeti(veri, cariHareketler = null, cariDurum = null) {
+  // YD19.5 (6): /gun gelmeden "0 kişi" ve "teslim bekleyen yok" yazılmaz.
+  if (!veri) {
+    return [
+      { id: "teslim-kisi", etiket: "Teslim bekleyen", deger: YUKLENIYOR, alt: "" },
+      { id: "teslim-yag", etiket: "Teslim edilecek yağ", deger: YUKLENIYOR, alt: "" },
+      { id: "teslim-ucret", etiket: "Beklenen sıkım ücreti", deger: YUKLENIYOR, alt: "" },
+    ];
+  }
   const birim = birimOf(veri);
   const ayarUcret = veri && veri.ayar ? veri.ayar.ucret_kg : null;
   const bugun = veri && veri.gun ? veri.gun : null;
@@ -1005,6 +1023,15 @@ export function teslimOzeti(veri, cariHareketler = null, cariDurum = null) {
  * Hak yağı (P5): teorik sira.hak_yag değil, gerçek stok_hareket hak yağı girişleri (geri almalar düşülmüş).
  */
 export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null, stok = null) {
+  // YD19.5 (6): /gun gelmeden "0 kişi" yazılmaz (Teslim'deki sorunun aynısı).
+  if (!veri) {
+    return [
+      { id: "biten-kisi", etiket: "Tamamlanan müşteri", deger: YUKLENIYOR, alt: "" },
+      { id: "biten-yag", etiket: "Toplam işlenen & yağ", deger: YUKLENIYOR, alt: "" },
+      { id: "biten-tahsilat", etiket: "Kapanan tahsilat", deger: YUKLENIYOR, alt: "" },
+      { id: "biten-hak", etiket: "Hak yağı / emanet", deger: YUKLENIYOR, alt: "" },
+    ];
+  }
   const birim = birimOf(veri);
   const bitenler = bugunBitenler(veri);
   const teslimEdilen = bitenler.filter((s) => s.teslim).length;
@@ -1028,7 +1055,8 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null, stok = null
   }
   const tRand = randimanGunlerden([t]);
   const tYagsiz = yagsizNotu(t.yagsiz);
-  const bitenAlt = "Ort. randıman: " + (tRand.metin ? tRand.metin + randimanEki(veri) : YOK) + (tYagsiz ? " · " + tYagsiz : "");
+  // YD19.5 (2): bugün biten darasız iş varsa "N aracın darası bekliyor, kesin değil".
+  const bitenAlt = ["Ort. randıman: " + (tRand.metin ? tRand.metin + randimanEki(veri) : YOK), tYagsiz, darasizNotu(veri)].filter(Boolean).join(" · ");
   const emanetMetin = stok && stok.depo ? yagMiktar(stok.depo.emanet_toplam_lt, birim) : YOK;
   return [
     { id: "biten-kisi", etiket: "Tamamlanan müşteri", deger: teslimEdilen + " kişi", alt: "teslimi yapılan · " + bitenler.length + " biten" },

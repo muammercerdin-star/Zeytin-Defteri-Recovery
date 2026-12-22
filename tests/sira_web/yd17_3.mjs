@@ -430,10 +430,10 @@ function esit(a, b, m) {
   );
   check(gunluk.includes("bitenlerOzeti(u.veri, kasaSatirlari, kasaDurum)"), "H7: v6Gunluk kasaDurum'u bitenlerOzeti'ne geçirir");
 
-  // Sürüm zs-64
+  // Sürüm zs-65
   const sw = oku(yag, "sw.js");
   const surumJs = oku(js, "surum.js");
-  check(sw.includes('const SURUM = "zs-64";') && surumJs.includes('SURUM = "zs-64"'), "YD18.3 sürümü zs-64 (sw.js ve surum.js)");
+  check(sw.includes('const SURUM = "zs-65";') && surumJs.includes('SURUM = "zs-65"'), "YD18.3 sürümü zs-65 (sw.js ve surum.js)");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");

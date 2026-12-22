@@ -2,7 +2,7 @@
 // Node'da tests/sira_web/v6para.mjs kullanır. Yeni iş kuralı ya da para hesabı yoktur: değerler /gun cevabından ve
 // stok.js'in salt okunur özetinden gelir, yalnız ekrana yazılacak biçime getirilir. Veri yoksa değer "—" olur.
 import { teslimBekliyor } from "./panel-menu.js";
-import { bugunBitenler, bugunToplami, randimanEki } from "./ozet.js";
+import { bugunBitenler, bugunDarasizSayisi, bugunToplami, darasizNotuSayi, randimanEki } from "./ozet.js";
 import { kg, randimanGunlerden, yagMiktar, yagsizNotu } from "./ortak.js";
 import { acikTartimlar } from "./kantar.js";
 import { daraBekleyenKabuller } from "./kabulHesap.js";
@@ -220,7 +220,10 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
       { etiket: farkEtiket, deger: farkDeger, sinif: farkSinif },
     ];
   }
-  const uretimAlt = "Ort. randıman: " + ort + " · " + t.islenen + " tamamlanan" + (yagsiz ? " · " + yagsiz : "");
+  // YD19.5 (2): bugün biten darasız iş varsa işlenen kilonun yanında not. v6'da gün sonu şeridi kantar öğesini çizince
+  // eski "Darası alınmamış N araç" kartı (notun tek yeri) CSS ile gizleniyordu; not bu yüzden görünmüyordu.
+  const daraNotu = darasizNotuSayi(bugunDarasizSayisi(veri));
+  const uretimAlt = ["Ort. randıman: " + ort, t.islenen + " tamamlanan", yagsiz, daraNotu].filter(Boolean).join(" · ");
   const hakDeger = gercekHak !== null ? yagMiktar(gercekHak, birim) + " hak yağı" : YOK;
   const degerler = [
     [kg(t.islenen_kg) + " → " + yag, uretimAlt, null],

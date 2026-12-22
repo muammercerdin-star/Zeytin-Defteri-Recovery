@@ -197,21 +197,46 @@ export function odemeBekleyenler(sira, gun, baslangic = "05:00") {
     .sort((a, b) => Number(a.bitis || 0) - Number(b.bitis || 0));
 }
 
-/**
- * YD19.4 (C4): önceki günlerde bitmiş, hâlâ teslim edilmemiş iş sayısı (Teslim sayfasında "Önceki günler"de görünenler).
- * "Ödeme bekleyen yok" yalnız bugüne bakıyordu; önceki günlerden bekleyen varsa ofis ona yönlendirilir.
- */
-export function oncekiGunTeslimBekleyenSayisi(sira, gun, baslangic = "05:00") {
+/** YD19.4 (C4): önceki günlerde bitmiş, hâlâ teslim edilmemiş işler (Teslim sayfasında "Önceki günler"de görünenler). */
+export function oncekiGunTeslimBekleyenler(sira, gun, baslangic = "05:00") {
   if (!Array.isArray(sira) || !gun) {
-    return 0;
+    return [];
   }
-  return sira.filter((s) => s && s.durum === "bitti" && !s.teslim && !gununBiteni(s, gun, baslangic)).length;
+  return sira.filter((s) => s && s.durum === "bitti" && !s.teslim && !gununBiteni(s, gun, baslangic));
 }
 
-/** "Bugün yok · önceki günlerden 3 kişi →" ya da önceki gün yoksa "Ödeme bekleyen yok." */
-export function odemeBekleyenYokMetni(oncekiSayi) {
+/** YD19.5 (4): bugün bitmiş, yağı yazılmamış ve teslim edilmemiş işler ("Bugün 1 (yağ yazılmadı)"). */
+export function bugunYagsizBekleyenler(sira, gun, baslangic = "05:00") {
+  if (!Array.isArray(sira) || !gun) {
+    return [];
+  }
+  return sira.filter((s) => s && s.durum === "bitti" && !s.teslim && gununBiteni(s, gun, baslangic) && !(Number(s.yag_kg) > 0));
+}
+
+/**
+ * YD19.4 (C4) + YD19.5 (4): önceki günlerden ödeme bekleyen iş sayısı. odenmeyenSayisi(liste) → sayı: "Henüz ödenmeyen"
+ * ile AYNI işleri sayan işlev (ofisIstasyon.js: ozet.odenmeyenHesabi(...).sayi); ödenmiş ve veresiyeye yazılmış iş
+ * sayılmaz. Bu dosya TV/havuzcu sayfasına da yüklendiği için hesap dışarıdan verilir; verilmezse teslim bekleyenlerin
+ * hepsi sayılır (eski davranış).
+ */
+export function oncekiGunTeslimBekleyenSayisi(sira, gun, baslangic = "05:00", odenmeyenSayisi = null) {
+  const liste = oncekiGunTeslimBekleyenler(sira, gun, baslangic);
+  return typeof odenmeyenSayisi === "function" ? odenmeyenSayisi(liste) : liste.length;
+}
+
+/**
+ * "Ödeme bekliyor" listesi boşken yazan metin. oncekiSayi: önceki günlerden, bugunYagsiz: bugün biten ama yağı
+ * yazılmamış ödenmemiş iş. "Bugün yok · önceki günlerden 3 kişi →", "Bugün 1 (yağ yazılmadı) · önceki günlerden 9 kişi →",
+ * "Bugün 1 (yağ yazılmadı) →" ya da ikisi de yoksa "Ödeme bekleyen yok.".
+ */
+export function odemeBekleyenYokMetni(oncekiSayi, bugunYagsiz = 0) {
   const k = Math.max(0, Math.floor(Number(oncekiSayi) || 0));
-  return k > 0 ? "Bugün yok · önceki günlerden " + k + " kişi →" : "Ödeme bekleyen yok.";
+  const b = Math.max(0, Math.floor(Number(bugunYagsiz) || 0));
+  if (!k && !b) {
+    return "Ödeme bekleyen yok.";
+  }
+  const bugun = b > 0 ? "Bugün " + b + " (yağ yazılmadı)" : "Bugün yok";
+  return k > 0 ? bugun + " · önceki günlerden " + k + " kişi →" : bugun + " →";
 }
 
 /** İstasyon akışı açık mı (/gun → ayar.istasyon.acik). Göç yoksa ya da alan yoksa kapalı. */
