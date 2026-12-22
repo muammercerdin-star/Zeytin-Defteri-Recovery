@@ -1,12 +1,12 @@
 // Elle giriş: yağhane adı (tam ya da parçası) + 4 haneli kod + ikinci bilgi (telefonun son 2 hanesi, kasa/çuval sayısı ya da dökmede kilo).
 const EK_ALAN = {
   tel: {
-    etiket: "Telefonunun son 2 hanesi (telefon vermediysen kasa/çuval sayısı ya da dökmede kilo)",
+    etiket: "Telefon numaranın son 2 rakamı",
     yerTutucu: "Ör. 42",
     girisTipi: "numeric",
   },
   kasa: {
-    etiket: "Kasa ya da çuval sayısı",
+    etiket: "Kaç kasa ya da çuval getirdin?",
     yerTutucu: "Ör. 12",
     girisTipi: "numeric",
   },
@@ -16,6 +16,24 @@ const EK_ALAN = {
     girisTipi: "decimal",
   },
 };
+
+const AD_ANAHTARI = "zs_bul_fabrika";
+
+function adOku() {
+  try {
+    return String(window.localStorage.getItem(AD_ANAHTARI) || "").slice(0, 80);
+  } catch {
+    return "";
+  }
+}
+
+function adSakla(ad) {
+  try {
+    window.localStorage.setItem(AD_ANAHTARI, ad);
+  } catch {
+    // depolama kapalıysa her seferinde yazılır
+  }
+}
 
 const form = document.getElementById("form");
 const mesaj = document.getElementById("mesaj");
@@ -46,6 +64,12 @@ const parametre = (new URLSearchParams(window.location.search).get("f") || "").t
 if (parametre && parametre.length >= 2 && parametre.length <= 80 && !/[\r\n<>]/.test(parametre)) {
   form.fabrika.value = parametre;
   form.kod.focus();
+} else {
+  // YD26: yağhane adı bu telefonda hatırlanır (kişisel veri değil); ikinci girişte yalnız kod yazılır.
+  const kayitli = adOku();
+  if (kayitli) {
+    form.fabrika.value = kayitli;
+  }
 }
 
 form.addEventListener("submit", async (olay) => {
@@ -71,6 +95,7 @@ form.addEventListener("submit", async (olay) => {
   }
   const body = await r.json().catch(() => null);
   if (r.ok && body && body.token) {
+    adSakla(govde.fabrika);
     window.location.href = "/s/" + body.token;
     return;
   }

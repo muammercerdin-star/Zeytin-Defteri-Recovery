@@ -1775,6 +1775,14 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 
   // 1) Tarih-saat, sıra rengi, kantar ve NET kilo biçimi
   esit(T.tarihSaatMetni(new Date("2026-12-06T16:52:00Z")), "6 Aralık 2026 Pazar · 19:52", "TV tarih-saat: 6 Aralık 2026 Pazar · 19:52");
+  // YD26: yağı geç yazılanlar da 60 sn çağrılır; Bitti penceresi sürüyorsa ikinci kez eklenmez, art arda sıralanır.
+  {
+    const t0 = 10 * 60 * 60 * 1000;
+    const gecSira = [{ id: 1, sira_no: 1, durum: "bitti", bitis: t0 - 300000, yag_kg: 80 }, { id: 2, sira_no: 2, durum: "bitti", bitis: t0 - 200000, yag_kg: 90 }, { id: 3, sira_no: 3, durum: "bitti", bitis: t0 - 5000, yag_kg: 70 }];
+    const g = T.gecCagriEkle([], gecSira, gecSira, t0);
+    esit(g, [{ id: 1, basla: t0, son: t0 + 60000 }, { id: 2, basla: t0 + 60000, son: t0 + 120000 }], "geç yağ çağrıları art arda, taze Bitti hariç");
+    esit(T.gecCagriEkle(g, [gecSira[0]], gecSira, t0 + 70000).map((x) => x.id), [2, 1], "biten pencere düşer");
+  }
   // YD25: gece yarısından sonra Türkiye günü (UTC'de hâlâ önceki gün), önündeki kişi, ölçülen yağ, çağrı yazısı
   esit(T.tarihSaatMetni(new Date("2026-12-22T21:30:00Z")), "23 Aralık 2026 Çarşamba · 00:30", "TV saati cihaz dilimine bakmaz, Türkiye saatidir");
   esit([T.onundeMetni(0, "~23:10"), T.onundeMetni(9, "~yarın 02:30"), T.onundeMetni(3, "")], ["Sıradaki · ~23:10", "Önünde 9 kişi · ~yarın 02:30", "Önünde 3 kişi"], "bekleyenin önündeki kişi");

@@ -265,8 +265,8 @@ try {
   await isleniyorKart.locator("button", { hasText: /^Bitti$/ }).click();
   await hav.waitForSelector("#biten >> text=yağ yazılmadı");
   await ciftci.goto(ciftciLink);
-  await ciftci.waitForSelector("text=Bitti · yağınız hazır");
-  check((await ciftci.textContent("body")).includes("Yağ litresi birazdan"), "yağ yazılmadan çiftçi bitti görür");
+  await ciftci.waitForSelector("text=Sıkım bitti · yağınız ölçülüyor");
+  check(!(await ciftci.textContent("#baslik")).includes("hazır") && (await ciftci.textContent("body")).includes("Yağ litresi birazdan"), "yağ yazılmadan çiftçi bitti görür");
   const bitenSatir = hav.locator("#biten .satir").filter({ hasText: "Örnek Üretici" });
   await bitenSatir.locator("button", { hasText: "Yağ yaz" }).click();
   await hav.fill("#biten .yag-form input", "64");

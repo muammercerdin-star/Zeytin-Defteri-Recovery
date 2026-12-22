@@ -1155,3 +1155,13 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - "Tam ad göster" açılırken bir kez sorulur. `tv.html` gövdesi değişmedi.
 - Canlı sıra: arama açıkken de önünde bekleyen varsa "Başlat" sorar (YD24'teki eksik).
 - Test: `tests/sira_e2e/e2e_yd25.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.
+
+## YD26 — Çiftçi sayfası düzeltmeleri (zs-72)
+
+- Sıkım bitti, yağ yazılmadı: "Sıkım bitti · yağınız ölçülüyor" (TV ile aynı); "yağınız hazır" yalnız yağ yazılınca.
+- Ücret ile hak yağı "para ile … ya da yağ ile …" diye yazılır (ikisi birden kesilmez).
+- Saat gününü de söyler ("bugün 03:40 civarı"); "Zeytininizin sıkılacağı saat" ve 20 dakika önce gelin notu (`#gelis-not`).
+- `/bul`: sade etiketler; yağhane adı bu telefonda hatırlanır (`zs_bul_fabrika`; kişisel veri değil, kod saklanmaz).
+- TV: yağı Bitti penceresinden sonra yazılanlar da 60 sn çağrılır (`gecCagriEkle`; pencere yalnız o ekranda).
+- Not: "Sıram gelince haber ver" (Web Push) canlıda kapalı: VAPID anahtarı ve goc-bildirim.sql yok (KURULUM 4b).
+- Test: `tests/sira_e2e/e2e_yd26.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.

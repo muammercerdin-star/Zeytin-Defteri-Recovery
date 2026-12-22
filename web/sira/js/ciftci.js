@@ -7,6 +7,8 @@ const YENILEME_MS = 60000;
 const $ = (id) => document.getElementById(id);
 let zamanlayici = null;
 let bitti = false;
+/** YD26: sıkım bitti ama yağ henüz yazılmadı ("yağınız hazır" denmez; TV de "ölçülüyor" yazar). */
+let olculuyor = false;
 
 function token() {
   // Hem /s/<token> (uygulama bağlantısı için önekli) hem eski /<token> desteklenir.
@@ -18,13 +20,50 @@ function goster(id, acik) {
   $(id).classList.toggle("gizli", !acik);
 }
 
+/** YD26: "03:40" → "bugün 03:40"; "yarın 03:40" ve "Perşembe 12:00" olduğu gibi (gün sunucudan gelir). */
+function gunluSaat(metin) {
+  const m = String(metin || "");
+  return /^\d{1,2}:\d{2}$/.test(m) ? "bugün " + m : m;
+}
+
+/**
+ * YD26: sıkım ücreti ile hak yağı birbirinin yerinedir (para ile ya da yağ ile). İkisi birden kesiliyor gibi yazılmaz.
+ */
+function karsilikMetni(v, sayi, birim) {
+  const para = v.ucret ? sayi(v.ucret) + " TL (" + sayi(v.ucret_kg) + " TL/kg)" : "";
+  const yag = v.hak_yag ? sayi(v.hak_yag) + birim + " hak yağı (size " + sayi(v.kalan_yag) + birim + " kalır)" : "";
+  if (para && yag) {
+    return " Sıkım karşılığı: para ile " + para + " ya da yağ ile " + yag + ".";
+  }
+  if (yag) {
+    return " Hak yağı " + sayi(v.hak_yag) + birim + ", size kalan " + sayi(v.kalan_yag) + birim + ".";
+  }
+  return para ? " Sıkım ücreti " + para + "." : "";
+}
+
+/** YD26: "Ne zaman geleyim?" notu; yalnız sıradayken ve saat verilebiliyorken. */
+function gelisNotu(acik) {
+  let not = $("gelis-not");
+  if (!not) {
+    not = document.createElement("p");
+    not.id = "gelis-not";
+    not.className = "ciftci-ortada not";
+    $("saat-kutu").after(not);
+  }
+  not.textContent = "Zeytininizin başında olmak isterseniz bu saatten 20 dakika önce gelin. Saat değişebilir; yola çıkmadan buraya bir daha bakın.";
+  not.classList.toggle("gizli", !acik);
+}
+
 function adimlar(durum) {
   const sira = ["teslim", "sirada", "isleniyor", "bitti"];
   const at = durum === "iptal" ? -1 : sira.indexOf(durum);
   for (const li of $("adimlar").children) {
     const i = sira.indexOf(li.dataset.adim);
+    if (li.dataset.adim === "bitti") {
+      li.textContent = olculuyor ? "Bitti · yağ ölçülüyor" : "Bitti · yağ hazır";
+    }
     li.className = "";
-    if (i < at || (durum === "bitti" && i === at)) {
+    if (i < at || (durum === "bitti" && i === at && !olculuyor)) {
       li.classList.add("tamam");
     } else if (i === at) {
       li.classList.add("simdi");
@@ -73,40 +112,37 @@ function ciz(v) {
     kapYazi = " · " + v.kasa + (v.kap === "cuval" ? " çuval" : " kasa");
   }
   $("teslim").textContent = kg + " kg" + kapYazi + " · teslim " + v.gelis;
+  olculuyor = v.durum === "bitti" && !v.yag_kg && !v.teslim;
+  gelisNotu(v.durum === "sirada" && !v.duraklama && Boolean(v.tahmini));
   goster("sira-kutu", v.durum === "sirada");
   goster("saat-kutu", v.durum === "sirada" || v.durum === "isleniyor");
   if (v.durum === "sirada") {
     $("baslik").textContent = "Zeytininiz sırada";
     $("onunde").textContent = v.onunde === 0 ? "Sıradaki sizsiniz." : "Önünüzde " + v.onunde + " kişi var.";
-    $("saat-etiket").textContent = "Tahmini işlenme";
-    $("saat").textContent = v.tahmini + " civarı";
+    $("saat-etiket").textContent = "Zeytininizin sıkılacağı saat";
+    $("saat").textContent = gunluSaat(v.tahmini) + " civarı";
   } else if (v.durum === "isleniyor") {
     $("baslik").textContent = "Zeytininiz şu an işleniyor";
     $("onunde").textContent = "";
     $("saat-etiket").textContent = "Tahmini bitiş";
-    $("saat").textContent = v.biter + " civarı";
+    $("saat").textContent = gunluSaat(v.biter) + " civarı";
   } else if (v.durum === "bitti") {
-    $("baslik").textContent = v.teslim ? "Yağınız teslim edildi" : "Bitti · yağınız hazır";
+    $("baslik").textContent = v.teslim ? "Yağınız teslim edildi" : olculuyor ? "Sıkım bitti · yağınız ölçülüyor" : "Bitti · yağınız hazır";
     if (v.yag_kg) {
       const birim = v.yag_birimi === "kg" ? " kg" : " litre";
       const sayi = (x) => Number(x).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
       let metin = kg + " kg zeytinden " + sayi(v.yag_kg) + birim + " yağ çıktı.";
-      if (v.hak_yag) {
-        metin += " Hak yağı " + sayi(v.hak_yag) + birim + ", size kalan " + sayi(v.kalan_yag) + birim + ".";
-      }
       if (v.asit !== null && v.asit !== undefined) {
         metin += " Asit " + sayi(v.asit) + ".";
       }
-      if (v.ucret) {
-        metin += " Sıkım ücreti " + sayi(v.ucret) + " TL (" + sayi(v.ucret_kg) + " TL/kg).";
-      }
+      metin += karsilikMetni(v, sayi, birim);
       if (v.teslim) {
         metin += " Teslim saati " + v.teslim + ".";
       }
       $("onunde").textContent = metin;
     } else {
       // Havuzcu yoğunken yağ litresini sonra yazar; sayfa yazılana kadar yenilenir.
-      $("onunde").textContent = "Yağınızı yağhaneden alabilirsiniz. Yağ litresi birazdan burada görünür.";
+      $("onunde").textContent = "Yağınız ölçülüyor. Yağ litresi birazdan burada görünür; o zaman yağhaneden alabilirsiniz.";
     }
   } else {
     $("baslik").textContent = "Bu sıra iptal edildi";
@@ -121,7 +157,7 @@ function ciz(v) {
   }
   adimlar(v.durum);
   bildirimKur(token(), v.bildirim, v.durum);
-  $("guncel").textContent = "Son güncelleme " + v.guncel + (v.durum === "sirada" || v.durum === "isleniyor" ? " · sayfa kendiliğinden yenilenir" : "");
+  $("guncel").textContent = "Son güncelleme " + v.guncel + (v.durum === "sirada" || v.durum === "isleniyor" || olculuyor ? " · sayfa kendiliğinden yenilenir" : "");
   bitti = (v.durum === "bitti" && Boolean(v.yag_kg)) || v.durum === "iptal";
 }
 

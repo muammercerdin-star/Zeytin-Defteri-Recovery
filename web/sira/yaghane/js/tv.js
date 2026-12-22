@@ -54,6 +54,7 @@ const durum = {
   ekranKilidi: null,
   saatFarki: 0,
   cagriZamanlayici: null,
+  gecCagrilar: [],
 };
 const adBellek = new Map();
 const kayma = { imza: null, y: 0, tur: 0, bekleyen: 0, sayfa: 0, son: 0, aktif: false };
@@ -691,6 +692,31 @@ async function yukle() {
   }
 }
 
+const GEC_CAGRI_MS = 60 * 1000;
+
+/**
+ * YD26: yağı Bitti'den sonra (60 sn'lik pencere kapanınca) yazılanlar da çağrı kutusunda görünür: art arda 60'ar sn.
+ * Pencere bu ekranda tutulur (yağın yazıldığı an sunucudan gelmez).
+ */
+export function gecCagriEkle(liste, satirlar, sira, simdi, sureMs = GEC_CAGRI_MS) {
+  const kalan = (liste || []).filter((g) => g.son > simdi);
+  for (const s of satirlar) {
+    const pencere = tvCagriHesapla(sira, simdi);
+    if ((pencere && Number(pencere.id) === Number(s.id)) || kalan.some((g) => g.id === s.id)) {
+      continue;
+    }
+    const basla = Math.max(simdi, kalan.length ? kalan[kalan.length - 1].son : 0);
+    kalan.push({ id: s.id, basla, son: basla + sureMs });
+  }
+  return kalan;
+}
+
+function gecCagri(v, simdi) {
+  const g = durum.gecCagrilar.find((x) => x.basla <= simdi && simdi < x.son);
+  const s = g ? v.sira.find((x) => Number(x.id) === Number(g.id) && x.durum === "bitti" && !x.teslim) : null;
+  return s ? { id: s.id, metin: "", kalanMs: g.son - simdi } : null;
+}
+
 /** YD16: Biten sırayı 60 sn büyük çağrı kutusunda gösterir (ad YOK, yalnız sıra no; çakışanlar art arda). */
 function cagriCiz(v) {
   if (durum.cagriZamanlayici) {
@@ -701,7 +727,7 @@ function cagriCiz(v) {
     return;
   }
   const simdi = Date.now() + durum.saatFarki;
-  const aktif = v && Array.isArray(v.sira) ? tvCagriHesapla(v.sira, simdi) : null;
+  const aktif = v && Array.isArray(v.sira) ? tvCagriHesapla(v.sira, simdi) || gecCagri(v, simdi) : null;
   let kutu = $("tv-cagri");
   if (!aktif) {
     if (kutu) {
@@ -778,7 +804,9 @@ async function ekranCiz(v) {
   const kahramanDegisti = kahramanCiz(kahraman);
   const hazirDegisti = hazirCiz(hazirListe);
   const ustDegisti = kahramanDegisti || hazirDegisti;
-  for (const s of yeniHazirlar(durum.duyurulan, hazir)) {
+  const yeniler = yeniHazirlar(durum.duyurulan, hazir);
+  durum.gecCagrilar = gecCagriEkle(durum.gecCagrilar, yeniler, v.sira, Date.now() + durum.saatFarki);
+  for (const s of yeniler) {
     durum.kuyruk.push(anonsMetni(s.sira_no, adlar.get(s.id)));
   }
   durum.duyurulan = new Set(hazir.map((s) => s.id));

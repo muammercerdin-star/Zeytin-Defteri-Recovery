@@ -17,18 +17,18 @@
     <input id="fabrika" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Ör. Ortahan veya Ortahan Zeytin Yağı">
     <label for="kod">Sıra kodu (4 hane)</label>
     <input id="kod" inputmode="numeric" maxlength="4" autocomplete="off">
-    <span class="etiket-yazi" id="ek-tur-etiket">İkinci bilgi (fişte hangisi varsa)</span>
+    <span class="etiket-yazi" id="ek-tur-etiket">Bunlardan birini seç (fişinde yazar)</span>
     <div class="kap-sec" id="ek-tur" role="radiogroup" aria-labelledby="ek-tur-etiket">
-      <label><input type="radio" name="ek_tur" value="tel" checked> Telefon son 2</label>
+      <label><input type="radio" name="ek_tur" value="tel" checked> Telefon sonu</label>
       <label><input type="radio" name="ek_tur" value="kasa"> Kasa / çuval</label>
       <label><input type="radio" name="ek_tur" value="dokme"> Dökme (kg)</label>
     </div>
-    <label for="ek" id="ek-etiket">Telefonunun son 2 hanesi (telefon vermediysen kasa/çuval sayısı ya da dökmede kilo)</label>
+    <label for="ek" id="ek-etiket">Telefon numaranın son 2 rakamı</label>
     <input id="ek" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Ör. 42">
     <div id="mesaj" class="hata gizli" role="alert"></div>
     <div class="dugmeler"><button class="ana" type="submit">Sıramı göster</button></div>
   </form>
-  <p class="not">Kod tek başına sıranı göstermez; ikinci bilgi başkasının sıranı görmesini engeller.</p>
+  <p class="not">Kod tek başına sıranı göstermez; seçtiğin bilgi başkasının senin sıranı görmesini engeller.</p>
 </main>
 </body>
 </html>
