@@ -20,14 +20,16 @@ export const TV_IMZA_METNI = "Bu sıra ekranı Zeytin Defteri ile";
 
 export const AYAR_ANAHTARI = "zd_tv_ayar";
 export const VARSAYILAN_KARSILAMA = "Mahsulünüz Bereketli Olsun";
-export const VARSAYILAN_DUYURU = "ÜRETİMLER SIRA GELDİKTEN 1-2 SAAT İÇERİSİNDE TAMAMLANMAKTADIR.\nLÜTFEN SIRANIZ GELMEDEN İÇERİ GİRMEYİNİZ.";
-export const QR_NOTU = "Sıranı telefonundan da takip edebilirsin: fişteki QR'ı okut ya da sira.zeytindefteri.tr/bul";
+export const VARSAYILAN_DUYURU = "Yağınız, sıranız geldikten sonra 1-2 saatte hazır olur\nLütfen sıranız gelmeden üretim alanına girmeyiniz";
+/** YD34 öncesi varsayılan: tarayıcıda aynen kayıtlıysa fabrikanın kendi yazısı değildir, yenisi gösterilir. */
+export const ESKI_VARSAYILAN_DUYURU = "ÜRETİMLER SIRA GELDİKTEN 1-2 SAAT İÇERİSİNDE TAMAMLANMAKTADIR.\nLÜTFEN SIRANIZ GELMEDEN İÇERİ GİRMEYİNİZ.";
+export const QR_NOTU = "Sıranızı telefondan izleyin: fişteki karekodu okutun ya da sira.zeytindefteri.tr/bul";
 export const KARSILAMA_EN_COK = 80;
 export const DUYURU_EN_COK = 400;
 
 const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const GUNLER = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
-const RENKLER = ["mavi", "mor", "yesil", "turkuaz", "amber", "turuncu"];
+const RENKLER = ["mavi", "mor", "pembe", "turkuaz", "amber", "turuncu"];
 
 const $ = (id) => document.getElementById(id);
 const durum = {
@@ -142,37 +144,39 @@ function ikiHane(n) {
 /** Türkiye saati UTC+3'tür (2016'dan beri yaz/kış değişimi yok); televizyonun saat dilimi ayarına güvenilmez. */
 const TR_FARK_MS = 3 * 60 * 60 * 1000;
 
-/** Üst şeritteki tarih ve saat: "6 Aralık 2026 Pazar · 19:52" (YD25: her zaman Türkiye saati). */
-export function tarihSaatMetni(an) {
+/** Üst satırdaki tarih ve saat: "6 Aralık Pazar" ve "19:52" (YD25: her zaman Türkiye saati). */
+export function tarihSaatParcalari(an) {
   const t = new Date(an.getTime() + TR_FARK_MS);
-  const tarih = t.getUTCDate() + " " + AYLAR[t.getUTCMonth()] + " " + t.getUTCFullYear();
-  const saat = ikiHane(t.getUTCHours()) + ":" + ikiHane(t.getUTCMinutes());
-  return tarih + " " + GUNLER[t.getUTCDay()] + " · " + saat;
+  return {
+    tarih: t.getUTCDate() + " " + AYLAR[t.getUTCMonth()] + " " + GUNLER[t.getUTCDay()],
+    saat: ikiHane(t.getUTCHours()) + ":" + ikiHane(t.getUTCMinutes()),
+  };
 }
 
-/** Listedeki bekleyenin önündeki kişi sayısı: "Sıradaki" ya da "Önünde 9 kişi". */
+/** Listedeki bekleyenin önündeki kişi sayısı ("ÖNÜNDE" sütunu): "Sıradaki" ya da "9 kişi". */
 export function onundeMetni(indeks) {
   const onde = Math.max(0, Math.trunc(Number(indeks) || 0));
-  return onde === 0 ? "Sıradaki" : "Önünde " + onde + " kişi";
+  return onde === 0 ? "Sıradaki" : onde + " kişi";
 }
 
-/** "yarın 02:30" → gün ve saat ayrı satırda; bugünse gün boş. */
-export function saatParcala(tahmini) {
-  const parca = String(tahmini || "").trim().split(/\s+/).filter(Boolean);
-  if (!parca.length) {
-    return { gun: "", saat: "" };
+/** Uzun adlar iki satıra iner ve küçülür, kesilmez. ek: adın yanındaki "dünden" notu da yer tutar. */
+export function adBoyu(ad, ek = "") {
+  const uzunluk = String(ad || "").length + Math.ceil(String(ek || "").length * 0.7);
+  if (uzunluk > 55) {
+    return " en-uzun";
   }
-  const saat = parca.pop();
-  return { gun: parca.join(" "), saat: "~" + saat };
-}
-
-/** Uzun adlar küçülür, kesilmez. */
-export function adBoyu(ad) {
-  const uzunluk = String(ad || "").length;
-  if (uzunluk > 21) {
+  if (uzunluk > 40) {
     return " cok-uzun";
   }
-  return uzunluk > 15 ? " uzun" : "";
+  if (uzunluk > 20) {
+    return " uzun";
+  }
+  return uzunluk > 15 ? " orta" : "";
+}
+
+/** Liste başlığındaki sayı; sıradaki müşteri de sayılır. */
+export function toplamMetni(sayi) {
+  return sayi > 0 ? "Toplam " + sayi + " kişi bekliyor" : "";
 }
 
 /** Sıra no kutusunun rengi sıra numarasına bağlıdır; liste kaysa da bir kişinin rengi değişmez (11 turuncu, 12 mavi…). */
@@ -183,7 +187,7 @@ export function noRengi(siraNo) {
 
 /**
  * Satırın kilosu: { brut, net, bekliyor }. Brüt yalnız tartıldıysa yazılır. Boş tartım yapılmadıysa kayıttaki kilo
- * brütün kendisidir; o zaman net "bekleniyor" denir (brüt, net diye gösterilmez).
+ * brütün kendisidir; o zaman "Boş tartım bekleniyor" denir (brüt, net diye gösterilmez). Elle girilen tek kiloya "Net" yazılmaz.
  */
 export function kiloParcalari(s) {
   const net = Number(s && s.kg);
@@ -194,7 +198,7 @@ export function kiloParcalari(s) {
   }
   const daraVar = s.dara_kg !== null && s.dara_kg !== undefined;
   if (!netVar || (!daraVar && net >= brut)) {
-    return { brut: "Brüt " + kg(brut), net: "Net bekleniyor", bekliyor: true };
+    return { brut: "Brüt " + kg(brut), net: "Boş tartım bekleniyor", bekliyor: true };
   }
   return { brut: "Brüt " + kg(brut), net: "Net " + kg(net), bekliyor: false };
 }
@@ -256,6 +260,12 @@ function metinAl(deger, enCok, varsayilan) {
   return temiz || varsayilan;
 }
 
+/** Kayıtlı duyuru; eski varsayılanla birebir aynıysa yeni varsayılan. */
+function duyuruAl(deger) {
+  const metin = metinAl(deger, DUYURU_EN_COK, VARSAYILAN_DUYURU);
+  return metin === ESKI_VARSAYILAN_DUYURU ? VARSAYILAN_DUYURU : metin;
+}
+
 /** zd_tv_ayar okuması: bozuk ya da eksik kayıtta varsayılan; tam ad yalnız açıkça true ise açık. */
 export function tvAyarOku(ham) {
   let veri = null;
@@ -269,7 +279,7 @@ export function tvAyarOku(ham) {
   }
   return {
     karsilama: metinAl(veri.karsilama, KARSILAMA_EN_COK, VARSAYILAN_KARSILAMA),
-    duyuru: metinAl(veri.duyuru, DUYURU_EN_COK, VARSAYILAN_DUYURU),
+    duyuru: duyuruAl(veri.duyuru),
     tamAd: veri.tamAd === true,
   };
 }
@@ -280,25 +290,42 @@ export function tvAyarYaz(ayar) {
   return JSON.stringify(temiz);
 }
 
-/** Alt şeritteki ücret: "SIKIM ÜCRETİ: 4,00 TL / kg ya da %10 hak yağı"; tarife girilmediyse boş. */
+const BIRLIK_EKI = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const ONLUK_EKI = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+
+/** "%10'u", "%8'i" gibi okunuşa uyan ek; yalnız 1-100 arası tam sayıda, ötekilerde boş. */
+export function yuzdeEki(n) {
+  if (!Number.isInteger(n) || n < 1 || n > 100) {
+    return "";
+  }
+  if (n === 100) {
+    return "ü";
+  }
+  return n % 10 ? BIRLIK_EKI[n % 10] : ONLUK_EKI[n / 10];
+}
+
+/** Alt banttaki ücret: "Sıkım ücreti: kilo başına 4 TL ya da çıkan yağın %10'u"; tarife girilmediyse boş. */
 export function tarifeMetni(ayar) {
   const ucret = Number(ayar && ayar.ucret_kg) || 0;
   const hak = Number(ayar && ayar.hak_orani) || 0;
   const parca = [];
   if (ucret > 0) {
-    parca.push(ucret.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL / kg");
+    const kurus = Number.isInteger(ucret) ? 0 : 2;
+    parca.push("kilo başına " + ucret.toLocaleString("tr-TR", { minimumFractionDigits: kurus, maximumFractionDigits: 2 }) + " TL");
   }
   if (hak > 0) {
-    parca.push("%" + hak.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " hak yağı");
+    const yuzde = "%" + hak.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+    const ek = yuzdeEki(hak);
+    parca.push(ek ? "çıkan yağın " + yuzde + "'" + ek : yuzde + " hak yağı");
   }
-  return parca.length ? "SIKIM ÜCRETİ: " + parca.join(" ya da ") : "";
+  return parca.length ? "Sıkım ücreti: " + parca.join(" ya da ") : "";
 }
 
-/** Alt şeridin maddeleri: ücret, fabrikanın duyuruları, en sonda sabit QR notu (varsa yağhanenin kısa adıyla). */
+/** Alt bandın maddeleri: ücret, fabrikanın duyuruları, karekod notu (varsa yağhanenin kısa adıyla), karşılama yazısı. */
 export function seritMaddeleri(ayar, kisaAd, tarife = "") {
   const kisa = String(kisaAd || "").trim();
   const not = kisa ? QR_NOTU + " · Yağhane adı: " + kisa : QR_NOTU;
-  return (tarife ? [tarife, "SAATLER YAKLAŞIKTIR, DEĞİŞEBİLİR."] : []).concat(duyuruMaddeleri(ayar.duyuru), [not]);
+  return [tarife, ...duyuruMaddeleri(ayar.duyuru), not, ayar.karsilama].filter(Boolean);
 }
 
 /** Listenin bir turunun süresi (ms): saniyede ekran yüksekliğinin %3,5'i, en az 12 piksel. */
@@ -464,14 +491,13 @@ function azHareket() {
 
 function saatCiz() {
   // Cihazın saati yanlışsa sunucu saatiyle düzeltilir (farkı her /gun cevabı günceller).
-  const metin = tarihSaatMetni(new Date(Date.now() + durum.saatFarki));
+  const an = tarihSaatParcalari(new Date(Date.now() + durum.saatFarki));
   const kutu = $("saat");
-  if (kutu.textContent === metin) {
+  if (kutu.textContent === an.tarih + an.saat) {
     return;
   }
-  const ayrac = metin.lastIndexOf(" ") + 1;
   kutu.textContent = "";
-  kutu.append(el("span", "tv2-tarih", metin.slice(0, ayrac)), el("span", "tv2-saat-buyuk", metin.slice(ayrac)));
+  kutu.append(el("span", "tv2-tarih", an.tarih), el("span", "tv2-saat-buyuk", an.saat));
 }
 
 /** Üstteki sabit kart: hat duraklatıldıysa o, yoksa sıradaki müşteri; bekleyen yoksa karşılama yazısı. */
@@ -496,15 +522,6 @@ function kiloCiz(m) {
   return kutu;
 }
 
-function saatKutusu(m) {
-  const kutu = el("span", "tv2-tahmini");
-  if (m.saat.gun) {
-    kutu.append(el("span", "tv2-gun", m.saat.gun));
-  }
-  kutu.append(el("span", null, m.saat.saat));
-  return kutu;
-}
-
 function kahramanCiz(m) {
   const imza = JSON.stringify(m);
   if (imza === durum.kahramanImza) {
@@ -523,7 +540,7 @@ function kahramanCiz(m) {
   if (m.tur === "durakli") {
     $("kahraman-etiket").textContent = "HAT DURAKLATILDI";
     ad.append(el("span", "tv2-ad-metin", "Kısa ara"));
-    alt.textContent = "Makineler durdu; saatler ara bitince güncellenir.";
+    alt.textContent = "Makineler durdu; ara bitince sıra kaldığı yerden sürer.";
     return true;
   }
   if (m.tur === "bos") {
@@ -532,9 +549,9 @@ function kahramanCiz(m) {
     return true;
   }
   const s = m.satir;
-  $("kahraman-etiket").textContent = "SIRADAKİ · HAZIR OLUN";
+  $("kahraman-etiket").textContent = "SIRADAKİ MÜŞTERİ · HAZIR OLUN";
   ad.append(el("span", "tv2-no", String(s.no)), adCiz(s));
-  net.append(kiloCiz(s), saatKutusu(s));
+  net.append(kiloCiz(s));
   return true;
 }
 
@@ -547,7 +564,6 @@ async function siraModeli(v) {
       ad: await gosterilenAd(v, s),
       gelis: gelisGunuNotu(s.gun, v.gun),
       onunde: onundeMetni(satirlar.length),
-      saat: saatParcala(s.tahmini),
       kilo: kiloParcalari(s),
       renk: noRengi(s.sira_no),
     });
@@ -557,7 +573,7 @@ async function siraModeli(v) {
 
 /** Ad ve (önceki günden kaldıysa) yanında küçük "dünden" notu. */
 function adCiz(m) {
-  const kutu = el("span", "tv2-buyuk tv2-ad-metin" + adBoyu(m.ad), m.ad);
+  const kutu = el("span", "tv2-buyuk tv2-ad-metin" + adBoyu(m.ad, m.gelis), m.ad);
   if (m.gelis) {
     kutu.append(el("span", "tv2-gelis", m.gelis));
   }
@@ -570,8 +586,7 @@ function satirCiz(m) {
     el("span", "tv2-no renk-" + m.renk, String(m.no)),
     adCiz(m),
     kiloCiz(m),
-    el("span", "tv2-onunde", m.onunde),
-    saatKutusu(m)
+    el("span", "tv2-onunde", m.onunde)
   );
   return li;
 }
@@ -714,7 +729,6 @@ function seritCiz() {
 }
 
 function ayarUygula() {
-  $("dilek").textContent = durum.ayar.karsilama;
   seritCiz();
 }
 
@@ -764,13 +778,18 @@ function cagriCiz(v) {
     document.body.append(kutu);
   }
   const ad = durum.cagriAdlari.get(aktif.id) || "Kod " + aktif.satir.kod;
-  const imza = aktif.id + "|" + aktif.basla + "|" + ad;
+  const gelis = gelisGunuNotu(aktif.satir.gun, v.gun);
+  const imza = aktif.id + "|" + aktif.basla + "|" + ad + "|" + gelis;
   if (imza !== durum.cagriImza) {
     durum.cagriImza = imza;
     kutu.textContent = "";
+    const no = el("p", "tv2-cagri-no", String(aktif.satir.sira_no || "–"));
+    if (gelis) {
+      no.append(el("span", "tv2-gelis", gelis));
+    }
     kutu.append(
       el("p", "tv2-cagri-ust", "YAĞINIZ HAZIR"),
-      el("p", "tv2-cagri-no", String(aktif.satir.sira_no || "–")),
+      no,
       el("p", "tv2-cagri-ad tv2-buyuk" + adBoyu(ad), ad),
       el("p", "tv2-cagri-alt", "OFİSE GELİN")
     );
@@ -815,7 +834,7 @@ async function ekranCiz(v) {
   }
   const kahramanDegisti = kahramanCiz(kahraman);
   listeCiz(kahraman.tur === "sirada" ? satirlar.slice(1) : satirlar, kahramanDegisti);
-  $("sayac").textContent = satirlar.length ? "Sırada bekleyen: " + satirlar.length : "";
+  $("sayac").textContent = toplamMetni(satirlar.length);
   durum.cagriAdlari = cagriAdlari;
   cagrilariGuncelle(hazir, simdi);
   cagriCiz(v);
@@ -1041,6 +1060,19 @@ async function ekranKilidiAl() {
   }
 }
 
+/** Liste başlığı: SIRA | AD SOYAD + toplam | KİLO | ÖNÜNDE. tv.html değişmez; sütunlar satırlarla aynı ızgaradadır. */
+function listeBasligiKur() {
+  const ust = document.querySelector(".tv2-sira-ust");
+  const sira = document.querySelector(".tv2-etiket");
+  if (!ust || !sira) {
+    return;
+  }
+  sira.textContent = "SIRA";
+  const ad = el("span", "tv2-etiket tv2-baslik-ad", "AD SOYAD");
+  ad.append($("sayac"));
+  ust.append(ad, el("span", "tv2-etiket tv2-baslik-sag", "KİLO"), el("span", "tv2-etiket tv2-baslik-sag", "ÖNÜNDE"));
+}
+
 function tamEkranGuncelle() {
   $("tam-ekran").textContent = document.fullscreenElement ? "Tam ekrandan çık" : "Tam ekran";
   imzaCiz();
@@ -1059,10 +1091,7 @@ function baslat() {
   // Tarayıcı izin veriyorsa (ana ekrana eklenmiş sayfa gibi) dokunuşsuz açılır.
   void sesiUyandir();
   sesUyarisiCiz();
-  const siraEtiketi = document.querySelector(".tv2-etiket");
-  if (siraEtiketi) {
-    siraEtiketi.textContent = "SIRA BEKLEYENLER";
-  }
+  listeBasligiKur();
   $("tam-ekran").addEventListener("click", () => {
     void ekranKilidiAl();
     if (document.fullscreenElement) {

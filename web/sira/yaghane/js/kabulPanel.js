@@ -31,6 +31,7 @@ import {
 } from "./kantarPanel.js";
 import { ureticiListesiAl, ureticilerYukle } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
+import { adKutusuBagla } from "./adKutusu.js";
 import { api, dugme, el, kg, saat, tartimYazi, yagsizNotu } from "./ortak.js";
 import { smsKayitGonderKabul } from "./sms.js";
 import { smsAcikMi } from "./smsHesap.js";
@@ -887,7 +888,7 @@ function parcaFormuKarti(kabul, onek) {
 
   const adGiris = el("input");
   adGiris.type = "text";
-  adGiris.maxLength = 40;
+  adKutusuBagla(adGiris);
   adGiris.autocomplete = "off";
   adGiris.placeholder = "Ad soyad (zorunlu)";
   const ureticiCipler = el("div", "kabul-cipler gizli");

@@ -22,6 +22,7 @@ import { cariOku, cariSakla, itibarenMetni, kuyruktaTeslimVar, kuyruktakiCariSat
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { kabulTeslimOzeti } from "./kabulPanel.js";
 import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
+import { adKutusuBagla } from "./adKutusu.js";
 import { api, asitYazi, depo, dugme, el, kg, randiman, randimanHesapla, saat, yagMiktar, yagsizNotu } from "./ortak.js";
 import { telAlanlari, telefonAyarBolumu, telefonMaskesi, telefonuKoru, ureticiTelefonKarti } from "./ureticiTelefon.js";
 
@@ -1462,7 +1463,8 @@ function ureticiSecici(s) {
   }
   const form = el("form", "panel-kasa-satir-form");
   form.noValidate = true;
-  const adG = etiketliGiris("Ad soyad", "teslim-yeni-ad", t.ad || "", { uzunluk: 60 });
+  const adG = etiketliGiris("Ad soyad", "teslim-yeni-ad", t.ad || "");
+  adKutusuBagla(adG.giris);
   const koyG = etiketliGiris("Köy (isteğe bağlı)", "teslim-yeni-koy", "", { uzunluk: 40 });
   const kaydet = el("button", "ana", "Üreticiyi ekle");
   kaydet.type = "submit";
@@ -2418,7 +2420,8 @@ function ureticiFormu(kap) {
   const l = k.liste;
   const form = el("form", "kart panel-kasa-satir-form");
   form.noValidate = true;
-  const adG = etiketliGiris("Ad soyad", "ureticiler-yeni-ad", "", { uzunluk: 60 });
+  const adG = etiketliGiris("Ad soyad", "ureticiler-yeni-ad", "");
+  adKutusuBagla(adG.giris);
   const koyG = etiketliGiris("Köy (isteğe bağlı)", "ureticiler-yeni-koy", "", { uzunluk: 40 });
   const kaydet = el("button", "ana", "Üreticiyi ekle");
   kaydet.type = "submit";

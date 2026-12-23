@@ -1210,3 +1210,15 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - Hata: ses `pointerdown`da açılıyordu; telefonda tarayıcı izni parmak kalkınca verir, ses çıkışı askıda kalıyordu ve ekran "açık" sanıyordu.
 - Ses durumu artık `AudioContext.state` ile ölçülür (`sesDurumuGuncelle`); kapalıysa "Ses kapalı · ekrana dokun" yazar. Çağrı ekrandayken dokunulursa o çağrı çalar.
+
+## YD34 — TV son tasarım ve 60 harflik isim (zs-80)
+
+- TV'de tahmini saat yoktur (kart, liste, bant); saat çiftçi sayfasında ve panelde kalır. "Sıkım hattı aktif" kalktı, duraklatmada "Kısa ara" yazar.
+- Üst satır: marka solda, yılsız tarih ve iri saat sağda. Karşılama yazısı alt bandın sonunda; bekleyen yokken büyük kartta.
+- Liste başlığı `listeBasligiKur` ile JS'ten eklenir (tv.html değişmez); başlık ve satırlar aynı sütun ızgarasını kullanır.
+- Satır en az 10,4u. Ad 20 harfe kadar 5,4u, 40 harfe kadar 4,6u iki satır; daha uzunu küçülür, kesilmez (`adBoyu`). "dünden" notu sarı çağrıda da çıkar.
+- Boş tartım yoksa "Boş tartım bekleniyor"; elle girilen tek kiloya "Net" yazılmaz.
+- `zd_tv_ayar` içindeki duyuru eski varsayılanla birebir aynıysa yenisi gösterilir (`ESKI_VARSAYILAN_DUYURU`); fabrikanın yazısı değişmez.
+- Müşteri adı kutuları `adKutusu.js` kullanır: 60 harf ve 80 bayt (sunucudaki `AD_DESENI` 84 bayta kadar alır; Türkçe harf 2 bayt).
+  Sığmayan harf kutuya girmez ve altta not çıkar. Klavye harf birleştirirken metne dokunulmaz.
+- Test: `yd34_tv.mjs`, `yd34_ad.mjs`, `test.mjs`; e2e: `e2e_yd25.mjs`. Göç yok, sunucu değişmedi.

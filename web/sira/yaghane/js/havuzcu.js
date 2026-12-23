@@ -15,6 +15,7 @@ import { nobetEkranKur } from "./nobetEkran.js";
 import { CIKIS_IPTAL_METNI } from "./anahtarGuvenlik.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
 import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
+import { adKutusuBagla } from "./adKutusu.js";
 import { api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
@@ -836,6 +837,9 @@ function basla() {
   if ($("yeni-form")) {
     $("yeni-form").addEventListener("submit", yeniEkle);
     durum.kapSecim = kapSecimiBagla($("yeni-form"));
+  }
+  if ($("y-ad")) {
+    adKutusuBagla($("y-ad"));
   }
   if ($("eklendi-fis")) {
     $("eklendi-fis").addEventListener("click", () => {

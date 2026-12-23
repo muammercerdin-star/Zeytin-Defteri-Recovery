@@ -65,6 +65,7 @@ import {
 } from "./kantarPanel.js";
 import { ureticiListesiAl } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
+import { adKutusuBagla } from "./adKutusu.js";
 import { api, dugme, el, kg, listeliLink, saat } from "./ortak.js";
 import { smsKayitGonderKabul } from "./sms.js";
 import { smsAcikMi } from "./smsHesap.js";
@@ -2231,7 +2232,7 @@ export function kantarIstasyonKur(yardim = {}) {
     const adGiris = el("input", "ki-giris");
     adGiris.id = "ki-k3-ad";
     adGiris.type = "text";
-    adGiris.maxLength = 40;
+    adKutusuBagla(adGiris);
     adGiris.autocomplete = "off";
     adGiris.placeholder = "Ad soyad";
     adGiris.value = k3.ad;
@@ -3448,7 +3449,7 @@ export function kantarIstasyonKur(yardim = {}) {
     const adGiris = el("input", "ki-duzelt-giris");
     adGiris.id = "ki-duzelt-ad";
     adGiris.value = kd.ad;
-    adGiris.maxLength = 60;
+    adKutusuBagla(adGiris);
     adGiris.placeholder = "Ad soyad";
     adGiris.dataset.kiDuzeltAd = "1";
     adEtiket.htmlFor = adGiris.id;

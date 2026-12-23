@@ -1777,7 +1777,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const T = await import(join(js, "tv.js"));
 
   // 1) Tarih-saat, sıra rengi, kantar ve NET kilo biçimi
-  esit(T.tarihSaatMetni(new Date("2026-12-06T16:52:00Z")), "6 Aralık 2026 Pazar · 19:52", "TV tarih-saat: 6 Aralık 2026 Pazar · 19:52");
+  esit(T.tarihSaatParcalari(new Date("2026-12-06T16:52:00Z")), { tarih: "6 Aralık Pazar", saat: "19:52" }, "TV tarih-saat: yılsız tarih, ayrı saat");
   // YD27: tam ekran çağrı 20 sn, 2 dk sonra bir kez daha; üst üste binmez, teslim edilen çağrılmaz.
   {
     const t0 = 100 * 60 * 60 * 1000;
@@ -1795,20 +1795,21 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     esit(T.cagriEkle(tek, [], t0 + 130 * S).length, 1, "biten çağrı düşer");
   }
   // YD25: gece yarısından sonra Türkiye günü (UTC'de hâlâ önceki gün), önündeki kişi, ölçülen yağ, çağrı yazısı
-  esit(T.tarihSaatMetni(new Date("2026-12-22T21:30:00Z")), "23 Aralık 2026 Çarşamba · 00:30", "TV saati cihaz dilimine bakmaz, Türkiye saatidir");
-  esit([T.onundeMetni(0), T.onundeMetni(9)], ["Sıradaki", "Önünde 9 kişi"], "bekleyenin önündeki kişi");
-  esit([T.saatParcala("02:30"), T.saatParcala("yarın 02:30"), T.saatParcala("")], [{ gun: "", saat: "~02:30" }, { gun: "yarın", saat: "~02:30" }, { gun: "", saat: "" }], "gün ve saat ayrılır");
-  esit(T.tarihSaatMetni(new Date("2026-01-05T05:05:00Z")), "5 Ocak 2026 Pazartesi · 08:05", "TV tarih-saat: tek haneli saat ve dakika sıfır dolgulu");
+  esit(T.tarihSaatParcalari(new Date("2026-12-22T21:30:00Z")), { tarih: "23 Aralık Çarşamba", saat: "00:30" }, "TV saati cihaz dilimine bakmaz, Türkiye saatidir");
+  esit([T.onundeMetni(0), T.onundeMetni(9)], ["Sıradaki", "9 kişi"], "bekleyenin önündeki kişi");
+  esit([T.toplamMetni(0), T.toplamMetni(11)], ["", "Toplam 11 kişi bekliyor"], "liste başlığındaki sayı");
+  esit(T.tarihSaatParcalari(new Date("2026-01-05T05:05:00Z")), { tarih: "5 Ocak Pazartesi", saat: "08:05" }, "TV tarih-saat: tek haneli saat ve dakika sıfır dolgulu");
 
   const renkler = [11, 12, 13, 14, 15, 16, 17].map((no) => T.noRengi(no));
-  esit(renkler, ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber", "turuncu"], "sıra numarası renk paleti döngüsel ve sabit");
+  esit(renkler, ["turuncu", "mavi", "mor", "pembe", "turkuaz", "amber", "turuncu"], "sıra numarası renk paleti döngüsel ve sabit");
 
   esit(T.kiloParcalari({ kg: 1015, brut_kg: 1240, dara_kg: 225 }), { brut: "Brüt 1.240 kg", net: "Net 1.015 kg", bekliyor: false }, "tartılan malda brüt ve net");
   esit(T.kiloParcalari({ kg: 1015, brut_kg: 1240, dara_kg: null }).net, "Net 1.015 kg", "tahmini darayla net");
-  esit(T.kiloParcalari({ kg: 1240, brut_kg: 1240, dara_kg: null }), { brut: "Brüt 1.240 kg", net: "Net bekleniyor", bekliyor: true }, "boş tartım yoksa brüt net diye yazılmaz");
+  esit(T.kiloParcalari({ kg: 1240, brut_kg: 1240, dara_kg: null }), { brut: "Brüt 1.240 kg", net: "Boş tartım bekleniyor", bekliyor: true }, "boş tartım yoksa brüt net diye yazılmaz");
   esit(T.kiloParcalari({ kg: 450 }), { brut: "", net: "450 kg", bekliyor: false }, "elle girilende brüt uydurulmaz");
   esit(T.kiloParcalari({ kg: 0 }).net, "", "kilo yoksa boş");
-  esit([T.adBoyu("Hatice Yılmaz"), T.adBoyu("Gülay Çetinkayalar"), T.adBoyu("Abdurrahman Karaosmanoğlu")], ["", " uzun", " cok-uzun"], "uzun ad küçülür");
+  esit([T.adBoyu("Hatice Yılmaz"), T.adBoyu("Gülay Çetinkayalar"), T.adBoyu("Abdurrahman Karaosmanoğlu"), T.adBoyu("A".repeat(41)), T.adBoyu("A".repeat(60))], ["", " orta", " uzun", " cok-uzun", " en-uzun"], "uzun ad küçülür");
+  esit(T.adBoyu("Gülay Çetinkaya", "önceki günden"), " uzun", "adın yanındaki not da yer tutar");
 
   // 2) KVKK ad seçimi
   esit(T.adSecimi("Selami Karak", false, "4821"), "Selami K.", "varsayılan gizlilikte ad kısaltılır");
@@ -1820,7 +1821,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(T.AYAR_ANAHTARI, "zd_tv_ayar", "ayar anahtarı zd_tv_ayar");
   const varsayilan = T.tvAyarOku(null);
   esit(varsayilan.karsilama, "Mahsulünüz Bereketli Olsun", "varsayılan karşılama metni");
-  check(varsayilan.duyuru.includes("1-2 SAAT") && varsayilan.duyuru.includes("İÇERİ GİRMEYİNİZ"), "varsayılan duyuru metni");
+  check(varsayilan.duyuru.includes("1-2 saatte hazır olur") && varsayilan.duyuru.includes("üretim alanına girmeyiniz"), "varsayılan duyuru metni");
   esit(varsayilan.tamAd, false, "Tam ad göster varsayılan olarak kapalı");
   esit([T.tamAdAcikMi({ tamAd: true }, {}), T.tamAdAcikMi({ tamAd: true }, { ad_gizli: true }), T.tamAdAcikMi({ tamAd: false }, { ad_gizli: true })], [false, true, false], "tam ad, gizleme işareti yokken açılmaz");
   esit(T.tvAyarOku("{bozuk"), varsayilan, "bozuk JSON varsayılana düşer");
@@ -1837,11 +1838,11 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 
   esit(T.duyuruMaddeleri("• Birinci\n  \n- İkinci\n* Üçüncü"), ["Birinci", "İkinci", "Üçüncü"], "duyuru satırları temizlenir");
   const serit = T.seritMaddeleri(varsayilan);
-  esit(serit[serit.length - 1], T.QR_NOTU, "QR notu alt kayan şeridin son maddesi");
-  check(serit.length === 3, "varsayılan şeritte 2 duyuru + 1 sabit QR notu");
-  esit(T.tarifeMetni({ ucret_kg: 4, hak_orani: 10 }), "SIKIM ÜCRETİ: 4,00 TL / kg ya da %10 hak yağı", "şeritte ücret");
+  esit(serit.slice(-2), [T.QR_NOTU, "Mahsulünüz Bereketli Olsun"], "alt bandın sonunda QR notu ve karşılama yazısı");
+  check(serit.length === 4, "varsayılan şeritte 2 duyuru + sabit QR notu + karşılama");
+  esit(T.tarifeMetni({ ucret_kg: 4, hak_orani: 10 }), "Sıkım ücreti: kilo başına 4 TL ya da çıkan yağın %10'u", "şeritte ücret");
   esit(T.tarifeMetni({}), "", "tarife yoksa ücret yazılmaz");
-  esit(T.seritMaddeleri(varsayilan, "", "SIKIM ÜCRETİ: x")[0], "SIKIM ÜCRETİ: x", "ücret şeridin başında");
+  esit(T.seritMaddeleri(varsayilan, "", "Sıkım ücreti: x")[0], "Sıkım ücreti: x", "ücret şeridin başında");
 
   // 4) Otomatik kayma adımı ve liste imzası
   esit([T.akisSuresi(1080, 1000), T.akisSuresi(120, 100)], [30857, 10000], "akış hızı ekran yüksekliğine göre, en az 12 px/sn");
@@ -1875,7 +1876,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(tvJs.includes("cagriAdlari.set(s.id, await gosterilenAd(v, s))"), "sesli anons ekranda yazan adı okur");
   check(tvCss.includes(".tv2-kahraman.durakli") && tvCss.includes(".tv2-buyuk { text-transform: uppercase; }"), "tv.css duraklama ve Türkçe büyük harf kuralı");
   check(tvCss.includes("prefers-reduced-motion: reduce"), "tv.css hareket azaltma kuralı");
-  for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {
+  for (const renk of ["turuncu", "mavi", "mor", "pembe", "turkuaz", "amber"]) {
     check(tvCss.includes(".tv2-no.renk-" + renk), "tv.css sıra no rengi var: " + renk);
   }
   check(/const SURUM = "zs-\d+";/.test(swTv) && swTv.includes('"/yaghane/tv.css"'), "sw.js zs-NN ve /yaghane/tv.css içerir");
@@ -2029,7 +2030,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const [l1, l2] = [lum(hexA), lum(hexB)].sort((a, b) => b - a);
     return (l1 + 0.05) / (l2 + 0.05);
   };
-  for (const [renk, yazi] of [["mavi", "#FFFFFF"], ["mor", "#FFFFFF"], ["yesil", "#FFFFFF"], ["turkuaz", "#FFFFFF"], ["turuncu", "#FFFFFF"], ["amber", "#0B1D28"]]) {
+  for (const [renk, yazi] of [["mavi", "#FFFFFF"], ["mor", "#FFFFFF"], ["pembe", "#FFFFFF"], ["turkuaz", "#FFFFFF"], ["turuncu", "#FFFFFF"], ["amber", "#0B1D28"]]) {
     const m = tvCss2.match(new RegExp("\\.tv2-no\\.renk-" + renk + "\\s*\\{[^}]*background:\\s*(#[0-9A-Fa-f]{6})"));
     check(Boolean(m) && kontrastOrani(m[1], yazi) >= 7, "TV sıra no rengi " + renk + " >= 7:1 kontrast (" + (m ? m[1] + " " + kontrastOrani(m[1], yazi).toFixed(2) : "yok") + ")");
   }

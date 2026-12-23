@@ -1254,8 +1254,8 @@ try {
   izle(tv6, "tv-v6");
   await tv6.goto(SITE + "/yaghane/tv.html");
   await tv6.waitForSelector("#liste");
-  await tv6.waitForSelector("html.tv-v6 #tv6-durum:not(.gizli)");
-  check((await tv6.textContent("#duyuru")).includes("SIKIM ÜCRETİ") || !(await tv6.textContent("#duyuru")).includes("undefined"), "TV alt bandı");
+  await tv6.waitForSelector("html.tv-v6 .tv6-altyazi");
+  check((await tv6.textContent("#duyuru")).includes("Sıkım ücreti") || !(await tv6.textContent("#duyuru")).includes("undefined"), "TV alt bandı");
   const tvAdlar = await tv6.evaluate(() => [...document.querySelectorAll(".tv2-buyuk")].map((e) => e.textContent).join(" | "));
   check(!/ÖRNEK ÜRETİCİ|Örnek Üretici/.test(tvAdlar), "v6 TV'de ad varsayılan kısaltılmış: " + tvAdlar);
   await tv6.screenshot({ path: cikti + "/v6-13-tv.png" });

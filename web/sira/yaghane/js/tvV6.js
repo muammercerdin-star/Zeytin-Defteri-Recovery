@@ -1,4 +1,4 @@
-// YD5 / YD27 — TV ekranının üst bloğu: logo, fabrika adı (veriden) ve hat durumu. Tek TV görünümü budur; yerleşim
+// YD5 / YD27 — TV ekranının üst bloğu: logo, fabrika adı (veriden); hat duraklatıldıysa "Kısa ara". Tek TV görünümü budur; yerleşim
 // tv-v6.css'tedir (html.tv-v6). Burada isim yazılmaz. Ek istek yok: tv.js her yüklemeden sonra tvV6Ciz(v) çağırır.
 import { el } from "./ortak.js";
 
@@ -8,7 +8,7 @@ function $(id) {
   return document.getElementById(id);
 }
 
-/** İskelet (bir kez): logo, fabrika adı ve hat durumu hapı. */
+/** İskelet (bir kez): logo, fabrika adı ve yalnız duraklatmada görünen "Kısa ara" etiketi. */
 function kur() {
   const baslik = $("baslik");
   if (!baslik) {
@@ -20,7 +20,7 @@ function kur() {
   const yazi = el("div", "tv6-marka-yazi");
   const alt = el("p", "tv6-altyazi");
   alt.append(el("span", null, "Zeytin Defteri · Canlı sıra ekranı"));
-  const durum = el("span", "tv6-durum gizli", "");
+  const durum = el("span", "tv6-durum gizli", "Kısa ara");
   durum.id = "tv6-durum";
   alt.append(durum);
   baslik.before(marka);
@@ -34,11 +34,7 @@ export function tvV6Ciz(v) {
   if (!kuruldu || !v) {
     return;
   }
-  const hatAktif = !(v.ayar && v.ayar.duraklama);
-  const durum = $("tv6-durum");
-  durum.textContent = hatAktif ? "Sıkım hattı aktif" : "Hat duraklatıldı";
-  durum.classList.toggle("durdu", !hatAktif);
-  durum.classList.remove("gizli");
+  $("tv6-durum").classList.toggle("gizli", !(v.ayar && v.ayar.duraklama));
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined" && typeof document.createElement === "function") {

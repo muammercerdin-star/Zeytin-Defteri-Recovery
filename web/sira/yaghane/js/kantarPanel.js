@@ -25,6 +25,7 @@ import { islemKimligi } from "./kuyruk.js";
 import { bagliIslemKuyruga, yedekAl, yedekGeriKoy, yeniKayitKuyruga } from "./cevrimdisiKuyruk.js";
 import { adMaskele } from "./maske.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
+import { adKutusuBagla } from "./adKutusu.js";
 import { api, dugme, el, kg, listeliLink, saat } from "./ortak.js";
 import { smsKayitGonder } from "./sms.js";
 
@@ -568,7 +569,7 @@ function ureticiSeciciKutusu({ baslik, seciliId, onSec, onIptal, bekleyenOp, idO
   const yeniAd = el("input");
   yeniAd.id = idOnek + "-yeni-ad";
   yeniAd.placeholder = "Yeni üretici adı";
-  yeniAd.maxLength = 60;
+  adKutusuBagla(yeniAd);
   yeniAd.autocomplete = "off";
   const yeniKoy = el("input");
   yeniKoy.id = idOnek + "-yeni-koy";
@@ -1983,7 +1984,7 @@ function girisTartimKarti() {
   detay.append(el("summary", null, "İsteğe bağlı: İsim, telefon, kap/kasa"));
   const detayIc = el("div", "panel-kantar-detay-ic");
   const ad = alanKutusu("İsim", "kantar-ad");
-  ad.g.maxLength = 40;
+  adKutusuBagla(ad.g);
   ad.g.value = g.ad;
   const tel = alanKutusu("Telefon (yalnız bu bilgisayarda)", "kantar-tel", "tel", "tel");
   tel.g.placeholder = "05xx xxx xx xx";

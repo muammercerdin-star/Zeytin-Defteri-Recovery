@@ -158,8 +158,8 @@ const NOT1 = "1 aracın darası bekliyor, kesin değil";
 
 // ===================================================================== 8) sürüm
 {
-  esit(SURUM, "zs-79", "surum.js zs-79");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-79";'), "sw.js zs-79");
+  esit(SURUM, "zs-80", "surum.js zs-80");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-80";'), "sw.js zs-80");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD19.5 (2–8) dara notu, geliş tarihi, ödeme sayısı, grafik, açılış, telefon, zs-66 (web)");

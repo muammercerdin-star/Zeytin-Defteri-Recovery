@@ -13,6 +13,7 @@ import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi, destekModu, destekOturumunuSonlandir, destekSuresiDolduMu } from "./destekGorunum.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
+import { adKutusuBagla } from "./adKutusu.js";
 import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
@@ -996,7 +997,7 @@ function duzenleFormu(s, ad, yol) {
   adGiris.placeholder = durum.anahtar ? "İsim (boş = isimsiz)" : "İsim (anahtar yok)";
   adGiris.value = ad || "";
   adGiris.disabled = !durum.anahtar;
-  adGiris.maxLength = 40;
+  adKutusuBagla(adGiris);
   adGiris.autocomplete = "off";
   adGiris.setAttribute("aria-label", "İsim, kod " + s.kod);
   const kapSec = el("select");
@@ -2205,6 +2206,8 @@ function yeniAdOneriKur() {
   gizli.id = "y-ad-gizli";
   gizliKutu.append(gizli, el("span", null, "TV'de adı görünmesin (yalnız kod yazar)"));
   adGiris.after(secili, oneriler, ayni, gizliKutu);
+  // YD34: ofis.html gövdesi değişmez; 60 harf sınırı buradan bağlanır.
+  adKutusuBagla(adGiris);
   adGiris.addEventListener("input", () => {
     if (durum.yeniUretici && adGiris.value.trim() !== durum.yeniUretici.ad) {
       durum.yeniUretici = null;
