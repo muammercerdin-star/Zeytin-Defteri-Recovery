@@ -5,7 +5,7 @@
 import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import { dolumIslemleri, dolumKarari, okutulanCoz, satirBul, tusEkle, yagOku } from "./okutmaHesap.js";
-import { dugme, el, onaylandiMi, tartimYazi, yagUyarisi } from "./ortak.js";
+import { dugme, el, onaylandiMi, tartimYazi, yagSinirMetni, yagUyarisi } from "./ortak.js";
 import { smsSayfaOzeti } from "./smsHesap.js";
 import {
   VARSAYILAN_YESIL_BIDON_LT,
@@ -260,10 +260,10 @@ export function yagciIstasyonKur(b) {
       return "10 dakika geçti; düzeltmeyi ofis yapar.";
     }
     if (neden === "baska_cihaz") {
-      return "Bu kaydı başka cihaz girmiş; düzeltmeyi ofis yapar.";
+      return "Bu yağı başka tablet yazmış. Buradan değişmez; ofise söyle, ofis düzeltir.";
     }
     if (neden === "baska_personel" || neden === "nobet_yok") {
-      return "Bu kaydı başka personel girmiş; düzeltmeyi ofis yapar.";
+      return "Bu yağı başka usta yazmış. Buradan değişmez; ofise söyle, ofis düzeltir.";
     }
     return "Bu kayıt bu cihazdan düzeltilemez; düzeltmeyi ofis yapar.";
   }
@@ -348,7 +348,7 @@ export function yagciIstasyonKur(b) {
     }
     const yag = yagOku(d.tus, s.kg);
     if (yag === null) {
-      d.hata = "Yağ 0 ile " + sayiYaz(s.kg) + " lt arasında olmalı.";
+      d.hata = yagSinirMetni("litre", s.kg);
       haberVer("uyari");
       cizEkran();
       return;

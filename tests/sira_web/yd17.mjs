@@ -215,6 +215,7 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   esit(R(true, [sikim, tahsil]), ["Teslim edildi"], "M3: teslim var + borç yok → Teslim edildi");
   esit(R(true, [sikim, kismi]), ["Teslim edildi", "Veresiye"], "M3: teslim var + borçlu → Teslim edildi · Veresiye");
   // Bilinmiyor: kasa kapalı / anahtar yok / cari yüklenmedi (null) ya da çözülemeyen satır.
+  esit(R(true, []), ["Teslim edildi", "Parası yazılmadı"], "YD36: teslim var + hiç satır yok → parası yazılmadı");
   esit(R(true, null), ["Teslim edildi"], "M3: kasa kapalı ya da anahtar yok: yalnız Teslim edildi");
   esit(R(false, null), [], "M3: bilinmiyor + teslim yok: bugünkü Bitti");
   esit(R(false, [sikim, { id: 4, cozulemedi: true, zaman: 3 }]), [], "M3: çözülemeyen satırda tahmin yürütülmez");

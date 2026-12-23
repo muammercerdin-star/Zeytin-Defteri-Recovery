@@ -1228,3 +1228,11 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Üretici kartından ötekine geçerken önceki müşterinin borcu ve Tahsilat düğmesi, veri yenilenene kadar ekranda kalıyordu; artık "Müşteri kartı açılıyor…" yazar (`kasaSayfa`, `yeniKart`).
 - `gosterilenGun`: gün, yuvarlanmış saate göre bulunur (23:52 → "yarın 00:00", "bugün 00:00" değil). Çiftçi sayfası ve panel aynı işlevi kullanır.
 - TV: "Boş tartım bekleniyor" sıradaki kartta sarı ve iri, listede beyaz. `adBoyu` harf sayısına değil, adın iki satıra sığmasına bakar. 900 pikselden dar ekranda düğmeler kartın üstünde değil, bandın üstündedir.
+
+## YD36 — Usta ekranları ve parasız teslim (zs-82)
+
+- Kasa açıkken gövdesiz teslim yoktur (`parasizTeslimYasak`): havuzcu 403, ofis 409. Havuzcuda "Teslim ofiste" yazar; eski ofis görünümü ve etiket okutma tahsilat ekranını açar. Kasa kapalıyken teslim eskisi gibidir.
+- Kasa açıkken teslimi yalnız ofis geri alır (geri alma cari ve kasa satırlarını da siler).
+- Teslim edilmiş ama cari satırı olmayan sıra "Parası yazılmadı" rozeti ve "Parasını yaz" düğmesi alır; bu satırda 30 dakika sınırı aranmaz (`parasizTeslimMi`).
+- Havuzcu listesinde Başlat, önünde bekleyen varsa sorar. `dugme` (ortak.js): "emin misin" sorusundan sonraki 700 ms içindeki dokunuş sayılmaz; bütün iki dokunuşlu düğmelerde geçerlidir.
+- Yağ sınırı yazısı tek yerde (`yagSinirMetni`); havuz okutmasında "Geri al" 10 saniye.

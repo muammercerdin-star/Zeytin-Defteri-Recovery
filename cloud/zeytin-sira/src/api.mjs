@@ -1397,6 +1397,15 @@ async function parasizTeslimYasak(db, o) {
   throw new Hata(409, "ISTEMCI_ESKI", "Bu teslimde para yazılmamış. Sayfayı yenileyip teslimi Teslim ve tahsilat ekranından yap.");
 }
 
+/** Kasa açık ve bu sıranın (silinmemiş) hiç cari satırı yok. */
+async function parasizTeslimMi(db, o, id) {
+  if (!(await kasaAyari(db, o.yaghane_id)).kasa_acik) {
+    return false;
+  }
+  const r = await db.prepare("SELECT 1 AS x FROM cari_hareket WHERE yaghane_id = ? AND sira_id = ? AND silindi = 0 LIMIT 1").bind(o.yaghane_id, id).first();
+  return !r;
+}
+
 /** Yağ teslim edildi (yalnız bitmiş ve yağı yazılmış satır, bir kez). */
 async function teslimEt(env, o, id, simdi) {
   if (!(await sutunVar(env.DB, "sira", "teslim"))) {
@@ -3993,7 +4002,8 @@ async function geriAl(env, o, veri, id, simdi) {
     if (!t || !t.teslim) {
       await cakisma(env.DB, o, id);
     }
-    if (Number(t.teslim) < simdi - GERI_AL_MS) {
+    // YD36: kasa açıkken parası hiç yazılmamış teslimde süre aranmaz; ofis teslimi açıp parasını yazabilsin.
+    if (Number(t.teslim) < simdi - GERI_AL_MS && !(await parasizTeslimMi(env.DB, o, id))) {
       throw new Hata(409, "GERI_SURE", "Geri alma süresi (30 dakika) doldu; işlem uygulanmadı.");
     }
     // goc-cari varsa o teslimle yazılan cari satırları da aynı batch'te geri alınır (silindi = 1).

@@ -16,7 +16,7 @@ import { CIKIS_IPTAL_METNI } from "./anahtarGuvenlik.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
 import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
 import { adKutusuBagla } from "./adKutusu.js";
-import { api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, saat, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagSinirMetni, yagUyarisi, onaylandiMi, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 
 const YENILEME_MS = 15000;
 const d = depo();
@@ -654,7 +654,7 @@ function yagFormu(s) {
     olay.preventDefault();
     const yag = Number(giris.value.replace(",", "."));
     if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
-      hata.textContent = "Yağ (" + birimAdi + ") 0 ile " + s.kg + " arasında olmalı.";
+      hata.textContent = yagSinirMetni(birimAdi, s.kg);
       hata.classList.remove("gizli");
       return;
     }

@@ -136,6 +136,7 @@ export const ROZET_ODENMEDI = "Ödenmedi";
 export const ROZET_ODENDI_YAG_BEKLIYOR = "Ödendi · yağ bekliyor";
 export const ROZET_VERESIYE = "Veresiye";
 export const ROZET_TESLIM = "Teslim edildi";
+export const ROZET_PARASIZ = "Parası yazılmadı";
 
 /**
  * YD17 (M3): biten sıranın ödeme rozetleri; tarayıcıda, sıranın çözülmüş cari satırlarından (sunucuya alan gitmez).
@@ -145,6 +146,7 @@ export const ROZET_TESLIM = "Teslim edildi";
  *   teslim yok + satır yok              → ["Ödenmedi"]
  *   teslim yok + borç yok (ödeme yazılı) → ["Ödendi · yağ bekliyor"]
  *   teslim yok + borç kalmış             → ["Veresiye"]
+ *   teslim var + satır yok               → ["Teslim edildi", "Parası yazılmadı"] (YD36; teslim ekranı en az bir satır yazar)
  *   teslim var + borç yok                → ["Teslim edildi"]
  *   teslim var + borç kalmış             → ["Teslim edildi", "Veresiye"]
  *   bilinmiyor                           → teslim varsa ["Teslim edildi"], yoksa []
@@ -160,6 +162,9 @@ export function odemeRozetleri(teslim, siraHareketleri) {
     return bilinmiyor;
   }
   const borc = b.kurus > 0;
+  if (teslim && !gecerli.length) {
+    return [ROZET_TESLIM, ROZET_PARASIZ];
+  }
   if (teslim) {
     return borc ? [ROZET_TESLIM, ROZET_VERESIYE] : [ROZET_TESLIM];
   }

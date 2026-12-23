@@ -243,6 +243,7 @@ try {
   const ikinci = hav.locator("#sirada .satir").filter({ hasText: "Kod " + m2.kod });
   await ikinci.locator("button[aria-label='Diğer işlemler']").click();
   await hav.click("text=İptal et");
+  await hav.waitForTimeout(800);
   await hav.click("text=Evet, iptal et");
   await ofis.reload();
   await ofis.waitForSelector("#tablo tr");

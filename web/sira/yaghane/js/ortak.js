@@ -373,11 +373,31 @@ export function el(etiket, sinif, metin) {
   return e;
 }
 
+/** YD36: "Emin misin" sorusu çıktıktan sonra bu süre içindeki dokunuş sayılmaz (yağlı elle çift dokunuş onay olmasın). */
+export const ONAY_KORUMA_MS = 700;
+
 export function dugme(metin, sinif, tik) {
   const b = el("button", sinif, metin);
   b.type = "button";
-  b.addEventListener("click", tik);
+  let soruldu = 0;
+  b.addEventListener("click", (olay) => {
+    const eminOnce = b.dataset ? b.dataset.emin === "1" : false;
+    if (eminOnce && olay && olay.isTrusted && Date.now() - soruldu < ONAY_KORUMA_MS) {
+      return undefined;
+    }
+    const sonuc = tik(olay);
+    if (!eminOnce && b.dataset && b.dataset.emin === "1") {
+      soruldu = Date.now();
+    }
+    return sonuc;
+  });
   return b;
+}
+
+/** Yağ kutusu boş, 0 ya da zeytin kilosundan çoksa yazılan yardım (YD36). */
+export function yagSinirMetni(birim, zeytinKg) {
+  const ust = Number(zeytinKg || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  return "Çıkan yağı " + birim + " olarak yaz. 0 olamaz, en çok " + ust + " olabilir.";
 }
 
 export function kg(n) {

@@ -14,7 +14,7 @@ import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi, destekModu, destekOturumunuSonlandir, destekSuresiDolduMu } from "./destekGorunum.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
 import { adKutusuBagla } from "./adKutusu.js";
-import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagSinirMetni, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
@@ -718,7 +718,7 @@ function isabetMetni(isabet) {
   return metin;
 }
 
-const ODEME_ROZET_SINIFI = { "Ödenmedi": "odenmedi", "Ödendi · yağ bekliyor": "odendi", "Veresiye": "veresiye" };
+const ODEME_ROZET_SINIFI = { "Ödenmedi": "odenmedi", "Ödendi · yağ bekliyor": "odendi", "Parası yazılmadı": "veresiye", "Veresiye": "veresiye" };
 
 /**
  * Durum rozetleri. YD17 (M3): biten sırada ödeme durumu tarayıcıda çözülmüş cari satırlarından yazılır (kasa.js
@@ -806,6 +806,20 @@ function teslimEt(s, yol) {
     return;
   }
   islem(yol + "teslim", {}, "Teslim · kod " + s.kod);
+}
+
+/** YD36: teslim edilmiş ama parası hiç yazılmamış satır: teslim açılır ve tahsilat ekranına gidilir (süre sınırı yok). */
+function parasizTeslimDugmesi(s, yol) {
+  if (!s.teslim || !kasaliTeslimMi() || !siraOdemeRozetleri(s).includes("Parası yazılmadı")) {
+    return null;
+  }
+  const b = dugme("Parasını yaz", "ana kucuk destek-yasak", async () => {
+    const r = await islem(yol + "geri", { beklenen: "teslim" }, "Para yazılacak · kod " + s.kod, b);
+    if (r && r.status === 200) {
+      window.location.hash = "#teslim/" + s.id;
+    }
+  });
+  return b;
 }
 
 /** Teslim geri al (30 dk içinde, iki dokunuş). */
@@ -1291,6 +1305,11 @@ function islemHucresi(s, ilk, son, ad) {
     if (s.yag_kg) {
       kutu.append(dugme("Sıkım fişi", "kucuk", () => sonucFisBas(s, ad)));
     }
+    const parasiz = parasizTeslimDugmesi(s, yol);
+    if (parasiz) {
+      kutu.append(parasiz);
+      return td;
+    }
     const geri = s.teslim ? teslimGeriDugmesi(s, yol) : geriDugmesi(s, yol);
     if (geri) {
       kutu.append(geri);
@@ -1352,7 +1371,7 @@ function yagFormu(s, yol) {
     olay.preventDefault();
     const yag = Number(giris.value.replace(",", "."));
     if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
-      mesajGoster("Yağ (" + birimAdi + ") 0 ile " + s.kg + " arasında olmalı.", "hata");
+      mesajGoster(yagSinirMetni(birimAdi, s.kg), "hata");
       return;
     }
     const asit = asitGirdisi(asitKutu.value);

@@ -506,6 +506,8 @@ let H1;
   esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, H)).status, 403, "kasa açık: havuzcu teslimi geri alamaz");
   esit(await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ? AND silindi = 0", R12), 1, "reddedilen geri alma parayı silmez");
   esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, O)).status, 200, "ofis geri alır");
+  await db.prepare("UPDATE sira SET teslim = ? WHERE id = ?").bind(simdi - 600 * DAKIKA, R12).run();
+  esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, O)).status, 200, "parası yazılmamış eski teslim süre aranmadan açılır");
 }
 
 // ---------------------------------------------------------------- 12) sunucu tutar ya da isim görmez

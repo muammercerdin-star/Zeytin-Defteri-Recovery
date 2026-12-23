@@ -75,7 +75,7 @@ const satir=(m)=>p.locator("#tablo tr").filter({hasText:m});const durum=async()=
 await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(500);
 check((await durum())==="sirada,sirada,sirada"&&(await satir("Deneme Dokuz").innerText()).includes("Önünde 2 kişi var"),"sıra atlayan Başlat sorar");await cek("y24-baslat");
 await p.waitForTimeout(6200);check((await satir("Deneme Dokuz").locator("button",{hasText:/^Başlat$/}).count())===1,"6 sn sonra soru kalkar");
-await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(300);await satir("Deneme Dokuz").locator("button",{hasText:"yine de başlat"}).click();await p.waitForTimeout(1800);
+await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(900);await satir("Deneme Dokuz").locator("button",{hasText:"yine de başlat"}).click();await p.waitForTimeout(1800);
 check((await durum())==="sirada,sirada,isleniyor","ikinci basışta başlar");
 // 5) Bitti: bildirim, çift basma, yağı yaz
 await p.waitForTimeout(1700);const bt=satir("Deneme Dokuz").locator("button",{hasText:/^Bitti$/});const kutu=await bt.boundingBox();await p.mouse.click(kutu.x+10,kutu.y+10);await p.waitForTimeout(700);await p.mouse.click(kutu.x+10,kutu.y+10);await p.waitForTimeout(900);

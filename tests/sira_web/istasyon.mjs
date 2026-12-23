@@ -227,8 +227,8 @@ function satir(id, durum, ek = {}) {
 
   const k23 = H.havuzKarari(liste, liste[2]);
   esit([k23.tur, k23.onunde.map((s) => s.sira_no)], ["baslat", [21]], "havuz: önünde bekleyen var");
-  esit(H.onundeUyarisi(liste[2], k23.onunde), "Sırada 21 var, 23'ü başlatayım mı?", "önünde bekleyen uyarısı");
-  esit(H.onundeUyarisi(satir(30, "sirada"), [satir(21, "sirada"), satir(23, "sirada")]), "Sırada 21 ve 1 kişi daha var, 30'ü başlatayım mı?", "birden çok bekleyen");
+  esit(H.onundeUyarisi(liste[2], k23.onunde), "Önünde 1 kişi var (ilk sıra: 21). Yine de 23 numarayı başlatayım mı?", "önünde bekleyen uyarısı");
+  esit(H.onundeUyarisi(satir(30, "sirada"), [satir(21, "sirada"), satir(23, "sirada")]), "Önünde 2 kişi var (ilk sıra: 21). Yine de 30 numarayı başlatayım mı?", "birden çok bekleyen");
   esit(H.havuzKarari(liste, liste[0]).onunde.length, 0, "havuz: baştaki satır");
   esit(["isleniyor", "bitti", "iptal"].map((d) => H.havuzKarari(liste, satir(9, d)).tur), ["zaten_islemde", "zaten_bitti", "iptal"], "havuz: çift okutma kararları");
   esit(H.havuzKarari(liste, null).tur, "yok", "havuz: bulunamadı");
@@ -394,7 +394,7 @@ function dugmeBul(metin) {
 
   // Önünde bekleyen: sorar, onaylanınca başlar
   okut("1023");
-  check(document.getElementById("istasyon").textContent.includes("Sırada 21 var, 23'ü başlatayım mı?"), "önünde bekleyen uyarısı");
+  check(document.getElementById("istasyon").textContent.includes("Önünde 1 kişi var (ilk sıra: 21). Yine de 23 numarayı başlatayım mı?"), "önünde bekleyen uyarısı");
   esit(k.islemler.length, 0, "onaysız başlamaz");
   dugmeBul("Evet, başlat").tikla();
   esit(k.islemler.map((x) => [x.tur, x.id]), [["baslat", 23]], "onaylanınca başlar (engelleme yok)");
@@ -466,7 +466,7 @@ function dugmeBul(metin) {
   okut("1051");
   dugmeBul("Onayla").tikla();
   esit(k.islemler.length, 0, "yağ girilmeden onay yok");
-  check(document.getElementById("istasyon-hata").textContent.includes("arasında olmalı"), "yağ sınır uyarısı");
+  check(document.getElementById("istasyon-hata").textContent.includes("0 olamaz"), "yağ sınır uyarısı");
   // Liste'ye dönünce tam ekran kapanır
   document.getElementById("istasyon").tumu().find((o) => o.textContent === "Liste").tikla();
   check(document.getElementById("istasyon").classList.contains("gizli") && !k.body.classList.contains("istasyon-acik"), "Liste'ye dönünce bugünkü ekran");

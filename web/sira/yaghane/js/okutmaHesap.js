@@ -95,14 +95,12 @@ export function havuzKarari(sira, satir) {
   return { tur: "baslat", onunde: onundekiler(sira, satir) };
 }
 
-/** Önünde bekleyen uyarısı: "Sırada 21 var, 23'ü başlatayım mı?" (birden çoksa "21 ve 2 kişi daha"). */
+/** Önünde bekleyen uyarısı: "Önünde 2 kişi var (ilk sıra: 21). Yine de 23 numarayı başlatayım mı?" */
 export function onundeUyarisi(satir, onunde) {
   if (!onunde || onunde.length === 0) {
     return "";
   }
-  const ilk = onunde[0].sira_no || "–";
-  const ek = onunde.length > 1 ? " ve " + (onunde.length - 1) + " kişi daha" : "";
-  return "Sırada " + ilk + ek + " var, " + (satir.sira_no || "–") + "'ü başlatayım mı?";
+  return "Önünde " + onunde.length + " kişi var (ilk sıra: " + (onunde[0].sira_no || "–") + "). Yine de " + (satir.sira_no || "–") + " numarayı başlatayım mı?";
 }
 
 /**

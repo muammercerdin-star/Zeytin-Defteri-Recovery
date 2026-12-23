@@ -1,9 +1,9 @@
 // YD3 — Havuzcu tabletinde istasyon: "Bu tablet: Liste / Havuz / Dolum" (cihaza özel, localStorage; varsayılan Liste).
 // Ayarlar'da "İstasyon akışı" kapalıysa seçici hiç görünmez ve havuzcu ekranı bugünkü gibidir.
-// Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 5 sn "Geri al" = mevcut "geri".
+// Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 10 sn "Geri al" = mevcut "geri".
 // Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
 // kuyruğundan geçer (islem). Okutulan link ya da kod sunucuya gönderilmez; eşleştirme /gun listesinde yapılır.
-import { dugme, el, onaylandiMi, yagUyarisi } from "./ortak.js";
+import { dugme, el, onaylandiMi, yagSinirMetni, yagUyarisi } from "./ortak.js";
 import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import {
@@ -12,7 +12,7 @@ import {
 } from "./okutmaHesap.js";
 import { yagciIstasyonAcikMi } from "./yagciHesap.js";
 
-const GERI_AL_SN = 5;
+const GERI_AL_SN = 10;
 const BILGI_MS = 4000;
 const TUSLAR = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"];
 const ADLAR = { liste: "Liste", havuz: "Havuz", dolum: "Dolum" };
@@ -246,7 +246,7 @@ export function istasyonKur(b) {
     const yag = yagOku(d.tus, s.kg);
     const hata = $("istasyon-hata");
     if (yag === null) {
-      hata.textContent = "Yağ 0 ile " + sayiYaz(s.kg) + " arasında olmalı.";
+      hata.textContent = yagSinirMetni(birimYazi(), s.kg);
       hata.classList.remove("gizli");
       haberVer("uyari");
       return;
