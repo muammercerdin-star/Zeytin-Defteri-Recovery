@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS sira (
   dara_kg REAL CHECK (dara_kg IS NULL OR (dara_kg >= 0 AND dara_kg <= 200000)),
   plaka_sifreli TEXT CHECK (plaka_sifreli IS NULL OR length(plaka_sifreli) <= 120),
   tartim_kaynak TEXT CHECK (tartim_kaynak IS NULL OR tartim_kaynak IN ('ELLE', 'KANTAR')),
+  -- "TV'de adı görünmesin" (ad_gizli) sütununu goc-ad-gizli.sql ekler.
   UNIQUE (yaghane_id, gun, kod),
   UNIQUE (yaghane_id, gun, sira_no)
 );

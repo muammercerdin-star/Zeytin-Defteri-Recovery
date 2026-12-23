@@ -313,7 +313,16 @@ export function listeImzasi(satirlar) {
 
 // ---------------------------------------------------------------- ad çözme
 
+/** Tam ad yalnız "adı görünmesin" işareti kullanılabiliyorsa açılır (KVKK metni 1.3 bu hakkı söyler). */
+export function tamAdAcikMi(ayar, sunucuAyari) {
+  return Boolean(ayar && ayar.tamAd && sunucuAyari && sunucuAyari.ad_gizli);
+}
+
 async function tamAdCoz(v, s) {
+  // Çiftçi istemediyse ad hiç çözülmez; ekranda ve seste yalnız kod olur.
+  if (s.ad_gizli) {
+    return "";
+  }
   if (!s.ad_sifreli || !durum.anahtar) {
     return "";
   }
@@ -334,7 +343,7 @@ async function kisaAd(v, s) {
 }
 
 async function gosterilenAd(v, s) {
-  return adSecimi(await tamAdCoz(v, s), durum.ayar.tamAd, s.kod);
+  return adSecimi(await tamAdCoz(v, s), tamAdAcikMi(durum.ayar, v.ayar), s.kod);
 }
 
 // ---------------------------------------------------------------- ses
@@ -810,10 +819,15 @@ function ayarAc() {
   $("ayar-duyuru").value = a.duyuru;
   const kutucuk = $("ayar-tam-ad");
   kutucuk.checked = a.tamAd;
-  kutucuk.disabled = !durum.anahtar && !a.tamAd;
-  $("ayar-tam-ad-not").textContent = durum.anahtar
-    ? "Kapalıyken ad kısaltılır (Ayşe D.). Tam ad yalnız bu ekranda gösterilir."
-    : "Bu tarayıcıda fabrika anahtarı yüklü değil; tam ad açılamaz.";
+  const hazir = Boolean(durum.sonVeri && durum.sonVeri.ayar.ad_gizli);
+  kutucuk.disabled = (!durum.anahtar || !hazir) && !a.tamAd;
+  let not = "Kapalıyken ad kısaltılır (Ayşe D.). Adını istemeyen müşteriyi ofis sıradaki ⋯ menüsünden gizler.";
+  if (!durum.anahtar) {
+    not = "Bu tarayıcıda fabrika anahtarı yüklü değil; tam ad açılamaz.";
+  } else if (!hazir) {
+    not = "Tam ad için veritabanı güncellemesi (goc-ad-gizli.sql) bekleniyor.";
+  }
+  $("ayar-tam-ad-not").textContent = not;
   clearTimeout(uyandir.zaman);
   document.body.classList.remove("bosta");
   $("ayar-pencere").classList.remove("gizli");
@@ -848,7 +862,7 @@ function ayarKaydet(olay) {
   // YD25 (KVKK): tam ad salondaki herkese görünür; açarken bir kez sorulur.
   if (ham.tamAd && !durum.ayar.tamAd && !durum.tamAdOnay) {
     durum.tamAdOnay = true;
-    $("ayar-tam-ad-not").textContent = "Salondaki herkes müşterilerin tam adını görecek. Müşterilerin izni varsa yeniden Kaydet'e bas.";
+    $("ayar-tam-ad-not").textContent = "Salondaki herkes müşterilerin tam adını ve kilosunu görecek. Salona 'Adınızın görünmesini istemiyorsanız ofise söyleyin' yazısını as, sonra yeniden Kaydet'e bas.";
     $("ayar-tam-ad-not").classList.add("uyarili");
     return;
   }

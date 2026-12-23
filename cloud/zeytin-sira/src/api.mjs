@@ -326,11 +326,21 @@ const EK_KANTAR_ALANLARI = ["brut_kg", "ara_kg", "dara_kg", "plaka_sifreli", "ta
 const EK_KABUL_ALANLARI = ["kabul_id", "kap_turu", "yer_sifreli", "bidon_adet", "bidon_lt"];
 const EK_IZ_ALANLARI = ["olusturma", "olusturan_cihaz_id", "olusturan_personel_id", "duzeltme_no"];
 
+/** "TV'de adı görünmesin" işareti (goc-ad-gizli.sql) var mı. */
+function gocAdGizliVar(db) {
+  return sutunVar(db, "sira", "ad_gizli");
+}
+
 async function gorunenSatirlar(db, o, gun, ekHarita = null) {
+  const adGizli = await gocAdGizliVar(db);
+  if (ekHarita) {
+    ekHarita.adGizli = adGizli;
+  }
   let alanlar =
     "id, gun, sira_no, konum, kod, token, ad_sifreli, kasa, kg, durum, gelis, baslama, bitis, yag_kg" +
     (await durakSutunu(db)) +
     ((await kapVarMi(db)) ? ", kap" : "") +
+    (adGizli ? ", ad_gizli" : "") +
     (await sonucSutunlari(db, "")) +
     (await ureticiSutunu(db)) +
     (await istasyonSutunlari(db, ""));
@@ -584,6 +594,7 @@ async function gunListesi(request, env, ctx, simdi) {
       dolum: dolumAyar,
       ...bakimAyar,
       ...stokAyar,
+      ...(ekHarita.adGizli ? { ad_gizli: true } : {}),
     },
     ozet: {
       bekleyen: h.t.bekleyen,
@@ -1213,6 +1224,9 @@ async function yeniMusteri(request, env, simdi) {
         const r = await satirEkle(env.DB, [o.yaghane_id, gun, ust.no, konum, kod, token, adSifreli, bulTuz, bulOz, kasa, kg, kayitAni, tahminBaslama], adMaske);
         if (kap !== "kasa") {
           await kapYaz(env.DB, o.yaghane_id, r.meta.last_row_id, kap);
+        }
+        if (veri.ad_gizli === true && (await gocAdGizliVar(env.DB))) {
+          await env.DB.prepare("UPDATE sira SET ad_gizli = 1 WHERE id = ? AND yaghane_id = ?").bind(r.meta.last_row_id, o.yaghane_id).run();
         }
         if (kantar) {
           await kantarSatirKaydet(env.DB, o.yaghane_id, r.meta.last_row_id, kantar);
@@ -2760,6 +2774,26 @@ async function maskeYaz(request, env, simdi, id) {
     await veriSurumArtir(env.DB, o.yaghane_id);
   }
   return json({ yazildi });
+}
+
+/** "TV'de adı görünmesin" işaretini açar ya da kaldırır; yalnız bu fabrikanın satırı, yalnız işaret değişir. */
+async function ekranAdYaz(request, env, simdi, id) {
+  const o = await oturumGerekli(request, env, simdi);
+  const veri = await govdeOku(request);
+  if (typeof veri.gizli !== "boolean") {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Ekran adı işareti geçersiz.");
+  }
+  if (!(await gocAdGizliVar(env.DB))) {
+    throw new Hata(503, "GOC_GEREKLI", "Bu işaret için veritabanı güncellemesi (goc-ad-gizli.sql) henüz uygulanmadı.");
+  }
+  const r = await env.DB.prepare("UPDATE sira SET ad_gizli = ? WHERE id = ? AND yaghane_id = ?")
+    .bind(veri.gizli ? 1 : null, id, o.yaghane_id)
+    .run();
+  if (!(Number(r.meta && r.meta.changes) > 0)) {
+    throw new Hata(404, "YOK", "Sıra bulunamadı.");
+  }
+  await veriSurumArtir(env.DB, o.yaghane_id);
+  return json({ id, ad_gizli: veri.gizli });
 }
 
 /** Tahmin isabeti: gün bazında işlem sayısı, mutlak ve işaretli (gerçek - söylenen) dakika toplamı. */
@@ -5243,6 +5277,10 @@ async function apiYonlendir(request, env, ctx, simdi, rawDb = null) {
     const maske = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/maske$/.exec(yol);
     if (maske && yontem === "PUT") {
       return await maskeYaz(request, env, simdi, Number(maske[1]));
+    }
+    const ekranAd = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/ekran-ad$/.exec(yol);
+    if (ekranAd && yontem === "POST") {
+      return await ekranAdYaz(request, env, simdi, Number(ekranAd[1]));
     }
     const islem = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/(baslat|bitti|yag|iptal|tasi|geri|duzelt|teslim)$/.exec(yol);
     if (islem && yontem === "POST") {

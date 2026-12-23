@@ -5,7 +5,7 @@ const R=new URL("../../",import.meta.url).pathname;
 const { baslat } = await import(R+"tests/sira_e2e/sunucu.mjs");
 const chromium = createRequire(import.meta.url)(process.env.PLAYWRIGHT_YOLU).chromium;
 const E=(process.env.EKRAN_KLASOR||"/tmp/sira-ekran")+"/";let n=0,bad=0;const check=(o,m)=>{n++;if(!o){bad++;console.log("FAIL "+m)}};const jsHata=[];
-const { sunucu, db } = await baslat(0,{gocler:["goc-sms.sql","goc-istasyon.sql","goc-yetki.sql","goc-stok.sql","goc-destek.sql","goc-cihaz.sql","goc-kabul.sql","goc-arac.sql","goc-iz.sql","goc-dolum.sql","goc-dolum-2.sql","goc-duzeltme-sebep.sql","goc-durakla-2.sql","goc-kasa-acilis.sql","goc-stok-2.sql","goc-hak-tank.sql","goc-iz-para.sql","goc-destek-talep.sql","goc-sorgu-yuku.sql","goc-yedek-sahip.sql"]});
+const { sunucu, db } = await baslat(0,{gocler:["goc-sms.sql","goc-istasyon.sql","goc-yetki.sql","goc-stok.sql","goc-destek.sql","goc-cihaz.sql","goc-kabul.sql","goc-arac.sql","goc-iz.sql","goc-dolum.sql","goc-dolum-2.sql","goc-duzeltme-sebep.sql","goc-durakla-2.sql","goc-kasa-acilis.sql","goc-stok-2.sql","goc-hak-tank.sql","goc-iz-para.sql","goc-destek-talep.sql","goc-sorgu-yuku.sql","goc-yedek-sahip.sql","goc-ad-gizli.sql"]});
 db.exec("UPDATE kullanici SET patron = 1 WHERE kullanici_adi = 'ofis1'");
 const S="http://localhost:"+sunucu.address().port;
 const b=await chromium.launch({executablePath:process.env.CHROME_YOLU||"/usr/bin/google-chrome",args:["--no-sandbox"]});
@@ -82,7 +82,14 @@ await db.prepare("UPDATE sira SET teslim = "+Date.now()+" WHERE sira_no = 1").ru
 await tv.mouse.move(300,300);await tv.click("#ses");check(await tv.isHidden("#tv-ses-kapali"),"ses açıkken uyarı yok");await tv.reload();await tv.waitForSelector(".tv2-satir");check(await tv.isVisible("#tv-ses-kapali"),"yenilenince ses kapalı uyarısı");await tv.waitForTimeout(4500);await tv.screenshot({path:E+"y25-ses.png"});
 await tv.mouse.click(300,700);check((await tv.isHidden("#tv-ses-kapali"))&&(await tv.textContent("#ses")).includes("Ses açık"),"ekrana dokununca ses açılır");
 await tv.click("#ayar");await tv.check("#ayar-tam-ad");await tv.click("#ayar-form button[type=submit]");check((await V("#ayar-tam-ad-not")).includes("Salondaki herkes")&&!(await V("#liste")).toLocaleLowerCase("tr").includes("denizli"),"tam ad önce sorar");await tv.screenshot({path:E+"y25-tamad.png"});
-await tv.click("#ayar-form button[type=submit]");await tv.waitForFunction(()=>document.getElementById("liste").textContent.includes("Abdurrahman Denemeoğlu"));await tv.waitForTimeout(5000);await tv.screenshot({path:E+"y27-tamad.png"});await tctx.close();
+await tv.click("#ayar-form button[type=submit]");await tv.waitForFunction(()=>document.getElementById("liste").textContent.includes("Abdurrahman Denemeoğlu"));await tv.waitForTimeout(5000);await tv.screenshot({path:E+"y27-tamad.png"});
+// YD29: çiftçi istemezse TV'de yalnız kod
+await don("sira");await p.waitForSelector("#tablo tr");await p.waitForTimeout(800);
+const gs=p.locator("#tablo tr",{hasText:"Kemal"}).first();await gs.locator("button",{hasText:"⋯"}).click();await p.locator("button",{hasText:"TV'de adını gizle"}).click();
+await tv.waitForFunction(()=>!/Kemal/.test(document.body.innerText)&&!/KEMAL/.test(document.body.innerText),null,{timeout:15000});check(true,"gizlenen ad TV'den kalkar");await p.waitForTimeout(500);
+await p.locator("#tablo tr").nth(3).scrollIntoViewIfNeeded().catch(()=>{});await p.screenshot({path:E+"y29-panel.png"});
+await p.locator("button",{hasText:/Yeni müşteri/}).first().click();await p.waitForSelector("#y-ad-gizli",{state:"visible"});await p.fill("#y-ad","Gizem Saklı");await p.fill("#y-kasa","4");await p.fill("#y-kg","180");await p.check("#y-ad-gizli");await p.screenshot({path:E+"y29-form.png"});await p.locator("#yeni-form button[type=submit]").click();
+await tv.waitForFunction(()=>/180 kg/.test(document.getElementById("liste").innerText),null,{timeout:15000});check(!/GİZEM|Gizem/.test(await tv.innerText("body"))&&!(await p.isChecked("#y-ad-gizli")),"işaretle açılan kayıt TV'de kodla; kutu sıfırlanır");await tctx.close();
 check(jsHata.length===0,"JS hatası yok "+jsHata);
 }catch(e){bad++;console.log("HATA",e.message.slice(0,700));await cek("y25-hata").catch(()=>{});}
 console.log((bad?"FAIL ":"PASS ")+(n-bad)+"/"+n+" YD25 + YD27 TV ekranı (e2e)");await b.close();sunucu.close();process.exit(bad?1:0);

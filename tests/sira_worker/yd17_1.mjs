@@ -316,6 +316,7 @@ async function ortamKur(ekGocler = []) {
   };
 
   // Soğuk ölçüm: şema önbelleği boş (eski değer: 128 sorgu = 88 şema + 40 veri)
+  e.db.exec("ALTER TABLE sira ADD COLUMN ad_gizli INTEGER"); // YD29 göçü uygulanmış sayılır (göç öncesi 1 ek sonda olur)
   S.sutunOnbellegiSifirla();
   sayac = [];
   aktif = true;

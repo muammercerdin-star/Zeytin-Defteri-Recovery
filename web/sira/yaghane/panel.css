@@ -54,6 +54,8 @@ html.yeni-panel .sira-kisa-ozet:empty { display: none; }
 html.yeni-panel .ofis-ust.alti { margin-top: 14px; }
 html.yeni-panel .ofis-ust.alti .kutu { min-width: 0; }
 html.yeni-panel .ofis-ust.alti .kutu .deger { font-size: clamp(17px, 1.5vw, 24px); white-space: normal; }
+html.yeni-panel .yeni-ad-gizli:not(.gizli) { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; }
+html.yeni-panel .yeni-ad-gizli input { flex: 0 0 auto; width: 22px; height: 22px; min-height: 0; margin: 0; }
 html.yeni-panel .yeni-ayni-isim { margin: 8px 0 0; font-size: 15px; }
 html.yeni-panel #mesajlar > .mesaj-oge {
   width: 100%;

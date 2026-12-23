@@ -565,7 +565,7 @@ function ofisDom() {
   const basliklar = oku(web, "_headers");
   check(basliklar.includes("Permissions-Policy: camera=(self), microphone=(), geolocation=()"), "kamera yalnız kendi sitemizde");
   const kvkk = oku(web, "kvkk.html");
-  check(kvkk.includes("kayıt etiketinizde adınız soyadınız yazılır") && kvkk.includes("TV ekranında adınız kısaltılmış gösterilir"), "KVKK: etiket maddesi");
+  check(kvkk.includes("kayıt etiketinizde adınız soyadınız yazılır") && kvkk.includes("Adının görünmesini istemezsen ofise söyle; ekranda yalnız kodun yazar.") && !kvkk.includes("adın yalnız kısaltılmış"), "KVKK 1.3: etiket ve salondaki ekran maddeleri");
   check(kvkk.includes("işlenmeye başladığında") && kvkk.includes("ofise geçebileceğinde"), "KVKK: istasyon SMS'leri ne zaman gider");
   const havuzcu = oku(js, "havuzcu.js");
   check(havuzcu.includes("istasyonKur(") && havuzcu.includes("durum.istasyon.ciz()"), "havuzcu: istasyon bağlantı satırları");

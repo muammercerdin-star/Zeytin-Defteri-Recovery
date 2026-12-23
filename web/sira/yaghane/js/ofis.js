@@ -1229,6 +1229,10 @@ function islemHucresi(s, ilk, son, ad) {
     const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, yag_kg: s.yag_kg, brut_kg: s.brut_kg, dara_kg: s.dara_kg, duzeltme_no: Number(s.duzeltme_no || 0) };
     menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
     menu.append(duzenleDugmesi(s));
+    const ekranAd = ekranAdDugmesi(s, yol);
+    if (ekranAd) {
+      menu.append(ekranAd);
+    }
     const ara = araDugmesi(s);
     if (ara) {
       menu.append(ara);
@@ -1255,6 +1259,10 @@ function islemHucresi(s, ilk, son, ad) {
     }
     kutu.append(menuDugmesi(s, "düzenle, ara"));
     menu.append(duzenleDugmesi(s));
+    const ekranAd = ekranAdDugmesi(s, yol);
+    if (ekranAd) {
+      menu.append(ekranAd);
+    }
     const ara = araDugmesi(s);
     if (ara) {
       menu.append(ara);
@@ -1374,6 +1382,9 @@ async function ciz(zorla = false) {
   }
   if ($("fabrika")) {
     $("fabrika").textContent = v.yaghane.ad;
+  }
+  if ($("y-ad-gizli-kutu")) {
+    $("y-ad-gizli-kutu").classList.toggle("gizli", !v.ayar.ad_gizli);
   }
   if ($("tarih")) {
     const rolYazi = patronOturumuMu(v) ? "patron" : v.ben.rol || "ofis";
@@ -2186,7 +2197,14 @@ function yeniAdOneriKur() {
   const ayni = el("p", "uyari yeni-ayni-isim gizli");
   ayni.id = "y-ad-sirada";
   ayni.setAttribute("role", "status");
-  adGiris.after(secili, oneriler, ayni);
+  // YD29: çiftçi istemezse salondaki ekranda adı yerine yalnız kodu yazar (goc-ad-gizli.sql yoksa görünmez).
+  const gizliKutu = el("label", "yeni-ad-gizli gizli");
+  gizliKutu.id = "y-ad-gizli-kutu";
+  const gizli = el("input");
+  gizli.type = "checkbox";
+  gizli.id = "y-ad-gizli";
+  gizliKutu.append(gizli, el("span", null, "TV'de adı görünmesin (yalnız kod yazar)"));
+  adGiris.after(secili, oneriler, ayni, gizliKutu);
   adGiris.addEventListener("input", () => {
     if (durum.yeniUretici && adGiris.value.trim() !== durum.yeniUretici.ad) {
       durum.yeniUretici = null;
@@ -2280,6 +2298,23 @@ function yeniUreticiSec(u) {
   }
 }
 
+function adGizliSifirla() {
+  if ($("y-ad-gizli")) {
+    $("y-ad-gizli").checked = false;
+  }
+}
+
+/** YD29: satır menüsündeki "TV'de adını gizle / göster". */
+function ekranAdDugmesi(s, yol) {
+  if (!durum.veri || !durum.veri.ayar.ad_gizli) {
+    return null;
+  }
+  const b = dugme(s.ad_gizli ? "TV'de adını göster" : "TV'de adını gizle", "kucuk", () =>
+    islem(yol + "ekran-ad", { gizli: !s.ad_gizli }, (s.ad_gizli ? "TV'de ad görünür · kod " : "TV'de ad gizli · kod ") + s.kod, b)
+  );
+  return b;
+}
+
 function yeniUreticiTemizle() {
   durum.yeniUretici = null;
   yeniUreticiRozetCiz();
@@ -2344,6 +2379,7 @@ function cevrimdisiYeniKaydet(g, form) {
   durum.kapSecim.sifirla();
   $("y-kg").value = "";
   $("y-tel").value = "";
+  adGizliSifirla();
   yeniUreticiTemizle();
   ciz();
   return { status: 0, body: { kuyrukta: true, op_id: g.govde.op_id, gecici: islem.gecici } };
@@ -2391,6 +2427,9 @@ async function yeniEkle(olay) {
       $("y-hata").classList.remove("gizli");
       return;
     }
+    if ($("y-ad-gizli") && $("y-ad-gizli").checked) {
+      g.govde.ad_gizli = true;
+    }
     const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
     if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
       $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
@@ -2430,6 +2469,7 @@ async function yeniEkle(olay) {
     durum.kapSecim.sifirla();
     $("y-kg").value = "";
     $("y-tel").value = "";
+    adGizliSifirla();
     yeniUreticiTemizle();
     kantarFormSifirla();
     await yukle();

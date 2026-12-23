@@ -86,3 +86,5 @@ node --no-warnings tests/sira_worker/temizlik_ad.mjs
 node --no-warnings tests/sira_worker/yd19_4.mjs
 # YD22 (2): isim bekleyen dökme araçta brüt düzeltme (/kabul/:id/brut; WHERE koşulları, 409, tekSefer, cihaz izinleri, göçsüz).
 node --no-warnings tests/sira_worker/yd22.mjs
+# YD29: "TV'de adı görünmesin" (/sira/:id/ekran-ad, yeni müşteride ad_gizli; goc-ad-gizli.sql, göçsüz, cihaz izinleri).
+node --no-warnings tests/sira_worker/yd29.mjs

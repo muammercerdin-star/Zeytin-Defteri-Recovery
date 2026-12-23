@@ -1816,6 +1816,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(varsayilan.karsilama, "Mahsulünüz Bereketli Olsun", "varsayılan karşılama metni");
   check(varsayilan.duyuru.includes("1-2 SAAT") && varsayilan.duyuru.includes("İÇERİ GİRMEYİNİZ"), "varsayılan duyuru metni");
   esit(varsayilan.tamAd, false, "Tam ad göster varsayılan olarak kapalı");
+  esit([T.tamAdAcikMi({ tamAd: true }, {}), T.tamAdAcikMi({ tamAd: true }, { ad_gizli: true }), T.tamAdAcikMi({ tamAd: false }, { ad_gizli: true })], [false, true, false], "tam ad, gizleme işareti yokken açılmaz");
   esit(T.tvAyarOku("{bozuk"), varsayilan, "bozuk JSON varsayılana düşer");
   esit(T.tvAyarOku("[]"), varsayilan, "dizi JSON varsayılana düşer");
   esit(T.tvAyarOku('{"tamAd":"true"}').tamAd, false, "tamAd yalnız boolean true ile açılır");

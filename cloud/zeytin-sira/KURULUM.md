@@ -234,6 +234,10 @@ Sezon boyunca ücretsiz Cloudflare D1 satır okuma sınırında (5.000.000 satı
    - Deneme fabrika temizliğine eklenecek tablolar: `sira_gun_ozet`, `tank_bakiye`, `ambalaj_bakiye`.
    - Global tablo, temizlenmez: `goc_durum`.
 
+### 4l. TV'de "adı görünmesin" (YD29)
+
+`goc-sorgu-yuku.sql`den ve yeni kodun yayınından SONRA `goc-ad-gizli.sql` uygulanır (Actions → sira-goc). Kişisel veri yok.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

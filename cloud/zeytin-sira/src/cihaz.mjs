@@ -102,7 +102,7 @@ export const CIHAZ_IZINLI = {
     { yontem: "POST", desen: /^\/api\/yaghane\/sira$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/yedek$/ },
     { yontem: "PUT", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/maske$") },
-    { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|bitti|yag|iptal|tasi|geri|duzelt|teslim|tartim|parca)$") },
+    { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|bitti|yag|iptal|tasi|geri|duzelt|teslim|tartim|parca|ekran-ad)$") },
     { yontem: "POST", desen: /^\/api\/yaghane\/durakla$/ },
     { yontem: "PUT", desen: /^\/api\/yaghane\/ayar$/ },
     { yontem: "GET", desen: /^\/api\/yaghane\/uretici$/ },
