@@ -796,6 +796,11 @@ function kasaliTeslimMi() {
 }
 
 function teslimEt(s, yol) {
+  if (durum.veri && durum.veri.ayar.kasa_acik && !kasaliTeslimMi()) {
+    // YD36: eski görünümde tahsilat ekranı yok; kasa açıkken teslim yeni görünümde parasıyla yapılır.
+    window.location.href = "/yaghane/ofis.html?gorunum=yeni#teslim/" + s.id;
+    return;
+  }
   if (kasaliTeslimMi()) {
     window.location.hash = "#teslim/" + s.id;
     return;

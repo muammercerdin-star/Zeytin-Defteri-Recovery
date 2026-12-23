@@ -857,22 +857,22 @@ try {
   await ofis.locator('.panel-kasa-tablo a[href^="#uretici/"]').first().click();
   await ofis.waitForSelector("#tahsilat-tutar");
   check(await ofis.locator("#tahsilat-tutar").isVisible(), "₺ Tahsilat al: üretici seçilince tahsilat formu açık gelir");
-  // Eski görünüm, kasa açıkken: "Teslim et" bugünkü gibi tek dokunuş (tahsilat ekranı yok).
+  // YD36: eski görünümde kasa açıkken "Teslim et" parasız teslim etmez, yeni görünümün tahsilat ekranını açar.
   const tk3 = await musteriBitir("", "300", "60");
+  await hav.goto(SITE + "/yaghane/havuzcu.html");
+  const havSatir = hav.locator("#biten .satir").filter({ hasText: tk3.kod });
+  await havSatir.waitFor();
+  check((await havSatir.innerText()).includes("Teslim ofiste") && (await havSatir.locator("button", { hasText: "Teslim et" }).count()) === 0, "kasa açık: havuzcuda Teslim et yok, 'Teslim ofiste' yazar");
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
   await ofis.waitForSelector("#biten-tablo tr", { state: "attached" });
   await ofis.evaluate(() => {
     document.getElementById("bitenler").open = true;
   });
-  const eskiSatir = ofis.locator("#biten-tablo tr").filter({ hasText: tk3.kod });
-  await eskiSatir.locator("button", { hasText: "Teslim et" }).click();
-  await ofis.waitForFunction((kod) => [...document.querySelectorAll("#biten-tablo tr")].some((tr) => tr.textContent.includes(kod) && tr.querySelector(".durum.teslim")), tk3.kod);
-  const ts3 = await db.prepare("SELECT id, teslim FROM sira WHERE kod = ?").bind(tk3.kod).first();
-  const tc3 = await db.prepare("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ?").bind(ts3.id).first();
-  check(Boolean(ts3.teslim) && tc3.n === 0 && !(await ofis.evaluate(() => location.hash)), "eski görünümde kasa açıkken de teslim bugünkü gibi (cari yok)");
   check(await ofis.locator("#ust-masraf-gir, #ust-tahsilat-al, #ozet-kasa").count() === 0, "eski görünümde kasa kısayolları ve kartı yok");
-  const kasaSonra = await db.prepare("SELECT COUNT(*) AS n FROM kasa_hareket h JOIN cari_hareket c ON c.id = h.cari_id WHERE c.sira_id = ?").bind(ts3.id).first();
-  check(kasaSonra.n === 0, "eski görünümde gövdesiz teslim kasaya yazmaz");
+  await ofis.locator("#biten-tablo tr").filter({ hasText: tk3.kod }).locator("button", { hasText: "Teslim et" }).click();
+  await ofis.waitForSelector("#teslim-et-yazdir");
+  const ts3 = await db.prepare("SELECT id, teslim FROM sira WHERE kod = ?").bind(tk3.kod).first();
+  check(!ts3.teslim && (await ofis.evaluate(() => location.hash)) === "#teslim/" + ts3.id, "eski görünümde kasa açıkken teslim tahsilat ekranına gider");
   // Kasa kapalı: yeni görünümde de teslim bugünkü gibi.
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#ayarlar");
   await ofis.waitForSelector("#kasa-anahtar[aria-pressed=true]");
@@ -1355,7 +1355,11 @@ try {
   await ofis.screenshot({ path: cikti + "/yd3-4-odeme.png", fullPage: true });
   await ofis.fill("#ofis-okutma .okutma-giris", e1.kod);
   await ofis.press("#ofis-okutma .okutma-giris", "Enter");
-  await bekleDb(async () => Boolean((await siraSatiri(e1.kod)).teslim), "ofiste etiket okutma teslim akışını açar");
+  // YD36: kasa açık; okutma parasız teslim etmez, tahsilat ekranını açar.
+  await ofis.waitForSelector("#teslim-et-yazdir");
+  check(!(await siraSatiri(e1.kod)).teslim, "ofiste etiket okutma tahsilatlı teslim ekranını açar");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.waitForSelector("#ofis-okutma:not(.gizli)");
   const yd3Dokum = JSON.stringify((await db.prepare("SELECT * FROM sira").all()).results);
   check(!yd3Dokum.includes("Etiket Deneme") && !yd3Dokum.includes("#l="), "YD3 sunucuda ad ve # parçası düz yok");
   // Bugünkü ekrana dön: tablet Liste, akış kapalı

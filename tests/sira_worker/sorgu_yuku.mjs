@@ -470,12 +470,15 @@ const GUN_ETKILEMEYEN_UCLAR = [
   await surumArttiMi("POST /api/yaghane/sira/:id/yag", () =>
     e.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/yag", { op_id: op(), yag_kg: 64 }, e.O, {}, e.simdi + 130000)
   );
+  // YD36: gövdesiz teslim yalnız kasa kapalıyken vardır.
+  e.db.exec("UPDATE yaghane SET kasa_acik=0 WHERE id=1");
   await surumArttiMi("POST /api/yaghane/sira/:id/teslim", () =>
     e.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/teslim", { op_id: op() }, e.O, {}, e.simdi + 140000)
   );
   await surumArttiMi("POST /api/yaghane/sira/:id/geri", () =>
     e.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/geri", { op_id: op(), beklenen: "teslim" }, e.O, {}, e.simdi + 150000)
   );
+  e.db.exec("UPDATE yaghane SET kasa_acik=1 WHERE id=1");
   await surumArttiMi("POST /api/yaghane/sira/:id/iptal", () =>
     e.istek("POST", "/api/yaghane/sira/" + s2.body.id + "/iptal", { op_id: op() }, e.O)
   );

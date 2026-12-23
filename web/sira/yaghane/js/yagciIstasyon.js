@@ -1149,7 +1149,7 @@ export function yagciIstasyonKur(b) {
           : "Gönderilmeyecek"
     );
     if (!k.duzenleme) {
-      ekle("TV çağrısı", "Yağınız çıktı · " + (k.siraNo || "–") + " · Ofise geçebilirsiniz (60 sn)");
+      ekle("TV çağrısı", "Sarı ekran: " + (k.siraNo || "–") + " · OFİSE GELİN (20 sn, sonra bir kez daha)");
     }
     if (k.hesap.kapSayisi > 0) {
       ekle("Ofis etiket kuyruğu", k.hesap.kapSayisi + " adet yağ etiketi hazır");

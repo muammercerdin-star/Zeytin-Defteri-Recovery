@@ -7,7 +7,7 @@ import { istasyonKur } from "./istasyon.js";
 import { yagciIstasyonKur } from "./yagciIstasyon.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
-import { yerYazisi } from "./okutmaHesap.js";
+import { onundekiler, yerYazisi } from "./okutmaHesap.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
 import { cihazIptalCevabiMi, cihazKilidiGeriKoy, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
 import { destekModu, destekOturumunuSonlandir, destekSuresiDolduMu, onbellekDestekTemizle } from "./destekGorunum.js";
@@ -437,6 +437,32 @@ function satirBilgisi(s, ad) {
   return b;
 }
 
+/** YD36: önünde bekleyen varken Başlat bir kez sorar (yanlış satıra basılınca sıra atlanmasın); 6 sn'de vazgeçer. */
+function baslatDugmesi(s) {
+  const b = dugme("Başlat", "ana kucuk", () => {
+    const onde = onundekiler(yerelGorunum(durum.veri ? durum.veri.sira : [], kuyruk.liste(), Date.now()), s).length;
+    if (onde > 0 && b.dataset.emin !== "1") {
+      b.dataset.emin = "1";
+      b.textContent = "Önünde " + onde + " kişi var · yine de başlat";
+      setTimeout(() => {
+        if (b.isConnected && b.dataset.emin === "1") {
+          delete b.dataset.emin;
+          b.textContent = "Başlat";
+        }
+      }, 6000);
+      return;
+    }
+    delete b.dataset.emin;
+    islem("baslat", s.id, "/api/yaghane/sira/" + s.id + "/baslat", {}, "Başlat · kod " + s.kod);
+  });
+  return b;
+}
+
+/** YD36: kasa açıkken teslim ve geri alması para yazdığı için yalnız ofistedir. */
+function teslimBurada() {
+  return !(durum.veri && durum.veri.ayar.kasa_acik);
+}
+
 function siradaSatiri(s, ad, ilk, son) {
   const satir = el("div", "satir");
   satir.append(el("div", "no", s.sira_no || "–"), satirBilgisi(s, ad));
@@ -453,7 +479,7 @@ function siradaSatiri(s, ad, ilk, son) {
       ciz(true);
     });
     diger.setAttribute("aria-label", "Diğer işlemler");
-    is.append(dugme("Başlat", "ana kucuk", () => islem("baslat", s.id, "/api/yaghane/sira/" + s.id + "/baslat", {}, "Başlat · kod " + s.kod)), yukari, asagi, diger);
+    is.append(baslatDugmesi(s), yukari, asagi, diger);
   }
   satir.append(is);
   const kap = el("div");
@@ -558,7 +584,7 @@ function yagBirimi() {
 
 /** Teslim geri al (30 dk içinde, iki dokunuş, çevrimdışı da kuyruğa girer). */
 function teslimGeriDugmesi(s) {
-  if (s.bekliyor || !teslimGeriAlinabilir(s, Date.now())) {
+  if (s.bekliyor || !teslimBurada() || !teslimGeriAlinabilir(s, Date.now())) {
     return null;
   }
   const dk = teslimGeriKalanDk(s, Date.now());
@@ -677,7 +703,10 @@ function bitenSatiri(s, ad) {
   if (durum.acik === anahtar) {
     return [satir, yagFormu(s)];
   }
-  if (s.yag_kg && !s.teslim && !s.bekliyor) {
+  if (s.yag_kg && !s.teslim && !s.bekliyor && !teslimBurada()) {
+    is.append(el("span", "not", "Teslim ofiste"));
+  }
+  if (s.yag_kg && !s.teslim && !s.bekliyor && teslimBurada()) {
     is.append(dugme("Teslim et", "ana kucuk", () => islem("teslim", s.id, "/api/yaghane/sira/" + s.id + "/teslim", {}, "Teslim · kod " + s.kod)));
   }
   if (!s.teslim) {

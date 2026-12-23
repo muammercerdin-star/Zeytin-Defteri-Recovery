@@ -1439,7 +1439,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const css3 = readFileSync(join(web, "yaghane/panel.css"), "utf8");
   check(/\.panel-ekstre-tablo tr\.ters td\.islem \{[^}]*font-style: italic/.test(css3), "ters kayıt satırı italik");
   const korunan = ["havuzcu.html", "tv.html", "js/havuzcu.js", "js/tv.js"].map((f) => readFileSync(join(web, "yaghane", f), "utf8")).join("");
-  check(!/kasa\.js|cari\.js|kasa_acik/.test(korunan), "havuzcu ve TV ekranları kasaya bağlanmadı");
+  check(!/kasa\.js|cari\.js/.test(korunan), "havuzcu ve TV ekranları kasaya bağlanmadı");
+  const hj36 = readFileSync(join(web, "yaghane/js/havuzcu.js"), "utf8");
+  check(hj36.includes('"Teslim ofiste"') && hj36.includes('" kişi var · yine de başlat"'), "YD36: havuzcuda kasa açıkken teslim yok, Başlat önündekileri sorar");
 }
 
 // ---------------------------------------------------------------- T4a: kasa hesabı (saf; ortak örnek kasa-ornek.json)

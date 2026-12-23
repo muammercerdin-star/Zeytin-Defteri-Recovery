@@ -1383,6 +1383,20 @@ async function sonucEkYaz(env, o, id, yag, asit) {
   }
 }
 
+/**
+ * YD36: kasa açıkken parası yazılmadan teslim olmaz (satır teslim görünür, borç hiçbir yerde görünmezdi). Teslim ofiste,
+ * tahsilat ekranından yapılır; eski kalmış sayfa ve çevrimdışı kuyruk da buraya takılır.
+ */
+async function parasizTeslimYasak(db, o) {
+  if (!(await kasaAyari(db, o.yaghane_id)).kasa_acik) {
+    return;
+  }
+  if (o.rol !== "ofis") {
+    throw new Hata(403, "YETKI_YOK", "Teslim ofiste yapılır; para orada yazılır.");
+  }
+  throw new Hata(409, "ISTEMCI_ESKI", "Bu teslimde para yazılmamış. Sayfayı yenileyip teslimi Teslim ve tahsilat ekranından yap.");
+}
+
 /** Yağ teslim edildi (yalnız bitmiş ve yağı yazılmış satır, bir kez). */
 async function teslimEt(env, o, id, simdi) {
   if (!(await sutunVar(env.DB, "sira", "teslim"))) {
@@ -3078,6 +3092,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       if (teslimKasaliMi(veri)) {
         return teslimKasali(env, o, id, veri, simdi, yazilanOlaylar);
       }
+      await parasizTeslimYasak(env.DB, o);
       return teslimEt(env, o, id, simdi);
     }
     return tasi(env, o, veri, id);
@@ -3967,6 +3982,10 @@ export const GERI_AL_MS = 30 * 60 * 1000;
 async function geriAl(env, o, veri, id, simdi) {
   // Teslimi geri al ("beklenen: teslim"): satır bitmiş kalır, teslim anı silinir.
   if (veri.beklenen === "teslim") {
+    // YD36: geri alma o teslimin cari ve kasa satırlarını da siler; kasa açıkken yalnız ofis yapar.
+    if (o.rol !== "ofis" && (await kasaAyari(env.DB, o.yaghane_id)).kasa_acik) {
+      throw new Hata(403, "YETKI_YOK", "Teslimi yalnız ofis geri alır; para kaydı da geri alınır.");
+    }
     let t = null;
     if (await sutunVar(env.DB, "sira", "teslim")) {
       t = await env.DB.prepare("SELECT teslim FROM sira WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'").bind(id, o.yaghane_id).first();

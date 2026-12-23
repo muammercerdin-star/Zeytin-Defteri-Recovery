@@ -495,10 +495,17 @@ let H1;
   simdi += 31 * DAKIKA;
   esit((await istek("POST", yolS(R11, "geri"), { op_id: op(), beklenen: "teslim" }, O)).body.hata, "GERI_SURE", "30 dakikadan sonra geri alınmaz");
   esit(await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ? AND silindi = 0", R11), 1, "süre dolunca satır yerinde");
-  // Gövdesiz teslimin geri alınması bugünkü gibi (cari satırı yok).
+  // YD36: kasa açıkken parası yazılmadan teslim olmaz; havuzcu ofisin paralı teslimini geri alıp parayı silemez.
   const R12 = await bitenSatir();
-  await istek("POST", yolS(R12, "teslim"), { op_id: op() }, H);
-  esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, H)).status, 200, "havuzcunun gövdesiz teslimi bugünkü gibi geri alınır");
+  const h12 = await istek("POST", yolS(R12, "teslim"), { op_id: op() }, H);
+  esit([h12.status, h12.body.hata], [403, "YETKI_YOK"], "kasa açık: havuzcu teslim edemez");
+  const o12 = await istek("POST", yolS(R12, "teslim"), { op_id: op() }, O);
+  esit([o12.status, o12.body.hata], [409, "ISTEMCI_ESKI"], "kasa açık: ofis de parasız teslim edemez");
+  esit(await sayi("SELECT COUNT(*) AS n FROM sira WHERE id = ? AND teslim IS NOT NULL", R12), 0, "reddedilen teslim yazılmaz");
+  await istek("POST", yolS(R12, "teslim"), { op_id: op(), uretici_id: U1, hareketler: [{ op_id: op(), veri_sifreli: sahte(830) }] }, O);
+  esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, H)).status, 403, "kasa açık: havuzcu teslimi geri alamaz");
+  esit(await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ? AND silindi = 0", R12), 1, "reddedilen geri alma parayı silmez");
+  esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, O)).status, 200, "ofis geri alır");
 }
 
 // ---------------------------------------------------------------- 12) sunucu tutar ya da isim görmez
