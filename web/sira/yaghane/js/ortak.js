@@ -376,6 +376,14 @@ export function el(etiket, sinif, metin) {
 /** YD36: "Emin misin" sorusu çıktıktan sonra bu süre içindeki dokunuş sayılmaz (yağlı elle çift dokunuş onay olmasın). */
 export const ONAY_KORUMA_MS = 700;
 
+/** Uyarının ilk gösterildiği anlar (onaylandiMi); hafıza nesnesine bağlıdır, nesne atılınca kaybolur. */
+const sorulmaAnlari = new WeakMap();
+
+/** Şu an kullanıcının gerçek bir dokunuşu mu işleniyor (betikten çağrı değil). */
+export function gercekDokunus() {
+  return Boolean(typeof window !== "undefined" && window.event && window.event.isTrusted);
+}
+
 export function dugme(metin, sinif, tik) {
   const b = el("button", sinif, metin);
   b.type = "button";
@@ -699,10 +707,15 @@ export function yagUyarisi(zeytinKg, yagLt) {
  */
 export function onaylandiMi(hafiza, anahtar, imza) {
   if (hafiza[anahtar] === imza) {
+    // YD37: uyarı görünür görünmez gelen ikinci dokunuş onay sayılmaz; uyarı ekranda kalır.
+    if (gercekDokunus() && Date.now() - (sorulmaAnlari.get(hafiza)?.[anahtar] || 0) < ONAY_KORUMA_MS) {
+      return false;
+    }
     delete hafiza[anahtar];
     return true;
   }
   hafiza[anahtar] = imza;
+  sorulmaAnlari.set(hafiza, { ...(sorulmaAnlari.get(hafiza) || {}), [anahtar]: Date.now() });
   return false;
 }
 

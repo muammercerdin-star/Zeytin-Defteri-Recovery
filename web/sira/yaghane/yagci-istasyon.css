@@ -501,7 +501,12 @@ html.nobet-cubuk-acik .yi-ekran {
   margin: 0;
   font-size: 26px;
   font-weight: 900;
+  color: #FFFFFF;
+  justify-content: center;
+  letter-spacing: 0;
 }
+
+.yi-y5-basari h2::after { display: none; }
 
 .yi-y5-basari p {
   margin: 6px 0 0;

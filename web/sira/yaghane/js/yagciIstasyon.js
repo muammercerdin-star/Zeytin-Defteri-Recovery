@@ -5,7 +5,7 @@
 import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import { dolumIslemleri, dolumKarari, okutulanCoz, satirBul, tusEkle, yagOku } from "./okutmaHesap.js";
-import { dugme, el, onaylandiMi, tartimYazi, yagSinirMetni, yagUyarisi } from "./ortak.js";
+import { dugme, el, onaylandiMi, tartimYazi, yagSinirMetni, yagUyarisi, gercekDokunus, ONAY_KORUMA_MS } from "./ortak.js";
 import { smsSayfaOzeti } from "./smsHesap.js";
 import {
   VARSAYILAN_YESIL_BIDON_LT,
@@ -340,6 +340,16 @@ export function yagciIstasyonKur(b) {
     });
   }
 
+  /** Değer değişti: eski onay da eski uyarı da geçersizdir (YD37: düzelen farkın kırmızı yazısı kalmasın). */
+  function onaySifirla() {
+    d.onay = {};
+    d.hata = "";
+    const eski = d.ekran ? d.ekran.querySelector("#yi-hata") : null;
+    if (eski) {
+      eski.remove();
+    }
+  }
+
   function y2Ilerle() {
     const s = satirGetir(d.satirId);
     if (!s) {
@@ -380,10 +390,15 @@ export function yagciIstasyonKur(b) {
     }
     d.hata = "";
     d.adim = "y4";
+    d.y4Ani = Date.now();
     cizEkran();
   }
 
   function onaylaVeGonder() {
+    // YD37: "Devam"a çift dokunuşun ikincisi, aynı yere gelen Onayla'ya basıp özeti okutmadan kaydetmesin.
+    if (gercekDokunus() && Date.now() - Number(d.y4Ani || 0) < ONAY_KORUMA_MS) {
+      return;
+    }
     const s = satirGetir(d.satirId);
     const v = veri();
     if (!s || !v) {
@@ -697,7 +712,7 @@ export function yagciIstasyonKur(b) {
       const btn = dugme(t, "yi-tus", () => {
         d.tus = tusEkle(d.tus, t);
         d.farkOnay = false;
-        d.onay = {};
+        onaySifirla();
         d.hata = "";
         cizEkran();
       });
@@ -726,7 +741,7 @@ export function yagciIstasyonKur(b) {
         d.doluAdet -= 1;
         yesilFabrikaKirp();
         d.farkOnay = false;
-        d.onay = {};
+        onaySifirla();
         cizEkran();
       }
     });
@@ -738,7 +753,7 @@ export function yagciIstasyonKur(b) {
       if (d.doluAdet < ADET_EN_COK) {
         d.doluAdet += 1;
         d.farkOnay = false;
-        d.onay = {};
+        onaySifirla();
         cizEkran();
       }
     });
@@ -768,7 +783,7 @@ export function yagciIstasyonKur(b) {
       d.yarimMetin = yarimGiris.value;
       yesilFabrikaKirp();
       d.farkOnay = false;
-      d.onay = {};
+      onaySifirla();
       d.hata = "";
       const guncelSatir = satirGetir(d.satirId) || s;
       durumKutusunuGuncelle(guncelSatir, durumKutu, ileri, soruKutu, fabOzet);
@@ -922,7 +937,7 @@ export function yagciIstasyonKur(b) {
         if (d.teneke16Adet > 0) {
           d.teneke16Adet -= 1;
           d.farkOnay = false;
-          d.onay = {};
+          onaySifirla();
           cizEkran();
         }
       });
@@ -933,7 +948,7 @@ export function yagciIstasyonKur(b) {
         if (d.teneke16Adet < ADET_EN_COK) {
           d.teneke16Adet += 1;
           d.farkOnay = false;
-          d.onay = {};
+          onaySifirla();
           cizEkran();
         }
       });
@@ -951,7 +966,7 @@ export function yagciIstasyonKur(b) {
         if (d.bidon5Adet > 0) {
           d.bidon5Adet -= 1;
           d.farkOnay = false;
-          d.onay = {};
+          onaySifirla();
           cizEkran();
         }
       });
@@ -962,7 +977,7 @@ export function yagciIstasyonKur(b) {
         if (d.bidon5Adet < ADET_EN_COK) {
           d.bidon5Adet += 1;
           d.farkOnay = false;
-          d.onay = {};
+          onaySifirla();
           cizEkran();
         }
       });

@@ -1236,3 +1236,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Teslim edilmiş ama cari satırı olmayan sıra "Parası yazılmadı" rozeti ve "Parasını yaz" düğmesi alır; bu satırda 30 dakika sınırı aranmaz (`parasizTeslimMi`).
 - Havuzcu listesinde Başlat, önünde bekleyen varsa sorar. `dugme` (ortak.js): "emin misin" sorusundan sonraki 700 ms içindeki dokunuş sayılmaz; bütün iki dokunuşlu düğmelerde geçerlidir.
 - Yağ sınırı yazısı tek yerde (`yagSinirMetni`); havuz okutmasında "Geri al" 10 saniye.
+
+## YD37 — Yağcı istasyonu düzeltmeleri (zs-83)
+
+- `onaylandiMi` (ortak.js): uyarı çıktıktan sonraki 700 ms içindeki gerçek dokunuş onay sayılmaz; "yeniden bas" isteyen bütün formlarda geçerlidir. Y4 "Onayla" da ekran açıldıktan 700 ms sonra çalışır.
+- Tank ya da bidon değişince eski fark uyarısı kalkar (`onaySifirla`). Y5 "Kaydedildi" yazısı beyaz.

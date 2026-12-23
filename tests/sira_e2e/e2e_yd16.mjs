@@ -281,9 +281,11 @@ try {
   await ekranDenetle(dolum, "Y4");
 
   // Y5: kaydet + 10 dk düzeltme (280 → 276 lt, yarım 24 lt)
+  await dolum.waitForTimeout(800);
   await dolum.click("#yi-onayla-gonder");
   await dolum.waitForSelector("#yi-y5-siradaki");
   await ekranDenetle(dolum, "Y5");
+  check((await dolum.evaluate(() => getComputedStyle(document.querySelector(".yi-y5-basari h2")).color)) === "rgb(255, 255, 255)", "YD37: 'Kaydedildi' yazısı beyaz");
   await dolum.waitForTimeout(400);
   await dolum.click("#yi-y5-duzelt");
   await dolum.waitForSelector("#yi-tank-gosterge");
@@ -294,6 +296,7 @@ try {
   await dolum.fill("#yi-yarim", "24");
   await dolum.click("#yi-y2-devam");
   await dolum.waitForSelector("#yi-onayla-gonder");
+  await dolum.waitForTimeout(800);
   await dolum.click("#yi-onayla-gonder");
   await dolum.waitForSelector("#yi-y5-siradaki");
   const y5Duz = await dolum.textContent("#yagci-istasyon");
@@ -312,12 +315,21 @@ try {
   }
   const farkDugme1 = await dolum.textContent("#yi-y2-devam");
   check(farkDugme1.includes("Tank doğru"), "Y2: farkta ana düğme 'Tank doğru'");
+  // YD37: hızlı çift dokunuş uyarıyı geçmez; fark düzelince eski uyarı kalkar.
+  await dolum.dblclick("#yi-y2-devam");
+  await dolum.waitForTimeout(200);
+  check(await dolum.isVisible("#yi-hata") && !(await dolum.isVisible("#yi-onayla-gonder").catch(() => false)), "YD37: çift dokunuş fark uyarısını geçmez");
+  await dolum.fill("#yi-yarim", "35");
+  check((await dolum.locator("#yi-hata").count()) === 0 && (await dolum.textContent("#yi-durum-kutu")).includes("tutuyor"), "YD37: fark düzelince kırmızı uyarı kalkar");
+  await dolum.fill("#yi-yarim", "");
   await dolum.click("#yi-y2-devam");
   await dolum.waitForSelector("#yi-hata");
+  await dolum.waitForTimeout(800);
   await dolum.click("#yi-y2-devam");
   await dolum.waitForSelector("#yi-onayla-gonder");
   const y4Fark = await dolum.textContent("#yagci-istasyon");
   check(y4Fark.includes("Tank doğru onaylandı"), "Y4: tank farkı onayı özetlenir");
+  await dolum.waitForTimeout(800);
   await dolum.click("#yi-onayla-gonder");
   await dolum.waitForSelector("#yi-y5-siradaki");
   await dolum.click("#yi-y5-siradaki");
@@ -349,6 +361,7 @@ try {
   await dolum.waitForSelector("#yi-onayla-gonder");
   const y4Yesil = await dolum.textContent("#yagci-istasyon");
   check(y4Yesil.includes("1'i fabrikadan") && y4Yesil.includes("7 adet etiket"), "YD16.1 Y4: '1'i fabrikadan' ve 7 etiket");
+  await dolum.waitForTimeout(800);
   await dolum.click("#yi-onayla-gonder");
   await dolum.waitForSelector("#yi-y5-siradaki");
   const y5Yesil = await dolum.textContent("#yagci-istasyon");
