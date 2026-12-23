@@ -1222,3 +1222,9 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Müşteri adı kutuları `adKutusu.js` kullanır: 60 harf ve 80 bayt (sunucudaki `AD_DESENI` 84 bayta kadar alır; Türkçe harf 2 bayt).
   Sığmayan harf kutuya girmez ve altta not çıkar. Klavye harf birleştirirken metne dokunulmaz.
 - Test: `yd34_tv.mjs`, `yd34_ad.mjs`, `test.mjs`; e2e: `e2e_yd25.mjs`. Göç yok, sunucu değişmedi.
+
+## YD35 — TV son kontrol düzeltmeleri (zs-81)
+
+- Üretici kartından ötekine geçerken önceki müşterinin borcu ve Tahsilat düğmesi, veri yenilenene kadar ekranda kalıyordu; artık "Müşteri kartı açılıyor…" yazar (`kasaSayfa`, `yeniKart`).
+- `gosterilenGun`: gün, yuvarlanmış saate göre bulunur (23:52 → "yarın 00:00", "bugün 00:00" değil). Çiftçi sayfası ve panel aynı işlevi kullanır.
+- TV: "Boş tartım bekleniyor" sıradaki kartta sarı ve iri, listede beyaz. `adBoyu` harf sayısına değil, adın iki satıra sığmasına bakar. 900 pikselden dar ekranda düğmeler kartın üstünde değil, bandın üstündedir.

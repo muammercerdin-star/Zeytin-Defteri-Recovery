@@ -112,7 +112,8 @@ export function gunOneki(ms, simdi) {
 
 /** Gün ekiyle birlikte yuvarlanmış saat: "12:00", "yarın 12:00" ya da "Perşembe 12:00". */
 export function gosterilenGun(ms, simdi) {
-  const on = gunOneki(ms, simdi);
+  // Gün, yazılan (yuvarlanmış) saate göre bulunur: 23:52 "00:00" diye yazılır ve o artık yarındır.
+  const on = gunOneki(yukariYuvarla(ms), simdi);
   const saat = gosterilenSaat(ms);
   return on ? on + " " + saat : saat;
 }

@@ -167,6 +167,15 @@ check(kap.bul("teslim-uretici-degistir") === null, "yeni müşterinin teslimi a�
 check(kap.textContent.includes("hazırlanıyor"), "cari yüklenirken 'Teslim ekranı hazırlanıyor…' yazılır: " + kap.textContent);
 check(basliklar[basliklar.length - 1] === "Teslim ve tahsilat", "başlıkta önceki müşterinin adı kalmaz");
 
+// YD35: üretici kartında da önceki müşterinin borcu ve düğmeleri kalmaz.
+const kartKabi = KA.kasaKabi("uretici");
+const eskiKart = document.createElement("button");
+eskiKart.id = "kart-tahsilat";
+kartKabi.append(eskiKart);
+void KA.kasaSayfa("uretici", 12);
+check(kartKabi.bul("kart-tahsilat") === null && kartKabi.textContent.includes("açılıyor"), "yeni müşterinin kartı açılırken önceki müşterinin Tahsilat düğmesi kalmaz: " + kartKabi.textContent);
+void KA.kasaSayfa("teslim-et", 7);
+
 // ===================================================================== 2) Eski çizim yeni ekranın üstüne yazmaz
 let coz = null;
 adBekleyen = { promise: new Promise((r) => (coz = r)) };

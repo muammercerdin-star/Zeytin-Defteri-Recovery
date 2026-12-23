@@ -159,14 +159,35 @@ export function onundeMetni(indeks) {
   return onde === 0 ? "Sıradaki" : onde + " kişi";
 }
 
-/** Uzun adlar iki satıra iner ve küçülür, kesilmez. ek: adın yanındaki "dünden" notu da yer tutar. */
-export function adBoyu(ad, ek = "") {
-  const uzunluk = String(ad || "").length + Math.ceil(String(ek || "").length * 0.7);
-  if (uzunluk > 55) {
-    return " en-uzun";
+/** Ad, satırı bu kadar harf alan sütunda kelimeler bölünmeden iki satıra sığar mı (YD35). */
+function ikiSatiraSigar(kelimeler, satirHarf) {
+  let satir = 1;
+  let dolu = 0;
+  for (const kelime of kelimeler) {
+    if (kelime.length > satirHarf) {
+      return false;
+    }
+    const yeni = dolu ? dolu + 1 + kelime.length : kelime.length;
+    if (yeni > satirHarf) {
+      satir += 1;
+      dolu = kelime.length;
+    } else {
+      dolu = yeni;
+    }
   }
-  if (uzunluk > 40) {
-    return " cok-uzun";
+  return satir <= 2;
+}
+
+/** Uzun adlar iki satıra iner; yalnız sığmayınca küçülür, kesilmez. ek: adın yanındaki "dünden" notu da yer tutar. */
+export function adBoyu(ad, ek = "") {
+  const ekHarf = Math.ceil(String(ek || "").length * 0.8);
+  const kelimeler = String(ad || "").trim().split(/\s+/).filter(Boolean);
+  const uzunluk = String(ad || "").length + ekHarf;
+  if (ekHarf) {
+    kelimeler.push("x".repeat(ekHarf));
+  }
+  if (uzunluk > 20 && !ikiSatiraSigar(kelimeler, 25)) {
+    return ikiSatiraSigar(kelimeler, 31) ? " cok-uzun" : " en-uzun";
   }
   if (uzunluk > 20) {
     return " uzun";

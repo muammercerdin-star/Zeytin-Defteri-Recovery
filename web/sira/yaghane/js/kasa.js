@@ -808,6 +808,7 @@ export async function kasaSayfa(sayfa, kimlik) {
     return;
   }
   const yeniTeslim = sayfa === "teslim-et" && onceki !== sayfa + "|" + k.kimlik;
+  const yeniKart = sayfa === "uretici" && onceki !== sayfa + "|" + k.kimlik;
   if (!k.yuklendi || sayfa !== "teslim-et" || yeniTeslim) {
     if (!k.yuklendi) {
       bekleCiz(kap, "Cari kayıtları bu bilgisayarda çözülüyor…");
@@ -816,6 +817,10 @@ export async function kasaSayfa(sayfa, kimlik) {
       // görünmesin ve ona yazılmasın (yazılan, yeni form çizilince silinirdi).
       baslik("Teslim ve tahsilat", null);
       bekleCiz(kap, "Teslim ekranı hazırlanıyor…");
+    } else if (yeniKart) {
+      // YD35: önceki müşterinin borcu ve Tahsilat düğmesi yeni müşterinin sayfasında bir an bile durmasın.
+      baslik("Üretici", null);
+      bekleCiz(kap, "Müşteri kartı açılıyor…");
     }
     await cariYukle();
     if (k.sayfa !== sayfa || k.kimlik !== (kimlik === undefined ? null : kimlik)) {

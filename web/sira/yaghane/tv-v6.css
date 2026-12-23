@@ -38,6 +38,10 @@ html.tv-v6 .tv2-alt-ust { position: relative; top: calc(2.4 * var(--u)); z-index
 html.tv-v6 .tv2-dugmeler { flex: 0 0 auto; background: var(--tv6-zemin); border-radius: 12px; padding: 0 8px; }
 html.tv-v6 .tv2-uyari { padding: 0 calc(1.4 * var(--u)); font-size: calc(2.3 * var(--u)); background: var(--tv6-zemin); }
 html.tv-v6 body.tv.bosta .tv2-dugmeler:not(:focus-within) button { display: none; }
+/* YD35: dar ekranda düğmeler sıradaki kartı örtmesin, bandın üstünde dursun */
+@media (max-width: 900px) {
+  html.tv-v6 body.tv:not(.bosta) .tv2-dugmeler { position: fixed; right: 8px; bottom: calc(8 * var(--u)); }
+}
 
 /* Sıradaki müşteri: üstünde boydan boya şerit olan sabit kart */
 html.tv-v6 .tv2-kahraman {
@@ -57,7 +61,7 @@ html.tv-v6 .tv2-kahraman .tv2-ad-metin.uzun { font-size: calc(5 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-ad-metin.cok-uzun { font-size: calc(4.2 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-ad-metin.en-uzun { font-size: calc(3.4 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-kg { font-size: calc(6 * var(--u)); }
-html.tv-v6 .tv2-kahraman .tv2-kg.bekliyor { font-size: calc(3.8 * var(--u)); }
+html.tv-v6 .tv2-kahraman .tv2-kg.bekliyor { font-size: calc(4.4 * var(--u)); font-weight: 800; color: var(--tv6-sari); }
 html.tv-v6 .tv2-kahraman .tv2-brut { font-size: calc(3.8 * var(--u)); }
 html.tv-v6 .tv2-kahraman-alt { margin: 0; padding: 0 calc(2.6 * var(--u)) calc(1 * var(--u)); font-size: calc(3 * var(--u)); }
 html.tv-v6 .tv2-kahraman.durakli { border-color: var(--tv-kehribar); background: #2E2410; box-shadow: none; }
@@ -96,7 +100,7 @@ html.tv-v6 .tv2-ad-metin.en-uzun { font-size: calc(3.2 * var(--u)); }
 html.tv-v6 .tv2-gelis { display: inline-block; margin-left: calc(1.4 * var(--u)); padding: 0 calc(.9 * var(--u)); border: calc(.2 * var(--u)) solid var(--tv6-sari); border-radius: calc(.9 * var(--u)); color: var(--tv6-sari); font-size: calc(3 * var(--u)); font-weight: 700; line-height: 1.2; text-transform: none; white-space: nowrap; vertical-align: middle; }
 html.tv-v6 .tv2-kilo { display: flex; flex-direction: column; align-items: flex-end; gap: calc(.35 * var(--u)); }
 html.tv-v6 .tv2-kg { font-size: calc(5.2 * var(--u)); line-height: 1.02; }
-html.tv-v6 .tv2-kg.bekliyor { font-size: calc(3.2 * var(--u)); font-weight: 600; color: #A9B8C6; }
+html.tv-v6 .tv2-kg.bekliyor { font-size: calc(3.3 * var(--u)); font-weight: 700; color: #FFFFFF; }
 html.tv-v6 .tv2-brut { font-size: calc(3.5 * var(--u)); font-weight: 600; line-height: 1.05; color: #D3DEE8; white-space: nowrap; font-variant-numeric: tabular-nums; }
 html.tv-v6 .tv2-onunde { font-size: calc(5.2 * var(--u)); font-weight: 800; text-align: right; white-space: nowrap; }
 html.tv-v6 .tv2-bos { font-size: calc(3.4 * var(--u)); padding: calc(3 * var(--u)) 0; }

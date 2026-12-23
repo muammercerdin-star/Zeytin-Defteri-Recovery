@@ -1808,8 +1808,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(T.kiloParcalari({ kg: 1240, brut_kg: 1240, dara_kg: null }), { brut: "Brüt 1.240 kg", net: "Boş tartım bekleniyor", bekliyor: true }, "boş tartım yoksa brüt net diye yazılmaz");
   esit(T.kiloParcalari({ kg: 450 }), { brut: "", net: "450 kg", bekliyor: false }, "elle girilende brüt uydurulmaz");
   esit(T.kiloParcalari({ kg: 0 }).net, "", "kilo yoksa boş");
-  esit([T.adBoyu("Hatice Yılmaz"), T.adBoyu("Gülay Çetinkayalar"), T.adBoyu("Abdurrahman Karaosmanoğlu"), T.adBoyu("A".repeat(41)), T.adBoyu("A".repeat(60))], ["", " orta", " uzun", " cok-uzun", " en-uzun"], "uzun ad küçülür");
+  esit([T.adBoyu("Hatice Yılmaz"), T.adBoyu("Gülay Çetinkayalar"), T.adBoyu("Abdurrahman Karaosmanoğlu"), T.adBoyu("A".repeat(28)), T.adBoyu("A".repeat(60))], ["", " orta", " uzun", " cok-uzun", " en-uzun"], "uzun ad küçülür");
   esit(T.adBoyu("Gülay Çetinkaya", "önceki günden"), " uzun", "adın yanındaki not da yer tutar");
+  esit([T.adBoyu("Test Muhammed Abdurrahman Kurmacaoğulları"), T.adBoyu("Test Muhammed Abdurrahman Kurmacaoğulları", "önceki günden")], [" uzun", " cok-uzun"], "YD35: iki satıra sığan ad küçülmez");
 
   // 2) KVKK ad seçimi
   esit(T.adSecimi("Selami Karak", false, "4821"), "Selami K.", "varsayılan gizlilikte ad kısaltılır");

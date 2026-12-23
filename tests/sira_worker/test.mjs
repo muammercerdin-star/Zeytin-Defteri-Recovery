@@ -67,6 +67,8 @@ esit(oncekiGun("2026-03-01"), "2026-02-28", "önceki gün");
   esit(gunOneki(T + 9 * GUN_MS, T), "1 Ara", "bir haftadan uzak: tarih");
   esit(gosterilenGun(T + 2 * SAAT, T), "13:00", "aynı gün yalnız saat");
   esit(gosterilenGun(T + 20 * SAAT + 23 * DAKIKA, T), "yarın 07:30", "ertesi gün: gün + saat");
+  esit(gosterilenGun(Date.parse("2026-12-23T20:52:00Z"), Date.parse("2026-12-23T18:15:00Z")), "yarın 00:00", "23:52 gece yarısına yuvarlanınca yarın yazar");
+  esit(gosterilenGun(Date.parse("2026-12-23T20:22:00Z"), Date.parse("2026-12-23T18:15:00Z")), "23:30", "gece yarısından önce yuvarlanan aynı gün");
   // Gece: Pazar 23:00'te tahmin Pazartesi 01:00 ise çiftçiye "yarın" demeli (takvim günü, yağhane günü değil).
   const gece = Date.parse("2026-11-22T20:00:00Z");
   esit(gunOneki(Date.parse("2026-11-22T22:00:00Z"), gece), "yarın", "gece yarısını aşan tahmin yarın");
