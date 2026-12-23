@@ -51,13 +51,14 @@ html.tv-v6 .tv2-kahraman-etiket {
 html.tv-v6 .tv2-kahraman-satir { align-items: center; gap: calc(2.6 * var(--u)); min-height: calc(10 * var(--u)); padding: calc(.6 * var(--u)) calc(2.6 * var(--u)); }
 html.tv-v6 .tv2-kahraman-ad { display: flex; align-items: center; gap: calc(2.6 * var(--u)); flex: 1 1 auto; }
 html.tv-v6 .tv2-kahraman .tv2-no { flex: 0 0 auto; align-self: center; min-width: calc(15 * var(--u)); padding: 0 calc(1.2 * var(--u)); background: var(--tv6-yesil); font-size: calc(7.6 * var(--u)); line-height: calc(9.4 * var(--u)); border-radius: calc(1.5 * var(--u)); }
-html.tv-v6 .tv2-kahraman .tv2-ad-metin { font-size: calc(6.6 * var(--u)); }
+html.tv-v6 .tv2-kahraman .tv2-ad-metin { font-size: calc(7.8 * var(--u)); }
+html.tv-v6 .tv2-kahraman .tv2-ad-metin.orta { font-size: calc(6.6 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-ad-metin.uzun { font-size: calc(5 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-ad-metin.cok-uzun { font-size: calc(4.2 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-ad-metin.en-uzun { font-size: calc(3.4 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-kg { font-size: calc(6 * var(--u)); }
 html.tv-v6 .tv2-kahraman .tv2-kg.bekliyor { font-size: calc(3.8 * var(--u)); }
-html.tv-v6 .tv2-kahraman .tv2-brut { font-size: calc(3.2 * var(--u)); }
+html.tv-v6 .tv2-kahraman .tv2-brut { font-size: calc(3.8 * var(--u)); }
 html.tv-v6 .tv2-kahraman-alt { margin: 0; padding: 0 calc(2.6 * var(--u)) calc(1 * var(--u)); font-size: calc(3 * var(--u)); }
 html.tv-v6 .tv2-kahraman.durakli { border-color: var(--tv-kehribar); background: #2E2410; box-shadow: none; }
 html.tv-v6 .tv2-kahraman.durakli .tv2-kahraman-etiket { background: var(--tv-kehribar); color: #171100; }
