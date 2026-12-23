@@ -815,6 +815,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     esit(T.yeniHazirlar(null, T.yagiHazirlar(sira, 1000)), [], "ilk açılışta geçmiş anons okunmaz");
     esit(T.yeniHazirlar(new Set([1]), T.yagiHazirlar(sira, 1000)).map((s) => s.id), [4], "yalnız yeni hazır olan okunur");
     esit(T.anonsMetni(23, "Ayşe D."), "Sıra 23, Ayşe D., yağınız hazır.", "anons metni");
+    esit([T.okunusAdi("HASAN ÖRNEK"), T.okunusAdi("ışıl çağlayan"), T.okunusAdi("Kod 4821")], ["Hasan Örnek", "Işıl Çağlayan", "Kod 4821"], "ad okunacak biçime çevrilir");
     const tvK = readFileSync(join(js2, "tv.js"), "utf8");
     const tvKod = tvK.replace(/\/\/.*$/gm, "");
     check(!/\b(kasa|tel(efon)?|plaka)\b/i.test(tvKod), "TV kodunda kasa, telefon ve plaka gösterimi yok");
@@ -1866,7 +1867,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   }
   check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(tvJs), "tv.js satır içi stil ve HTML kullanmaz (CSP)");
   check(tvJs.includes('api("/api/yaghane/gun")') && !/\/api\/yaghane\/tv/.test(tvJs), "tv.js mevcut /api/yaghane/gun ucunu kullanır");
-  check(tvJs.includes("adlar.set(s.id, await kisaAd(v, s))"), "sesli anons her zaman kısa adı okur");
+  check(tvJs.includes("cagriAdlari.set(s.id, await gosterilenAd(v, s))"), "sesli anons ekranda yazan adı okur");
   check(tvCss.includes(".tv2-kahraman.durakli") && tvCss.includes(".tv2-buyuk { text-transform: uppercase; }"), "tv.css duraklama ve Türkçe büyük harf kuralı");
   check(tvCss.includes("prefers-reduced-motion: reduce"), "tv.css hareket azaltma kuralı");
   for (const renk of ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber"]) {

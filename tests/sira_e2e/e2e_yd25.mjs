@@ -83,6 +83,9 @@ await tv.mouse.move(300,300);await tv.click("#ses");check(await tv.isHidden("#tv
 await tv.mouse.click(300,700);check((await tv.isHidden("#tv-ses-kapali"))&&(await tv.textContent("#ses")).includes("Ses açık"),"ekrana dokununca ses açılır");
 await tv.click("#ayar");await tv.check("#ayar-tam-ad");await tv.click("#ayar-form button[type=submit]");check((await V("#ayar-tam-ad-not")).includes("Salondaki herkes")&&!(await V("#liste")).toLocaleLowerCase("tr").includes("denizli"),"tam ad önce sorar");await tv.screenshot({path:E+"y25-tamad.png"});
 await tv.click("#ayar-form button[type=submit]");await tv.waitForFunction(()=>document.getElementById("liste").textContent.includes("Abdurrahman Denemeoğlu"));await tv.waitForTimeout(5000);await tv.screenshot({path:E+"y27-tamad.png"});
+const cn=await tv.evaluate(()=>{window.__soz=[];window.speechSynthesis.speak=(u)=>window.__soz.push(u.text);const li=[...document.querySelectorAll("#liste .tv2-satir")].find((x)=>x.textContent.includes("Abdurrahman"));return Number(li.querySelector(".tv2-no").textContent);});
+await db.prepare("UPDATE sira SET durum='bitti', bitis="+Date.now()+", yag_kg=60 WHERE sira_no = "+cn).run();await db.prepare("UPDATE yaghane SET veri_surum = veri_surum + 1").run();
+await tv.waitForFunction(()=>window.__soz.length>0,null,{timeout:20000});const soz=await tv.evaluate(()=>window.__soz);check(soz[0]==="Sıra "+cn+", Muhammed Abdurrahman Denemeoğlu, yağınız hazır.","tam ad açıkken ses soyadı da okur: "+soz.join("|"));
 // YD29: çiftçi istemezse TV'de yalnız kod
 await don("sira");await p.waitForSelector("#tablo tr");await p.waitForTimeout(800);
 const gs=p.locator("#tablo tr",{hasText:"Kemal"}).first();await gs.locator("button",{hasText:"⋯"}).click();await p.locator("button",{hasText:"TV'de adını gizle"}).click();

@@ -791,8 +791,8 @@ function esit(a, b, m) {
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(SURUM, "zs-76", "surum.js SURUM = zs-76");
-  esit(swSurum, "zs-76", "sw.js SURUM = zs-76");
+  esit(SURUM, "zs-77", "surum.js SURUM = zs-77");
+  esit(swSurum, "zs-77", "sw.js SURUM = zs-77");
   for (const dosya of [
     "/yaghane/yagci-istasyon.css",
     "/yaghane/js/yagciHesap.js",

@@ -1193,3 +1193,7 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 ### YD30 — TV listesi durmadan akar (zs-76)
 
 - Kullanıcı kararı: YD28'deki satır satır durma kalktı. Akış tarayıcı animasyonudur (`kaymaYenile`, `akisSuresi`, `akisAni`); satırlar yenilenince ve müşteri eklenince aynı yerden sürer.
+
+### YD31 — Sesli çağrı ekrandaki adı okur (zs-77)
+
+- Tam ad açıksa ad soyad, kapalıysa kısa ad, "adı görünmesin" işaretliyse yalnız kod okunur (`gosterilenAd`, `okunusAdi`).

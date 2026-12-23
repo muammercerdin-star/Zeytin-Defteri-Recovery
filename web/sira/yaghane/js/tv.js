@@ -2,7 +2,7 @@
 // Yağı yazılan müşteri tam ekran sarı çağrıyla ("YAĞINIZ HAZIR") ve "dıt dıt" sesiyle çağrılır; başka bölüm yoktur.
 // İsimler bu bilgisayarda çözülür ve kısaltılır ("Ayşe D."); sunucuya isim gitmez. "Tam ad göster" yalnız bu
 // tarayıcıda açılır, varsayılan kapalıdır. Satırda net (varsa brüt) kilo görünür; kasa sayısı, telefon ve plaka yazılmaz.
-// Sesli okuma her zaman kısa adı söyler. Ses için bir kez "Sesi aç"a basılır.
+// Sesli okuma ekranda yazan adı söyler: tam ad açıksa ad soyad, kapalıysa kısa ad, gizliyse kod. Ses için bir kez "Sesi aç"a basılır.
 // Karşılama ve duyuru yazısı "zd_tv_ayar" anahtarında, yalnız bu tarayıcıda durur.
 import { adCoz, kisalt } from "./anahtar.js";
 import { api, cihazAnahtari, depo, el, kesintiBeklemedeMi, kg } from "./ortak.js";
@@ -112,8 +112,17 @@ export function yeniHazirlar(onceki, simdiki) {
   return simdiki.filter((s) => !onceki.has(s.id));
 }
 
+/** Ses motoru büyük harfli adı harf harf okumasın: "HASAN ÖRNEK" → "Hasan Örnek". */
+export function okunusAdi(ad) {
+  return String(ad || "")
+    .trim()
+    .split(/\s+/)
+    .map((k) => k.charAt(0).toLocaleUpperCase("tr-TR") + k.slice(1).toLocaleLowerCase("tr-TR"))
+    .join(" ");
+}
+
 export function anonsMetni(siraNo, ad) {
-  return "Sıra " + siraNo + ", " + ad + ", yağınız hazır.";
+  return "Sıra " + siraNo + ", " + okunusAdi(ad) + ", yağınız hazır.";
 }
 
 function ikiHane(n) {
@@ -338,11 +347,7 @@ async function tamAdCoz(v, s) {
   return ad;
 }
 
-/** Anons ve kısaltılmış gösterim: her zaman kısa ad. */
-async function kisaAd(v, s) {
-  return adSecimi(await tamAdCoz(v, s), false, s.kod);
-}
-
+/** Ekranda yazan ve sesle okunan ad. */
 async function gosterilenAd(v, s) {
   return adSecimi(await tamAdCoz(v, s), tamAdAcikMi(durum.ayar, v.ayar), s.kod);
 }
@@ -706,15 +711,15 @@ function cagriCiz(v) {
     kutu.setAttribute("role", "alert");
     document.body.append(kutu);
   }
-  const adlar = durum.cagriAdlari.get(aktif.id) || { gorunen: "Kod " + aktif.satir.kod, kisa: "" };
-  const imza = aktif.id + "|" + aktif.basla + "|" + adlar.gorunen;
+  const ad = durum.cagriAdlari.get(aktif.id) || "Kod " + aktif.satir.kod;
+  const imza = aktif.id + "|" + aktif.basla + "|" + ad;
   if (imza !== durum.cagriImza) {
     durum.cagriImza = imza;
     kutu.textContent = "";
     kutu.append(
       el("p", "tv2-cagri-ust", "YAĞINIZ HAZIR"),
       el("p", "tv2-cagri-no", String(aktif.satir.sira_no || "–")),
-      el("p", "tv2-cagri-ad tv2-buyuk" + adBoyu(adlar.gorunen), adlar.gorunen),
+      el("p", "tv2-cagri-ad tv2-buyuk" + adBoyu(ad), ad),
       el("p", "tv2-cagri-alt", "OFİSE GELİN")
     );
     kutu.classList.remove("gizli");
@@ -722,7 +727,7 @@ function cagriCiz(v) {
   const calinacak = aktif.id + "|" + aktif.basla;
   if (calinacak !== durum.calinan) {
     durum.calinan = calinacak;
-    cagriSesi(anonsMetni(aktif.satir.sira_no, adlar.kisa || adlar.gorunen));
+    cagriSesi(anonsMetni(aktif.satir.sira_no, ad));
   }
 }
 
@@ -744,11 +749,9 @@ async function ekranCiz(v) {
   // Önce bütün adlar çözülür, sonra ekran tek seferde çizilir (yarım çizim görünmez).
   const simdi = Date.now() + durum.saatFarki;
   const hazir = yagiHazirlar(v.sira, simdi);
-  const adlar = new Map();
   const cagriAdlari = new Map();
   for (const s of hazir) {
-    adlar.set(s.id, await kisaAd(v, s));
-    cagriAdlari.set(s.id, { kisa: adlar.get(s.id), gorunen: await gosterilenAd(v, s) });
+    cagriAdlari.set(s.id, await gosterilenAd(v, s));
   }
   // YD17.2 (C7): Ekranda aynı kısaltmaya düşen isimler kodla ayırt edilir.
   const satirlar = ayniAdlariAyirt(await siraModeli(v));
