@@ -12,9 +12,7 @@ import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
 const YENILEME_MS = 10000;
 const SAAT_MS = 5000;
 export const BOSTA_MS = 4000;
-const KAYMA_BEKLE_MS = 4000;
-const SATIR_BEKLE_MS = 2200;
-const SATIR_KAYMA_MS = 700;
+const KAYMA_HIZ_VH = 3.5;
 const SAYFA_MS = 8000;
 const SERIT_HIZ_VH = 9;
 const AD_BELLEK_EN_COK = 500;
@@ -51,7 +49,7 @@ const durum = {
   tarife: "",
 };
 const adBellek = new Map();
-const kayma = { imza: null, y: 0, tur: 0, bekleyen: 0, sayfa: 0, son: 0, aktif: false, duraklar: [], hedef: null, bas: 0, gecen: 0 };
+const kayma = { imza: null, tur: 0, sure: 0, akis: null, y: 0, sayfa: 0 };
 const serit = { animasyon: null };
 let d = null;
 
@@ -284,16 +282,19 @@ export function seritMaddeleri(ayar, kisaAd, tarife = "") {
   return (tarife ? [tarife, "SAATLER YAKLAŞIKTIR, DEĞİŞEBİLİR."] : []).concat(duyuruMaddeleri(ayar.duyuru), [not]);
 }
 
-/** Liste satır satır kayar: y'den sonraki satırın yeri; son satırdan sonra turun sonu (başa dönüş). */
-export function siradakiDurak(duraklar, y, tur) {
-  const sonraki = (duraklar || []).find((d) => d > y + 1 && d < tur - 1);
-  return sonraki === undefined ? tur : sonraki;
+/** Listenin bir turunun süresi (ms): saniyede ekran yüksekliğinin %3,5'i, en az 12 piksel. */
+export function akisSuresi(tur, ekranYuksekligi) {
+  const hiz = Math.max(12, (Number(ekranYuksekligi || 0) * KAYMA_HIZ_VH) / 100);
+  return Math.round((Math.max(0, tur) / hiz) * 1000);
 }
 
-/** Yumuşak geçiş: 0–1 arası oranı yavaş başlayıp yavaş biten orana çevirir. */
-export function yumusakOran(oran) {
-  const t = Math.min(1, Math.max(0, Number(oran) || 0));
-  return t * t * (3 - 2 * t);
+/** Tur uzunluğu değişince (müşteri eklendi/çıktı) akış aynı yerden sürsün: yeni turdaki an (ms). */
+export function akisAni(gecen, eskiSure, eskiTur, yeniSure, yeniTur) {
+  if (!(eskiSure > 0) || !(eskiTur > 0) || !(yeniTur > 0)) {
+    return 0;
+  }
+  const y = ((gecen % eskiSure) / eskiSure) * eskiTur;
+  return ((y % yeniTur) / yeniTur) * yeniSure;
 }
 
 /** Önceki fabrika gününden kalan müşterinin notu; bugünse boş. */
@@ -543,33 +544,56 @@ function listeCiz(satirlar, yenidenOlc) {
   kaymaYenile();
 }
 
-/** Liste pencereye sığıyorsa sabit durur; taşıyorsa ikinci kopya açılır ve kayma konumu korunarak sürer. */
+function akisDurdur() {
+  if (kayma.akis) {
+    kayma.akis.forEach((a) => a.cancel());
+  }
+  kayma.akis = null;
+  kayma.sure = 0;
+}
+
+/**
+ * Liste pencereye sığıyorsa sabit durur; taşıyorsa ikinci kopya açılır ve liste hiç durmadan akar (YD30).
+ * Akışı tarayıcının kendi animasyonu yürütür: sayfa meşgulken de takılmaz. Satırlar yenilenince akış sürer.
+ * Cihazda "hareketi azalt" açıksa (ya da animasyon desteği yoksa) liste sayfa sayfa çevrilir.
+ */
 function kaymaYenile() {
   const pencere = $("pencere");
   const liste = $("liste");
   const kopya = $("liste-kopya");
-  kopya.classList.add("gizli");
   if (pencere.clientHeight <= 0 || liste.offsetHeight <= pencere.clientHeight + 1) {
-    kayma.aktif = false;
-    kayma.hedef = null;
-    kayma.y = 0;
+    akisDurdur();
+    kopya.classList.add("gizli");
     kayma.tur = 0;
+    kayma.y = 0;
     pencere.scrollTop = 0;
     return;
   }
   kopya.classList.remove("gizli");
-  kayma.tur = kopya.offsetTop - liste.offsetTop;
-  kayma.duraklar = [...liste.children].map((li, sira) => (sira ? li.offsetTop - liste.offsetTop : 0));
-  // Yarım kalan geçiş tamamlanmış sayılır; ekran hep bir satırın başında durur.
-  const yer = kayma.hedef === null ? kayma.y : kayma.hedef;
-  kayma.hedef = null;
-  kayma.y = yer >= kayma.tur - 1 ? 0 : Math.max(0, ...kayma.duraklar.filter((d) => d <= yer + 1));
-  if (!kayma.aktif) {
-    kayma.aktif = true;
-    kayma.bekleyen = KAYMA_BEKLE_MS;
-    kayma.sayfa = 0;
+  const tur = kopya.offsetTop - liste.offsetTop;
+  if (azHareket() || typeof liste.animate !== "function") {
+    akisDurdur();
+    kayma.tur = tur;
+    return;
   }
-  pencere.scrollTop = kayma.y;
+  const sure = akisSuresi(tur, window.innerHeight);
+  if (kayma.akis && Math.abs(tur - kayma.tur) < 1 && sure === kayma.sure) {
+    return;
+  }
+  const an = kayma.akis ? akisAni(Number(kayma.akis[0].currentTime) || 0, kayma.sure, kayma.tur, sure, tur) : 0;
+  akisDurdur();
+  pencere.scrollTop = 0;
+  kayma.y = 0;
+  kayma.tur = tur;
+  kayma.sure = sure;
+  kayma.akis = [liste, kopya].map((e) => {
+    const a = e.animate(
+      [{ transform: "translate3d(0, 0, 0)" }, { transform: "translate3d(0, -" + tur + "px, 0)" }],
+      { duration: sure, iterations: Infinity, easing: "linear" }
+    );
+    a.currentTime = an;
+    return a;
+  });
 }
 
 function sayfaCevir(dt) {
@@ -582,39 +606,14 @@ function sayfaCevir(dt) {
   if (kayma.y >= kayma.tur) {
     kayma.y = 0;
   }
+  $("pencere").scrollTop = kayma.y;
 }
 
-function satirKaydir(dt) {
-  if (kayma.hedef === null) {
-    kayma.bas = kayma.y;
-    kayma.hedef = siradakiDurak(kayma.duraklar, kayma.y, kayma.tur);
-    kayma.gecen = 0;
+/** Yalnız sayfa sayfa çevirme için (akış yokken). */
+function kaymaKare() {
+  if (!kayma.akis && kayma.tur > 0) {
+    sayfaCevir(1000);
   }
-  kayma.gecen += dt;
-  kayma.y = kayma.bas + (kayma.hedef - kayma.bas) * yumusakOran(kayma.gecen / SATIR_KAYMA_MS);
-  if (kayma.gecen < SATIR_KAYMA_MS) {
-    return;
-  }
-  const basaDondu = kayma.hedef >= kayma.tur;
-  kayma.y = basaDondu ? 0 : kayma.hedef;
-  kayma.hedef = null;
-  kayma.bekleyen = basaDondu ? KAYMA_BEKLE_MS : SATIR_BEKLE_MS;
-}
-
-function kaymaKare(zaman) {
-  const dt = kayma.son ? Math.min(zaman - kayma.son, 100) : 0;
-  kayma.son = zaman;
-  if (kayma.aktif && kayma.tur > 0) {
-    if (kayma.bekleyen > 0) {
-      kayma.bekleyen -= dt;
-    } else if (azHareket()) {
-      sayfaCevir(dt);
-    } else {
-      satirKaydir(dt);
-    }
-    $("pencere").scrollTop = kayma.y;
-  }
-  window.requestAnimationFrame(kaymaKare);
 }
 
 function maddeCiz(kap, metin, gizli) {
@@ -1042,7 +1041,7 @@ function baslat() {
       yukle();
     }
   }, YENILEME_MS);
-  window.requestAnimationFrame(kaymaKare);
+  setInterval(kaymaKare, 1000);
   yukle();
 }
 

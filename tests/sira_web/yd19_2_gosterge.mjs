@@ -305,8 +305,8 @@ esit(H.kasaDevirMetni(null, 10000), "Önceki kapanış yok · bugün 100", "önc
   const css = oku(yag, "v6.css");
   const kurallar = css.replace(/\/\*[\s\S]*?\*\//g, "").split("}").map((r) => r.split("{")[0].trim()).filter((r) => r && !r.startsWith("@"));
   check(kurallar.every((r) => r.split(",").every((s) => s.trim().startsWith("html.yeni-panel") || s.trim().startsWith("@media"))), "v6.css kuralları yalnız yeni görünümde");
-  esit(SURUM, "zs-75", "surum.js = zs-75");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-75";'), "sw.js = zs-75");
+  esit(SURUM, "zs-76", "surum.js = zs-76");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-76";'), "sw.js = zs-76");
 }
 
 // ===================================================================== 13) Sahte DOM ile gerçek çizim (v6Gosterge)

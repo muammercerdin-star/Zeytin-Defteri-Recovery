@@ -1189,3 +1189,7 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - `goc-ad-gizli.sql`: `sira.ad_gizli` (1 = TV'de yalnız kod). `POST /api/yaghane/sira/:id/ekran-ad {gizli}`; yeni müşteride `ad_gizli: true`. `/gun` → `ayar.ad_gizli` ve satırda `ad_gizli`.
 - Göç yokken işaret görünmez ve TV'de tam ad açılmaz (`tamAdAcikMi`): KVKK metni 1.3 çiftçiye bu hakkı söyler.
 - KVKK metni Sürüm 1.3 · 23 Aralık 2026 (kullanıcı onayladı). Uygulamadaki metinler sonraki APK'da denetlenir.
+
+### YD30 — TV listesi durmadan akar (zs-76)
+
+- Kullanıcı kararı: YD28'deki satır satır durma kalktı. Akış tarayıcı animasyonudur (`kaymaYenile`, `akisSuresi`, `akisAni`); satırlar yenilenince ve müşteri eklenince aynı yerden sürer.

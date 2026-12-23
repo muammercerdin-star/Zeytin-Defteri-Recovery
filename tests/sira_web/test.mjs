@@ -1838,8 +1838,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(T.seritMaddeleri(varsayilan, "", "SIKIM ÜCRETİ: x")[0], "SIKIM ÜCRETİ: x", "ücret şeridin başında");
 
   // 4) Otomatik kayma adımı ve liste imzası
-  esit([T.siradakiDurak([0, 104, 204], 0, 300), T.siradakiDurak([0, 104, 204], 104, 300), T.siradakiDurak([0, 104, 204], 204, 300)], [104, 204, 300], "liste satır satır kayar, sonda başa döner");
-  esit([T.yumusakOran(0), T.yumusakOran(0.5), T.yumusakOran(2)], [0, 0.5, 1], "yumuşak geçiş");
+  esit([T.akisSuresi(1080, 1000), T.akisSuresi(120, 100)], [30857, 10000], "akış hızı ekran yüksekliğine göre, en az 12 px/sn");
+  esit([T.akisAni(15000, 10000, 200, 5000, 100), T.akisAni(2500, 10000, 200, 20000, 400), T.akisAni(5, 0, 0, 10, 10)], [0, 2500, 0], "tur değişince akış aynı yerden sürer");
   esit([T.gelisGunuNotu("2026-12-23", "2026-12-23"), T.gelisGunuNotu("2026-12-22", "2026-12-23"), T.gelisGunuNotu("2026-12-20", "2026-12-23"), T.gelisGunuNotu(null, "2026-12-23")], ["", "dünden", "önceki günden", ""], "dünden kalan belli olur");
   const imzaA = T.listeImzasi([{ no: 11, ad: "Eyüp Ş.", kilo: "NET: 1.118 kg" }]);
   const imzaB = T.listeImzasi([{ no: 11, ad: "Eyüp Ş.", kilo: "NET: 1.118 kg" }]);
