@@ -591,7 +591,7 @@ function esit(a, b, m) {
   esit(C.borclulariSuz(b.liste, "otuz").map((x) => x.uretici.id), [1], 'P7b: "30 günü geçenler" süzgeci yalnız 45 günlük borçluyu döner');
   esit(C.borclulariSuz(b.liste, "hepsi").length, 3, 'P7b: "hepsi" tüm borçluları döner');
   const kasaJs = readFileSync(join(js, "kasa.js"), "utf8");
-  check(kasaJs.includes('"Borç yaşı"') && kasaJs.includes("30 günü geçenler"), 'P7b: kasa.js Veresiye defterinde "Borç yaşı" ve "30 günü geçenler" var');
+  check(kasaJs.includes('"Kaç gündür borçlu"') && kasaJs.includes("30 günü geçenler"), 'P7b: kasa.js Veresiye defterinde "Borç yaşı" ve "30 günü geçenler" var');
 
   // P7(c): Makine ve bakım sayfası, kasadaki "bakim" (Bakım/arıza) masraflarını çifte saymadan toplar
   const bakimKayitlar = [
@@ -621,10 +621,10 @@ function esit(a, b, m) {
   check(tvCss.includes("visibility: hidden"), "P7d: tv.css bosta durumunda düğmeleri tamamen gizler");
   check(tvJs.includes("imzaCiz()") && tvCss.includes(".tv2-imza"), "P7e: tv.js sade imzayı dinamik ekler ve tv.css biçimlendirir");
 
-  // Sürüm zs-77
+  // Sürüm zs-78
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SR.SURUM, "zs-77", "YD18.3 sürüm: surum.js = zs-77");
-  check(sw.includes('const SURUM = "zs-77";'), "YD18.3 sürüm: sw.js = zs-77");
+  esit(SR.SURUM, "zs-78", "YD18.3 sürüm: surum.js = zs-78");
+  check(sw.includes('const SURUM = "zs-78";'), "YD18.3 sürüm: sw.js = zs-78");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");

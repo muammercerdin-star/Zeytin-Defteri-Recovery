@@ -20,7 +20,7 @@ import {
   kantarSesAcikOku, netKiloHesapla, plakaAnahtar, plakaBicimle, plakaEslesmeBul,
   plakaIndeksiKur, serialSupported,
 } from "./kantar.js";
-import { ureticiHizliEkle, ureticiListesiAl, ureticiPlakaGuncelle, ureticilerYukle } from "./kasa.js";
+import { ayniAdSorusu, ureticiHizliEkle, ureticiListesiAl, ureticiPlakaGuncelle, ureticilerYukle } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
 import { bagliIslemKuyruga, yedekAl, yedekGeriKoy, yeniKayitKuyruga } from "./cevrimdisiKuyruk.js";
 import { adMaskele } from "./maske.js";
@@ -576,6 +576,9 @@ function ureticiSeciciKutusu({ baslik, seciliId, onSec, onIptal, bekleyenOp, idO
   yeniKoy.maxLength = 40;
   yeniKoy.autocomplete = "off";
   const yeniKaydet = dugme("Ekle ve seç", "ana kucuk", async () => {
+    if (!ayniAdSorusu(yeniKutu, yeniKaydet, yeniAd.value, onSec)) {
+      return;
+    }
     const eskiMetin = yeniKaydet.textContent;
     yeniKaydet.disabled = true;
     yeniKaydet.textContent = "Kaydediliyor…";

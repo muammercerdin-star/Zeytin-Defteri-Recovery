@@ -79,14 +79,22 @@ function bosYer(liste, istenen) {
   return basla;
 }
 
-/** Her müşteri iki kez çağrılır: hemen ve 2 dakika sonra. Çağrılar üst üste binmez; süresi geçenler düşer. */
+/**
+ * Her müşteri iki kez çağrılır: hemen ve 2 dakika sonra. Çağrılar üst üste binmez; süresi geçenler düşer.
+ * YD32: ilk çağrı beklemez; henüz başlamamış tekrar çağrıları (tekrar: true) onun arkasına kayar.
+ */
 export function cagriEkle(liste, idler, simdi) {
-  const yeni = (liste || []).filter((c) => c.son > simdi);
-  for (const istenen of [simdi, simdi + CAGRI_TEKRAR_MS]) {
-    for (const id of idler) {
-      const basla = bosYer(yeni, istenen);
-      yeni.push({ id, basla, son: basla + CAGRI_MS });
-    }
+  const kalan = (liste || []).filter((c) => c.son > simdi);
+  const yeni = kalan.filter((c) => !c.tekrar || c.basla <= simdi);
+  const tekrarlar = kalan.filter((c) => c.tekrar && c.basla > simdi).map((c) => ({ id: c.id, istenen: c.basla }));
+  for (const id of idler) {
+    const basla = bosYer(yeni, simdi);
+    yeni.push({ id, basla, son: basla + CAGRI_MS, tekrar: false });
+    tekrarlar.push({ id, istenen: Math.max(basla, simdi) + CAGRI_TEKRAR_MS });
+  }
+  for (const t of tekrarlar.sort((a, b) => a.istenen - b.istenen)) {
+    const basla = bosYer(yeni, t.istenen);
+    yeni.push({ id: t.id, basla, son: basla + CAGRI_MS, tekrar: true });
   }
   return yeni.sort((a, b) => a.basla - b.basla);
 }

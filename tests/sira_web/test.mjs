@@ -1315,8 +1315,10 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(Cr.bakiye(coz), { kurus: 235000, eksik: 1 }, "çözülemeyen satır sayılır ama tutara girmez (eksik uyarısı)");
   // Üretici kartı özetleri.
   const oz = Cr.ureticiOzeti(hareketler, g("12-05"));
+  esit([...Cr.okunamayanHaritasi([{ id: 1, uretici_id: 7, cozulemedi: true }, { id: 2, uretici_id: 7, cozulemedi: true, silindi: 1 }, { id: 3, uretici_id: 8, tutar_kurus: 5, yon: "B" }])], [[7, 1]], "borcu bilinmeyen üretici (okunamayan satır)");
+  esit(Cr.ayniAdliUreticiler([{ id: 1, ad: "DENEME YILDIRIM" }, { id: 2, ad: "Deneme Yıldırımlı" }, { id: 3, ad: "x", cozulemedi: true }], " deneme  yıldırım ").map((u) => u.id), [1], "aynı ad: harf ve boşluk duyarsız, parça eşleşmez");
   esit([oz.bakiye, oz.sikim, oz.kg, oz.yag, oz.randiman, oz.para, oz.yagIle, oz.hakYag, oz.sezon], [235000, 3, 2450, 520, 4.7, 2, 1, 13.6, 2026], "üretici kartı: bakiye, 3 sıkım, 2.450 kg, 520 lt, ort. randıman 4,7, 2 para · 1 yağ, hak 13,6 lt");
-  esit([Cr.odemeSekliYazi(oz), Cr.uzunTarih(oz.sonOdeme)], ["2 para · 1 yağ", "4 Aralık"], "ödeme şekli ve son ödeme (düzeltilen tahsilat sayılmaz)");
+  esit([Cr.odemeSekliYazi(oz), Cr.uzunTarih(oz.sonOdeme)], ["2 kez parayla · 1 kez yağla", "4 Aralık"], "ödeme şekli ve son ödeme (düzeltilen tahsilat sayılmaz)");
   esit([Cr.sezonBaslangici(g("12-04")).yil, Cr.sezonBaslangici(Date.parse("2027-03-01T10:00:00+03:00")).yil, Cr.sezonBaslangici(Date.parse("2026-08-31T10:00:00+03:00")).yil, Cr.sezonBaslangici(Date.parse("2026-09-01T00:30:00+03:00")).yil], [2026, 2026, 2025, 2026], "sezon 1 Eylül'de başlar (Türkiye saati)");
   esit(Cr.ureticiOzeti(hareketler, Date.parse("2027-09-05T10:00:00+03:00")).sikim, 0, "yeni sezonda sıkım sayısı sıfırlanır, bakiye sürer");
 
@@ -1781,12 +1783,15 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const t0 = 100 * 60 * 60 * 1000;
     const S = 1000;
     const tek = T.cagriEkle([], [1], t0);
-    esit(tek, [{ id: 1, basla: t0, son: t0 + 20 * S }, { id: 1, basla: t0 + 120 * S, son: t0 + 140 * S }], "çağrı iki kez: hemen ve 2 dk sonra");
+    esit(tek, [{ id: 1, basla: t0, son: t0 + 20 * S, tekrar: false }, { id: 1, basla: t0 + 120 * S, son: t0 + 140 * S, tekrar: true }], "çağrı iki kez: hemen ve 2 dk sonra");
     const cok = T.cagriEkle(tek, [2, 3], t0 + 5 * S);
     check(cok.every((c, i) => i === 0 || c.basla >= cok[i - 1].son + T.CAGRI_ARA_MS) && cok.length === 6, "çağrılar üst üste binmez: " + JSON.stringify(cok.map((c) => [c.id, (c.basla - t0) / S])));
     const cs = [{ id: 1, durum: "bitti", bitis: t0 - 9 * 60 * S, yag_kg: 80, sira_no: 7 }];
     esit(T.aktifCagri(tek, cs, t0 + S).satir.sira_no, 7, "geç yazılan yağ da çağrılır");
     esit([T.aktifCagri(tek, cs, t0 + 30 * S), T.aktifCagri(tek, [{ ...cs[0], teslim: 1 }], t0 + 125 * S), T.aktifCagri(tek, [{ ...cs[0], yag_kg: null }], t0 + S)], [null, null, null], "arada, teslimde ve yağ yazılmamışken çağrı yok");
+    // YD32: yeni müşteri, öncekinin tekrarını beklemez; tekrar arkaya kayar.
+    const once = T.cagriEkle(tek, [9], t0 + 119 * S);
+    esit(once.map((c) => [c.id, (c.basla - t0) / S]), [[9, 119], [1, 142], [9, 239]], "ilk çağrı tekrarın önüne geçer");
     esit(T.cagriEkle(tek, [], t0 + 130 * S).length, 1, "biten çağrı düşer");
   }
   // YD25: gece yarısından sonra Türkiye günü (UTC'de hâlâ önceki gün), önündeki kişi, ölçülen yağ, çağrı yazısı

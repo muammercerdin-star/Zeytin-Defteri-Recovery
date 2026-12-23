@@ -12,6 +12,7 @@ import {
   YAGLA_ODEME_KAPALI_MESAJ, yaglaOdemeAcikMi,
   kiloDuzeltmeHesabi, kiloDuzeltmeKaydi, kiloDuzeltmeOnayMetni, odemeRozetleri,
   ayniKisininDigerBekleyenleri, bekleyenDigerKayitUyarisi,
+  aramaAnahtari, ayniAdliUreticiler, okunamayanHaritasi,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, fazlaTahsilatSorusu, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
@@ -584,6 +585,68 @@ function ureticiBul(id) {
 
 function ureticiBakiyesi(id) {
   return bakiye(ureticininHareketleri(k.hareketler, id)).kurus;
+}
+
+/** Listelerde borç: okunamayan kaydı olan kişide rakam yerine "Bilinmiyor" (0 yazmak yanıltır). */
+function borcHucresi(kurus, okunamayan) {
+  if (okunamayan) {
+    return el("td", "panel-kasa-bilinmiyor panel-kasa-bakiye", "Bilinmiyor");
+  }
+  return el("td", (borcluSinifi(kurus) ? borcluSinifi(kurus) + " " : "") + "panel-kasa-bakiye", bakiyeYaz(kurus));
+}
+
+function okunamayanUyarisi(sayi, ekMetin) {
+  return el("p", "uyari", sayi + " kayıt bu bilgisayarda açılmıyor. " + ekMetin + " Kayıtlar silinmedi, başka bir fabrika anahtarıyla yazılmış; patrona haber ver.");
+}
+
+/**
+ * YD32: aynı adla ikinci kart sorusu. Aynı adlı kart yoksa ya da kullanıcı "Yine de" dediyse true. Yoksa forma
+ * uyarı, var olan kartların düğmeleri ve "Yine de yeni kart aç" konur (false). Ad değişince soru kalkar.
+ */
+export function ayniAdSorusu(form, kaydet, ad, sec) {
+  const eski = form.querySelector("[data-ayni-ad]");
+  const anahtar = aramaAnahtari(ad);
+  const kaldir = (kutu) => {
+    kaydet.textContent = kutu.dataset.dugmeAdi;
+    kaydet.classList.add("ana");
+    kutu.remove();
+  };
+  if (eski && eski.dataset.ayniAd === anahtar) {
+    if (Date.now() - Number(eski.dataset.zaman) < 700) {
+      return false;
+    }
+    kaldir(eski);
+    return true;
+  }
+  if (eski) {
+    kaldir(eski);
+  }
+  const ayni = ayniAdliUreticiler(k.ureticiler, ad);
+  if (!ayni.length) {
+    return true;
+  }
+  const okunamayan = okunamayanHaritasi(k.hareketler);
+  const kutu = el("div", "uyari panel-ayni-ad");
+  kutu.setAttribute("role", "alert");
+  kutu.dataset.ayniAd = anahtar;
+  kutu.dataset.zaman = String(Date.now());
+  kutu.dataset.dugmeAdi = kaydet.textContent;
+  kutu.append(el("p", null, "Bu adla kart zaten var. İkinci kart açarsan borcu ikiye bölünür."));
+  for (const u of ayni.slice(0, 4)) {
+    const borc = okunamayan.get(Number(u.id)) ? "borcu bilinmiyor" : bakiyeCumlesi(ureticiBakiyesi(u.id));
+    const b = dugme("Bu kartı kullan: " + u.ad + (u.koy ? " · " + u.koy : "") + " · " + borc, "ana", () => sec(u));
+    b.dataset.varOlan = String(u.id);
+    kutu.append(b);
+  }
+  kaydet.before(kutu);
+  kaydet.textContent = "Başka kişi, yeni kart aç";
+  kaydet.classList.remove("ana");
+  form.addEventListener("input", () => {
+    if (kutu.parentNode) {
+      kaldir(kutu);
+    }
+  }, { once: true });
+  return false;
 }
 
 /** Yeni üretici: şifreli kayıt, op_id tekrarında aynı satır (bekleyenOp yeniden denemede aynı kalır). */
@@ -1409,6 +1472,17 @@ function ureticiSecici(s) {
   }));
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
+    const varOlan = (u) => {
+      t.ureticiId = u.id;
+      t.oneri = false;
+      t.yeniAcik = false;
+      t.secimAcik = false;
+      ureticiSecimiCiz(s);
+      teslimGuncelle();
+    };
+    if (!ayniAdSorusu(form, kaydet, adG.giris.value, varOlan)) {
+      return;
+    }
     kaydet.disabled = true;
     const r = await ureticiEkle(adG.giris.value, koyG.giris.value, t.yeniOp);
     kaydet.disabled = false;
@@ -2037,6 +2111,10 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
     return;
   }
   const { nesneler, hesap } = teslimIcerigi(s, h);
+  if (!yalnizKaydet) {
+    // YD32: üretici kartında "yağı teslim edildi" yazar (şifreli içerikte; teslim geri alınırsa satır da düşer).
+    nesneler[0].teslim = true;
+  }
   const iz = JSON.stringify([t.ureticiId, nesneler]);
   if (t.oplarIzi !== iz) {
     t.oplar = nesneler.map(() => islemKimligi());
@@ -2287,13 +2365,19 @@ function ureticilerCiz(kap) {
   }
   const tablo = el("table", "kart-tablo panel-kasa-tablo");
   const bas = el("tr");
-  for (const ad of ["Üretici", "Köy", "Bakiye", "Bu sezon sıkım"]) {
+  const koyVar = k.ureticiler.some((u) => u.koy);
+  const okunamayan = okunamayanHaritasi(k.hareketler);
+  for (const ad of ["Üretici", ...(koyVar ? ["Köy"] : []), "Borcu", "Bu sezon sıkım"]) {
     bas.append(el("th", null, ad));
   }
   const thead = el("thead");
   thead.append(bas);
   const govde = el("tbody");
   tablo.append(thead, govde);
+  const eksikSayisi = bakiye(k.hareketler).eksik;
+  if (eksikSayisi) {
+    kap.append(okunamayanUyarisi(eksikSayisi, "Bu kişilerin borcu \"Bilinmiyor\" yazar."));
+  }
   const kutu = el("div", "tablo-kutu");
   kutu.append(tablo);
   kap.append(kutu);
@@ -2308,13 +2392,17 @@ function ureticilerCiz(kap) {
       ad.append(...telefonMaskesi(u));
       const b = bakiyeler.get(Number(u.id)) || 0;
       const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, u.id), Date.now());
-      tr.append(ad, el("td", null, u.koy || "–"), el("td", (borcluSinifi(b) ? borcluSinifi(b) + " " : "") + "panel-kasa-bakiye", bakiyeYaz(b)), el("td", null, oz.sikim ? oz.sikim + " kez" : "–"));
+      tr.append(ad);
+      if (koyVar) {
+        tr.append(el("td", "bilgi-h", u.koy || ""));
+      }
+      tr.append(borcHucresi(b, okunamayan.get(Number(u.id))), el("td", "bilgi-h", oz.sikim ? oz.sikim + " kez" : ""));
       govde.append(tr);
     }
     if (!liste.length) {
       const tr = el("tr");
       const td = el("td", "not", k.ureticiler.length ? "Eşleşen üretici yok." : "Henüz üretici yok. Teslim ekranında ya da \"+ Yeni üretici\" ile eklenir.");
-      td.colSpan = 4;
+      td.colSpan = koyVar ? 4 : 3;
       tr.append(td);
       govde.append(tr);
     }
@@ -2335,9 +2423,16 @@ function ureticiFormu(kap) {
   const kaydet = el("button", "ana", "Üreticiyi ekle");
   kaydet.type = "submit";
   form.append(adG.kutu, koyG.kutu, kaydet);
-  form.append(el("p", "not", "Telefon numarası istenmez ve tutulmaz. Ad ve köy bu bilgisayarda şifrelenir."));
+  form.append(el("p", "not", "Telefon gerekmez; istersen sonra kartına eklersin."));
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
+    const varOlan = (u) => {
+      l.yeniAcik = false;
+      window.location.hash = "#uretici/" + u.id;
+    };
+    if (!ayniAdSorusu(form, kaydet, adG.giris.value, varOlan)) {
+      return;
+    }
     kaydet.disabled = true;
     const r = await ureticiEkle(adG.giris.value, koyG.giris.value, l.bekleyen);
     kaydet.disabled = false;
@@ -2361,6 +2456,7 @@ function cariCiz(kap) {
   const b = borclular(k.ureticiler, k.hareketler, simdi);
   const otuzGecen = borclulariSuz(b.liste, "otuz");
   const gosterilen = borclulariSuz(b.liste, k.cariFiltre);
+  const eksik = bakiye(k.hareketler).eksik;
   const kartlar = el("div", "panel-ozet-kartlar");
   const kart = (ad, deger, alt) => {
     const a = el("article", "panel-ozet-kart");
@@ -2371,13 +2467,12 @@ function cariCiz(kap) {
     return a;
   };
   kartlar.append(
-    kart("Toplam veresiye", tlYaz(b.toplam), "borçlu üreticilerin toplamı"),
+    kart("Toplam veresiye", tlYaz(b.toplam), eksik ? "en az; açılmayan kayıtlar hariç" : "borçlu üreticilerin toplamı"),
     kart("Borçlu üretici", String(b.liste.length), k.ureticiler.length + " üreticiden" + (otuzGecen.length ? " · " + otuzGecen.length + " kişi >" + BORC_YASI_ESIK_GUN + " gün" : ""))
   );
   kap.append(kartlar);
-  const eksik = bakiye(k.hareketler).eksik;
   if (eksik) {
-    kap.append(el("p", "uyari", eksik + " kayıt bu bilgisayarın anahtarıyla okunamadı; bakiyeler eksik olabilir."));
+    kap.append(okunamayanUyarisi(eksik, okunamayanHaritasi(k.hareketler).size + " kişinin borcu bu toplamda eksik olabilir."));
   }
   const suzgec = el("div", "panel-kasa-filtreler");
   suzgec.id = "cari-suzgec";
@@ -2398,7 +2493,10 @@ function cariCiz(kap) {
 
   const tablo = el("table", "kart-tablo panel-kasa-tablo");
   const bas = el("tr");
-  for (const ad of ["Üretici", "Köy", "Bakiye", "Borç yaşı", "Son ödeme"]) {
+  const koyVar = gosterilen.some((x) => x.uretici.koy);
+  const okunamayan = okunamayanHaritasi(k.hareketler);
+  const sutunlar = ["Üretici", ...(koyVar ? ["Köy"] : []), "Borcu", "Kaç gündür borçlu", "Son ödeme", ""];
+  for (const ad of sutunlar) {
     bas.append(el("th", null, ad));
   }
   const thead = el("thead");
@@ -2412,29 +2510,38 @@ function cariCiz(kap) {
     const oz = ureticiOzeti(ureticininHareketleri(k.hareketler, x.uretici.id), simdi);
     let yasYazi = "–";
     if (x.borcYasiGun !== null && x.borcYasiGun !== undefined) {
-      yasYazi = x.borcYasiGun === 0 ? "Bugün" : x.borcYasiGun + " gün";
+      yasYazi = x.borcYasiGun === 0 ? "Bugün" : x.borcYasiGun + " gündür";
     }
     const yasSinif = x.borcYasiGun !== null && x.borcYasiGun > BORC_YASI_ESIK_GUN ? "panel-kasa-b" : null;
-    tr.append(
-      ad,
-      el("td", null, x.uretici.koy || "–"),
-      el("td", "panel-kasa-b panel-kasa-bakiye", bakiyeYaz(x.bakiye)),
-      el("td", yasSinif, yasYazi),
-      el("td", null, oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "–")
-    );
+    const tahsil = dugme("Tahsilat al", "kucuk", () => {
+      k.tahsilatSecimi = true;
+      window.location.hash = "#uretici/" + x.uretici.id;
+    });
+    const tahsilHucre = el("td", "panel-kasa-tahsil");
+    tahsilHucre.append(tahsil);
+    const yasHucre = el("td", "bilgi-h" + (yasSinif ? " " + yasSinif : ""), yasYazi);
+    const odemeHucre = el("td", "bilgi-h", oz.sonOdeme ? uzunTarih(oz.sonOdeme) : "Hiç ödemedi");
+    if (oz.sonOdeme) {
+      odemeHucre.dataset.etiket = "Son ödeme";
+    }
+    tr.append(ad);
+    if (koyVar) {
+      tr.append(el("td", "bilgi-h", x.uretici.koy || ""));
+    }
+    tr.append(borcHucresi(x.bakiye, okunamayan.get(Number(x.uretici.id))), yasHucre, odemeHucre, tahsilHucre);
     govde.append(tr);
   }
   if (!gosterilen.length) {
     const tr = el("tr");
     const td = el("td", "not", k.cariFiltre === "otuz" ? "30 günü geçen borçlu üretici yok." : "Borçlu üretici yok.");
-    td.colSpan = 5;
+    td.colSpan = sutunlar.length;
     tr.append(td);
     govde.append(tr);
   }
   tablo.append(thead, govde);
   const kutu = el("div", "tablo-kutu");
   kutu.append(tablo);
-  kap.append(kutu, el("p", "not", "Bakiyeler bu bilgisayarda çözülen kayıtlardan hesaplanır."));
+  kap.append(kutu);
 }
 
 // ---------------------------------------------------------------- Üretici kartı (#uretici/:id)
@@ -2477,27 +2584,27 @@ function ureticiKartCiz(kap, id) {
   };
   const ozYagsiz = yagsizNotu(oz.yagsiz);
   const yagAlt = oz.randiman
-    ? "ort. randıman " + String(oz.randiman).replace(".", ",") + (ozYagsiz ? " · " + ozYagsiz : "")
+    ? "ortalama " + String(oz.randiman).replace(".", ",") + " kilo zeytinden 1 lt" + (ozYagsiz ? " · " + ozYagsiz : "")
     : ozYagsiz || "–";
   kartlar.append(
-    kart("Bakiye", bakiyeCumlesi(oz.bakiye), oz.sonOdeme ? "son ödeme " + uzunTarih(oz.sonOdeme) : "ödeme yok", oz.bakiye > 0 ? "panel-kart-borclu" : ""),
+    kart("Borcu", oz.eksik ? "Bilinmiyor" : bakiyeCumlesi(oz.bakiye), oz.sonOdeme ? "son ödeme " + uzunTarih(oz.sonOdeme) : "ödeme yok", oz.bakiye > 0 ? "panel-kart-borclu" : ""),
     kart("Bu sezon sıkım", oz.sikim + " kez", kg(oz.kg) + " zeytin"),
     kart("Toplam yağ", litreYaz(oz.yag), yagAlt),
     kart("Ödeme şekli", odemeSekliYazi(oz), oz.hakYag ? "hak yağı " + litreYaz(oz.hakYag) : "–")
   );
   kap.append(kartlar);
   if (oz.eksik) {
-    kap.append(el("p", "uyari", oz.eksik + " kayıt bu bilgisayarın anahtarıyla okunamadı; bakiye eksik olabilir."));
+    kap.append(okunamayanUyarisi(oz.eksik, "Okunabilen kayıtlara göre: " + bakiyeCumlesi(oz.bakiye) + "."));
   }
   const izgara = el("div", "panel-kart-izgara");
   const sol = el("section", "kart panel-kasa-kart panel-ekstre");
   const sag = el("div", "panel-kart-sag");
   sol.append(ekstreBasligi(c, oz, kap, u.id), ekstreTablosu(c, satirlar));
-  sol.append(el("p", "not", "Kayıt silinmez; düzeltme ters kayıtla yapılır ve patrona bildirilir."));
+  sol.append(el("p", "not", "Kayıt silinmez. Yanlış satır, altına yazılan iptal satırıyla düzeltilir ve patrona bildirilir."));
   if (c.duzeltme) {
     sol.append(duzeltmeFormu(c, satirlar, kap, u));
   }
-  sag.append(islemlerKarti(c, u, oz, satirlar, kap), notKarti(u, kap), el("p", "not", "İsim, not ve tutarlar fabrika anahtarıyla şifrelidir. Telefon numarası tutulmaz."));
+  sag.append(islemlerKarti(c, u, oz, satirlar, kap), notKarti(u, kap));
   sag.append(ureticiTelefonKarti(u, veriAnahtari(), kisaAd(), () => cariYukle().then(() => ureticiKartCiz(kap, u.id)), sag));
   izgara.append(sol, sag);
   kap.append(izgara);
@@ -2525,7 +2632,7 @@ function ekstreBasligi(c, oz, kap, id) {
 function ekstreTablosu(c, satirlar) {
   const tablo = el("table", "panel-ekstre-tablo");
   const bas = el("tr");
-  const sutunlar = c.duzeltme ? ["Seç", "Tarih", "İşlem", "Borç", "Alacak", "Bakiye"] : ["Tarih", "İşlem", "Borç", "Alacak", "Bakiye"];
+  const sutunlar = c.duzeltme ? ["Seç", "Tarih", "İşlem", "Borç", "Ödediği", "Kalan"] : ["Tarih", "İşlem", "Borç", "Ödediği", "Kalan"];
   for (const ad of sutunlar) {
     bas.append(el("th", null, ad));
   }
@@ -2553,7 +2660,7 @@ function ekstreTablosu(c, satirlar) {
     }
     tr.append(
       el("td", "tarih", kisaTarih(s.h.zaman)),
-      el("td", "islem", islemMetni(s.h)),
+      el("td", "islem", islemMetni(s.h) + (s.h.teslim && !s.h.cozulemedi ? " · yağı teslim edildi" : "")),
       el("td", "tutar", s.borc ? tutarYaz(s.borc) : "—"),
       el("td", "tutar", s.alacak ? tutarYaz(s.alacak) : "—"),
       el("td", "tutar " + borcluSinifi(s.bakiye), bakiyeYaz(s.bakiye))
@@ -2580,9 +2687,9 @@ function duzeltmeFormu(c, satirlar, kap, u) {
   sebep.giris.addEventListener("input", () => {
     c.sebep = sebep.giris.value;
   });
-  const kaydet = el("button", "ana", "Ters kaydı yaz");
+  const kaydet = el("button", "ana", "Yanlış kaydı iptal et");
   kaydet.type = "submit";
-  form.append(el("p", null, "Yukarıdan düzeltilecek satırı seç. Kayıt silinmez: aynı tutarda ters kayıt yazılır ve patrona bildirilir."), sebep.kutu, kaydet, dugme("Vazgeç", "", () => {
+  form.append(el("p", null, "Yukarıdan yanlış satırı seç. Kayıt silinmez: altına aynı tutarda iptal satırı yazılır ve patrona bildirilir."), sebep.kutu, kaydet, dugme("Vazgeç", "", () => {
     c.duzeltme = false;
     c.secili = null;
     ureticiKartCiz(kap, u.id);
@@ -2619,7 +2726,7 @@ function duzeltmeFormu(c, satirlar, kap, u) {
     c.sebep = "";
     c.tersOp = null;
     await cariYukle();
-    mesaj("Ters kayıt yazıldı; patrona bildirildi.");
+    mesaj("Yanlış kayıt iptal edildi; patrona bildirildi.");
     ureticiKartCiz(kap, u.id);
   });
   return form;
@@ -2673,9 +2780,9 @@ function islemlerKarti(c, u, oz, satirlar, kap) {
     satirlar: satirlar.map((s) => ({ tarih: kisaTarih(s.h.zaman), islem: islemMetni(s.h), borc: s.borc, alacak: s.alacak, bakiye: s.bakiye, ters: s.ters })),
     bakiye: oz.bakiye,
   });
-  const fis = dugme("Ekstre yazdır (58 mm)", "", () => ekstreFisiYazdir(ekstreVeri()));
+  const fis = dugme("Hesabı yazdır (küçük fiş)", "", () => ekstreFisiYazdir(ekstreVeri()));
   fis.id = "kart-ekstre-58";
-  const a4 = dugme("Ekstre yazdır (A4)", "", () => a4EkstreYazdir(ekstreVeri()));
+  const a4 = dugme("Hesabı yazdır (A4 kâğıt)", "", () => a4EkstreYazdir(ekstreVeri()));
   a4.id = "kart-ekstre-a4";
   const duz = dugme(c.duzeltme ? "Düzeltmeyi kapat" : "Yanlış yazılanı düzelt", "", () => {
     c.duzeltme = !c.duzeltme;
@@ -2696,6 +2803,7 @@ export function tutarOnayla(form, kaydet, tutarKurus, soru) {
   const eski = form.querySelector("[data-tutar-onay]");
   const kaldir = (kutu) => {
     kaydet.textContent = kutu.dataset.dugmeAdi;
+    form.querySelectorAll("[data-tutar-vazgec]").forEach((b) => b.remove());
     kutu.remove();
   };
   if (!soru) {
@@ -2722,6 +2830,13 @@ export function tutarOnayla(form, kaydet, tutarKurus, soru) {
   kutu.dataset.dugmeAdi = kaydet.textContent;
   kaydet.before(kutu);
   kaydet.textContent = "Evet, " + tlYaz(tutarKurus) + " kaydet";
+  const vazgec = dugme("Vazgeç, düzelteyim", "", () => {
+    if (kutu.parentNode) {
+      kaldir(kutu);
+    }
+  });
+  vazgec.dataset.tutarVazgec = "1";
+  kaydet.after(vazgec);
   form.addEventListener("input", () => {
     if (kutu.parentNode) {
       kaldir(kutu);

@@ -372,6 +372,27 @@ export function bakiyeHaritasi(hareketler) {
   return harita;
 }
 
+/** YD32: borcu kesin olmayan üreticiler (id → bu cihazda açılmayan satır sayısı). Bunların borcu "0" yazılmaz. */
+export function okunamayanHaritasi(hareketler) {
+  const harita = new Map();
+  for (const h of gecerliHareketler(hareketler)) {
+    if (h.cozulemedi) {
+      const id = Number(h.uretici_id);
+      harita.set(id, (harita.get(id) || 0) + 1);
+    }
+  }
+  return harita;
+}
+
+/** YD32: aynı adlı (büyük-küçük ve Türkçe harf duyarsız) kartlar; ikinci kart açılmadan sorulur. */
+export function ayniAdliUreticiler(ureticiler, ad) {
+  const a = aramaAnahtari(ad);
+  if (!a) {
+    return [];
+  }
+  return (ureticiler || []).filter((u) => u && !u.cozulemedi && aramaAnahtari(u.ad) === a);
+}
+
 /** Zeytin sezonu 1 Eylül'de başlar: Eylül 2026 – Ağustos 2027 = "2026 sezonu". */
 export function sezonBaslangici(ms) {
   const t = new Date(Number(ms) + 3 * 3600 * 1000);
@@ -458,17 +479,17 @@ export function ureticiOzeti(hareketler, simdi) {
   return oz;
 }
 
-/** "2 para · 1 yağ" (sıfır olanlar yazılmaz); hiç sıkım yoksa "–". */
+/** "2 kez parayla · 1 kez yağla" (sıfır olanlar yazılmaz); hiç sıkım yoksa "–". */
 export function odemeSekliYazi(oz) {
   const parca = [];
   if (oz.para) {
-    parca.push(oz.para + " para");
+    parca.push(oz.para + " kez parayla");
   }
   if (oz.yagIle) {
-    parca.push(oz.yagIle + " yağ");
+    parca.push(oz.yagIle + " kez yağla");
   }
   if (oz.karisik) {
-    parca.push(oz.karisik + " karışık");
+    parca.push(oz.karisik + " kez karışık");
   }
   return parca.length ? parca.join(" · ") : "–";
 }

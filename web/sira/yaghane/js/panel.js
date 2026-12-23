@@ -4,7 +4,8 @@
 // Rozetler ofis.js'in zaten çektiği /api/yaghane/gun cevabından gelir (panelVerisi); ek istek yok.
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
-import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi } from "./kasa.js";
+import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, ureticiListesiAl } from "./kasa.js";
+import { eskiMusteriOnerileri } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
@@ -852,9 +853,10 @@ async function aramaListesiCiz() {
     return;
   }
   const erisim = aramaErisimi();
+  const kartlar = destek || panel.kantarKilitli ? [] : eskiMusteriOnerileri(ureticiListesiAl(), metin, 4);
   // YD19.6: içerik aynıysa satırlar yeniden kurulmaz; tıklama tam yenilenme anına denk gelince boşa gitmesin.
   const imza = JSON.stringify([
-    Boolean(panel.veri), sonuc.fazla, erisim,
+    Boolean(panel.veri), sonuc.fazla, erisim, kartlar.map((u) => [u.id, u.ad, u.koy]),
     sonuc.satirlar.map((x) => [x.s.id, x.durum, aramaSatirKimligi(x.s), destek ? "" : adHarita.get(x.s) || kantarPlakasi(x.s), aramaSatirEki(x.s, panel.veri)]),
   ]);
   if (aramaListesiAcik() && a.imza === imza) {
@@ -899,9 +901,17 @@ async function aramaListesiCiz() {
     a.secenekler.push({ li, dugme });
     a.satirlar.append(li);
   });
+  // YD32: aynı kutu müşteri kartlarını da bulur (bellekte çözülmüş liste; sunucuya isim gitmez).
+  for (const u of kartlar) {
+    const satir = aramaKartSatiri(u, a.secenekler.length);
+    a.secenekler.push(satir);
+    a.satirlar.append(satir.li);
+  }
   let altMetin = "";
   if (!panel.veri) {
     altMetin = "Yükleniyor…";
+  } else if (!sonuc.satirlar.length && kartlar.length) {
+    altMetin = "";
   } else if (!sonuc.satirlar.length) {
     altMetin = ARAMA_SONUC_YOK;
   } else {
@@ -984,6 +994,24 @@ function aramaKlavye(olay) {
     olay.stopPropagation();
     aramaListesiKapat(true);
   }
+}
+
+/** YD32: arama listesindeki müşteri kartı satırı. */
+function aramaKartSatiri(u, sira) {
+  const li = yeni("li", "ara-liste-satir");
+  li.id = "ara-secenek-" + sira;
+  li.setAttribute("role", "option");
+  li.setAttribute("aria-selected", "false");
+  const bilgi = yeni("div", "ara-liste-bilgi");
+  bilgi.append(yeni("strong", "ara-liste-kimlik", "Müşteri kartı"), yeni("span", "ara-liste-ad", u.ad + (u.koy ? " · " + u.koy : "")));
+  const dugme = yeni("button", "kucuk ara-liste-dugme", "Kartı aç");
+  dugme.type = "button";
+  dugme.addEventListener("click", () => {
+    aramaListesiKapat(true);
+    window.location.hash = "#uretici/" + u.id;
+  });
+  li.append(bilgi, dugme);
+  return { li, dugme };
 }
 
 /**

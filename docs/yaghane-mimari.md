@@ -1197,3 +1197,11 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 ### YD31 — Sesli çağrı ekrandaki adı okur (zs-77)
 
 - Tam ad açıksa ad soyad, kapalıysa kısa ad, "adı görünmesin" işaretliyse yalnız kod okunur (`gosterilenAd`, `okunusAdi`).
+
+## YD32 — Veresiye ve Üreticiler (zs-78)
+
+- Aynı adla ikinci kart sorulur (`ayniAdSorusu`): Üreticiler, teslim ekranı ve kantardaki üretici formu. Varsayılan yol var olan kart.
+- Okunamayan satırı olan üreticinin borcu "0" değil "Bilinmiyor" (`okunamayanHaritasi`); toplam "en az" diye yazılır.
+- Üst arama müşteri kartlarını da bulur. Veresiye satırında "Tahsilat al". Para sorularında "Vazgeç, düzelteyim".
+- Teslimle yazılan sıkım satırı şifreli içerikte `teslim: true` taşır; kartta "yağı teslim edildi" görünür (yalnız YD32'den sonraki teslimler).
+- TV: ilk çağrı, başkasının tekrar çağrısının önüne geçer (`cagriEkle`, `tekrar`).
