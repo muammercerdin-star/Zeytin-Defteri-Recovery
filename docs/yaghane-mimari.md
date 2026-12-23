@@ -1178,3 +1178,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Sıkım ücreti alt banttadır (`tarifeMetni`). Tam ad varsayılan kapalıdır; açılması KVKK metninin güncellenmesine bağlıdır.
 - Test: `tests/sira_e2e/e2e_yd25.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.
 - Açık not (havuzcu ekranı): `e2e.mjs` "asit 0,3" adımı arada bir takılıyor (2 kez görüldü); Biten → Düzelt formunda kaydetme yarışı olabilir. Havuzcu turunda incelenecek.
+
+### YD28 — TV düzeltmeleri (zs-74)
+
+- Liste satır satır kayar ve her satır başında 2,2 sn durur (`siradakiDurak`). Önceki günden kalanın adının yanında "dünden" / "önceki günden" yazar (`gelisGunuNotu`).
+- "Önünde … kişi", saat ve brüt daha okunur. Ses kapalıyken yalnız kısa "Ses kapalı" görünür.

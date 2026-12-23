@@ -13,7 +13,8 @@ const YENILEME_MS = 10000;
 const SAAT_MS = 5000;
 export const BOSTA_MS = 4000;
 const KAYMA_BEKLE_MS = 4000;
-const KAYMA_HIZ_VH = 3.5;
+const SATIR_BEKLE_MS = 2200;
+const SATIR_KAYMA_MS = 700;
 const SAYFA_MS = 8000;
 const SERIT_HIZ_VH = 9;
 const AD_BELLEK_EN_COK = 500;
@@ -50,7 +51,7 @@ const durum = {
   tarife: "",
 };
 const adBellek = new Map();
-const kayma = { imza: null, y: 0, tur: 0, bekleyen: 0, sayfa: 0, son: 0, aktif: false };
+const kayma = { imza: null, y: 0, tur: 0, bekleyen: 0, sayfa: 0, son: 0, aktif: false, duraklar: [], hedef: null, bas: 0, gecen: 0 };
 const serit = { animasyon: null };
 let d = null;
 
@@ -283,19 +284,26 @@ export function seritMaddeleri(ayar, kisaAd, tarife = "") {
   return (tarife ? [tarife, "SAATLER YAKLAŞIKTIR, DEĞİŞEBİLİR."] : []).concat(duyuruMaddeleri(ayar.duyuru), [not]);
 }
 
-/**
- * Otomatik kaymanın bir adımı. y: konum (px), dt: geçen süre (ms), hiz: px/sn, tur: bir liste kopyasının
- * yüksekliği + aradaki boşluk. Tur bitince başa sarılır (ikinci kopya aynı görüntüde olduğu için atlama görünmez).
- */
-export function kaymaAdimi(y, dt, hiz, tur) {
-  if (!(tur > 0)) {
-    return { y: 0, sardi: false };
+/** Liste satır satır kayar: y'den sonraki satırın yeri; son satırdan sonra turun sonu (başa dönüş). */
+export function siradakiDurak(duraklar, y, tur) {
+  const sonraki = (duraklar || []).find((d) => d > y + 1 && d < tur - 1);
+  return sonraki === undefined ? tur : sonraki;
+}
+
+/** Yumuşak geçiş: 0–1 arası oranı yavaş başlayıp yavaş biten orana çevirir. */
+export function yumusakOran(oran) {
+  const t = Math.min(1, Math.max(0, Number(oran) || 0));
+  return t * t * (3 - 2 * t);
+}
+
+/** Önceki fabrika gününden kalan müşterinin notu; bugünse boş. */
+export function gelisGunuNotu(satirGunu, bugun) {
+  const a = Date.parse(String(satirGunu || "") + "T00:00:00Z");
+  const b = Date.parse(String(bugun || "") + "T00:00:00Z");
+  if (!Number.isFinite(a) || !Number.isFinite(b) || a >= b) {
+    return "";
   }
-  const yeni = y + (hiz * Math.max(0, dt)) / 1000;
-  if (yeni >= tur) {
-    return { y: yeni % tur, sardi: true };
-  }
-  return { y: yeni, sardi: false };
+  return b - a === 24 * 60 * 60 * 1000 ? "dünden" : "önceki günden";
 }
 
 /** Görünen satırların imzası: değişmediyse DOM'a dokunulmaz (titreme olmaz). */
@@ -459,7 +467,7 @@ function kahramanCiz(m) {
   }
   const s = m.satir;
   $("kahraman-etiket").textContent = "SIRADAKİ · HAZIR OLUN";
-  ad.append(el("span", "tv2-no", String(s.no)), el("span", "tv2-buyuk tv2-ad-metin" + adBoyu(s.ad), s.ad));
+  ad.append(el("span", "tv2-no", String(s.no)), adCiz(s));
   net.append(kiloCiz(s), saatKutusu(s));
   return true;
 }
@@ -471,6 +479,7 @@ async function siraModeli(v) {
       no: s.sira_no,
       kod: s.kod,
       ad: await gosterilenAd(v, s),
+      gelis: gelisGunuNotu(s.gun, v.gun),
       onunde: onundeMetni(satirlar.length),
       saat: saatParcala(s.tahmini),
       kilo: kiloParcalari(s),
@@ -480,11 +489,20 @@ async function siraModeli(v) {
   return satirlar;
 }
 
+/** Ad ve (önceki günden kaldıysa) yanında küçük "dünden" notu. */
+function adCiz(m) {
+  const kutu = el("span", "tv2-buyuk tv2-ad-metin" + adBoyu(m.ad), m.ad);
+  if (m.gelis) {
+    kutu.append(el("span", "tv2-gelis", m.gelis));
+  }
+  return kutu;
+}
+
 function satirCiz(m) {
   const li = el("li", "tv2-satir");
   li.append(
     el("span", "tv2-no renk-" + m.renk, String(m.no)),
-    el("span", "tv2-buyuk tv2-ad-metin" + adBoyu(m.ad), m.ad),
+    adCiz(m),
     kiloCiz(m),
     el("span", "tv2-onunde", m.onunde),
     saatKutusu(m)
@@ -524,6 +542,7 @@ function kaymaYenile() {
   kopya.classList.add("gizli");
   if (pencere.clientHeight <= 0 || liste.offsetHeight <= pencere.clientHeight + 1) {
     kayma.aktif = false;
+    kayma.hedef = null;
     kayma.y = 0;
     kayma.tur = 0;
     pencere.scrollTop = 0;
@@ -531,9 +550,11 @@ function kaymaYenile() {
   }
   kopya.classList.remove("gizli");
   kayma.tur = kopya.offsetTop - liste.offsetTop;
-  if (kayma.y >= kayma.tur) {
-    kayma.y = kayma.y % kayma.tur;
-  }
+  kayma.duraklar = [...liste.children].map((li, sira) => (sira ? li.offsetTop - liste.offsetTop : 0));
+  // Yarım kalan geçiş tamamlanmış sayılır; ekran hep bir satırın başında durur.
+  const yer = kayma.hedef === null ? kayma.y : kayma.hedef;
+  kayma.hedef = null;
+  kayma.y = yer >= kayma.tur - 1 ? 0 : Math.max(0, ...kayma.duraklar.filter((d) => d <= yer + 1));
   if (!kayma.aktif) {
     kayma.aktif = true;
     kayma.bekleyen = KAYMA_BEKLE_MS;
@@ -554,6 +575,23 @@ function sayfaCevir(dt) {
   }
 }
 
+function satirKaydir(dt) {
+  if (kayma.hedef === null) {
+    kayma.bas = kayma.y;
+    kayma.hedef = siradakiDurak(kayma.duraklar, kayma.y, kayma.tur);
+    kayma.gecen = 0;
+  }
+  kayma.gecen += dt;
+  kayma.y = kayma.bas + (kayma.hedef - kayma.bas) * yumusakOran(kayma.gecen / SATIR_KAYMA_MS);
+  if (kayma.gecen < SATIR_KAYMA_MS) {
+    return;
+  }
+  const basaDondu = kayma.hedef >= kayma.tur;
+  kayma.y = basaDondu ? 0 : kayma.hedef;
+  kayma.hedef = null;
+  kayma.bekleyen = basaDondu ? KAYMA_BEKLE_MS : SATIR_BEKLE_MS;
+}
+
 function kaymaKare(zaman) {
   const dt = kayma.son ? Math.min(zaman - kayma.son, 100) : 0;
   kayma.son = zaman;
@@ -563,12 +601,7 @@ function kaymaKare(zaman) {
     } else if (azHareket()) {
       sayfaCevir(dt);
     } else {
-      const hiz = Math.max(12, (window.innerHeight * KAYMA_HIZ_VH) / 100);
-      const adim = kaymaAdimi(kayma.y, dt, hiz, kayma.tur);
-      kayma.y = adim.y;
-      if (adim.sardi) {
-        kayma.bekleyen = KAYMA_BEKLE_MS;
-      }
+      satirKaydir(dt);
     }
     $("pencere").scrollTop = kayma.y;
   }
@@ -873,7 +906,7 @@ function sesUyarisiCiz() {
     if (!alt) {
       return;
     }
-    kutu = el("span", "tv2-uyari gizli", "Ses kapalı · açmak için ekrana bir kez dokun");
+    kutu = el("span", "tv2-uyari gizli", "Ses kapalı");
     kutu.id = "tv-ses-kapali";
     alt.prepend(kutu);
   }

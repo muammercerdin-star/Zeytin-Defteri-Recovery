@@ -3,7 +3,7 @@
 //    3 K2 kilosu "Değiştir"de korunur ama sonraki araca geçmez, 4 K1 özeti = ofis bugunOzeti.
 // B) 5 K4 alt bölüm sabit, 6 başa dönme / arka plan yenilemesinde kaydırma ve imleç, 7 SMS kapalıyken "sıraya alınır" yok,
 //    8 tablet yazı boyları ve "Bu plakayı kayıtlı araçlara ekle", 9 ofis seçim yazıları.
-// C) 10 /kur/ kullanıcı oturumu sorusu (üç yol, Vazgeç daveti harcamaz), 11 iptal → kullanıcı girişi → panel. zs-73.
+// C) 10 /kur/ kullanıcı oturumu sorusu (üç yol, Vazgeç daveti harcamaz), 11 iptal → kullanıcı girişi → panel. zs-74.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -203,8 +203,8 @@ const oku = (...p) => readFileSync(join(root, ...p), "utf8");
 }
 
 // ===================================================================== Sürüm
-esit(SURUM, "zs-73", "surum.js = zs-73");
-check(oku("web/sira/yaghane/sw.js").includes('const SURUM = "zs-73";'), "sw.js = zs-73");
+esit(SURUM, "zs-74", "surum.js = zs-74");
+check(oku("web/sira/yaghane/sw.js").includes('const SURUM = "zs-74";'), "sw.js = zs-74");
 
 // ===================================================================== DOM akışları (ayrı süreç)
 function akisCalistir(dosya, ekEnv) {
