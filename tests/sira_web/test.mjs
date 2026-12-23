@@ -811,9 +811,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
       { id: 4, durum: "bitti", yag_kg: 80, teslim: null, bitis: 40, sira_no: 6 },
       { id: 5, durum: "sirada", sira_no: 7 },
     ];
-    esit(T.hazirlar(sira).map((s) => s.id), [4, 1], "yağı hazır: yağ yazılmış, teslim edilmemiş, en yeni önce");
-    esit(T.yeniHazirlar(null, T.hazirlar(sira)), [], "ilk açılışta geçmiş anons okunmaz");
-    esit(T.yeniHazirlar(new Set([1]), T.hazirlar(sira)).map((s) => s.id), [4], "yalnız yeni hazır olan okunur");
+    esit(T.yagiHazirlar(sira, 1000).map((s) => s.id), [1, 4], "yağı hazır: yağ yazılmış, teslim edilmemiş, önce biten önce");
+    esit(T.yeniHazirlar(null, T.yagiHazirlar(sira, 1000)), [], "ilk açılışta geçmiş anons okunmaz");
+    esit(T.yeniHazirlar(new Set([1]), T.yagiHazirlar(sira, 1000)).map((s) => s.id), [4], "yalnız yeni hazır olan okunur");
     esit(T.anonsMetni(23, "Ayşe D."), "Sıra 23, Ayşe D., yağınız hazır.", "anons metni");
     const tvK = readFileSync(join(js2, "tv.js"), "utf8");
     const tvKod = tvK.replace(/\/\/.*$/gm, "");
@@ -1775,47 +1775,36 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 
   // 1) Tarih-saat, sıra rengi, kantar ve NET kilo biçimi
   esit(T.tarihSaatMetni(new Date("2026-12-06T16:52:00Z")), "6 Aralık 2026 Pazar · 19:52", "TV tarih-saat: 6 Aralık 2026 Pazar · 19:52");
-  // YD26: yağı geç yazılanlar da 60 sn çağrılır; Bitti penceresi sürüyorsa ikinci kez eklenmez, art arda sıralanır.
+  // YD27: tam ekran çağrı 20 sn, 2 dk sonra bir kez daha; üst üste binmez, teslim edilen çağrılmaz.
   {
-    const t0 = 10 * 60 * 60 * 1000;
-    const gecSira = [{ id: 1, sira_no: 1, durum: "bitti", bitis: t0 - 300000, yag_kg: 80 }, { id: 2, sira_no: 2, durum: "bitti", bitis: t0 - 200000, yag_kg: 90 }, { id: 3, sira_no: 3, durum: "bitti", bitis: t0 - 5000, yag_kg: 70 }];
-    const g = T.gecCagriEkle([], gecSira, gecSira, t0);
-    esit(g, [{ id: 1, basla: t0, son: t0 + 60000 }, { id: 2, basla: t0 + 60000, son: t0 + 120000 }], "geç yağ çağrıları art arda, taze Bitti hariç");
-    esit(T.gecCagriEkle(g, [gecSira[0]], gecSira, t0 + 70000).map((x) => x.id), [2, 1], "biten pencere düşer");
+    const t0 = 100 * 60 * 60 * 1000;
+    const S = 1000;
+    const tek = T.cagriEkle([], [1], t0);
+    esit(tek, [{ id: 1, basla: t0, son: t0 + 20 * S }, { id: 1, basla: t0 + 120 * S, son: t0 + 140 * S }], "çağrı iki kez: hemen ve 2 dk sonra");
+    const cok = T.cagriEkle(tek, [2, 3], t0 + 5 * S);
+    check(cok.every((c, i) => i === 0 || c.basla >= cok[i - 1].son + T.CAGRI_ARA_MS) && cok.length === 6, "çağrılar üst üste binmez: " + JSON.stringify(cok.map((c) => [c.id, (c.basla - t0) / S])));
+    const cs = [{ id: 1, durum: "bitti", bitis: t0 - 9 * 60 * S, yag_kg: 80, sira_no: 7 }];
+    esit(T.aktifCagri(tek, cs, t0 + S).satir.sira_no, 7, "geç yazılan yağ da çağrılır");
+    esit([T.aktifCagri(tek, cs, t0 + 30 * S), T.aktifCagri(tek, [{ ...cs[0], teslim: 1 }], t0 + 125 * S), T.aktifCagri(tek, [{ ...cs[0], yag_kg: null }], t0 + S)], [null, null, null], "arada, teslimde ve yağ yazılmamışken çağrı yok");
+    esit(T.cagriEkle(tek, [], t0 + 130 * S).length, 1, "biten çağrı düşer");
   }
   // YD25: gece yarısından sonra Türkiye günü (UTC'de hâlâ önceki gün), önündeki kişi, ölçülen yağ, çağrı yazısı
   esit(T.tarihSaatMetni(new Date("2026-12-22T21:30:00Z")), "23 Aralık 2026 Çarşamba · 00:30", "TV saati cihaz dilimine bakmaz, Türkiye saatidir");
-  esit([T.onundeMetni(0, "~23:10"), T.onundeMetni(9, "~yarın 02:30"), T.onundeMetni(3, "")], ["Sıradaki · ~23:10", "Önünde 9 kişi · ~yarın 02:30", "Önünde 3 kişi"], "bekleyenin önündeki kişi");
-  const an = 1000 * 60 * 1000;
-  const bitenler25 = [
-    { id: 1, durum: "bitti", bitis: an - 60000 }, { id: 2, durum: "bitti", bitis: an - 60000, yag_kg: 80 },
-    { id: 3, durum: "bitti", bitis: an - 46 * 60000 }, { id: 4, durum: "isleniyor" }, { id: 5, durum: "bitti", bitis: an - 1000, teslim: 1 },
-  ];
-  esit(T.olculenler(bitenler25, an).map((x) => x.id), [1], "yağı ölçülenler: yağsız, teslimsiz, en çok 45 dk");
-  esit(T.cagriYazisi({ metin: "x" }, { sira_no: 16, kod: "2368", yag_kg: 80 }), "Yağınız çıktı · 16 · Kod 2368 · Ofise geçebilirsiniz", "çağrıda kod");
-  esit(T.cagriYazisi({ metin: "x" }, { sira_no: 16, kod: "2368" }), "Sıkımınız bitti · 16 · Kod 2368 · Yağınız ölçülüyor", "yağ yazılmadan ofise çağrılmaz");
+  esit([T.onundeMetni(0), T.onundeMetni(9)], ["Sıradaki", "Önünde 9 kişi"], "bekleyenin önündeki kişi");
+  esit([T.saatParcala("02:30"), T.saatParcala("yarın 02:30"), T.saatParcala("")], [{ gun: "", saat: "~02:30" }, { gun: "yarın", saat: "~02:30" }, { gun: "", saat: "" }], "gün ve saat ayrılır");
   esit(T.tarihSaatMetni(new Date("2026-01-05T05:05:00Z")), "5 Ocak 2026 Pazartesi · 08:05", "TV tarih-saat: tek haneli saat ve dakika sıfır dolgulu");
 
   const renkler = [11, 12, 13, 14, 15, 16, 17].map((no) => T.noRengi(no));
   esit(renkler, ["turuncu", "mavi", "mor", "yesil", "turkuaz", "amber", "turuncu"], "sıra numarası renk paleti döngüsel ve sabit");
 
-  esit(T.kantarMi({ tartim_kaynak: "KANTAR" }), true, "kantarMi: KANTAR true");
-  esit(T.kantarMi({ tartim_kaynak: "ELLE" }), false, "kantarMi: ELLE false");
-  esit(T.kantarMi({}), false, "kantarMi: kaynak yoksa false");
-  esit(T.kiloMetni({ kg: 1015, tartim_kaynak: "KANTAR" }), "NET: 1.015 kg", "kantar kaydında NET kilo");
-  esit(T.kiloMetni({ kg: 450, tartim_kaynak: "ELLE" }), "450 kg", "elle kayıtta yalın kilo");
-  esit(T.kiloMetni({ kg: 0, tartim_kaynak: "KANTAR" }), "", "kilo sıfırsa boş");
-  esit(T.kiloMetni({ kg: null }), "", "kilo yoksa boş");
+  esit(T.kiloParcalari({ kg: 1015, brut_kg: 1240, dara_kg: 225 }), { brut: "Brüt 1.240 kg", net: "Net 1.015 kg", bekliyor: false }, "tartılan malda brüt ve net");
+  esit(T.kiloParcalari({ kg: 1015, brut_kg: 1240, dara_kg: null }).net, "Net 1.015 kg", "tahmini darayla net");
+  esit(T.kiloParcalari({ kg: 1240, brut_kg: 1240, dara_kg: null }), { brut: "Brüt 1.240 kg", net: "Net bekleniyor", bekliyor: true }, "boş tartım yoksa brüt net diye yazılmaz");
+  esit(T.kiloParcalari({ kg: 450 }), { brut: "", net: "450 kg", bekliyor: false }, "elle girilende brüt uydurulmaz");
+  esit(T.kiloParcalari({ kg: 0 }).net, "", "kilo yoksa boş");
+  esit([T.adBoyu("Hatice Yılmaz"), T.adBoyu("Gülay Çetinkayalar"), T.adBoyu("Abdurrahman Karaosmanoğlu")], ["", " uzun", " cok-uzun"], "uzun ad küçülür");
 
-  // 2) Üretime son giren ve KVKK ad seçimi
-  const isleniyorlar = [
-    { id: 1, sira_no: 4, baslama: 1000 },
-    { id: 2, sira_no: 6, baslama: 2500 },
-    { id: 3, sira_no: 5, baslama: 1800 },
-  ];
-  esit(T.sonGiren(isleniyorlar).sira_no, 6, "sonGiren en son başlayan işlenen kaydı seçer");
-  esit(T.sonGiren([]), null, "sonGiren boş listede null döner");
-
+  // 2) KVKK ad seçimi
   esit(T.adSecimi("Selami Karak", false, "4821"), "Selami K.", "varsayılan gizlilikte ad kısaltılır");
   esit(T.adSecimi("Selami Karak", true, "4821"), "Selami Karak", "Tam ad açık + çözülmüş ad varsa tam ad");
   esit(T.adSecimi("", true, "4821"), "Kod 4821", "anahtar yoksa Tam ad açık olsa da Kod gösterilir");
@@ -1843,6 +1832,9 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const serit = T.seritMaddeleri(varsayilan);
   esit(serit[serit.length - 1], T.QR_NOTU, "QR notu alt kayan şeridin son maddesi");
   check(serit.length === 3, "varsayılan şeritte 2 duyuru + 1 sabit QR notu");
+  esit(T.tarifeMetni({ ucret_kg: 4, hak_orani: 10 }), "SIKIM ÜCRETİ: 4,00 TL / kg ya da %10 hak yağı", "şeritte ücret");
+  esit(T.tarifeMetni({}), "", "tarife yoksa ücret yazılmaz");
+  esit(T.seritMaddeleri(varsayilan, "", "SIKIM ÜCRETİ: x")[0], "SIKIM ÜCRETİ: x", "ücret şeridin başında");
 
   // 4) Otomatik kayma adımı ve liste imzası
   esit(T.kaymaAdimi(10, 500, 40, 200), { y: 30, sardi: false }, "kaymaAdimi normal ilerleme");
@@ -2015,10 +2007,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!readFileSync(join(web, "index.html"), "utf8").includes("haber geliriz") && readFileSync(join(web, "index.html"), "utf8").includes("haber veririz"), "index.html yazım hatası düzeltildi");
   check(!readFileSync(join(web, "js/ciftci-bildirim.js"), "utf8").includes("haber geleceğiz") && readFileSync(join(web, "js/ciftci-bildirim.js"), "utf8").includes("haber vereceğiz"), "ciftci-bildirim.js yazım hatası düzeltildi");
 
-  // 6) TV hazır sayfalama, wakeLock, 401 ve ≥7:1 kontrast
-  const h6 = [1, 2, 3, 4, 5, 6].map((no) => ({ no, ad: "Kişi " + no }));
-  esit(T.hazirSayfasi(h6, 0, 4), { gorunen: h6.slice(0, 4), kalan: 2, sayfa: 0, sayfaSayisi: 2 }, "hazirSayfasi ilk sayfa ve +2 kalan");
-  esit(T.hazirSayfasi(h6, 1, 4), { gorunen: h6.slice(4, 6), kalan: 4, sayfa: 1, sayfaSayisi: 2 }, "hazirSayfasi ikinci sayfa");
+  // 6) TV wakeLock, 401 ve ≥7:1 kontrast
   const tvJs2 = readFileSync(join(js, "tv.js"), "utf8");
   const tvCss2 = readFileSync(join(web, "yaghane/tv.css"), "utf8");
   check(tvJs2.includes("navigator.wakeLock") && tvJs2.includes("/yaghane/?don=/yaghane/tv.html"), "tv.js wakeLock ve 401 TV dönüş linki içerir");

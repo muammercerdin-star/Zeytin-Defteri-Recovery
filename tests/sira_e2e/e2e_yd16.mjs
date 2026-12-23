@@ -395,13 +395,13 @@ try {
   check((await patron.inputValue("#dolum-skt-ay")) === "12", "Ayarlar'da SKT süresi 12 ay");
   check((await patron.inputValue("#dolum-bidon-yesil-fiyat")) === "250", "Ayarlar'da yeşil bidon fiyatı 250 TL");
 
-  // 4) TV 60 sn büyük çağrı kutusu (adsız)
+  // 4) TV tam ekran çağrı: ekran yeni açılsa da son bir dakikada biten çağrılır
   const tvSayfa = await patCtx.newPage();
   izle(tvSayfa, "tv");
   await tvSayfa.goto(SITE + "/yaghane/tv.html");
   await tvSayfa.waitForSelector("#tv-cagri:not(.gizli)", { timeout: 15000 });
   const cagriMetin = await tvSayfa.textContent("#tv-cagri");
-  check(cagriMetin.includes("Yağınız çıktı ·") && cagriMetin.includes("Ofise geçebilirsiniz"), "TV 60 sn çağrı kutusu görünür");
+  check(cagriMetin.includes("YAĞINIZ HAZIR") && cagriMetin.includes("OFİSE GELİN"), "TV tam ekran çağrı görünür");
   await tvSayfa.close();
 
   check(sayfaHatalari.length === 0, "0 JS/CSP hatası (" + sayfaHatalari.join("; ") + ")");

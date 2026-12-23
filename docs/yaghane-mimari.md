@@ -1165,3 +1165,16 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - TV: yağı Bitti penceresinden sonra yazılanlar da 60 sn çağrılır (`gecCagriEkle`; pencere yalnız o ekranda).
 - Not: "Sıram gelince haber ver" (Web Push) canlıda kapalı: VAPID anahtarı ve goc-bildirim.sql yok (KURULUM 4b).
 - Test: `tests/sira_e2e/e2e_yd26.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.
+
+## YD27 — TV ekranı yeniden (zs-73)
+
+- Tek TV görünümü vardır (`?gorunum=eski` kalktı). Üstte sıradaki müşteri sabit kartta, altında sıra listesi kendiliğinden akar.
+  Şu an sıkılanlar, yağı hazır olanlar, bugün tamamlanan ve sıra bitiş saati TV'de gösterilmez (kullanıcı kararı).
+- Kilo: tartıldıysa "Brüt … · Net …"; boş tartım yoksa "Net bekleniyor"; elle girilende yalnız kilo (`kiloParcalari`).
+- Yağı yazılan müşteri tam ekran sarı çağrıyla çağrılır: 20 sn, 2 dakika sonra bir kez daha (`cagriEkle`, `aktifCagri`).
+  Çağrılar üst üste binmez; teslim edilen çağrılmaz. "Yağı ölçülüyor" TV'ye yazılmaz. Pencere yalnız o ekranda tutulur.
+- Ses: "dıt dıt" ve bir kez kısa adla okuma; tarayıcı ilk dokunuşu ister.
+- Ölçüler `--u` birimiyle (16:9'da yüksekliğin yüzde biri): basık telefon ekranında da en az 3 satır görünür.
+- Sıkım ücreti alt banttadır (`tarifeMetni`). Tam ad varsayılan kapalıdır; açılması KVKK metninin güncellenmesine bağlıdır.
+- Test: `tests/sira_e2e/e2e_yd25.mjs`, `tests/sira_web/test.mjs`. Göç yok, sunucu değişmedi.
+- Açık not (havuzcu ekranı): `e2e.mjs` "asit 0,3" adımı arada bir takılıyor (2 kez görüldü); Biten → Düzelt formunda kaydetme yarışı olabilir. Havuzcu turunda incelenecek.

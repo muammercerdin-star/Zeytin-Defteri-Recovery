@@ -282,24 +282,6 @@ function esit(a, b, m) {
   esit(bekleyenYag.length, 6, "kantar etiketi basılıyken yağ etiketleri düşmez; basılan 1. kap düşer (6 kalır)");
 }
 
-// ================================================================ 7) TV 60 sn çağrı kutusu (adsız ve art arda sıralı)
-{
-  const t0 = Date.parse("2026-12-14T10:00:00Z");
-  const sira = [
-    { id: 1, sira_no: 14, durum: "bitti", bitis: t0, teslim: null, ad_sifreli: "SIFRELI" },
-    { id: 2, sira_no: 15, durum: "bitti", bitis: t0 + 10000, teslim: null },
-    { id: 3, sira_no: 12, durum: "bitti", bitis: t0 + 5000, teslim: t0 + 8000 },
-  ];
-  const a1 = YH.tvCagriHesapla(sira, t0 + 5000);
-  esit(a1 && a1.metin, "Yağınız çıktı · 14 · Ofise geçebilirsiniz", "TV çağrısı 1 (0–60 sn): yalnız sıra no, ad yok");
-  const a2 = YH.tvCagriHesapla(sira, t0 + 59999);
-  esit(a2 && a2.sira_no, 14, "TV çağrısı 1 59.999 sn'de hâlâ görünür");
-  const b1 = YH.tvCagriHesapla(sira, t0 + 60000);
-  esit(b1 && b1.metin, "Yağınız çıktı · 15 · Ofise geçebilirsiniz", "TV çağrısı 2 art arda 60–120 sn arasında görünür");
-  const bSon = YH.tvCagriHesapla(sira, t0 + 120000);
-  esit(bSon, null, "120 sn sonunda çağrı kapanır");
-}
-
 // ================================================================ 8) Ofis teslim ön doldurma (cari.js varsayilanDagitim, ambalajHesabi ve teslimHareketleri)
 {
   esit(
@@ -809,8 +791,8 @@ function esit(a, b, m) {
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(SURUM, "zs-72", "surum.js SURUM = zs-72");
-  esit(swSurum, "zs-72", "sw.js SURUM = zs-72");
+  esit(SURUM, "zs-73", "surum.js SURUM = zs-73");
+  esit(swSurum, "zs-73", "sw.js SURUM = zs-73");
   for (const dosya of [
     "/yaghane/yagci-istasyon.css",
     "/yaghane/js/yagciHesap.js",

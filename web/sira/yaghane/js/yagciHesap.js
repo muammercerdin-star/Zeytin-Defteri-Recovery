@@ -10,7 +10,6 @@ export const TENEKE16_LT = 16;
 export const BIDON5_LT = 5;
 export const VARSAYILAN_YESIL_BIDON_LT = 55;
 export const VARSAYILAN_SKT_AY = 12;
-export const TV_CAGRI_MS = 60 * 1000;
 export const DUZELTME_SURESI_MS = 10 * 60 * 1000;
 const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
 
@@ -481,54 +480,6 @@ export function yagciSonKayitlarim(sira, cihaz, simdi) {
   }
   out.sort((a, b) => b.bitis - a.bitis || Number(b.satir.id) - Number(a.satir.id));
   return out;
-}
-
-/**
- * TV 60 sn çağrı zaman pencereleri: biten ve teslim edilmemiş sıralar bitis sırasıyla
- * çakışmadan art arda 60'ar sn gösterilir. Yalnız sıra no taşır; ad YOKTUR.
- */
-export function tvCagriPencereleri(sira, sureMs = TV_CAGRI_MS) {
-  if (!Array.isArray(sira)) {
-    return [];
-  }
-  const sure = Math.max(1000, Number(sureMs) || TV_CAGRI_MS);
-  const adaylar = sira
-    .filter((s) => s && s.durum === "bitti" && Number(s.bitis) > 0 && !s.teslim)
-    .sort((a, b) => Number(a.bitis) - Number(b.bitis) || Number(a.id || 0) - Number(b.id || 0));
-  const pencereler = [];
-  let oncekiSon = 0;
-  for (const s of adaylar) {
-    const bitis = Number(s.bitis);
-    const basla = Math.max(bitis, oncekiSon);
-    const son = basla + sure;
-    oncekiSon = son;
-    pencereler.push({
-      id: s.id,
-      sira_no: s.sira_no,
-      basla,
-      son,
-      metin: "Yağınız çıktı · " + String(s.sira_no || "–") + " · Ofise geçebilirsiniz",
-    });
-  }
-  return pencereler;
-}
-
-/** TV ekranında simdi anında gösterilecek aktif çağrı kutusu (yoksa null). */
-export function tvCagriHesapla(sira, simdi, sureMs = TV_CAGRI_MS) {
-  const t = Number(simdi);
-  if (!Number.isFinite(t)) {
-    return null;
-  }
-  const pencereler = tvCagriPencereleri(sira, sureMs);
-  for (const p of pencereler) {
-    if (p.basla <= t && t < p.son) {
-      return {
-        ...p,
-        kalanMs: p.son - t,
-      };
-    }
-  }
-  return null;
 }
 
 /**

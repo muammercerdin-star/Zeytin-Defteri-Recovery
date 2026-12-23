@@ -210,15 +210,18 @@ try {
   check(tvMetin.includes("Deneme K.") && !tvMetin.includes("Üretici"), "TV'de isimler kısaltılmış");
   check(tvMetin.includes("390 kg") && tvMetin.includes("480 kg") && !/\bkasa\b|0532|111 22 33/i.test(tvMetin), "TV'de kilo görünür, kasa ve telefon görünmez: " + tvMetin.slice(0, 200));
   await tv.screenshot({ path: cikti + "/4-tv.png" });
-  // Anons şeridine düşen her metni kaydet (şerit birkaç saniye sonra kapanır).
+  // Çağrı ekranına düşen her metni kaydet (20 sn sonra kapanır).
   await tv.evaluate(() => {
-    window.__anonslar = [];
-    const s = document.getElementById("anons");
+    window.__cagrilar = [];
     new MutationObserver(() => {
-      if (!s.classList.contains("gizli") && s.textContent) {
-        window.__anonslar.push(s.textContent);
+      const k = document.getElementById("tv-cagri");
+      if (k && !k.classList.contains("gizli") && k.childElementCount === 4) {
+        const metin = [...k.children].map((e) => e.textContent).join(" · ");
+        if (window.__cagrilar[window.__cagrilar.length - 1] !== metin) {
+          window.__cagrilar.push(metin);
+        }
       }
-    }).observe(s, { attributes: true, childList: true, characterData: true, subtree: true });
+    }).observe(document.body, { attributes: true, childList: true, subtree: true });
   });
 
   // ------------------------------------------------ çevrimdışı kuyruk
@@ -279,14 +282,11 @@ try {
   }
   check((await ciftci.textContent("body")).includes("64 litre yağ"), "sonradan yazılan yağ litresini çiftçi görür");
   await hav.screenshot({ path: cikti + "/7-bitti-yag.png", fullPage: true });
-  // Açık TV ekranı yağı yeni yazılanı "Yağı hazır olanlar"a alır ve anons şeridini açar (ilk açılışta okunmaz).
-  const anonsGeldi = await tv.waitForFunction(() => window.__anonslar.length > 0, null, { timeout: 25000 }).then(() => true, () => false);
-  check(anonsGeldi, "TV yağı hazır olanı duyurur");
-  const anonslar = await tv.evaluate(() => window.__anonslar);
-  const anonsMetni = anonslar[0] || "";
-  check(new Set(anonslar).size === 1, "aynı çiftçi bir kez duyurulur (yağ düzeltilince tekrar okunmaz): " + anonslar.join(" | "));
-  check(/^Sıra \d+, .+, yağınız hazır\.$/.test(anonsMetni) && !/Üretici/.test(anonsMetni), "anons kısaltılmış adla: " + anonsMetni);
-  check(await tv.locator(".tv2-hazir-kart").count() >= 1, "TV'de yağı hazır kartı");
+  // Açık TV ekranı yağı yeni yazılanı tam ekran çağırır (ilk açılışta geçmiş çağrılmaz).
+  const cagriGeldi = await tv.waitForFunction(() => window.__cagrilar.length > 0, null, { timeout: 25000 }).then(() => true, () => false);
+  check(cagriGeldi, "TV yağı hazır olanı çağırır");
+  const cagrilar = await tv.evaluate(() => window.__cagrilar);
+  check(new Set(cagrilar).size === 1 && /^YAĞINIZ HAZIR · \d+ · .+ · OFİSE GELİN$/.test(cagrilar[0] || "") && !/Üretici/.test(cagrilar[0]), "çağrı kısaltılmış adla: " + cagrilar.join(" | "));
   await tv.screenshot({ path: cikti + "/7c-tv-hazir.png" });
   // Asit düzeltme ve teslim: çiftçi asidi ve "teslim edildi"yi görür.
   await bitenSatir.locator("button", { hasText: "Düzelt" }).click();
@@ -1254,15 +1254,11 @@ try {
   izle(tv6, "tv-v6");
   await tv6.goto(SITE + "/yaghane/tv.html");
   await tv6.waitForSelector("#liste");
-  check(await tv6.evaluate(() => !document.documentElement.classList.contains("tv-v6") && !document.getElementById("tv6-bilgi")), "varsayılan TV düzeni aynı (v6 kurulmaz)");
-  await tv6.goto(SITE + "/yaghane/tv.html?gorunum=yeni");
-  await tv6.waitForSelector("html.tv-v6 #tv6-bilgi");
-  await tv6.waitForFunction(() => document.getElementById("tv6-tamamlanan").textContent !== "—");
-  check((await tv6.textContent("#tv6-tamamlanan")).includes("üretici"), "v6 TV bilgilendirme gerçek veriyle");
+  await tv6.waitForSelector("html.tv-v6 #tv6-durum:not(.gizli)");
+  check((await tv6.textContent("#duyuru")).includes("SIKIM ÜCRETİ") || !(await tv6.textContent("#duyuru")).includes("undefined"), "TV alt bandı");
   const tvAdlar = await tv6.evaluate(() => [...document.querySelectorAll(".tv2-buyuk")].map((e) => e.textContent).join(" | "));
   check(!/ÖRNEK ÜRETİCİ|Örnek Üretici/.test(tvAdlar), "v6 TV'de ad varsayılan kısaltılmış: " + tvAdlar);
   await tv6.screenshot({ path: cikti + "/v6-13-tv.png" });
-  await tv6.goto(SITE + "/yaghane/tv.html?gorunum=eski");
   await tv6.close();
 
   // ------------------------------------------------ YD3: tek etiket, üç istasyon (kamera yerine kod kutusu)

@@ -126,31 +126,6 @@ body.tv.bosta .tv2-dugmeler:focus-within button { opacity: 1; visibility: visibl
 /* Ad ve kantar etiketi Türkçe büyük harfle (html lang="tr": i → İ). Metnin kendisi değişmez. */
 .tv2-buyuk { text-transform: uppercase; }
 
-/* ------------------------------------------------------------ yağı hazır olanlar (kompakt şerit) */
-.tv2-hazir {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 1.2vw;
-  margin: 0 2.4vw;
-  padding: .8vh 1.4vw;
-  background: #2B2414;
-  border: 2px solid var(--tv-kehribar);
-  border-radius: 12px;
-  min-width: 0;
-}
-.tv2-hazir-etiket { margin: 0; color: var(--tv-kehribar); font-weight: 800; font-size: clamp(13px, 2.2vh, 34px); white-space: nowrap; }
-.tv2-hazir-liste { display: flex; flex-wrap: wrap; align-items: center; gap: .6vh .8vw; min-width: 0; }
-.tv2-hazir-kart { display: inline-flex; align-items: center; gap: .6vw; background: #3A2F17; border-radius: 10px; padding: .3vh .9vw; font-size: clamp(16px, 3vh, 46px); font-weight: 700; }
-.tv2-hazir-kart .tv2-hazir-no { background: var(--tv-kehribar); color: #0B1D28; border-radius: 8px; padding: 0 .5vw; font-variant-numeric: tabular-nums; }
-/* YD25: sıkımı bitti, yağı henüz yazılmadı */
-.tv2-hazir-kart.olculuyor { opacity: .82; }
-.tv2-olculuyor { font-size: .68em; font-weight: 600; color: #F6DFAE; white-space: nowrap; }
-.tv2-ayar-not.uyarili { color: var(--tv-kehribar); font-size: 17px; font-weight: 700; }
-/* YD25: büyük çağrı kutusu açıkken alttaki anons şeridi gizlenir (ses sürer; kişi "Yağı hazır" listesindedir). */
-body:has(.tv2-cagri:not(.gizli)) .tv2-anons { display: none; }
-.tv2-hazir-fazla { display: inline-flex; align-items: center; background: var(--tv-kehribar); color: #0B1D28; border-radius: 10px; padding: .3vh .9vw; font-size: clamp(15px, 2.5vh, 38px); font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
-
 /* ------------------------------------------------------------ bekleyen üretim sırası */
 .tv2-sira { flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; margin: 0 2.4vw; }
 .tv2-sira-ust { display: flex; align-items: baseline; justify-content: space-between; gap: 2vw; margin-bottom: .8vh; }
@@ -223,30 +198,6 @@ body:has(.tv2-cagri:not(.gizli)) .tv2-anons { display: none; }
   letter-spacing: .02em;
 }
 
-/* ------------------------------------------------------------ sesli anons şeridi (yağı hazır) */
-.tv2-anons { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--tv-kehribar); color: #0B1D28; font-size: clamp(28px, 6vh, 96px); font-weight: 800; text-align: center; padding: 2.4vh 2vw; animation: tv2-gir .5s ease; }
-@keyframes tv2-gir { from { transform: translateY(100%); } to { transform: none; } }
-
-/* YD16: 60 sn büyük yağ çıktı çağrı kutusu (ad yok, yalnız sıra no) */
-.tv2-cagri {
-  position: fixed;
-  left: 3vw;
-  right: 3vw;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 6;
-  background: linear-gradient(120deg, #175C29, #0F3E1C);
-  color: #FFFFFF;
-  border: 6px solid var(--tv-yesil-parlak);
-  border-radius: 24px;
-  box-shadow: 0 18px 60px rgba(0, 0, 0, .65);
-  font-size: clamp(32px, 6.4vh, 102px);
-  font-weight: 900;
-  text-align: center;
-  padding: 4.5vh 3vw;
-  line-height: 1.2;
-}
-
 /* ------------------------------------------------------------ ayar penceresi */
 .tv2-ayar { position: fixed; inset: 0; z-index: 10; background: rgba(5, 12, 20, .78); display: flex; align-items: center; justify-content: center; padding: 3vh 3vw; }
 .tv2-ayar-kutu { width: min(720px, 100%); max-height: 100%; overflow: auto; background: #13253A; border: 1px solid var(--tv-satir-cizgi); border-radius: 18px; padding: 24px 28px; color: var(--tv-yazi); }
@@ -258,12 +209,12 @@ body:has(.tv2-cagri:not(.gizli)) .tv2-anons { display: none; }
 .tv2-ayar-kutucuk { display: flex; align-items: center; gap: 10px; font-size: 18px; color: var(--tv-yazi); margin-top: 18px; cursor: pointer; }
 .tv2-ayar-kutucuk input { width: 26px; min-height: 26px; height: 26px; accent-color: var(--tv-yesil-parlak); }
 .tv2-ayar-kutucuk input:focus { box-shadow: none; }
+.tv2-ayar-not.uyarili { color: var(--tv-kehribar); font-size: 17px; font-weight: 700; }
 .tv2-ayar-not { color: var(--tv-soluk); font-size: 14px; margin: 6px 0; }
 .tv2-ayar-dugmeler { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .tv2-ayar-dugmeler button:not(.ana) { background: transparent; color: var(--tv-yazi); border-color: rgba(255, 255, 255, .35); }
 .tv2-ayar-dugmeler button:not(.ana):hover { border-color: var(--tv-yazi); color: var(--tv-yazi); }
 
 @media (prefers-reduced-motion: reduce) {
-  .tv2-anons { animation: none; }
   .tv2-dugmeler button { transition: none; }
 }

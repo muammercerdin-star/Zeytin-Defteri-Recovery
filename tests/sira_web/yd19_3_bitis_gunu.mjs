@@ -109,8 +109,6 @@ const veri = {
 
 // ===================================================================== g) TV, etiket kuyruğu, okutma, yağcı, saha, teslim
 {
-  esit(TV.hazirlar(veri.sira, "2026-12-22", "05:00").map((s) => s.id), [4, 1], "(g) TV yağı hazırlar: C ve A bugün (B dünün işi değil, D teslim)");
-  esit(TV.hazirlar(veri.sira, "2026-12-20", "05:00").map((s) => s.id), [2], "TV 20.12'de yalnız B");
   const etiket = EK.yagEtiketBekleyenler(veri.sira, new Set(), { gun_baslangic: "05:00", dolum: { yesil_bidon_lt: 55, skt_ay: 12 } }, "Örnek Yağhane", "2026-12-22");
   esit(etiket.map((e) => e.siraId), [1], "(g) etiket kuyruğu: A'nın yağ etiketi bugün");
   esit(etiket[0].anahtar, "1001@2026-12-20:yag:1", "geliş günü başka olan satırın etiket anahtarı günlü (bugünkü 1001 ile çakışmaz)");
@@ -139,7 +137,6 @@ const veri = {
   const okunan = CD.sonGunOku(d, an + 60 * 60 * 1000);
   esit(okunan.govde.ayar.gun_baslangic, "05:00", "saklı /gun gün başlangıcını taşır");
   esit(OZ.bugunBitenler(okunan.govde).map((s) => s.id).sort(), [1, 3, 4], "çevrimdışı: bugün bitenler aynı (A, D, C)");
-  esit(TV.hazirlar(okunan.govde.sira, okunan.govde.gun, okunan.govde.ayar.gun_baslangic).map((s) => s.id), [4, 1], "çevrimdışı: TV aynı");
   // Çevrimdışında yerelde "bitti" yapılan satırın bitişi şimdiki an (kuyruk.js) → bugüne yazılır.
   const yerel = { ...B, id: 9, gun: "2026-12-21", bitis: an };
   esit(GH.gununBiteni(yerel, "2026-12-22", "05:00"), true, "çevrimdışı yerel bitti (bitis = an) bugünün biteni");
@@ -148,8 +145,8 @@ const veri = {
 // ===================================================================== Sürüm ve önbellek listesi
 {
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SURUM, "zs-72", "surum.js = zs-72");
-  check(sw.includes('const SURUM = "zs-72";'), "sw.js = zs-72");
+  esit(SURUM, "zs-73", "surum.js = zs-73");
+  check(sw.includes('const SURUM = "zs-73";'), "sw.js = zs-73");
   check(sw.includes('"/yaghane/js/gunHesap.js"'), "sw.js önbellek listesinde gunHesap.js");
 }
 

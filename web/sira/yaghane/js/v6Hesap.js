@@ -3,7 +3,7 @@
 // (ozet.js, ortak.js, kantar.js, kasaHesap.js) gelir; burada yalnız ekrana yazılacak biçime getirilir.
 // Veri yoksa değer "—" olur (uç uydurulmaz).
 import { rozetSayilari, teslimBekliyor } from "./panel-menu.js";
-import { beklenenUcret, besBasamak, bugunBitenler, bugunDarasizSayisi, bugunToplami, darasizNotuSayi, dikkatUyarilari, ilerlemeYuzdesi, kisaGunTarih, odenmeyenHesabi, odenmeyenNotu, randimanEki } from "./ozet.js";
+import { beklenenUcret, besBasamak, bugunBitenler, bugunDarasizSayisi, bugunToplami, darasizNotuSayi, dikkatUyarilari, kisaGunTarih, odenmeyenHesabi, odenmeyenNotu, randimanEki } from "./ozet.js";
 import { kg, randimanGunlerden, randimanHesapla, sikimUcreti, tlYazi, yagMiktar, yagsizNotu } from "./ortak.js";
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { gunToplami } from "./kasaHesap.js";
@@ -1094,58 +1094,4 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null, stok = null
 export function suzgecDegeri(deger) {
   const d = String(deger || "");
   return BITENLER_SUZGECLERI.some((s) => s.deger === d) ? d : "";
-}
-
-// ---------------------------------------------------------------- TV (yalnız ?gorunum=yeni)
-
-/** TV görünümü: ?gorunum=yeni|eski > kayıtlı "zd_gorunum" > eski. Varsayılan bugünkü TV. */
-export function tvGorunumu(arama, kayitli) {
-  let deger = null;
-  try {
-    deger = new URLSearchParams(String(arama || "")).get("gorunum");
-  } catch {
-    deger = null;
-  }
-  if (deger === "yeni" || deger === "eski") {
-    return { secim: deger, kaydet: true };
-  }
-  return { secim: kayitli === "yeni" ? "yeni" : "eski", kaydet: false };
-}
-
-/** TV kahramanının ilerlemesi: tv.js'teki "son giren" kuralıyla (en yeni başlama) işlenen satır; yoksa null. */
-export function tvIlerleme(veri, simdi) {
-  const islenenler = satirlar(veri).filter((s) => s.durum === "isleniyor");
-  if (!islenenler.length) {
-    return null;
-  }
-  let son = null;
-  for (const s of islenenler) {
-    if (!son || sayi(s.baslama) >= sayi(son.baslama)) {
-      son = s;
-    }
-  }
-  const kapasite = veri.ayar ? veri.ayar.kapasite_kg_saat : null;
-  const yuzde = ilerlemeYuzdesi(son, kapasite, simdi);
-  return { yuzde, basamak: besBasamak(yuzde), tahmini: son.tahmini ? "~" + son.tahmini : "" };
-}
-
-/** TV bilgilendirme paneli: tarife (ayar), bugün tamamlanan, hat durumu. İsim yok. */
-export function tvBilgi(veri) {
-  const ayar = (veri && veri.ayar) || {};
-  const ucret = sayi(ayar.ucret_kg);
-  const hak = sayi(ayar.hak_orani);
-  let tarife = YOK;
-  if (ucret > 0) {
-    tarife = ucret.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL / kg";
-  }
-  if (hak > 0) {
-    const hakYazi = "%" + hak.toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " hak yağı";
-    tarife = ucret > 0 ? tarife + " (veya " + hakYazi + ")" : hakYazi;
-  }
-  const t = bugunToplami(veri);
-  return {
-    tarife,
-    tamamlanan: t.islenen + " üretici · " + kg(t.islenen_kg) + " zeytin",
-    hatAktif: !ayar.duraklama,
-  };
 }

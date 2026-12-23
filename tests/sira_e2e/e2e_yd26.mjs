@@ -65,10 +65,10 @@ await c.goto(S+"/bul/");check((await c.inputValue("#fabrika"))==="ornekyaghane",
 await p.locator("#tablo tr").first().locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(1900);await c.reload();await c.waitForSelector("#icerik:not(.gizli)");check(await c.isHidden("#gelis-not"),"işlenirken geliş notu yok");
 await p.locator("#tablo tr").first().locator("button",{hasText:/^Bitti$/}).click();await p.waitForTimeout(900);await c.reload();await c.waitForSelector("#icerik:not(.gizli)");
 check((await C("#baslik"))==="Sıkım bitti · yağınız ölçülüyor"&&!(await c.locator('#adimlar li[data-adim="bitti"]').getAttribute("class")).includes("tamam"),"yağ yokken hazır demez: "+(await C("#baslik")));await c.screenshot({path:E+"y26-olcum.png",fullPage:true});
-// 3) çağrı penceresi geçtikten sonra yağ: TV yine çağırır
-await db.prepare("UPDATE sira SET bitis = bitis - 180000 WHERE id = "+Number(k1.id)).run();await tv.waitForFunction(()=>{const k=document.getElementById("tv-cagri");return document.getElementById("hazir").textContent.includes("ölçülüyor")&&(!k||k.classList.contains("gizli"));},null,{timeout:80000});
+// 3) Bitti'den dakikalar sonra yazılan yağ: ölçülürken çağrı yok, yazılınca TV çağırır
+await db.prepare("UPDATE sira SET bitis = bitis - 180000 WHERE id = "+Number(k1.id)).run();await tv.waitForTimeout(12000);check(!(await tv.isVisible("#tv-cagri")),"ölçülürken çağrı yok");
 await don("bitenler");const s=p.locator("#biten-tablo tr").filter({hasText:k1.kod});await s.locator("button",{hasText:"Yağ yaz"}).click();await s.locator("input").first().fill("90");await s.locator("button[type=submit]").click();
-await tv.waitForSelector("#tv-cagri:not(.gizli)",{timeout:15000});check(new RegExp("^Yağınız çıktı · 1 · Kod "+k1.kod+" · Ofise geçebilirsiniz$").test((await tv.innerText("#tv-cagri")).trim()),"geç yazılan yağda çağrı: "+(await tv.innerText("#tv-cagri")));
+await tv.waitForSelector("#tv-cagri:not(.gizli)",{timeout:15000});check(/YAĞINIZ HAZIR[\s\S]*1[\s\S]*OFİSE GELİN/.test(await tv.innerText("#tv-cagri")),"geç yazılan yağda çağrı: "+(await tv.innerText("#tv-cagri")));
 await c.reload();await c.waitForSelector("#icerik:not(.gizli)");const m=await C("#onunde");check((await C("#baslik"))==="Bitti · yağınız hazır"&&m.includes("para ile 2.250 TL (5 TL/kg) ya da yağ ile 7,2 litre hak yağı (size 82,8 litre kalır)"),"ya da: "+m);await c.screenshot({path:E+"y26-hazir.png",fullPage:true});
 check((await c.evaluate(()=>document.documentElement.scrollWidth))<=390,"telefonda taşma yok");await cctx.close();
 check(jsHata.length===0,"JS hatası yok "+jsHata);

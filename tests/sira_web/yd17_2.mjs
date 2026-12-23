@@ -338,12 +338,7 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
 
 // ---------------------------------------------------------------- 8) C7, C10, C11, D ve zs-53 ek doğrulamaları
 {
-  // C7: TV eski günleri dışlar ve aynı kısaltmalı iki ismi ayırır
-  const tvSira = [
-    { id: 1, gun: "2026-12-20", durum: "bitti", yag_kg: 50, teslim: null, bitis: Date.parse("2026-12-20T10:00:00+03:00") },
-    { id: 2, gun: "2026-12-19", durum: "bitti", yag_kg: 40, teslim: null, bitis: Date.parse("2026-12-19T11:00:00+03:00") },
-  ];
-  esit(TV.hazirlar(tvSira, "2026-12-20").map((x) => x.id), [1], "C7 TV hazırlar eski günleri dışlar");
+  // C7: TV aynı kısaltmalı iki ismi ayırır
   const ayrik = TV.ayniAdlariAyirt([
     { ad: "TEST A.", kod: "1111", no: 1 },
     { ad: "TEST A.", kod: "2222", no: 2 },
@@ -392,9 +387,9 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
     "D Taslak 2 v6Guvenlik.js içinde",
   );
 
-  // Sürüm zs-72
-  esit(SR.SURUM, "zs-72", "surum.js SURUM = zs-72");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-72";'), "sw.js SURUM = zs-72");
+  // Sürüm zs-73
+  esit(SR.SURUM, "zs-73", "surum.js SURUM = zs-73");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-73";'), "sw.js SURUM = zs-73");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.2 metin sadeleştirme, hızlı kazanımlar ve düzeltmeler");
