@@ -112,3 +112,5 @@ html.tv-v6 .tv2-cagri .tv2-cagri-ad { font-size: calc(13 * var(--u)); }
 html.tv-v6 .tv2-cagri .tv2-cagri-ad.uzun { font-size: calc(10 * var(--u)); }
 html.tv-v6 .tv2-cagri .tv2-cagri-ad.cok-uzun { font-size: calc(7.6 * var(--u)); }
 html.tv-v6 .tv2-cagri .tv2-cagri-alt { margin-top: calc(4 * var(--u)); padding: calc(1.6 * var(--u)) calc(6.5 * var(--u)); border-radius: calc(2.6 * var(--u)); background: #171100; color: #FFD24D; font-size: calc(8.5 * var(--u)); }
+/* YD33: ses kapalıysa sarı çağrının altında da yazar */
+html.tv-v6 body.tv.ses-kapali .tv2-cagri::after { content: "Ses kapalı · açmak için ekrana dokun"; margin-top: calc(3 * var(--u)); font-size: calc(3.4 * var(--u)); font-weight: 700; }

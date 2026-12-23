@@ -46,6 +46,8 @@ const durum = {
   cagriAdlari: new Map(),
   cagriImza: null,
   calinan: null,
+  bekleyenSes: "",
+  sesAciliyor: false,
   tarife: "",
 };
 const adBellek = new Map();
@@ -362,31 +364,64 @@ async function gosterilenAd(v, s) {
 
 // ---------------------------------------------------------------- ses
 
-/** "Dıt dıt": üç kez ikili kısa ses. */
-function ditDit() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) {
-      return;
+/** Sayfanın tek ses çıkışı; tarayıcı izin verene kadar "suspended" durur. */
+function sesCikisi() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!sesCikisi.ctx && Ctx) {
+    try {
+      sesCikisi.ctx = new Ctx();
+      sesCikisi.ctx.onstatechange = sesDurumuGuncelle;
+    } catch {
+      sesCikisi.ctx = null;
     }
-    const ctx = ditDit.ctx || (ditDit.ctx = new Ctx());
-    const t = ctx.currentTime;
-    for (const an of [0, 0.25, 0.8, 1.05, 1.6, 1.85]) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = "square";
-      o.frequency.value = 1050;
-      g.gain.setValueAtTime(0.0001, t + an);
-      g.gain.exponentialRampToValueAtTime(0.25, t + an + 0.01);
-      g.gain.setValueAtTime(0.25, t + an + 0.13);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + an + 0.16);
-      o.connect(g).connect(ctx.destination);
-      o.start(t + an);
-      o.stop(t + an + 0.18);
-    }
-  } catch (e) {
-    // ses yoksa sessiz geç
   }
+  return sesCikisi.ctx || null;
+}
+
+/** Ses gerçekten çıkabiliyor mu: tercihe değil tarayıcının ses çıkışına bakılır (YD33). */
+function sesDurumuGuncelle() {
+  const ctx = sesCikisi.ctx;
+  durum.sesAcik = Boolean(ctx && ctx.state === "running");
+  if ($("ses")) {
+    $("ses").textContent = durum.sesAcik ? "Ses açık · Test et" : "Sesi aç";
+  }
+  sesUyarisiCiz();
+}
+
+/** Ses çıkışını uyandırır; tarayıcı izin vermezse false (bekleyip takılmaz). */
+async function sesiUyandir() {
+  const ctx = sesCikisi();
+  if (!ctx) {
+    return false;
+  }
+  if (ctx.state !== "running") {
+    await Promise.race([ctx.resume().catch(() => null), new Promise((bitti) => setTimeout(bitti, 600))]);
+  }
+  sesDurumuGuncelle();
+  return durum.sesAcik;
+}
+
+/** "Dıt dıt": üç kez ikili kısa ses. */
+async function ditDit() {
+  if (!(await sesiUyandir())) {
+    return false;
+  }
+  const ctx = sesCikisi();
+  const t = ctx.currentTime + 0.03;
+  for (const an of [0, 0.25, 0.8, 1.05, 1.6, 1.85]) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "square";
+    o.frequency.value = 1050;
+    g.gain.setValueAtTime(0.0001, t + an);
+    g.gain.exponentialRampToValueAtTime(0.4, t + an + 0.01);
+    g.gain.setValueAtTime(0.4, t + an + 0.13);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + an + 0.16);
+    o.connect(g).connect(ctx.destination);
+    o.start(t + an);
+    o.stop(t + an + 0.18);
+  }
+  return true;
 }
 
 function konus(metin) {
@@ -401,14 +436,22 @@ function konus(metin) {
   if (tr) {
     u.voice = tr;
   }
+  // Android'de konuşma motoru takılı kalabilir: eski iş silinir, uyandırılır; nesne bitene kadar tutulur.
+  konus.son = u;
+  if (s.speaking || s.pending) {
+    s.cancel();
+  }
+  s.resume();
   s.speak(u);
 }
 
-function cagriSesi(metin) {
-  if (!durum.sesAcik) {
+/** Çağrının sesi. Ses kapalıysa metin saklanır; çağrı ekrandayken dokunulursa o anda çalar. */
+async function cagriSesi(metin) {
+  const acildi = await ditDit();
+  durum.bekleyenSes = acildi ? "" : metin;
+  if (!acildi) {
     return;
   }
-  ditDit();
   setTimeout(() => konus(metin), 2300);
   setTimeout(ditDit, 10000);
 }
@@ -707,6 +750,7 @@ function cagriCiz(v) {
   let kutu = $("tv-cagri");
   if (!aktif) {
     durum.cagriImza = null;
+    durum.bekleyenSes = "";
     if (kutu) {
       kutu.classList.add("gizli");
       kutu.textContent = "";
@@ -735,7 +779,7 @@ function cagriCiz(v) {
   const calinacak = aktif.id + "|" + aktif.basla;
   if (calinacak !== durum.calinan) {
     durum.calinan = calinacak;
-    cagriSesi(anonsMetni(aktif.satir.sira_no, ad));
+    void cagriSesi(anonsMetni(aktif.satir.sira_no, ad));
   }
 }
 
@@ -930,23 +974,46 @@ function sesUyarisiCiz() {
     if (!alt) {
       return;
     }
-    kutu = el("span", "tv2-uyari gizli", "Ses kapalı");
+    kutu = el("span", "tv2-uyari gizli", "Ses kapalı · ekrana dokun");
     kutu.id = "tv-ses-kapali";
     alt.prepend(kutu);
   }
-  kutu.classList.toggle("gizli", durum.sesAcik || d.getItem(SES_ANAHTARI) !== "1");
+  kutu.classList.toggle("gizli", durum.sesAcik);
+  document.body.classList.toggle("ses-kapali", !durum.sesAcik);
 }
 
-function sesiAc(metin) {
-  durum.sesAcik = true;
+/** "Sesi aç · Test et": kullanıcı dokunuşuyla açılır ve duyurulur. */
+async function sesiAc(metin) {
   d.setItem(SES_ANAHTARI, "1");
   void ekranKilidiAl();
-  ditDit();
-  if (metin) {
+  if (await ditDit()) {
     setTimeout(() => konus(metin), 2300);
   }
-  $("ses").textContent = "Ses açık · Test et";
-  sesUyarisiCiz();
+}
+
+/**
+ * Ekrana herhangi bir dokunuş sesi açar. Telefonda tarayıcı izni parmak KALKINCA verir (pointerup/touchend);
+ * pointerdown'da açılan ses askıda kalıyordu (YD33).
+ */
+async function dokununcaSes(e) {
+  if (durum.sesAcik || (e.target && e.target === $("ses"))) {
+    return;
+  }
+  // Tek dokunuş birkaç olay üretir; ses bir kez çalar.
+  if (durum.sesAciliyor) {
+    return;
+  }
+  durum.sesAciliyor = true;
+  void ekranKilidiAl();
+  try {
+    if (durum.bekleyenSes) {
+      await cagriSesi(durum.bekleyenSes);
+    } else {
+      await ditDit();
+    }
+  } finally {
+    durum.sesAciliyor = false;
+  }
 }
 
 async function ekranKilidiAl() {
@@ -984,15 +1051,13 @@ function baslat() {
   d = depo();
   durum.ayar = tvAyarOku(d.getItem(AYAR_ANAHTARI));
   $("ses").addEventListener("click", () => {
-    sesiAc("Ses açık. Yağı hazır olanlar okunacak.");
+    void sesiAc("Ses açık. Yağı hazır olanlar okunacak.");
   });
-  for (const olay of ["pointerdown", "keydown"]) {
-    document.addEventListener(olay, (e) => {
-      if (!durum.sesAcik && d.getItem(SES_ANAHTARI) === "1" && e.target !== $("ses")) {
-        sesiAc("");
-      }
-    });
+  for (const olay of ["pointerup", "touchend", "click", "keydown"]) {
+    document.addEventListener(olay, dokununcaSes);
   }
+  // Tarayıcı izin veriyorsa (ana ekrana eklenmiş sayfa gibi) dokunuşsuz açılır.
+  void sesiUyandir();
   sesUyarisiCiz();
   const siraEtiketi = document.querySelector(".tv2-etiket");
   if (siraEtiketi) {
@@ -1027,6 +1092,7 @@ function baslat() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       void ekranKilidiAl();
+      void sesiUyandir();
     }
   });
   let boyutZamani = null;

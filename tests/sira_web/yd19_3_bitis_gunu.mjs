@@ -145,8 +145,8 @@ const veri = {
 // ===================================================================== Sürüm ve önbellek listesi
 {
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SURUM, "zs-78", "surum.js = zs-78");
-  check(sw.includes('const SURUM = "zs-78";'), "sw.js = zs-78");
+  esit(SURUM, "zs-79", "surum.js = zs-79");
+  check(sw.includes('const SURUM = "zs-79";'), "sw.js = zs-79");
   check(sw.includes('"/yaghane/js/gunHesap.js"'), "sw.js önbellek listesinde gunHesap.js");
 }
 

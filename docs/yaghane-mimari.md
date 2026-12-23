@@ -1205,3 +1205,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Üst arama müşteri kartlarını da bulur. Veresiye satırında "Tahsilat al". Para sorularında "Vazgeç, düzelteyim".
 - Teslimle yazılan sıkım satırı şifreli içerikte `teslim: true` taşır; kartta "yağı teslim edildi" görünür (yalnız YD32'den sonraki teslimler).
 - TV: ilk çağrı, başkasının tekrar çağrısının önüne geçer (`cagriEkle`, `tekrar`).
+
+### YD33 — TV sesi (zs-79)
+
+- Hata: ses `pointerdown`da açılıyordu; telefonda tarayıcı izni parmak kalkınca verir, ses çıkışı askıda kalıyordu ve ekran "açık" sanıyordu.
+- Ses durumu artık `AudioContext.state` ile ölçülür (`sesDurumuGuncelle`); kapalıysa "Ses kapalı · ekrana dokun" yazar. Çağrı ekrandayken dokunulursa o çağrı çalar.
