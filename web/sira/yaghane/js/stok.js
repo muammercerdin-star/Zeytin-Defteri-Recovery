@@ -1049,7 +1049,7 @@ function ambalajAlimFormuCiz() {
   const adetAlani = girisAlani("Adet", "amb-adet", af.adet, { mod: "numeric", yer: "örn. 200" });
   const tedAlani = girisAlani("Tedarikçi (isteğe bağlı, şifreli)", "amb-ted", af.tedarikci, { yer: "örn. Ege Teneke", uzunluk: 120 });
   const birimAlani = girisAlani("Birim alış fiyatı (TL, isteğe bağlı, şifreli)", "amb-birim", af.birimTl, { mod: "decimal", yer: "örn. 85" });
-  birimAlani.kutu.append(el("p", "not", "Bu tutar kasaya yazılmaz. Ödemeyi Kasa → Masraf gir'den yaz."));
+  birimAlani.kutu.append(el("p", "not", "Bu tutar kasaya yazılmaz. Ödemeyi Kasa → Masraf gir'den yaz. Müşteriye satış fiyatı Ayarlar ve tarife → Kasa ve cari'de."));
   const sebepAlani = girisAlani("Sebep / not (düşümde zorunlu, şifreli)", "amb-sebep", af.sebep, { yer: "örn. Fatura no / ezik teneke düşümü", uzunluk: 240 });
   const kaydet = el("button", "ana", af.gonderiliyor ? "Kaydediliyor…" : "Kaydet");
   kaydet.type = "submit";

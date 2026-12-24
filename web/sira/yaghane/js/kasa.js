@@ -24,7 +24,7 @@ import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { kabulTeslimOzeti } from "./kabulPanel.js";
 import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
 import { adKutusuBagla } from "./adKutusu.js";
-import { api, asitYazi, depo, dugme, el, kg, randiman, randimanHesapla, saat, yagMiktar, yagsizNotu } from "./ortak.js";
+import { api, asitYazi, ayarDoldur, ayarTemizle, depo, dugme, el, kg, kirliAyarVarMi, randiman, randimanHesapla, saat, yagMiktar, yagsizNotu } from "./ortak.js";
 import { telAlanlari, telefonAyarBolumu, telefonMaskesi, telefonuKoru, ureticiTelefonKarti } from "./ureticiTelefon.js";
 
 /** Bu dosyanın çizdiği sayfalar (panel-menu.js KOSULLU_SAYFALAR ile aynı). */
@@ -895,6 +895,8 @@ function ayarKartiCiz() {
   if (odak && kap.contains(odak) && odak.tagName === "INPUT") {
     return;
   }
+  // YD39: yazılıp kaydedilmemiş fiyat kendiliğinden silinmez.
+  const kirli = kirliAyarVarMi(kap) ? ["kasa-teneke", "kasa-bidon"].map((id) => [id, document.getElementById(id)]).map(([id, g]) => [id, g ? g.value : null]) : [];
   const a = ayar();
   const acik = Boolean(a.kasa_acik);
   kap.textContent = "";
@@ -922,7 +924,13 @@ function ayarKartiCiz() {
   if (k.ayarOnay && !acik) {
     kap.append(onayKutusu());
   }
-  kap.append(fiyatFormu(a));
+  const fiyat = fiyatFormu(a);
+  kap.append(fiyat.form);
+  for (const [id, deger] of kirli) {
+    if (deger !== null) {
+      fiyat[id].value = deger;
+    }
+  }
   kap.append(telefonAyarBolumu({ anahtar: veriAnahtari(), kisaAd: kisaAd(), ureticiler: () => k.ureticiler, hareketler: () => k.hareketler, hazir: kasaHazir() && k.yuklendi, yenile: cariYukle }));
 }
 
@@ -952,6 +960,8 @@ function fiyatFormu(a) {
   form.noValidate = true;
   const teneke = etiketliGiris("16 lt teneke fiyatı (TL; boş = verilmiyor)", "kasa-teneke", a.teneke16_kurus === null || a.teneke16_kurus === undefined ? "" : tlKutusu(a.teneke16_kurus), { mod: "decimal", yer: "örn. 100" });
   const bidon = etiketliGiris("5 lt bidon fiyatı (TL; boş = verilmiyor)", "kasa-bidon", a.bidon5_kurus === null || a.bidon5_kurus === undefined ? "" : tlKutusu(a.bidon5_kurus), { mod: "decimal", yer: "örn. 40" });
+  ayarDoldur(teneke.giris, teneke.giris.value);
+  ayarDoldur(bidon.giris, bidon.giris.value);
   const kaydet = el("button", "", "Fiyatları kaydet");
   kaydet.type = "submit";
   const d = el("div", "dugmeler");
@@ -969,7 +979,7 @@ function fiyatFormu(a) {
     document.activeElement.blur();
     kasaAyarYaz({ teneke16_kurus: t, bidon5_kurus: b }, "Teneke ve bidon fiyatları kaydedildi.");
   });
-  return form;
+  return { form, "kasa-teneke": teneke.giris, "kasa-bidon": bidon.giris };
 }
 
 async function kasaAyarYaz(govde, basari) {
@@ -978,6 +988,9 @@ async function kasaAyarYaz(govde, basari) {
     mesaj((r && r.body && r.body.mesaj) || "İnternet yok; ayar kaydedilmedi.", "hata");
     ayarKartiCiz();
     return;
+  }
+  if (govde.teneke16_kurus !== undefined || govde.bidon5_kurus !== undefined) {
+    ayarTemizle(k.ayarKap);
   }
   mesaj(basari);
   if (k.yardim.yenile) {

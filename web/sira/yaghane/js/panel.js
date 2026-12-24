@@ -3,6 +3,7 @@
 // menüyü ve hash yönlendirmesini kurar. Eski görünümde yalnız Kullanım kartındaki görünüm düğmesini bağlar.
 // Rozetler ofis.js'in zaten çektiği /api/yaghane/gun cevabından gelir (panelVerisi); ek istek yok.
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
+import { kirliAyarVarMi } from "./ortak.js";
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, ureticiListesiAl } from "./kasa.js";
 import { eskiMusteriOnerileri } from "./cari.js";
@@ -577,6 +578,16 @@ function sayfaDegisimiTemizle(oncekiSayfa, hedefSayfa) {
   const eskiHata = document.querySelector("#mesajlar > .mesaj-oge.hata");
   if (eskiHata) {
     eskiHata.remove();
+  }
+  // YD39: değiştirilip kaydedilmeyen ayar sessizce unutulmaz; Ayarlar'ın "kaydedildi" bildirimi de başka sayfada kalmaz.
+  if (oncekiSayfa === "ayarlar") {
+    const eskiBasari = document.querySelector("#mesajlar > .mesaj-oge");
+    if (eskiBasari) {
+      eskiBasari.remove();
+    }
+    if (kirliAyarVarMi(panel.kaplar.get("ayarlar")) && panel.mesaj) {
+      panel.mesaj("Ayarlarda değişiklik yaptın ama kaydetmedin.", "uyari", { href: "#ayarlar", etiket: "Ayarlara dön" });
+    }
   }
   // YD17.2 (B6): Bir önceki müşterinin QR kartı başka sayfalarda açık kalmasın.
   if (panel.qrKapat) {
@@ -1229,6 +1240,7 @@ function tamYardimBagla(yardim) {
   panel.qrKapat = yardim && yardim.qrKapat ? yardim.qrKapat : null;
   panel.aramaTemizle = yardim && yardim.aramaTemizle ? yardim.aramaTemizle : null;
   panel.adOf = yardim && yardim.adOf ? yardim.adOf : null;
+  panel.mesaj = yardim && yardim.mesaj ? yardim.mesaj : null;
   panel.yeniUreticiSec = yardim && yardim.yeniUreticiSec ? yardim.yeniUreticiSec : null;
   if (panel.kantarKilitli) {
     kasaYardimi({

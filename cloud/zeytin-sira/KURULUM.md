@@ -238,6 +238,11 @@ Sezon boyunca ücretsiz Cloudflare D1 satır okuma sınırında (5.000.000 satı
 
 `goc-sorgu-yuku.sql`den ve yeni kodun yayınından SONRA `goc-ad-gizli.sql` uygulanır (Actions → sira-goc). Kişisel veri yok.
 
+### 4m. "Kim ne yaptı" tam kayıt (YD39)
+
+`goc-iz-para.sql`den ve yeni kodun yayınından SONRA `goc-iz-2.sql` uygulanır (Actions → sira-goc). `olay` tablosu aynı
+satırlarla yeniden kurulur; ikinci çalıştırma ilk adımda durur. Deneme temizliğine eklenecek tablo: `silinen_kullanici`.
+
 ## 5. Pilot fabrika ve iki kullanıcı (tohum)
 
 Şifre ekrana yazılmadan sorulur, hiçbir dosyaya ve kabuk geçmişine yazılmaz; çıktıda yalnız PBKDF2 özetleri vardır.

@@ -25,6 +25,7 @@ import {
   gocCariVar,
   gocDuzeltmeSebepVar,
   gocIzParaVar,
+  gocIz2Var,
   gocIzVar,
   gocKasaAcilisVar,
   gocKasaVar,
@@ -71,13 +72,13 @@ const KIMLIK_KART_YENILE = /^\/api\/yaghane\/personel\/([0-9]{1,12})\/kart-yenil
 export const UYARI_OLAY_KOSULU =
   "ol.kod NOT IN ('KABUL_ACILDI', 'PARCA_KAYDEDILDI', 'DARA_ALINDI', 'KABUL_IPTAL', " +
   "'ARAC_EKLENDI', 'ARAC_SILINDI', 'NOBET_BASLADI', 'NOBET_BITTI', 'YAG_GIRILDI', 'YAG_DUZELTILDI', " +
-  "'TAHSILAT_ALINDI', 'MASRAF_EKLENDI', 'TESLIM_GERI_ALINDI', 'GUN_KAPATILDI', 'KASA_ACILIS') " +
+  "'TAHSILAT_ALINDI', 'MASRAF_EKLENDI', 'TESLIM_GERI_ALINDI', 'GUN_KAPATILDI', 'KASA_ACILIS', 'AYAR_DEGISTI', 'KULLANICI_EKLENDI', 'KULLANICI_SILINDI', 'TESLIM_EDILDI', 'DEPO_HAREKETI', 'AMBALAJ_HAREKETI', 'PIRINA_YAZILDI') " +
   "AND (ol.kod != 'KAYIT_DUZELTILDI' OR (ol.islem IS NOT NULL AND ol.islem LIKE '%sms%'))";
 
 export const UYARI_OLAY_KOSULU_YALIN =
   "kod NOT IN ('KABUL_ACILDI', 'PARCA_KAYDEDILDI', 'DARA_ALINDI', 'KABUL_IPTAL', " +
   "'ARAC_EKLENDI', 'ARAC_SILINDI', 'NOBET_BASLADI', 'NOBET_BITTI', 'YAG_GIRILDI', 'YAG_DUZELTILDI', " +
-  "'TAHSILAT_ALINDI', 'MASRAF_EKLENDI', 'TESLIM_GERI_ALINDI', 'GUN_KAPATILDI', 'KASA_ACILIS') " +
+  "'TAHSILAT_ALINDI', 'MASRAF_EKLENDI', 'TESLIM_GERI_ALINDI', 'GUN_KAPATILDI', 'KASA_ACILIS', 'AYAR_DEGISTI', 'KULLANICI_EKLENDI', 'KULLANICI_SILINDI', 'TESLIM_EDILDI', 'DEPO_HAREKETI', 'AMBALAJ_HAREKETI', 'PIRINA_YAZILDI') " +
   "AND (kod != 'KAYIT_DUZELTILDI' OR (islem IS NOT NULL AND islem LIKE '%sms%'))";
 
 function bosIse(deger) {
@@ -239,6 +240,61 @@ export async function izOlayiParaYaz(db, o, a) {
   const sorgu = await olayEkleSorgusu(db, o, a);
   await sorgu.run();
   return true;
+}
+
+/** YD39: ayar, kullanıcı, teslim ve stok izi. Yalnız goc-iz-2.sql uygulanmışsa yazar; müşteri adı ve tutar yazılmaz. */
+export async function izOlayi2Yaz(db, o, a) {
+  if (!(await gocIzVar(db)) || !(await gocIz2Var(db))) {
+    return false;
+  }
+  // Asıl iş zaten kaydedildi: iz yazılamadı diye kullanıcıya "olmadı" denmez (yoksa teslimi ikinci kez dener).
+  try {
+    const sorgu = await olayEkleSorgusu(db, o, a);
+    await sorgu.run();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ayar sütunu → olay.islem etiketi (yalnız a-z ve alt çizgi). Metin ayarlar sayıya çevrilir. */
+const AYAR_IZLERI = [
+  ["ucret_kg", "ucret"], ["hak_orani", "hak_orani"], ["kapasite_kg_saat", "kapasite"],
+  ["teneke16_kurus", "teneke_fiyat"], ["bidon5_kurus", "bidon_fiyat"], ["bidon_yesil_kurus", "yesil_fiyat"],
+  ["yesil_bidon_lt", "yesil_litre"], ["skt_ay", "skt_ay"], ["varsayilan_hak_tank_id", "hak_tank"],
+  ["kasa_acik", "kasa_acik"], ["kantar_acik", "kantar_acik"], ["bakim_acik", "bakim_acik"],
+  ["istasyon_acik", "istasyon_acik"], ["kabul_acik", "kabul_acik"], ["yonetim_patron", "yonetim_patron"],
+  ["havuz_sayisi", "havuz_sayisi"], ["goz_sayisi", "goz_sayisi"], ["box_dara_kg", "box_dara"],
+  ["gun_baslangic", "gun_baslangic"], ["yag_birimi", "yag_birimi"],
+];
+
+function ayarSayisi(sutun, deger) {
+  if (sutun === "yag_birimi") {
+    return deger === "kg" ? 1 : 0;
+  }
+  if (bosIse(deger)) {
+    return null;
+  }
+  if (sutun === "gun_baslangic") {
+    const m = /^(\d\d):(\d\d)$/.exec(String(deger));
+    return m ? Number(m[1]) * 100 + Number(m[2]) : null;
+  }
+  const n = Number(deger);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Değişen her ayar için bir AYAR_DEGISTI (eski, yeni). */
+export async function ayarIziYaz(db, o, once, sonra, simdi) {
+  if (!once || !sonra || !(await gocIz2Var(db))) {
+    return;
+  }
+  for (const [sutun, etiket] of AYAR_IZLERI) {
+    const eski = ayarSayisi(sutun, once[sutun]);
+    const yeni = ayarSayisi(sutun, sonra[sutun]);
+    if (eski !== yeni) {
+      await izOlayi2Yaz(db, o, { simdi, kod: "AYAR_DEGISTI", islem: etiket, eski, yeni });
+    }
+  }
 }
 
 /**
@@ -988,6 +1044,66 @@ async function paraZarflariEkle(db, yaghaneId, kayitlar) {
   }
 }
 
+/** KULLANICI_EKLENDI / KULLANICI_SILINDI satırına hangi kullanıcı olduğu (yeni = kullanıcı kimliği). */
+async function hedefKullanicilariEkle(db, yaghaneId, kayitlar, iz2Var) {
+  const hedefli = kayitlar.filter((k) => k.kod === "KULLANICI_EKLENDI" || k.kod === "KULLANICI_SILINDI");
+  if (!hedefli.length || !iz2Var) {
+    return;
+  }
+  const r = await db
+    .prepare("SELECT id, kullanici_adi FROM silinen_kullanici WHERE yaghane_id = ? UNION ALL SELECT id, kullanici_adi FROM kullanici WHERE yaghane_id = ?")
+    .bind(yaghaneId, yaghaneId)
+    .all();
+  const adlar = new Map((r.results || []).map((x) => [Number(x.id), x.kullanici_adi]));
+  for (const k of hedefli) {
+    k.hedef_adi = adlar.get(Number(k.yeni)) || null;
+  }
+}
+
+/**
+ * YD39: sırasız tahsilat (eski borç) satırına müşterinin ŞİFRELİ kartı eklenir; ad yalnız tarayıcıda çözülür.
+ */
+async function tahsilatMusterisiEkle(db, yaghaneId, kayitlar) {
+  const hedefler = kayitlar.filter((k) => (k.kod === "TAHSILAT_ALINDI" || k.kod === "CARI_DUZELTME") && !k.sira_id);
+  if (hedefler.length === 0 || !(await gocCariVar(db))) {
+    return;
+  }
+  const oku = async (alan, kaynak, degerler) => {
+    const harita = new Map();
+    const liste = [...new Set(degerler)];
+    for (let i = 0; i < liste.length; i += 80) {
+      const dilim = liste.slice(i, i + 80);
+      const r = await db
+        .prepare(
+          "SELECT " + alan + " AS anahtar, u.id, u.op_id, u.veri_sifreli FROM " + kaynak +
+            " WHERE ch.yaghane_id = ? AND " + alan + " IN (" + dilim.map(() => "?").join(", ") + ")"
+        )
+        .bind(yaghaneId, ...dilim)
+        .all();
+      for (const x of r.results || []) {
+        const n = Number(x.anahtar);
+        // Aynı anda iki farklı müşteri varsa yanlış ad yazmaktansa boş bırakılır.
+        harita.set(n, harita.has(n) && harita.get(n) && harita.get(n).id !== x.id ? null : x);
+      }
+    }
+    return harita;
+  };
+  const uretici = "cari_hareket ch JOIN uretici u ON u.id = ch.uretici_id AND u.yaghane_id = ch.yaghane_id";
+  const kasali = hedefler.filter((k) => k.kasa_id);
+  const kasasiz = hedefler.filter((k) => !k.kasa_id);
+  const kasaHarita = kasali.length && (await gocKasaVar(db))
+    ? await oku("kh.id", uretici + " JOIN kasa_hareket kh ON kh.cari_id = ch.id AND kh.yaghane_id = ch.yaghane_id", kasali.map((k) => k.kasa_id))
+    : new Map();
+  const zamanHarita = kasasiz.length ? await oku("ch.zaman", uretici, kasasiz.map((k) => k.zaman)) : new Map();
+  for (const k of hedefler) {
+    const u = k.kasa_id ? kasaHarita.get(k.kasa_id) : zamanHarita.get(k.zaman);
+    if (u && u.op_id) {
+      k.uretici_op_id = String(u.op_id);
+      k.uretici_veri_sifreli = String(u.veri_sifreli);
+    }
+  }
+}
+
 async function izListesi(request, env, simdi, y) {
   const o = await y.oturumGerekli(request, env, simdi);
   await izYonetimGerekli(env.DB, o, y.Hata);
@@ -1017,21 +1133,24 @@ async function izListesi(request, env, simdi, y) {
 
   // YD17: şifreli kilo düzeltme sebebi (goc-duzeltme-sebep.sql); sunucu okuyamaz, tarayıcı çözer.
   // YD17.4 (P6): kasa_id bağlantılı olaylarda kasa_hareket şifreli zarfı da gelir; düz tutar yoktur.
-  const [sebepVar, kasaVar] = await Promise.all([
+  const [sebepVar, kasaVar, iz2Var] = await Promise.all([
     gocDuzeltmeSebepVar(env.DB),
     gocKasaVar(env.DB),
+    gocIz2Var(env.DB),
   ]);
   let sql =
     "SELECT ol.id, ol.zaman, ol.kod, ol.sira_id, s.sira_no, s.kod AS sira_kod, ol.kabul_id, ol.kasa_id, ol.eski, ol.yeni, " +
     (sebepVar ? "ol.sebep_sifreli, " : "") +
     (kasaVar ? "kh.op_id AS kasa_op_id, kh.veri_sifreli AS kasa_veri_sifreli, kh.kaynak AS kasa_kaynak, kh.iptal AS kasa_iptal, " : "") +
     "ol.destek, ol.islem, ol.kullanici_id, k.kullanici_adi, " +
+    (iz2Var ? "sk.kullanici_adi AS silinen_adi, " : "") +
     "ol.cihaz_id, c.ad AS cihaz_ad, c.rol AS cihaz_rol, c.ortak AS cihaz_ortak, " +
     "ol.personel_id, p.ad_sifreli AS personel_ad_sifreli, p.id AS personel_var " +
     "FROM olay ol " +
     "LEFT JOIN sira s ON s.id = ol.sira_id AND s.yaghane_id = ol.yaghane_id " +
     (kasaVar ? "LEFT JOIN kasa_hareket kh ON kh.id = ol.kasa_id AND kh.yaghane_id = ol.yaghane_id " : "") +
     "LEFT JOIN kullanici k ON k.id = ol.kullanici_id AND k.yaghane_id = ol.yaghane_id " +
+    (iz2Var ? "LEFT JOIN silinen_kullanici sk ON sk.id = ol.kullanici_id AND sk.yaghane_id = ol.yaghane_id " : "") +
     "LEFT JOIN cihaz c ON c.id = ol.cihaz_id AND c.yaghane_id = ol.yaghane_id " +
     "LEFT JOIN personel p ON p.id = ol.personel_id AND p.yaghane_id = ol.yaghane_id " +
     "WHERE ol.yaghane_id = ? AND ol.zaman >= ? AND ol.zaman < ?";
@@ -1060,6 +1179,9 @@ async function izListesi(request, env, simdi, y) {
       } else if (!String(x.kullanici_adi).startsWith("~")) {
         kullaniciAdi = x.kullanici_adi;
       }
+    } else if (!bosIse(x.kullanici_id)) {
+      // YD39: hesabı silinmiş kişinin işi "Sistem" diye görünmez.
+      kullaniciAdi = x.silinen_adi ? x.silinen_adi + " (silindi)" : "Silinen kullanıcı";
     }
     const pId = bosIse(x.personel_id) ? null : Number(x.personel_id);
     const satir = {
@@ -1096,6 +1218,8 @@ async function izListesi(request, env, simdi, y) {
   });
 
   await paraZarflariEkle(env.DB, o.yaghane_id, kayitlar);
+  await hedefKullanicilariEkle(env.DB, o.yaghane_id, kayitlar, iz2Var);
+  await tahsilatMusterisiEkle(env.DB, o.yaghane_id, kayitlar);
 
   const [cihazlarR, personellerR, kullanicilarR] = await Promise.all([
     env.DB.prepare("SELECT id, ad, rol, ortak, iptal_zaman FROM cihaz WHERE yaghane_id = ? ORDER BY id ASC")
@@ -1110,6 +1234,10 @@ async function izListesi(request, env, simdi, y) {
       .bind(o.yaghane_id)
       .all(),
   ]);
+
+  const silinenler = iz2Var
+    ? (await env.DB.prepare("SELECT id, kullanici_adi FROM silinen_kullanici WHERE yaghane_id = ? ORDER BY id ASC").bind(o.yaghane_id).all()).results || []
+    : [];
 
   return y.json({
     gun,
@@ -1129,12 +1257,15 @@ async function izListesi(request, env, simdi, y) {
         ad_sifreli: p.ad_sifreli,
         aktif: Number(p.aktif) === 1,
       })),
-      kullanicilar: (kullanicilarR.results || []).map((k) => ({
-        id: Number(k.id),
-        kullanici_adi: k.kullanici_adi,
-        rol: k.rol,
-        patron: Number(k.patron) === 1,
-      })),
+      kullanicilar: [
+        ...(kullanicilarR.results || []).map((k) => ({
+          id: Number(k.id),
+          kullanici_adi: k.kullanici_adi,
+          rol: k.rol,
+          patron: Number(k.patron) === 1,
+        })),
+        ...silinenler.map((k) => ({ id: Number(k.id), kullanici_adi: k.kullanici_adi, rol: "silindi", patron: false })),
+      ],
     },
   });
 }

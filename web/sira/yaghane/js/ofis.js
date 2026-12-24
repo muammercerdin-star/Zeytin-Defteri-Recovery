@@ -15,7 +15,7 @@ import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi, destekModu, destekOturumunuSonlandir, destekSuresiDolduMu } from "./destekGorunum.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
 import { adKutusuBagla } from "./adKutusu.js";
-import { anahtariKaydet, anahtariSil, api, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagSinirMetni, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { anahtariKaydet, anahtariSil, api, ayarDoldur, ayarTemizle, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagSinirMetni, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
@@ -1458,14 +1458,14 @@ async function ciz(zorla = false) {
     $("giris-suresi").textContent = ms ? "Son giriş süresi (bu tarayıcıda, şifre özeti + ağ): " + ms + " ms" : "";
   }
   if ($("ayar-form")) {
-    if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#ayar-form")) {
-      // kullanıcı yazarken ayar alanlarına dokunulmaz
-    } else {
-      $("kapasite").value = v.ayar.kapasite_kg_saat;
-      $("baslangic").value = v.ayar.gun_baslangic;
-      $("yag-birimi").value = v.ayar.yag_birimi === "kg" ? "kg" : "litre";
-      $("ucret-kg").value = v.ayar.ucret_kg === null || v.ayar.ucret_kg === undefined ? "" : String(v.ayar.ucret_kg).replace(".", ",");
-      $("hak-orani").value = v.ayar.hak_orani === null || v.ayar.hak_orani === undefined ? "" : String(v.ayar.hak_orani).replace(".", ",");
+    // kullanıcı yazarken ya da değiştirip kaydetmediyse ayar alanlarına dokunulmaz (YD39)
+    if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest("#ayar-form"))) {
+      const sayi = (n) => (n === null || n === undefined ? "" : String(n).replace(".", ","));
+      ayarDoldur($("kapasite"), v.ayar.kapasite_kg_saat);
+      ayarDoldur($("baslangic"), v.ayar.gun_baslangic);
+      ayarDoldur($("yag-birimi"), v.ayar.yag_birimi === "kg" ? "kg" : "litre");
+      ayarDoldur($("ucret-kg"), sayi(v.ayar.ucret_kg));
+      ayarDoldur($("hak-orani"), sayi(v.ayar.hak_orani));
     }
   }
   const odak = document.activeElement;
@@ -2511,7 +2511,12 @@ async function yeniEkle(olay) {
 
 async function ayarKaydet(olay) {
   olay.preventDefault();
-  const govde = { kapasite_kg_saat: Number($("kapasite").value), gun_baslangic: $("baslangic").value };
+  const kapasite = sayiOku($("kapasite").value);
+  if (kapasite === null || !(kapasite > 0)) {
+    mesajGoster("Kapasiteyi kg/saat olarak yaz (örn. 1500).", "hata");
+    return;
+  }
+  const govde = { kapasite_kg_saat: kapasite, gun_baslangic: $("baslangic").value };
   // Sıkım ayarları yalnız değiştiyse gider: göç (goc-sonuc.sql) çalışmadıysa kapasite kaydı bozulmasın.
   const ayar = durum.veri ? durum.veri.ayar : {};
   const birim = $("yag-birimi").value;
@@ -2543,6 +2548,7 @@ async function ayarKaydet(olay) {
     return;
   }
   document.activeElement.blur();
+  ayarTemizle($("ayar-form"));
   mesajGoster("Ayarlar kaydedildi.");
   await yukle();
 }

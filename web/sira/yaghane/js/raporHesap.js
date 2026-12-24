@@ -8,10 +8,15 @@ import { TANK_TURLERI, hakYagiHareketiMi } from "./stokHesap.js";
 import { baslangicDakikasi, yaghaneGunu } from "./gunHesap.js";
 
 export const DONEMLER = [
-  { id: "gun", ad: "Gün" },
-  { id: "hafta", ad: "Hafta" },
-  { id: "ay", ad: "Ay" },
-  { id: "sezon", ad: "Sezon" },
+  // etiket: ekrandaki düğme yazısı. ad: çıktı ve Android ile ortak kısa ad (gun, hafta, ay, sezon değişmez).
+  { id: "gun", ad: "Gün", etiket: "Bugün" },
+  { id: "dun", ad: "Dün", etiket: "Dün" },
+  { id: "hafta", ad: "Hafta", etiket: "Son 7 gün" },
+  { id: "buay", ad: "Bu ay", etiket: "Bu ay" },
+  { id: "gecenay", ad: "Geçen ay", etiket: "Geçen ay" },
+  { id: "ay", ad: "Ay", etiket: "Son 30 gün" },
+  { id: "sezon", ad: "Sezon", etiket: "Sezon" },
+  { id: "ozel", ad: "Seçilen günler", etiket: "Tarih seç" },
 ];
 
 export const TR_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -100,10 +105,26 @@ export function donemAdi(donem) {
   return "Gün";
 }
 
-/** Yağhane gününe göre dönem aralığı: gün, son 7 gün, son 30 gün, sezon (1 Eylül başlangıcı). */
-export function donemAraligi(bugun, donem) {
+/**
+ * Yağhane gününe göre dönem aralığı: gün, dün, son 7 gün, bu ay, geçen ay, son 30 gün, sezon (1 Eylül başlangıcı).
+ * "ozel" için ozel = { bas, son }; eksikse bugün.
+ */
+export function donemAraligi(bugun, donem, ozel = null) {
   const id = donemNormalize(donem);
   let bas = bugun;
+  let son = bugun;
+  if (id === "dun") {
+    bas = gunKaydir(bugun, -1);
+    son = bas;
+  } else if (id === "buay") {
+    bas = bugun.slice(0, 8) + "01";
+  } else if (id === "gecenay") {
+    son = gunKaydir(bugun.slice(0, 8) + "01", -1);
+    bas = son.slice(0, 8) + "01";
+  } else if (id === "ozel" && ozel && ozel.bas && ozel.son) {
+    bas = ozel.bas;
+    son = ozel.son;
+  }
   if (id === "hafta") {
     bas = gunKaydir(bugun, -6);
   } else if (id === "ay") {
@@ -118,9 +139,29 @@ export function donemAraligi(bugun, donem) {
     donem: id,
     ad: donemAdi(id),
     bas,
-    son: bugun,
-    gunSayisi: gunFarki(bas, bugun),
+    son,
+    gunSayisi: gunFarki(bas, son),
   };
+}
+
+export const RAPOR_EN_COK_GUN = 400;
+
+/** YD39: seçilen tarih aralığının hatası; sorun yoksa "". */
+export function ozelAralikHatasi(bas, son, bugun) {
+  const gunMu = (g) => /^\d{4}-\d{2}-\d{2}$/.test(String(g || "")) && !Number.isNaN(Date.parse(g));
+  if (!gunMu(bas) || !gunMu(son)) {
+    return "İlk ve son günü seç.";
+  }
+  if (bas > son) {
+    return "İlk gün son günden sonra olamaz.";
+  }
+  if (bugun && son > bugun) {
+    return "Bugünden sonraki gün seçilemez.";
+  }
+  if (gunFarki(bas, son) > RAPOR_EN_COK_GUN) {
+    return "En çok " + RAPOR_EN_COK_GUN + " gün seçilebilir.";
+  }
+  return "";
 }
 
 /** Zaman damgasından (ms) dönem aralığı ve yarı açık [basMs, bitisMs) sınırları. */
@@ -415,6 +456,7 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
   let kasaHareketSayisi = 0;
   let kasaIptal = 0;
   let kasaCozulemeyen = 0;
+  const cozulemeyenGunler = new Set();
 
   for (const s of kasaSatirlari || []) {
     if (!s) {
@@ -430,6 +472,7 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
     }
     if (s.cozulemedi) {
       kasaCozulemeyen++;
+      cozulemeyenGunler.add(satirGunu);
       continue;
     }
     if (!sayilirMi(s)) {
@@ -508,6 +551,7 @@ function paraHesapla(kasaSatirlari, cariSatirlari, bas, son, gunBaslangic) {
     kasaCozulemeyen,
     cariHareketSayisi: cariOzet.cariHareketSayisi,
     cariCozulemeyen: cariOzet.cariCozulemeyen,
+    cozulemeyenGunler: [...new Set([...cozulemeyenGunler, ...cariOzet.cozulemeyenGunler])].sort(),
   };
 }
 
@@ -525,6 +569,7 @@ export function cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic) {
   let donemAlacak = 0;
   let cariHareketSayisi = 0;
   let cariCozulemeyen = 0;
+  const cozulemeyenGunler = [];
   const siraKova = new Map();
   let bagimsizHesap = 0;
   let bagimsizDigerBorc = 0;
@@ -541,6 +586,7 @@ export function cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic) {
     }
     if (h.cozulemedi) {
       cariCozulemeyen++;
+      cozulemeyenGunler.push(hGun);
       continue;
     }
     const tutar = h.tutar_kurus;
@@ -652,6 +698,7 @@ export function cariDonemOzeti(cariSatirlari, bas, son, gunBaslangic) {
     veresiyeDegisimi: donemBorc - donemAlacak,
     cariHareketSayisi,
     cariCozulemeyen,
+    cozulemeyenGunler,
   };
 }
 

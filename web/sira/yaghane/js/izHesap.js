@@ -20,7 +20,7 @@ export const CIHAZ_ROL_ETIKET = {
 };
 
 export const OLAY_ADLARI = {
-  // Sunucudaki olay.kod CHECK listesiyle birebir (goc-iz-para.sql, 35 kod).
+  // Sunucudaki olay.kod CHECK listesiyle birebir (goc-iz-2.sql, 42 kod).
   IPTAL: "Kayıt iptal edildi",
   KILO_DEGISTI: "Kilo değişti",
   TARIFE_ALTI: "Tarife altı ücret",
@@ -56,7 +56,81 @@ export const OLAY_ADLARI = {
   TESLIM_GERI_ALINDI: "Teslim geri alındı",
   GUN_KAPATILDI: "Gün sonu kapatıldı",
   KASA_ACILIS: "Dünden kalan para yazıldı",
+  // YD39 (goc-iz-2.sql)
+  AYAR_DEGISTI: "Ayar değişti",
+  KULLANICI_EKLENDI: "Kullanıcı eklendi",
+  KULLANICI_SILINDI: "Kullanıcı silindi",
+  TESLIM_EDILDI: "Yağ teslim edildi",
+  DEPO_HAREKETI: "Yağ deposu düzeltmesi",
+  AMBALAJ_HAREKETI: "Teneke / bidon stoku değişti",
+  PIRINA_YAZILDI: "Pirina yazıldı",
 };
+
+/** YD39: AYAR_DEGISTI islem kodu → [ad, tür]. tür: tl (TL sayısı) | kurus | sayi:<birim> | acik | saat | birim | patron. */
+const AYAR_ADLARI = {
+  ucret: ["Sıkım ücreti", "sayi: TL/kg"],
+  hak_orani: ["Hak yağı oranı", "yuzde"],
+  kapasite: ["Kapasite", "sayi: kg/saat"],
+  teneke_fiyat: ["16 lt teneke fiyatı", "kurus"],
+  bidon_fiyat: ["5 lt bidon fiyatı", "kurus"],
+  yesil_fiyat: ["Yeşil bidon fiyatı", "kurus"],
+  yesil_litre: ["Yeşil bidon litresi", "sayi: lt"],
+  skt_ay: ["Son kullanma süresi", "sayi: ay"],
+  hak_tank: ["Hak yağının gittiği tank", ""],
+  kasa_acik: ["Kasa ve cari", "acik"],
+  kantar_acik: ["Kantar ve fiş", "acik"],
+  bakim_acik: ["Bakım", "acik"],
+  istasyon_acik: ["İstasyon akışı", "acik"],
+  kabul_acik: ["Araç kabul", "acik"],
+  yonetim_patron: ["Yönetim yetkisi", "patron"],
+  havuz_sayisi: ["Havuz sayısı", "sayi:"],
+  goz_sayisi: ["Malaksör gözü sayısı", "sayi:"],
+  box_dara: ["Box darası", "sayi: kg"],
+  gun_baslangic: ["Gün başlangıcı", "saat"],
+  yag_birimi: ["Yağ birimi", "birim"],
+};
+
+function ayarDegeri(tur, n) {
+  if (n === null || n === undefined) {
+    return "boş";
+  }
+  const d = Number(n);
+  if (tur === "kurus") {
+    return tlYaz(d);
+  }
+  if (tur === "yuzde") {
+    return "%" + sayiYazi(d);
+  }
+  if (tur === "saat") {
+    return String(Math.floor(d / 100)).padStart(2, "0") + ":" + String(d % 100).padStart(2, "0");
+  }
+  if (tur === "birim") {
+    return d === 1 ? "kg" : "litre";
+  }
+  if (tur === "patron") {
+    return d === 1 ? "yalnız patron" : "ofis de yönetir";
+  }
+  return sayiYazi(d);
+}
+
+/** YD39: "Sıkım ücreti: 4 → 4,5 TL/kg", "Kasa ve cari: açıldı". */
+export function ayarDegisikligiMetni(kayit) {
+  const [ad, tur] = AYAR_ADLARI[kayit.islem] || [String(kayit.islem || "Ayar"), ""];
+  if (tur === "acik") {
+    return ad + ": " + (Number(kayit.yeni) === 1 ? "açıldı" : "kapatıldı");
+  }
+  if (tur === "") {
+    return ad + " değişti";
+  }
+  const birim = tur.startsWith("sayi:") ? tur.slice("sayi:".length) : "";
+  return ad + ": " + ayarDegeri(tur, kayit.eski) + " → " + ayarDegeri(tur, kayit.yeni) + birim;
+}
+
+function artiEksi(n) {
+  return (Number(n) > 0 ? "+" : "−") + sayiYazi(Math.abs(Number(n)));
+}
+
+const AMBALAJ_IZ_ADLARI = { teneke: "16 lt teneke", bidon: "5 lt bidon", yesil_bidon: "yeşil bidon" };
 
 /** YD17.4 (P6): "Yalnız para işlemleri" süzgecinde gösterilen olay kodları. */
 export const PARA_OLAY_KODLARI = new Set([
@@ -551,6 +625,9 @@ export function izAyrintiMetni(kayit) {
     siraBilgisiEkle(parcalar, kayit);
   } else if (kod === "TAHSILAT_ALINDI" || kod === "TESLIM_GERI_ALINDI" || kod === "CARI_DUZELTME") {
     siraBilgisiEkle(parcalar, kayit);
+    if (kayit.musteri_adi) {
+      parcalar.push(kayit.musteri_adi);
+    }
     if (kayit.tutar_yazi) {
       parcalar.push(kayit.tutar_yazi);
     }
@@ -575,6 +652,24 @@ export function izAyrintiMetni(kayit) {
     }
     if (kayit.tutar_yazi) {
       parcalar.push(kayit.tutar_yazi);
+    }
+  } else if (kod === "AYAR_DEGISTI") {
+    parcalar.push(ayarDegisikligiMetni(kayit));
+  } else if (kod === "KULLANICI_EKLENDI" || kod === "KULLANICI_SILINDI") {
+    if (kayit.hedef_adi) {
+      parcalar.push(kayit.hedef_adi);
+    }
+  } else if (kod === "DEPO_HAREKETI") {
+    if (yeniVar) {
+      parcalar.push(artiEksi(kayit.yeni) + " lt" + (islem === "emanet" ? " (emanet)" : ""));
+    }
+  } else if (kod === "AMBALAJ_HAREKETI") {
+    if (yeniVar) {
+      parcalar.push(artiEksi(kayit.yeni) + " " + (AMBALAJ_IZ_ADLARI[islem] || "adet"));
+    }
+  } else if (kod === "PIRINA_YAZILDI") {
+    if (yeniVar) {
+      parcalar.push((eskiVar ? sayiYazi(kayit.eski) + " → " : "") + sayiYazi(kayit.yeni) + " ton");
     }
   } else {
     siraBilgisiEkle(parcalar, kayit);

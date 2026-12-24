@@ -313,6 +313,10 @@ export function henuzOdenmeyen(veri, cariHareketler = null, cariDurum = null) {
   if (!Array.isArray(cariHareketler) && cariDurum === "yukleniyor") {
     return { tl: null, sayi: 0, deger: YUKLENIYOR, alt: "", not: "" };
   }
+  // YD39: anahtar yokken veresiyeye yazılan işler düşülemez; fazla çıkan tutar yerine nedeni yazılır.
+  if (!Array.isArray(cariHareketler) && cariDurum === "kapali" && veri && veri.ayar && veri.ayar.kasa_acik) {
+    return { tl: null, sayi: 0, deger: YOK, alt: "fabrika anahtarı gerekli", not: "" };
+  }
   const h = odenmeyenHesabi(liste, ayarUcret, cariHareketler);
   return {
     tl: h.tl,
@@ -498,7 +502,7 @@ function kasaKazancKurus(satirlar) {
  * Her sira_id en çok bir kez sayılır: caride net SIKIM kaydı varsa o (indirim/yağla ödeme dahil),
  * yoksa bugünün canlı biten satırından kg × (satır fiyatı ?? ayar fiyatı). Çifte sayım olmaz.
  */
-function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporBekleniyor = false }) {
+function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporBekleniyor = false, oncekiler = null }) {
   const ayar = (veri && veri.ayar) || {};
   const gunBaslangic = ayar.gun_baslangic || "05:00";
   const ayarFiyat = !bosMu(ayar.ucret_kg) && sayi(ayar.ucret_kg) > 0 ? sayi(ayar.ucret_kg) : null;
@@ -559,9 +563,12 @@ function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporB
         herhangiFiyat = true;
       }
     }
-    for (const [sid, val] of siraSikim.entries()) {
-      if (!sayilanSira.has(sid) && val > 0) {
-        toplam += val;
+    // YD39: önceki gün bitip bugün teslim edilen işin ücreti "bugün işlenen"e katılmaz (oncekiGunIsiKurus notunda durur).
+    if (oncekiler) {
+      for (const [sid, val] of siraSikim.entries()) {
+        if (!sayilanSira.has(sid) && val > 0) {
+          oncekiler.kurus += val;
+        }
       }
     }
     return herhangiFiyat ? toplam : null;
@@ -593,7 +600,8 @@ function gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporB
 
 function gunKazancHesapla({ gun, veri, rapor = null, kasaSatirlari = null, cariHareketler = null, bugunMu = false, raporBekleniyor = false }) {
   const gunBaslangic = veri && veri.ayar && veri.ayar.gun_baslangic ? veri.ayar.gun_baslangic : "05:00";
-  const sikimUcretiKurus = gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporBekleniyor });
+  const oncekiler = { kurus: 0 };
+  const sikimUcretiKurus = gunSikimUcretiKurus({ gun, veri, rapor, cariHareketler, bugunMu, raporBekleniyor, oncekiler });
   const kasa = kasaKazancKurus(kasaSatirlari);
   const veresiyeKurus =
     Array.isArray(cariHareketler) && gun
@@ -602,6 +610,7 @@ function gunKazancHesapla({ gun, veri, rapor = null, kasaSatirlari = null, cariH
   return {
     gun,
     sikimUcretiKurus,
+    oncekiGunIsiKurus: oncekiler.kurus,
     alinanKurus: kasa.alinanKurus,
     veresiyeKurus,
     masrafKurus: kasa.masrafKurus,
@@ -659,7 +668,10 @@ export function bugunKazancOzeti({
       dun: paraYazi(dun.sikimUcretiKurus, sikimDurum),
       gecenHafta: paraYazi(gecenHafta.sikimUcretiKurus, sikimDurum),
       // YD19.4 (B2): darası alınmamış işin ücreti brüt kiloyla hesaplanır.
-      not: darasizNotu(veri),
+      not: [
+        bugun.oncekiGunIsiKurus > 0 ? "önceki günlerden bugün teslim edilen " + tlYaz(bugun.oncekiGunIsiKurus) + " ayrı" : "",
+        darasizNotu(veri),
+      ].filter(Boolean).join(" · "),
     },
     {
       id: "alinan",
@@ -1002,10 +1014,11 @@ export function teslimOzeti(veri, cariHareketler = null, cariDurum = null) {
   const toplamKg = hesap.toplamKg;
   const yagsiz = yagsizNotu(hesap.yagsiz);
   // YD19.4 (B1): "Henüz ödenmeyen" ile aynı hesap ve sayı (cariye yazılmış iş sayılmaz).
-  const od = odenmeyenHesabi(liste, ayarUcret, cariHareketler);
+  const kilitli = !Array.isArray(cariHareketler) && cariDurum === "kapali" && Boolean(veri && veri.ayar && veri.ayar.kasa_acik);
+  const od = kilitli ? { tl: null, sayi: 0 } : odenmeyenHesabi(liste, ayarUcret, cariHareketler);
   const ucretBekleniyor = !Array.isArray(cariHareketler) && cariDurum === "yukleniyor";
   const ucret = od.tl;
-  const ucretAlt = ucretBekleniyor ? "" : [od.tl === null ? "" : od.sayi + " işin sıkım ücreti", odenmeyenNotu(od)].filter(Boolean).join(" · ");
+  const ucretAlt = kilitli ? "fabrika anahtarı gerekli" : ucretBekleniyor ? "" : [od.tl === null ? "" : od.sayi + " işin sıkım ücreti", odenmeyenNotu(od)].filter(Boolean).join(" · ");
   let ilk = "teslim bekleyen yok";
   if (liste.length) {
     const s0 = liste[0];

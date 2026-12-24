@@ -2,7 +2,7 @@
 // - Ayarlar'da "Yönetim yetkisi" kartı (patron düzenler; ofiste salt okunur açıklama).
 // - yonetim_patron = 1 ve oturum patron değilse kısıtlı ekranlardaki düğmeler GİZLENMEZ, pasif olur ve yanlarında
 //   "Bu ayarı yalnız patron değiştirebilir." yazar. Menü öğeleri ve okuma açık kalır.
-// - Açık kalanlar: kişinin kendi satırındaki "Şifre değiştir", anahtarı bu tarayıcıya yükleme (parola / QR aktarma),
+// - Açık kalanlar: kişinin kendi satırındaki "Şifre değiştir", anahtarı bu tarayıcıya yükleme (parola / QR okutma),
 //   günlük iş. Sunucu zaten 403 verir; bu yalnız kullanıcıya önceden söylemek içindir.
 // Varsayılan (0) ya da göç yokken hiçbir düğmeye dokunulmaz.
 import { api, el } from "./ortak.js";
@@ -18,6 +18,8 @@ export const KISITLI_KAPLAR = [
   { kap: "#kasa-ayar-kart", denetim: "input, select, textarea, button" },
   { kap: "#kantar-ayar-kart", denetim: "button" },
   { kap: "#bakim-ayar-kart", denetim: "input, select, textarea, button" },
+  { kap: "#istasyon-kart", denetim: "input, select, textarea, button" },
+  { kap: "#kabul-ayar-kart", denetim: "input, select, textarea, button" },
   { kap: "#sms-ayar-kart", denetim: "input, select, textarea, button" },
   { kap: "#bakim-kap", denetim: "#bakim-makine-ekle, button.panel-bakim-mini" },
 ];
@@ -44,13 +46,15 @@ export function yetkiKisitliMi(veri) {
 
 /**
  * Anahtar kartında kısıtlanan düğme mi: yalnız sunucuya iz yazan "Fabrika anahtarı oluştur" ve "Anahtarı yenile"
- * (tehlike sınıfı, onay metni değişse de). "Havuzcu telefonuna aktar", "Gizle" ve parola "Kaydet" açık kalır.
+ * (tehlike sınıfı, onay metni değişse de) ile anahtarı DIŞARI veren "Havuzcu telefonuna aktar" ve "Kurtarma kartı"
+ * (YD39). "Gizle", "Kurtarma kartını okut" ve parola "Kaydet" (bu tarayıcıya yükleme) açık kalır.
  */
 export function anahtarDugmesiKisitliMi(metin, tehlike) {
   if (tehlike) {
     return true;
   }
-  return String(metin || "").trim() === "Fabrika anahtarı oluştur";
+  const m = String(metin || "").trim();
+  return m === "Fabrika anahtarı oluştur" || m === "Kurtarma kartı" || m.startsWith("Havuzcu telefonuna aktar");
 }
 
 /** Kartta gösterilecek metinler (saf). */

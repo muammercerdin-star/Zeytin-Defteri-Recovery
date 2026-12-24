@@ -1024,6 +1024,9 @@ html.yeni-panel .panel-rapor-arac {
 }
 html.yeni-panel .panel-rapor-donemler,
 html.yeni-panel .panel-rapor-ciktilar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+html.yeni-panel .panel-rapor-ozel { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+html.yeni-panel .panel-rapor-tarih { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+html.yeni-panel .panel-rapor-eksik p { margin: 4px 0 0; }
 html.yeni-panel .panel-rapor-meta { flex: 1 1 100%; margin: 2px 0 0; font-size: 14px; }
 html.yeni-panel .panel-rapor-bolum { display: flex; flex-direction: column; gap: 16px; }
 html.yeni-panel .panel-rapor-kartlar { grid-template-columns: repeat(5, minmax(0, 1fr)); }

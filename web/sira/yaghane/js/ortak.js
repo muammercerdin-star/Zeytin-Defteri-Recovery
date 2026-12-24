@@ -374,6 +374,46 @@ export function el(etiket, sinif, metin) {
 }
 
 /** YD36: "Emin misin" sorusu çıktıktan sonra bu süre içindeki dokunuş sayılmaz (yağlı elle çift dokunuş onay olmasın). */
+/**
+ * YD39: ayar alanına sunucudaki değeri yazar; kişi alanı değiştirmiş ama kaydetmemişse DOKUNMAZ.
+ * Yüklenen değer data-yuklenen'de durur (kaydedilmemiş değişiklik ayarKirliMi ile anlaşılır).
+ */
+export function ayarDoldur(e, deger) {
+  if (!e) {
+    return;
+  }
+  const yeni = deger === null || deger === undefined ? "" : String(deger);
+  if (e.dataset && ayarKirliMi(e)) {
+    return;
+  }
+  e.value = yeni;
+  if (e.dataset) {
+    e.dataset.yuklenen = e.value;
+  }
+}
+
+export function ayarKirliMi(e) {
+  return Boolean(e && e.dataset && e.dataset.yuklenen !== undefined && e.value !== e.dataset.yuklenen);
+}
+
+/** Kaydedilen alanlar artık "yüklenmiş" sayılır. */
+export function ayarTemizle(kap) {
+  if (!kap || !kap.querySelectorAll) {
+    return;
+  }
+  for (const e of kap.querySelectorAll("[data-yuklenen]")) {
+    e.dataset.yuklenen = e.value;
+  }
+}
+
+/** Kapta kaydedilmemiş değişiklik var mı. */
+export function kirliAyarVarMi(kap) {
+  if (!kap || !kap.querySelectorAll) {
+    return false;
+  }
+  return [...kap.querySelectorAll("[data-yuklenen]")].some(ayarKirliMi);
+}
+
 export const ONAY_KORUMA_MS = 700;
 
 /** Uyarının ilk gösterildiği anlar (onaylandiMi); hafıza nesnesine bağlıdır, nesne atılınca kaybolur. */

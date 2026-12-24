@@ -108,6 +108,12 @@ export async function temizle(db, simdi, env = null, ctx = null) {
     .bind(simdi - OLAY_OMRU_MS)
     .run()
     .catch(() => {});
+  // YD39 (goc-iz-2.sql): silinen kullanıcının giriş adı, son olayı silinince gider.
+  await db
+    .prepare("DELETE FROM silinen_kullanici WHERE zaman <= ?")
+    .bind(simdi - OLAY_OMRU_MS)
+    .run()
+    .catch(() => {});
   // Şifreli plaka (goc-kantar.sql) 24 saatte silinir (YD19.4: şifreli adın uzayan ömrü plakaya uygulanmaz); göç uygulanmadıysa sessizce geçer.
   await db
     .prepare("UPDATE sira SET plaka_sifreli = NULL WHERE gelis <= ? AND plaka_sifreli IS NOT NULL")

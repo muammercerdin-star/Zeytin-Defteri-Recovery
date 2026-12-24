@@ -5,6 +5,8 @@
 
 let dbSutunlari = new WeakMap();
 let taranmis = new WeakSet();
+/** Süren tarama: aynı anda gelen istek boş kümeye bakıp "göç yok" sanmasın diye aynı sözü bekler (YD39). */
+let tarananlar = new WeakMap();
 let izParaVarDb = new WeakSet();
 let sorguYukuHazirDb = new WeakSet();
 let sorguYukuYokZaman = new WeakMap();
@@ -87,7 +89,21 @@ export async function semaHazirla(db) {
   if (!anahtar || taranmis.has(anahtar)) {
     return;
   }
-  taranmis.add(anahtar);
+  if (tarananlar.has(anahtar)) {
+    await tarananlar.get(anahtar);
+    return;
+  }
+  const is = semaTara(db, anahtar);
+  tarananlar.set(anahtar, is);
+  try {
+    await is;
+  } finally {
+    taranmis.add(anahtar);
+    tarananlar.delete(anahtar);
+  }
+}
+
+async function semaTara(db, anahtar) {
   const kume = sutunKumesi(anahtar);
   try {
     const r = await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
@@ -136,6 +152,7 @@ export async function sutunVar(db, tablo, sutun) {
 export function sutunOnbellegiSifirla() {
   dbSutunlari = new WeakMap();
   taranmis = new WeakSet();
+  tarananlar = new WeakMap();
   izParaVarDb = new WeakSet();
   sorguYukuHazirDb = new WeakSet();
   sorguYukuYokZaman = new WeakMap();
@@ -218,6 +235,11 @@ export async function gocStokYesilVar(db) {
 /** goc-hak-tank.sql (YD17.4 P5) uygulanmış mı: fabrikanın varsayılan hak yağı tankı. */
 export async function gocHakTankVar(db) {
   return sutunVar(db, "yaghane", "varsayilan_hak_tank_id");
+}
+
+/** goc-iz-2.sql (YD39) tamamen uygulanmış mı: göç silinen_kullanici tablosunu en son kurar. */
+export async function gocIz2Var(db) {
+  return sutunVar(db, "silinen_kullanici", "id");
 }
 
 /** goc-iz-para.sql (YD17.4 P6) uygulanmış mı: olay.kod yeni para işlem kodlarını kabul ediyor mu. */
@@ -503,4 +525,23 @@ export async function gocSorguYukuHazir(db) {
     return false;
   }
   return false;
+}
+
+/**
+ * YD39: stok YAZARKEN özet tabloları var mı. gocSorguYukuHazir geçici bir okuma hatasında false dönebilir; yazan yol buna
+ * güvenirse hareket yazılır ama tank toplamı artmaz. Burada yalnız "tablo yok" false sayılır, öteki hata işlemi durdurur.
+ */
+export async function stokOzetiHazir(db) {
+  if (await gocSorguYukuHazir(db)) {
+    return true;
+  }
+  try {
+    const r = await db.prepare("SELECT 1 AS ok FROM goc_durum WHERE ad = ?").bind(SORGU_YUKU_HAZIR_ANAHTAR).first();
+    return Boolean(r && Number(r.ok) === 1);
+  } catch (e) {
+    if (/no such table|no such column/i.test(String(e && e.message))) {
+      return false;
+    }
+    throw e;
+  }
 }

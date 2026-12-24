@@ -2,10 +2,11 @@
 // Litre, adet ve günlük pirina tonu düz (anonim işletme sayısı); açıklama, düzeltme sebebi, tedarikçi, birim fiyat,
 // tutar ve not tarayıcıda fabrika anahtarıyla şifrelenir (aciklama_sifreli: "1." + b64u(iv || şifreli)).
 // Sunucu şifreli içeriği okuyamaz ve hiçbir şeyi loglamaz. Telefon numarası kabul edilmez.
-import { gocHakTankVar, gocOlayVar, gocSorguYukuHazir, gocStokVar, gocStokYesilVar, sutunVar } from "./sema.mjs";
+import { gocHakTankVar, gocOlayVar, gocSorguYukuHazir, gocStokVar, gocStokYesilVar, stokOzetiHazir, sutunVar } from "./sema.mjs";
 import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { gunBasiMs, sonrakiGun, yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
+import { izOlayi2Yaz } from "./iz.mjs";
 
 export const TANK_TURLERI = ["HAK", "ALIM", "EMANET", "DIGER"];
 export const AMBALAJ_TURLERI = ["TENEKE16", "BIDON5", "BIDON_YESIL", "DIGER"];
@@ -595,7 +596,7 @@ async function otomatikTankBulVeyaAc(db, yaghaneId, tur, istenenId, Hata) {
     "INSERT INTO tank (yaghane_id, ad, tur, kapasite_lt, aktif) VALUES (?, ?, ?, ?, 1)"
   ).bind(yaghaneId, varsayilanAd, tur, VARSAYILAN_KAPASITE_LT).run();
   const yeniId = Number(ekle.meta.last_row_id);
-  if (await gocSorguYukuHazir(db)) {
+  if (await stokOzetiHazir(db)) {
     await db
       .prepare("INSERT OR IGNORE INTO tank_bakiye (yaghane_id, tank_id, net_lt) VALUES (?, ?, 0)")
       .bind(yaghaneId, yeniId)
@@ -636,7 +637,7 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
     throw new Hata(400, "GECERSIZ_ISTEK", "Teslim stok miktarları geçersiz.");
   }
   const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
-  const hazir = await gocSorguYukuHazir(db);
+  const hazir = await stokOzetiHazir(db);
   const sorgular = [];
   let hareketSayisi = 0;
   if (hakLt > 0) {
@@ -769,7 +770,7 @@ export async function teslimGeriAlStokSorgulari(db, o, siraId, teslimAni, Hata) 
   }
   const kosul = " AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim IS NULL)";
   const sorgular = [];
-  if (await gocSorguYukuHazir(db)) {
+  if (await stokOzetiHazir(db)) {
     const [etkilenenTankR, etkilenenAmbR] = await Promise.all([
       db
         .prepare("SELECT DISTINCT tank_id FROM stok_hareket WHERE yaghane_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0")
@@ -931,7 +932,7 @@ async function tankEkle(env, o, veri, y) {
     "INSERT INTO tank (yaghane_id, ad, tur, kapasite_lt, aktif) VALUES (?, ?, ?, ?, ?)"
   ).bind(o.yaghane_id, ad, tur, yuvarla2(kapasite), aktif).run();
   const id = Number(r.meta.last_row_id);
-  if (await gocSorguYukuHazir(env.DB)) {
+  if (await stokOzetiHazir(env.DB)) {
     const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
     const toplu = [
       env.DB.prepare("INSERT OR IGNORE INTO tank_bakiye (yaghane_id, tank_id, net_lt) VALUES (?, ?, 0)").bind(o.yaghane_id, id),
@@ -1026,7 +1027,7 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
       throw new y.Hata(409, "YETERSIZ_STOK", "Tankta bu kadar yağ yok.");
     }
   }
-  const hazir = await gocSorguYukuHazir(env.DB);
+  const hazir = await stokOzetiHazir(env.DB);
   const netLt = yuvarla2(lt);
   const sorgular = [
     env.DB.prepare(
@@ -1102,6 +1103,12 @@ async function depoHareketYaz(env, o, veri, simdi, ctx, y) {
   if (uyariSayisi > 0) {
     y.patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "STOK_UYARI");
   }
+  await izOlayi2Yaz(env.DB, o, {
+    simdi,
+    kod: "DEPO_HAREKETI",
+    islem: ureticiId !== null && tank.tur === "EMANET" ? "emanet" : "duzeltme",
+    yeni: veri.yon === "GIRIS" ? netLt : -netLt,
+  });
   const yeni = await env.DB.prepare(STOK_HAREKET_TABAN + " WHERE h.op_id = ?").bind(op).first();
   const guncelTanklar = await tanklariHesapla(env.DB, o.yaghane_id);
   const emanet = await emanetleriHesapla(env.DB, o.yaghane_id);
@@ -1231,7 +1238,7 @@ async function ambalajHareketYaz(env, o, veri, simdi, ctx, y) {
       throw new y.Hata(409, "YETERSIZ_STOK", "Mevcut ambalaj stoğu yetersiz.");
     }
   }
-  const hazir = await gocSorguYukuHazir(env.DB);
+  const hazir = await stokOzetiHazir(env.DB);
   try {
     const sorgular = [
       env.DB.prepare(
@@ -1266,6 +1273,12 @@ async function ambalajHareketYaz(env, o, veri, simdi, ctx, y) {
   if (uyariSayisi > 0) {
     y.patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "STOK_UYARI");
   }
+  await izOlayi2Yaz(env.DB, o, {
+    simdi,
+    kod: "AMBALAJ_HAREKETI",
+    islem: { TENEKE16: "teneke", BIDON5: "bidon", BIDON_YESIL: "yesil_bidon" }[veri.tur] || "diger",
+    yeni: yon === "GIRIS" ? adet : -adet,
+  });
   const yeni = await env.DB.prepare(AMBALAJ_HAREKET_TABAN + " WHERE a.op_id = ?").bind(op).first();
   const guncel = await ambalajDurumuHesapla(env.DB, o.yaghane_id);
   return y.json({ hareket: ambalajHareketSatiri(yeni), stok: guncel.stok, esik: guncel.esik }, 201);
@@ -1340,10 +1353,12 @@ async function pirinaYaz(request, env, simdi, y) {
     throw new y.Hata(400, "GECERSIZ_ISTEK", "Pirina miktarı 0 veya daha büyük bir ton değeri olmalı.");
   }
   const temizTon = yuvarla2(ton);
+  const onceki = await env.DB.prepare("SELECT ton FROM pirina WHERE yaghane_id = ? AND gun = ?").bind(o.yaghane_id, gun).first();
   await env.DB.prepare(
     "INSERT INTO pirina (yaghane_id, gun, ton) VALUES (?, ?, ?) " +
       "ON CONFLICT(yaghane_id, gun) DO UPDATE SET ton = excluded.ton"
   ).bind(o.yaghane_id, gun, temizTon).run();
+  await izOlayi2Yaz(env.DB, o, { simdi, kod: "PIRINA_YAZILDI", eski: onceki ? Number(onceki.ton) : null, yeni: temizTon });
   const tr = await env.DB.prepare("SELECT COALESCE(SUM(ton), 0) AS toplam FROM pirina WHERE yaghane_id = ?")
     .bind(o.yaghane_id)
     .first();

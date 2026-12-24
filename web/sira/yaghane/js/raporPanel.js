@@ -1,4 +1,4 @@
-// T9: Yeni paneldeki "Raporlar" (#rapor) sayfası: gün, hafta, ay, sezon.
+// T9: Yeni paneldeki "Raporlar" (#rapor) sayfası: gün, dün, hafta, ay, sezon ve seçilen günler.
 // Sunucu yalnız anonim günlük toplamları ve şifreli kasa/cari satırlarını verir; tutarlar ve kategoriler bu
 // bilgisayarda fabrika anahtarıyla çözülür. Hiçbir çözülmüş veri depolamaya yazılmaz; DOM'a yalnız textContent ile
 // yazılır (CSP uyumlu, satır içi stil yok, grafik kütüphanesi yok).
@@ -14,6 +14,7 @@ import {
   beklemeYaz,
   birimEtiketi,
   donemAraligi,
+  ozelAralikHatasi,
   isaretliTlYaz,
   kgYaz,
   ltYaz,
@@ -37,6 +38,7 @@ const r = {
   aktif: false,
   kap: null,
   donem: "gun",
+  ozel: { bas: "", son: "" },
   yukleniyor: false,
   hata: null,
   ozet: null,
@@ -228,7 +230,7 @@ async function donemVerisiniGetir(donem) {
   const ilkBugun = r.veri && r.veri.gun ? r.veri.gun : null;
   let raporYol = "/api/yaghane/rapor";
   if (ilkBugun) {
-    const ar = donemAraligi(ilkBugun, donem);
+    const ar = donemAraligi(ilkBugun, donem, r.ozel);
     raporYol += "?bas=" + ar.bas + "&son=" + ar.son;
   }
   let raporRes = await api(raporYol);
@@ -237,7 +239,7 @@ async function donemVerisiniGetir(donem) {
   }
   let raporBody = raporRes.body;
   const bugun = raporBody.bugun;
-  const aralik = donemAraligi(bugun, donem);
+  const aralik = donemAraligi(bugun, donem, r.ozel);
   if (raporBody.bas !== aralik.bas || raporBody.son !== aralik.son) {
     const ikinci = await api("/api/yaghane/rapor?bas=" + aralik.bas + "&son=" + aralik.son);
     if (ikinci.status !== 200 || !ikinci.body) {
@@ -353,6 +355,10 @@ async function donemVerisiniGetir(donem) {
 
 async function yukle(donem) {
   if (donem) {
+    if (donem !== r.donem || donem === "ozel") {
+      // YD39: yeni dönem gelene kadar önceki dönemin sayıları yeni düğmenin altında durmaz.
+      r.ozet = null;
+    }
     r.donem = donem;
   }
   const no = ++r.istekNo;
@@ -438,13 +444,86 @@ async function gunSonuRaporuYazdir() {
 
 // ---------------------------------------------------------------- çizim
 
+/** YD39: "Tarih seç" düğmesi; ilk açılışta ekrandaki dönemin tarihleri dolu gelir. */
+function ozelAc() {
+  const oz = r.ozet && r.ozet.ozet;
+  const bugun = (oz && oz.bugun) || (r.veri && r.veri.gun) || "";
+  if (!r.ozel.bas) {
+    r.ozel = { bas: (oz && oz.bas) || bugun, son: (oz && oz.son) || bugun };
+  }
+  yukle("ozel");
+}
+
+function tarihAlani(id, etiket, deger, enCok) {
+  const kutu = el("label", "panel-rapor-tarih");
+  const giris = el("input");
+  giris.type = "date";
+  giris.id = id;
+  giris.value = deger;
+  if (enCok) {
+    giris.max = enCok;
+  }
+  kutu.append(el("span", null, etiket), giris);
+  return { kutu, giris };
+}
+
+function ozelTarihFormu() {
+  const form = el("form", "panel-rapor-ozel");
+  form.noValidate = true;
+  const bugun = (r.veri && r.veri.gun) || "";
+  const bas = tarihAlani("rapor-bas", "İlk gün", r.ozel.bas, bugun);
+  const son = tarihAlani("rapor-son", "Son gün", r.ozel.son, bugun);
+  const goster = el("button", "ana kucuk", "Göster");
+  goster.type = "submit";
+  form.append(bas.kutu, son.kutu, goster);
+  form.addEventListener("submit", (olay) => {
+    olay.preventDefault();
+    const hata = ozelAralikHatasi(bas.giris.value, son.giris.value, bugun);
+    if (hata) {
+      mesaj(hata, "hata");
+      return;
+    }
+    const eskiHata = document.querySelector("#mesajlar > .mesaj-oge.hata");
+    if (eskiHata) {
+      eskiHata.remove();
+    }
+    r.ozel = { bas: bas.giris.value, son: son.giris.value };
+    yukle("ozel");
+  });
+  return form;
+}
+
+/** YD39: anahtarla açılamayan para kaydı varsa toplamlardan ÖNCE söylenir. */
+function eksikParaUyarisi(p) {
+  const n = p ? p.kasaCozulemeyen + p.cariCozulemeyen : 0;
+  if (n < 1) {
+    return null;
+  }
+  const kutu = el("div", "uyari panel-rapor-eksik");
+  kutu.setAttribute("role", "alert");
+  kutu.append(el("strong", null, "Para toplamları eksik: " + n + " kayıt açılamadı."));
+  const gunler = p.cozulemeyenGunler || [];
+  if (gunler.length > 0) {
+    const ilk = gunler.slice(0, 5).map(tarihTamYaz).join(", ");
+    kutu.append(el("p", null, "Günler: " + ilk + (gunler.length > 5 ? " ve " + (gunler.length - 5) + " gün daha" : "") + " (kasa " + p.kasaCozulemeyen + ", veresiye " + p.cariCozulemeyen + ")."));
+  }
+  kutu.append(el("p", null, "Bu kayıtlar başka bir fabrika anahtarıyla yazılmış; tutarları aşağıdaki toplamlarda yok. Eski anahtarın kurtarma kartı varsa o tarayıcıda görülebilir."));
+  return kutu;
+}
+
 function aracCubuguKur() {
   const kart = el("section", "kart panel-kasa-kart panel-rapor-arac");
   const sol = el("div", "panel-rapor-donemler");
   sol.setAttribute("role", "group");
   sol.setAttribute("aria-label", "Rapor dönemi");
   for (const d of DONEMLER) {
-    const b = dugme(d.ad, "panel-cip-dugme", () => yukle(d.id));
+    const b = dugme(d.etiket, "panel-cip-dugme", () => {
+      if (d.id === "ozel") {
+        ozelAc();
+        return;
+      }
+      yukle(d.id);
+    });
     b.dataset.donem = d.id;
     b.setAttribute("aria-pressed", String(r.donem === d.id));
     sol.append(b);
@@ -460,13 +539,16 @@ function aracCubuguKur() {
   gunSonu.disabled = r.gunSonuHazirlaniyor;
   sag.append(yenile, csv, a4, gunSonu);
   kart.append(sol, sag);
+  if (r.donem === "ozel") {
+    kart.append(ozelTarihFormu());
+  }
   if (r.ozet && r.ozet.ozet) {
     const oz = r.ozet.ozet;
     const aralikMetin = oz.bas === oz.son ? tarihTamYaz(oz.bas) : tarihTamYaz(oz.bas) + " – " + tarihTamYaz(oz.son);
     const alt = el(
       "p",
       "not panel-rapor-meta",
-      oz.donemAdi + " · " + aralikMetin + " · Gün başı " + oz.gunBaslangic + " (Europe/Istanbul)"
+      ((DONEMLER.find((d) => d.id === oz.donem) || {}).etiket || oz.donemAdi).replace("Tarih seç", oz.donemAdi) + " · " + aralikMetin + " · Gün başı " + oz.gunBaslangic + " (Europe/Istanbul)"
     );
     kart.append(alt);
   }
@@ -494,9 +576,9 @@ function isletmeBolumu(oz, sonuc = null) {
     kartKutusu("Çıkan yağ", yagYaz(iz.yag, oz.yagBirimi), "Birim: " + birimEtiketi(oz.yagBirimi)),
     kartKutusu("Ortalama randıman", randimanYaz(iz.ortalamaRandiman), randAlt),
     kartKutusu(
-      "Müşteri sayısı",
+      "Gelen müşteri",
       String(iz.musteriSayisi),
-      String(iz.islenenSayisi) + " işlendi" + (iz.iptalSayisi > 0 ? " · " + iz.iptalSayisi + " iptal" : "")
+      String(iz.islenenSayisi) + " iş bitti" + (iz.iptalSayisi > 0 ? " · " + iz.iptalSayisi + " iptal" : "")
     ),
     kartKutusu("Ort. bekleme", beklemeYaz(iz.ortalamaBeklemeDk), "Geliş → sıkım başı")
   );
@@ -607,15 +689,6 @@ function paraBolumu(sonuc) {
     bolum.append(el("p", "not panel-rapor-bos-not", "Bu dönemde masraf kaydı yok."));
   }
 
-  if (p.kasaCozulemeyen > 0 || p.cariCozulemeyen > 0) {
-    bolum.append(
-      el(
-        "p",
-        "uyari",
-        "Bu anahtarla çözülemeyen kayıtlar toplamın dışında kaldı (kasa: " + p.kasaCozulemeyen + ", cari: " + p.cariCozulemeyen + ")."
-      )
-    );
-  }
   bolum.append(el("p", "not panel-rapor-dip", "Tutarlar yalnız bu bilgisayarda çözüldü; sunucu göremez."));
   return bolum;
 }
@@ -690,7 +763,7 @@ function gunlukTabloBolumu(oz) {
   const bas = el("tr");
   const basliklar = [
     "Gün",
-    "Müşteri",
+    "Gelen müşteri",
     "İşlenen zeytin",
     "Çıkan yağ (" + birimEtiketi(oz.yagBirimi) + ")",
     "Randıman",
@@ -786,6 +859,10 @@ function ciz() {
     return;
   }
   const oz = r.ozet.ozet;
+  const eksik = eksikParaUyarisi(oz.para);
+  if (eksik) {
+    r.kap.append(eksik);
+  }
   r.kap.append(isletmeBolumu(oz, r.ozet));
   const para = paraBolumu(r.ozet);
   if (para) {

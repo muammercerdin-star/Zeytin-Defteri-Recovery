@@ -1250,3 +1250,20 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Yazan kullanıcının adı stok ve ambalaj hareketinin şifreli açıklamasındadır (`kim`); sunucu okuyamaz. "Kim ne yaptı" sayfasında stok olayı yoktur (olay kod listesi göç ister).
 - `/gun`: önceki 3 günde bitip bugün teslim edilen satır da gelir (Bitenler ve "Teslimi geri al").
 - Hep "—" duran üç kart kaldırıldı. `yd21_kantar.mjs` testindeki "dün" sabit güne bağlandı.
+
+## YD39 — Raporlar, ayarlar, "Kim ne yaptı" (zs-85)
+
+- **Kaybolan depo litresi (kök neden):** `semaHazirla` tarama bitmeden "tarandı" diyordu. Uyanan sunucuya aynı anda gelen
+  ikinci istek "özet tablosu yok" sanıp hareketi yazıyor, `tank_bakiye`'yi artırmıyordu. Artık aynı taramayı bekler; yazan
+  yollar `stokOzetiHazir` kullanır (geçici okuma hatası işlemi durdurur). Saatlik onarım tek SQL içinde yeniden hesaplar.
+- **Çevrimdışı teslim:** hak yağı, emanet ve kap çıkışı kayıt anıyla (`tz`) yazılır; eskiden stok satırı hiç yazılmıyordu.
+- **goc-iz-2.sql:** `olay.kod` listesine AYAR_DEGISTI, KULLANICI_EKLENDI, KULLANICI_SILINDI, TESLIM_EDILDI, DEPO_HAREKETI,
+  AMBALAJ_HAREKETI, PIRINA_YAZILDI; `silinen_kullanici` (yalnız giriş adı, 90 gün). Göç yokken yeni olaylar yazılmaz,
+  gerisi çalışır. Silinen kullanıcının numarası yeniden verilmez. Android `/olaylar` uyarılarına bu kodlar girmez.
+- Sırasız tahsilat satırında müşterinin şifreli kartı gelir; ad yalnız tarayıcıda açılır.
+- **Raporlar:** Dün, Bu ay, Geçen ay, Tarih seç (en çok 400 gün). `gun/hafta/ay/sezon` aralıkları değişmedi (Android ile
+  ortak). Açılamayan para kaydı varsa uyarı ve günleri toplamların üstündedir.
+- **Ayarlar:** kaydedilmemiş yazı yenilemede ezilmez, sayfadan çıkınca söylenir; kapasite "1.500" bin beş yüzdür.
+- **Yalnız patron:** İstasyon, Araç kabul, "Havuzcu telefonuna aktar" ve "Kurtarma kartı" da pasiftir.
+- **Gösterge:** önceki gün bitip bugün teslim edilen iş "bugün işlenen"e katılmaz (notta ayrı); anahtarsız tarayıcıda
+  "Henüz ödenmeyen" tahmini tutar göstermez.

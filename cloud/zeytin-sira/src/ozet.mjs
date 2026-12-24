@@ -499,7 +499,13 @@ export async function ozetleriDenetle(db, simdi, env = null, ctx = null) {
         if (!mevTankMap.has(tid) || !esitSayi(mevTankMap.get(tid), netLt)) {
           bozukTablolar.add("tank_bakiye");
           onarim.push(
-            db.prepare("INSERT OR REPLACE INTO tank_bakiye (yaghane_id, tank_id, net_lt) VALUES (?, ?, ?)").bind(yid, tid, netLt)
+            db
+              .prepare(
+                // YD39: toplam yazma anında yeniden alınır; okuma ile yazma arasında gelen teslim ezilmesin.
+                "INSERT OR REPLACE INTO tank_bakiye (yaghane_id, tank_id, net_lt) SELECT ?, ?, COALESCE((SELECT SUM(CASE WHEN yon = 'GIRIS' THEN lt ELSE -lt END) " +
+                  "FROM stok_hareket WHERE yaghane_id = ? AND tank_id = ? AND silindi = 0), 0)"
+              )
+              .bind(yid, tid, yid, tid)
           );
         }
       }
@@ -522,8 +528,12 @@ export async function ozetleriDenetle(db, simdi, env = null, ctx = null) {
           bozukTablolar.add("ambalaj_bakiye");
           onarim.push(
             db
-              .prepare("INSERT OR REPLACE INTO ambalaj_bakiye (yaghane_id, tur, giris, cikis) VALUES (?, ?, ?, ?)")
-              .bind(yid, tur, h.giris, h.cikis)
+              .prepare(
+                "INSERT OR REPLACE INTO ambalaj_bakiye (yaghane_id, tur, giris, cikis) SELECT ?, ?, " +
+                  "COALESCE(SUM(CASE WHEN yon = 'GIRIS' THEN adet ELSE 0 END), 0), COALESCE(SUM(CASE WHEN yon = 'CIKIS' THEN adet ELSE 0 END), 0) " +
+                  "FROM ambalaj_hareket WHERE yaghane_id = ? AND tur = ? AND silindi = 0"
+              )
+              .bind(yid, tur, yid, tur)
           );
         }
       }

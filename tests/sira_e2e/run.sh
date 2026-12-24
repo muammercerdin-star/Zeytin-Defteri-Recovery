@@ -26,5 +26,6 @@ KANTAR_EKRAN=390x760 EKRAN_ONEK=yd16-tel node --no-warnings tests/sira_e2e/e2e_y
 # YD36: usta ekranları ve parasız teslim. YD38: depo, teneke, pirina.
 node --no-warnings tests/sira_e2e/e2e_yd36.mjs
 node --no-warnings tests/sira_e2e/e2e_yd38.mjs
+node --no-warnings tests/sira_e2e/e2e_yd39.mjs
 # YD19: çevrimdışı açılış → yeni müşteri (geçici no) → tahsilat → B-104 → çıkış engeli → internet gelince gerçek numara (yazıldı; denetçi çalıştırır).
 node --no-warnings tests/sira_e2e/e2e_yd19.mjs

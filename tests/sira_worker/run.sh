@@ -88,3 +88,5 @@ node --no-warnings tests/sira_worker/yd19_4.mjs
 node --no-warnings tests/sira_worker/yd22.mjs
 # YD29: "TV'de adı görünmesin" (/sira/:id/ekran-ad, yeni müşteride ad_gizli; goc-ad-gizli.sql, göçsüz, cihaz izinleri).
 node --no-warnings tests/sira_worker/yd29.mjs
+# YD39: eşzamanlı soğuk isteklerde tank toplamı, goc-iz-2.sql ("Kim ne yaptı" tam), silinen kullanıcı adı, çevrimdışı teslimde stok.
+node --no-warnings tests/sira_worker/yd39.mjs

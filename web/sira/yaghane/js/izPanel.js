@@ -85,6 +85,10 @@ async function paraZarflariniCoz(kayitlar) {
   for (const k of kayitlar) {
     const cozulmus = {};
     let zarfVar = false;
+    if (k.uretici_veri_sifreli && k.uretici_op_id) {
+      const u = await kayitCoz(anahtar, fabrika, "uretici", k.uretici_op_id, k.uretici_veri_sifreli);
+      k.musteri_adi = u && u.ad ? String(u.ad) : "";
+    }
     if (k.kasa_veri_sifreli && k.kasa_op_id) {
       zarfVar = true;
       cozulmus.kasa = await kayitCoz(anahtar, fabrika, "kasa_hareket", k.kasa_op_id, k.kasa_veri_sifreli);

@@ -53,9 +53,9 @@ const oku = (yol) => readFileSync(join(root, yol), "utf8");
 // ---------------------------------------------------------------- 3) pasif olan / açık kalan denetimler
 {
   const kaplar = Y.KISITLI_KAPLAR.map((h) => h.kap);
-  esit(kaplar, ["#ayar-form", "#kullanici-form", "#kullanici-liste", "#anahtar-icerik", "#kasa-ayar-kart", "#kantar-ayar-kart", "#bakim-ayar-kart", "#sms-ayar-kart", "#bakim-kap"], "kısıtlı kaplar");
+  esit(kaplar, ["#ayar-form", "#kullanici-form", "#kullanici-liste", "#anahtar-icerik", "#kasa-ayar-kart", "#kantar-ayar-kart", "#bakim-ayar-kart", "#istasyon-kart", "#kabul-ayar-kart", "#sms-ayar-kart", "#bakim-kap"], "kısıtlı kaplar");
   const html = oku("web/sira/yaghane/ofis.html");
-  const js = ["ofis.js", "kasa.js", "kantarPanel.js", "bakim.js", "sms.js"].map((d) => oku("web/sira/yaghane/js/" + d)).join("\n");
+  const js = ["ofis.js", "kasa.js", "kantarPanel.js", "bakim.js", "ofisIstasyon.js", "kabulPanel.js", "sms.js"].map((d) => oku("web/sira/yaghane/js/" + d)).join("\n");
   for (const k of kaplar) {
     const id = k.slice(1);
     check(html.includes('id="' + id + '"') || js.includes('.id = "' + id + '"'), "kap gerçekten var: " + k);
@@ -69,7 +69,9 @@ const oku = (yol) => readFileSync(join(root, yol), "utf8");
   esit(Y.anahtarDugmesiKisitliMi("Fabrika anahtarı oluştur", false), true, "anahtar oluştur pasif");
   esit(Y.anahtarDugmesiKisitliMi("Anahtarı yenile", true), true, "anahtar yenile pasif");
   esit(Y.anahtarDugmesiKisitliMi("Emin misin? Bugünkü isimler okunamaz olur, havuzcuya yeniden aktarman gerekir", true), true, "yenile onay metni de pasif");
-  esit(Y.anahtarDugmesiKisitliMi("Havuzcu telefonuna aktar (QR / parola)", false), false, "anahtarı aktarma açık");
+  esit(Y.anahtarDugmesiKisitliMi("Havuzcu telefonuna aktar (QR / parola)", false), true, "YD39: anahtarı dışarı aktarma pasif");
+  esit(Y.anahtarDugmesiKisitliMi("Kurtarma kartı", false), true, "YD39: kurtarma kartı pasif");
+  esit(Y.anahtarDugmesiKisitliMi("Kurtarma kartını okut", false), false, "kurtarma kartını okutma açık");
   esit(Y.anahtarDugmesiKisitliMi("Kaydet", false), false, "parolayla anahtarı bu tarayıcıya yükleme açık");
   esit(Y.anahtarDugmesiKisitliMi("Gizle", false), false, "QR gizle açık");
   const ofisJs = oku("web/sira/yaghane/js/ofis.js");

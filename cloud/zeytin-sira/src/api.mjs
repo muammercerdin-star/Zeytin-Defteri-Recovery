@@ -36,7 +36,7 @@ import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
-import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIzVar, gocKabulVar, gocKantarVar, gocKasaAcilisVar, gocKasaVar, gocOlayVar, gocPatronVar, gocSorguYukuHazir, gocStokVar, patronCihazVar, semaHazirla, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
+import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIz2Var, gocIzVar, gocKabulVar, gocKantarVar, gocKasaAcilisVar, gocKasaVar, gocOlayVar, gocPatronVar, gocSorguYukuHazir, gocStokVar, patronCihazVar, semaHazirla, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
   dolumAyari,
@@ -80,6 +80,8 @@ import {
   izBilgisiEkle,
   izIstegi,
   izOlayiParaYaz,
+  izOlayi2Yaz,
+  ayarIziYaz,
   nobetKapisi,
   nobetYukle,
   olayEkleSorgusu,
@@ -1433,6 +1435,7 @@ async function teslimEt(env, o, id, simdi) {
     await cakisma(env.DB, o, id);
   }
   await veriSurumArtir(env.DB, o.yaghane_id);
+  await izOlayi2Yaz(env.DB, o, { simdi, kod: "TESLIM_EDILDI", sira_id: id });
   return { durum: 200, sonuc: { id, durum: "bitti", teslim: simdi } };
 }
 
@@ -1991,11 +1994,12 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
     throw new Hata(409, "YAG_YOK", "Önce çıkan yağı yaz, sonra teslim et.");
   }
   const digerOplar = [...hareketler.map((h) => h.op), ...kasa.map((k) => k.op)];
-  const stokPlan = await teslimStokHazirla(db, o, id, ureticiId, veri, digerOplar, simdi, Hata);
   const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
   // YD19 (Ç3): çevrimdışı tahsilatlı teslim: teslim, cari ve kasa zamanı kayıt anı; kasa günü kayıt anının günü.
   const pz = await paraZamani(db, o, veri, simdi, Hata, kasaGunu);
   const tz = pz.zaman;
+  // YD39: stok satırları teslim anına (tz) bağlıdır; çevrimdışı teslimde "şimdi" ile aranınca hiç yazılmıyordu.
+  const stokPlan = await teslimStokHazirla(db, o, id, ureticiId, veri, digerOplar, tz, Hata);
   const sorgular = [
     db.prepare(
       "UPDATE sira SET teslim = ?, uretici_id = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL"
@@ -2067,6 +2071,7 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
     });
   }
   await teslimStokSonrasi(db, o, simdi, stokPlan, yazilanOlaylar, sonuc);
+  await izOlayi2Yaz(db, o, { simdi, kod: "TESLIM_EDILDI", sira_id: id });
   return { durum: 200, sonuc };
 }
 
@@ -3836,15 +3841,26 @@ async function kullaniciEkle(request, env, simdi) {
   const ozet = await sifreOzeti(veri.sifre, ozetTekrari(await benimOzetim(env.DB, o)));
   const rol = patronIstegi ? "ofis" : veri.rol;
   let r;
+  // YD39: silinen kullanıcının numarası yeniden verilmez; yoksa eskinin yaptığı işler yeni kullanıcıya yazılmış görünür.
+  const kaynaklar = ["(SELECT MAX(id) FROM kullanici)"];
+  if (await gocOlayVar(env.DB)) {
+    kaynaklar.push("(SELECT MAX(kullanici_id) FROM olay)");
+  }
+  if (await gocIz2Var(env.DB)) {
+    kaynaklar.push("(SELECT MAX(id) FROM silinen_kullanici)");
+  }
+  const enBuyuk = await env.DB.prepare("SELECT " + kaynaklar.map((x, i) => "COALESCE(" + x + ", 0) AS n" + i).join(", ")).first();
+  const yeniKimlik = 1 + Math.max(...Object.values(enBuyuk || { n0: 0 }).map(Number));
   if (patronIstegi) {
-    r = await env.DB.prepare("INSERT INTO kullanici (yaghane_id, kullanici_adi, sifre_ozeti, rol, patron) VALUES (?, ?, ?, 'ofis', 1)")
-      .bind(o.yaghane_id, ad, ozet)
+    r = await env.DB.prepare("INSERT INTO kullanici (id, yaghane_id, kullanici_adi, sifre_ozeti, rol, patron) VALUES (?, ?, ?, ?, 'ofis', 1)")
+      .bind(yeniKimlik, o.yaghane_id, ad, ozet)
       .run();
   } else {
-    r = await env.DB.prepare("INSERT INTO kullanici (yaghane_id, kullanici_adi, sifre_ozeti, rol) VALUES (?, ?, ?, ?)")
-      .bind(o.yaghane_id, ad, ozet, rol)
+    r = await env.DB.prepare("INSERT INTO kullanici (id, yaghane_id, kullanici_adi, sifre_ozeti, rol) VALUES (?, ?, ?, ?, ?)")
+      .bind(yeniKimlik, o.yaghane_id, ad, ozet, rol)
       .run();
   }
+  await izOlayi2Yaz(env.DB, o, { simdi, kod: "KULLANICI_EKLENDI", yeni: Number(r.meta.last_row_id) });
   return json({ id: Number(r.meta.last_row_id), kullanici_adi: ad, rol, patron: patronIstegi }, 201);
 }
 
@@ -3911,8 +3927,18 @@ async function kullaniciSil(request, env, simdi, id) {
   if (await patronCihazVar(env.DB)) {
     sorgular.push(env.DB.prepare("DELETE FROM patron_cihaz WHERE kullanici_id = ?").bind(k.id));
   }
+  const iz2 = await gocIz2Var(env.DB);
+  if (iz2) {
+    // YD39: yaptığı işler "Sistem" adına dönmesin; ad olaylarla aynı süre (90 gün) durur.
+    sorgular.push(
+      env.DB.prepare(
+        "INSERT OR REPLACE INTO silinen_kullanici (id, yaghane_id, kullanici_adi, zaman) SELECT id, yaghane_id, substr(kullanici_adi, 1, 60), ? FROM kullanici WHERE id = ? AND yaghane_id = ?"
+      ).bind(simdi, k.id, o.yaghane_id)
+    );
+  }
   sorgular.push(env.DB.prepare("DELETE FROM kullanici WHERE id = ? AND yaghane_id = ?").bind(k.id, o.yaghane_id));
   await env.DB.batch(sorgular);
+  await izOlayi2Yaz(env.DB, o, { simdi, kod: "KULLANICI_SILINDI", yeni: k.id });
   return json({ id: k.id, silindi: true });
 }
 
@@ -4144,6 +4170,8 @@ async function ayarDegistir(request, env, simdi) {
   const veri = await govdeOku(request);
   await ayarYetkisiDenetle(env.DB, o, veri, Hata);
   let kapasite = o.kapasite_kg_saat;
+  const ayarOku = () => env.DB.prepare("SELECT * FROM yaghane WHERE id = ?").bind(o.yaghane_id).first();
+  const onceki = await ayarOku();
   let baslangic = o.gun_baslangic;
   if (veri.kapasite_kg_saat !== undefined) {
     kapasite = tamSayi(veri.kapasite_kg_saat, 100, 20000);
@@ -4234,6 +4262,7 @@ async function ayarDegistir(request, env, simdi) {
   await yonetimAyariYaz(env.DB, o, veri, sonuc);
   await destekIzniYaz(env.DB, o, veri, sonuc, simdi);
   await veriSurumArtir(env.DB, o.yaghane_id);
+  await ayarIziYaz(env.DB, o, onceki, await ayarOku(), simdi);
   return json(sonuc);
 }
 
