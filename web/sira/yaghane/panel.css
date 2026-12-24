@@ -983,7 +983,7 @@ html.yeni-panel .panel-stok-kart.uyari,
 html.yeni-panel .panel-stok-mini.uyari { border-color: #C83E37; }
 html.yeni-panel .panel-stok-kart .panel-ilerleme,
 html.yeni-panel .panel-stok-ozet-tank .panel-ilerleme { background: #E3EAE0; height: 10px; }
-html.yeni-panel .panel-ilerleme-dolu.uyari { background: #C83E37; }
+html.yeni-panel .panel-ilerleme-dolu.uyari { background: #C83E37; margin: 0; padding: 0; }
 html.yeni-panel .panel-stok-ozet-alt {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px;
 }

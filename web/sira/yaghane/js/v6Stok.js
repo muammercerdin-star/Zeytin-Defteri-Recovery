@@ -44,7 +44,7 @@ function rozetSeridi(rozetler) {
 function kasaBilgiKarti() {
   const k = v6Oge("section", "kart v6-amb-kasa");
   k.id = "v6-amb-kasa";
-  k.append(el("h3", null, "Kasa entegrasyonu"));
+  k.append(el("h3", null, "Kasaya ne yazılır?"));
   k.append(el("p", "not", "Ambalaj alımı kasaya kendiliğinden yazılmaz. Ödediğiniz tutarı Kasa → Hızlı masraf → \"Ambalaj alımı\" ile girin."));
   k.append(el("p", "not", "Teslimde verilen teneke ve bidon stoktan kendiliğinden düşer; bedeli teslim tahsilatına eklenir."));
   return k;

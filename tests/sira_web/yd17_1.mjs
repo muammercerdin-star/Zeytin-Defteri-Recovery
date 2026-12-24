@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-83";') && oku(js, "surum.js").includes('SURUM = "zs-83"'), "K1 sürüm zs-83");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-84";') && oku(js, "surum.js").includes('SURUM = "zs-84"'), "K1 sürüm zs-84");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
@@ -275,8 +275,8 @@ function esit(a, b, m) {
   const plan = STH.teslimStokPlani({ teslimOp: "op-k8-teslim-1234", hakLt: 0, emanetLt: 0, teneke16: 0, bidon5: 0, bidonYesil: 2 });
   esit([plan.bidon_yesil, plan.bidon_yesil_op_id], [2, "op-k8-teslim-1234-ay"], "K8d teslimStokPlani bidon_yesil üretir");
   const ambK = VP.ambalajKartlari(stokOzet.ambalaj, veri.ayar, GUN);
-  esit(ambK.kartlar[3].deger, "2 adet", "K8d Stok ekranı Bugün teslim çıkışı 2 yeşil bidonu sayar");
-  check(ambK.kartlar[3].alt.includes("Yeşil satış: 550 TL"), "K8d Stok ekranı yeşil bidon satış fiyatını gösterir");
+  esit(ambK.kartlar[2].deger, "2 adet", "K8d Stok ekranı Bugün teslim çıkışı 2 yeşil bidonu sayar");
+  check(ambK.kartlar[2].alt.includes("Yeşil fiyatı: 550 TL"), "K8d Stok ekranı yeşil bidon satış fiyatını gösterir");
 
   // K8c + yan bulgu: Gün sonunda "Günü kapat (yazdırmadan)" var ve ReferenceError blokları temizlendi
   const kdJs = oku(js, "kasaDefteri.js");

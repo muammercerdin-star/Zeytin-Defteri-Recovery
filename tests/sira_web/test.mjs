@@ -1962,17 +1962,26 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const O = await import(join(js, "ortak.js"));
   const KP = await import(join(js, "kantarPanel.js"));
   const KA = await import(join(js, "kasa.js"));
-  const ST = await import(join(js, "stok.js"));
+  const KN = await import(join(js, "kantar.js"));
+  const OK = await import(join(js, "okutmaHesap.js"));
   const GI = await import(join(js, "giris.js"));
   const T = await import(join(js, "tv.js"));
 
   // 1) sayiOku ondalık nokta/virgül ayrıştırması (kasa.js & stok.js)
-  for (const [etiket, fn] of [["kasa", KA.sayiOku], ["stok", ST.sayiOku]]) {
+  for (const [etiket, fn] of [["kasa", KA.sayiOku], ["kantar (stok, kilo, yağ)", KN.sayiOku]]) {
     esit(fn("12.5"), 12.5, etiket + " sayiOku: '12.5' -> 12.5");
     esit(fn("4.5"), 4.5, etiket + " sayiOku: '4.5' -> 4.5");
     esit(fn("12,5"), 12.5, etiket + " sayiOku: '12,5' -> 12.5");
     esit(fn("1.250,5"), 1250.5, etiket + " sayiOku: '1.250,5' -> 1250.5");
     esit(fn("1.250.000"), 1250000, etiket + " sayiOku: '1.250.000' -> 1250000");
+    esit([fn("1.000"), fn("12.345"), fn("0.500"), fn("1.25")], [1000, 12345, 0.5, 1.25], etiket + " YD38: '1.000' bindir, 1 değil");
+  }
+  esit([KN.sayiOku("beş"), KN.sayiOku("5o"), KN.sayiOku("")], [null, null, null], "YD38: okunamayan yazı 0 sayılmaz");
+  esit(OK.yagOku("1.200", 6000), 1200, "YD38: yağ kutusunda 1.200 lt bin iki yüzdür");
+  esit([KN.kantarSatirAyristir("12.345 kg").kg, KN.kantarSatirAyristir("12.345", { regex: "([0-9.]+)" }).kg], [12.35, 12.35], "YD38: tartıdan gelen 12.345 kg on iki kilodur");
+  {
+    const g = await M.yeniMusteriGovdesi({ kap: "kasa", kasa: "5", kg: "1.240" }, null, "x", "op-yd38-kilo");
+    esit(g.govde.kg, 1240, "YD38: yeni müşteride 1.240 kg bin iki yüz kırktır");
   }
 
   // 2) musteri.js boş kasa/çuval doğrulaması

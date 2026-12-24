@@ -7,6 +7,7 @@ import { istasyonKur } from "./istasyon.js";
 import { yagciIstasyonKur } from "./yagciIstasyon.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
+import { sayiOku } from "./kantar.js";
 import { onundekiler, yerYazisi } from "./okutmaHesap.js";
 import { TelefonDefteri, sirraMesaji, smsLinki, whatsappLinki } from "./telefon.js";
 import { cihazIptalCevabiMi, cihazKilidiGeriKoy, cihazOturumuUygula, kilitliCihazRoluOku } from "./cihazEkran.js";
@@ -652,7 +653,7 @@ function yagFormu(s) {
   }), hata);
   form.addEventListener("submit", (olay) => {
     olay.preventDefault();
-    const yag = Number(giris.value.replace(",", "."));
+    const yag = sayiOku(giris.value) ?? NaN;
     if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
       hata.textContent = yagSinirMetni(birimAdi, s.kg);
       hata.classList.remove("gizli");
@@ -751,6 +752,7 @@ async function ciz(zorla = false) {
     $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
   }
   if ($("biter")) {
+    $("biter").classList.toggle("uzun", String(v.ozet.biter || "").length > 5);
     $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "ara" : "–");
   }
   const duraklaYer = $("durakla-yer");

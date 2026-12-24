@@ -4,6 +4,7 @@
 // (sunucuya, günlüğe, ekrana) geçirilmez.
 
 import { gununBiteni } from "./gunHesap.js";
+import { sayiOku } from "./kantar.js";
 
 export const ISTASYONLAR = ["liste", "havuz", "dolum"];
 export const ISTASYON_ANAHTARI = "zd_istasyon";
@@ -175,7 +176,7 @@ export function tusEkle(metin, tus) {
 
 /** Tuş takımı metnini sayıya çevirir; 0 < yağ ≤ zeytin kilosu değilse null. */
 export function yagOku(metin, kg) {
-  const n = Number(String(metin || "").replace(",", "."));
+  const n = sayiOku(String(metin || "").replace(/,$/, "")) ?? NaN;
   if (!Number.isFinite(n) || n <= 0 || n > Number(kg)) {
     return null;
   }

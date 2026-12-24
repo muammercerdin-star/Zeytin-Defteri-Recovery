@@ -18,6 +18,7 @@ import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, fazlaTahsilatSorusu, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
 import { gununBiteni } from "./gunHesap.js";
+import { sayiOku as miktarOku } from "./kantar.js";
 import { cariOku, cariSakla, itibarenMetni, kuyruktaTeslimVar, kuyruktakiCariSatirlari, paraKuyruga } from "./cevrimdisiPara.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { kabulTeslimOzeti } from "./kabulPanel.js";
@@ -180,20 +181,7 @@ function litreYaz(n) {
 }
 
 export function sayiOku(metin) {
-  const ham = String(metin === undefined || metin === null ? "" : metin).trim().replace(/\s+/g, "");
-  if (!ham) {
-    return 0;
-  }
-  let temiz = ham;
-  if (temiz.includes(",") && temiz.includes(".")) {
-    temiz = temiz.replace(/\./g, "").replace(",", ".");
-  } else if (temiz.includes(",")) {
-    temiz = temiz.replace(",", ".");
-  } else if ((temiz.match(/\./g) || []).length > 1) {
-    temiz = temiz.replace(/\./g, "");
-  }
-  const n = Number(temiz);
-  return Number.isFinite(n) ? n : 0;
+  return miktarOku(metin) ?? 0;
 }
 
 /** TL kutusuna yazılacak metin: 300000 → "3.000", 0 → "0". */

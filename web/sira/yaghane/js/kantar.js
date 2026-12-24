@@ -28,8 +28,19 @@ function yuvarla2(n) {
   return Math.round(Number(n) * 100) / 100;
 }
 
-/** Türkçe/İngilizce sayı metnini (örn. "3.420,5" veya "14520.5") sayıya çevirir; geçersizse null. */
+/**
+ * YD38: elle yazılan miktar (kilo, litre, adet, ton). "1.000" ve "12.345,5" binlik noktadır (ekran da böyle yazar);
+ * "12,5" ve "12.5" ondalıktır. Boş ya da okunamayan yazı null'dır, sessizce 0 ya da 1 olmaz.
+ */
 export function sayiOku(deger) {
+  if (typeof deger === "string" && /^\s*[+-]?[1-9]\d{0,2}(?:\.\d{3})+\s*$/.test(deger)) {
+    return Number(deger.replace(/[\s.]/g, ""));
+  }
+  return hamSayi(deger);
+}
+
+/** Tartı cihazından gelen metin: "12.345" on iki kilo 345 gramdır, binlik sayılmaz. */
+function hamSayi(deger) {
   if (deger === null || deger === undefined) {
     return null;
   }
@@ -530,7 +541,7 @@ export function kantarSatirAyristir(satir, ayar = null) {
       return null;
     }
     const parca = m[1] !== undefined ? m[1] : m[0];
-    const deger = sayiOku(parca);
+    const deger = hamSayi(parca);
     if (deger === null || Math.abs(deger) > MAX_KG) {
       return null;
     }

@@ -4,6 +4,7 @@ import { SEBEP_SECENEKLERI, aramaAnahtari, eskiMusteriOnerileri, sebepNesnesi, t
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
+import { sayiOku } from "./kantar.js";
 import { bitenTarihYazilari, bitenleriGrupla, bitisSatirYazisi, bugunDarasizSayisi, darasizMi, darasizNotuSayi } from "./ozet.js";
 import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
 import { raporKur } from "./rapor.js";
@@ -964,10 +965,9 @@ function etiketli(baslik, giris) {
   return l;
 }
 
-/** "2400,5" → 2400.5 (Kilo kutusuyla aynı kural: virgül ondalıktır); boş ya da geçersizse NaN. */
+/** "2400,5" → 2400.5 (Kilo kutusuyla aynı kural: "1.240" bin iki yüz kırktır); boş ya da geçersizse NaN. */
 function kiloOku(metin) {
-  const ham = String(metin === undefined || metin === null ? "" : metin).trim().replace(",", ".");
-  return ham === "" ? NaN : Number(ham);
+  return sayiOku(metin) ?? NaN;
 }
 
 /** Satır kantarla tartılmış mı (brüt ve dara ikisi de var): düzeltme brüt/dara ile yapılır, net = brüt − dara. */
@@ -1369,7 +1369,7 @@ function yagFormu(s, yol) {
   }, 0);
   form.addEventListener("submit", (olay) => {
     olay.preventDefault();
-    const yag = Number(giris.value.replace(",", "."));
+    const yag = sayiOku(giris.value) ?? NaN;
     if (!Number.isFinite(yag) || yag <= 0 || yag > Number(s.kg)) {
       mesajGoster(yagSinirMetni(birimAdi, s.kg), "hata");
       return;
@@ -2741,6 +2741,8 @@ function basla() {
     // T3a (kasa ve cari): veri anahtarı, listeyi yenileme ve mesaj.
     anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar, personel: durum.personelAnahtar }),
     yenile: yukle,
+    // YD38: elle yazılan stok hareketinin şifreli açıklamasına yazan kullanıcı.
+    kim: () => ((durum.kullanicilar || []).find((k) => k.ben) || {}).kullanici_adi || "",
     // YD19 (Ç3): çevrimdışı teslim kuyruğa girince liste ağa gitmeden yeniden çizilir.
     yerelYenile,
     mesaj: mesajGoster,

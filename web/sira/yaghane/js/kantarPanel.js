@@ -18,7 +18,7 @@ import {
   KantarOkuyucu, VERI_BIT_SECENEKLERI, acikTartimlar, baskaUreticiSecimi, daraFarkUyarisi,
   kantarAyarKaydet, kantarAyarOku, kantarOtoFisKaydet, kantarOtoFisOku, kantarSesAcikKaydet,
   kantarSesAcikOku, netKiloHesapla, plakaAnahtar, plakaBicimle, plakaEslesmeBul,
-  plakaIndeksiKur, serialSupported,
+  plakaIndeksiKur, sayiOku, serialSupported,
 } from "./kantar.js";
 import { ayniAdSorusu, ureticiHizliEkle, ureticiListesiAl, ureticiPlakaGuncelle, ureticilerYukle } from "./kasa.js";
 import { islemKimligi } from "./kuyruk.js";
@@ -193,12 +193,10 @@ function sayiMetin(v) {
 }
 
 function girisSayisi(v) {
-  const t = String(v === undefined || v === null ? "" : v).replace(",", ".").trim();
-  if (!t) {
+  if (String(v === undefined || v === null ? "" : v).trim() === "") {
     return null;
   }
-  const n = Number(t);
-  return Number.isFinite(n) ? n : NaN;
+  return sayiOku(v) ?? NaN;
 }
 
 function girisMetni(n) {

@@ -1,7 +1,7 @@
 // Yeni müşteri isteğinin gövdesi: sunucuya giden alanlar burada tek yerde kurulur.
 // Ad yalnız şifreli; telefonun yalnız son 2 hanesi (sunucu tuzlu özetini saklar); numaranın kendisi hiç gitmez.
 import { adSifrele, maskeSifrele, plakaSifrele } from "./anahtar.js";
-import { netKiloHesapla } from "./kantar.js";
+import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { adMaskele } from "./maske.js";
 import { sonIki, telefonDuzelt } from "./telefon.js";
 
@@ -39,8 +39,8 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
   if (kantarEk.hata) {
     return { hata: kantarEk.hata };
   }
-  const kgHam = String(form.kg || "").replace(",", ".").trim();
-  const kg = kgHam ? Number(kgHam) : (kantarEk.net !== null ? kantarEk.net : NaN);
+  const kgHam = String(form.kg || "").trim();
+  const kg = kgHam ? (sayiOku(kgHam) ?? NaN) : (kantarEk.net !== null ? kantarEk.net : NaN);
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
     return { hata: "Kantar kilosunu yaz." };
   }
@@ -101,7 +101,7 @@ async function kantarAlanlariHazirla(form, plakaAnahtari, kisaAd) {
       alanlar.dara_kg = hesap.dara;
     }
     if (String(form.tahminiDara ?? "").trim() !== "") {
-      alanlar.tahmini_dara = Number(String(form.tahminiDara).replace(",", ".").trim());
+      alanlar.tahmini_dara = sayiOku(String(form.tahminiDara));
     }
     net = hesap.kg;
   }
@@ -128,7 +128,7 @@ export async function duzeltGovdesi(form, eskiAd, adAnahtari, kisaAd, opId, list
     return { hata: ka.hata };
   }
   const kasa = ka.kasa;
-  const kg = Number(String(form.kg || "").replace(",", ".").trim());
+  const kg = sayiOku(String(form.kg || "")) ?? NaN;
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
     return { hata: "Kantar kilosunu yaz." };
   }

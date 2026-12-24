@@ -1,4 +1,4 @@
-// YD23 — para sayfaları: atlanan gün uyarısı, büyük tutar ve fazla tahsilat sorusu, teslim süzgeci sayıları, zs-83.
+// YD23 — para sayfaları: atlanan gün uyarısı, büyük tutar ve fazla tahsilat sorusu, teslim süzgeci sayıları, zs-84.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -44,8 +44,8 @@ const veri = {
 };
 esit(H.teslimSuzgecSayilari(veri), { "": 3, hazir: 1, yagsiz: 2 }, "teslim edilen, sıradaki ve iptal sayılmaz");
 esit(H.teslimSuzgecSayilari(null), { "": 0, hazir: 0, yagsiz: 0 }, "veri yokken sıfır");
-esit(SURUM, "zs-83", "surum.js zs-83");
-esit(oku("sw.js").includes('const SURUM = "zs-83";'), true, "sw.js zs-83");
+esit(SURUM, "zs-84", "surum.js zs-84");
+esit(oku("sw.js").includes('const SURUM = "zs-84";'), true, "sw.js zs-84");
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD23 para sayfaları (web)");
 process.exit(bad ? 1 : 0);

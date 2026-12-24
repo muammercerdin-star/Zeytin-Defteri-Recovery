@@ -368,6 +368,7 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
   // "bugün işlenen" düşerdi. Yalnız [gün başı, ertesi gün başı) aralığında biten satırlar okunur (sira_durum_bitis).
   const bitisAlt = gunBasiMs(gun, o.gun_baslangic);
   const bitisUst = gunBasiMs(sonrakiGun(gun), o.gun_baslangic);
+  const teslimAlt = gunBasiMs(gunEksi(gun, 3), o.gun_baslangic);
   const sorguKur = (secim) => {
     // YD18.1 (S2): hazır işareti varsa OR yerine UNION ile indeks kullanan parçalara böl (sira_gun, sira_durum, sira_teslim_bekleyen).
     if (hazir) {
@@ -381,6 +382,11 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
       );
       bag.push(o.yaghane_id, bitisAlt, bitisUst);
       if (devirVar) {
+        // YD38: önceki 3 günde bitip bugün TESLİM edilen satır da listede kalır (Bitenler, "Teslimi geri al").
+        kollar.push(
+          "SELECT " + secim + " FROM sira INDEXED BY sira_durum_bitis WHERE yaghane_id = ? AND durum = 'bitti' AND bitis >= ? AND bitis < ? AND teslim >= ? AND teslim < ?"
+        );
+        bag.push(o.yaghane_id, teslimAlt, bitisAlt, bitisAlt, bitisUst);
         kollar.push(
           "SELECT " + secim + " FROM sira INDEXED BY sira_teslim_bekleyen WHERE yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND gun >= ?"
         );
@@ -390,12 +396,14 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
     }
     const devir = devirVar ? " OR (durum = 'bitti' AND teslim IS NULL AND gun >= ?)" : "";
     const bag = [o.yaghane_id, gun, bitisAlt, bitisUst];
+    let teslimBugun = "";
     if (devirVar) {
-      bag.push(devirGun);
+      bag.push(devirGun, teslimAlt, bitisAlt, bitisAlt, bitisUst);
+      teslimBugun = " OR (durum = 'bitti' AND bitis >= ? AND bitis < ? AND teslim >= ? AND teslim < ?)";
     }
     const biten = " OR (durum = 'bitti' AND bitis >= ? AND bitis < ?)";
     return {
-      sql: "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + biten + devir + ")",
+      sql: "SELECT " + secim + " FROM sira WHERE yaghane_id = ? AND (gun = ? OR durum IN " + AKTIF + biten + devir + teslimBugun + ")",
       bag,
     };
   };

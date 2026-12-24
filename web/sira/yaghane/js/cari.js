@@ -5,6 +5,7 @@
 // borçlu), < 0 → "A" (fabrika borçlu). Kayıt silinmez; düzeltme ters kayıttır (aynı tutar, ters yön).
 import { telefonAramasi } from "./telefonHesap.js";
 import { kisaGunTarih } from "./ozet.js";
+import { sayiOku } from "./kantar.js";
 import { randimanHesapla } from "./ortak.js";
 
 /** Hareket türleri (şifreli içerikte). TENEKE fabrikadan verilen kabın (16 lt teneke ya da 5 lt bidon) ücretidir. */
@@ -690,7 +691,7 @@ export function ambalajHesabi(
  * Dönen: { toplam, fark (teslim − toplam), tamam }.
  */
 export function yagDagitimi(d, teslimYag) {
-  const sayi = (x) => Math.max(0, Number(String(x === undefined || x === null ? "" : x).replace(",", ".")) || 0);
+  const sayi = (x) => Math.max(0, sayiOku(x) || 0);
   const toplam = yuvarla2(Math.floor(sayi(d.teneke)) * TENEKE_LT + Math.floor(sayi(d.bidon)) * BIDON_LT + sayi(d.kendi) + sayi(d.emanet));
   const fark = yuvarla2(Number(teslimYag) - toplam);
   return { toplam, fark, tamam: Math.abs(fark) < YAG_PAYI };

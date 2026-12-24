@@ -1048,7 +1048,8 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null, stok = null
   }
   const birim = birimOf(veri);
   const bitenler = bugunBitenler(veri);
-  const teslimEdilen = bitenler.filter((s) => s.teslim).length;
+  // YD38: teslim sayısı teslim gününe göredir; dün sıkılıp bugün teslim edilen de sayılır.
+  const teslimEdilen = (Array.isArray(veri.sira) ? veri.sira : []).filter((s) => s && s.teslim && yaghaneGunu(Number(s.teslim), (veri.ayar && veri.ayar.gun_baslangic) || "05:00") === veri.gun).length;
   const t = bugunToplami(veri);
   const gercekHak = bugunAlinanHakYagi(veri, stok);
   let tahsilat = YOK;
@@ -1071,9 +1072,9 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null, stok = null
   const tYagsiz = yagsizNotu(t.yagsiz);
   // YD19.5 (2): bugün biten darasız iş varsa "N aracın darası bekliyor, kesin değil".
   const bitenAlt = ["Ort. randıman: " + (tRand.metin ? tRand.metin + randimanEki(veri) : YOK), tYagsiz, darasizNotu(veri)].filter(Boolean).join(" · ");
-  const emanetMetin = stok && stok.depo ? yagMiktar(stok.depo.emanet_toplam_lt, birim) : YOK;
+  const emanetMetin = stok && stok.depo ? " · emanet: " + yagMiktar(stok.depo.emanet_toplam_lt, birim) : "";
   return [
-    { id: "biten-kisi", etiket: "Tamamlanan müşteri", deger: teslimEdilen + " kişi", alt: "teslimi yapılan · " + bitenler.length + " biten" },
+    { id: "biten-kisi", etiket: "Tamamlanan müşteri", deger: teslimEdilen + " kişi", alt: "bugün teslim edilen · " + bitenler.length + " biten" },
     {
       id: "biten-yag",
       etiket: "Toplam işlenen & yağ",
@@ -1085,7 +1086,7 @@ export function bitenlerOzeti(veri, kasaSatirlari, kasaDurum = null, stok = null
       id: "biten-hak",
       etiket: "Hak yağı / emanet",
       deger: gercekHak !== null ? yagMiktar(gercekHak, birim) : YOK,
-      alt: "alınan hak yağı · emanet: " + emanetMetin,
+      alt: "alınan hak yağı" + emanetMetin,
     },
   ];
 }

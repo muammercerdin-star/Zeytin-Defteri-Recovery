@@ -8,6 +8,7 @@ import {
   bakimOzeti, bakimTuruAdi, makineDurumu, makineTuruAdi, saatSayi, sezonBaslangicGunu, sureYazisi,
 } from "./bakimHesap.js";
 import { kurusOku, tlYaz, tutarYaz } from "./cari.js";
+import { sayiOku } from "./kantar.js";
 import { kasaOnbellekTemizle } from "./kasaDefteri.js";
 import { KASA_SEKILLERI, iptalNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
@@ -804,7 +805,7 @@ function sayacDuzeltKarti() {
   }));
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
-    const deger = Number(f.saat.trim().replace(",", "."));
+    const deger = sayiOku(f.saat) ?? NaN;
     if (!Number.isFinite(deger) || deger < 0 || deger > 1000000) {
       mesaj("Geçerli bir saat değeri yazın.", "hata");
       return;
@@ -869,9 +870,9 @@ function makineFormKarti() {
   }));
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
-    const periyot = Number(f.periyot.trim().replace(",", "."));
-    const son = Number((f.sonBakim || "0").trim().replace(",", "."));
-    const baz = Number((f.baz || "0").trim().replace(",", "."));
+    const periyot = sayiOku(f.periyot) ?? NaN;
+    const son = sayiOku(f.sonBakim || "0") ?? NaN;
+    const baz = sayiOku(f.baz || "0") ?? NaN;
     if (!f.ad.trim() || !Number.isFinite(periyot) || periyot <= 0 || !Number.isFinite(son) || son < 0) {
       mesaj("Makine adı, periyot ve saat değerlerini kontrol edin.", "hata");
       return;

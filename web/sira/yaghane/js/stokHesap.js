@@ -17,6 +17,8 @@ export const AMBALAJ_TURLERI = [
 
 export const TANK_UYARI_YUZDE = 90;
 const SEBEP_EN_COK = 240;
+/** YD38: hareketi yazan kullanıcının adı; şifreli açıklamanın içindedir, sunucu okuyamaz. */
+const KIM_EN_COK = 60;
 const NOT_EN_COK = 240;
 const TEDARIKCI_EN_COK = 120;
 
@@ -234,6 +236,10 @@ export function stokAciklamaNesnesi(girdi) {
   }
   const tur = temizMetin((girdi && girdi.tur) || "DUZELTME", 32) || "DUZELTME";
   const nesne = { v: 1, tur, sebep };
+  const kim = temizMetin(girdi && girdi.kim, KIM_EN_COK);
+  if (kim) {
+    nesne.kim = kim;
+  }
   const not = temizMetin(girdi && girdi.not, NOT_EN_COK);
   if (not) {
     nesne.not = not;
@@ -249,6 +255,10 @@ export function ambalajAciklamaNesnesi(girdi) {
     return { hata: "Düzeltme sebebi yazılmalı." };
   }
   const nesne = { v: 1, tur };
+  const kim = temizMetin(girdi && girdi.kim, KIM_EN_COK);
+  if (kim) {
+    nesne.kim = kim;
+  }
   if (sebep) {
     nesne.sebep = sebep;
   }

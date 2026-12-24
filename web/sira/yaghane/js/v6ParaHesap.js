@@ -319,7 +319,7 @@ export function ambalajDurumu(k) {
   return sayi(k.mevcut) < sayi(k.esik) ? { kod: "esik", ad: "Azaldı (uyarı)" } : { kod: "yeterli", ad: "Stok yeterli" };
 }
 
-const fiyatParcasi = (ad, kurus) => ad + " satış: " + (kurus === null || kurus === undefined ? YOK : tlYaz(kurus));
+const fiyatParcasi = (ad, kurus) => ad + " fiyatı: " + (kurus === null || kurus === undefined ? YOK : tlYaz(kurus));
 
 /** Dört özet kart ve tür rozetleri. ayar: /gun ayarı (satış fiyatları Ayarlar'dan). Maliyet değeri verisi yok → "—". */
 export function ambalajKartlari(ambalaj, ayar, gun) {
@@ -350,7 +350,6 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
   const kartlar = [
     { id: "amb-toplam", etiket: "Toplam ambalaj stoğu", deger: adetYaz(toplam), alt: ambalajKalemOzeti(kalemler, "stok yok") },
     { id: "amb-kritik", etiket: "Kritik stok uyarısı", deger: kritik.length + " çeşit kritik", alt: kritik.length ? kritik.map((r) => r.ad + ": " + r.durum.ad.toLocaleLowerCase("tr-TR")).join(" · ") : "azalan tür yok" },
-    { id: "amb-maliyet", etiket: "Depo ambalaj maliyet değeri", deger: YOK, alt: "bu ekranda alış maliyeti hesaplanmaz" },
     { id: "amb-bugun", etiket: "Bugün teslim çıkışı", deger: teslim ? adetYaz(teslim.toplam) : YOK, alt: fiyatAlt.join(" · ") },
   ];
   return { kartlar, rozetler };
@@ -369,7 +368,9 @@ export function pirinaOrani(pirinaTon, zeytinKg) {
   }
   const yuzde = Math.round((pirinaKg / zeytin) * 1000) / 10;
   const bant = yuzde < 45 ? "dusuk" : yuzde > 50 ? "yuksek" : "aralik";
-  return { yuzde, metin: "%" + yuzde.toLocaleString("tr-TR", { maximumFractionDigits: 1 }), bant };
+  // YD38: zeytinden çok pirina çıkmaz; oran yazmak yerine yanlış yazıldığını söyle.
+  const metin = yuzde > 100 ? "zeytinden çok pirina yazılmış, kontrol et" : "%" + yuzde.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  return { yuzde, metin, bant };
 }
 
 /** Dört özet kart ve bugünkü pirina oranı. Sevkiyat ve satış verisi yok → "—". */
@@ -383,10 +384,8 @@ export function pirinaKartlari(pirina, veri) {
   const gunSayisi = Array.isArray(pirina.gunler) ? pirina.gunler.length : 0;
   const bugunAlt = oran ? "Bugün işlenen " + kg(zeytinKg) + " zeytine pirina oranı: " + oran.metin : "pirina oranı: " + YOK;
   const kartlar = [
-    { id: "pir-saha", etiket: "Sahada bekleyen pirina stoğu", deger: YOK, alt: "sevkiyat kaydı tutulmuyor" },
     { id: "pir-bugun", etiket: "Bugün çıkan pirina", deger: tonMetni(pirina.bugun_ton), alt: bugunAlt },
     { id: "pir-toplam", etiket: "Kayıtlı toplam üretim", deger: tonMetni(pirina.toplam_ton), alt: gunSayisi + " günün toplamı" },
-    { id: "pir-gelir", etiket: "Pirina satış geliri", deger: YOK, alt: "satış kaydı tutulmuyor" },
   ];
   return { kartlar, oran };
 }

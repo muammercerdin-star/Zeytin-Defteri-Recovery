@@ -4,7 +4,7 @@
 //    plaka ve ad yok; 24 saatten eski plakasız araçta "plaka silindi".
 // B: sade sayfa — BUGÜN şeridi (çift sayım yok), tek giriş kartı (üç seçim, plaka/brüt korunur, kabul kapalıyken
 //    seçim yok), tek bekleyen listesi (en eski üstte, kayıp/tekrar yok, "Dara gir" aynı, dara ≥ brüt engellenir),
-//    brüt 20.000 kg üstü onay, 0/boş brüt aynı uyarı, destekte plaka yok, zs-83. DOM bölümü gerçek panel kodunu çizer.
+//    brüt 20.000 kg üstü onay, 0/boş brüt aynı uyarı, destekte plaka yok, zs-84. DOM bölümü gerçek panel kodunu çizer.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -500,7 +500,8 @@ await yukle(gunVerisi());
   check(Boolean(sira) && sira.yontem === "POST" && sira.govde.brut_kg === 34200, "DOM: onaylanınca /sira ile kaydedilir (brüt 34200)");
 }
 
-// B3 DOM: birleşik liste
+// B3 DOM: birleşik liste ("dün" sabit SIMDI'ye göre; test takvim ilerleyince kırılmasın).
+Date.now = () => SIMDI;
 await yukle(gunVerisi());
 {
   const liste = $("#kantar-bekleyenler");
@@ -561,8 +562,8 @@ globalThis.setTimeout = zamanlayici;
   check(/#kantar-sayfa-kap label[^{]*\{[^}]*font-size: 16px/.test(css), "alan adları en az 16 px");
   check(/#kantar-sayfa-kap button[^{]*\{[^}]*min-height: 48px/.test(css), "düğmeler en az 48 px");
   const SR = await import(pathToFileURL(join(js, "surum.js")).href);
-  esit(SR.SURUM, "zs-83", "surum.js zs-83");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-83";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-83 ve yeni dosya listede");
+  esit(SR.SURUM, "zs-84", "surum.js zs-84");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-84";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-84 ve yeni dosya listede");
 }
 
 // Denetim (tarayıcıda bulundu): açık dara formu her çizimde odağı çekerse yeni aracın kilosu yanlış araca yazılabilir.

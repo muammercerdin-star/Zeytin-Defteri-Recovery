@@ -67,6 +67,7 @@ a { color: var(--yesil); }
 .kutu::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--yesil-dolu); opacity: 0.85; }
 .kutu .etiket { font-size: 13px; color: var(--soluk); font-weight: 600; padding-left: 8px; }
 .kutu .deger { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; padding-left: 8px; margin-top: 3px; }
+.kutu .deger.uzun { font-size: 19px; line-height: 1.2; white-space: normal; }
 button, .dugme {
   font: inherit; font-size: 16px; font-weight: 600; min-height: 48px; padding: 10px 20px; border-radius: 999px;
   border: 1.5px solid var(--cizgi); background: var(--kart); color: var(--yazi); cursor: pointer; text-decoration: none;

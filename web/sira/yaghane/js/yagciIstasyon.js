@@ -381,7 +381,7 @@ export function yagciIstasyonKur(b) {
     if (hesap.esikAsildi && !d.farkOnay) {
       const imza = [yag, d.doluAdet, yarim, d.teneke16Adet, d.bidon5Adet].join("|");
       if (!onaylandiMi(d.onay, "fark-" + s.id, imza)) {
-        d.hata = "Tank ile kırılım arasında " + sayiYaz(Math.abs(hesap.farkLt), 1) + " lt fark var. Tank doğruysa yeniden \"Tank doğru\"ya bas.";
+        d.hata = "Tank ile kırılım arasında " + sayiYaz(Math.abs(hesap.farkLt), 1) + " lt fark var. Tank doğruysa alttaki \"Evet, tank doğru\"ya bas, değilse sayıyı düzelt.";
         haberVer("uyari");
         cizEkran();
         return;
@@ -1248,6 +1248,11 @@ export function yagciIstasyonKur(b) {
     d.ekran.append(govde);
     if (altCubuk.childNodes.length > 0) {
       d.ekran.append(altCubuk);
+    }
+    // YD38: basık ekranda uyarı ya da bidon sorusu alttaki düğme çubuğunun arkasında kalmasın.
+    const gorunsun = d.adim === "y2" ? d.ekran.querySelector("#yi-hata") || d.ekran.querySelector("#yi-yesil-soru:not(.gizli)") : null;
+    if (gorunsun && typeof gorunsun.scrollIntoView === "function") {
+      gorunsun.scrollIntoView({ block: "center" });
     }
   }
 

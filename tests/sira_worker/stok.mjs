@@ -215,6 +215,7 @@ await istek("POST", "/api/yaghane/ambalaj", { islem: "esik", teneke16_esik: 98, 
 // Pirina günlük giriş, aynı gün güncelleme ve geçmiş gün
 esit((await istek("POST", "/api/yaghane/pirina", { gun: "2026-12-05", ton: 3.75 }, O)).status, 200, "dünkü pirina yazıldı");
 esit((await istek("POST", "/api/yaghane/pirina", { ton: 4.25 }, O)).body.kayit, { gun: "2026-12-06", ton: 4.25 }, "bugünkü pirina yazıldı");
+esit((await istek("POST", "/api/yaghane/pirina", { gun: "2026-12-07", ton: 1 }, O)).status, 400, "YD38: ileri güne pirina yazılamaz");
 const pirGuncel = await istek("POST", "/api/yaghane/pirina", { ton: 4.5 }, O);
 esit([pirGuncel.body.kayit.ton, pirGuncel.body.toplam_ton], [4.5, 8.25], "aynı gün pirina güncellenir ve toplam doğru");
 

@@ -1332,6 +1332,9 @@ async function pirinaYaz(request, env, simdi, y) {
   gizlilikDenetle(veri, y.Hata);
   const bugun = yaghaneGunu(simdi, o.gun_baslangic);
   const gun = veri.gun === undefined || veri.gun === null || veri.gun === "" ? bugun : gunOku(veri.gun, y.Hata);
+  if (gun > bugun) {
+    throw new y.Hata(400, "GECERSIZ_ISTEK", "İleri bir güne pirina yazılamaz.");
+  }
   const ton = sayi(veri.ton, 0, TON_EN_COK);
   if (ton === null) {
     throw new y.Hata(400, "GECERSIZ_ISTEK", "Pirina miktarı 0 veya daha büyük bir ton değeri olmalı.");

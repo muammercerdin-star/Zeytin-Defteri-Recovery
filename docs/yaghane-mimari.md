@@ -1241,3 +1241,12 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - `onaylandiMi` (ortak.js): uyarı çıktıktan sonraki 700 ms içindeki gerçek dokunuş onay sayılmaz; "yeniden bas" isteyen bütün formlarda geçerlidir. Y4 "Onayla" da ekran açıldıktan 700 ms sonra çalışır.
 - Tank ya da bidon değişince eski fark uyarısı kalkar (`onaySifirla`). Y5 "Kaydedildi" yazısı beyaz.
+
+## YD38 — Yağ deposu, teneke, pirina ve sayı okuma (zs-84)
+
+- Elle yazılan miktar tek yerde okunur: `kantar.js` `sayiOku`. "1.000" bindir, "12,5" ve "12.5" ondalıktır, okunamayan yazı null'dır (kilo, litre, adet, ton, bakım saati). Tartı cihazından gelen metin `hamSayi` ile okunur; orada "12.345" on iki kilodur. Para `kurusOku` ile okunur (değişmedi).
+- Depo, teneke ve pirina sayfasında yarım kalan form korunurken sayılar ve hareket listesi `bolumYenile` ile tazelenir (önceden eskide kalıyordu).
+- Tanka sığmayan giriş, buçuklu adet, harfli pirina ve ileri tarihli pirina kaydedilmez (ileri tarihi sunucu da reddeder).
+- Yazan kullanıcının adı stok ve ambalaj hareketinin şifreli açıklamasındadır (`kim`); sunucu okuyamaz. "Kim ne yaptı" sayfasında stok olayı yoktur (olay kod listesi göç ister).
+- `/gun`: önceki 3 günde bitip bugün teslim edilen satır da gelir (Bitenler ve "Teslimi geri al").
+- Hep "—" duran üç kart kaldırıldı. `yd21_kantar.mjs` testindeki "dün" sabit güne bağlandı.

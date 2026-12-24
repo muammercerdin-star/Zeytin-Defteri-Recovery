@@ -4,6 +4,7 @@
 // Çözülmüş hiçbir veri tarayıcı deposuna yazılmaz; DOM'a yalnız textContent ile yazılır (CSP uyumlu).
 import { kayitCoz, kayitSifrele } from "./anahtar.js";
 import { kurusOku, tlYaz } from "./cari.js";
+import { sayiOku } from "./kantar.js";
 import { islemKimligi } from "./kuyruk.js";
 import { api, dugme, el } from "./ortak.js";
 import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
@@ -46,21 +47,31 @@ const s = {
   pirinaForm: { gun: "", ton: "", gonderiliyor: false },
 };
 
-export function sayiOku(metin) {
-  const ham = String(metin === undefined || metin === null ? "" : metin).trim().replace(/\s+/g, "");
-  if (!ham) {
+/** Yazılan tam sayı (adet): boş 0; buçuklu, eksi ya da okunamayan null. */
+function adetOku(metin) {
+  if (String(metin || "").trim() === "") {
     return 0;
   }
-  let temiz = ham;
-  if (temiz.includes(",") && temiz.includes(".")) {
-    temiz = temiz.replace(/\./g, "").replace(",", ".");
-  } else if (temiz.includes(",")) {
-    temiz = temiz.replace(",", ".");
-  } else if ((temiz.match(/\./g) || []).length > 1) {
-    temiz = temiz.replace(/\./g, "");
+  const n = sayiOku(String(metin));
+  return n !== null && Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+function kimYaziyor() {
+  return s.yardim.kim ? String(s.yardim.kim() || "") : "";
+}
+
+/** YD38: form yarım doluyken form elemanına dokunmadan yalnız adı verilen bölümü tazeler. */
+function bolumYenile(kap, ad, yeni) {
+  const eski = typeof kap.querySelector === "function" ? kap.querySelector('[data-bolum="' + ad + '"]') : null;
+  if (eski && typeof eski.replaceWith === "function") {
+    yeni.dataset.bolum = ad;
+    eski.replaceWith(yeni);
   }
-  const n = Number(temiz);
-  return Number.isFinite(n) ? n : 0;
+}
+
+function bolum(ad, oge) {
+  oge.dataset.bolum = ad;
+  return oge;
 }
 
 function ayar() {
@@ -333,7 +344,7 @@ export function stokGorunur(gorunur) {
 
 export function stokSayfa(sayfa) {
   s.sayfa = sayfa;
-  if ((sayfa === "gunsonu" || sayfa === "ayarlar") && stokAcikMi()) {
+  if ((sayfa === "gunsonu" || sayfa === "ayarlar" || sayfa === "bitenler") && stokAcikMi()) {
     void verileriYukle(false);
     if (sayfa === "ayarlar") {
       ayarKartiCiz();
@@ -619,7 +630,16 @@ function parolaUyariSeridi() {
 
 function depoSayfasiCiz(zorla = false) {
   const kap = s.kaplar.get("depo");
-  if (!kap || (!zorla && odakKorumaliMi(kap, "depo"))) {
+  if (!kap) {
+    return;
+  }
+  if (!zorla && odakKorumaliMi(kap, "depo")) {
+    // YD38: yarım kalan yazı korunur ama sayılar eskide kalmaz.
+    if (s.depo && !s.hata) {
+      bolumYenile(kap, "tanklar", tankIzgarasiCiz());
+      bolumYenile(kap, "emanet", emanetBolumuCiz());
+      bolumYenile(kap, "hareketler", depoHareketListesiCiz());
+    }
     return;
   }
   kap.textContent = "";
@@ -637,11 +657,11 @@ function depoSayfasiCiz(zorla = false) {
   if (kilit) {
     kap.append(kilit);
   }
-  kap.append(tankBolumuCiz(), emanetBolumuCiz());
+  kap.append(tankBolumuCiz(), bolum("emanet", emanetBolumuCiz()));
   if (anahtarHazir()) {
     kap.append(depoHareketFormuCiz());
   }
-  kap.append(depoHareketListesiCiz());
+  kap.append(bolum("hareketler", depoHareketListesiCiz()));
 }
 
 function tankBolumuCiz() {
@@ -657,10 +677,14 @@ function tankBolumuCiz() {
   if (s.tankForm) {
     kart.append(tankFormuCiz());
   }
+  kart.append(bolum("tanklar", tankIzgarasiCiz()));
+  return kart;
+}
+
+function tankIzgarasiCiz() {
   const tanklar = s.depo.tanklar || [];
   if (!tanklar.length) {
-    kart.append(el("p", "not", "Henüz tank eklenmedi. Teslimde hak yağı ve emanet yağın izlenmesi için tank tanımlayın."));
-    return kart;
+    return el("p", "not", "Henüz tank eklenmedi. Teslimde hak yağı ve emanet yağın izlenmesi için tank tanımlayın.");
   }
   const izgara = el("div", "panel-stok-kartlar");
   for (const t of tanklar) {
@@ -683,8 +707,7 @@ function tankBolumuCiz() {
     kutu.append(bas, miktar, dolulukCubugu(durum, t.ad), alt);
     izgara.append(kutu);
   }
-  kart.append(izgara);
-  return kart;
+  return izgara;
 }
 
 function tankFormuCiz() {
@@ -838,8 +861,23 @@ function depoHareketFormuCiz() {
       mesaj("0'dan büyük bir litre yazın.", "hata");
       return;
     }
+    const t16 = adetOku(hf.teneke16);
+    const b5 = adetOku(hf.bidon5);
+    if (t16 === null || b5 === null) {
+      mesaj("Teneke ve bidon adedi tam sayı olmalı (örn. 2).", "hata");
+      return;
+    }
+    const secilenTank = aktifTanklar.map((t) => (s.depo.tanklar || []).find((x) => x.id === t.id) || t).find((t) => String(t.id) === String(hf.tankId));
+    if (hf.yon === "GIRIS" && secilenTank) {
+      const dolu = tankDurumu(secilenTank);
+      const yer = Math.max(0, Math.round((dolu.kapasiteLt - dolu.doluLt) * 100) / 100);
+      if (lt > yer + 0.005) {
+        mesaj(secilenTank.ad + " tankında " + litreMetni(yer) + " yer var, " + litreMetni(lt) + " sığmaz. Tankın kapasitesi yanlışsa önce Düzenle'den düzelt.", "hata");
+        return;
+      }
+    }
     const tur = hf.ureticiId && hf.yon === "CIKIS" ? "EMANET_CIKIS" : "DUZELTME";
-    const icerik = stokAciklamaNesnesi({ tur, sebep: hf.sebep, not: hf.not });
+    const icerik = stokAciklamaNesnesi({ tur, sebep: hf.sebep, not: hf.not, kim: kimYaziyor() });
     if (icerik.hata) {
       mesaj(icerik.hata, "hata");
       return;
@@ -863,8 +901,6 @@ function depoHareketFormuCiz() {
       if (hf.ureticiId) {
         govde.uretici_id = Number(hf.ureticiId);
       }
-      const t16 = Math.floor(sayiOku(hf.teneke16));
-      const b5 = Math.floor(sayiOku(hf.bidon5));
       if (t16 > 0 || b5 > 0) {
         govde.ambalaj = { teneke16: t16 > 0 ? t16 : 0, bidon5: b5 > 0 ? b5 : 0 };
       }
@@ -927,6 +963,9 @@ function depoHareketListesiCiz() {
       if (cozulen.not) {
         aciklamaParca.push(cozulen.not);
       }
+      if (cozulen.kim) {
+        aciklamaParca.push("yazan: " + cozulen.kim);
+      }
     } else if (h.aciklama_sifreli && !anahtarHazir()) {
       aciklamaParca.push("(şifreli açıklama)");
     }
@@ -949,7 +988,14 @@ function depoHareketListesiCiz() {
 
 function ambalajSayfasiCiz(zorla = false) {
   const kap = s.kaplar.get("ambalaj");
-  if (!kap || (!zorla && odakKorumaliMi(kap, "ambalaj"))) {
+  if (!kap) {
+    return;
+  }
+  if (!zorla && odakKorumaliMi(kap, "ambalaj")) {
+    if (s.ambalaj && !s.hata) {
+      bolumYenile(kap, "stok", ambalajStokCiz());
+      bolumYenile(kap, "hareketler", ambalajHareketListesiCiz());
+    }
     return;
   }
   kap.textContent = "";
@@ -967,6 +1013,14 @@ function ambalajSayfasiCiz(zorla = false) {
   if (kilit) {
     kap.append(kilit);
   }
+  kap.append(bolum("stok", ambalajStokCiz()));
+  if (anahtarHazir()) {
+    kap.append(ambalajAlimFormuCiz());
+  }
+  kap.append(ambalajEsikFormuCiz(), bolum("hareketler", ambalajHareketListesiCiz()));
+}
+
+function ambalajStokCiz() {
   const kart = el("section", "kart panel-stok-bolum");
   kart.append(el("h3", null, "Mevcut teneke ve bidon stoğu"));
   const izgara = el("div", "panel-stok-kartlar");
@@ -981,11 +1035,7 @@ function ambalajSayfasiCiz(zorla = false) {
     izgara.append(kutu);
   }
   kart.append(izgara);
-  kap.append(kart);
-  if (anahtarHazir()) {
-    kap.append(ambalajAlimFormuCiz());
-  }
-  kap.append(ambalajEsikFormuCiz(), ambalajHareketListesiCiz());
+  return kart;
 }
 
 function ambalajAlimFormuCiz() {
@@ -999,6 +1049,7 @@ function ambalajAlimFormuCiz() {
   const adetAlani = girisAlani("Adet", "amb-adet", af.adet, { mod: "numeric", yer: "örn. 200" });
   const tedAlani = girisAlani("Tedarikçi (isteğe bağlı, şifreli)", "amb-ted", af.tedarikci, { yer: "örn. Ege Teneke", uzunluk: 120 });
   const birimAlani = girisAlani("Birim alış fiyatı (TL, isteğe bağlı, şifreli)", "amb-birim", af.birimTl, { mod: "decimal", yer: "örn. 85" });
+  birimAlani.kutu.append(el("p", "not", "Bu tutar kasaya yazılmaz. Ödemeyi Kasa → Masraf gir'den yaz."));
   const sebepAlani = girisAlani("Sebep / not (düşümde zorunlu, şifreli)", "amb-sebep", af.sebep, { yer: "örn. Fatura no / ezik teneke düşümü", uzunluk: 240 });
   const kaydet = el("button", "ana", af.gonderiliyor ? "Kaydediliyor…" : "Kaydet");
   kaydet.type = "submit";
@@ -1017,9 +1068,9 @@ function ambalajAlimFormuCiz() {
     af.tedarikci = tedAlani.giris.value;
     af.birimTl = birimAlani.giris.value;
     af.sebep = sebepAlani.giris.value;
-    const adet = Math.floor(sayiOku(af.adet));
-    if (!(adet >= 1)) {
-      mesaj("En az 1 adet yazılmalı.", "hata");
+    const adet = adetOku(af.adet);
+    if (adet === null || adet < 1) {
+      mesaj("Adet tam sayı olmalı, en az 1 (örn. 200).", "hata");
       return;
     }
     let birimKurus = null;
@@ -1034,6 +1085,7 @@ function ambalajAlimFormuCiz() {
     const icerik = ambalajAciklamaNesnesi({
       tur: af.yon === "CIKIS" ? "DUZELTME" : "ALIM",
       sebep: af.sebep,
+      kim: kimYaziyor(),
       tedarikci: af.tedarikci,
       birimKurus,
       tutarKurus,
@@ -1168,6 +1220,9 @@ function ambalajHareketListesiCiz() {
       if (cozulen.sebep) {
         parca.push(cozulen.sebep);
       }
+      if (cozulen.kim) {
+        parca.push("yazan: " + cozulen.kim);
+      }
     } else if (h.aciklama_sifreli && !anahtarHazir()) {
       parca.push("(şifreli açıklama)");
     }
@@ -1190,7 +1245,14 @@ function ambalajHareketListesiCiz() {
 
 function pirinaSayfasiCiz(zorla = false) {
   const kap = s.kaplar.get("pirina");
-  if (!kap || (!zorla && odakKorumaliMi(kap, "pirina"))) {
+  if (!kap) {
+    return;
+  }
+  if (!zorla && odakKorumaliMi(kap, "pirina")) {
+    if (s.pirina && !s.hata) {
+      bolumYenile(kap, "ozet", pirinaOzetCiz());
+      bolumYenile(kap, "gunler", pirinaGunleriCiz());
+    }
     return;
   }
   kap.textContent = "";
@@ -1204,6 +1266,10 @@ function pirinaSayfasiCiz(zorla = false) {
     kap.append(el("p", "panel-bos", "Pirina kayıtları yükleniyor…"));
     return;
   }
+  kap.append(bolum("ozet", pirinaOzetCiz()), pirinaFormuCiz(), bolum("gunler", pirinaGunleriCiz()));
+}
+
+function pirinaOzetCiz() {
   const ozetKart = el("section", "kart panel-stok-bolum");
   ozetKart.append(el("h3", null, "Pirina özeti"));
   const izgara = el("div", "panel-stok-kartlar");
@@ -1213,7 +1279,10 @@ function pirinaSayfasiCiz(zorla = false) {
   toplamKutu.append(el("strong", null, "Toplam pirina çıkışı"), el("p", "panel-stok-deger", tonMetni(s.pirina.toplam_ton)));
   izgara.append(bugunKutu, toplamKutu);
   ozetKart.append(izgara);
+  return ozetKart;
+}
 
+function pirinaFormuCiz() {
   const pf = s.pirinaForm;
   if (!pf.gun) {
     pf.gun = s.pirina.bugun;
@@ -1238,8 +1307,12 @@ function pirinaSayfasiCiz(zorla = false) {
     pf.gun = gunAlani.giris.value.trim();
     pf.ton = tonAlani.giris.value;
     const ton = sayiOku(pf.ton);
-    if (pf.ton.trim() === "" || ton < 0) {
-      mesaj("Geçerli bir ton miktarı yazın (örn. 4,5).", "hata");
+    if (ton === null || ton < 0) {
+      mesaj("Çıkan pirinayı ton olarak rakamla yazın (örn. 4,5).", "hata");
+      return;
+    }
+    if (pf.gun && s.pirina && pf.gun > s.pirina.bugun) {
+      mesaj("İleri bir güne pirina yazılamaz. Günü kontrol edin.", "hata");
       return;
     }
     pf.gonderiliyor = true;
@@ -1258,7 +1331,10 @@ function pirinaSayfasiCiz(zorla = false) {
     }
   });
   formKart.append(form);
+  return formKart;
+}
 
+function pirinaGunleriCiz() {
   const listeKart = el("section", "kart panel-stok-bolum");
   listeKart.append(el("h3", null, "Geçmiş günler"));
   const gunler = s.pirina.gunler || [];
@@ -1289,7 +1365,7 @@ function pirinaSayfasiCiz(zorla = false) {
     tabloKutu.append(tablo);
     listeKart.append(tabloKutu);
   }
-  kap.append(ozetKart, formKart, listeKart);
+  return listeKart;
 }
 
 function kapOdakSifirlaVeCiz() {
