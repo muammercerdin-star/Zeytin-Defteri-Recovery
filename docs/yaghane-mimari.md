@@ -1390,6 +1390,7 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - **İstasyonda geri tuşu:** İstasyon modu açıkken `webView.goBack()` çağrılmaz; yalnız izinli `https://sira.zeytindefteri.tr`
   sayfalarında ve hata katmanı kapalıyken sayfaya `Escape` `keydown` olayı (`bubbles` ve `cancelable` true) gönderilir.
   Olay işlendiyse ya da havuzcu/TV gibi `preventDefault()` çağırmayan sayfalarda sonuç belirsizse uyarı gösterilmez;
+  kantar istasyonu yeni görünümde Escape dinlemediği için ekrandaki "Vazgeç" düğmesine basılır (doluysa web onay sorar);
   işlenmediği kesin anlaşıldığında (veya hata katmanı açıkken) "Çıkmak için patron onayı gerekir" uyarısı çıkar. Kurulum
   aşamasında (istasyon modu kapalı) eski `goBack` / `finish` davranışı korunur.
 - **Kamera çentiği:** Android 15+ (`SDK_INT >= 35`) için `IstasyonActivity.kenarBosluguKur` `displayCutout()` üst/yan

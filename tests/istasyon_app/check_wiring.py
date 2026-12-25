@@ -105,6 +105,14 @@ check("IstasyonQr.izinliAdresMi(webView.getUrl())" in istasyon_dali
       "YD45 İş 2: Escape yalnız izinli sira.zeytindefteri.tr adresinde gönderilir")
 check("IstasyonCikis.GERI_ESCAPE_JS" in istasyon_dali and "IstasyonCikis.geriUyariGosterilsinMi(" in istasyon_dali,
       "YD45 İş 2: Escape olayı ve kesin-işlenmedi kararı IstasyonCikis üzerinden")
+web_kantar = (ROOT / "web/sira/yaghane/js/kantarIstasyon.js").read_text(encoding="utf-8")
+web_tek = (ROOT / "web/sira/yaghane/js/tekSeferGonder.js").read_text(encoding="utf-8")
+cikis_js = read_app("IstasyonCikis.java")
+check(all(("data-ki-eylem=" + e) in cikis_js and ('dataset.kiEylem = "' + e + '"') in web_kantar
+          for e in ["vazgec-hayir", "vazgec", "k5-ana"])
+      and "data-ts-eylem=vazgec-iptal" in cikis_js and 'dataset.tsEylem = "vazgec-iptal"' in web_tek
+      and "kantar-istasyon-acik" in cikis_js and '"kantar-istasyon-acik"' in web_kantar,
+      "YD45 İş 2: geri tuşunun bastığı kantar düğmeleri web'de aynı adla var")
 kenar_govde = ist_kod[ist_kod.index("private void kenarBosluguKur()"):ist_kod.index("private LinearLayout hataKatmaniKur()")]
 check("Build.VERSION.SDK_INT < 35" in kenar_govde
       and "WindowInsets.Type.displayCutout()" in kenar_govde

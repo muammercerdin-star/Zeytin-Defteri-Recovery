@@ -40,6 +40,9 @@ final class IstasyonCikis {
      * - ofis.js (eski görünüm / kantar) ve panel.js + yardimPanel.js (yeni görünüm) bir şey kapattığında
      *   preventDefault() çağırır; defaultPrevented true ise "islendi" döner.
      * - havuzcu.js ve tv.js preventDefault() çağırmadığı için defaultPrevented false iken "belirsiz" döner.
+     * - Kantar istasyonu yeni görünümde klavye kısayolunu dinlemez (panel.js kantarKilitli). Bu yüzden ekrandaki
+     *   "Vazgeç" (sonuç ekranında ana ekran) düğmesine basılır: form doluysa web kendi onayını sorar. Onay açıkken geri
+     *   tuşu "kal" demektir. Kayıt gönderilirken düğme kilitlidir, geri tuşu bir şey yapmaz. K1'de "islenmedi" döner.
      * - Yalnız ofis sayfasında sayfa tamamlanmış, açık dialog yok ve kantar/yeni-panel çakışması yokken
      *   defaultPrevented false ise "islenmedi" döner.
      */
@@ -58,6 +61,18 @@ final class IstasyonCikis {
             + "var hedef=(aktif&&aktif.isConnected)?aktif:document;"
             + "hedef.dispatchEvent(ev);"
             + "if(ev.defaultPrevented){return \"islendi\";}"
+            + "var kantar=document.documentElement.classList.contains(\"kantar-istasyon-acik\")"
+            + "?document.getElementById(\"kantar-istasyon\"):null;"
+            + "if(kantar){"
+            + "var d=kantar.querySelector(\"[data-ki-eylem=vazgec-hayir],[data-ts-eylem=vazgec-iptal]\")"
+            + "||kantar.querySelector(\"[data-ki-eylem=vazgec],[data-ki-eylem=k5-ana]\");"
+            + "if(d){"
+            + "if(d.disabled){return \"belirsiz\";}"
+            + "d.click();"
+            + "return \"islendi\";"
+            + "}"
+            + "return kantar.getAttribute(\"data-ki-ekran\")===\"K1\"?\"islenmedi\":\"belirsiz\";"
+            + "}"
             + "var yol=String((window.location&&window.location.pathname)||\"\");"
             + "var ofisSayfasi=yol===\"/yaghane/ofis\"||yol===\"/yaghane/ofis.html\";"
             + "if(!ofisSayfasi){return \"belirsiz\";}"
