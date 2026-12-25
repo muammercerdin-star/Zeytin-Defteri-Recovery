@@ -400,6 +400,7 @@ document.documentElement = htmlEl; document.head = headEl; document.body = bodyE
 document.appendChild(htmlEl); htmlEl.appendChild(headEl); htmlEl.appendChild(bodyEl);
 document.visibilityState = "visible"; document.hidden = false; document.activeElement = null;
 document.createElement = (t) => dugumKur(t, 1);
+document.createDocumentFragment = () => dugumKur("#document-fragment", 11);
 document.createTextNode = (t) => { const x = dugumKur("#text", 3); x._text = String(t || ""); return x; };
 document.getElementById = (id) => document.querySelector("#" + id);
 
@@ -507,7 +508,11 @@ const bekle = async (fn) => {
 new Function(readFileSync("${join(js, "gorunum.js").replace(/\\/g, "\\\\")}", "utf8"))();
 await import(pathToFileURL(girisJs).href);
 await bekle(() => Boolean(document.getElementById("arac-ayar-kart")));
-await new Promise((r) => gercekTimeout(r, 80));
+if (senaryo === "normal") {
+  await bekle(() => document.getElementById("arac-plaka"));
+} else {
+  await new Promise((r) => gercekTimeout(r, 80));
+}
 
 const kart = document.getElementById("arac-ayar-kart");
 const sonuc = {
@@ -588,8 +593,8 @@ console.log(JSON.stringify(sonuc));
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(swSurum, "zs-85", "sw.js SURUM = zs-85");
-  esit(SURUM, "zs-85", "surum.js SURUM = zs-85");
+  esit(swSurum, "zs-86", "sw.js SURUM = zs-86");
+  esit(SURUM, "zs-86", "surum.js SURUM = zs-86");
   check(sw.includes('"/yaghane/js/aracHesap.js"'), "sw.js DOSYALAR içinde aracHesap.js");
   check(sw.includes('"/yaghane/js/aracPanel.js"'), "sw.js DOSYALAR içinde aracPanel.js");
 

@@ -88,8 +88,10 @@ node --no-warnings tests/sira_web/yd21_kantar.mjs
 # SMS kapalı metinleri, tablet yazıları, ofis seçim adları, /kur oturum kapısı, iptal → kullanıcı girişi; zs-68).
 node --no-warnings tests/sira_web/yd22_kantar.mjs
 node --no-warnings tests/sira_web/yd23_para.mjs
-# YD34: isim kutularının ortak sınırı (60 harf / 80 bayt) ve TV'nin son tasarımı (zs-85).
+# YD34: isim kutularının ortak sınırı (60 harf / 80 bayt) ve TV'nin son tasarımı (zs-86).
 node --no-warnings tests/sira_web/yd34_ad.mjs
 node --no-warnings tests/sira_web/yd34_tv.mjs
 # YD39: Kim ne yaptı satırları, rapor dönemleri, ayarda yarım kalan yazı, Gösterge ücreti.
 node --no-warnings tests/sira_web/yd39.mjs
+
+node --no-warnings tests/sira_web/yd40.mjs

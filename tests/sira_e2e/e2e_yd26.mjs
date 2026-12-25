@@ -33,7 +33,7 @@ const bitirEski=async(kod,yag)=>{
  await p.click('#panel-nav a[href="#sira"]');
  const s=p.locator("#tablo tr").filter({hasText:kod});await s.locator("button",{hasText:"Başlat"}).click();
  if(yag===null)return;
- const bt=s.locator("button",{hasText:/^Bitti$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
+ const bt=s.locator("button",{hasText:/^Sıkımı bitir$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
  await p.click('#panel-nav a[href="#teslim"]');const t=p.locator("#biten-tablo tr").filter({hasText:kod});
  await t.locator("button",{hasText:"Yağ yaz"}).waitFor();
  if(!yag)return;
@@ -63,7 +63,7 @@ check(/^(bugün|yarın) \d\d:\d\d civarı$/.test(await C("#saat"))&&(await C("#s
 await c.goto(S+"/bul/");check((await c.inputValue("#fabrika"))==="ornekyaghane","yağhane adı hatırlandı");await c.goto(S+"/s/"+k1.token);
 // 2) bitti, yağ yok
 await p.locator("#tablo tr").first().locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(1900);await c.reload();await c.waitForSelector("#icerik:not(.gizli)");check(await c.isHidden("#gelis-not"),"işlenirken geliş notu yok");
-await p.locator("#tablo tr").first().locator("button",{hasText:/^Bitti$/}).click();await p.waitForTimeout(900);await c.reload();await c.waitForSelector("#icerik:not(.gizli)");
+await p.locator("#tablo tr").first().locator("button",{hasText:/^Sıkımı bitir$/}).click();await p.waitForTimeout(900);await c.reload();await c.waitForSelector("#icerik:not(.gizli)");
 check((await C("#baslik"))==="Sıkım bitti · yağınız ölçülüyor"&&!(await c.locator('#adimlar li[data-adim="bitti"]').getAttribute("class")).includes("tamam"),"yağ yokken hazır demez: "+(await C("#baslik")));await c.screenshot({path:E+"y26-olcum.png",fullPage:true});
 // 3) Bitti'den dakikalar sonra yazılan yağ: ölçülürken çağrı yok, yazılınca TV çağırır
 await db.prepare("UPDATE sira SET bitis = bitis - 180000 WHERE id = "+Number(k1.id)).run();await tv.waitForTimeout(12000);check(!(await tv.isVisible("#tv-cagri")),"ölçülürken çağrı yok");

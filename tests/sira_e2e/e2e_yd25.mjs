@@ -33,7 +33,7 @@ const bitirEski=async(kod,yag)=>{
  await p.click('#panel-nav a[href="#sira"]');
  const s=p.locator("#tablo tr").filter({hasText:kod});await s.locator("button",{hasText:"Başlat"}).click();
  if(yag===null)return;
- const bt=s.locator("button",{hasText:/^Bitti$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
+ const bt=s.locator("button",{hasText:/^Sıkımı bitir$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
  await p.click('#panel-nav a[href="#teslim"]');const t=p.locator("#biten-tablo tr").filter({hasText:kod});
  await t.locator("button",{hasText:"Yağ yaz"}).waitFor();
  if(!yag)return;
@@ -56,7 +56,7 @@ await don("sira");
 for(const [a,k,n,g] of [["Ayşe Deneme","kasa",10,400],["Ayşe Denizli","kasa",12,500],["Muhammed Abdurrahman Denemeoğlu","kasa",20,900],["","kasa",5,150],["Kemal Örnek","dokme",0,1500],["Işıl Çağlayan","cuval",8,350],["Hasan Örnek","kasa",6,250],["Veli Örnek","kasa",7,300]])await kayit(a,k,n,g);
 // 1) arama açıkken Başlat yine sorar
 await p.fill("#ara","Veli");await p.waitForTimeout(700);await p.locator("#tablo tr").first().locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(300);
-check((await p.locator("#tablo tr").first().innerText()).includes("Önünde 7 kişi var"),"aramada Başlat sorar: "+(await p.locator("#tablo tr").first().innerText()).replace(/\s+/g," "));await p.waitForTimeout(6200);await p.fill("#ara","");await p.waitForTimeout(500);
+check((await p.innerText("dialog")).includes("Önünde 7 kişi bekliyor"),"aramada Başlat sorar: "+(await p.locator("#tablo tr").first().innerText()).replace(/\s+/g," "));await p.waitForTimeout(6200);await p.fill("#ara","");await p.waitForTimeout(500);
 // 2) TV: saat dilimi UTC olan ekran
 const durumDepo=await ctx.storageState();const tctx=await b.newContext({storageState:durumDepo,viewport:{width:1920,height:1080},locale:"tr-TR",timezoneId:"UTC"});const tv=await tctx.newPage();tv.on("pageerror",e=>jsHata.push("tv "+e.message));
 const V=async(q)=>(await tv.innerText(q).catch(()=>"YOK")).replace(/\s+/g," ");
@@ -74,7 +74,7 @@ for(const [w,h] of [[1280,720],[1366,768],[844,390],[740,330],[1024,768],[3840,2
 await tv.setViewportSize({width:1920,height:1080});
 // 3) başlat: sıradaki değişir; bitti: çağrı yok; yağ: sarı tam ekran, 20 sn, 2 dk sonra bir daha
 await p.locator("#tablo tr").first().locator("button",{hasText:"Başlat"}).click();await tv.waitForFunction(()=>document.getElementById("isleniyor").textContent.startsWith("2"),null,{timeout:15000});check((await L()).length===6,"başlayan listeden düşer");
-await p.waitForTimeout(1800);await p.locator("#tablo tr").first().locator("button",{hasText:/^Bitti$/}).click();await tv.waitForTimeout(12000);check(!(await tv.isVisible("#tv-cagri")),"yağ yazılmadan çağrı yok");
+await p.waitForTimeout(1800);await p.locator("#tablo tr").first().locator("button",{hasText:/^Sıkımı bitir$/}).click();await tv.waitForTimeout(12000);check(!(await tv.isVisible("#tv-cagri")),"yağ yazılmadan çağrı yok");
 await p.click("#mesajlar .mesaj-eylem");await p.waitForSelector("#biten-tablo .yag-giris");await p.fill("#biten-tablo .yag-giris","80");await p.locator("#biten-tablo form button[type=submit]").click();
 await tv.waitForSelector("#tv-cagri:not(.gizli)",{timeout:15000});const c0=Date.now();check(/^YAĞINIZ HAZIR 1 AYŞE D\. OFİSE GELİN$/.test(await V("#tv-cagri")),"çağrı: "+(await V("#tv-cagri")));const kr=await tv.locator("#tv-cagri").boundingBox();check(kr.width===1920&&kr.height===1080,"tam ekran");await tv.screenshot({path:E+"y27-cagri.png"});
 await tv.waitForSelector("#tv-cagri",{state:"hidden",timeout:25000});const s1=(Date.now()-c0)/1000;check(s1>15&&s1<22,"20 sn sonra kapanır "+s1);await tv.waitForSelector("#tv-cagri:not(.gizli)",{timeout:110000});const s2=(Date.now()-c0)/1000;check(s2>112&&s2<124,"2 dk sonra bir daha "+s2);

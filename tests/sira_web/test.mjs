@@ -281,7 +281,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!hv.includes("Bitti · yağı yaz"), "havuzcu Bitti tek dokunuş (yağ formu açmaz)");
   check(hv.includes('"/yag"'), "havuzcu sonradan yağ yazar");
   const of = readFileSync(join(js, "ofis.js"), "utf8");
-  check(of.includes('yol + "bitti", {}'), "ofis Bitti tek dokunuş");
+  check(of.includes('yol + "bitti", kontrol') && of.includes("baslama: s.baslama, kg: s.kg"), "ofis Bitti tek dokunuş");
   // "Yağ yaz" düğmesi formu açabilmeli: düğmeyle çizim zorlanır, otomatik yenileme yalnız yağ kutusu odaktayken durur.
   check(/durum\.acik = s\.id;\s+ciz\(true\);/.test(of), "ofis Yağ yaz formu zorla çizer");
   check(/durum\.acik = null;\s+ciz\(true\);/.test(of), "ofis Vazgeç zorla çizer");
@@ -463,7 +463,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     check(of.includes('odak.closest("#tablo")') && of.includes('odak.closest("#biten-tablo")'), "yağ yazarken iki tabloda da yenileme bozmaz");
     check(css.includes(".kart-tablo td::before") === false && css.includes(".kart-tablo td.bilgi-h::before"), "telefonda kart görünümü etiketleri");
   }
-  check(/async function ciz\(zorla = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
+  check(/async function ciz\(zorla = false, cariDegisti = false\)/.test(of) && of.includes('odak.tagName === "INPUT"'), "ofis yazarken koruma yalnız yağ kutusunda");
   const cf = readFileSync(join(web, "js/ciftci.js"), "utf8");
   check(cf.includes("Yağ litresi birazdan"), "çiftçi sayfası yağsız bitişi söyler");
 }
@@ -1179,7 +1179,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check((gj.match(/api\("\/api\//g) || []).length === 1 && gj.includes('api("/api/yaghane/rapor?bas="') && !/setInterval/.test(gj), "gösterge tek ek istek (rapor), döngüye bağlı değil");
   check(gj.includes("document.hidden"), "sayfa gizliyken haftalık istek atılmaz");
   // YD17.1 (K6 + K7): Canlı sıradaki "Bitti" de bittiYagYaz ile yağ kutusunu açar ve düğmeyi kilitler; bittiYagYaz yine bittiYap'ı çağırır.
-  check(/function bittiYap\(s(?:, dugmeEl = null)?\) \{[\s\S]*?return islem\(yol \+ "bitti", \{\}, "Bitti · kod " \+ s\.kod(?:, dugmeEl)?\);/.test(of2) && of2.includes('dugme("Bitti", "ana kucuk", () => bittiYapBildir(s, bitti))') && of2.includes('const r = await bittiYap(s, dugmeEl);') && of2.includes("const r = await bittiYap(s, dugmeEl);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
+  check(/function bittiYap\(s(?:, dugmeEl = null)?\) \{[\s\S]*?return islem\(yol \+ "bitti", kontrol, "Bitti · kod " \+ s\.kod(?:, dugmeEl)?\);/.test(of2) && of2.includes('dugme("Sıkımı bitir", "ana kucuk", () => bittiYapBildir(s, bitti))') && of2.includes('const r = await bittiYap(s, dugmeEl);') && of2.includes("const r = await bittiYap(s, dugmeEl);"), "Bitti · yağı yaz Canlı sıradaki Bitti işlemini aynen çağırır");
   check(/addEventListener\("visibilitychange", \(\) => \{\s+if \(document\.visibilityState === "visible"\) \{\s+yukle\(\);/.test(of2), "görünür olunca bir kez yenilenir");
   for (let i = 0; i <= 100; i += 5) {
     check(css2.includes(".panel-y-" + i + " { height: " + i + "%; }") && css2.includes(".panel-g-" + i + " { width: " + i + "%; }"), "yükseklik/genişlik sınıfı %" + i);
@@ -1434,7 +1434,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(kj.includes("Kasa ve cari için fabrika parolası gerekli") && kj.includes('"#anahtar"'), "anahtar yoksa kilit ve #anahtar bağlantısı");
   check(kj.includes("Basılı yedeğiniz var mı?"), "kasayı açmadan önce onay metni");
   check(/function kasaliTeslimMi\(\) \{\n  return document\.documentElement\.classList\.contains\("yeni-panel"\) && Boolean\(durum\.veri && durum\.veri\.ayar\.kasa_acik\);/.test(oj3), "teslim ekranı yalnız yeni görünüm + kasa açıkken; yoksa bugünkü teslim");
-  check(oj3.includes('islem(yol + "teslim", {}, "Teslim · kod " + s.kod);'), "gövdesiz teslim aynen duruyor");
+  check(oj3.includes('const kontrol = { bitis: s.bitis, kg: s.kg, yag_kg: s.yag_kg };') &&
+    oj3.includes('islem(yol + "teslim", kontrol, "Teslim · kod " + s.kod, b);'), "kasasız teslim para alanı taşımadan görülen sonucu doğrular");
   check(pj3.includes('sayfaKabi("ayarlar", p.ayarForm, kasaAyarKabi())'), "Ayarlar sayfasında Kasa ve cari kartı");
   const css3 = readFileSync(join(web, "yaghane/panel.css"), "utf8");
   check(/\.panel-ekstre-tablo tr\.ters td\.islem \{[^}]*font-style: italic/.test(css3), "ters kayıt satırı italik");

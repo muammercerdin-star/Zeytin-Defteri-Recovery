@@ -44,6 +44,9 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
     return { hata: "Kantar kilosunu yaz." };
   }
+  if (kantarEk.net !== null && kg !== kantarEk.net) {
+    return { hata: "Kilo, brüt ve dara ile uyuşmuyor. Tartımı kontrol edin." };
+  }
   let tel = null;
   if (String(form.telefon || "").trim()) {
     tel = telefonDuzelt(form.telefon);

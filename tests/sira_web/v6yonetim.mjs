@@ -87,7 +87,7 @@ const mimari = oku(root, "docs/yaghane-mimari.md");
 
   // Kısayollar yalnız kodda olanlar.
   esit(["F2", "/", "Escape"].map((key) => M.kisayolEylemi({ key, target: null })), ["yeni", "ara", "kapat"], "kısayollar panel-menu.js ile aynı");
-  esit(H.KISAYOLLAR.map((k) => k.tus), ["F2", "/", "Esc", "?saha=1"], "kısayol listesi");
+  esit(H.KISAYOLLAR.map((k) => k.tus), ["F2", "/", "Alt + Shift + 3", "Esc", "?saha=1"], "kısayol listesi");
 
   // Saklama: metinler mimari belgeyle birebir.
   esit(H.SAKLAMA_KURALLARI.map((r) => r.ad), ["Şifreli isimler", "Liste maskeleri ve sıra sayfası özeti", "Sıra satırları", "SMS için telefon numarası", "Onaylı üretici telefonu"], "saklama: beş kural (YD19.4 ad ile maske ayrı)");

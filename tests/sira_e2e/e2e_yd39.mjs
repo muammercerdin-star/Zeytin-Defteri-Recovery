@@ -33,7 +33,7 @@ const bitirEski=async(kod,yag)=>{
  await p.click('#panel-nav a[href="#sira"]');
  const s=p.locator("#tablo tr").filter({hasText:kod});await s.locator("button",{hasText:"Başlat"}).click();
  if(yag===null)return;
- const bt=s.locator("button",{hasText:/^Bitti$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
+ const bt=s.locator("button",{hasText:/^Sıkımı bitir$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
  await p.click('#panel-nav a[href="#teslim"]');const t=p.locator("#biten-tablo tr").filter({hasText:kod});
  await t.locator("button",{hasText:"Yağ yaz"}).waitFor();
  if(!yag)return;
@@ -77,7 +77,7 @@ await don("rapor");await p.waitForSelector('[data-donem="dun"]');
 const meta=()=>p.innerText(".panel-rapor-meta");
 check((await p.innerText(".panel-rapor-donemler")).replace(/\n/g,"|").includes("Son 7 gün"),"dönem düğmeleri");
 for(const d of ["dun","hafta","buay","gecenay","ay","sezon"]){await p.click('[data-donem="'+d+'"]');await p.waitForSelector(".panel-rapor-meta");await p.waitForTimeout(400);console.log(d,await meta());}
-await p.click('[data-donem="ozel"]');await p.waitForSelector("#rapor-bas");const b0=await p.inputValue("#rapor-son");await p.fill("#rapor-bas",b0);await p.fill("#rapor-son","2026-01-01");await p.click(".panel-rapor-ozel button");await p.waitForTimeout(300);check((await mesajlar()).includes("sonra olamaz"),"ters aralık söylenir");
+await p.click('[data-donem="ozel"]');await p.waitForSelector("#rapor-bas");const b0=await p.inputValue("#rapor-son");await p.fill("#rapor-bas",b0);await p.fill("#rapor-son","2026-01-01");await p.click(".panel-rapor-ozel button");await p.waitForFunction(()=>document.querySelector("#mesajlar").textContent.includes("sonra olamaz"),null,{timeout:5000}).catch(()=>{});check((await mesajlar()).includes("sonra olamaz"),"ters aralık söylenir");
 await p.fill("#rapor-bas","2026-11-01");await p.fill("#rapor-son","2026-11-05");await p.click(".panel-rapor-ozel button");await p.waitForTimeout(1200);console.log("ozel",await meta());check(/1.*Kasım.*5.*Kasım|01\.11\.2026.*05\.11\.2026/.test(await meta()),"seçilen günler ekranda");check((await p.inputValue("#rapor-bas"))==="2026-11-01","seçim durur");
 await cek("y39-rapor-ozel");
 await p.setViewportSize({width:390,height:800});await cek("y39-rapor-tel");check(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"telefonda yana taşma yok");await p.setViewportSize({width:1366,height:900});

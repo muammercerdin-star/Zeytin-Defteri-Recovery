@@ -306,6 +306,7 @@ export const SAKLAMA_KURALLARI = [
 export const KISAYOLLAR = [
   { tus: "F2", metin: "Yeni müşteri (yazı alanındayken de)" },
   { tus: "/", metin: "Aramaya git" },
+  { tus: "Alt + Shift + 3", metin: "Canlı sıra (4 Kantar, 6 Teslim, 7 Üreticiler, 8 Veresiye)" },
   { tus: "Esc", metin: "Açık formu ya da paneli kapat" },
   { tus: "?saha=1", metin: "Adres ekiyle büyük düğmeli ekran; ?saha=0 kapatır" },
 ];

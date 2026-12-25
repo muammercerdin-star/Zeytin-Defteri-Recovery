@@ -1417,7 +1417,7 @@ async function parasizTeslimMi(db, o, id) {
 }
 
 /** Yağ teslim edildi (yalnız bitmiş ve yağı yazılmış satır, bir kez). */
-async function teslimEt(env, o, id, simdi) {
+async function teslimEt(env, o, id, simdi, veri) {
   if (!(await sutunVar(env.DB, "sira", "teslim"))) {
     throw new Hata(503, "GOC_GEREKLI", GOC_SONUC);
   }
@@ -1428,9 +1428,12 @@ async function teslimEt(env, o, id, simdi) {
   if (s.durum === "bitti" && (s.yag_kg === null || s.yag_kg === undefined)) {
     throw new Hata(409, "YAG_YOK", "Önce çıkan yağı yaz, sonra teslim et.");
   }
+  const kontrol = veri.bitis !== undefined;
+  const kosul = kontrol ? " AND bitis = ? AND kg = ? AND yag_kg = ?" : "";
+  const bag = kontrol ? [veri.bitis, veri.kg, veri.yag_kg] : [];
   const r = await env.DB.prepare(
-    "UPDATE sira SET teslim = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL"
-  ).bind(simdi, id, o.yaghane_id).run();
+    "UPDATE sira SET teslim = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL" + kosul
+  ).bind(simdi, id, o.yaghane_id, ...bag).run();
   if (r.meta.changes !== 1) {
     await cakisma(env.DB, o, id);
   }
@@ -1845,11 +1848,30 @@ async function cariEkle(request, env, simdi, ctx) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Düzeltme (ters kayıt) internet varken yapılır.");
   }
   const pz = await paraZamani(db, o, veri, simdi, Hata, kasaGunu);
+  // Yalnız kaydet akışında ilk satır sırayı sahiplenir. Diğer satırlar aynı
+  // işlem grubuna ait olmalı. Koşul bozulursa NOT NULL tüm batch'i geri alır.
+  let fabrika = "?";
+  const kimlik = [o.yaghane_id];
+  if (veri.ilk_op !== undefined) {
+    const ilk = opOku(veri.ilk_op);
+    if (siraId === null || tersId !== null || ![veri.bitis, veri.kg, veri.yag_kg].every(Number.isFinite)) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Sıra ve tartım bilgilerini kontrol edin.");
+    }
+    fabrika = "(SELECT s.yaghane_id FROM sira s WHERE s.yaghane_id = ? AND s.id = ? " +
+      "AND s.durum = 'bitti' AND s.teslim IS NULL AND s.bitis = ? AND s.kg = ? AND s.yag_kg = ? ";
+    kimlik.push(siraId, veri.bitis, veri.kg, veri.yag_kg);
+    if (ilk === op) {
+      fabrika += "AND NOT EXISTS (SELECT 1 FROM cari_hareket h WHERE h.sira_id = s.id AND h.silindi = 0))";
+    } else {
+      fabrika += "AND EXISTS (SELECT 1 FROM cari_hareket h WHERE h.sira_id = s.id AND h.silindi = 0 AND h.op_id = ? AND h.uretici_id = ?))";
+      kimlik.push(ilk, ureticiId);
+    }
+  }
   const sorgular = [
     db.prepare(
       "INSERT INTO cari_hareket (yaghane_id, uretici_id, sira_id, zaman, veri_sifreli, ters_id, kullanici_id, silindi, op_id) " +
-        "VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)"
-    ).bind(o.yaghane_id, ureticiId, siraId, pz.zaman, sifreli, tersId, o.kullanici_id, op),
+        "VALUES (" + fabrika + ", ?, ?, ?, ?, ?, ?, 0, ?)"
+    ).bind(...kimlik, ureticiId, siraId, pz.zaman, sifreli, tersId, o.kullanici_id, op),
   ];
   if (siraId !== null) {
     sorgular.push(
@@ -1888,6 +1910,9 @@ async function cariEkle(request, env, simdi, ctx) {
     const yarisan = await opIleHareket(db, op);
     if (yarisan && Number(yarisan.yaghane_id) === Number(o.yaghane_id)) {
       return json({ hareket: hareketSatiri(yarisan), tekrar: true });
+    }
+    if (veri.ilk_op !== undefined) {
+      throw new Hata(409, "CAKISMA", "Sıra veya ödeme değişti. Tahsilatı yeniden girmeden önce kayıtları kontrol edin.");
     }
     throw new Hata(409, "CAKISMA", "Kayıt çakıştı (aynı kayda ikinci düzeltme ya da kullanılmış işlem kimliği); uygulanmadı.");
   }
@@ -1993,8 +2018,26 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   if (s.durum === "bitti" && bosIse(s.yag_kg)) {
     throw new Hata(409, "YAG_YOK", "Önce çıkan yağı yaz, sonra teslim et.");
   }
+  if (s.teslim != null) {
+    await cakisma(db, o, id);
+  }
+  // Eski istemcilerde alanlar yok. Yeni ofiste gösterilen tartım ve yağ aynı kalmış olmalı.
+  let kosul = "";
+  const bag = [];
+  if (veri.bitis !== undefined) {
+    kosul = " AND bitis = ? AND kg = ? AND yag_kg = ?";
+    bag.push(veri.bitis, veri.kg, veri.yag_kg);
+    if (hareketler.length) {
+      kosul += " AND NOT EXISTS (SELECT 1 FROM cari_hareket h WHERE h.sira_id = sira.id AND h.silindi = 0)";
+    } else {
+      kosul += " AND EXISTS (SELECT 1 FROM cari_hareket h WHERE h.sira_id = sira.id AND h.uretici_id = ? AND h.silindi = 0)";
+      bag.push(ureticiId);
+    }
+  }
   const digerOplar = [...hareketler.map((h) => h.op), ...kasa.map((k) => k.op)];
-  const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
+  // Aynı milisaniyede iki cihaz ön okumayı geçebilir. Yalnız batch içinde
+  // negatif anı kullan. Diğer cihaz tamamlanmış (pozitif) teslimi sahiplenemez.
+  const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = -?)";
   // YD19 (Ç3): çevrimdışı tahsilatlı teslim: teslim, cari ve kasa zamanı kayıt anı; kasa günü kayıt anının günü.
   const pz = await paraZamani(db, o, veri, simdi, Hata, kasaGunu);
   const tz = pz.zaman;
@@ -2002,8 +2045,8 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   const stokPlan = await teslimStokHazirla(db, o, id, ureticiId, veri, digerOplar, tz, Hata);
   const sorgular = [
     db.prepare(
-      "UPDATE sira SET teslim = ?, uretici_id = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL"
-    ).bind(tz, ureticiId, id, o.yaghane_id),
+      "UPDATE sira SET teslim = ?, uretici_id = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti' AND teslim IS NULL AND yag_kg IS NOT NULL" + kosul
+    ).bind(-tz, ureticiId, id, o.yaghane_id, ...bag),
   ];
   for (const h of hareketler) {
     sorgular.push(
@@ -2020,12 +2063,16 @@ async function teslimKasali(env, o, id, veri, simdi, yazilanOlaylar) {
   for (const stSorgu of stokPlan.sorgular) {
     sorgular.push(stSorgu);
   }
-  const tarife = await tarifeAltiSorgusu(db, o, id, ucret, simdi, simdi);
+  const tarife = await tarifeAltiSorgusu(db, o, id, ucret, simdi, -tz);
   let tarifeYeri = -1;
   if (tarife) {
     tarifeYeri = sorgular.length;
     sorgular.push(tarife);
   }
+  sorgular.push(
+    db.prepare("UPDATE sira SET teslim = ? WHERE id = ? AND yaghane_id = ? AND teslim = ?")
+      .bind(tz, id, o.yaghane_id, -tz)
+  );
   const surumSorgu = await veriSurumSorgusu(db, o.yaghane_id);
   if (surumSorgu) {
     sorgular.push(surumSorgu);
@@ -2091,7 +2138,11 @@ async function teslimGeriAlKasali(env, o, id, teslimAni, simdi) {
     throw new Hata(409, "DUZELTILMIS", "Bu teslimin cari kaydı düzeltilmiş; teslim geri alınamaz.");
   }
   const sorgular = [
-    db.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ? AND teslim = ?").bind(id, o.yaghane_id, teslimAni),
+    db.prepare(
+      "UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ? AND teslim = ? " +
+      "AND NOT EXISTS (SELECT 1 FROM cari_hareket h JOIN cari_hareket t ON t.ters_id = h.id " +
+      "WHERE h.sira_id = sira.id AND h.zaman = sira.teslim AND h.silindi = 0)"
+    ).bind(id, o.yaghane_id, teslimAni),
     db.prepare(
       "UPDATE cari_hareket SET silindi = 1 WHERE yaghane_id = ? AND sira_id = ? AND zaman = ? AND silindi = 0 " +
         "AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim IS NULL)"
@@ -2924,8 +2975,12 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
       // başlatma uygulanmaz (409 HAT_DOLU). Koşul aynı UPDATE içinde: arada başka başlatma araya giremez.
       // hat_bos göndermeyen istemci (havuzcu, istasyon, çok havuzlu akış) bugünkü gibi çalışır.
       const hatBos = veri.hat_bos === true;
-      const hatKosulu = hatBos ? " AND NOT EXISTS (SELECT 1 FROM sira h WHERE h.yaghane_id = ? AND h.durum = 'isleniyor')" : "";
+      let hatKosulu = hatBos ? " AND NOT EXISTS (SELECT 1 FROM sira h WHERE h.yaghane_id = ? AND h.durum = 'isleniyor')" : "";
       const hatBag = hatBos ? [o.yaghane_id] : [];
+      if (veri.onunde !== undefined) {
+        hatKosulu += " AND konum = ? AND kg = ? AND (SELECT COUNT(*) FROM sira h WHERE h.yaghane_id = sira.yaghane_id AND h.durum = 'sirada' AND h.konum < sira.konum) = ?";
+        hatBag.push(veri.konum, veri.kg, veri.onunde);
+      }
       const r = yer
         ? await env.DB.prepare(
             "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
@@ -2935,6 +2990,9 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
           ).bind(simdi, id, o.yaghane_id, ...hatBag).run();
       if (r.meta.changes !== 1) {
         const once = await satirGetir(env.DB, o, id);
+        if (veri.onunde !== undefined && once && once.durum === "sirada") {
+          throw new Hata(409, "CAKISMA", "Sıra veya hat değişti. Listeyi kontrol edip yeniden başlatın.");
+        }
         if (hatBos && once && once.durum === "sirada") {
           throw new Hata(409, "HAT_DOLU", "Hatta işlenen var; başlatma uygulanmadı. Liste yenilendi.");
         }
@@ -2966,9 +3024,23 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         const bidonLt = await yesilBidonLtOku(env.DB, o.yaghane_id);
         dolumVeri = dolumOku(veri, yag, bidonLt, Hata, { goc2: dolum2Var });
       }
+      let baslama = veri.baslama;
+      if (veri.baslat_op !== undefined) {
+        const kayit = await env.DB.prepare(
+          "SELECT sonuc, zaman FROM islem_kaydi WHERE yaghane_id = ? AND op_id = ? AND durum = 200"
+        ).bind(o.yaghane_id, opOku(veri.baslat_op)).first();
+        const onceki = kayit && JSON.parse(kayit.sonuc);
+        if (onceki?.id !== id || onceki.durum !== "isleniyor") {
+          throw new Hata(409, "CAKISMA", "Bekleyen başlatma doğrulanamadı. Sıkımı kontrol edin.");
+        }
+        baslama = kayit.zaman;
+      }
+      const kontrol = baslama != null;
+      const kosul = kontrol ? " AND baslama = ? AND kg = ?" : "";
+      const bag = kontrol ? [baslama, veri.kg] : [];
       const r = await env.DB.prepare(
-        "UPDATE sira SET durum = 'bitti', bitis = ?, yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'"
-      ).bind(simdi, yag, id, o.yaghane_id).run();
+        "UPDATE sira SET durum = 'bitti', bitis = ?, yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'" + kosul
+      ).bind(simdi, yag, id, o.yaghane_id, ...bag).run();
       if (r.meta.changes !== 1) {
         await cakisma(env.DB, o, id);
       }
@@ -2989,7 +3061,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         }
         await randimanYaz(env, o, id, simdi, yazilanOlaylar);
       }
-      const cikti = { id, durum: "bitti", yag_kg: yag };
+      const cikti = { id, durum: "bitti", yag_kg: yag, bitis: simdi };
       if (dolumVeri) {
         cikti.dolum = dolumVeri;
       }
@@ -3024,9 +3096,18 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         dolumVeri = dolumOku(veri, yag, bidonLt, Hata, { goc2: dolum2Var });
       }
       const eskiYag = bosIse(s.yag_kg) ? null : Number(s.yag_kg);
+      const bag = [];
+      let kosul = "";
+      if (veri.bitis !== undefined) {
+        kosul = " AND bitis = ? AND yag_kg IS ? AND kg = ?";
+        bag.push(veri.bitis, veri.eski_yag ?? null, veri.kg);
+        if (await sutunVar(env.DB, "sira", "teslim")) {
+          kosul += " AND teslim IS NULL";
+        }
+      }
       const r = await env.DB.prepare(
-        "UPDATE sira SET yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'"
-      ).bind(yag, id, o.yaghane_id).run();
+        "UPDATE sira SET yag_kg = ? WHERE id = ? AND yaghane_id = ? AND durum = 'bitti'" + kosul
+      ).bind(yag, id, o.yaghane_id, ...bag).run();
       if (r.meta.changes !== 1) {
         await cakisma(env.DB, o, id);
       }
@@ -3115,7 +3196,7 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         return teslimKasali(env, o, id, veri, simdi, yazilanOlaylar);
       }
       await parasizTeslimYasak(env.DB, o);
-      return teslimEt(env, o, id, simdi);
+      return teslimEt(env, o, id, simdi, veri);
     }
     return tasi(env, o, veri, id);
   });
@@ -4018,7 +4099,7 @@ async function duraklat(request, env, simdi, ctx) {
 export const GERI_AL_MS = 30 * 60 * 1000;
 
 /**
- * Geri al: bitti → işleniyor (yağ silinir), iptal → önceki hâli (başlamışsa işleniyor, yoksa sırada; yeri aynı),
+ * Geri al: bitti → işleniyor (yağ yazılmışsa ofis yag_sil ile onaylar, yağ silinir), iptal → önceki hâli (başlamışsa işleniyor, yoksa sırada; yeri aynı),
  * işleniyor → sırada (yanlış "Başlat"). "beklenen" şart: çift dokunuşta ikinci geri al uygulanmaz.
  * Kod gün içinde başkasına verilmediği için iptal edilen satır çakışmadan geri gelir.
  */
@@ -4036,16 +4117,28 @@ async function geriAl(env, o, veri, id, simdi) {
     if (!t || !t.teslim) {
       await cakisma(env.DB, o, id);
     }
+    if (veri.teslim !== undefined && veri.teslim !== t.teslim) {
+      throw new Hata(409, "CAKISMA", "Teslim kaydı değişti. Son teslimi kontrol edin.");
+    }
     // YD36: kasa açıkken parası hiç yazılmamış teslimde süre aranmaz; ofis teslimi açıp parasını yazabilsin.
     if (Number(t.teslim) < simdi - GERI_AL_MS && !(await parasizTeslimMi(env.DB, o, id))) {
       throw new Hata(409, "GERI_SURE", "Geri alma süresi (30 dakika) doldu; işlem uygulanmadı.");
     }
     // goc-cari varsa o teslimle yazılan cari satırları da aynı batch'te geri alınır (silindi = 1).
     if (await gocCariVar(env.DB)) {
+      if (o.rol !== "ofis" && await env.DB.prepare(
+        "SELECT 1 FROM cari_hareket WHERE sira_id = ? AND yaghane_id = ? AND silindi = 0 LIMIT 1"
+      ).bind(id, o.yaghane_id).first()) {
+        throw new Hata(403, "YETKI_YOK", "Ödeme kaydı bulunan teslimi yalnız ofis geri alabilir.");
+      }
       await teslimGeriAlKasali(env, o, id, Number(t.teslim), simdi);
       return { durum: 200, sonuc: { id, durum: "bitti", teslim: null } };
     }
-    const gr = await env.DB.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ?").bind(id, o.yaghane_id).run();
+    const gr = await env.DB.prepare("UPDATE sira SET teslim = NULL WHERE id = ? AND yaghane_id = ? AND teslim = ?")
+      .bind(id, o.yaghane_id, t.teslim).run();
+    if (gr.meta.changes !== 1) {
+      await cakisma(env.DB, o, id);
+    }
     if (gr.meta && gr.meta.changes === 1) {
       await veriSurumArtir(env.DB, o.yaghane_id);
       await izOlayiParaYaz(env.DB, o, {
@@ -4088,8 +4181,44 @@ async function geriAl(env, o, veri, id, simdi) {
     const durakSifir = (await gocDurakla2Var(env.DB)) ? ", durak_ms = 0" : "";
     sql = "UPDATE sira SET durum = 'sirada', baslama = NULL" + durakSifir + " WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
   }
-  const r = await env.DB.prepare(sql).bind(id, o.yaghane_id).run();
+  const bag = [id, o.yaghane_id];
+  const yagSil = veri.yag_sil === true && o.rol === "ofis" && veri.hizli !== true;
+  if (s.durum === "isleniyor") {
+    sql += " AND baslama = ?";
+    bag.push(veri.baslama ?? s.baslama);
+  } else if (s.durum === "iptal") {
+    sql += " AND bitis = ?";
+    bag.push(veri.bitis ?? s.bitis);
+  }
+  if (s.durum === "bitti") {
+    sql += " AND bitis = ?";
+    bag.push(veri.bitis ?? s.bitis);
+    if (await sutunVar(env.DB, "sira", "teslim")) {
+      sql += " AND teslim IS NULL";
+    }
+    if (await gocCariVar(env.DB)) {
+      sql += " AND NOT EXISTS (SELECT 1 FROM cari_hareket h WHERE h.sira_id = sira.id AND h.silindi = 0)";
+    }
+    if (await gocStokVar(env.DB)) {
+      sql += " AND NOT EXISTS (SELECT 1 FROM stok_hareket h WHERE h.sira_id = sira.id AND h.silindi = 0)";
+      sql += " AND NOT EXISTS (SELECT 1 FROM ambalaj_hareket h WHERE h.sira_id = sira.id AND h.silindi = 0)";
+    }
+    // Ofis hem normal hem hızlı geri almada gördüğü bitişi gönderir.
+    // Eski dolum istemcisinin açık geri alma sözleşmesi korunur.
+    if (veri.hizli === true || veri.bitis !== undefined) {
+      // yag_sil: ofis, silinecek yağı ekranda görüp ikinci kez onayladı. Yağ o arada değiştiyse uygulanmaz.
+      sql += " AND yag_kg IS ? AND NOT EXISTS (SELECT 1 FROM sira h WHERE h.yaghane_id = sira.yaghane_id AND h.baslama >= sira.bitis AND h.id <> sira.id)";
+      bag.push(yagSil ? veri.eski_yag ?? null : null);
+      if (!yagSil && await gocDolumVar(env.DB)) {
+        sql += " AND NOT EXISTS (SELECT 1 FROM sira_dolum h WHERE h.sira_id = sira.id)";
+      }
+    }
+  }
+  const r = await env.DB.prepare(sql).bind(...bag).run();
   if (r.meta.changes !== 1) {
+    if (s.durum === "bitti") {
+      throw new Hata(409, "CAKISMA", "Geri alınamadı: teslim, para ya da depo kaydı var, yağ değişti ya da başka sıkım başladı. Liste yenilendi.");
+    }
     await cakisma(env.DB, o, id);
   }
   // YD3: yanlış başlatma geri alınınca havuz/göz de silinir. YD16: yanlış bitti geri alınınca sira_dolum da silinir.
@@ -4097,7 +4226,9 @@ async function geriAl(env, o, veri, id, simdi) {
     await baslatYeriSil(env.DB, o.yaghane_id, id);
   }
   if (s.durum === "bitti") {
-    await dolumSil(env.DB, o.yaghane_id, id);
+    if (yagSil || (veri.bitis === undefined && veri.hizli !== true)) {
+      await dolumSil(env.DB, o.yaghane_id, id);
+    }
     await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: true });
   } else {
     await veriSurumArtir(env.DB, o.yaghane_id);
@@ -4121,15 +4252,27 @@ async function tasi(env, o, veri, id) {
   if (!komsu) {
     return { durum: 200, sonuc: { id, degisti: false } };
   }
+  if (veri.komsu !== undefined && (veri.komsu !== komsu.id || veri.konum !== s.konum || veri.hedef !== komsu.konum)) {
+    await cakisma(env.DB, o, id);
+  }
+  // İki konumu aynı UPDATE içinde değiştir. Arada başka bir kayıt girmişse ikisine de dokunma.
   const toplu = [
-    env.DB.prepare("UPDATE sira SET konum = ? WHERE id = ? AND yaghane_id = ?").bind(komsu.konum, id, o.yaghane_id),
-    env.DB.prepare("UPDATE sira SET konum = ? WHERE id = ? AND yaghane_id = ?").bind(s.konum, komsu.id, o.yaghane_id),
+    env.DB.prepare(
+      "UPDATE sira SET konum = CASE id WHEN ? THEN ? ELSE ? END WHERE id IN (?, ?) AND yaghane_id = ? " +
+      "AND (SELECT COUNT(*) FROM sira WHERE yaghane_id = ? AND durum = 'sirada' AND konum BETWEEN ? AND ?) = 2 " +
+      "AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND durum = 'sirada' AND konum = ?) " +
+      "AND EXISTS (SELECT 1 FROM sira WHERE id = ? AND durum = 'sirada' AND konum = ?)"
+    ).bind(id, komsu.konum, s.konum, id, komsu.id, o.yaghane_id, o.yaghane_id,
+      Math.min(s.konum, komsu.konum), Math.max(s.konum, komsu.konum), id, s.konum, komsu.id, komsu.konum),
   ];
   const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
   if (surumSorgu) {
     toplu.push(surumSorgu);
   }
-  await env.DB.batch(toplu);
+  const [degisim] = await env.DB.batch(toplu);
+  if (degisim.meta.changes !== 2) {
+    await cakisma(env.DB, o, id);
+  }
   return { durum: 200, sonuc: { id, degisti: true } };
 }
 

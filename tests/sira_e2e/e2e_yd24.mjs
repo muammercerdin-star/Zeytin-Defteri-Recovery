@@ -33,7 +33,7 @@ const bitirEski=async(kod,yag)=>{
  await p.click('#panel-nav a[href="#sira"]');
  const s=p.locator("#tablo tr").filter({hasText:kod});await s.locator("button",{hasText:"Başlat"}).click();
  if(yag===null)return;
- const bt=s.locator("button",{hasText:/^Bitti$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
+ const bt=s.locator("button",{hasText:/^Sıkımı bitir$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
  await p.click('#panel-nav a[href="#teslim"]');const t=p.locator("#biten-tablo tr").filter({hasText:kod});
  await t.locator("button",{hasText:"Yağ yaz"}).waitFor();
  if(!yag)return;
@@ -73,19 +73,19 @@ check((await say())===3,"üç kayıt");check(/3 kişi bekliyor · 2\.700 kg/.tes
 // 4) sıra atlayan Başlat sorar
 const satir=(m)=>p.locator("#tablo tr").filter({hasText:m});const durum=async()=>(await db.prepare("SELECT group_concat(durum) d FROM (SELECT durum FROM sira ORDER BY id)").first()).d;
 await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(500);
-check((await durum())==="sirada,sirada,sirada"&&(await satir("Deneme Dokuz").innerText()).includes("Önünde 2 kişi var"),"sıra atlayan Başlat sorar");await cek("y24-baslat");
-await p.waitForTimeout(6200);check((await satir("Deneme Dokuz").locator("button",{hasText:/^Başlat$/}).count())===1,"6 sn sonra soru kalkar");
-await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(900);await satir("Deneme Dokuz").locator("button",{hasText:"yine de başlat"}).click();await p.waitForTimeout(1800);
+check((await durum())==="sirada,sirada,sirada"&&(await p.innerText("dialog")).includes("Önünde 2 kişi bekliyor"),"sıra atlayan Başlat sorar");await cek("y24-baslat");
+await p.waitForTimeout(6200);check(await p.locator("dialog").count() === 0 && (await satir("Deneme Dokuz").locator("button",{hasText:/^Başlat$/}).count())===1,"6 sn sonra soru kalkar");
+await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(900);await p.locator("dialog button",{hasText:"Yine de başlat"}).click();await p.waitForTimeout(1800);
 check((await durum())==="sirada,sirada,isleniyor","ikinci basışta başlar");
 // 5) Bitti: bildirim, çift basma, yağı yaz
-await p.waitForTimeout(1700);const bt=satir("Deneme Dokuz").locator("button",{hasText:/^Bitti$/});const kutu=await bt.boundingBox();await p.mouse.click(kutu.x+10,kutu.y+10);await p.waitForTimeout(700);await p.mouse.click(kutu.x+10,kutu.y+10);await p.waitForTimeout(900);
+await p.waitForTimeout(1700);const bt=satir("Deneme Dokuz").locator("button",{hasText:/^Sıkımı bitir$/});const kutu=await bt.boundingBox();await p.mouse.click(kutu.x+10,kutu.y+10);await p.waitForTimeout(700);await p.mouse.click(kutu.x+10,kutu.y+10);await p.waitForTimeout(900);
 check((await durum())==="sirada,sirada,bitti","Bitti'den hemen sonraki basış başkasını başlatmaz: "+(await durum()));
-check((await T("#mesajlar")).includes("bitti. Yanlışsa Bitenler'den geri al"),"Bitti bildirimi: "+(await T("#mesajlar")));await cek("y24-bitti");
+check((await T("#mesajlar")).includes("Sıkım tamamlandı") && (await T("#mesajlar")).includes("Geri al"),"Bitti bildirimi: "+(await T("#mesajlar")));await cek("y24-bitti");
 await p.click("#mesajlar .mesaj-eylem");await p.waitForSelector("#biten-tablo .yag-giris");check((await p.evaluate(()=>location.hash))==="#bitenler","Yağı yaz formu açılır");
 for(const y of ["8000","200"]){await p.fill("#biten-tablo .yag-giris",y);await p.locator("#biten-tablo form button[type=submit]").click();await p.waitForTimeout(400);}
 check((await db.prepare("SELECT COUNT(*) c FROM sira WHERE yag_kg IS NOT NULL").first()).c===0,"8.000 ve 200 lt (400 kg) sormadan yazılmaz");
 // 6) arama boş metni ve ilk sıradaki Başlat sormaz
-await don("sira");await p.fill("#ara","yokboyle");await p.waitForTimeout(600);check((await T("#tablo")).includes("Aramaya uyan bekleyen"),"arama boş metni");await p.fill("#ara","");await p.waitForTimeout(600);
+await don("sira");await p.fill("#ara","yokboyle");await p.waitForTimeout(600);check((await T("#tablo")).includes("Bu seçimle eşleşen kayıt yok"),"arama boş metni");await p.fill("#ara","");await p.waitForTimeout(600);
 await p.locator("#tablo tr").first().locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(1500);check((await durum()).startsWith("isleniyor"),"ilk sıradaki sormadan başlar");
 const kes=await p.evaluate(()=>[...document.querySelectorAll(".ofis-ust.alti .deger")].filter((d)=>d.offsetParent&&d.scrollWidth>d.clientWidth+1).map((d)=>d.textContent));check(kes.length===0,"özet kutularında kesik yazı yok "+kes);await cek("y24-sira");
 // 7) aşağıdaki formda uyarı görünür, sayfa değişince hata kalkar

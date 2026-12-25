@@ -661,7 +661,17 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   seciliIsaretle();
   rozetleriYaz();
   // T3a: kasa sayfaları kasa.js'te çizilir; öteki sayfalarda yalnız hangi sayfada olunduğu bildirilir.
-  kasaSayfa(panel.sayfa, panel.kimlik);
+  const araOdak = panel.ureticiAraOdak && panel.sayfa === "ureticiler";
+  panel.ureticiAraOdak = false;
+  const hazir = kasaSayfa(panel.sayfa, panel.kimlik);
+  if (araOdak) {
+    void hazir.then(() => {
+      const odak = document.activeElement;
+      if (panel.sayfa === "ureticiler" && (odak === document.body || odak === $("panel-baslik"))) {
+        $("ureticiler-ara")?.focus();
+      }
+    });
+  }
   kasaDefteriSayfa(panel.sayfa);
   kantarSayfa(panel.sayfa);
   bakimSayfa(panel.sayfa);
@@ -1057,13 +1067,17 @@ function aramaSec(hedef, s) {
     panel.aramadanGecis = true;
     sayfaGoster(hedef.sayfa, false);
   }
+  if (hedef.sayfa === "sira" && !$("tablo").querySelector('tr[data-sira-id="' + Number(s.id) + '"]')) {
+    $("sira-sec")?.firstElementChild?.click();
+  }
   aramaSatiriGoster(s.id, 0);
 }
 
 /** Süzülmüş tablo yeniden çizildikten sonra aranan satırı ekranın ortasına getirir ve kısa süre işaretler. */
 function aramaSatiriGoster(siraId, deneme) {
   window.setTimeout(() => {
-    const satir = document.querySelector('#tablo tr[data-sira-id="' + Number(siraId) + '"], #biten-tablo tr[data-sira-id="' + Number(siraId) + '"]');
+    const tablo = panel.sayfa === "sira" ? $("tablo") : $("biten-tablo");
+    const satir = tablo.querySelector('tr[data-sira-id="' + Number(siraId) + '"]');
     if (!satir) {
       if (deneme < 5) {
         aramaSatiriGoster(siraId, deneme + 1);
@@ -1080,6 +1094,35 @@ function aramaSatiriGoster(siraId, deneme) {
 
 function kisayol(olay) {
   if (panel.kantarKilitli) {
+    return;
+  }
+  if (olay.defaultPrevented || olay.isComposing || olay.repeat || document.querySelector("dialog[open]")) {
+    return;
+  }
+  const yaziyor = olay.target.closest?.("input, textarea, select, [contenteditable]");
+  const duzenliyor = panel.sayfa === "teslim-et" ||
+    Boolean(document.querySelector("#tablo form, #biten-tablo form, form:focus-within"));
+  if (olay.altKey && olay.shiftKey && !olay.ctrlKey && !olay.metaKey && !yaziyor) {
+    const hedef = { Digit3: "sira", Digit4: "kantar", Digit6: "teslim", Digit7: "ureticiler", Digit8: "cari" }[olay.code];
+    const oge = hedef && document.querySelector('.panel-oge[data-oge="' + hedef + '"]');
+    if (oge && $("yeni-form").classList.contains("gizli") && !duzenliyor) {
+      olay.preventDefault();
+      if (hedef === "ureticiler" && panel.sayfa === hedef && $("ureticiler-ara")) {
+        $("ureticiler-ara").focus();
+        return;
+      }
+      panel.ureticiAraOdak = hedef === "ureticiler";
+      oge.click();
+    }
+    return;
+  }
+  // F2 arama kutusundan da çalışır. Yalnız kaydedilmemiş satır ya da teslim formu varken geçmez, nedeni söylenir.
+  const acikForm = panel.sayfa === "teslim-et" || Boolean(document.querySelector("#tablo form, #biten-tablo form"));
+  if (acikForm && olay.key === "F2") {
+    olay.preventDefault();
+    if (panel.mesaj) {
+      panel.mesaj("Önce açık formu kaydet ya da kapat, sonra F2'ye bas.", "uyari");
+    }
     return;
   }
   const eylem = kisayolEylemi(olay);

@@ -400,3 +400,33 @@ export function gorunumAktar(depo) {
   }
   return yeniDeger === "yeni" || yeniDeger === "eski" ? yeniDeger : null;
 }
+
+
+/** YD40: yalnız ekrana ait gruplar. Ödeme kaynağı doğrulanmamışsa sayı da bilinmez. */
+export const SIRA_FILTRELERI = ["Tümü", "Bekleyen", "İşleniyor", "Yağ bekleyen", "Ödeme bekleyen"];
+
+export function siraGruplari(liste, rozetOku) {
+  const gruplar = Object.fromEntries(SIRA_FILTRELERI.map(ad => [ad, []]));
+  if (!rozetOku) {
+    gruplar["Ödeme bekleyen"] = null;
+  }
+  for (const s of liste) {
+    if (s.durum === "sirada" || s.durum === "isleniyor") {
+      gruplar["Tümü"].push(s);
+      gruplar[s.durum === "sirada" ? "Bekleyen" : "İşleniyor"].push(s);
+    } else if (s.durum === "bitti" && !s.teslim) {
+      if (!s.yag_kg) {
+        gruplar["Yağ bekleyen"].push(s);
+      }
+      if (gruplar["Ödeme bekleyen"]) {
+        const rozetler = rozetOku(s);
+        if (!rozetler.length) {
+          gruplar["Ödeme bekleyen"] = null;
+        } else if (rozetler.includes("Ödenmedi") || rozetler.includes("Veresiye")) {
+          gruplar["Ödeme bekleyen"].push(s);
+        }
+      }
+    }
+  }
+  return gruplar;
+}

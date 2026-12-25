@@ -29,3 +29,8 @@ node --no-warnings tests/sira_e2e/e2e_yd38.mjs
 node --no-warnings tests/sira_e2e/e2e_yd39.mjs
 # YD19: çevrimdışı açılış → yeni müşteri (geçici no) → tahsilat → B-104 → çıkış engeli → internet gelince gerçek numara (yazıldı; denetçi çalıştırır).
 node --no-warnings tests/sira_e2e/e2e_yd19.mjs
+# YD40 ofis regresyonları tek tarayıcıyla sırayla çalışır. Performans ölçümü ayrı tutulur.
+export SIRA_EKRAN="${SIRA_EKRAN:-${EKRAN_KLASOR:-${TMPDIR:-/tmp}/sira-ekran}}"
+node --no-warnings tests/sira_e2e/yd40.mjs
+node --no-warnings tests/sira_e2e/yd40_denetim.mjs
+node --no-warnings tests/sira_e2e/yd40_islem.mjs

@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-85";') && oku(js, "surum.js").includes('SURUM = "zs-85"'), "K1 sürüm zs-85");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-86";') && oku(js, "surum.js").includes('SURUM = "zs-86"'), "K1 sürüm zs-86");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
@@ -188,8 +188,8 @@ function esit(a, b, m) {
   check(sahaJs.includes('"Büyük düğmeli ekran: açık"') && sahaJs.includes('"Büyük düğmeli ekran"'), "K6 düğmenin adı Büyük düğmeli ekran");
   const ofJs = oku(js, "ofis.js");
   // YD17.1 E1: olağan görünümde Bitti eski davranışa döndü (yağ Bitenler'deki "Yağ yaz" ile); yağ kutusunu açan "Bitti · yağı yaz" büyük düğmeli ekranda kaldı.
-  check(ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYapBildir(s, bitti))') && !/async function bittiYapBildir\([^)]*\) \{[^]*?\n\}/.exec(ofJs)[0].includes("location.hash") && !ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz('), "E1 olağan görünümde Bitti yalnız bitirir (Bitenler'e götürmez)");
-  check(sahaJs.includes('dugme("Bitti · yağı yaz"') && sahaJs.includes("await s.ofis.bittiYagYaz(hatta.id)"), "E1 Büyük düğmeli ekranda Bitti · yağı yaz yağ kutusunu açar");
+  check(ofJs.includes('dugme("Sıkımı bitir", "ana kucuk", () => bittiYapBildir(s, bitti))') && !/async function bittiYapBildir\([^)]*\) \{[^]*?\n\}/.exec(ofJs)[0].includes("location.hash") && !ofJs.includes('dugme("Bitti", "ana kucuk", () => bittiYagYaz('), "E1 olağan görünümde Bitti yalnız bitirir (Bitenler'e götürmez)");
+  check(sahaJs.includes('dugme("Sıkımı bitir · yağı yaz"') && sahaJs.includes("await s.ofis.bittiYagYaz(hatta.id)"), "E1 Büyük düğmeli ekranda Bitti · yağı yaz yağ kutusunu açar");
   const pCss = oku(yag, "panel.css");
   check(pCss.includes("html.yeni-panel #bitenler table.kart-tablo th") && pCss.includes("html.yeni-panel #bitenler td.islem-h .islemler"), "K6 Bitenler tablosu 1280 px içinde taşmaz");
 }
@@ -371,7 +371,7 @@ function esit(a, b, m) {
   esit(OR.cizimKilitleri({ sira: [{ id: 7, durum: "bitti" }, { id: 8, durum: "sirada" }], acik: 7 }).aktif, false, "E1 Bitti · yağı yaz sonrası Canlı sıra donmaz");
 
   const ofE1 = oku(js, "ofis.js");
-  check(ofE1.includes("if (!zorla && kilit.aktif && kilit.biten) {") && ofE1.includes("if (zorla || !kilit.aktif) {\n    aktifTablo(aktifler, adMap, v);") && ofE1.includes("if (zorla || !kilit.biten) {\n    bitenTablo(bitenler, adMap);"), "E1 ciz() tabloları ayrı ayrı bekletir");
+  check(ofE1.includes("if (!zorla && kilit.aktif && kilit.biten) {") && ofE1.includes("if (zorla || (!kilit.aktif && !ayni)) {\n    aktifTablo(aktifler, adMap, v);") && ofE1.includes("if (zorla || !kilit.biten) {\n    bitenTablo(bitenler, adMap);"), "E1 ciz() tabloları ayrı ayrı bekletir");
   check(!ofE1.includes("if (!zorla && (durum.acik || durum.duzenle || durum.menu || kantarSatirFormuVarMi() || acikOnay || tabloOdak))"), "E1 eski tek parça dondurma koruması kaldırıldı");
 }
 

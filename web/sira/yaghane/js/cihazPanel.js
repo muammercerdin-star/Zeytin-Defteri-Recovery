@@ -5,7 +5,7 @@ import { parolaOku } from "./anahtar.js";
 import { CIHAZ_ROLLER, CIHAZ_ROL_ADLARI } from "./cihazEkran.js";
 import { anahtarPaketle, davetBaglantisi, ecdhAnahtarUret, eslesmeKodu, yeniGizliParca } from "./eslesme.js";
 import { qrTuvali } from "./fis.js";
-import { api, dugme, el } from "./ortak.js";
+import { api, dugme, el, ONAY_KORUMA_MS } from "./ortak.js";
 import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
 
 // Yalnız bu tarayıcı sekmesinin RAM'inde durur: davet_id → { gizliKey, acik, gizliParca, kisaAd, baglanti, bitis, ad, rol }.
@@ -19,6 +19,9 @@ const p = {
   mesaj: null,
   cihazlar: null,
   yukleniyor: false,
+  tekrarOku: false,
+  iptalOnayi: null,
+  iptalEdiliyor: new Set(),
   sonDavetId: null,
   sonCekme: 0,
 };
@@ -69,6 +72,7 @@ function bildir(metin, tur) {
 
 async function cihazlariYukle(zorla) {
   if (p.yukleniyor) {
+    p.tekrarOku ||= zorla;
     return;
   }
   const simdi = Date.now();
@@ -78,6 +82,10 @@ async function cihazlariYukle(zorla) {
   p.yukleniyor = true;
   const r = await api("/api/yaghane/cihazlar").catch(() => null);
   p.yukleniyor = false;
+  if (p.tekrarOku) {
+    p.tekrarOku = false;
+    return cihazlariYukle(true);
+  }
   if (r && r.status === 200 && r.body && Array.isArray(r.body.cihazlar)) {
     p.cihazlar = r.body.cihazlar;
     p.sonCekme = simdi;
@@ -440,15 +448,43 @@ function kartCiz() {
           ortakEtiket.append(ortakKutu, document.createTextNode(" Ortak cihaz (nöbetle kullanılır)"));
           islem.append(ortakEtiket);
         }
-        const iptalBtn = dugme("İptal et", "tehlike kucuk", () => {
-          if (iptalBtn.dataset.emin === "1") {
-            cihazIptalEt(c);
+        // Otomatik çizim ikinci dokunuşu aynı cihaz için kısa süre korur.
+        const onayli = () => p.iptalOnayi?.id === c.id && Date.now() < p.iptalOnayi.son;
+        const soru = "Emin misin? İptal et";
+        const iptalBtn = dugme(onayli() ? soru : "İptal et", "tehlike kucuk", async () => {
+          if (p.iptalEdiliyor.has(c.id)) {
             return;
           }
-          iptalBtn.dataset.emin = "1";
-          iptalBtn.textContent = "Emin misin? İptal et";
+          if (!onayli()) {
+            p.iptalOnayi = { id: c.id, ilk: Date.now(), son: Date.now() + 6000 };
+            kartCiz();
+            return;
+          }
+          if (Date.now() - p.iptalOnayi.ilk < ONAY_KORUMA_MS) {
+            return;
+          }
+          p.iptalOnayi = null;
+          p.iptalEdiliyor.add(c.id);
+          iptalBtn.disabled = true;
+          try {
+            await cihazIptalEt(c);
+          } finally {
+            p.iptalEdiliyor.delete(c.id);
+            kartCiz();
+          }
         });
-        iptalBtn.disabled = kisitli;
+        iptalBtn.disabled = kisitli || p.iptalEdiliyor.has(c.id);
+        if (onayli() && !iptalBtn.disabled) {
+          const kalan = p.iptalOnayi.ilk + ONAY_KORUMA_MS - Date.now();
+          if (kalan > 0) {
+            iptalBtn.disabled = true;
+            setTimeout(() => {
+              if (iptalBtn.isConnected && !yetkiKisitliMi(p.veri)) {
+                iptalBtn.disabled = false;
+              }
+            }, kalan);
+          }
+        }
         iptalBtn.dataset.cihazIptal = String(c.id);
         islem.append(iptalBtn);
         satir.append(islem);

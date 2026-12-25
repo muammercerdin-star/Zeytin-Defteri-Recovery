@@ -119,13 +119,13 @@ function hatCiz() {
     }
     alt += " · %" + i.yuzde;
     bilgi.append(el("p", "panel-hat-alt", alt), ilerlemeCubugu(i.yuzde, i.ad));
-    const bitti = hatDugmesi(dugme("Bitti · yağı yaz", "ana panel-hat-bitti", () => {
+    const bitti = hatDugmesi(dugme("Sıkımı bitir · yağı yaz", "ana panel-hat-bitti", () => {
       bitti.disabled = true;
       if (g.yardim.bittiYagYaz) {
         g.yardim.bittiYagYaz(i.id);
       }
     }));
-    bitti.setAttribute("aria-label", "Bitti, yağı yaz · sıra " + i.siraNo);
+    bitti.setAttribute("aria-label", "Sıkımı bitir, yağı yaz · sıra " + i.siraNo);
     kutu.append(no, bilgi, bitti);
     yer.append(kutu);
     if (h.ayricaIslenen) {

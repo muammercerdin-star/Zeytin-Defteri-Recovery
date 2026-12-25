@@ -448,8 +448,11 @@ export function yagSinirMetni(birim, zeytinKg) {
   return "Çıkan yağı " + birim + " olarak yaz. 0 olamaz, en çok " + ust + " olabilir.";
 }
 
+const kiloBicimi = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 1 });
+const saatBicimi = new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+
 export function kg(n) {
-  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg";
+  return kiloBicimi.format(Number(n || 0)) + " kg";
 }
 
 /**
@@ -559,7 +562,7 @@ export function saat(ms) {
   if (!ms) {
     return "";
   }
-  return new Date(Number(ms)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  return Number.isFinite(Number(ms)) ? saatBicimi.format(Number(ms)) : "";
 }
 
 // ---------------------------------------------------------------- yanlış dokunuş ve yazım hatasına karşı
@@ -774,7 +777,7 @@ export function darasizNotuSayi(n) {
  * İsim ve plaka yalnız bu bilgisayarda çözülür; arama sunucuya gitmez.
  */
 export function aramaEslesir(s, ad, aranan, plaka = "") {
-  const q = String(aranan || "").trim().toLocaleLowerCase("tr-TR");
+  const q = String(aranan || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
   if (!q) {
     return true;
   }
@@ -785,7 +788,7 @@ export function aramaEslesir(s, ad, aranan, plaka = "") {
   if (/^[0-9]+$/.test(q)) {
     return String(s.kod || "").startsWith(q) || String(s.sira_no || "") === q || plakaEslesir;
   }
-  return String(ad || "").toLocaleLowerCase("tr-TR").includes(q) || plakaEslesir;
+  return String(ad || "").replace(/\s+/g, " ").toLocaleLowerCase("tr-TR").includes(q) || plakaEslesir;
 }
 
 /** Duraklama bandının metni ("11:10" gibi saatle; Türkçe ek sorunu olmasın diye "başlangıç" denir). */

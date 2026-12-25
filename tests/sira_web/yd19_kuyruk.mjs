@@ -289,7 +289,8 @@ const VERI_OFIS = { gun: "2026-12-22", ben: { rol: "ofis" }, ayar: { anahtar_izi
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const ciftci = readFileSync(join(web, "js/ciftci.js"), "utf8");
   check(/if \(!r\) \{\s*\/\/ YD19 \(Ç2\)[^\n]*\n\s*return cevrimdisiYeniKaydet\(g, form\);/.test(ofis), "ofis: internetsiz yeni müşteri kuyruğa (saha dışı)");
-  check(/cevrimdisiArkaPlan\(r\.body\)/.test(ofis), "ofis: başarılı /gun sonrası kuyruk gönderilir ve yedek tamamlanır");
+  check(/const govde = await okuma;\s*if \(govde && okuma\.arkaPlan === undefined\) \{\s*okuma\.arkaPlan = cevrimdisiArkaPlan\(govde\);/.test(ofis) &&
+    /return gunOku\(\);/.test(ofis) && /async function gunOku\(\)[\s\S]*?return r\.body;/.test(ofis), "ofis: başarılı /gun sonrası kuyruk gönderilir ve yedek tamamlanır");
   check(/sahaModuMu\(\) \? govdeHam : kuyrukOrtusu\(govdeHam, d\)/.test(ofis), "ofis: saha modu kendi örtüsünü kullanır (çift satır yok)");
   check(/await cevrimdisiBrutKaydet\(govdeSonuc, temizPlaka\)/.test(kantar), "kantar: internetsiz brüt kuyruğa");
   check(/await cevrimdisiDaraKaydet\(s, govde, plaka, d\)/.test(kantar), "kantar: internetsiz dara kuyruğa");

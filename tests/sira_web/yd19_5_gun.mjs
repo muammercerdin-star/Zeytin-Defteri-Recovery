@@ -119,7 +119,7 @@ const NOT1 = "1 aracın darası bekliyor, kesin değil";
   const oi = oku(js, "ofisIstasyon.js");
   check(oi.includes("odenmeyenHesabi(liste, v.ayar ? v.ayar.ucret_kg : null, cari).sayi") && oi.includes("oncekiGunTeslimBekleyenSayisi(v.sira, v.gun, baslangic, odenmeyenSayisi)"), "Canlı sıra listesi odenmeyenHesabi ile sayar");
   check(/if \(!Array\.isArray\(cari\) && cariV6Durumu\(\) === "yukleniyor"\) \{\s*li\.textContent = "Yükleniyor…";/.test(oi), "cari okunmadıysa Yükleniyor…");
-  check(/listeCiz: \(\) => \{\s*ciz\(\);\s*if \(durum\.istasyon\) \{\s*durum\.istasyon\.ciz\(\);/.test(oku(js, "ofis.js")), "cari gelince liste yeniden çizilir");
+  check(/listeCiz: \(\) => \{\s*ciz\(false, true\);\s*if \(durum\.istasyon\) \{\s*durum\.istasyon\.ciz\(\);/.test(oku(js, "ofis.js")), "cari gelince liste yeniden çizilir");
 }
 
 // ===================================================================== 5) grafik
@@ -158,8 +158,8 @@ const NOT1 = "1 aracın darası bekliyor, kesin değil";
 
 // ===================================================================== 8) sürüm
 {
-  esit(SURUM, "zs-85", "surum.js zs-85");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-85";'), "sw.js zs-85");
+  esit(SURUM, "zs-86", "surum.js zs-86");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-86";'), "sw.js zs-86");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD19.5 (2–8) dara notu, geliş tarihi, ödeme sayısı, grafik, açılış, telefon, zs-66 (web)");

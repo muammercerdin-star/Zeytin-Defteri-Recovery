@@ -172,7 +172,13 @@ try {
 
   // ------------------------------------------------ 4) İptal ve yeniden hoş geldin ekranı (/kur/?iptal=1)
   const iptalDugme = patron.locator('#cihaz-liste .cihaz-satir:has-text("Dolum tableti 1") [data-cihaz-iptal]');
-  await iptalDugme.click();
+  const korumali = await iptalDugme.evaluate(b => {
+    b.click();
+    const yeni = document.querySelector('[data-cihaz-iptal="' + b.dataset.cihazIptal + '"]');
+    yeni.click();
+    return yeni.disabled && yeni.textContent.includes("Emin misin");
+  });
+  check(korumali, "İlk onayda hızlı ikinci tıklama kilitli");
   await iptalDugme.click();
   await patron.waitForSelector('#cihaz-liste .cihaz-satir.iptal:has-text("Dolum tableti 1")');
 

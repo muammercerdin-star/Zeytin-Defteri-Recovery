@@ -660,3 +660,118 @@ html.yeni-panel.v6 .v6-rapor .panel-ozet-alt { overflow-wrap: anywhere; }
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] > #patron-telefon-ozet { order: 1; }
   html.yeni-panel.v6.rol-patron:not(.saha-modu) .panel-sayfa[data-sayfa="ozet"] #ozet-hat { order: 2; margin: 0; }
 }
+
+/* YD40 · Telefonda başlık zaten sabit şeritte. Arama ve yeni müşteri açık kalır. */
+html.yeni-panel.v6 body.ofis40 #yeni-form.v6-yeni-form > h2 { display: none; }
+html.yeni-panel.v6 body.ofis40 #v6-yeni-onizleme { display: block; }
+html.yeni-panel.v6 body.ofis40 .teslim-kontrol {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+html.yeni-panel.v6 body.ofis40 .panel-araclar #yeni-ac {
+  background: #266637;
+  border-color: #266637;
+}
+@media (max-width: 900px) {
+  html.yeni-panel.v6 body.ofis40 main.genis { padding: 8px 12px 28px; }
+  html.yeni-panel.v6 body.ofis40 .panel-telefon-cubuk { min-height: 58px; padding: 5px 12px; }
+  html.yeni-panel.v6 body.ofis40.panel-menu-acik .panel-yan { top: 58px; }
+  html.yeni-panel.v6 body.ofis40 .panel-ust {
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: stretch;
+  }
+  html.yeni-panel.v6 body.ofis40 .panel-ust-sol:has(#panel-tarih:empty),
+  html.yeni-panel.v6 body.ofis40 .panel-ust-sol:not(:has(a)) { display: none; }
+  html.yeni-panel.v6 body.ofis40 #panel-araclar { gap: 6px; }
+  html.yeni-panel.v6:not(.rol-patron):not(.saha-modu) body.ofis40 #patron-islemler-ac {
+    display: block;
+    min-height: 44px;
+    align-self: flex-start;
+  }
+  html.yeni-panel.v6:not(.rol-patron):not(.saha-modu) body.ofis40 .panel-ust:not(.patron-islemler-acik) #saha-ust-dugme,
+  html.yeni-panel.v6:not(.rol-patron):not(.saha-modu) body.ofis40 .panel-ust:not(.patron-islemler-acik) #durakla-yer,
+  html.yeni-panel.v6:not(.rol-patron):not(.saha-modu) body.ofis40 .panel-ust:not(.patron-islemler-acik) .panel-kasa-kisayol { display: none; }
+  html.yeni-panel.v6 body.ofis40 #yeni-form.v6-yeni-form > .ayarlar {
+    padding: 14px;
+    gap: 10px;
+  }
+  html.yeni-panel.v6 body.ofis40 #yeni-form.v6-yeni-form .kap-sec { gap: 5px; }
+  html.yeni-panel.v6 body.ofis40 #yeni-form.v6-yeni-form .kap-sec label { font-size: 15px; gap: 4px; }
+  html.yeni-panel.v6 body.ofis40 .panel-saha-kartlar { gap: 6px; }
+  html.yeni-panel.v6 body.ofis40 .panel-saha-kart { padding: 10px; gap: 5px; }
+  html.yeni-panel.v6 body.ofis40 .panel-saha-baslik { font-size: 19px; }
+  html.yeni-panel.v6 body.ofis40 .panel-saha-bekleyen { padding: 8px 10px; }
+}
+@media (max-height: 500px) {
+  html.yeni-panel.v6 body.ofis40 .panel-telefon-cubuk { position: static; }
+  html.yeni-panel.v6 body.ofis40 .panel-teslim-sag { position: static; }
+}
+/* Yatay telefonda araçlar tek şeritte kalır. Düğmeler yana kaydırılabilir. */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 999px) {
+  html.yeni-panel.v6 body.ofis40 .sira-baslik {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-block: 4px;
+    padding: 4px;
+  }
+  html.yeni-panel.v6 body.ofis40 .sira-baslik > * { flex: none; }
+  html.yeni-panel.v6 body.ofis40 #sira-sec { max-width: none; }
+  html.yeni-panel.v6 body.ofis40 #tablo td { padding-block: 4px; }
+}
+@media (min-width: 721px) and (max-width: 999px) and (max-height: 500px) {
+  html.yeni-panel.v6 body.ofis40 #tablo td.ad {
+    max-width: 125px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  html.yeni-panel.v6 body.ofis40 #tablo .islemler:not(:has(.menu)):not(:has(form)) { flex-wrap: nowrap; }
+  html.yeni-panel.v6 body.ofis40 #tablo button { white-space: nowrap; }
+}
+@media (min-width: 620px) and (max-width: 900px) and (max-height: 500px) {
+  html.yeni-panel.v6[data-sayfa="sira"] body.ofis40 .panel-ust:not(.patron-islemler-acik) {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    margin-top: 0;
+  }
+  html.yeni-panel.v6[data-sayfa="sira"] body.ofis40 .panel-ust:not(.patron-islemler-acik) #panel-araclar {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  html.yeni-panel.v6[data-sayfa="sira"] body.ofis40 #v6-ara-satir { margin-bottom: 0; }
+  html.yeni-panel.v6[data-sayfa="sira"] body.ofis40 #ara { min-height: 44px; }
+  html.yeni-panel.v6[data-sayfa="sira"] body.ofis40 .kart-tablo:has(#tablo) th { padding: 5px; }
+  html.yeni-panel.v6[data-sayfa="sira"] body.ofis40 #panel-araclar #yeni-ac { flex: none; }
+}
+/* Telefonda Canlı sıra: ilk müşteri erken başlasın. Bildirim boş yer tutmaz, geldiğinde listeyi kaydırmadan üste biner. */
+@media (max-width: 900px) {
+  html.yeni-panel.v6[data-sayfa="sira"]:not(.saha-modu) body.ofis40 #mesajlar:empty { display: none; }
+  html.yeni-panel.v6[data-sayfa="sira"]:not(.saha-modu) body.ofis40 #mesajlar:not(:empty) {
+    position: fixed;
+    top: 64px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    margin: 0;
+  }
+  html.yeni-panel.v6[data-sayfa="sira"]:not(.saha-modu) body.ofis40 .panel-ust:not(.patron-islemler-acik) {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  html.yeni-panel.v6[data-sayfa="sira"]:not(.saha-modu) body.ofis40 .panel-ust:not(.patron-islemler-acik) #panel-araclar {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  html.yeni-panel.v6[data-sayfa="sira"]:not(.saha-modu) body.ofis40 #v6-ara-satir { margin-bottom: 6px; }
+}
+/* Kompakt görünüm ve klavye yardımı yalnız geniş ekranda işe yarar. */
+@media (max-width: 999px) {
+  html.yeni-panel.v6 body.ofis40 .sira-baslik #yogunluk,
+  html.yeni-panel.v6 body.ofis40 .sira-baslik #tuslar { display: none; }
+}
+@media (min-width: 1000px) {
+  html.yeni-panel.v6 body.ofis40 .sira-baslik button { padding-inline: 9px; }
+}

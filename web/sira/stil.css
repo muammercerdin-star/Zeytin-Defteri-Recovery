@@ -627,3 +627,111 @@ body.destek-konsol { background: #F4F5F2; overflow-x: clip; }
   margin-top: 18px; padding: 10px 12px; border: 1px solid var(--cizgi-ince); border-radius: 12px;
 }
 .anahtar-gelismis > summary { cursor: pointer; font-weight: 700; }
+
+/* YD40 · ofis */
+body.ofis40 .ofis-onay {
+  color: #183923;
+  width: min(92vw, 420px);
+  border: 1px solid #bdcdbf;
+  border-radius: 16px;
+  padding: 22px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+body.ofis40 .ofis-onay::backdrop { background: #102c2380; }
+body.ofis40 .ofis-onay button { margin: 4px; }
+body.ofis40 button:focus-visible, body.ofis40 a:focus-visible, body.ofis40 summary:focus-visible, body.ofis40 input:focus-visible {
+  outline: 3px solid #045d98;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+body.ofis40 #sira-sec, body.ofis40 .sira-baslik { display: flex; flex-wrap: wrap; gap: 6px; }
+body.ofis40 #sira-sec button[aria-pressed=true] {
+  background: #214f32;
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+html.yeni-panel body.ofis40 .sira-baslik h2 { display: none; }
+body.ofis40 .sira-baslik { margin-bottom: 10px; }
+body.ofis40 #tablo button.baslat { background: #287036; color: white; }
+body.ofis40 #tablo .baslat::before { content: "▶ "; }
+body.ofis40 #tablo .bitir::before { content: "■ "; }
+body.ofis40 #bitenler .teslim-et::before { content: "✓ "; }
+body.ofis40 #tablo button.bitir, body.ofis40 button#saha-hatta-bitti, body.ofis40 button.panel-hat-bitti {
+  background: #ad4205;
+  border-color: #ad4205;
+  color: white;
+}
+body.ofis40 #bitenler button.teslim-et, body.ofis40 button#saha-teslim-et, body.ofis40 button#teslim-et-yazdir {
+  background: #125b96;
+  border-color: #125b96;
+  color: white;
+}
+body.ofis40 .kart-tablo td.ad, body.ofis40 .kayit-bilgi { overflow-wrap: anywhere; }
+body.ofis40 .kart-tablo { font-variant-numeric: tabular-nums; }
+body.ofis40 .kart-tablo thead th { font-size: 14px; color: #374b40; }
+body.ofis40 .kayit-bilgi { white-space: pre-line; line-height: 1.8; margin: 0; }
+body.ofis40 .teslim-ozeti summary, body.ofis40 .tasima summary, body.ofis40 #v6-yeni-onizleme summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 12px 4px;
+  min-height: 44px;
+}
+@media (min-width: 1000px) {
+html.yeni-panel.v6 body.ofis40 #yeni-form.v6-yeni-form > .ayarlar {
+    display: grid;
+    max-width: none;
+    grid-template-columns: minmax(0, 3fr) minmax(270px, 2fr);
+    gap: 12px 28px;
+  }
+body.ofis40 #yeni-form .ayarlar > * { grid-column: 1; }
+body.ofis40 #yeni-form .ayarlar > #v6-yeni-onizleme {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: start;
+  }
+body.ofis40 .tablo-kutu:has(#tablo) { max-height: 80dvh; overflow: auto; }
+body.ofis40 .kart-tablo:has(#tablo) th { position: sticky; top: 0; background: #eef4eb; z-index: 1; }
+body.ofis40 #tablo td.ad { max-width: 210px; }
+body.ofis40 #tablo .islemler:not(:has(.menu)):not(:has(form)) { flex-wrap: nowrap; }
+body.ofis40 #tablo .islemler button { white-space: nowrap; }
+html.kompakt body.ofis40 #tablo td { padding: 3px 6px; font-size: 14px; }
+html.kompakt body.ofis40 #tablo td.no { font-weight: 800; font-size: 17px; }
+html.kompakt body.ofis40 #tablo button.kucuk { padding: 4px 10px; min-height: 32px; font-size: 14px; }
+html.kompakt body.ofis40 .ofis-ust.alti { display: none; }
+html.kompakt body.ofis40 .sira-baslik { margin: 4px 0; }
+html.kompakt body.ofis40 #tablo td.ad { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 999px), (pointer: coarse) {
+body.ofis40 #tablo button, body.ofis40 #bitenler button, body.ofis40 .sira-baslik button, body.ofis40 .ofis-onay button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+body.ofis40 #sira-sec { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+body.ofis40 #sira-sec button { flex: none; }
+html.yeni-panel.v6 body.ofis40 #yeni-form.v6-yeni-form > h2 { display: none; }
+body.ofis40 .panel-sayfa .sira-baslik { margin-top: 4px; }
+body.ofis40 #yeni-form input { scroll-margin-block: 100px; }
+body.ofis40 #yeni-form { padding-bottom: env(safe-area-inset-bottom); }
+body.ofis40 #tablo tr { padding: 8px 10px; }
+}
+body.ofis40 button.geri-al, body.ofis40 #mesajlar .mesaj-oge button.kucuk {
+  color: #29343d;
+  background: #edf0f2;
+  border-color: #65727a;
+}
+body.ofis40 .islemler button.tehlike { color: #fff; background: #a92924; }
+body.ofis40 :is(select, textarea):focus-visible {
+  outline: 3px solid #045d98;
+  outline-offset: 3px;
+}
+@media (pointer: coarse), (max-width: 999px) {
+  html.kompakt body.ofis40 #tablo button.kucuk,
+  body.ofis40 #mesajlar button,
+  body.ofis40 #yeni-form button,
+  body.ofis40 #tablo .dugme {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -243,6 +243,30 @@ const teslimGovde1 = {
     bidon5: 2,
   },
 };
+// YD40: İlk okuma sonrası aynı anda teslimi kazanan cihazın hareketleri çoğalmamalı.
+{
+  const batch = db.batch;
+  let yaristi = false;
+  db.batch = async function (sorgular) {
+    if (!yaristi && sorgular[0].sql.startsWith("UPDATE sira SET teslim = ?,")) {
+      yaristi = true;
+      await db.prepare("UPDATE sira SET teslim = ? WHERE id = ?").bind(simdi, sira1).run();
+    }
+    return batch.call(this, sorgular);
+  };
+  try {
+    const govde = { ...teslimGovde1, op_id: op("yaris") };
+    const sonuc = await istek("POST", "/api/yaghane/sira/" + sira1 + "/teslim", govde, O);
+    esit([yaristi, sonuc.status], [true, 409], "YD40 teslim yarışı");
+    for (const tablo of ["stok_hareket", "ambalaj_hareket", "cari_hareket"]) {
+      const sayi = await db.prepare("SELECT COUNT(*) AS n FROM " + tablo + " WHERE sira_id = ?").bind(sira1).first();
+      esit(sayi.n, 0, "YD40 kaybeden istek yazmadı " + tablo);
+    }
+  } finally {
+    db.batch = batch;
+    await db.prepare("UPDATE sira SET teslim = NULL WHERE id = ?").bind(sira1).run();
+  }
+}
 const ts1 = await istek("POST", "/api/yaghane/sira/" + sira1 + "/teslim", teslimGovde1, O);
 esit([ts1.status, ts1.body.stok], [200, 4], "teslim 4 stok/ambalaj hareketini tek batch ile yazar");
 

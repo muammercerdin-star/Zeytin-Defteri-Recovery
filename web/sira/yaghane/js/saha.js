@@ -591,11 +591,8 @@ function baslatTik(satir, dugmeEl) {
   }
   const yol = "/api/yaghane/sira/" + satir.id + "/baslat";
   kilitliCalistir("baslat-" + satir.id, dugmeEl, async () => {
-    if (!s.cevrimici) {
-      sahaAgHatasi(yol, { op_id: islemKimligi() }, "Başlat · kod " + satir.kod);
-      return;
-    }
-    await s.ofis.baslatYap(satir.ham || satir);
+    const ekle = kontrol => sahaAgHatasi(yol, { ...kontrol, op_id: islemKimligi() }, "Başlat · kod " + satir.kod);
+    await s.ofis.baslatYap(satir.ham || satir, null, () => gorunenVeri().sira, s.cevrimici ? null : ekle);
   });
 }
 
@@ -606,7 +603,12 @@ function bittiTik(hatta, dugmeEl) {
   kilitliCalistir("bitti-" + hatta.id, dugmeEl, async () => {
     if (!s.cevrimici) {
       const yol = "/api/yaghane/sira/" + hatta.id + "/bitti";
-      sahaAgHatasi(yol, { op_id: islemKimligi() }, "Bitti · kod " + hatta.kod);
+      // Yerel başlangıç saati yalnız gösterim içindir. Eşitlemede kendi
+      // başlatma isteğimizin sunucudaki gerçek saatine bağlanırız.
+      const bekleyen = s.kuyruk.liste().find(x => x.id === hatta.id && x.tur === "baslat");
+      const baslangic = bekleyen ? { baslat_op: bekleyen.govde.op_id } : { baslama: hatta.ham.baslama };
+      const govde = { op_id: islemKimligi(), kg: hatta.ham.kg, ...baslangic };
+      sahaAgHatasi(yol, govde, "Bitti · kod " + hatta.kod);
       return;
     }
     await s.ofis.bittiYagYaz(hatta.id);
@@ -644,10 +646,10 @@ function hattaKarti(hatta) {
     alt += " · başladı " + hatta.baslama;
   }
   if (hatta.tahmini) {
-    alt += " · bitiş ~" + hatta.tahmini;
+    alt += " · tahmini bitiş " + hatta.tahmini;
   }
   k.append(el("p", "panel-saha-alt", alt));
-  const b = hatDugmesi(dugme("Bitti · yağı yaz", "ana panel-saha-dugme", () => bittiTik(hatta, b)));
+  const b = hatDugmesi(dugme("Sıkımı bitir · yağı yaz", "ana panel-saha-dugme", () => bittiTik(hatta, b)));
   b.id = "saha-hatta-bitti";
   k.append(b);
   pasifNedeni(k);

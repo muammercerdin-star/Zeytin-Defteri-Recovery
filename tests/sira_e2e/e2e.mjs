@@ -31,8 +31,7 @@ let bad = 0;
 /** YD24: yeni görünümde önünde bekleyen varsa Başlat bir kez sorar; ikinci basış onaylar. */
 async function baslatSatir(satir) {
   await satir.locator("button", { hasText: "Başlat" }).click();
-  const onay = satir.locator("button", { hasText: "yine de başlat" });
-  await satir.page().waitForTimeout(150);
+  const onay = satir.page().locator("dialog button", { hasText: "Yine de başlat" });
   if (await onay.count()) {
     await onay.click();
   }
@@ -248,7 +247,7 @@ try {
   await ofis.reload();
   await ofis.waitForSelector("#tablo tr");
   const ofisSatir = ofis.locator("#tablo tr").filter({ hasText: m2.kod });
-  await ofisSatir.locator("button", { hasText: "Başlat" }).click();
+  await baslatSatir(ofisSatir);
   await ofis.waitForTimeout(600);
   const ofisSonrasi = await db.prepare("SELECT durum FROM sira WHERE kod = ?").bind(m2.kod).first();
   check(ofisSonrasi.durum === "isleniyor", "ofis aynı müşteriyi başlattı: " + JSON.stringify(ofisSonrasi) + " " + (await ofis.textContent("#mesajlar")));
@@ -390,8 +389,8 @@ try {
   await ofis.click("#yeni-vazgec");
   const ySatir = ofis.locator("#tablo tr").filter({ hasText: yeniKod });
   await baslatSatir(ySatir);
-  await ySatir.locator("button", { hasText: /^Bitti$/ }).waitFor();
-  await ySatir.locator("button", { hasText: /^Bitti$/ }).click();
+  await ySatir.locator("button", { hasText: /^Sıkımı bitir$/ }).waitFor();
+  await ySatir.locator("button", { hasText: /^Sıkımı bitir$/ }).click();
   await ofis.click('#panel-nav a[href="#teslim"]');
   const tSatir = ofis.locator("#biten-tablo tr").filter({ hasText: yeniKod });
   await tSatir.waitFor();
@@ -461,11 +460,11 @@ try {
   }));
   // Önceki adımlardan "İşleniyor" kalanlar Canlı sıradan bitirilir (hat kutusu en erken başlayanı gösterir).
   await ofis.click('#panel-nav a[href="#sira"]');
-  const isleniyorBitti = ofis.locator("#tablo tr").filter({ has: ofis.locator("button", { hasText: /^Bitti$/ }) });
+  const isleniyorBitti = ofis.locator("#tablo tr").filter({ has: ofis.locator("button", { hasText: /^Sıkımı bitir$/ }) });
   for (let i = 0; i < 5 && (await isleniyorBitti.count()) > 0; i++) {
     const once = await isleniyorBitti.count();
-    await isleniyorBitti.first().locator("button", { hasText: /^Bitti$/ }).click();
-    await ofis.waitForFunction((n) => [...document.querySelectorAll("#tablo tr button")].filter((b) => b.textContent === "Bitti").length < n, once);
+    await isleniyorBitti.first().locator("button", { hasText: /^Sıkımı bitir$/ }).click();
+    await ofis.waitForFunction((n) => [...document.querySelectorAll("#tablo tr button")].filter((b) => b.textContent === "Sıkımı bitir").length < n, once);
   }
   // Müşteri ekle (isimli) ve başlat: hat durumunda görünsün.
   await ofis.click("#yeni-ac");
@@ -480,7 +479,7 @@ try {
   await ofis.click("#yeni-vazgec");
   const hatSatir = ofis.locator("#tablo tr").filter({ has: ofis.getByText(hatKod, { exact: true }) });
   await baslatSatir(hatSatir);
-  await hatSatir.locator("button", { hasText: /^Bitti$/ }).waitFor();
+  await hatSatir.locator("button", { hasText: /^Sıkımı bitir$/ }).waitFor();
   await ozeteGit();
   await ofis.waitForFunction(() => document.querySelector("#ozet-hat .panel-hat-ad") && document.querySelector("#ozet-hat .panel-hat-ad").textContent.includes("Ayşe Öztürk"));
   check((await ofis.textContent("#ozet-hat .panel-hat-ad")).includes("Ayşe Öztürk · 400 kg"), "hat durumu: şimdi işlenen, ad bu bilgisayarda çözülür");
@@ -606,8 +605,8 @@ try {
     await ofis.click("#yeni-vazgec");
     const satir = ofis.locator("#tablo tr").filter({ hasText: kod });
     await baslatSatir(satir);
-    await satir.locator("button", { hasText: /^Bitti$/ }).waitFor();
-    await satir.locator("button", { hasText: /^Bitti$/ }).click();
+    await satir.locator("button", { hasText: /^Sıkımı bitir$/ }).waitFor();
+    await satir.locator("button", { hasText: /^Sıkımı bitir$/ }).click();
     await ofis.click('#panel-nav a[href="#teslim"]');
     const t = ofis.locator("#biten-tablo tr").filter({ hasText: kod });
     await t.locator("button", { hasText: "Yağ yaz" }).click();
@@ -1049,7 +1048,7 @@ try {
   await ofis.keyboard.press("F2");
   await ofis.waitForSelector("html.v6-yeni-acik #yeni-form:not(.gizli)");
   check((await ofis.textContent("#panel-baslik")).trim() === "Yeni müşteri" && await ofis.getAttribute('#panel-nav a[data-oge="yeni"]', "aria-current") === "page", "v6 yeni müşteri: başlık ve menü seçili");
-  // YD17.1 (K5): iki sütun kalktı; tek sütun doğal sıra: İsim → nasıl geldi → kaç kasa/çuval → kilo → net → telefon.
+  // YD40: Girişler solda doğal sırada kalır, net özet sağdadır.
   check(!(await ofis.locator("#tablo").isVisible()), "v6 yeni müşteri: sıra tablosu gizli");
   // Odak, F2'nin ardından gelen işlerden sonra ölçülür (anlık ölçüm yarışa açık).
   await ofis.waitForFunction(() => document.activeElement && document.activeElement.id === "y-ad", null, { timeout: 3000 }).catch(() => null);
@@ -1062,9 +1061,12 @@ try {
     const brut = document.getElementById("yk-brut");
     return { alanlar, yukseklik: window.innerHeight, odak: document.activeElement ? document.activeElement.id : "", brutGorunur: Boolean(brut && brut.offsetParent !== null) };
   });
-  const ustler = yerlesim.alanlar.map((a) => a.ust);
+  const girisler = yerlesim.alanlar.filter(a => a.ad !== "net");
+  const ozetKonum = yerlesim.alanlar.find(a => a.ad === "net");
+  const ustler = girisler.map((a) => a.ust);
+  check(ozetKonum.ust !== null && ozetKonum.sol > girisler[0].sol && ozetKonum.ust <= girisler[0].ust, "Masaüstünde net özeti sağ üst sütunda");
   check(ustler.every((u) => u !== null) && ustler.every((u, i) => i === 0 || u > ustler[i - 1]), "masaüstünde alanlar yukarıdan aşağı doğal sırada: " + JSON.stringify(yerlesim.alanlar));
-  check(yerlesim.alanlar.every((a) => a.sol !== null && Math.abs(a.sol - yerlesim.alanlar[0].sol) <= 4), "masaüstünde tek sütun (alanlar aynı hizada): " + JSON.stringify(yerlesim.alanlar.map((a) => a.sol)));
+  check(girisler.every((a) => a.sol !== null && Math.abs(a.sol - yerlesim.alanlar[0].sol) <= 4), "masaüstünde giriş sütununda alanlar aynı hizada: " + JSON.stringify(yerlesim.alanlar.map((a) => a.sol)));
   check(yerlesim.alanlar[0].ust < yerlesim.yukseklik / 2 && yerlesim.odak === "y-ad", "isim kutusu en üstte, ekranın üst yarısında ve odakta (" + yerlesim.alanlar[0].ust + " / " + yerlesim.yukseklik + ")");
   check(!yerlesim.brutGorunur, "brüt / dara alanları yalnız Araçla tartılacak seçilince açılır");
   await ofis.fill("#y-kg", "850");

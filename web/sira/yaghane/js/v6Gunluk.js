@@ -6,7 +6,7 @@ import { el, kg, kasaUyarisi } from "./ortak.js";
 import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, TESLIM_SUZGECLERI, bitenlerOzeti, netOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, teslimSuzgecSayilari, YOK } from "./v6Hesap.js";
 // Yalnız okuma: bugünkü kasa satırlarının önbellek kopyası (Kapanan tahsilat kartı); istek atmaz, yazmaz.
 import { kasaBugunSatirlari } from "./kasaDefteri.js";
-import { bitenleriGrupla } from "./ozet.js";
+import { bitenleriGrupla, satirBeklenenUcret } from "./ozet.js";
 import { teslimBekliyor } from "./panel-menu.js";
 
 const u = { veri: null, sayfa: null, kuruldu: false, suzgec: "", kasaDurum: null, cariDurum: null };
@@ -52,7 +52,12 @@ function yeniKur() {
     return;
   }
   form.classList.add("v6-yeni-form");
-  const onizleme = el("div", "v6-yeni-onizleme");
+  const onizleme = el("details", "v6-yeni-onizleme");
+  onizleme.open = true;
+  onizleme.append(el("summary", "", "Kayıt özeti"));
+  const bilgi = el("p", "kayit-bilgi");
+  bilgi.id = "kayit-bilgi";
+  onizleme.append(bilgi);
   onizleme.id = "v6-yeni-onizleme";
   onizleme.setAttribute("aria-live", "polite");
   onizleme.append(onizlemeBlogu("v6-yeni-net", "NET ZEYTİN:"));
@@ -103,8 +108,19 @@ function onizlemeCiz() {
   netEl.textContent = net.kg === null ? YOK : kg(net.kg) + (net.gecici ? " · dara bekleniyor" : "");
   // YD24: kap başına kilo ya da toplam olağan dışıysa yazarken görünür (kaydederken yine bir kez sorulur).
   const secili = document.querySelector('input[name="y-kap"]:checked');
+  const kap = { kasa: "Kasa", cuval: "Çuval", dokme: "Dökme" }[secili?.value] || "Geliş şekli eksik";
+  const adet = kap === "Dökme" ? "" : " · " + (deger("y-kasa") || "Adet eksik");
+  const ayar = u.veri?.ayar;
+  const gecerli = net.kg >= 1 && net.kg <= 100000 && !net.hata;
+  const fiyat = gecerli ? satirBeklenenUcret(net, ayar?.ucret_kg) : null;
+  const tartim = net.brut == null ? "" : "\nBrüt " + kg(net.brut) + " · " +
+    (net.dara == null ? "Dara bekleniyor" : (net.gecici ? "Yaklaşık boş araç " : "Dara ") + kg(net.dara));
+  const tutar = fiyat === null ? "Hesaplanamadı" : fiyat.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
+  const hak = ayar?.hak_orani > 0
+    ? "\nHak yağı · %" + Number(ayar.hak_orani).toLocaleString("tr-TR") + " (sıkım sonrası)" : "";
+  $("kayit-bilgi").textContent = (deger("y-ad") || "İsim girilmedi") + "\n" + kap + adet + tartim + "\nTahmini ücret · " + tutar + hak;
   const uyari = net.kg === null || net.gecici || net.hata ? "" : kasaUyarisi(deger("y-kasa"), net.kg, secili ? secili.value : "kasa");
-  $("v6-yeni-net-alt").textContent = net.hata || (uyari ? "⚠ " + uyari : net.metin || "kilo girilince hesaplanır");
+  $("v6-yeni-net-alt").textContent = net.hata || (uyari ? "⚠ " + uyari : tartim ? "" : net.metin || "kilo girilince hesaplanır");
   $("v6-yeni-net-alt").classList.toggle("uyarili", Boolean(uyari));
   const ozet = $("v6-sira-ozeti-yazi");
   if (ozet) {
@@ -169,7 +185,10 @@ function teslimKur(kap) {
   const kartlar = el("div", "v6-ozet-kartlar");
   kartlar.id = "v6-teslim-kartlar";
   kartlar.append(ozetKarti("teslim-kisi"), ozetKarti("teslim-yag"), ozetKarti("teslim-ucret"));
-  ust.append(cipler, kartlar);
+  const ozet = el("details", "teslim-ozeti");
+  ozet.open = window.innerWidth > 768;
+  ozet.append(el("summary", "", "Teslim özeti"), kartlar);
+  ust.append(cipler, ozet);
   const baslik = listeBasligi("v6-teslim-liste-baslik", "Teslimat bekleyenler listesi", "Sıkımı bitmiş, yağ teslimi ve ödeme bekleyen üreticiler");
   const suzgec = el("div", "v6-cipler v6-teslim-suzgec");
   suzgec.id = "v6-teslim-suzgec";
@@ -280,7 +299,10 @@ function bitenlerKur() {
   const kartlar = el("div", "v6-ozet-kartlar");
   kartlar.id = "v6-bitenler-kartlar";
   kartlar.append(ozetKarti("biten-kisi"), ozetKarti("biten-yag"), ozetKarti("biten-tahsilat"), ozetKarti("biten-hak"));
-  ust.append(cipler, kartlar);
+  const ozet = el("details", "teslim-ozeti");
+  ozet.open = window.innerWidth > 768;
+  ozet.append(el("summary", "", "Teslim özeti"), kartlar);
+  ust.append(cipler, ozet);
   const baslik = listeBasligi("v6-bitenler-liste-baslik", "Tamamlanan işlemler arşivi · Bugün", "Bugün sıkımı biten, teslim edilen ve iptal edilen kayıtlar");
   const gunsonu = baglanti("#gunsonu", "Gün sonu özetine git →");
   gunsonu.id = "v6-gunsonu-git";

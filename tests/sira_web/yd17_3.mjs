@@ -185,11 +185,12 @@ function esit(a, b, m) {
   check(
     yagGovde.includes('form.addEventListener("submit"') &&
       yagGovde.includes("aktifEl.blur()") &&
-      yagGovde.includes('islem(yol + "yag", { yag_kg: yag, asit }, "Yağ · kod " + s.kod, kaydet);'),
+      yagGovde.includes('const veri = { yag_kg: yag, asit, bitis: s.bitis, eski_yag: s.yag_kg ?? null, kg: s.kg };') &&
+      yagGovde.includes('islem(yol + "yag", veri, "Yağ · kod " + s.kod, kaydet);'),
     "H3 yağ formunda Enter ve Kaydet aynı submit yolunu kullanır, gönderim öncesi input odağı kaldırılır"
   );
   check(
-    ofJs.includes('if (iptal.dataset.emin === "1") {\n        delete iptal.dataset.emin;\n        islem(yol + "iptal"'),
+    /if \(iptal\.dataset\.emin === "1"\) \{\s*delete iptal\.dataset\.emin;\s*islem\(yol \+ "iptal"/.test(ofJs),
     "H3 Evet, iptal tıklandığında data-emin temizlenir, satır kilitte kalmaz"
   );
   check(
@@ -430,10 +431,10 @@ function esit(a, b, m) {
   );
   check(gunluk.includes("bitenlerOzeti(u.veri, kasaSatirlari, kasaDurum)"), "H7: v6Gunluk kasaDurum'u bitenlerOzeti'ne geçirir");
 
-  // Sürüm zs-85
+  // Sürüm zs-86
   const sw = oku(yag, "sw.js");
   const surumJs = oku(js, "surum.js");
-  check(sw.includes('const SURUM = "zs-85";') && surumJs.includes('SURUM = "zs-85"'), "YD18.3 sürümü zs-85 (sw.js ve surum.js)");
+  check(sw.includes('const SURUM = "zs-86";') && surumJs.includes('SURUM = "zs-86"'), "YD18.3 sürümü zs-86 (sw.js ve surum.js)");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");

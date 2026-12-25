@@ -280,6 +280,28 @@ const teslimGovdesi = {
 {
   const fcmOnce = fcmCagrilar.length;
   simdi += DAKIKA;
+  const bayat = { ...teslimGovdesi, op_id: op(), bitis: simdi, kg: 1, yag_kg: 1 };
+  esit((await istek("POST", yolS(R2, "teslim"), bayat, O)).status, 409, "YD40 eski tartımla teslim reddedilir");
+  esit(await cariSayisi(), 0, "YD40 eski tartımda tahsilat yok");
+  // İkinci cihaz ön okuma ile D1 batch arasına aynı teslim anıyla girsin.
+  const batch = db.batch;
+  let yaristi = false;
+  db.batch = async function (sorgular) {
+    if (!yaristi && sorgular[0].sql.startsWith("UPDATE sira SET teslim = ?,")) {
+      yaristi = true;
+      await db.prepare("UPDATE sira SET teslim = ? WHERE id = ?").bind(simdi, R2).run();
+    }
+    return batch.call(this, sorgular);
+  };
+  try {
+    const yaris = await istek("POST", yolS(R2, "teslim"), { ...teslimGovdesi, op_id: op() }, O);
+    esit(yaristi, true, "YD40 yarış batch öncesinde kuruldu");
+    esit(yaris.status, 409, "YD40 aynı milisaniyede teslim çakışması");
+    esit(await cariSayisi(), 0, "YD40 kaybeden cihazın tahsilatı yazılmaz");
+  } finally {
+    db.batch = batch;
+    await db.prepare("UPDATE sira SET teslim = NULL WHERE id = ?").bind(R2).run();
+  }
   const t = await istek("POST", yolS(R2, "teslim"), teslimGovdesi, O);
   esit([t.status, t.body.teslim, t.body.uretici_id, t.body.cari], [200, simdi, U1, 3], "kasalı teslim: teslim + üretici + 3 cari satırı");
   const s = await db.prepare("SELECT teslim, uretici_id FROM sira WHERE id = ?").bind(R2).first();
@@ -294,6 +316,11 @@ const teslimGovdesi = {
   esit(await cariSayisi(), 3, "tekrarda cari satırı çoğalmaz");
   const ikinci = await istek("POST", yolS(R2, "teslim"), { ...teslimGovdesi, op_id: op(), hareketler: [] }, O);
   esit(ikinci.status, 409, "ikinci teslim uygulanmaz");
+  const cift = { ...teslimGovdesi, op_id: op(), hareketler: [{ op_id: op(), veri_sifreli: sahte(301) }] };
+  esit((await istek("POST", yolS(R2, "teslim"), cift, O)).status, 409, "YD40 aynı an farklı cihaz");
+  esit(await cariSayisi(), 3, "YD40 aynı anda ikinci cari yazılamaz");
+  const geri40 = { op_id: op(), beklenen: "bitti", hizli: true };
+  esit((await istek("POST", yolS(R2, "geri"), geri40, O)).status, 409, "YD40 teslim sonrası sıkım geri alınmaz");
   const g = await istek("GET", "/api/yaghane/gun", undefined, O);
   esit(g.body.sira.find((x) => x.id === R2).uretici_id, U1, "/gun satırı üreticiyi gösterir");
 }
@@ -504,6 +531,10 @@ let H1;
   esit(await sayi("SELECT COUNT(*) AS n FROM sira WHERE id = ? AND teslim IS NOT NULL", R12), 0, "reddedilen teslim yazılmaz");
   await istek("POST", yolS(R12, "teslim"), { op_id: op(), uretici_id: U1, hareketler: [{ op_id: op(), veri_sifreli: sahte(830) }] }, O);
   esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, H)).status, 403, "kasa açık: havuzcu teslimi geri alamaz");
+  esit((await istek("PUT", AYAR, { kasa_acik: 0 }, O)).status, 200, "YD40 teslimden sonra kasa kapatıldı");
+  const geri12 = await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, H);
+  esit(geri12.status, 403, "YD40 kasa kapalı olsa da havuzcu ödemeli teslimi geri alamaz");
+  esit((await istek("PUT", AYAR, { kasa_acik: 1 }, O)).status, 200, "YD40 kasa yeniden açıldı");
   esit(await sayi("SELECT COUNT(*) AS n FROM cari_hareket WHERE sira_id = ? AND silindi = 0", R12), 1, "reddedilen geri alma parayı silmez");
   esit((await istek("POST", yolS(R12, "geri"), { op_id: op(), beklenen: "teslim" }, O)).status, 200, "ofis geri alır");
   await db.prepare("UPDATE sira SET teslim = ? WHERE id = ?").bind(simdi - 600 * DAKIKA, R12).run();

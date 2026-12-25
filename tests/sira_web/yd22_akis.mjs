@@ -221,6 +221,7 @@ document.visibilityState = "visible";
 document.hidden = false;
 document.activeElement = null;
 document.createElement = (t) => dugumKur(t, 1);
+document.createDocumentFragment = () => dugumKur("#document-fragment", 11);
 document.createTextNode = (t) => { const x = dugumKur("#text", 3); x._text = String(t || ""); return x; };
 document.getElementById = (id) => document.querySelector("#" + id);
 document.adoptedStyleSheets = [];

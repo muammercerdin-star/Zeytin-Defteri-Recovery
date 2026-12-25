@@ -337,6 +337,19 @@ const m = [];
   esit(bitti.status, 200, "bitti");
   esit((await istek("GET", "/api/sira/" + m[0].token)).body.yag_kg, 102, "çiftçi yağ kilosunu görür");
   esit((await istek("POST", "/api/yaghane/sira/" + id + "/iptal", { op_id: op() }, H)).status, 409, "biten iptal edilmez");
+  // YD40: ofiste iki geri alma yolu da sonraki yağ bilgisini korur.
+  for (const hizli of [true, false]) {
+    const sonuc = await istek("POST", "/api/yaghane/sira/" + id + "/geri",
+      { op_id: op(), beklenen: "bitti", bitis: bitti.body.bitis, hizli }, O);
+    esit(sonuc.status, 409, "YD40 yağ varken geri alma engellendi");
+  }
+  esit((await istek("GET", "/api/sira/" + m[0].token)).body.yag_kg, 102, "YD40 yağ korundu");
+  const gorulen = (await istek("GET", "/api/yaghane/gun", undefined, O)).body.sira.find(x => x.id === m[3].id);
+  const yol40 = "/api/yaghane/sira/" + gorulen.id;
+  const hatali = { op_id: op(), onunde: 0, kg: gorulen.kg, konum: gorulen.konum };
+  esit((await istek("POST", yol40 + "/baslat", hatali, O)).status, 409, "YD40 değişen sıra başlatılmaz");
+  const tasi40 = { op_id: op(), yon: "yukari", konum: gorulen.konum, komsu: id, hedef: 1 };
+  esit((await istek("POST", yol40 + "/tasi", tasi40, O)).status, 409, "YD40 yanlış komşu taşınmaz");
   // taşı: 4. müşteri yukarı
   const once = await istek("GET", "/api/sira/" + m[3].token);
   esit(once.body.onunde, 2, "önünde 2 kişi");

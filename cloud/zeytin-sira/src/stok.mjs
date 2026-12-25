@@ -636,7 +636,8 @@ export async function teslimStokHazirla(db, o, siraId, ureticiId, veri, digerOpl
   if (hakLt === null || emanetLt === null || teneke16 === null || bidon5 === null || bidonYesil === null) {
     throw new Hata(400, "GECERSIZ_ISTEK", "Teslim stok miktarları geçersiz.");
   }
-  const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = ?)";
+  // api.mjs teslim batch'i tamamlanana kadar anın negatifini tutar.
+  const teslimSarti = "EXISTS (SELECT 1 FROM sira WHERE id = ? AND yaghane_id = ? AND teslim = -?)";
   const hazir = await stokOzetiHazir(db);
   const sorgular = [];
   let hareketSayisi = 0;

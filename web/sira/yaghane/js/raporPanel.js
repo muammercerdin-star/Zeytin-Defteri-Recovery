@@ -39,6 +39,8 @@ const r = {
   kap: null,
   donem: "gun",
   ozel: { bas: "", son: "" },
+  // Yazılıp henüz "Göster"e basılmamış tarihler; rapor yüklenip ekran yeniden çizilince kaybolmasın (YD40).
+  ozelTaslak: null,
   yukleniyor: false,
   hata: null,
   ozet: null,
@@ -471,8 +473,14 @@ function ozelTarihFormu() {
   const form = el("form", "panel-rapor-ozel");
   form.noValidate = true;
   const bugun = (r.veri && r.veri.gun) || "";
-  const bas = tarihAlani("rapor-bas", "İlk gün", r.ozel.bas, bugun);
-  const son = tarihAlani("rapor-son", "Son gün", r.ozel.son, bugun);
+  const ilk = r.ozelTaslak || r.ozel;
+  const bas = tarihAlani("rapor-bas", "İlk gün", ilk.bas, bugun);
+  const son = tarihAlani("rapor-son", "Son gün", ilk.son, bugun);
+  for (const alan of [bas, son]) {
+    alan.giris.addEventListener("input", () => {
+      r.ozelTaslak = { bas: bas.giris.value, son: son.giris.value };
+    });
+  }
   const goster = el("button", "ana kucuk", "Göster");
   goster.type = "submit";
   form.append(bas.kutu, son.kutu, goster);
@@ -488,6 +496,7 @@ function ozelTarihFormu() {
       eskiHata.remove();
     }
     r.ozel = { bas: bas.giris.value, son: son.giris.value };
+    r.ozelTaslak = null;
     yukle("ozel");
   });
   return form;

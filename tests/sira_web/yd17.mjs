@@ -185,8 +185,8 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   check(/hatBos \? \{ hat_bos: true \} : \{\}/.test(ofis), "M2: panel hattı boş görüyorsa hat_bos gönderir");
   check(/delete kuyrukGovde\.hat_bos/.test(ofis), "M2: çevrimdışı kuyruğa hat_bos girmez");
   check(/"HAT_DOLU"/.test(ofis) && /Hatta işlenen var, liste yenilendi\./.test(ofis), "M2: 409 HAT_DOLU mesajı");
-  check(/hatDugmesi\(dugme\("Başlat", "ana kucuk"/.test(ofis) && /hatDugmesi\(dugme\("Bitti", "ana kucuk"/.test(ofis), "M2: canlı sıradaki Başlat/Bitti kilitli düğme");
-  check(/hatDugmesi\(dugme\("Bitti · yağı yaz"/.test(kaynak("gosterge.js")), "M2: gösterge panelindeki Bitti kilitli düğme");
+  check(/hatDugmesi\(dugme\("Başlat", "ana kucuk"/.test(ofis) && /hatDugmesi\(dugme\("Sıkımı bitir", "ana kucuk"/.test(ofis), "M2: canlı sıradaki Başlat/Bitti kilitli düğme");
+  check(/hatDugmesi\(dugme\("Sıkımı bitir · yağı yaz"/.test(kaynak("gosterge.js")), "M2: gösterge panelindeki Bitti kilitli düğme");
   const saha = kaynak("saha.js");
   check(/s\.ofis\.baslatYap\(/.test(saha), "M2: saha Başlat ofis baslatYap'ı kullanır (hat_bos)");
   check(/dugmeEl\.dataset\.gonderiliyor = "1"/.test(saha) && /delete dugmeEl\.dataset\.gonderiliyor/.test(saha), "M2: saha gönderimi sürerken düğme açılmaz");
@@ -243,12 +243,12 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   // YD17.3 (H5): Fişsiz teslimde uzun FISSIZ_NOT kaldırıldı; bildirim tek satır (Sıra N teslim edildi · Geri al), fiş sonra Bitenler'den basılır.
   check(kasa.includes('export function teslimBildirimMetni(siraNo)') && kasa.includes('mesaj(teslimBildirimMetni(s.sira_no), "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" })'), "M3: teslim (fişsiz dahil) tek satır bildirim ve Bitenler bağlantısı verir");
   // Sıkım fişi düğmesi teslimden sonra da durur (yağ yazılmışsa).
-  check(/if \(s\.yag_kg\) \{\s*\n\s*kutu\.append\(dugme\("Sıkım fişi"/.test(kaynak("ofis.js")), "M3: Sıkım fişi teslimli satırda da var");
+  check(/if \(s\.yag_kg\) \{\s*\n\s*kutu\.append\(dugme\("Fiş yazdır"/.test(kaynak("ofis.js")), "M3: Sıkım fişi teslimli satırda da var");
   // Rozet bağlantısı: tarayıcıda, cari yüklenince liste yeniden çizilir; sunucuya yeni alan gitmez.
   const ofis = kaynak("ofis.js");
   check(/siraOdemeRozetleri\(s\)/.test(ofis) && /td\.append\(\.\.\.durumEtiketleri\(s\)\)/.test(ofis), "M3: durum hücresi ödeme rozetlerini yazar");
   // YD19.5 (4): aynı geri çağırma "Ödeme bekliyor" listesini de yeniden çizer.
-  check(/listeCiz: \(\) => \{\s*ciz\(\);/.test(ofis) && /k\.yardim\.listeCiz\(\)/.test(kasa), "M3: cari yüklenince liste yeniden çizilir");
+  check(/listeCiz: \(\) => \{\s*ciz\(false, true\);/.test(ofis) && /k\.yardim\.listeCiz\(\)/.test(kasa), "M3: cari yüklenince liste yeniden çizilir");
   check(ofis.includes('el("span", "durum teslim", "Teslim edildi")') && /"durum bitti" \+/.test(ofis), "M3: teslim sayfası ve v6 süzgeç sınıfları korunur");
 }
 

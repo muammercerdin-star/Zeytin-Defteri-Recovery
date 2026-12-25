@@ -44,11 +44,11 @@ function esit(a, b, m) {
   check(ok, ok ? m : m + " (beklenen " + JSON.stringify(b) + ", gelen " + JSON.stringify(a) + ")");
 }
 
-// ===================================================================== 1) Saf yardımcılar ve sürüm zs-85
+// ===================================================================== 1) Saf yardımcılar ve sürüm zs-86
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
-  esit(SURUM, "zs-85", "surum.js = zs-85");
-  check(sw.includes('const SURUM = "zs-85";'), "sw.js = zs-85");
+  esit(SURUM, "zs-86", "surum.js = zs-86");
+  check(sw.includes('const SURUM = "zs-86";'), "sw.js = zs-86");
 
   for (const rol of ["kantar", "havuz", "dolum"]) {
     esit(CE.etkinCihaz({ destek: true, cihaz: { id: 1, rol } }), null, "etkinCihaz destek=true iken " + rol + " kilidini atlar");
@@ -407,6 +407,7 @@ document.visibilityState = "visible";
 document.hidden = false;
 document.activeElement = null;
 document.createElement = (t) => dugumKur(t, 1);
+document.createDocumentFragment = () => dugumKur("#document-fragment", 11);
 document.createTextNode = (t) => { const x = dugumKur("#text", 3); x._text = String(t || ""); return x; };
 document.getElementById = (id) => document.querySelector("#" + id);
 document.adoptedStyleSheets = [];

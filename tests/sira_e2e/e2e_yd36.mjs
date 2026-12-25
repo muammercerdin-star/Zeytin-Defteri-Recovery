@@ -33,7 +33,7 @@ const bitirEski=async(kod,yag)=>{
  await p.click('#panel-nav a[href="#sira"]');
  const s=p.locator("#tablo tr").filter({hasText:kod});await s.locator("button",{hasText:"Başlat"}).click();
  if(yag===null)return;
- const bt=s.locator("button",{hasText:/^Bitti$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
+ const bt=s.locator("button",{hasText:/^Sıkımı bitir$/});await bt.waitFor();await p.waitForTimeout(400);await bt.click();
  await p.click('#panel-nav a[href="#teslim"]');const t=p.locator("#biten-tablo tr").filter({hasText:kod});
  await t.locator("button",{hasText:"Yağ yaz"}).waitFor();
  if(!yag)return;

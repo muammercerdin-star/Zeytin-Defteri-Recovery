@@ -335,6 +335,121 @@ const bitir = (id) => istek("POST", yolS(id, "bitti"), { op_id: op(), yag_kg: 11
   await bitir(b);
 }
 
+// YD40: Aynı sıraya iki ayrı cihaz yalnız kaydet ve teslim gönderirse tek borç oluşmalı.
+{
+  const id = await bitenSatir();
+  const { bitis, kg, yag_kg } = await satirOku(id);
+  const ilk = op();
+  const ortak = { sira_id: id, uretici_id: U1, bitis, kg, yag_kg, tahsilat: false };
+  const sikim = { tur: "SIKIM", tutar_kurus: 240000, yon: "B", kg, yag: yag_kg, ucret_sekli: "para" };
+  const yaz = async (kimlik, ek = {}) => {
+    const veri = await sifrele("cari_hareket", kimlik, sikim);
+    const govde = { ...ortak, op_id: kimlik, ilk_op: kimlik, veri_sifreli: veri, ...ek };
+    return istek("POST", "/api/yaghane/cari", govde, O);
+  };
+  esit((await yaz(op(), { kg: kg + 1 })).status, 409, "YD40 eski tartımla cari açılamaz");
+  esit((await yaz(ilk)).status, 201, "YD40 ilk sıkım hareketi");
+  esit((await yaz(ilk)).body.tekrar, true, "YD40 aynı op ile tekrarda tek hareket");
+  esit((await yaz(op())).status, 409, "YD40 ikinci cihaz aynı sıraya yeni borç açamaz");
+  const baska = op();
+  const teslim = { ...ortak, op_id: op(), kasa: [], hareketler: [
+    { op_id: baska, tahsilat: false, veri_sifreli: await sifrele("cari_hareket", baska, sikim) },
+  ] };
+  esit((await istek("POST", yolS(id, "teslim"), teslim, O)).status, 409, "YD40 diğer cihaz yeniden ücret alamaz");
+  const kart = op();
+  const kasa = op();
+  const tahsilat = { tur: "TAHSILAT", yon: "A", sekil: "kart", tutar_kurus: 120055 };
+  const kartGovde = {
+    ...ortak, op_id: kart, ilk_op: ilk, tahsilat: true,
+    veri_sifreli: await sifrele("cari_hareket", kart, tahsilat),
+    kasa: { op_id: kasa, veri_sifreli: await sifrele("kasa_hareket", kasa, { ...tahsilat, yon: "G" }) },
+  };
+  const cari = "/api/yaghane/cari";
+  esit((await istek("POST", cari, { ...kartGovde, ilk_op: baska }, O)).status, 409, "YD40 yabancı grubun kart tahsilatı reddedilir");
+  esit((await istek("POST", cari, kartGovde, O)).status, 201, "YD40 kısmi kart tahsilatı");
+  esit((await istek("POST", cari, kartGovde, O)).body.tekrar, true, "YD40 kart tekrarı");
+  const h = await siraCarisi(id);
+  esit([h.length, CR.bakiye(h).kurus, h[1].sekil], [2, 119945, "kart"], "YD40 kısmi ödeme kuruşuna kadar");
+  esit(CR.odemeRozetleri(false, h), ["Veresiye"], "YD40 kalan veresiye");
+  esit(await sayi("SELECT COUNT(*) FROM kasa_hareket WHERE op_id = ?", kasa), 1, "YD40 tek kasa hareketi");
+  const g = { op_id: op(), beklenen: "bitti", bitis };
+  esit((await istek("POST", yolS(id, "geri"), g, O)).status, 409, "YD40 tahsilattan sonra sıkım korunur");
+  const kayitli = { ...teslim, op_id: op(), hareketler: [] };
+  esit((await istek("POST", yolS(id, "teslim"), kayitli, O)).status, 200, "YD40 kayıtlı tahsilatla teslim");
+  const eskiTeslim = { op_id: op(), beklenen: "teslim", teslim: simdi - 1 };
+  esit((await istek("POST", yolS(id, "geri"), eskiTeslim, O)).status, 409, "YD40 eski teslim onayı korunur");
+  esit((await satirOku(id)).teslim, simdi, "YD40 son teslim yerinde");
+  esit((await siraCarisi(id)).length, 2, "YD40 teslim cari eklemedi");
+}
+
+// YD40: çevrimdışı sırada başlangıç saati sunucudan gelene dek bilinemez.
+{
+  const id = await yeniSira();
+  const baslat = async () => {
+    const op_id = op();
+    const sonuc = await istek("POST", yolS(id, "baslat"), { op_id }, O);
+    esit(sonuc.status, 200, "YD40 bekleyen başlatma sunucuda");
+    return op_id;
+  };
+  const tamamla = baslat_op => istek("POST", yolS(id, "bitti"), { op_id: op(), baslat_op, kg: 600 }, O);
+  const ilk = await baslat();
+  const geri = await istek("POST", yolS(id, "geri"), { op_id: op(), beklenen: "isleniyor", baslama: simdi }, O);
+  esit(geri.status, 200, "YD40 ilk başlatma iptal");
+  simdi += DK;
+  const son = await baslat();
+  esit((await tamamla(ilk)).status, 409, "YD40 eski çevrimdışı bitiş uygulanmaz");
+  esit((await tamamla(op())).status, 409, "YD40 bilinmeyen başlangıç reddedilir");
+  esit((await satirOku(id)).durum, "isleniyor", "YD40 diğer başlatma korundu");
+  esit((await tamamla(son)).status, 200, "YD40 gerçek başlangıçla çevrimdışı bitiş eşitlendi");
+}
+
+// YD40: yağ da yazılmışsa ofis, gördüğü yağı onaylayarak yanlış bitişi geri alır. Para, teslim ya da yeni sıkım varsa alamaz.
+{
+  simdi += DK;
+  const id = await bitenSatir();
+  const { bitis, yag_kg } = await satirOku(id);
+  const geri = (ek) => istek("POST", yolS(id, "geri"), { op_id: op(), beklenen: "bitti", bitis, ...ek }, O);
+  esit((await geri({})).status, 409, "YD40 onaysız yağ silinmez");
+  esit((await geri({ yag_sil: true, eski_yag: yag_kg + 1 })).status, 409, "YD40 yağ değiştiyse silinmez");
+  esit((await geri({ yag_sil: true, hizli: true, eski_yag: yag_kg })).status, 409, "YD40 hızlı geri alma yağ silmez");
+  esit((await satirOku(id)).yag_kg, yag_kg, "YD40 yağ yerinde");
+  esit((await geri({ yag_sil: true, eski_yag: yag_kg })).status, 200, "YD40 onaylı geri alma");
+  const s = await satirOku(id);
+  esit([s.durum, s.yag_kg], ["isleniyor", null], "YD40 işleniyor, yağ silindi");
+  simdi += DK;
+  await istek("POST", yolS(id, "bitti"), { op_id: op(), yag_kg: 77 }, O);
+  const t = await satirOku(id);
+  const c = op();
+  const borc = { tur: "SIKIM", tutar_kurus: 100000, yon: "B", kg: t.kg, yag: 77, ucret_sekli: "para" };
+  esit((await istek("POST", "/api/yaghane/cari", { op_id: c, uretici_id: U1, sira_id: id, tahsilat: false, veri_sifreli: await sifrele("cari_hareket", c, borc) }, O)).status, 201, "YD40 borç yazıldı");
+  const r = await istek("POST", yolS(id, "geri"), { op_id: op(), beklenen: "bitti", bitis: t.bitis, yag_sil: true, eski_yag: 77 }, O);
+  esit([r.status, (await satirOku(id)).yag_kg], [409, 77], "YD40 parası yazılan işin yağı silinmez");
+}
+
+// YD40: yağsız işte güncel bitiş geri alınabilir, eski bildirim ikinci bitişi geri alamaz.
+{
+  const id = await yeniSira();
+  simdi += DK;
+  await istek("POST", yolS(id, "baslat"), { op_id: op() }, O);
+  simdi += DK;
+  const gorulen = await satirOku(id);
+  const kontrol = { baslama: gorulen.baslama, kg: gorulen.kg };
+  for (const eski of [{ baslama: simdi }, { kg: gorulen.kg + 1 }]) {
+    const hata = await istek("POST", yolS(id, "bitti"), { ...kontrol, ...eski, op_id: op() }, O);
+    esit(hata.status, 409, "YD40 değişmiş başlangıç veya net kiloyla bitmez");
+  }
+  const bitis = await istek("POST", yolS(id, "bitti"), { ...kontrol, op_id: op() }, O);
+  esit(bitis.body.bitis, simdi, "YD40 işlem anı döner");
+  const geri = { beklenen: "bitti", hizli: true, bitis: simdi };
+  const ilk = await istek("POST", yolS(id, "geri"), { ...geri, op_id: op() }, O);
+  esit(ilk.status, 200, "YD40 hızlı geri al");
+  simdi += DK;
+  await istek("POST", yolS(id, "bitti"), { op_id: op() }, O);
+  const eski = await istek("POST", yolS(id, "geri"), { ...geri, op_id: op() }, O);
+  esit(eski.status, 409, "YD40 eski bildirim geçersiz");
+  esit((await satirOku(id)).durum, "bitti", "YD40 yeni bitiş korunur");
+}
+
 // ---------------------------------------------------------------- 9) göç yokken duraklama: eski davranış (baslama kayar)
 const durakla = (deger) => istek("POST", "/api/yaghane/durakla", { durakla: deger }, O);
 {

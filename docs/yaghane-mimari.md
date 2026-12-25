@@ -1267,3 +1267,14 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - **Yalnız patron:** İstasyon, Araç kabul, "Havuzcu telefonuna aktar" ve "Kurtarma kartı" da pasiftir.
 - **Gösterge:** önceki gün bitip bugün teslim edilen iş "bugün işlenen"e katılmaz (notta ayrı); anahtarsız tarayıcıda
   "Henüz ödenmeyen" tahmini tutar göstermez.
+
+## YD40 · Ofis ve sıra güvenliği (zs-86)
+
+- Başlatma üç görünümde de ofis.js içindeki baslatYap üzerinden geçer. Onaydan önce ve sonra tam bekleme listesi okunur. Saha çevrimdışıysa görünür yerel kuyruk da hesaba katılır. Worker, gönderilen konum, kg ve öndeki kişi sayısını aynı UPDATE içinde sınar. Arama ve filtre yalnız gösterimi değiştirir.
+- Taşıma mevcut tasi uç noktasını kullanır. Beklenen komşu ve konumları değişmişse işlem reddedilir. İki konum aynı SQL komutunda yer değiştirir. Ters taşıma, satırlar hâlâ beklenen konumlarda komşuysa sunulur.
+- Bitiş yanıtında bitis değeri döner. Ofis hem bildirimdeki hem satır menüsündeki geri almada bu değeri gönderir. Geri alma aynı bitişi, süreyi, yağ ve dolum yokluğunu, teslimi, sonradan başlayan işi ve etkin cari, stok ve ambalaj kayıtlarını denetler. Yağ yazılmışsa ofis yag_sil ve gördüğü eski_yag ile onaylar. Yağ aynıysa ve teslim, para, depo kaydı yoksa yağ ve dolum silinir. Hızlı geri alma yağ silmez. Eski istemcilerin bitis göndermeyen açık dolum geri alma yolu korunur. Yeni ofisle birlikte önce Worker güncellenmelidir.
+- Yağ yazma ve teslimde görülen tartım ve bitiş, yağ düzeltmede önceki yağ da doğrulanır. Yeni kasalı teslimde cari varsa yeniden hareket eklenmez. Kayıtlı teslimde aynı üreticinin cari kaydı aranır. Tutarlar mevcut kuruş hesaplarından gelir. Şifreli içerik, kimlik doğrulama ve istemci anahtarları değişmez.
+- Canlı sıra filtrelerinde Tümü aktif işleri, Yağ bekleyen yağı yazılmamış teslim bekleyenleri gösterir. Ödeme bekleyen yalnız cari verisi doğrulanabilen teslim bekleyenleri kapsar. Veresiye defteri teslim sonrası borçlar için geçerlidir. Ek satır isteği yoktur.
+- Kompakt tercih cihazda zd_kompakt anahtarında 0 veya 1 olarak tutulur. Uygulama dosyası eklenmedi. Önbellek ve istemci sürümü zs-86. Veritabanı göçü yok.
+- Yerel tarayıcı denemesi için PLAYWRIGHT_YOLU, CHROME_YOLU ve SIRA_EKRAN ayarlarıyla node tests/sira_e2e/yd40.mjs çalıştırılır. Tek tarayıcıda bellekteki yerel fabrikayı kullanır.
+- Kasalı teslimde atomik D1 batch, teslimi boş satırı geçici olarak teslim zamanının negatifiyle işaretler. Cari, stok, ambalaj ve tarife sorguları yalnız bu işareti kabul eder. Kasa kendi cari hareketine bağlıdır. Batch bitmeden gerçek pozitif zaman yazılır. Başka cihaz aynı milisaniyeyi gönderse de tamamlanmış kaydın pozitif zamanı üzerinden hareket ekleyemez. Hata durumunda batch bütünüyle geri döner.
