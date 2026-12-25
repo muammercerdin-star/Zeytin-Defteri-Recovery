@@ -276,7 +276,7 @@ final class KokpitModel {
         f.setMaximumFractionDigits(enCok);
         f.setRoundingMode(java.math.RoundingMode.HALF_UP);
         String out = f.format(java.math.BigDecimal.valueOf(v));
-        return "-0".equals(out) ? "0" : out;
+        return PatronBicim.sifirIsaretiTemizle(out);
     }
 
     /** Türkiye saatiyle "HH:mm". */

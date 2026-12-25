@@ -819,22 +819,15 @@ final class KasaModel {
 
     /** "+50 TL", "−50 TL", "0 TL". */
     static String farkYaz(long kurus) {
-        if (kurus == 0L) {
-            return "0 TL";
-        }
-        if (kurus > 0L) {
-            return "+" + CariModel.tlYaz(kurus);
-        }
-        return CariModel.tlYaz(kurus);
+        return PatronBicim.isaretliTl(kurus);
     }
 
-    /** "+3.000 TL" / "−1.800 TL" / "—". */
+    /** "+3.000 TL" / "−1.800 TL" / "0 TL" / "—". */
     static String yonluTlYaz(Hareket s) {
         if (s == null || s.cozulemedi) {
             return "—";
         }
-        String isaret = YON_GIRIS.equals(s.yon) ? "+" : "−";
-        return isaret + CariModel.tlYaz(s.tutarKurus);
+        return PatronBicim.yonluTl(s.tutarKurus, YON_GIRIS.equals(s.yon));
     }
 
     /** Kısa tarih "5 Aralık". */

@@ -6,6 +6,7 @@ ROOT=$(cd "$DIR/../.." && pwd)
 A="$ROOT/app/src/main/java/com/zeytindefteri/app"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-javac -encoding UTF-8 -nowarn -d "$T" "$A/IstasyonQr.java" "$DIR/IstasyonQrTest.java"
+javac -encoding UTF-8 -nowarn -d "$T" "$A/IstasyonQr.java" "$A/IstasyonCikis.java" "$DIR/IstasyonQrTest.java" "$DIR/IstasyonCikisTest.java"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$T" com.zeytindefteri.app.IstasyonQrTest
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$T" com.zeytindefteri.app.IstasyonCikisTest
 python3 -B "$DIR/check_wiring.py"

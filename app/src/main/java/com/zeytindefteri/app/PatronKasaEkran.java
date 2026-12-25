@@ -268,9 +268,9 @@ final class PatronKasaEkran {
         String netYazi = CariModel.tlYaz(m.toplam.net);
         card.addView(YaghaneUi.text(a, netYazi, 32, netRenk, true), YaghaneUi.margins(a, -1, -2, 6));
         LinearLayout cols = YaghaneUi.row(a);
-        cols.addView(kutu("Giren", "+" + CariModel.tlYaz(m.toplam.giris.toplam), YaghaneUi.GREEN),
+        cols.addView(kutu("Giren", PatronBicim.yonluTl(m.toplam.giris.toplam, true), YaghaneUi.GREEN),
                 YaghaneUi.weight(a, 0));
-        cols.addView(kutu("Çıkan", "−" + CariModel.tlYaz(m.toplam.cikis.toplam), YaghaneUi.ORANGE),
+        cols.addView(kutu("Çıkan", PatronBicim.yonluTl(m.toplam.cikis.toplam, false), YaghaneUi.ORANGE),
                 YaghaneUi.weight(a, 8));
         card.addView(cols, YaghaneUi.margins(a, -1, -2, 10));
         if (m.tahminiNakit != null) {
@@ -355,11 +355,8 @@ final class PatronKasaEkran {
             LinearLayout satir = YaghaneUi.row(a);
             satir.addView(YaghaneUi.text(a, KasaModel.sekilAdi(sekil), 15, YaghaneUi.TEXT, true),
                     new LinearLayout.LayoutParams(0, -2, 1));
-            String yazi = "+" + CariModel.tutarYaz(giris);
-            if (cikis > 0L) {
-                yazi = yazi + " / −" + CariModel.tutarYaz(cikis);
-            }
-            satir.addView(YaghaneUi.text(a, yazi + " TL", 15, YaghaneUi.TEXT, false));
+            String yazi = PatronBicim.girisCikisTl(giris, cikis);
+            satir.addView(YaghaneUi.text(a, yazi, 15, YaghaneUi.TEXT, false));
             card.addView(satir, YaghaneUi.margins(a, -1, -2, 8));
         }
         return card;

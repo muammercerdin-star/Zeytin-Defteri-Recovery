@@ -44,11 +44,13 @@ YENI = [
     "DepoModel.java", "OlayStokMetin.java", "PatronStokDestek.java", "PatronDepoActivity.java",
     # T9
     "RaporModel.java", "PatronRaporActivity.java",
+    # YD45
+    "PatronBicim.java",
 ]
 SAF = ["SifreliMetin.java", "FabrikaAnahtari.java", "KokpitModel.java", "OlayModel.java", "PatronYanit.java",
        "CariModel.java", "CariOnbellek.java", "KasaModel.java", "KasaOnbellek.java", "OlayKasaMetin.java",
        "KantarModel.java", "BakimModel.java"]
-SAF.extend(["DepoModel.java", "OlayStokMetin.java", "RaporModel.java"])
+SAF.extend(["DepoModel.java", "OlayStokMetin.java", "RaporModel.java", "PatronBicim.java"])
 
 # ---------------------------------------------------------------- log yok, saf sınıflarda android yok
 for name in YENI:
@@ -307,7 +309,7 @@ check("PatronBilgiActivity" not in manifest, "soyut taban sınıf manifestte yok
 check(manifest.count("PatronUreticiActivity") == 1 and "<intent-filter" not in manifest[manifest.index(".PatronUreticiActivity"):manifest.index(".PatronUreticiActivity") + 120],
       "PatronUreticiActivity tek kayıt, intent-filter yok")
 gradle = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-check("versionCode 15" in gradle and "versionName '1.7.0'" in gradle, "versionCode/versionName 1.7.0 (YD13)")
+check("versionCode 16" in gradle and "versionName '1.7.1'" in gradle, "versionCode/versionName 1.7.1 (YD45)")
 
 # ================================================================ Faz 3: patron bildirimi
 SUNUCU = ROOT / "cloud/zeytin-sira/src"
@@ -394,8 +396,8 @@ for kod, metin in [("CARI_DUZELTME", "Cari kaydı düzeltildi (ters kayıt)"), (
     check(('"' + kod + '"') in olay_m and ('"' + metin + '"') in olay_m, "olay metni: " + kod)
 check(" tarife altı: " in olay_m and '" TL/kg (tarife "' in olay_m, "TARIFE_ALTI: uygulanan ve tarife TL/kg")
 check("OlayModel.metin(son)" in read("PatronBildirim.java"), "bildirim aynı olay metnini kullanır")
-# Yasaklı dosyalar bu işte değişmez (git diff denetimi rapor adımında; sürüm YD13 ile 15 oldu).
-check("versionCode 15" in gradle, "versionCode 15 (YD13)")
+# Yasaklı dosyalar bu işte değişmez (git diff denetimi rapor adımında; sürüm YD45 ile 16 oldu).
+check("versionCode 16" in gradle, "versionCode 16 (YD45)")
 
 # ================================================================ T5: yağ deposu, ambalaj ve pirina (salt okunur)
 check('<activity android:name=".PatronDepoActivity" android:exported="false" />' in manifest, "PatronDepoActivity manifestte, exported=false")
@@ -459,5 +461,16 @@ check("EK_BILDIRIMDEN" in olay and "onBackPressed()" in olay and "PatronEkran.ko
       "PatronOlaylarActivity: bildirimden açılınca geri basıldığında Kokpit'e döner")
 check('VARSAYILAN_GUN_BASLANGIC = "05:00"' in read("CariModel.java"),
       "CariModel: gunAraligi varsayılan 05:00 iş günü sınırını kullanır")
+
+# ================================================================ YD45 İş 4: patron ekranlarında işaretsiz sıfır
+check("PatronBicim.yonluTl(" in pke and "PatronBicim.girisCikisTl(" in pke
+      and '"+" + CariModel.' not in pke and '"−" + CariModel.' not in pke,
+      "YD45 İş 4: PatronKasaEkran Giren/Çıkan ve ödeme şekli satırları PatronBicim kullanır")
+check("PatronBicim.yonluLt(" in rapor_act and "PatronBicim.isaretliLt(" in rapor_act
+      and "PatronBicim.girisCikisLt(" in rapor_act
+      and '"+" + RaporModel.ltYaz(' not in rapor_act and '"−" + RaporModel.ltYaz(' not in rapor_act,
+      "YD45 İş 4: PatronRaporActivity tank giriş/çıkış/net/tür satırları PatronBicim kullanır")
+check("PatronBicim.yonluTutar(" in ure and '"−" + CariModel.tutarYaz(' not in ure,
+      "YD45 İş 4: PatronUreticiActivity ekstre alacağı PatronBicim kullanır")
 
 print("PASS: %d patron kokpiti bağlantı/güvenlik denetimi" % checks)

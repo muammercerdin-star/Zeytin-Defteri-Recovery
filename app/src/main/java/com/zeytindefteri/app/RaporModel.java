@@ -1440,29 +1440,7 @@ final class RaporModel {
     }
 
     static String sayiYaz(double deger, int maxOndalik, int minOndalik) {
-        if (Double.isNaN(deger) || Double.isInfinite(deger)) {
-            return "–";
-        }
-        double carpan = Math.pow(10.0, maxOndalik);
-        double yuv = yuvarla(deger, carpan);
-        boolean negatif = yuv < 0.0;
-        long olcekli = Math.round(Math.abs(yuv) * carpan);
-        long bolen = Math.round(carpan);
-        long tamKisim = bolen > 0L ? olcekli / bolen : olcekli;
-        long kesirKisim = bolen > 0L ? olcekli % bolen : 0L;
-        String tamStr = binlik(String.valueOf(tamKisim));
-        if (maxOndalik <= 0) {
-            return (negatif ? "−" : "") + tamStr;
-        }
-        StringBuilder kesir = new StringBuilder(String.valueOf(kesirKisim));
-        while (kesir.length() < maxOndalik) {
-            kesir.insert(0, '0');
-        }
-        while (kesir.length() > minOndalik && kesir.charAt(kesir.length() - 1) == '0') {
-            kesir.setLength(kesir.length() - 1);
-        }
-        String govde = kesir.length() > 0 ? tamStr + "," + kesir : tamStr;
-        return (negatif ? "−" : "") + govde;
+        return PatronBicim.sayiYaz(deger, maxOndalik, minOndalik);
     }
 
     static String kgYaz(double kg) {
@@ -1524,13 +1502,7 @@ final class RaporModel {
     }
 
     static String isaretliTlYaz(long kurus) {
-        if (kurus == 0L) {
-            return "0 TL";
-        }
-        if (kurus > 0L) {
-            return "+" + tlYaz(kurus);
-        }
-        return "−" + tlYaz(-kurus);
+        return PatronBicim.isaretliTl(kurus);
     }
 
     static String tarihKisaYaz(String gun) {

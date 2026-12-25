@@ -1150,12 +1150,17 @@ final class CariModel {
         if (okunamayanHareket > 0) {
             metin = "en az · " + metin + " · " + okunamayanHareket + " kayıt okunamadı";
         }
-        return metin + " · bugün +" + tlYaz(bugunVeresiye) + " veresiye, " + tlYaz(bugunTahsilat) + " tahsilat";
+        return metin + " · bugün " + PatronBicim.yonluTl(bugunVeresiye, true)
+                + " veresiye, " + tlYaz(bugunTahsilat) + " tahsilat";
     }
 
     /** Litre: String(yuvarla2(n)).replace(".", ",") + " lt" (cari.js teslimHareketleri ile aynı). */
     static String ltYaz(double lt) {
-        return jsSayiYaz(yuvarla2(lt)).replace('.', ',') + " lt";
+        double y = yuvarla2(lt);
+        if (y == 0.0) {
+            return "0 lt";
+        }
+        return jsSayiYaz(y).replace('.', ',') + " lt";
     }
 
     /** Kısa tarih "22.11" (Türkiye saati). */

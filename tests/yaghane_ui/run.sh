@@ -11,7 +11,7 @@ M=app/src/main/java/com/zeytindefteri/app
 STUBS="$(find tests/yaghane_ui/stubs -name '*.java') $(find tests/buyers/stubs -name '*.java') $(find tests/yaghane/stubs -name '*.java')"
 # Faz 2: Patron Kokpiti ekranları + istemci/depo (OkHttp, Keystore, SiraBulut.TABAN, BuildConfig stub'ları).
 STUBS="$STUBS $(find tests/patron_app/stubs -name '*.java')"
-PATRON="$M/TezgahWebProtocol.java $M/TezgahWebCrypto.java $M/SifreliMetin.java $M/FabrikaAnahtari.java"
+PATRON="$M/TezgahWebProtocol.java $M/TezgahWebCrypto.java $M/SifreliMetin.java $M/FabrikaAnahtari.java $M/PatronBicim.java"
 PATRON="$PATRON $M/KokpitModel.java $M/OlayModel.java $M/PatronYanit.java $M/PatronDepo.java $M/SiraPatronIstemci.java"
 PATRON="$PATRON $M/PatronEkran.java $M/PatronGirisActivity.java $M/FabrikaParolaActivity.java $M/PatronOlaylarActivity.java"
 PATRON="$PATRON $M/PatronDefterActivity.java $M/PatronBilgiActivity.java $M/PatronCariActivity.java $M/PatronKasaActivity.java"

@@ -365,14 +365,14 @@ public final class PatronRaporActivity extends Activity {
     private LinearLayout stokKarti(RaporModel.StokOzet s) {
         LinearLayout kart = YaghaneUi.card(this);
         kart.addView(YaghaneUi.text(this, "STOK VE PİRİNA", 12, YaghaneUi.MUTED, true));
-        satirEkle(kart, "Tank girişi", "+" + RaporModel.ltYaz(s.tankGirisLt), YaghaneUi.GREEN);
+        satirEkle(kart, "Tank girişi", PatronBicim.yonluLt(s.tankGirisLt, true), YaghaneUi.GREEN);
         satirEkle(kart, "Alınan hak yağı", RaporModel.ltYaz(s.hakYagGirisLt), YaghaneUi.AMBER);
-        satirEkle(kart, "Tank çıkışı", "−" + RaporModel.ltYaz(s.tankCikisLt), YaghaneUi.CORAL);
-        String netMetin = (s.tankNetLt > 0.0 ? "+" : "") + RaporModel.ltYaz(s.tankNetLt);
+        satirEkle(kart, "Tank çıkışı", PatronBicim.yonluLt(s.tankCikisLt, false), YaghaneUi.CORAL);
+        String netMetin = PatronBicim.isaretliLt(s.tankNetLt);
         satirEkle(kart, "Tank net hareket", netMetin, YaghaneUi.TEXT);
         for (int i = 0; i < s.tankTurleri.size(); i++) {
             RaporModel.TankTurOzet t = s.tankTurleri.get(i);
-            String oz = "+" + RaporModel.ltYaz(t.girisLt) + " / −" + RaporModel.ltYaz(t.cikisLt);
+            String oz = PatronBicim.girisCikisLt(t.girisLt, t.cikisLt);
             satirEkle(kart, "  " + t.ad, oz, YaghaneUi.MUTED);
         }
         String pirinaMetin = RaporModel.tonYaz(s.pirinaTon) + " (" + s.pirinaGunSayisi + " gün)";

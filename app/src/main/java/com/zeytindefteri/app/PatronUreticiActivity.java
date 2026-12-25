@@ -187,13 +187,13 @@ public final class PatronUreticiActivity extends Activity {
         return r;
     }
 
-    /** Borç "4.000", alacak "−4.000", ikisi de yoksa (yağ ile ödeme, okunamayan satır) "—". */
+    /** Borç "4.000", alacak "−4.000", sıfır "0", ikisi de yoksa (yağ ile ödeme, okunamayan satır) "—". */
     static String tutarYazisi(CariModel.EkstreSatiri s) {
         if (s.borc != null) {
             return CariModel.tutarYaz(s.borc);
         }
         if (s.alacak != null) {
-            return "−" + CariModel.tutarYaz(s.alacak);
+            return PatronBicim.yonluTutar(s.alacak, false);
         }
         return "—";
     }

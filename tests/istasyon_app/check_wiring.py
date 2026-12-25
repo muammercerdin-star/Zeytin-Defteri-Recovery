@@ -90,16 +90,55 @@ check('UA_ONEK = " ZeytinDefteriIstasyon/"' in qr_java
 check("BackCompat.register(this, this::geriBasildi)" in ist_kod and "BackCompat.unregister(" in ist_kod
       and "KEYCODE_BACK" not in ist_kod, "Geri tuşu Android 13+ BackCompat ile kayıtlı, KEYCODE_BACK yok")
 check('"Çıkmak için patron onayı gerekir"' in ist_kod, "S4: en baştayken patron onayı uyarısı")
+geri_govde = ist_kod[ist_kod.index("private void geriBasildi()"):ist_kod.index("private void patronOnayiUyarisiGoster()")]
+kurulum_dali = geri_govde[geri_govde.index("if (!IstasyonDepo.acikMi(this))"):geri_govde.index("if (anaCerceveHatasi")]
+istasyon_dali = geri_govde[geri_govde.index("if (anaCerceveHatasi"):]
+check("webView.goBack();" in kurulum_dali and "finish();" in kurulum_dali,
+      "YD45 İş 2: kurulum aşamasında (!acikMi) goBack/finish davranışı korunur")
+check("goBack(" not in istasyon_dali,
+      "YD45 İş 2: istasyon modu açıkken geri tuşu goBack çağırmaz")
+check("hataKatmani.getVisibility() == View.VISIBLE" in istasyon_dali
+      and istasyon_dali.index("hataKatmani.getVisibility() == View.VISIBLE") < istasyon_dali.index("evaluateJavascript("),
+      "YD45 İş 2: hata katmanı açıkken Escape gönderilmez, uyarı çıkar")
+check("IstasyonQr.izinliAdresMi(webView.getUrl())" in istasyon_dali
+      and istasyon_dali.index("IstasyonQr.izinliAdresMi(webView.getUrl())") < istasyon_dali.index("evaluateJavascript("),
+      "YD45 İş 2: Escape yalnız izinli sira.zeytindefteri.tr adresinde gönderilir")
+check("IstasyonCikis.GERI_ESCAPE_JS" in istasyon_dali and "IstasyonCikis.geriUyariGosterilsinMi(" in istasyon_dali,
+      "YD45 İş 2: Escape olayı ve kesin-işlenmedi kararı IstasyonCikis üzerinden")
+kenar_govde = ist_kod[ist_kod.index("private void kenarBosluguKur()"):ist_kod.index("private LinearLayout hataKatmaniKur()")]
+check("Build.VERSION.SDK_INT < 35" in kenar_govde
+      and "WindowInsets.Type.displayCutout()" in kenar_govde
+      and "WindowInsets.Type.ime()" in kenar_govde
+      and "WindowInsets.Type.systemBars()" not in kenar_govde
+      and "setBackgroundColor(YaghaneUi.BG)" in kenar_govde
+      and "view.setPadding(centik.left, centik.top, centik.right, ime.bottom);" in kenar_govde
+      and "requestApplyInsets();" in kenar_govde,
+      "YD45 İş 3: Android 15+ displayCutout üst/yan boşluğu, koyu zemin ve klavye alt boşluğu")
 check('"İnternet yok · tekrar deneniyor"' in ist_kod and "YENIDEN_DENE_MS = 10_000L" in ist_kod,
       "S4: çevrimdışı katman ve 10 sn otomatik yeniden deneme")
-check('"İstasyon modundan çık"' in ist_kod
-      and '"Bu cihaz fabrikadan çıkarılacak. Patronun bilgisi var mı?"' in ist_kod
+cikis_java = read_app("IstasyonCikis.java")
+cikis_kod = re.sub(r"//[^\n]*|/\*.*?\*/", "", cikis_java, flags=re.S)
+check("import android." not in cikis_kod, "YD45 İş 1: IstasyonCikis saf Java (android.* yok)")
+check('"İstasyon modundan çık"' in cikis_kod
+      and '"Bu cihaz fabrikadan çıkarılacak. Patronun bilgisi var mı?"' in cikis_kod
       and "CIKIS_DOKUNUS_ESIK = 5" in ist_kod, "S5: üst köşe 5 dokunuş onaylı çıkış")
+check("zs_kuyruk" in cikis_kod and "zs_ofis_kuyruk" in cikis_kod and "OKUMA_ZAMAN_ASIMI_MS = 2_000L" in cikis_kod,
+      "YD45 İş 1: iki kuyruk anahtarı ve 2 sn zaman aşımı")
+check("IstasyonCikis.KUYRUK_SAYISI_JS" in ist_kod and "evaluateJavascript(" in ist_kod
+      and "IstasyonCikis.onayKur(" in ist_kod and "IstasyonCikis.yenidenSorulmaliMi(" in ist_kod
+      and "silmedenOnceYenidenOku(" in ist_kod,
+      "YD45 İş 1: çıkış öncesi evaluateJavascript ile sayı okuma, iki aşamalı onay ve silmeden önce yeniden okuma")
+iptal_govde = ist_kod[ist_kod.index("private void iptalIleCik()"):ist_kod.index("private void istasyondanCik(")]
+check("istasyondanCik(" in iptal_govde and "kuyrukSayisiniOku(" not in iptal_govde
+      and "evaluateJavascript(" not in iptal_govde,
+      "YD45 İş 1: iptalIleCik kuyruk okumadan doğrudan siler")
+check("pencereAcilabilirMi()" in ist_kod and "!isDestroyed()" in ist_kod and "etkinlikAcik" in ist_kod,
+      "YD45 İş 1: ekran kapalı ya da Activity bitmişse geç gelen cevap pencere açmaz")
 check("removeAllCookies(" in ist_kod and "WebStorage.getInstance().deleteAllData()" in ist_kod,
       "S5: çıkışta çerez ve WebStorage silinir")
 
 # 4. Gizlilik: yeni sınıflarda log / Crashlytics yok; IstasyonDepo yalnız acik + son_yol yazar; yedek dışı
-for sinif in ["IstasyonQr.java", "IstasyonDepo.java", "IstasyonKurActivity.java",
+for sinif in ["IstasyonQr.java", "IstasyonCikis.java", "IstasyonDepo.java", "IstasyonKurActivity.java",
               "IstasyonActivity.java", "YaghaneSecimActivity.java"]:
     metin = read_app(sinif)
     kod = re.sub(r"//[^\n]*|/\*.*?\*/", "", metin, flags=re.S)
@@ -159,7 +198,7 @@ check("activity instanceof IstasyonActivity" in upd
       "UpdateGate: IstasyonActivity'de yalnız OPTIONAL bastırılır, REQUIRED korunur")
 
 gradle = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-check("versionCode 15" in gradle and "versionName '1.7.0'" in gradle, "S7: versionCode 15, versionName 1.7.0")
+check("versionCode 16" in gradle and "versionName '1.7.1'" in gradle, "YD45: versionCode 16, versionName 1.7.1")
 check("compileSdk 36" in gradle and "targetSdk 36" in gradle and "minSdk 24" in gradle, "SDK sınırları değişmedi")
 legal = read_app("LegalDocuments.java")
 check('VERSION = "2.8"' in legal, "Seçenek B: yasal metin sürümü 2.8 korundu")

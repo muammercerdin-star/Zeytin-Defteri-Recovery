@@ -1377,3 +1377,24 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   sayılır. Belirsiz kaydın satırı listeden düşerse genel kutu çıkar, ekran çıkışsız kilitlenmez. `/kapat` reddedildikten
   sonra yazılan mal sahibi kaybolmaz; parçalı tutarlılık denetimi bütün parçalar önceden kaydedilmişken de yapılır.
   Araç seçilmeden alınan dara ilk seçimde korunur. 360×640'ta bütün rakam tuşları sabit alanın üstündedir.
+
+## YD45 · Son APK turu (yalnız Android; 1.7.1, versionCode 16)
+
+- **İstasyon çıkışında kuyruk koruması (`IstasyonCikis`, `IstasyonActivity`):** Köşeye 5 dokunuşla çıkış istendiğinde
+  `evaluateJavascript` ile `localStorage`'daki `zs_kuyruk` ve `zs_ofis_kuyruk` JSON dizilerinin yalnız toplam sayısı
+  okunur (içerik okunmaz, loglanmaz; zaman aşımı 2 sn). 0 iken eski tek aşamalı onay çıkar; 1 ve üstünde ya da sayı
+  okunamadığında (WebView yok, sayfa açılmamış, hata katmanı açık, zaman aşımı, bozuk JSON) iki aşamalı onay sorulur.
+  Silmeden hemen önce sayı yeniden okunur; arttıysa ya da artık okunamıyorsa yeniden sorulur. Çift dokunuşta tek pencere
+  açılır, ekran kapanmış ya da Activity bitmişse geç gelen cevap pencere açmaz. `iptalIleCik` (ofisten cihaz iptali)
+  güvenlik gereği sayı okumadan anında siler.
+- **İstasyonda geri tuşu:** İstasyon modu açıkken `webView.goBack()` çağrılmaz; yalnız izinli `https://sira.zeytindefteri.tr`
+  sayfalarında ve hata katmanı kapalıyken sayfaya `Escape` `keydown` olayı (`bubbles` ve `cancelable` true) gönderilir.
+  Olay işlendiyse ya da havuzcu/TV gibi `preventDefault()` çağırmayan sayfalarda sonuç belirsizse uyarı gösterilmez;
+  işlenmediği kesin anlaşıldığında (veya hata katmanı açıkken) "Çıkmak için patron onayı gerekir" uyarısı çıkar. Kurulum
+  aşamasında (istasyon modu kapalı) eski `goBack` / `finish` davranışı korunur.
+- **Kamera çentiği:** Android 15+ (`SDK_INT >= 35`) için `IstasyonActivity.kenarBosluguKur` `displayCutout()` üst/yan
+  boşluğunu koyu zemin rengiyle (`YaghaneUi.BG`) uygular; çentiksiz cihaz/tablette görünüm değişmez, klavye alt boşluğu
+  (`ime().bottom`) ve `setTextZoom(100)` korunur.
+- **Patron ekranlarında işaretsiz sıfır (`PatronBicim`):** `PatronKasaEkran`, `PatronRaporActivity`, `PatronUreticiActivity`,
+  `KasaModel`, `RaporModel`, `CariModel` ve `KokpitModel` sıfır ve yuvarlanınca sıfır görünen çok küçük değerleri işaretsiz
+  ("0 TL", "0 lt", "0") yazar; hesaplara dokunulmadı. `web/` ve `cloud/` değişmedi; yeni izin ve JS köprüsü yok.

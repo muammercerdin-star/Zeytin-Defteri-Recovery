@@ -60,10 +60,20 @@ public final class IstasyonActivity extends Activity {
     /** Yalnız kurulum tamamlanana kadar RAM'de tutulur; diske/log'a yazılmaz, kurulum bitince silinir. */
     private String kurulumAdresi;
     private boolean anaCerceveHatasi;
+    private boolean sayfaAcildi;
+    private boolean etkinlikAcik;
     private boolean cikildi;
-    private boolean cikisDiyaloguAcik;
+    private boolean cikisAkisiAcik;
+    private AlertDialog aktifCikisDiyalogu;
+    private int kuyrukOkumaNo;
+    private int geriIstekNo;
+    private Runnable aktifKuyrukZamanAsimi;
     private int koseDokunusSayisi;
     private long ilkKoseDokunusMs;
+
+    private interface SayiDinleyici {
+        void alindi(int sayi);
+    }
 
     /** Kurulu istasyon modunu açılışta başlatır; karşılama ve giriş yığınını temizler. */
     static void ac(Context from) {
@@ -124,7 +134,10 @@ public final class IstasyonActivity extends Activity {
         return IstasyonDepo.acilisAdresi(this);
     }
 
-    /** Android 15+ kenardan kenara çakışmasını önler: tam ekranı korur, yalnız klavye alt boşluğunu uygular. */
+    /**
+     * Android 15+ kenardan kenara çakışmasını önler: tam ekranı korur, kamera çentiği üst/yan boşluğunu
+     * ve klavye alt boşluğunu uygular. Çentiksiz cihazda ve tablette boşluk 0 kalır.
+     */
     private void kenarBosluguKur() {
         if (Build.VERSION.SDK_INT < 35) {
             return;
@@ -133,12 +146,15 @@ public final class IstasyonActivity extends Activity {
         if (content == null) {
             return;
         }
+        content.setBackgroundColor(YaghaneUi.BG);
         content.setTag(R.id.tagSystemBarInsets, Boolean.TRUE);
         content.setOnApplyWindowInsetsListener((view, insets) -> {
+            android.graphics.Insets centik = insets.getInsets(WindowInsets.Type.displayCutout());
             android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
-            view.setPadding(0, 0, 0, ime.bottom);
+            view.setPadding(centik.left, centik.top, centik.right, ime.bottom);
             return WindowInsets.CONSUMED;
         });
+        content.requestApplyInsets();
     }
 
     private LinearLayout hataKatmaniKur() {
@@ -181,6 +197,7 @@ public final class IstasyonActivity extends Activity {
         webView = w;
         webKap.addView(w, new FrameLayout.LayoutParams(-1, -1));
         anaCerceveHatasi = false;
+        sayfaAcildi = false;
         hataKatmani.setVisibility(View.GONE);
         if (adres != null) {
             w.loadUrl(adres);
@@ -213,6 +230,7 @@ public final class IstasyonActivity extends Activity {
     }
 
     private void eskiWebViewTemizle() {
+        sayfaAcildi = false;
         if (webView == null) {
             return;
         }
@@ -287,6 +305,7 @@ public final class IstasyonActivity extends Activity {
             return;
         }
         anaCerceveHatasi = true;
+        sayfaAcildi = false;
         hataKatmani.setVisibility(View.VISIBLE);
         zamanlayici.removeCallbacks(yenidenDeneIsi);
         zamanlayici.postDelayed(yenidenDeneIsi, YENIDEN_DENE_MS);
@@ -307,14 +326,38 @@ public final class IstasyonActivity extends Activity {
     // ------------------------------------------------------------------ geri tuşu ve çıkış
 
     private void geriBasildi() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-            return;
-        }
         if (!IstasyonDepo.acikMi(this)) {
+            if (webView != null && webView.canGoBack()) {
+                webView.goBack();
+                return;
+            }
             finish();
             return;
         }
+        if (anaCerceveHatasi || hataKatmani == null || hataKatmani.getVisibility() == View.VISIBLE) {
+            patronOnayiUyarisiGoster();
+            return;
+        }
+        if (webView == null || !IstasyonQr.izinliAdresMi(webView.getUrl())) {
+            patronOnayiUyarisiGoster();
+            return;
+        }
+        int istek = ++geriIstekNo;
+        try {
+            webView.evaluateJavascript(IstasyonCikis.GERI_ESCAPE_JS, ham -> {
+                if (istek != geriIstekNo || !pencereAcilabilirMi()) {
+                    return;
+                }
+                if (IstasyonCikis.geriUyariGosterilsinMi(ham)) {
+                    patronOnayiUyarisiGoster();
+                }
+            });
+        } catch (RuntimeException ignored) {
+            // Belirsiz durumda uyarı gösterilmez.
+        }
+    }
+
+    private void patronOnayiUyarisiGoster() {
         Toast.makeText(this, "Çıkmak için patron onayı gerekir", Toast.LENGTH_SHORT).show();
     }
 
@@ -333,7 +376,7 @@ public final class IstasyonActivity extends Activity {
     }
 
     private void koseDokunusDenetle(float x, float y) {
-        if (cikildi || cikisDiyaloguAcik) {
+        if (cikildi || cikisAkisiAcik) {
             return;
         }
         int genislik = getResources().getDisplayMetrics().widthPixels;
@@ -350,29 +393,195 @@ public final class IstasyonActivity extends Activity {
         koseDokunusSayisi++;
         if (koseDokunusSayisi >= CIKIS_DOKUNUS_ESIK) {
             koseDokunusSayisi = 0;
-            cikisOnayiSor();
+            cikisOnayiBaslat();
         }
     }
 
-    private void cikisOnayiSor() {
-        if (isFinishing() || cikildi || cikisDiyaloguAcik) {
+    private boolean pencereAcilabilirMi() {
+        return etkinlikAcik && !isFinishing() && !isDestroyed() && !cikildi;
+    }
+
+    private boolean kuyrukOkunabilirMi() {
+        if (webView == null || !sayfaAcildi || anaCerceveHatasi) {
+            return false;
+        }
+        if (hataKatmani != null && hataKatmani.getVisibility() == View.VISIBLE) {
+            return false;
+        }
+        return IstasyonQr.izinliAdresMi(webView.getUrl());
+    }
+
+    private void kuyrukZamanAsimiIptal() {
+        if (aktifKuyrukZamanAsimi != null) {
+            zamanlayici.removeCallbacks(aktifKuyrukZamanAsimi);
+            aktifKuyrukZamanAsimi = null;
+        }
+    }
+
+    private void aktifDiyaloguKapat() {
+        if (aktifCikisDiyalogu == null) {
             return;
         }
-        cikisDiyaloguAcik = true;
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("İstasyon modundan çık")
-                .setMessage("Bu cihaz fabrikadan çıkarılacak. Patronun bilgisi var mı?")
-                .setPositiveButton("Çık", (d, w) -> istasyondanCik(null))
-                .setNegativeButton("Vazgeç", null)
-                .create();
-        dialog.setOnDismissListener(d -> {
-            cikisDiyaloguAcik = false;
-            tamEkranUygula();
+        AlertDialog eski = aktifCikisDiyalogu;
+        aktifCikisDiyalogu = null;
+        try {
+            eski.dismiss();
+        } catch (RuntimeException ignored) {
+            // Activity kapanırken pencere zaten kalkmış olabilir.
+        }
+    }
+
+    private void kuyrukSayisiniOku(SayiDinleyici dinleyici) {
+        int no = ++kuyrukOkumaNo;
+        kuyrukZamanAsimiIptal();
+        if (!kuyrukOkunabilirMi()) {
+            dinleyici.alindi(IstasyonCikis.OKUNAMADI);
+            return;
+        }
+        boolean[] bitti = {false};
+        Runnable zamanAsimi = () -> {
+            if (bitti[0] || no != kuyrukOkumaNo) {
+                return;
+            }
+            bitti[0] = true;
+            aktifKuyrukZamanAsimi = null;
+            dinleyici.alindi(IstasyonCikis.OKUNAMADI);
+        };
+        aktifKuyrukZamanAsimi = zamanAsimi;
+        zamanlayici.postDelayed(zamanAsimi, IstasyonCikis.OKUMA_ZAMAN_ASIMI_MS);
+        try {
+            webView.evaluateJavascript(IstasyonCikis.KUYRUK_SAYISI_JS, ham -> {
+                if (bitti[0] || no != kuyrukOkumaNo) {
+                    return;
+                }
+                bitti[0] = true;
+                kuyrukZamanAsimiIptal();
+                int sayi = IstasyonCikis.cevapCoz(ham);
+                dinleyici.alindi(sayi);
+            });
+        } catch (RuntimeException e) {
+            if (!bitti[0] && no == kuyrukOkumaNo) {
+                bitti[0] = true;
+                kuyrukZamanAsimiIptal();
+                dinleyici.alindi(IstasyonCikis.OKUNAMADI);
+            }
+        }
+    }
+
+    private void cikisOnayiBaslat() {
+        if (!pencereAcilabilirMi() || cikisAkisiAcik) {
+            return;
+        }
+        cikisAkisiAcik = true;
+        kuyrukSayisiniOku(sayi -> {
+            if (!pencereAcilabilirMi()) {
+                cikisAkisiAcik = false;
+                return;
+            }
+            cikisOnayiGoster(sayi);
         });
+    }
+
+    private void cikisOnayiGoster(int sayi) {
+        if (!pencereAcilabilirMi()) {
+            cikisAkisiAcik = false;
+            return;
+        }
+        aktifDiyaloguKapat();
+        IstasyonCikis.OnayMetni onay = IstasyonCikis.onayKur(sayi);
+        boolean[] devam = {false};
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(onay.baslik)
+                .setMessage(onay.metin);
+        if (onay.ikiAsamali) {
+            builder.setPositiveButton(onay.anaDugme, null);
+            builder.setNegativeButton(onay.ikinciDugme, (d, w) -> {
+                if (devam[0]) {
+                    return;
+                }
+                devam[0] = true;
+                cikisSonOnayiGoster(sayi, onay);
+            });
+        } else {
+            builder.setPositiveButton(onay.anaDugme, (d, w) -> {
+                if (devam[0]) {
+                    return;
+                }
+                devam[0] = true;
+                silmedenOnceYenidenOku(sayi);
+            });
+            builder.setNegativeButton(onay.ikinciDugme, null);
+        }
+        AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(d -> {
+            if (aktifCikisDiyalogu == dialog) {
+                aktifCikisDiyalogu = null;
+            }
+            if (!devam[0]) {
+                cikisAkisiAcik = false;
+                tamEkranUygula();
+            }
+        });
+        aktifCikisDiyalogu = dialog;
         dialog.show();
     }
 
+    private void cikisSonOnayiGoster(int sayi, IstasyonCikis.OnayMetni onay) {
+        if (!pencereAcilabilirMi()) {
+            cikisAkisiAcik = false;
+            return;
+        }
+        aktifDiyaloguKapat();
+        boolean[] devam = {false};
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(onay.sonBaslik)
+                .setMessage(onay.sonMetin)
+                .setPositiveButton(onay.sonAnaDugme, null)
+                .setNegativeButton(onay.sonIkinciDugme, (d, w) -> {
+                    if (devam[0]) {
+                        return;
+                    }
+                    devam[0] = true;
+                    silmedenOnceYenidenOku(sayi);
+                })
+                .create();
+        dialog.setOnDismissListener(d -> {
+            if (aktifCikisDiyalogu == dialog) {
+                aktifCikisDiyalogu = null;
+            }
+            if (!devam[0]) {
+                cikisAkisiAcik = false;
+                tamEkranUygula();
+            }
+        });
+        aktifCikisDiyalogu = dialog;
+        dialog.show();
+    }
+
+    private void silmedenOnceYenidenOku(int oncekiSayi) {
+        if (!pencereAcilabilirMi()) {
+            cikisAkisiAcik = false;
+            return;
+        }
+        kuyrukSayisiniOku(yeniSayi -> {
+            if (!pencereAcilabilirMi()) {
+                cikisAkisiAcik = false;
+                return;
+            }
+            if (IstasyonCikis.yenidenSorulmaliMi(oncekiSayi, yeniSayi)) {
+                cikisOnayiGoster(yeniSayi);
+                return;
+            }
+            cikisAkisiAcik = false;
+            istasyondanCik(null);
+        });
+    }
+
     private void iptalIleCik() {
+        kuyrukOkumaNo++;
+        kuyrukZamanAsimiIptal();
+        aktifDiyaloguKapat();
+        cikisAkisiAcik = false;
         istasyondanCik("Bu cihazın yetkisi iptal edildi.");
     }
 
@@ -423,6 +632,7 @@ public final class IstasyonActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        etkinlikAcik = true;
         tamEkranUygula();
         if (anaCerceveHatasi) {
             zamanlayici.removeCallbacks(yenidenDeneIsi);
@@ -432,6 +642,13 @@ public final class IstasyonActivity extends Activity {
 
     @Override
     protected void onPause() {
+        etkinlikAcik = false;
+        kuyrukOkumaNo++;
+        geriIstekNo++;
+        kuyrukZamanAsimiIptal();
+        if (aktifCikisDiyalogu == null) {
+            cikisAkisiAcik = false;
+        }
         zamanlayici.removeCallbacks(yenidenDeneIsi);
         try {
             CookieManager.getInstance().flush();
@@ -451,6 +668,12 @@ public final class IstasyonActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        etkinlikAcik = false;
+        kuyrukOkumaNo++;
+        geriIstekNo++;
+        kuyrukZamanAsimiIptal();
+        aktifDiyaloguKapat();
+        cikisAkisiAcik = false;
         kurulumAdresi = null;
         zamanlayici.removeCallbacks(yenidenDeneIsi);
         BackCompat.unregister(this, geriTutamac);
@@ -508,6 +731,7 @@ public final class IstasyonActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            sayfaAcildi = false;
             if (IstasyonQr.iptalAdresiMi(url)) {
                 iptalIleCik();
                 return;
@@ -538,6 +762,7 @@ public final class IstasyonActivity extends Activity {
                 view.clearHistory();
             }
             if (!anaCerceveHatasi) {
+                sayfaAcildi = true;
                 zamanlayici.removeCallbacks(yenidenDeneIsi);
                 hataKatmani.setVisibility(View.GONE);
                 istasyonSayfasiHazir(url);

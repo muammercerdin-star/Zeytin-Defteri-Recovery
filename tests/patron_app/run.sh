@@ -32,6 +32,7 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/TezgahWebCrypto.java" \
   "$A/SifreliMetin.java" \
   "$A/FabrikaAnahtari.java" \
+  "$A/PatronBicim.java" \
   "$A/CariModel.java" \
   "$A/CariOnbellek.java" \
   "$A/KantarModel.java" \
@@ -60,7 +61,8 @@ javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$DIR/DepoModelTest.java" \
   "$DIR/RaporModelTest.java" \
   "$DIR/UreticiTelefonTest.java" \
-  "$DIR/KasaOnbellekTest.java"
+  "$DIR/KasaOnbellekTest.java" \
+  "$DIR/PatronBicimTest.java"
 
 CP="$T/classes:$JSON_JAR"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.FabrikaAnahtariTest "$T/vektor.json"
@@ -78,4 +80,5 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.a
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.DepoModelTest "$T/stok.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.RaporModelTest "$T/rapor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.UreticiTelefonTest "$T/telefon.json"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronBicimTest
 python3 -B "$DIR/check_wiring.py"
