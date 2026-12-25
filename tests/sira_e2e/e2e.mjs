@@ -179,7 +179,10 @@ try {
   const ciftciMetin = await ciftci.textContent("body");
   check(ciftciMetin.includes("Kod " + m1.kod) && (await ciftci.textContent("#no")).trim() === "1", "çiftçi kendi kodunu ve sırasını görür");
   check(ciftciMetin.includes("Sıradaki sizsiniz"), "önünde kimse yok");
-  check(!/Örnek|Deneme|480|1\.150|1150/.test(ciftciMetin) && !ciftciMetin.includes(m2.kod) && !ciftciMetin.includes(m3.kod), "çiftçi başkasının adını/kilosunu/kodunu görmez");
+  // Çiftçinin kendi kodu rastgeledir ve içinde "480" ya da "1150" geçebilir; aramadan önce yalnız o çıkarılır.
+  const baskasi = ciftciMetin.replaceAll("Kod " + m1.kod, "Kod");
+  const sizan = (baskasi.match(/Örnek|Deneme|480|1\.150|1150/) || [])[0] || [m2.kod, m3.kod].find((k) => baskasi.includes(k)) || "";
+  check(sizan === "", "çiftçi başkasının adını/kilosunu/kodunu görmez" + (sizan ? ": " + sizan : ""));
   await ciftci.screenshot({ path: cikti + "/3-ciftci.png", fullPage: true });
   await ciftci.goto(SITE + "/" + m1.kod);
   await ciftci.waitForSelector("#yok:not(.gizli)");

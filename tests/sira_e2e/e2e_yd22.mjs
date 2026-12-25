@@ -240,8 +240,13 @@ try {
   console.log("secince", g4); check(g4[0] >= 0 && g4[1] <= g4[2] + 1, "arac secilince kilo kutusu ve rakamlar gorunur");
   check((await kantar.textContent("[data-ki-k4-secili]")).includes("00 TEST 01"), "secili plaka kilo kutusunda"); await al(kantar, "y22-k4sec");
   // YD23: kırmızı dara uyarısı çıkınca son tuş sırası sabit alt bölümün arkasında kalmaz (telefon ve 800x992).
-  for (const [w, h] of [[390, 760], [800, 992]]) {
+  for (const [w, h] of [[390, 760], [360, 640], [800, 992]]) {
     await kantar.setViewportSize({ width: w, height: h });
+    // YD44: telefonda araç seçilince liste katlanır; önce "Aracı değiştir" ile açılır.
+    const degistir = kantar.locator('[data-ki-eylem="k4-arac-degistir"]');
+    if (await degistir.isVisible()) {
+      await degistir.click();
+    }
     await kantar.locator("[data-ki-dara-arac]").first().click();
     await kantar.click('[data-ki-tus="Temizle"]');
     for (const t of "9000") await kantar.click('[data-ki-tus="' + t + '"]');
