@@ -1320,3 +1320,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   Kantar kapalıyken 409, araç sayımına karışma ve sonradan dara ezilmesi riskleri nedeniyle yalnız NET `kg` gönderilir
   (`brut_kg`/`dara_kg` gönderilmez); araç brüt/dara alanları doluysa Box ile birlikte kaydedilmez. Çevrimdışı kuyruk ve
   aynı `#yeni-form`'u kullanan `saha.js` net kiloyu taşır; ayrı form olan havuzcu ekranına eklenmedi.
+- **Denetimde eklenenler:** Kayıt yazıldıktan sonra SMS ve liste yenilemesi sürerken form kilitli kalır (`kilitliBekle`);
+  açık kalırsa ikinci dokunuş yeni `op_id` ile ikinci kayıt açardı. İstek 25 saniyede cevap gelmezse kesilir ve belirsiz
+  sayılır. Belirsiz kaydın satırı listeden düşerse genel kutu çıkar, ekran çıkışsız kilitlenmez. `/kapat` reddedildikten
+  sonra yazılan mal sahibi kaybolmaz; parçalı tutarlılık denetimi bütün parçalar önceden kaydedilmişken de yapılır.
+  Araç seçilmeden alınan dara ilk seçimde korunur. 360×640'ta bütün rakam tuşları sabit alanın üstündedir.
