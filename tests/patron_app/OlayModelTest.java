@@ -4,6 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /** OlayModel: /olaylar cevabının okunması ve Türkçe tek satır metinler. */
@@ -73,6 +76,10 @@ public final class OlayModelTest {
         if (args.length > 0) {
             adliOlaylar(args[0], t1);
         }
+        if (args.length > 1) {
+            uyariKodlariTesti(args[1], t1);
+        }
+        pencereTestleri(t1);
         System.out.println("PASS " + gecen + "/" + toplam + " OlayModel");
         if (gecen != toplam) {
             System.exit(1);
@@ -182,12 +189,174 @@ public final class OlayModelTest {
         String stokJson = "{\"olaylar\":["
                 + "{\"id\":70,\"zaman\":" + t1610 + ",\"kod\":\"STOK_UYARI\",\"eski\":1000,\"yeni\":950,\"stok_tur\":\"TANK\",\"tank_ad\":\"Hak Tankı\"},"
                 + "{\"id\":71,\"zaman\":" + t1705 + ",\"kod\":\"STOK_UYARI\",\"eski\":20,\"yeni\":12,\"stok_tur\":\"TENEKE16\"},"
-                + "{\"id\":72,\"zaman\":" + t1705 + ",\"kod\":\"STOK_UYARI\",\"eski\":15,\"yeni\":4,\"stok_tur\":\"BIDON5\"}"
-                + "],\"okunmamis\":3}";
+                + "{\"id\":72,\"zaman\":" + t1705 + ",\"kod\":\"STOK_UYARI\",\"eski\":15,\"yeni\":4,\"stok_tur\":\"BIDON5\"},"
+                + "{\"id\":73,\"zaman\":" + t1705 + ",\"kod\":\"STOK_UYARI\",\"eski\":10,\"yeni\":6,\"stok_tur\":\"BIDON_YESIL\"}"
+                + "],\"okunmamis\":4}";
         OlayModel sm = OlayModel.oku(stokJson);
         esit("Stok uyarısı · Hak Tankı %95 dolu (950 / 1.000 lt) · 16:10", OlayModel.metin(sm.olaylar.get(0)), "STOK_UYARI tank >%90");
         esit("Stok uyarısı · 16 lt teneke azaldı: 12 adet (eşik 20) · 17:05", OlayModel.metin(sm.olaylar.get(1)), "STOK_UYARI 16 lt teneke");
         esit("Stok uyarısı · 5 lt bidon azaldı: 4 adet (eşik 15) · 17:05", OlayModel.metin(sm.olaylar.get(2)), "STOK_UYARI 5 lt bidon");
+        esit("Stok uyarısı · Yeşil bidon azaldı: 6 adet (eşik 10) · 17:05", OlayModel.metin(sm.olaylar.get(3)), "STOK_UYARI yeşil bidon");
+    }
+
+    private static void uyariKodlariTesti(String olayYolu, long t1) throws Exception {
+        String ham = new String(Files.readAllBytes(Paths.get(olayYolu)), StandardCharsets.UTF_8);
+        JSONObject kok = new JSONObject(ham);
+        JSONArray kodlar = kok.getJSONArray("uyari_kodlari");
+        JSONObject adlar = kok.getJSONObject("olay_adlari");
+        esit(true, kodlar.length() >= 20, "/olaylar ucundan gelebilen en az 20 uyarı kodu");
+        for (int i = 0; i < kodlar.length(); i++) {
+            String kod = kodlar.getString(i);
+            String etiket = OlayModel.etiket(kod);
+            esit(false, etiket.startsWith("Olay:"), kod + " etiketinde 'Olay: KOD' çıkmaz (" + etiket + ")");
+            String satir = metin(100 + i, t1, kod, null, null, null, "ofis1");
+            esit(false, satir.contains("Olay:"), kod + " metninde 'Olay: KOD' çıkmaz (" + satir + ")");
+        }
+        String[] yeniKodlar = {
+                OlayModel.DESTEK_ACILDI,
+                OlayModel.DESTEK_KAPANDI,
+                OlayModel.DESTEK_ISLEM,
+                OlayModel.CIHAZ_EKLENDI,
+                OlayModel.CIHAZ_IPTAL,
+                OlayModel.KAYIT_DUZELTILDI
+        };
+        for (String kod : yeniKodlar) {
+            esit(adlar.getString(kod), OlayModel.etiket(kod), kod + " izHesap.js OLAY_ADLARI ile aynı");
+        }
+        esit("Destek açıldı · Destek · 14:20", metin(201, t1, OlayModel.DESTEK_ACILDI, null, null, null, "Destek"), "DESTEK_ACILDI metni");
+        esit("Destek kapandı · Destek · 14:20", metin(202, t1, OlayModel.DESTEK_KAPANDI, null, null, null, "Destek"), "DESTEK_KAPANDI metni");
+        esit("Sıra 4 · Destek işlemi · Destek · 14:20", metin(203, t1, OlayModel.DESTEK_ISLEM, 4, null, null, "Destek"), "DESTEK_ISLEM metni");
+        esit("Cihaz eklendi · patron · 14:20", metin(204, t1, OlayModel.CIHAZ_EKLENDI, null, null, null, "patron"), "CIHAZ_EKLENDI metni");
+        esit("Cihaz iptal edildi · patron · 14:20", metin(205, t1, OlayModel.CIHAZ_IPTAL, null, null, null, "patron"), "CIHAZ_IPTAL metni");
+        esit("Sıra 8 · Kayıt düzeltildi · ofis1 · 14:20", metin(206, t1, OlayModel.KAYIT_DUZELTILDI, 8, null, null, "ofis1"), "KAYIT_DUZELTILDI metni");
+    }
+
+    private static void pencereTestleri(long t1) throws Exception {
+        // 1) Olay sayısı pencereyi (200) aştığında (450 olay → 3 sayfa) en yeni 200 uyarı gösterilir (450..251).
+        final int toplamOlay = 450;
+        final int[] istekSayisi = {0};
+        OlayModel.SayfaKaynagi kaynak450 = new OlayModel.SayfaKaynagi() {
+            @Override
+            public String getir(long sonra, int limit) {
+                istekSayisi[0]++;
+                JSONArray dizi = new JSONArray();
+                long bas = sonra + 1;
+                long bit = Math.min(toplamOlay, sonra + limit);
+                for (long id = bas; id <= bit; id++) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", id);
+                    o.put("zaman", t1 + id * 1000L);
+                    o.put("kod", OlayModel.IPTAL);
+                    o.put("sira_no", (int) id);
+                    o.put("eski", 100);
+                    o.put("kullanici_adi", "ofis1");
+                    o.put("ad_sifreli", "1.sifreli_" + id);
+                    dizi.put(o);
+                }
+                JSONObject cevap = new JSONObject();
+                cevap.put("olaylar", dizi);
+                cevap.put("okunmamis", 12);
+                return cevap.toString();
+            }
+        };
+        String birlesik450 = OlayModel.sonOlaylariCek(kaynak450, 0, 0, OlayModel.PENCERE);
+        OlayModel m450 = OlayModel.oku(birlesik450);
+        esit(3, istekSayisi[0], "450 olay için 3 sayfa (200+200+50) çekilir");
+        esit(200, m450.olaylar.size(), "pencere aşımında tam 200 olay tutulur");
+        esit(450L, m450.sonId(), "pencere aşımında sonId en yeni (450)");
+        esit(12, m450.okunmamis, "pencere aşımında okunmamis korunur");
+        List<OlayModel.Olay> sirali450 = m450.yenidenEskiye();
+        esit(450L, sirali450.get(0).id, "ekranda en üstte en yeni uyarı (450)");
+        esit(251L, sirali450.get(199).id, "ekranda en altta pencerenin en eskisi (251)");
+        esit("1.sifreli_450", sirali450.get(0).adSifreli, "şifreli ad pencere birleştirmesinde korunur");
+
+        // 2) Normal izler yüzünden kimlikler seyrekse (id 10, 500, 4950, 4990) eski uyarılar kaybolmaz.
+        final long[] seyrekIdler = {10L, 500L, 4950L, 4990L};
+        OlayModel.SayfaKaynagi seyrekKaynak = new OlayModel.SayfaKaynagi() {
+            @Override
+            public String getir(long sonra, int limit) {
+                JSONArray dizi = new JSONArray();
+                for (long id : seyrekIdler) {
+                    if (id > sonra && dizi.length() < limit) {
+                        JSONObject o = new JSONObject();
+                        o.put("id", id);
+                        o.put("zaman", t1);
+                        o.put("kod", OlayModel.CIHAZ_EKLENDI);
+                        o.put("kullanici_adi", "patron");
+                        dizi.put(o);
+                    }
+                }
+                JSONObject cevap = new JSONObject();
+                cevap.put("olaylar", dizi);
+                cevap.put("okunmamis", 1);
+                return cevap.toString();
+            }
+        };
+        OlayModel seyrek = OlayModel.oku(OlayModel.sonOlaylariCek(seyrekKaynak, 0, 4990L, OlayModel.PENCERE));
+        esit(4, seyrek.olaylar.size(), "seyrek kimliklerde 4 uyarının tamamı gelir");
+        esit(4990L, seyrek.yenidenEskiye().get(0).id, "seyrek kimliklerde en yeni (4990) üstte");
+        esit(10L, seyrek.yenidenEskiye().get(3).id, "seyrek kimliklerde en eski (10) kaybolmaz");
+
+        // 3) Tam pencere sınırında (200 olay, 2. sayfa boş) döngü güvenle biter.
+        final int[] tamIstek = {0};
+        OlayModel.SayfaKaynagi tam200 = new OlayModel.SayfaKaynagi() {
+            @Override
+            public String getir(long sonra, int limit) {
+                tamIstek[0]++;
+                JSONArray dizi = new JSONArray();
+                if (sonra < 200) {
+                    for (long id = sonra + 1; id <= Math.min(200, sonra + limit); id++) {
+                        JSONObject o = new JSONObject();
+                        o.put("id", id);
+                        o.put("zaman", t1);
+                        o.put("kod", OlayModel.STOK_UYARI);
+                        dizi.put(o);
+                    }
+                }
+                JSONObject cevap = new JSONObject();
+                cevap.put("olaylar", dizi);
+                cevap.put("okunmamis", 0);
+                return cevap.toString();
+            }
+        };
+        OlayModel m200 = OlayModel.oku(OlayModel.sonOlaylariCek(tam200, 0, 200, OlayModel.PENCERE));
+        esit(2, tamIstek[0], "tam 200 olayda 2 istekte biter (2. boş)");
+        esit(200, m200.olaylar.size(), "tam 200 olay eksiksiz");
+        esit(200L, m200.yenidenEskiye().get(0).id, "tam 200 olayda en yeni 200");
+
+        // 4) EN_COK_SAYFA (50 × 200 = 10.000) aşıldığında bilinenSonId ile son pencereye atlanır.
+        final long asiriToplam = 10500L;
+        OlayModel.SayfaKaynagi asiriKaynak = new OlayModel.SayfaKaynagi() {
+            @Override
+            public String getir(long sonra, int limit) {
+                JSONArray dizi = new JSONArray();
+                long bit = Math.min(asiriToplam, sonra + limit);
+                for (long id = sonra + 1; id <= bit; id++) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", id);
+                    o.put("zaman", t1);
+                    o.put("kod", OlayModel.HAT_DURDU);
+                    dizi.put(o);
+                }
+                JSONObject cevap = new JSONObject();
+                cevap.put("olaylar", dizi);
+                cevap.put("okunmamis", 5);
+                return cevap.toString();
+            }
+        };
+        OlayModel mAsiri = OlayModel.oku(OlayModel.sonOlaylariCek(asiriKaynak, 0, asiriToplam, OlayModel.PENCERE));
+        esit(200, mAsiri.olaylar.size(), "aşırı olayda son 200 tutulur");
+        esit(10500L, mAsiri.yenidenEskiye().get(0).id, "aşırı olayda bilinenSonId ile en yeni 10500 yakalanır");
+        esit(10301L, mAsiri.yenidenEskiye().get(199).id, "aşırı olayda son pencere 10301..10500");
+
+        // 5) sonPencereJson yinelenen id'leri tekilleştirir ve en yenileri bırakır.
+        String p1 = "{\"olaylar\":[{\"id\":1,\"zaman\":1,\"kod\":\"IPTAL\"},{\"id\":2,\"zaman\":2,\"kod\":\"IPTAL\"}],\"okunmamis\":1}";
+        String p2 = "{\"olaylar\":[{\"id\":2,\"zaman\":2,\"kod\":\"IPTAL\"},{\"id\":3,\"zaman\":3,\"kod\":\"IPTAL\"}],\"okunmamis\":3}";
+        OlayModel tekil = OlayModel.oku(OlayModel.sonPencereJson(Arrays.asList(p1, p2), 2));
+        esit(2, tekil.olaylar.size(), "sonPencereJson tekilleştirip son 2'yi tutar");
+        esit(3L, tekil.yenidenEskiye().get(0).id, "sonPencereJson en yeni 3");
+        esit(2L, tekil.yenidenEskiye().get(1).id, "sonPencereJson ikinci 2");
+        esit(3, tekil.okunmamis, "sonPencereJson son sayfanın okunmamis değeri");
     }
 
     private static String metin(long id, long zaman, String kod, Integer no, Double eski, Double yeni, String kim) {

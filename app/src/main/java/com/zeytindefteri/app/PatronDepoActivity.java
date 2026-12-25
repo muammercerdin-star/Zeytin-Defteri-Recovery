@@ -177,10 +177,17 @@ public final class PatronDepoActivity extends Activity {
     private LinearLayout ambalajKarti() {
         LinearLayout kart = YaghaneUi.card(this);
         kart.addView(YaghaneUi.text(this, "TENEKE VE BİDON STOĞU", 12, YaghaneUi.MUTED, true));
-        kart.addView(ambalajSatiri("16 lt teneke", model.teneke16), YaghaneUi.margins(this, -1, -2, 8));
-        kart.addView(ambalajSatiri("5 lt bidon", model.bidon5), YaghaneUi.margins(this, -1, -2, 8));
+        kart.addView(ambalajSatiri(DepoModel.ambalajTuruAdi(DepoModel.AMB_TENEKE16), model.teneke16),
+                YaghaneUi.margins(this, -1, -2, 8));
+        kart.addView(ambalajSatiri(DepoModel.ambalajTuruAdi(DepoModel.AMB_BIDON5), model.bidon5),
+                YaghaneUi.margins(this, -1, -2, 8));
+        if (model.bidonYesil != null) {
+            kart.addView(ambalajSatiri(DepoModel.ambalajTuruAdi(DepoModel.AMB_BIDON_YESIL), model.bidonYesil),
+                    YaghaneUi.margins(this, -1, -2, 8));
+        }
         if (model.digerAmbalaj.hareketVar()) {
-            kart.addView(ambalajSatiri("Diğer ambalaj", model.digerAmbalaj), YaghaneUi.margins(this, -1, -2, 8));
+            kart.addView(ambalajSatiri(DepoModel.ambalajTuruAdi(DepoModel.AMB_DIGER), model.digerAmbalaj),
+                    YaghaneUi.margins(this, -1, -2, 8));
         }
         return kart;
     }

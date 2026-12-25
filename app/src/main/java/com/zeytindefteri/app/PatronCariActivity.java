@@ -148,7 +148,16 @@ public final class PatronCariActivity extends Activity {
             ust.addView(PatronEkran.bilgiKarti(this, "Cari hesaplar", bos), YaghaneUi.margins(this, -1, -2, 14));
             return;
         }
-        if (model.cozulemeyen > 0) {
+        int okunamayanHareket = model.okunamayanHareketSayisi();
+        int okunamayanKisi = model.okunamayanUreticiSayisi();
+        if (okunamayanHareket > 0) {
+            String m = okunamayanHareket + " kayıt bu telefondaki fabrika parolasıyla okunamadı. "
+                    + okunamayanKisi + " kişinin borcu \"Bilinmiyor\" yazar; toplam en az tutardır. Parolayı yeniden girin.";
+            TextView serit = PatronEkran.serit(this, m, YaghaneUi.AMBER, YaghaneUi.AMBER_DIM);
+            serit.setMinHeight(YaghaneUi.dp(this, 48));
+            serit.setOnClickListener(v -> PatronEkran.parolaEkrani(this));
+            ust.addView(serit, YaghaneUi.margins(this, -1, -2, 10));
+        } else if (model.cozulemeyen > 0) {
             String m = model.cozulemeyen + " kayıt bu telefondaki fabrika parolasıyla okunamadı; bakiyeler eksik olabilir. Parolayı yeniden girin.";
             TextView serit = PatronEkran.serit(this, m, YaghaneUi.AMBER, YaghaneUi.AMBER_DIM);
             serit.setMinHeight(YaghaneUi.dp(this, 48));
@@ -177,10 +186,12 @@ public final class PatronCariActivity extends Activity {
         card.addView(YaghaneUi.text(this, "TOPLAM VERESİYE ALACAK", 12, YaghaneUi.MUTED, true));
         String toplam = CariModel.tlYaz(m.toplamVeresiye());
         card.addView(YaghaneUi.text(this, toplam, 32, YaghaneUi.ORANGE, true), YaghaneUi.margins(this, -1, -2, 6));
-        String altYazi = m.borcluSayisi() + " üretici borçlu";
-        if (m.fabrikaninBorcu() > 0) {
-            altYazi = altYazi + " · fabrikanın borcu " + CariModel.tlYaz(m.fabrikaninBorcu());
-        }
+        String altYazi = CariModel.toplamVeresiyeAltYazisi(
+                m.borcluSayisi(),
+                m.fabrikaninBorcu(),
+                m.okunamayanHareketSayisi(),
+                m.okunamayanUreticiSayisi()
+        );
         card.addView(YaghaneUi.text(this, altYazi, 14, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 4));
         card.setContentDescription("Toplam veresiye alacak " + toplam + ". " + altYazi);
         return card;
@@ -227,9 +238,10 @@ public final class PatronCariActivity extends Activity {
         }
         sol.addView(YaghaneUi.text(this, bilgi, 13, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 2));
         r.addView(sol, new LinearLayout.LayoutParams(0, -2, 1));
-        String bakiye = CariModel.bakiyeYaz(s.bakiye);
-        r.addView(YaghaneUi.text(this, bakiye, 17, bakiyeRengi(s.bakiye), true));
-        r.setContentDescription(s.uretici.ad + ", " + bilgi + ", bakiye " + CariModel.bakiyeCumlesi(s.bakiye));
+        String bakiye = CariModel.bakiyeYaz(s.bakiye, s.okunamayan);
+        int renk = s.bakiyeBilinmiyor() ? YaghaneUi.AMBER : bakiyeRengi(s.bakiye);
+        r.addView(YaghaneUi.text(this, bakiye, 17, renk, true));
+        r.setContentDescription(s.uretici.ad + ", " + bilgi + ", bakiye " + CariModel.bakiyeCumlesi(s.bakiye, s.okunamayan));
         final long id = s.uretici.id;
         r.setOnClickListener(v -> PatronUreticiActivity.ac(this, id));
         return r;

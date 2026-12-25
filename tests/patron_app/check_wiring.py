@@ -68,7 +68,7 @@ check('header("Cookie", PatronYanit.CEREZ_ADI + "=" + cerez)' in ist, "çerez Co
 uclar = sorted(set(re.findall(r'"(/api/yaghane/[a-z/-]+)', ist)))
 check(uclar == ["/api/yaghane/ambalaj", "/api/yaghane/bakim", "/api/yaghane/cari", "/api/yaghane/cikis",
                 "/api/yaghane/depo", "/api/yaghane/giris", "/api/yaghane/gun-kapanis", "/api/yaghane/kasa",
-                "/api/yaghane/kokpit", "/api/yaghane/olaylar", "/api/yaghane/olaylar/okundu",
+                "/api/yaghane/kasa-acilis", "/api/yaghane/kokpit", "/api/yaghane/olaylar", "/api/yaghane/olaylar/okundu",
                 "/api/yaghane/patron/ayar", "/api/yaghane/patron/cihaz", "/api/yaghane/pirina",
                 "/api/yaghane/rapor", "/api/yaghane/uretici"],
       "yalnız beklenen GET + mevcut yazma uçları: " + str(uclar))
@@ -99,12 +99,14 @@ for name in YENI + ["PatronCariActivity.java", "PatronDefterActivity.java"]:
     check('"/api/yaghane/cari' not in text and '"/api/yaghane/uretici' not in text and '"/api/yaghane/bakim' not in text, name + ": cari/bakim ucuna doğrudan istek yok")
     check('"/api/yaghane/kasa' not in text and '"/api/yaghane/gun-kapanis' not in text, name + ": kasa ucuna doğrudan istek yok")
 
-# T4b: patron telefonu kasa için YAZMAZ — /kasa ve /gun-kapanis yalnız getir() (GET) ile; POST sayısı hala 5.
+# T4b/YD42: patron telefonu kasa için YAZMAZ — /kasa, /gun-kapanis ve /kasa-acilis yalnız getir() (GET) ile; POST sayısı hala 5.
 kasa_govde = ist[ist.index("String kasaSayfasi("):]
 check('getir("/api/yaghane/kasa?gun="' in kasa_govde and 'getir("/api/yaghane/gun-kapanis?gun="' in kasa_govde
-      and 'getir("/api/yaghane/gun-kapanis?son=1&once="' in kasa_govde, "kasa: yalnız GET uçları")
+      and 'getir("/api/yaghane/gun-kapanis?son=1&once="' in kasa_govde
+      and 'getir("/api/yaghane/kasa-acilis?gun="' in kasa_govde, "kasa: yalnız GET uçları (kasa-acilis dahil)")
+check("KasaOnbellek.acilisGocEksik(" in kasa_govde, "kasa-acilis yalnız 503 GOC_GEREKLI'de eski yola düşer")
 check(not re.search(r"\.(post|put|patch|delete)\(", kasa_govde) and "RequestBody" not in kasa_govde, "kasa bölümünde yazma çağrısı yok")
-check(ist.count('"/api/yaghane/kasa') == 2 and ist.count('"/api/yaghane/gun-kapanis') == 2, "kasa uçları yalnız gün ve aralık GET metotlarında")
+check(ist.count('"/api/yaghane/kasa') == 3 and ist.count('"/api/yaghane/gun-kapanis') == 2, "kasa uçları yalnız gün, aralık ve açılış GET metotlarında")
 
 # ---------------------------------------------------------------- depo
 depo = read("PatronDepo.java")
@@ -172,6 +174,7 @@ check("PatronEkran.giriseDon(this)" in home and "PatronEkran.parolaEkrani(this)"
 
 olay = read("PatronOlaylarActivity.java")
 check("istemci.okundu(son)" in olay and "istemci.olaylar(" in olay, "olay ekranı açılınca okundu")
+check("sonOlayId - PENCERE" not in olay and "OlayModel.sonOlaylariCek(" in ist, "olaylar pencere aşımında son sayfaya ilerler")
 
 bilgi = read("PatronBilgiActivity.java")
 check("Kasa ve cari takibi bu fabrikada henüz açılmamış." in bilgi, "Cari/Kasa bilgi kartı")
@@ -238,8 +241,9 @@ vk = home[home.index("private LinearLayout veresiyeKarti("):]
 check('"VERESİYE ALACAK"' in vk and "go(this, PatronCariActivity.class)" in vk and "KokpitModel.YOK" in vk,
       "Veresiye kartı: dokununca Cari, veri yoksa —")
 check("bugunVeresiye(gun)" in home and "bugunTahsilat(gun)" in home and "borcluSayisi()" in home, "Veresiye kartı: borçlu sayısı, bugünkü veresiye ve tahsilat")
-check("PatronEkran.cariModeli(depo, k)" in defter and "cari.rozet(s.id)" in defter and '"Teslim edilmedi"' in defter,
-      "Defter: rozet CariModel'den (sira_id), teslim edilmediyse 'Teslim edilmedi'")
+check("PatronEkran.cariModeli(depo, k)" in defter and "cari.rozet(s.id)" in defter and '"Teslim edilmedi"' in defter
+      and "cari.parasizTeslimMi(s.id, s.teslim)" in defter and "ROZET_PARASIZ" in defter,
+      "Defter: rozet CariModel'den (sira_id), teslim edilmediyse 'Teslim edilmedi', parasız teslimde 'Parası yazılmadı'")
 check("if (cari != null" in defter, "Defter: kasa kapalı / parola yoksa rozet yok")
 check("cariModeli(PatronDepo depo, KokpitModel k)" in pe and "!k.kasaAcik" in pe[pe.index("static CariModel cariModeli("):], "cariModeli kasa kapalıyken null")
 for name in ["PatronBilgiActivity.java", "PatronCariActivity.java", "PatronKasaActivity.java", "PatronDefterActivity.java",
@@ -401,6 +405,8 @@ check('getir("/api/yaghane/depo' in stok_govde and 'getir("/api/yaghane/ambalaj'
       and 'getir("/api/yaghane/pirina' in stok_govde, "stok: /depo, /ambalaj ve /pirina yalnız getir (GET)")
 check(not re.search(r"\.(post|put|patch|delete)\(", stok_govde) and "RequestBody" not in stok_govde, "stok bölümünde yazma çağrısı yok")
 check("stokOnbellekYaz(String depoJson" in depo and "DepoModel" not in depo, "PatronDepo stok için yalnız ham JSON saklar")
+check("model.bidonYesil != null" in read("PatronDepoActivity.java") and "AMB_BIDON_YESIL" in read("PatronDepoActivity.java"),
+      "PatronDepoActivity: Yeşil bidon yalnız alan gelirse gösterilir")
 psd = read("PatronStokDestek.java")
 check("!k.kasaAcik" in psd and "depo.stokOnbellekSil()" in psd and '"DEPODAKİ YAĞ"' in psd, "PatronStokDestek kasa_acik=0 koruması ve kokpit kartı")
 home_stok = home[home.index("private void stokGerekirseYenile()"):home.index("// ---", home.index("private void stokGerekirseYenile()"))]
@@ -424,6 +430,8 @@ check(not re.search(r"\.(post|put|patch|delete)\(", rapor_govde) and "RequestBod
 check("raporOnbellekYaz(String donem, String raporJson" in depo and "RaporModel" not in depo, "PatronDepo rapor için yalnız ham JSON saklar")
 rapor_act = read("PatronRaporActivity.java")
 check("Arrays.fill(anahtar, (byte) 0)" in rapor_act and "PatronEkran.veriAnahtari(depo, k)" in rapor_act, "PatronRaporActivity veri anahtarını sıfırlar")
+check("YaghaneUi.chooser(" in rapor_act and "RaporModel.donemEtiketi(" in rapor_act and "RaporModel.onbellekUyarMi(" in rapor_act,
+      "PatronRaporActivity: yatay kaydırmalı dönem seçici, web düğme yazıları ve önbellek eşleşmesi")
 check("model = null;" in rapor_act[rapor_act.index("onPause()"):], "PatronRaporActivity onPause sırasında bellekteki modeli temizler")
 for name in ["RaporModel.java", "PatronRaporActivity.java"]:
     t9_text = read(name)

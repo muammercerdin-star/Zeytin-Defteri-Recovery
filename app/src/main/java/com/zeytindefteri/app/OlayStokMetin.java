@@ -26,6 +26,10 @@ final class OlayStokMetin {
             b.append("5 lt bidon azaldı: ");
             b.append(KokpitModel.sayiYaz(o.yeni, 0, 0)).append(" adet (eşik ");
             b.append(KokpitModel.sayiYaz(o.eski, 0, 0)).append(')');
+        } else if ("BIDON_YESIL".equals(o.stokTur)) {
+            b.append("Yeşil bidon azaldı: ");
+            b.append(KokpitModel.sayiYaz(o.yeni, 0, 0)).append(" adet (eşik ");
+            b.append(KokpitModel.sayiYaz(o.eski, 0, 0)).append(')');
         } else if ("TANK".equals(o.stokTur)) {
             String ad = (o.tankAd != null && !o.tankAd.isEmpty()) ? o.tankAd : "Yağ tankı";
             int yuzde = o.eski > 0.0 ? (int) Math.round((o.yeni / o.eski) * 100.0) : 0;

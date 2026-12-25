@@ -120,7 +120,9 @@ public final class PatronDefterActivity extends Activity {
         String ad = k.gorunenAd(s, anahtar);
         TextView adYazi = YaghaneUi.text(this, "  " + ad, 17, YaghaneUi.TEXT, true);
         ust.addView(adYazi, new LinearLayout.LayoutParams(0, -2, 1));
-        ust.addView(YaghaneUi.badge(this, KokpitModel.durumEtiketi(s.durum), durumRengi(s.durum)));
+        boolean teslimDurum = s.teslim && !KokpitModel.IPTAL.equals(s.durum);
+        String durumYazi = teslimDurum ? CariModel.ROZET_TESLIM : KokpitModel.durumEtiketi(s.durum);
+        ust.addView(YaghaneUi.badge(this, durumYazi, durumRengi(s.durum)));
         card.addView(ust);
         StringBuilder alt = new StringBuilder(KokpitModel.kg(s.kg));
         if (s.yagKg != null) {
@@ -142,13 +144,20 @@ public final class PatronDefterActivity extends Activity {
             card.addView(satir, YaghaneUi.margins(this, -1, -2, 8));
             odeme = " Ödeme: " + rozet.getText() + ".";
         }
-        card.setContentDescription("Sıra " + no + ", " + ad + ", " + KokpitModel.durumEtiketi(s.durum) + ". " + alt + "." + odeme);
+        card.setContentDescription("Sıra " + no + ", " + ad + ", " + durumYazi + ". " + alt + "." + odeme);
         return card;
     }
 
-    /** Satırın ödeme rozeti: teslim edilmemiş ve cari kaydı olmayan sıra "Teslim edilmedi". */
+    /**
+     * Satırın ödeme rozeti (YD36): kasa açıkken teslim edilmiş ama hiç geçerli cari satırı olmayan iş
+     * "Teslim edildi · Parası yazılmadı" görünür. Teslim edilmemiş ve cari kaydı olmayan sıra "Teslim edilmedi".
+     */
     private TextView odemeRozeti(CariModel cari, KokpitModel.Satir s) {
         CariModel.Rozet r = cari.rozet(s.id);
+        if (cari.parasizTeslimMi(s.id, s.teslim)) {
+            String metin = CariModel.ROZET_TESLIM + " · " + CariModel.ROZET_PARASIZ;
+            return PatronEkran.rozet(this, metin, YaghaneUi.CORAL, YaghaneUi.ORANGE_DIM);
+        }
         if (r.durum == CariModel.Durum.KAYIT_YOK && !s.teslim) {
             return PatronEkran.rozet(this, "Teslim edilmedi", YaghaneUi.MUTED, YaghaneUi.CARD_LIGHT);
         }

@@ -55,6 +55,33 @@ public final class KasaOnbellekTest {
         bak(son3.equals(Arrays.asList("2026-12-01", "2026-11-30", "2026-11-29")), "son 3 gün listesi (ay geçişi dahil)");
         bak(KasaOnbellek.SAYFA_LIMIT == 500, "sayfa sınırı 500");
 
+        // YD42 İş 1: /kasa-acilis geçerlilik, 503 GOC_GEREKLI düşme kuralı ve paketleme/eski biçim uyumu.
+        bak(KasaOnbellek.acilisGecerli("{\"acilis\":null,\"kasa_gunu\":\"2026-12-05\"}"), "açılış null geçerli");
+        bak(KasaOnbellek.acilisGecerli("{\"acilis\":{\"gun\":\"2026-12-05\",\"veri_sifreli\":\"1.abc\"},\"kasa_gunu\":\"2026-12-05\"}"), "açılış nesneli geçerli");
+        bak(!KasaOnbellek.acilisGecerli("{\"acilis\":\"metin\"}"), "açılış metin ise geçersiz");
+        bak(!KasaOnbellek.acilisGecerli("{\"hata\":\"GOC_GEREKLI\"}") && !KasaOnbellek.acilisGecerli(null) && !KasaOnbellek.acilisGecerli("bozuk"), "bozuk/hatalı açılış geçersiz");
+
+        PatronYanit.Hata goc503 = PatronYanit.hata(503, "{\"hata\":\"GOC_GEREKLI\"}", false);
+        PatronYanit.Hata diger503 = PatronYanit.hata(503, "{\"hata\":\"BAKIM\"}", false);
+        PatronYanit.Hata sunucu500 = PatronYanit.hata(500, null, false);
+        PatronYanit.Hata cevrimdisi = PatronYanit.cevrimdisi();
+        PatronYanit.Hata oturum401 = PatronYanit.hata(401, null, false);
+        bak(KasaOnbellek.acilisGocEksik(goc503), "503 GOC_GEREKLI eski yola düşer");
+        bak(!KasaOnbellek.acilisGocEksik(diger503), "503 başka hata eski yola düşmez");
+        bak(!KasaOnbellek.acilisGocEksik(sunucu500), "500 eski yola düşmez");
+        bak(!KasaOnbellek.acilisGocEksik(cevrimdisi), "çevrimdışı eski yola düşmez");
+        bak(!KasaOnbellek.acilisGocEksik(oturum401), "401 eski yola düşmez");
+        bak(!KasaOnbellek.acilisGocEksik(null), "null hata false");
+
+        String acJson = "{\"acilis\":{\"gun\":\"2026-12-05\",\"veri_sifreli\":\"1.xyz\"},\"kasa_gunu\":\"2026-12-05\"}";
+        String paket = KasaOnbellek.paketle("2026-12-05", s1, "{\"kapanis\":null}", "{\"kapanislar\":[]}", acJson, 123456L);
+        KasaOnbellek.Paket okunan = KasaOnbellek.paketOku(paket);
+        bak(okunan != null && "2026-12-05".equals(okunan.gun) && s1.equals(okunan.kasa) && acJson.equals(okunan.acilis) && okunan.zaman == 123456L, "paket round-trip açılış dahil");
+        String eskiBicim = "{\"gun\":\"2026-12-05\",\"kasa\":\"{\\\"hareketler\\\":[]}\",\"zaman\":99}";
+        KasaOnbellek.Paket eskiOkunan = KasaOnbellek.paketOku(eskiBicim);
+        bak(eskiOkunan != null && eskiOkunan.acilis == null && eskiOkunan.kapanis == null && eskiOkunan.onceki == null, "eski biçimli paket düşmez");
+        bak(KasaOnbellek.paketOku("bozuk") == null && KasaOnbellek.paketOku("{}") == null && KasaOnbellek.paketOku(null) == null, "bozuk paket null döner");
+
         System.out.println((gecen == toplam ? "PASS " : "FAIL ") + gecen + "/" + toplam + " KasaOnbellek");
         if (gecen != toplam) {
             System.exit(1);

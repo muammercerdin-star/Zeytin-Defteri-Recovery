@@ -132,16 +132,30 @@ final class SiraPatronIstemci {
         return metin;
     }
 
-    /** GET /api/yaghane/olaylar?sonra=&limit=. Ham JSON döner ve önbelleğe yazılır. */
+    /** GET /api/yaghane/olaylar?sonra=&limit=. En yeni limit kadar olayı toplayıp ham JSON olarak önbelleğe yazar. */
     String olaylar(long sonra, int limit) throws PatronYanit.Hata {
-        long s = Math.max(0, sonra);
-        int l = Math.max(1, Math.min(200, limit));
-        String metin = getir("/api/yaghane/olaylar?sonra=" + s + "&limit=" + l);
-        if (OlayModel.oku(metin) == null) {
+        return olaylar(sonra, limit, 0);
+    }
+
+    /** GET /api/yaghane/olaylar?sonra=&limit=. Olay sayısı pencereyi aşınca son sayfaya kadar ilerleyip en yenileri tutar. */
+    String olaylar(long sonra, int limit, long bilinenSonId) throws PatronYanit.Hata {
+        try {
+            String birlesik = OlayModel.sonOlaylariCek(new OlayModel.SayfaKaynagi() {
+                @Override
+                public String getir(long s, int l) throws Exception {
+                    return SiraPatronIstemci.this.getir("/api/yaghane/olaylar?sonra=" + s + "&limit=" + l);
+                }
+            }, sonra, bilinenSonId, limit);
+            if (birlesik == null || OlayModel.oku(birlesik) == null) {
+                throw PatronYanit.hata(502, null, false);
+            }
+            depo.olayOnbellekYaz(birlesik, System.currentTimeMillis());
+            return birlesik;
+        } catch (PatronYanit.Hata h) {
+            throw h;
+        } catch (Exception e) {
             throw PatronYanit.hata(502, null, false);
         }
-        depo.olayOnbellekYaz(metin, System.currentTimeMillis());
-        return metin;
     }
 
     /** GET /api/yaghane/bakim: makineler ve son şifreli bakım kayıtları. */
@@ -404,9 +418,22 @@ final class SiraPatronIstemci {
         return metin;
     }
 
+    /** GET /api/yaghane/kasa-acilis?gun=: gün içi şifreli açılış devri (veya null), ham JSON. */
+    String kasaAcilis(String gun) throws PatronYanit.Hata {
+        if (!KasaOnbellek.gecerliGun(gun)) {
+            throw PatronYanit.hata(400, null, false);
+        }
+        String metin = getir("/api/yaghane/kasa-acilis?gun=" + gun);
+        if (!KasaOnbellek.acilisGecerli(metin)) {
+            throw PatronYanit.hata(502, null, false);
+        }
+        return metin;
+    }
+
     /**
-     * Seçilen kasa günü için kasa hareketlerini ve gün sonu kapanışlarını çeker; ham (şifreli) JSON'u önbelleğe yazar.
-     * Hata olursa önbellek değişmez.
+     * Seçilen kasa günü için kasa hareketlerini, gün sonu kapanışlarını ve açılış devrini çeker;
+     * ham (şifreli) JSON'u önbelleğe yazar. /kasa-acilis 503 GOC_GEREKLI dönerse eski yola (önceki kapanış) düşer;
+     * başka hatada eksik veriyi doğruymuş gibi kaydetmez.
      */
     void kasaYenile(String gun, boolean bugunMu) throws PatronYanit.Hata {
         arkaPlandaMi();
@@ -431,8 +458,16 @@ final class SiraPatronIstemci {
         }
         String kapanisJson = kasaKapanis(gun);
         String oncekiJson = kasaOncekiKapanis(gun);
+        String acilisJson = null;
+        try {
+            acilisJson = kasaAcilis(gun);
+        } catch (PatronYanit.Hata h) {
+            if (!KasaOnbellek.acilisGocEksik(h)) {
+                throw h;
+            }
+        }
         String birlesik = KasaOnbellek.birlestir(sayfalar, sonKasaGunu);
-        depo.kasaOnbellekYaz(gun, birlesik, kapanisJson, oncekiJson, System.currentTimeMillis(), bugunMu);
+        depo.kasaOnbellekYaz(gun, birlesik, kapanisJson, oncekiJson, acilisJson, System.currentTimeMillis(), bugunMu);
     }
 
     // ------------------------------------------------------------------ rapor (T9, yalnız GET)
@@ -510,7 +545,9 @@ final class SiraPatronIstemci {
             throw PatronYanit.hata(502, null, false);
         }
         RaporModel.Aralik aralik = RaporModel.donemAraligi(bugun, normDonem);
-        if (!aralik.bas.equals(ilkBas) || !aralik.son.equals(ilkSon)) {
+        String gelenBas = RaporModel.raporBasOku(raporJson);
+        String gelenSon = RaporModel.raporSonOku(raporJson);
+        if (!aralik.bas.equals(gelenBas) || !aralik.son.equals(gelenSon)) {
             raporJson = rapor(aralik.bas, aralik.son);
         }
         boolean kasaAcik = RaporModel.raporAyarAcikMi(raporJson, "kasa_acik");

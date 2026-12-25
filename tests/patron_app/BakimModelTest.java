@@ -65,6 +65,9 @@ public final class BakimModelTest {
         esit(145050L, r0.tutarKurus, "tutar_kurus");
         esit("1.450,50 TL", KokpitModel.tl(r0.tutarKurus / 100.0), "tutar biçimi");
         esit("1 sa 35 dk", BakimModel.sureYazisi(r0.durusDk), "duruş biçimi");
+        esit("Periyodik", BakimModel.turAdi(BakimModel.TUR_PERIYODIK), "turAdi PERIYODIK");
+        esit("Arıza", BakimModel.turAdi(BakimModel.TUR_ARIZA), "turAdi ARIZA");
+        esit("Parça değişimi", BakimModel.turAdi(BakimModel.TUR_PARCA), "turAdi PARCA (web ile aynı)");
 
         BakimModel.Kayit r1 = m.kayitlar.get(1);
         esit(true, r1.iptal, "2. kayıt iptal");

@@ -61,11 +61,15 @@ final class PatronDepo {
     private static final String K_KASA_BUGUN = "kasa_bugun_json";
     private static final String K_KASA_BUGUN_KAPANIS = "kasa_bugun_kapanis_json";
     private static final String K_KASA_BUGUN_ONCEKI = "kasa_bugun_onceki_json";
+    private static final String K_KASA_BUGUN_ACILIS = "kasa_bugun_acilis_json";
+    private static final String K_KASA_BUGUN_PAKET = "kasa_bugun_paket_json";
     private static final String K_KASA_BUGUN_ZAMAN = "kasa_bugun_zaman";
     private static final String K_KASA_GUN = "kasa_secili_gun";
     private static final String K_KASA = "kasa_secili_json";
     private static final String K_KASA_KAPANIS = "kasa_secili_kapanis_json";
     private static final String K_KASA_ONCEKI = "kasa_secili_onceki_json";
+    private static final String K_KASA_ACILIS = "kasa_secili_acilis_json";
+    private static final String K_KASA_PAKET = "kasa_secili_paket_json";
     private static final String K_KASA_ZAMAN = "kasa_secili_zaman";
     private static final String K_RAPOR_DONEM = "rapor_donem";
     private static final String K_RAPOR_JSON = "rapor_json";
@@ -273,36 +277,59 @@ final class PatronDepo {
         }
     }
 
+    private static final String[] RAPOR_DONEM_ANAHTARLARI = {
+            "gun", "dun", "hafta", "buay", "gecenay", "ay", "sezon"
+    };
+
     void raporOnbellekYaz(String donem, String raporJson, String kasaJson, String depoJson,
             String pirinaJson, long zaman) {
-        if (donem == null || raporJson == null) {
+        if (donem == null || !donem.matches("[a-z]+") || raporJson == null) {
             return;
         }
+        String onEk = "rapor_" + donem + "_";
         onbellek().edit()
-                .putString(K_RAPOR_DONEM, donem)
-                .putString(K_RAPOR_JSON, raporJson)
-                .putString(K_RAPOR_KASA, kasaJson)
-                .putString(K_RAPOR_DEPO, depoJson)
-                .putString(K_RAPOR_PIRINA, pirinaJson)
-                .putLong(K_RAPOR_ZAMAN, zaman)
+                .putString(onEk + "json", raporJson)
+                .putString(onEk + "kasa", kasaJson)
+                .putString(onEk + "depo", depoJson)
+                .putString(onEk + "pirina", pirinaJson)
+                .putLong(onEk + "zaman", zaman)
+                // Eski biçimli tek kayıt artık yazılmaz; aynı veri iki kez saklanmasın.
+                .remove(K_RAPOR_DONEM)
+                .remove(K_RAPOR_JSON)
+                .remove(K_RAPOR_KASA)
+                .remove(K_RAPOR_DEPO)
+                .remove(K_RAPOR_PIRINA)
+                .remove(K_RAPOR_ZAMAN)
                 .apply();
     }
 
     RaporKayit raporOnbellek(String donem) {
-        if (donem == null) {
+        if (donem == null || !donem.matches("[a-z]+")) {
             return null;
+        }
+        String onEk = "rapor_" + donem + "_";
+        String rapor = onbellek().getString(onEk + "json", null);
+        if (rapor != null) {
+            return new RaporKayit(
+                    donem,
+                    rapor,
+                    onbellek().getString(onEk + "kasa", null),
+                    onbellek().getString(onEk + "depo", null),
+                    onbellek().getString(onEk + "pirina", null),
+                    onbellek().getLong(onEk + "zaman", 0L)
+            );
         }
         String kayitli = onbellek().getString(K_RAPOR_DONEM, null);
         if (!donem.equals(kayitli)) {
             return null;
         }
-        String rapor = onbellek().getString(K_RAPOR_JSON, null);
-        if (rapor == null) {
+        String eskiRapor = onbellek().getString(K_RAPOR_JSON, null);
+        if (eskiRapor == null) {
             return null;
         }
         return new RaporKayit(
                 kayitli,
-                rapor,
+                eskiRapor,
                 onbellek().getString(K_RAPOR_KASA, null),
                 onbellek().getString(K_RAPOR_DEPO, null),
                 onbellek().getString(K_RAPOR_PIRINA, null),
@@ -311,14 +338,22 @@ final class PatronDepo {
     }
 
     void raporOnbellekSil() {
-        onbellek().edit()
+        SharedPreferences.Editor ed = onbellek().edit()
                 .remove(K_RAPOR_DONEM)
                 .remove(K_RAPOR_JSON)
                 .remove(K_RAPOR_KASA)
                 .remove(K_RAPOR_DEPO)
                 .remove(K_RAPOR_PIRINA)
-                .remove(K_RAPOR_ZAMAN)
-                .apply();
+                .remove(K_RAPOR_ZAMAN);
+        for (String d : RAPOR_DONEM_ANAHTARLARI) {
+            String onEk = "rapor_" + d + "_";
+            ed.remove(onEk + "json")
+                    .remove(onEk + "kasa")
+                    .remove(onEk + "depo")
+                    .remove(onEk + "pirina")
+                    .remove(onEk + "zaman");
+        }
+        ed.apply();
     }
 
     /** Cari önbelleği (T3b): ham üretici ve hareket JSON'u (şifreli), son alım ve son tam yenileme zamanı. */
@@ -367,69 +402,117 @@ final class PatronDepo {
                 .apply();
     }
 
-    /** Kasa önbelleği (T4b): seçili ya da bugünkü günün ham şifreli /kasa ve /gun-kapanis JSON'ları. */
+    /** Kasa önbelleği (T4b/YD42): seçili ya da bugünkü günün ham şifreli /kasa, /gun-kapanis ve /kasa-acilis JSON'ları. */
     static final class KasaKayit {
         final String gun;
         final String kasa;
         final String kapanis;
         final String onceki;
+        final String acilis;
         final long zaman;
 
         KasaKayit(String gun, String kasa, String kapanis, String onceki, long zaman) {
+            this(gun, kasa, kapanis, onceki, null, zaman);
+        }
+
+        KasaKayit(String gun, String kasa, String kapanis, String onceki, String acilis, long zaman) {
             this.gun = gun;
             this.kasa = kasa;
             this.kapanis = kapanis;
             this.onceki = onceki;
+            this.acilis = acilis;
             this.zaman = zaman;
         }
     }
 
     /** Ham (şifreli) kasa ve kapanış cevaplarını yazar; çözülmüş veri buraya gelmez. */
     void kasaOnbellekYaz(String gun, String kasaJson, String kapanisJson, String oncekiJson, long zaman, boolean bugunMu) {
+        kasaOnbellekYaz(gun, kasaJson, kapanisJson, oncekiJson, null, zaman, bugunMu);
+    }
+
+    /** Ham (şifreli) kasa, kapanış ve açılış devri cevaplarını yazar; çözülmüş veri buraya gelmez. */
+    void kasaOnbellekYaz(String gun, String kasaJson, String kapanisJson, String oncekiJson,
+            String acilisJson, long zaman, boolean bugunMu) {
         if (gun == null || kasaJson == null) {
             return;
         }
+        String paket = KasaOnbellek.paketle(gun, kasaJson, kapanisJson, oncekiJson, acilisJson, zaman);
         SharedPreferences.Editor ed = onbellek().edit();
+        if (paket == null) {
+            return;
+        }
+        // Bir gün tek pakette durur; eski biçimli ayrı alanlar yalnız okunur, yeni kayıtta silinir.
         if (bugunMu) {
-            ed.putString(K_KASA_BUGUN_GUN, gun)
-                    .putString(K_KASA_BUGUN, kasaJson)
-                    .putString(K_KASA_BUGUN_KAPANIS, kapanisJson)
-                    .putString(K_KASA_BUGUN_ONCEKI, oncekiJson)
-                    .putLong(K_KASA_BUGUN_ZAMAN, zaman);
+            ed.putString(K_KASA_BUGUN_PAKET, paket)
+                    .remove(K_KASA_BUGUN_GUN)
+                    .remove(K_KASA_BUGUN)
+                    .remove(K_KASA_BUGUN_KAPANIS)
+                    .remove(K_KASA_BUGUN_ONCEKI)
+                    .remove(K_KASA_BUGUN_ACILIS)
+                    .remove(K_KASA_BUGUN_ZAMAN);
         } else {
-            ed.putString(K_KASA_GUN, gun)
-                    .putString(K_KASA, kasaJson)
-                    .putString(K_KASA_KAPANIS, kapanisJson)
-                    .putString(K_KASA_ONCEKI, oncekiJson)
-                    .putLong(K_KASA_ZAMAN, zaman);
+            ed.putString(K_KASA_PAKET, paket)
+                    .remove(K_KASA_GUN)
+                    .remove(K_KASA)
+                    .remove(K_KASA_KAPANIS)
+                    .remove(K_KASA_ONCEKI)
+                    .remove(K_KASA_ACILIS)
+                    .remove(K_KASA_ZAMAN);
         }
         ed.apply();
     }
 
-    /** Verilen gün için ham kasa önbelleği; yoksa null. */
+    /** Verilen gün için ham kasa önbelleği; yoksa null. Eski biçimli (acilis alansız) kayıtları da okur. */
     KasaKayit kasaOnbellek(String gun) {
         if (gun == null) {
             return null;
+        }
+        KasaKayit bugunKayit = kasaPaketOku(K_KASA_BUGUN_PAKET, gun);
+        if (bugunKayit != null) {
+            return bugunKayit;
         }
         String bugun = onbellek().getString(K_KASA_BUGUN_GUN, null);
         if (gun.equals(bugun)) {
             String k = onbellek().getString(K_KASA_BUGUN, null);
             if (k != null) {
-                return new KasaKayit(gun, k, onbellek().getString(K_KASA_BUGUN_KAPANIS, null),
+                return new KasaKayit(
+                        gun,
+                        k,
+                        onbellek().getString(K_KASA_BUGUN_KAPANIS, null),
                         onbellek().getString(K_KASA_BUGUN_ONCEKI, null),
-                        onbellek().getLong(K_KASA_BUGUN_ZAMAN, 0L));
+                        onbellek().getString(K_KASA_BUGUN_ACILIS, null),
+                        onbellek().getLong(K_KASA_BUGUN_ZAMAN, 0L)
+                );
             }
+        }
+        KasaKayit seciliKayit = kasaPaketOku(K_KASA_PAKET, gun);
+        if (seciliKayit != null) {
+            return seciliKayit;
         }
         String secili = onbellek().getString(K_KASA_GUN, null);
         if (gun.equals(secili)) {
             String k = onbellek().getString(K_KASA, null);
             if (k != null) {
-                return new KasaKayit(gun, k, onbellek().getString(K_KASA_KAPANIS, null),
+                return new KasaKayit(
+                        gun,
+                        k,
+                        onbellek().getString(K_KASA_KAPANIS, null),
                         onbellek().getString(K_KASA_ONCEKI, null),
-                        onbellek().getLong(K_KASA_ZAMAN, 0L));
+                        onbellek().getString(K_KASA_ACILIS, null),
+                        onbellek().getLong(K_KASA_ZAMAN, 0L)
+                );
             }
         }
         return null;
+    }
+
+    private KasaKayit kasaPaketOku(String anahtar, String gun) {
+        String ham = onbellek().getString(anahtar, null);
+        KasaOnbellek.Paket p = KasaOnbellek.paketOku(ham);
+        if (p == null || !gun.equals(p.gun)) {
+            return null;
+        }
+        return new KasaKayit(p.gun, p.kasa, p.kapanis, p.onceki, p.acilis, p.zaman);
     }
 
     /** Kasa kapatılınca kasa önbelleği de silinir. */
@@ -439,11 +522,15 @@ final class PatronDepo {
                 .remove(K_KASA_BUGUN)
                 .remove(K_KASA_BUGUN_KAPANIS)
                 .remove(K_KASA_BUGUN_ONCEKI)
+                .remove(K_KASA_BUGUN_ACILIS)
+                .remove(K_KASA_BUGUN_PAKET)
                 .remove(K_KASA_BUGUN_ZAMAN)
                 .remove(K_KASA_GUN)
                 .remove(K_KASA)
                 .remove(K_KASA_KAPANIS)
                 .remove(K_KASA_ONCEKI)
+                .remove(K_KASA_ACILIS)
+                .remove(K_KASA_PAKET)
                 .remove(K_KASA_ZAMAN)
                 .apply();
     }

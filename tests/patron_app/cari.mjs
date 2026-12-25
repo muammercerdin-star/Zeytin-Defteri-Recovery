@@ -188,6 +188,7 @@ for (const u of ureticiler) {
 }
 const b = C.borclular(ureticiler, hareketler);
 const tumu = C.bakiye(hareketler);
+const okunamayan = Object.fromEntries(C.okunamayanHaritasi(hareketler).entries());
 
 const uretici = {};
 for (const u of ureticiler) {
@@ -203,7 +204,11 @@ for (const u of ureticiler) {
     eksik: bak.eksik,
     bakiye_yaz: C.bakiyeYaz(bak.kurus),
     bakiye_cumlesi: C.bakiyeCumlesi(bak.kurus),
-    ozet: { ...oz, son_odeme_yaz: oz.sonOdeme ? C.uzunTarih(oz.sonOdeme) : null },
+    ozet: {
+      ...oz,
+      son_odeme_yaz: oz.sonOdeme ? C.uzunTarih(oz.sonOdeme) : null,
+      odeme_sekli_yazi: C.odemeSekliYazi(oz),
+    },
     ekstre: C.ekstre(hs).map((s) => ({
       id: s.h.id,
       borc: s.borc,
@@ -218,9 +223,17 @@ for (const u of ureticiler) {
 }
 
 const rozetler = {};
+const odemeRozetleri = {};
 for (const id of ornek.siralar) {
   const r = rozet(id);
   rozetler[id] = { ...r, metin: rozetMetni(r) };
+  const siraH = hareketler.filter((h) => h.sira_id !== null && h.sira_id !== undefined && Number(h.sira_id) === Number(id) && !h.silindi);
+  odemeRozetleri[id] = {
+    teslim_var: C.odemeRozetleri(true, siraH),
+    teslim_yok: C.odemeRozetleri(false, siraH),
+    kapali_teslim_var: C.odemeRozetleri(true, null),
+    kapali_teslim_yok: C.odemeRozetleri(false, null),
+  };
 }
 
 const tl = ornek.tl.map((k) => ({ kurus: k, tutar: C.tutarYaz(k), tl: C.tlYaz(k), bakiye: C.bakiyeYaz(k), cumle: C.bakiyeCumlesi(k) }));
@@ -241,8 +254,10 @@ const sonuc = {
     fabrikanin_borcu: fabrikaninBorcu,
     bakiye_tumu: tumu.kurus,
     eksik_tumu: tumu.eksik,
+    okunamayan,
     uretici,
     rozetler,
+    odeme_rozetleri: odemeRozetleri,
     bugun_tahsilat: bugunTahsilat(ornek.gun),
     bugun_veresiye: bugunVeresiye(ornek.gun),
     tl,

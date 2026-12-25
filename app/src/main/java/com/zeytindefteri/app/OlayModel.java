@@ -3,6 +3,8 @@ package com.zeytindefteri.app;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -30,6 +32,23 @@ final class OlayModel {
     static final String SMS_DURDU = "SMS_DURDU";
     static final String BAKIM_UYARI = "BAKIM_UYARI";
     static final String ARIZA_KAYDI = "ARIZA_KAYDI";
+    /** /olaylar ucundan gelebilen ek denetim kodları (iz.mjs UYARI_OLAY_KOSULU). */
+    static final String DESTEK_ACILDI = "DESTEK_ACILDI";
+    static final String DESTEK_KAPANDI = "DESTEK_KAPANDI";
+    static final String DESTEK_ISLEM = "DESTEK_ISLEM";
+    static final String CIHAZ_EKLENDI = "CIHAZ_EKLENDI";
+    static final String CIHAZ_IPTAL = "CIHAZ_IPTAL";
+    static final String KAYIT_DUZELTILDI = "KAYIT_DUZELTILDI";
+
+    /** Bir istekte en çok bu kadar olay (sunucu sınırı 200). */
+    static final int PENCERE = 200;
+    /** Pencere aşımında sayfalama üst sınırı (50 × 200 = 10.000 uyarı). */
+    static final int EN_COK_SAYFA = 50;
+
+    /** Bir sayfa olay JSON'u getiren kaynak (ağ ya da test taklidi). */
+    interface SayfaKaynagi {
+        String getir(long sonra, int limit) throws Exception;
+    }
 
     /** Patron bildiriminin kilit ekranı (herkese açık) sürümü: içerik yok (Faz 3). */
     static final String KILIT_METNI = "Yağhane: yeni uyarı";
@@ -288,7 +307,115 @@ final class OlayModel {
         if (ARIZA_KAYDI.equals(kod)) {
             return "Arıza kaydı";
         }
+        if (DESTEK_ACILDI.equals(kod)) {
+            return "Destek açıldı";
+        }
+        if (DESTEK_KAPANDI.equals(kod)) {
+            return "Destek kapandı";
+        }
+        if (DESTEK_ISLEM.equals(kod)) {
+            return "Destek işlemi";
+        }
+        if (CIHAZ_EKLENDI.equals(kod)) {
+            return "Cihaz eklendi";
+        }
+        if (CIHAZ_IPTAL.equals(kod)) {
+            return "Cihaz iptal edildi";
+        }
+        if (KAYIT_DUZELTILDI.equals(kod)) {
+            return "Kayıt düzeltildi";
+        }
         return kod == null || kod.isEmpty() ? "Olay" : "Olay: " + kod;
+    }
+
+    /**
+     * Birden fazla ham /olaylar JSON sayfasını birleştirir, kimliğe göre tekilleştirir ve en yeni (kimliği en büyük)
+     * pencere kadar olayı artan kimlik sırasıyla ham JSON olarak döner. Şifreli alanlar (ad_sifreli) çözülmeden korunur.
+     */
+    static String sonPencereJson(List<String> sayfalar, int pencere) {
+        int sinir = Math.max(1, pencere);
+        Map<Long, JSONObject> sirali = new TreeMap<>();
+        int okunmamis = 0;
+        if (sayfalar != null) {
+            for (String s : sayfalar) {
+                if (s == null) {
+                    continue;
+                }
+                try {
+                    JSONObject o = new JSONObject(s);
+                    okunmamis = (int) KokpitModel.uzun(o, "okunmamis", okunmamis);
+                    JSONArray dizi = o.optJSONArray("olaylar");
+                    if (dizi == null) {
+                        continue;
+                    }
+                    for (int i = 0; i < dizi.length(); i++) {
+                        JSONObject x = dizi.optJSONObject(i);
+                        if (x == null) {
+                            continue;
+                        }
+                        long id = KokpitModel.uzun(x, "id", 0);
+                        if (id > 0) {
+                            sirali.put(id, x);
+                        }
+                    }
+                } catch (Exception e) {
+                    continue;
+                }
+            }
+        }
+        List<JSONObject> tumu = new ArrayList<>(sirali.values());
+        int bas = Math.max(0, tumu.size() - sinir);
+        JSONArray outDizi = new JSONArray();
+        for (int i = bas; i < tumu.size(); i++) {
+            outDizi.put(tumu.get(i));
+        }
+        JSONObject out = new JSONObject();
+        try {
+            out.put("olaylar", outDizi);
+            out.put("okunmamis", okunmamis);
+        } catch (Exception e) {
+            return "{\"olaylar\":[],\"okunmamis\":0}";
+        }
+        return out.toString();
+    }
+
+    /**
+     * /api/yaghane/olaylar eskiden yeniye (ORDER BY id LIMIT ?) döner. Olay sayısı pencereyi aştığında tek istek
+     * en eski olayları getirir; bu yardımcı son sayfaya kadar ilerleyip en yeni pencere kadar olayı toplar.
+     */
+    static String sonOlaylariCek(SayfaKaynagi kaynak, long baslangicSonra, long bilinenSonId, int pencere)
+            throws Exception {
+        int l = Math.max(1, Math.min(PENCERE, pencere));
+        long sonra = Math.max(0, baslangicSonra);
+        List<String> sayfalar = new ArrayList<>();
+        boolean siniraDayandi = false;
+        for (int i = 0; i < EN_COK_SAYFA; i++) {
+            String sayfa = kaynak.getir(sonra, l);
+            OlayModel m = oku(sayfa);
+            if (m == null) {
+                return null;
+            }
+            sayfalar.add(sayfa);
+            if (m.olaylar.size() < l) {
+                break;
+            }
+            long son = m.sonId();
+            if (son <= sonra) {
+                break;
+            }
+            sonra = son;
+            if (i == EN_COK_SAYFA - 1) {
+                siniraDayandi = true;
+            }
+        }
+        if (siniraDayandi && bilinenSonId > sonra) {
+            long atla = Math.max(sonra, bilinenSonId - l);
+            String sonSayfa = kaynak.getir(atla, l);
+            if (oku(sonSayfa) != null) {
+                sayfalar.add(sonSayfa);
+            }
+        }
+        return sonPencereJson(sayfalar, l);
     }
 
     /**

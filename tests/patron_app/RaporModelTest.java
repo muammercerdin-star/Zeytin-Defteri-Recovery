@@ -264,6 +264,64 @@ public final class RaporModelTest {
         esit(RaporModel.depoHareketSayisi(birlesik), 2, "depo sayfa birleştirme 2 hareket");
         esit(RaporModel.depoSonKimlik(birlesik), 11L, "depo son kimlik 11");
 
+        // 4) YD42 İş 5: Dönem düğme yazıları, ayın 1'i / yılbaşı / Şubat aralıkları ve önbellek eşleşmesi.
+        JSONArray webDonemler = kok.getJSONArray("donemler");
+        esit(RaporModel.DONEMLER.length, webDonemler.length(), "dönem sayısı web ile aynı (ozel hariç 7)");
+        esit(RaporModel.donemNormalize("ozel"), RaporModel.DONEM_GUN, "Tarih seç (ozel) eklenmedi");
+        for (int i = 0; i < webDonemler.length(); i++) {
+            JSONObject d = webDonemler.getJSONObject(i);
+            String id = d.getString("id");
+            esit(RaporModel.DONEMLER[i], id, "dönem sırası[" + i + "]");
+            esit(RaporModel.donemAdi(id), d.getString("ad"), "donemAdi " + id);
+            esit(RaporModel.donemEtiketi(id), d.getString("etiket"), "donemEtiketi " + id);
+        }
+        JSONArray aralikTestleri = kok.getJSONArray("aralik_testleri");
+        for (int i = 0; i < aralikTestleri.length(); i++) {
+            JSONObject t = aralikTestleri.getJSONObject(i);
+            String bugun = t.getString("bugun");
+            String donem = t.getString("donem");
+            JSONObject ba = t.getJSONObject("aralik");
+            RaporModel.Aralik ja = RaporModel.donemAraligi(bugun, donem);
+            String etiket = bugun + "/" + donem;
+            esit(ja.bas, ba.getString("bas"), etiket + " bas");
+            esit(ja.son, ba.getString("son"), etiket + " son");
+            esit(ja.gunSayisi, ba.getInt("gunSayisi"), etiket + " gunSayisi");
+            esit(ja.ad, ba.getString("ad"), etiket + " ad");
+        }
+        // Dün ve Geçen ay için bitiş günü bugün değildir; bugünkü kayıtlar süzülür.
+        RaporModel.Aralik yilbasiDun = RaporModel.donemAraligi("2027-01-01", RaporModel.DONEM_DUN);
+        esit(yilbasiDun.bas, "2026-12-31", "yılbaşı dün bas=2026-12-31");
+        esit(yilbasiDun.son, "2026-12-31", "yılbaşı dün son=2026-12-31");
+        RaporModel.Aralik yilbasiGecenAy = RaporModel.donemAraligi("2027-01-01", RaporModel.DONEM_GECEN_AY);
+        esit(yilbasiGecenAy.bas, "2026-12-01", "yılbaşı geçen ay bas=2026-12-01");
+        esit(yilbasiGecenAy.son, "2026-12-31", "yılbaşı geçen ay son=2026-12-31");
+        RaporModel.Aralik ayinBiriGecenAy = RaporModel.donemAraligi("2026-12-01", RaporModel.DONEM_GECEN_AY);
+        esit(ayinBiriGecenAy.bas, "2026-11-01", "ayın 1'i geçen ay bas=2026-11-01");
+        esit(ayinBiriGecenAy.son, "2026-11-30", "ayın 1'i geçen ay son=2026-11-30");
+        esit(ayinBiriGecenAy.gunSayisi, 30, "ayın 1'i geçen ay 30 gün");
+
+        // Önbellek başka dönemin ya da başka günün yerine gösterilmez.
+        String bugunRapor = "{\"bugun\":\"2026-12-08\",\"bas\":\"2026-12-08\",\"son\":\"2026-12-08\",\"gunler\":[]}";
+        String dunRapor = "{\"bugun\":\"2026-12-08\",\"bas\":\"2026-12-07\",\"son\":\"2026-12-07\",\"gunler\":[]}";
+        String gecenAyRapor = "{\"bugun\":\"2026-12-08\",\"bas\":\"2026-11-01\",\"son\":\"2026-11-30\",\"gunler\":[]}";
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_GUN, bugunRapor, "2026-12-08"), true, "bugün önbelleği bugüne uyar");
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_DUN, bugunRapor, "2026-12-08"), false, "bugün önbelleği Dün yerine gösterilmez");
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_DUN, dunRapor, "2026-12-08"), true, "dün önbelleği Dün'e uyar");
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_DUN, dunRapor, "2026-12-09"), false, "ertesi gün eski Dün önbelleği gösterilmez");
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_GUN, bugunRapor, "2026-12-07"), true, "kokpit dünkü kalsa da taze rapor gösterilir");
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_GECEN_AY, gecenAyRapor, "2026-12-08"), true, "geçen ay önbelleği Geçen ay'a uyar");
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_BU_AY, gecenAyRapor, "2026-12-08"), false, "geçen ay önbelleği Bu ay yerine gösterilmez");
+        esit(RaporModel.onbellekUyarMi(RaporModel.DONEM_GECEN_AY, gecenAyRapor, null), true, "çevrimdışı (beklenenBugun null) uyumlu önbellek kullanılır");
+
+        // Rapor JSON'unda aralık dışı günler gelse bile günlük liste yalnız [bas, son] içini gösterir.
+        String karisikDun = "{\"bugun\":\"2026-12-08\",\"bas\":\"2026-12-07\",\"son\":\"2026-12-07\",\"gunler\":["
+                + "{\"gun\":\"2026-12-08\",\"islenen\":5,\"islenen_kg\":1000,\"yag_kg\":200,\"yagli_kg\":1000},"
+                + "{\"gun\":\"2026-12-07\",\"islenen\":2,\"islenen_kg\":400,\"yag_kg\":80,\"yagli_kg\":400}]}";
+        RaporModel dunModel = RaporModel.kur(RaporModel.DONEM_DUN, karisikDun, kasaJson, cariJson,
+                depoJson, pirinaJson, null, "litre", "05:00", true, true, false, veriAnahtari, kisaAd);
+        esit(dunModel != null && dunModel.isletme.gunler.size() == 1, true, "Dün günlük listede yalnız 1 gün");
+        esit(dunModel.isletme.gunler.get(0).gun, "2026-12-07", "Dün günlük listede bugünkü satır dışlandı");
+
         Arrays.fill(veriAnahtari, (byte) 0);
         Arrays.fill(sir, (byte) 0);
         System.out.println("PASS: " + gecti + " T9 RaporModel ortak web↔Android doğrulaması");

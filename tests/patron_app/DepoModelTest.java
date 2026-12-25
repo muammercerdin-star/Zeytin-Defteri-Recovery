@@ -1,7 +1,13 @@
 package com.zeytindefteri.app;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 /**
- * T5 — DepoModel ve OlayStokMetin saf Java birim testleri (sabit, deterministik örneklerle).
+ * T5 + YD42 — DepoModel ve OlayStokMetin saf Java birim testleri (web/sira/yaghane/js/stokHesap.js ile ortak doğrulama).
  */
 public final class DepoModelTest {
     private static int n;
@@ -17,7 +23,7 @@ public final class DepoModelTest {
         }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         esit(null, DepoModel.oku(null, null, null), "null JSON -> null");
         esit(null, DepoModel.oku("{bozuk", null, null), "bozuk JSON -> null");
         esit(false, DepoModel.depoGecerli("{\"hata\":\"GOC_GEREKLI\"}"), "503 gövdesi depoGecerli false");
@@ -60,6 +66,7 @@ public final class DepoModelTest {
         esit(true, m.teneke16.uyari, "16 lt teneke eşik altı uyarı");
         esit(40, m.bidon5.mevcut, "5 lt bidon mevcut 40");
         esit(false, m.bidon5.uyari, "5 lt bidon normal");
+        esit(null, m.bidonYesil, "BIDON_YESIL alanı gelmezse null (satır çıkmaz)");
         esit(2, m.uyariSayisi(), "toplam uyarı sayısı (1 tank + 1 teneke)");
         esit(4.5, m.pirinaBugunTon, "bugünkü pirina 4.5 ton");
         esit(12.75, m.pirinaToplamTon, "toplam pirina 12.75 ton");
@@ -69,6 +76,74 @@ public final class DepoModelTest {
         esit("1.105,5 lt", DepoModel.litreYaz(1105.5), "litre biçimi");
         esit("12,75 ton", DepoModel.tonYaz(12.75), "ton biçimi");
 
+        // YD42 İş 2: BIDON_YESIL sunucu cevabında varsa okunur, eşik ve uyarı kuralı web ile aynı.
+        String yesilBosDepo = "{\"kasa_acik\":true,\"tanklar\":[],\"emanetler\":[],\"emanet_toplam_lt\":0}";
+        String yesilAmb = "{\"kasa_acik\":true,\"stok\":{"
+                + "\"TENEKE16\":{\"giris\":0,\"cikis\":0,\"mevcut\":0,\"esik\":20,\"uyari\":false},"
+                + "\"BIDON5\":{\"giris\":0,\"cikis\":0,\"mevcut\":0,\"esik\":20,\"uyari\":false},"
+                + "\"BIDON_YESIL\":{\"giris\":20,\"cikis\":14,\"mevcut\":6}}}";
+        DepoModel ym = DepoModel.oku(yesilBosDepo, yesilAmb, null);
+        esit(true, ym != null && ym.bidonYesil != null, "BIDON_YESIL okunur");
+        esit(6, ym.bidonYesil.mevcut, "yeşil bidon mevcut 6");
+        esit(Integer.valueOf(10), ym.bidonYesil.esik, "yeşil bidon varsayılan eşik 10");
+        esit(true, ym.bidonYesil.uyari, "yeşil bidon 6 < 10 ve hareket var → uyarı");
+        esit(1, ym.uyariSayisi(), "yeşil bidon uyarısı uyariSayisi'na girer");
+        esit(true, ym.veriVar(), "yalnız yeşil bidon hareketi varken veriVar true");
+
+        String yesilEsikNullAmb = "{\"kasa_acik\":true,\"stok\":{"
+                + "\"BIDON_YESIL\":{\"giris\":5,\"cikis\":3,\"mevcut\":2,\"esik\":null}}}";
+        DepoModel ymNullEsik = DepoModel.oku(yesilBosDepo, yesilEsikNullAmb, null);
+        esit(true, ymNullEsik != null && ymNullEsik.bidonYesil != null, "esik:null yeşil bidon okunur");
+        esit(null, ymNullEsik.bidonYesil.esik, "açık esik:null korunur");
+        esit(false, ymNullEsik.bidonYesil.uyari, "esik:null iken uyarı false");
+
+        if (args.length > 0) {
+            webStokDogrula(args[0]);
+        }
+
         System.out.println("PASS: " + n + " DepoModel kontrolü");
+    }
+
+    private static void webStokDogrula(String yol) throws Exception {
+        String ham = new String(Files.readAllBytes(Paths.get(yol)), StandardCharsets.UTF_8);
+        JSONObject v = new JSONObject(ham);
+        JSONObject adlar = v.getJSONObject("adlar");
+        esit(adlar.getString("TENEKE16"), DepoModel.ambalajTuruAdi(DepoModel.AMB_TENEKE16), "web ad TENEKE16");
+        esit(adlar.getString("BIDON5"), DepoModel.ambalajTuruAdi(DepoModel.AMB_BIDON5), "web ad BIDON5");
+        esit(adlar.getString("BIDON_YESIL"), DepoModel.ambalajTuruAdi(DepoModel.AMB_BIDON_YESIL), "web ad BIDON_YESIL");
+        esit(adlar.getString("DIGER"), DepoModel.ambalajTuruAdi(DepoModel.AMB_DIGER), "web ad DIGER");
+
+        String bosDepo = "{\"kasa_acik\":true,\"tanklar\":[],\"emanetler\":[],\"emanet_toplam_lt\":0}";
+        JSONObject sen = v.getJSONObject("senaryolar");
+        String[] adListesi = {"varsayilan_uyari", "varsayilan_yeterli", "hareketsiz", "ozel_esik"};
+        for (String ad : adListesi) {
+            JSONObject beklenenYesil = sen.getJSONObject(ad).getJSONObject("BIDON_YESIL");
+            JSONObject hamYesil = new JSONObject();
+            hamYesil.put("giris", beklenenYesil.getInt("giris"));
+            hamYesil.put("cikis", beklenenYesil.getInt("cikis"));
+            hamYesil.put("mevcut", beklenenYesil.getInt("mevcut"));
+            if ("ozel_esik".equals(ad)) {
+                hamYesil.put("esik", beklenenYesil.getInt("esik"));
+            }
+            JSONObject ambObj = new JSONObject();
+            ambObj.put("stok", new JSONObject().put("BIDON_YESIL", hamYesil));
+            DepoModel dm = DepoModel.oku(bosDepo, ambObj.toString(), null);
+            esit(true, dm != null && dm.bidonYesil != null, ad + ": bidonYesil dolu");
+            esit(beklenenYesil.getInt("mevcut"), dm.bidonYesil.mevcut, ad + ": mevcut web ile aynı");
+            esit(Integer.valueOf(beklenenYesil.getInt("esik")), dm.bidonYesil.esik, ad + ": esik web ile aynı");
+            esit(beklenenYesil.getBoolean("uyari"), dm.bidonYesil.uyari, ad + ": uyari web ile aynı");
+        }
+
+        JSONObject depoObj = new JSONObject();
+        depoObj.put("tanklar", v.getJSONArray("tanklar"));
+        DepoModel tm = DepoModel.oku(depoObj.toString(), null, null);
+        esit(v.getDouble("aktif_tank_toplam_lt"), tm.toplamDepoLt(), "aktif tank toplamı web ile aynı (pasif hariç)");
+        JSONArray td = v.getJSONArray("tank_durumlari");
+        for (int i = 0; i < td.length(); i++) {
+            JSONObject bek = td.getJSONObject(i);
+            DepoModel.Tank tank = tm.tanklar.get(i);
+            esit(bek.getBoolean("aktif"), tank.aktif, "tank[" + i + "] aktif");
+            esit(bek.getBoolean("uyari"), tank.uyari, "tank[" + i + "] uyari");
+        }
     }
 }

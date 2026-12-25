@@ -144,7 +144,10 @@ const hamDepoHareketler = ornek.depo_hareketler.map((h) => ({
 
 const senaryoTanimlari = [
   { ad: "gun_litre_0500", donem: "gun", bugun: ornek.bugun, gunBaslangic: "05:00", yagBirimi: "litre", paraAcik: true, stokAcik: true, personelAcik: true },
+  { ad: "dun_litre_0500", donem: "dun", bugun: ornek.bugun, gunBaslangic: "05:00", yagBirimi: "litre", paraAcik: true, stokAcik: true, personelAcik: true },
   { ad: "hafta_litre_0500", donem: "hafta", bugun: ornek.bugun, gunBaslangic: "05:00", yagBirimi: "litre", paraAcik: true, stokAcik: true, personelAcik: true },
+  { ad: "buay_litre_0500", donem: "buay", bugun: ornek.bugun, gunBaslangic: "05:00", yagBirimi: "litre", paraAcik: true, stokAcik: true, personelAcik: true },
+  { ad: "gecenay_litre_0500", donem: "gecenay", bugun: ornek.bugun, gunBaslangic: "05:00", yagBirimi: "litre", paraAcik: true, stokAcik: true, personelAcik: true },
   { ad: "ay_litre_0500", donem: "ay", bugun: ornek.bugun, gunBaslangic: "05:00", yagBirimi: "litre", paraAcik: true, stokAcik: true, personelAcik: true },
   { ad: "sezon_litre_0500", donem: "sezon", bugun: ornek.bugun, gunBaslangic: "05:00", yagBirimi: "litre", paraAcik: true, stokAcik: true, personelAcik: true },
   { ad: "gun_kg_0630", donem: "gun", bugun: ornek.bugun, gunBaslangic: "06:30", yagBirimi: "kg", paraAcik: true, stokAcik: true, personelAcik: false },
@@ -228,6 +231,16 @@ const sinirTestleri = [
   },
 ];
 
+// YD42 İş 5: web DONEMLER (ozel hariç) düğme yazıları ve ayın 1'i / yılbaşı / Şubat aralık testleri.
+const webDonemler = RH.DONEMLER.filter((d) => d.id !== "ozel");
+const aralikGunleri = ["2026-12-01", "2027-01-01", "2027-03-01", "2028-03-01", ornek.bugun];
+const aralikTestleri = [];
+for (const bugun of aralikGunleri) {
+  for (const d of webDonemler) {
+    aralikTestleri.push({ bugun, donem: d.id, aralik: RH.donemAraligi(bugun, d.id) });
+  }
+}
+
 const sonuc = {
   sir_hex: sirHex,
   kisa_ad: kisaAd,
@@ -236,6 +249,8 @@ const sonuc = {
   ham_depo: { tanklar: ornek.tanklar, hareketler: hamDepoHareketler },
   ham_pirina: { gunler: ornek.pirina_gunler },
   ham_personel: { odemeler: hamPersonel },
+  donemler: webDonemler,
+  aralik_testleri: aralikTestleri,
   senaryolar,
   sinir_testleri: sinirTestleri,
 };

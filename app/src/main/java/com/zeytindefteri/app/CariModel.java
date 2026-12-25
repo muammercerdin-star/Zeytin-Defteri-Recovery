@@ -3,6 +3,7 @@ package com.zeytindefteri.app;
 import java.math.BigDecimal;
 import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
@@ -38,6 +39,12 @@ final class CariModel {
     static final String TAHSILAT = "TAHSILAT";
     static final String ODEME = "ODEME";
     static final String DUZELTME = "DUZELTME";
+    static final String BILINMIYOR = "Bilinmiyor";
+    static final String ROZET_ODENMEDI = "Ödenmedi";
+    static final String ROZET_ODENDI_YAG_BEKLIYOR = "Ödendi · yağ bekliyor";
+    static final String ROZET_VERESIYE = "Veresiye";
+    static final String ROZET_TESLIM = "Teslim edildi";
+    static final String ROZET_PARASIZ = "Parası yazılmadı";
     /** Ödeme şekilleri, cari.js ODEME_SEKILLERI sırasıyla. */
     static final String[] SEKILLER = {"nakit", "kart", "havale"};
 
@@ -104,6 +111,8 @@ final class CariModel {
         final double kg;
         final double yag;
         final String ucretSekli;
+        final boolean kiloDuzeltme;
+        final double kgFark;
 
         Hareket(JSONObject meta, JSONObject icerik) {
             id = uzun(meta, "id");
@@ -126,6 +135,8 @@ final class CariModel {
             kg = jsSayi(n.opt("kg"));
             yag = jsSayi(n.opt("yag"));
             ucretSekli = metin(n, "ucret_sekli");
+            kiloDuzeltme = dogruMu(n.opt("kilo_duzeltme"));
+            kgFark = jsSayi(n.opt("kg_fark"));
         }
 
         boolean ters() {
@@ -174,16 +185,27 @@ final class CariModel {
         int eksik;
     }
 
-    /** Patron listesindeki satır: üretici, bakiyesi (kuruş, işaretli) ve özeti. */
+    /** Patron listesindeki satır: üretici, bakiyesi (kuruş, işaretli), özeti ve okunamayan satır sayısı. */
     static final class Satir {
         final Uretici uretici;
         final long bakiye;
         final Ozet ozet;
+        final int okunamayan;
 
         Satir(Uretici uretici, long bakiye, Ozet ozet) {
+            this(uretici, bakiye, ozet, ozet == null ? 0 : ozet.eksik);
+        }
+
+        Satir(Uretici uretici, long bakiye, Ozet ozet, int okunamayan) {
             this.uretici = uretici;
             this.bakiye = bakiye;
             this.ozet = ozet;
+            this.okunamayan = Math.max(0, okunamayan);
+        }
+
+        /** Okunamayan geçerli cari satırı varsa borç kesin değildir ("Bilinmiyor"). */
+        boolean bakiyeBilinmiyor() {
+            return okunamayan > 0;
         }
     }
 
@@ -424,7 +446,7 @@ final class CariModel {
         if (m == null) {
             m = "undefined";
         }
-        if (h.ters() && h.sebep != null && !h.sebep.isEmpty()) {
+        if ((h.ters() || h.kiloDuzeltme) && h.sebep != null && !h.sebep.isEmpty()) {
             m = m + " (sebep: " + h.sebep + ")";
         }
         return m;
@@ -438,6 +460,33 @@ final class CariModel {
             harita.put(h.ureticiId, (once == null ? 0 : once) + etki(h));
         }
         return harita;
+    }
+
+    /** YD32: cari.js okunamayanHaritasi — üretici kimliği → silinmemiş ama çözülemeyen satır sayısı. */
+    static Map<Long, Integer> okunamayanHaritasi(List<Hareket> liste) {
+        Map<Long, Integer> harita = new LinkedHashMap<>();
+        for (Hareket h : gecerli(liste)) {
+            if (h.cozulemedi) {
+                Integer once = harita.get(h.ureticiId);
+                harita.put(h.ureticiId, (once == null ? 0 : once) + 1);
+            }
+        }
+        return harita;
+    }
+
+    /** Borcu kesin olmayan üreticiler (üretici kimliği → açılmayan satır sayısı). */
+    Map<Long, Integer> okunamayanHaritasi() {
+        return okunamayanHaritasi(hareketler);
+    }
+
+    /** Silinmemiş hareketler içinde çözülemeyen kayıt sayısı (cari.js bakiye(hareketler).eksik). */
+    int okunamayanHareketSayisi() {
+        return eksik(hareketler);
+    }
+
+    /** Açılmayan cari satırı olan üretici sayısı (cari.js okunamayanHaritasi(hareketler).size). */
+    int okunamayanUreticiSayisi() {
+        return okunamayanHaritasi().size();
     }
 
     static final int BORC_YASI_ESIK_GUN = 30;
@@ -503,12 +552,14 @@ final class CariModel {
     /** borclular(ureticiler, hareketler).liste: yalnız B (> 0), büyükten küçüğe, eşitte Türkçe ada göre. */
     List<Satir> borclular(long simdi) {
         Map<Long, Long> b = bakiyeHaritasi();
+        Map<Long, Integer> okunamayan = okunamayanHaritasi();
         List<Satir> l = new ArrayList<>();
         for (Uretici u : ureticiler) {
             Long v = b.get(u.id);
             long bak = v == null ? 0 : v;
             if (bak > 0) {
-                l.add(new Satir(u, bak, null));
+                Integer ek = okunamayan.get(u.id);
+                l.add(new Satir(u, bak, null, ek == null ? 0 : ek));
             }
         }
         final Collator tr = Collator.getInstance(TR);
@@ -575,11 +626,14 @@ final class CariModel {
      */
     List<Satir> liste(long simdi) {
         Map<Long, Long> b = bakiyeHaritasi();
+        Map<Long, Integer> okunamayan = okunamayanHaritasi();
         List<Satir> l = new ArrayList<>();
         for (Uretici u : ureticiler) {
             Long v = b.get(u.id);
             long bak = v == null ? 0 : v;
-            l.add(new Satir(u, bak, ozet(ureticininHareketleri(u.id), simdi)));
+            Ozet oz = ozet(ureticininHareketleri(u.id), simdi);
+            Integer ek = okunamayan.get(u.id);
+            l.add(new Satir(u, bak, oz, ek == null ? 0 : ek));
         }
         final Collator tr = Collator.getInstance(TR);
         Collections.sort(l, new Comparator<Satir>() {
@@ -623,7 +677,10 @@ final class CariModel {
         long[] sezon = sezonBaslangici(simdi);
         Ozet oz = new Ozet();
         oz.sezon = (int) sezon[0];
-        double yagliKg = 0.0;
+        List<double[]> sikimKayitlari = new ArrayList<>();
+        List<Long> sikimSiraIdleri = new ArrayList<>();
+        Map<Long, Double> kiloFarklari = new HashMap<>();
+        double siraDisiFark = 0.0;
         for (EkstreSatiri s : satirlar) {
             Hareket h = s.h;
             if (h.cozulemedi) {
@@ -633,6 +690,17 @@ final class CariModel {
             if (TAHSILAT.equals(h.tur) && s.duzeltildi == null && (oz.sonOdeme == null || h.zaman > oz.sonOdeme)) {
                 oz.sonOdeme = h.zaman;
             }
+            if (DUZELTME.equals(h.tur) && h.kiloDuzeltme && h.zaman >= sezon[1]) {
+                double fark = h.kgFark;
+                oz.kg += fark;
+                if (h.siraId != null) {
+                    Double once = kiloFarklari.get(h.siraId);
+                    kiloFarklari.put(h.siraId, (once == null ? 0.0 : once) + fark);
+                } else {
+                    siraDisiFark += fark;
+                }
+                continue;
+            }
             if (!SIKIM.equals(h.tur) || s.duzeltildi != null || h.zaman < sezon[1]) {
                 continue;
             }
@@ -640,19 +708,40 @@ final class CariModel {
             oz.kg += h.kg;
             oz.yag += h.yag;
             oz.hakYag += h.hakLt;
-            if (h.yag > 0.0) {
-                if (h.kg > 0.0) {
-                    yagliKg += h.kg;
-                }
-            } else {
-                oz.yagsiz++;
-            }
+            sikimKayitlari.add(new double[] { h.kg, h.yag });
+            sikimSiraIdleri.add(h.siraId);
             if ("yag".equals(h.ucretSekli)) {
                 oz.yagIle++;
             } else if ("karisik".equals(h.ucretSekli)) {
                 oz.karisik++;
             } else {
                 oz.para++;
+            }
+        }
+        boolean hepsiYagli = !sikimKayitlari.isEmpty();
+        for (int i = 0; i < sikimKayitlari.size(); i++) {
+            Long sid = sikimSiraIdleri.get(i);
+            Double ek = sid != null ? kiloFarklari.get(sid) : null;
+            if (ek != null) {
+                sikimKayitlari.get(i)[0] += ek;
+            }
+            if (sikimKayitlari.get(i)[1] <= 0.0) {
+                hepsiYagli = false;
+            }
+        }
+        if (siraDisiFark != 0.0 && hepsiYagli) {
+            sikimKayitlari.get(0)[0] += siraDisiFark;
+        }
+        double yagliKg = 0.0;
+        for (int i = 0; i < sikimKayitlari.size(); i++) {
+            double kgDeger = sikimKayitlari.get(i)[0];
+            double yagDeger = sikimKayitlari.get(i)[1];
+            if (yagDeger > 0.0) {
+                if (kgDeger > 0.0) {
+                    yagliKg += kgDeger;
+                }
+            } else {
+                oz.yagsiz++;
             }
         }
         oz.bakiye = bakiye(liste);
@@ -663,6 +752,34 @@ final class CariModel {
                 ? Math.round((yagliKg / oz.yag) * 10.0) / 10.0
                 : null;
         return oz;
+    }
+
+    /** cari.js odemeSekliYazi(oz): "2 kez parayla · 1 kez yağla" (sıfır olanlar yazılmaz); hiç sıkım yoksa "–". */
+    static String odemeSekliYazi(Ozet oz) {
+        if (oz == null) {
+            return "–";
+        }
+        List<String> parca = new ArrayList<>();
+        if (oz.para > 0) {
+            parca.add(oz.para + " kez parayla");
+        }
+        if (oz.yagIle > 0) {
+            parca.add(oz.yagIle + " kez yağla");
+        }
+        if (oz.karisik > 0) {
+            parca.add(oz.karisik + " kez karışık");
+        }
+        if (parca.isEmpty()) {
+            return "–";
+        }
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < parca.size(); i++) {
+            if (i > 0) {
+                b.append(" · ");
+            }
+            b.append(parca.get(i));
+        }
+        return b.toString();
     }
 
     /** Son (düzeltilmemiş) tahsilatın şekli ("nakit" / "kart" / "havale"); yoksa null. Üretici kartı için. */
@@ -765,6 +882,53 @@ final class CariModel {
             return new Rozet(Durum.YAG_ILE, 0, hak, sekiller);
         }
         return new Rozet(Durum.ODENDI, 0, 0, sekiller);
+    }
+
+    /**
+     * YD17 (M3) + YD36: cari.js odemeRozetleri(teslim, siraHareketleri) birebir karşılığı.
+     * cari null ise (kasa kapalı / anahtar yok) bilinmiyor sayılır: teslim varsa yalnız ["Teslim edildi"],
+     * yoksa [] döner; "Parası yazılmadı" asla çıkmaz.
+     */
+    static List<String> odemeRozetleri(boolean teslim, CariModel cari, long siraId) {
+        List<String> bilinmiyor = teslim
+                ? Collections.singletonList(ROZET_TESLIM)
+                : Collections.<String>emptyList();
+        if (cari == null) {
+            return bilinmiyor;
+        }
+        List<Hareket> sira = new ArrayList<>();
+        for (Hareket h : cari.hareketler) {
+            if (h != null && !h.silindi && h.siraId != null && h.siraId == siraId) {
+                sira.add(h);
+            }
+        }
+        if (eksik(sira) > 0) {
+            return bilinmiyor;
+        }
+        boolean borc = bakiye(sira) > 0L;
+        if (teslim && sira.isEmpty()) {
+            return Arrays.asList(ROZET_TESLIM, ROZET_PARASIZ);
+        }
+        if (teslim) {
+            return borc ? Arrays.asList(ROZET_TESLIM, ROZET_VERESIYE) : Collections.singletonList(ROZET_TESLIM);
+        }
+        if (sira.isEmpty()) {
+            return Collections.singletonList(ROZET_ODENMEDI);
+        }
+        return Collections.singletonList(borc ? ROZET_VERESIYE : ROZET_ODENDI_YAG_BEKLIYOR);
+    }
+
+    /** YD36: teslim edilmiş ama hiç geçerli (silinmemiş) cari satırı olmayan iş mi. */
+    boolean parasizTeslimMi(long siraId, boolean teslim) {
+        if (!teslim) {
+            return false;
+        }
+        for (Hareket h : hareketler) {
+            if (h != null && !h.silindi && h.siraId != null && h.siraId == siraId) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ================================================================== kokpit kartı: bugün
@@ -939,12 +1103,54 @@ final class CariModel {
         return tutarYaz(Math.abs(kurus)) + (kurus > 0 ? " borçlu" : " alacaklı");
     }
 
+    /** YD32: okunamayan kaydı olan üreticinin borcu "0" veya rakam değil "Bilinmiyor" yazılır. */
+    static String bakiyeYaz(long kurus, int okunamayan) {
+        if (okunamayan > 0) {
+            return BILINMIYOR;
+        }
+        return bakiyeYaz(kurus);
+    }
+
     /** bakiyeCumlesi: "2.350 TL borçlu" / "500 TL alacaklı" / "Borcu yok". */
     static String bakiyeCumlesi(long kurus) {
         if (kurus == 0) {
             return "Borcu yok";
         }
         return tlYaz(Math.abs(kurus)) + (kurus > 0 ? " borçlu" : " alacaklı");
+    }
+
+    /** YD32: okunamayan kaydı olan üreticinin bakiye cümlesi "Bilinmiyor". */
+    static String bakiyeCumlesi(long kurus, int okunamayan) {
+        if (okunamayan > 0) {
+            return BILINMIYOR;
+        }
+        return bakiyeCumlesi(kurus);
+    }
+
+    /** YD32: Cari hesaplar toplam kartının alt yazısı (web kasa.js cariCiz ile uyumlu). */
+    static String toplamVeresiyeAltYazisi(int borcluSayisi, long fabrikaninBorcu,
+            int okunamayanHareket, int okunamayanKisi) {
+        String alt = borcluSayisi + " üretici borçlu";
+        if (okunamayanHareket > 0) {
+            alt = "en az; açılmayan kayıtlar hariç · " + alt;
+            if (okunamayanKisi > 0) {
+                alt = alt + " · " + okunamayanKisi + " kişinin borcu bilinmiyor";
+            }
+        }
+        if (fabrikaninBorcu > 0L) {
+            alt = alt + " · fabrikanın borcu " + tlYaz(fabrikaninBorcu);
+        }
+        return alt;
+    }
+
+    /** YD32: Kokpit Veresiye kartının alt yazısı; açılmayan kayıt varsa "en az" ve kayıt sayısı belirtilir. */
+    static String veresiyeKokpitAltYazisi(int borcluSayisi, int okunamayanHareket,
+            long bugunVeresiye, long bugunTahsilat) {
+        String metin = borcluSayisi + " üretici";
+        if (okunamayanHareket > 0) {
+            metin = "en az · " + metin + " · " + okunamayanHareket + " kayıt okunamadı";
+        }
+        return metin + " · bugün +" + tlYaz(bugunVeresiye) + " veresiye, " + tlYaz(bugunTahsilat) + " tahsilat";
     }
 
     /** Litre: String(yuvarla2(n)).replace(".", ",") + " lt" (cari.js teslimHareketleri ile aynı). */

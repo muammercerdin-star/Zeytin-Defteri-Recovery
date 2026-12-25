@@ -21,10 +21,21 @@ import org.json.JSONObject;
 final class RaporModel {
 
     static final String DONEM_GUN = "gun";
+    static final String DONEM_DUN = "dun";
     static final String DONEM_HAFTA = "hafta";
+    static final String DONEM_BU_AY = "buay";
+    static final String DONEM_GECEN_AY = "gecenay";
     static final String DONEM_AY = "ay";
     static final String DONEM_SEZON = "sezon";
-    static final String[] DONEMLER = {DONEM_GUN, DONEM_HAFTA, DONEM_AY, DONEM_SEZON};
+    static final String[] DONEMLER = {
+            DONEM_GUN,
+            DONEM_DUN,
+            DONEM_HAFTA,
+            DONEM_BU_AY,
+            DONEM_GECEN_AY,
+            DONEM_AY,
+            DONEM_SEZON
+    };
     static final String VARSAYILAN_GUN_BASLANGIC = "05:00";
 
     private static final long TR_OFFSET_MS = 3L * 60L * 60L * 1000L;
@@ -431,8 +442,17 @@ final class RaporModel {
 
     static String donemAdi(String donem) {
         String id = donemNormalize(donem);
+        if (DONEM_DUN.equals(id)) {
+            return "Dün";
+        }
         if (DONEM_HAFTA.equals(id)) {
             return "Hafta";
+        }
+        if (DONEM_BU_AY.equals(id)) {
+            return "Bu ay";
+        }
+        if (DONEM_GECEN_AY.equals(id)) {
+            return "Geçen ay";
         }
         if (DONEM_AY.equals(id)) {
             return "Ay";
@@ -443,10 +463,43 @@ final class RaporModel {
         return "Gün";
     }
 
+    /** Web raporHesap.js DONEMLER[].etiket karşılığı (ekrandaki düğme yazıları). */
+    static String donemEtiketi(String donem) {
+        String id = donemNormalize(donem);
+        if (DONEM_DUN.equals(id)) {
+            return "Dün";
+        }
+        if (DONEM_HAFTA.equals(id)) {
+            return "Son 7 gün";
+        }
+        if (DONEM_BU_AY.equals(id)) {
+            return "Bu ay";
+        }
+        if (DONEM_GECEN_AY.equals(id)) {
+            return "Geçen ay";
+        }
+        if (DONEM_AY.equals(id)) {
+            return "Son 30 gün";
+        }
+        if (DONEM_SEZON.equals(id)) {
+            return "Sezon";
+        }
+        return "Bugün";
+    }
+
     static Aralik donemAraligi(String bugun, String donem) {
         String id = donemNormalize(donem);
         String bas = bugun;
-        if (DONEM_HAFTA.equals(id)) {
+        String son = bugun;
+        if (DONEM_DUN.equals(id)) {
+            bas = gunKaydir(bugun, -1);
+            son = bas;
+        } else if (DONEM_BU_AY.equals(id)) {
+            bas = bugun.substring(0, 8) + "01";
+        } else if (DONEM_GECEN_AY.equals(id)) {
+            son = gunKaydir(bugun.substring(0, 8) + "01", -1);
+            bas = son.substring(0, 8) + "01";
+        } else if (DONEM_HAFTA.equals(id)) {
             bas = gunKaydir(bugun, -6);
         } else if (DONEM_AY.equals(id)) {
             bas = gunKaydir(bugun, -29);
@@ -456,8 +509,8 @@ final class RaporModel {
             int sezonYili = ay >= 9 ? yil : yil - 1;
             bas = sezonYili + "-09-01";
         }
-        int gunSayisi = gunFarki(bas, bugun);
-        return new Aralik(id, donemAdi(id), bas, bugun, gunSayisi, 0L, 0L, VARSAYILAN_GUN_BASLANGIC);
+        int gunSayisi = gunFarki(bas, son);
+        return new Aralik(id, donemAdi(id), bas, son, gunSayisi, 0L, 0L, VARSAYILAN_GUN_BASLANGIC);
     }
 
     static Aralik donemAraligiMs(long simdiMs, String donem, String gunBaslangic) {
@@ -494,6 +547,52 @@ final class RaporModel {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    static String raporBasOku(String json) {
+        return raporAlanGunuOku(json, "bas");
+    }
+
+    static String raporSonOku(String json) {
+        return raporAlanGunuOku(json, "son");
+    }
+
+    private static String raporAlanGunuOku(String json, String alan) {
+        if (json == null || json.isEmpty()) {
+            return null;
+        }
+        try {
+            String g = new JSONObject(json).optString(alan, "");
+            return gecerliGun(g) ? g : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Önbellekteki rapor JSON'u istenen dönem ve günle uyuşuyor mu?
+     * Bir dönemin (veya başka bir günün) önbelleği başka dönemin yerine gösterilmez.
+     */
+    static boolean onbellekUyarMi(String donem, String raporJson, String beklenenBugun) {
+        if (!raporGecerli(raporJson)) {
+            return false;
+        }
+        String raporBugun = raporBugunOku(raporJson);
+        if (raporBugun == null) {
+            return false;
+        }
+        // Yalnız kokpitten eski rapor elenir. Gün yeni döndüğünde kokpit dünkü kalmış olabilir; taze rapor gizlenmez.
+        if (gecerliGun(beklenenBugun) && raporBugun.compareTo(beklenenBugun) < 0) {
+            return false;
+        }
+        String normDonem = donemNormalize(donem);
+        Aralik beklenen = donemAraligi(raporBugun, normDonem);
+        String bas = raporBasOku(raporJson);
+        String son = raporSonOku(raporJson);
+        if (bas == null || son == null) {
+            return false;
+        }
+        return beklenen.bas.equals(bas) && beklenen.son.equals(son);
     }
 
     static boolean raporAyarAcikMi(String json, String alan) {

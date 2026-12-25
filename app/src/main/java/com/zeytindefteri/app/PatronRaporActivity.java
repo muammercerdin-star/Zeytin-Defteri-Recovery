@@ -2,7 +2,7 @@ package com.zeytindefteri.app;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -10,14 +10,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * T9 — Patron dönem raporları ekranı (Daha Fazla -> Raporlar; salt okunur, exported=false).
- * Dönemler: Gün, Hafta, Ay, Sezon. İşletme, para/cari, stok/pirina ve varsa personel özetlerini
- * saf Java RaporModel ile (web #rapor ile birebir aynı hesapla) gösterir.
+ * T9 + YD42 — Patron dönem raporları ekranı (Daha Fazla -> Raporlar; salt okunur, exported=false).
+ * Dönemler: Bugün, Dün, Son 7 gün, Bu ay, Geçen ay, Son 30 gün, Sezon. İşletme, para/cari, stok/pirina ve
+ * varsa personel özetlerini saf Java RaporModel ile (web #rapor ile birebir aynı hesapla) gösterir.
  * Şifreli kayıtlar yalnız bellekte çözülür; önbellekte yalnız ham sunucu JSON'u tutulur.
  */
 public final class PatronRaporActivity extends Activity {
 
-    private static final int GUN_LISTE_LIMIT = 14;
+    private static final int GUN_LISTE_LIMIT = 31;
 
     private PatronDepo depo;
     private SiraPatronIstemci istemci;
@@ -124,7 +124,7 @@ public final class PatronRaporActivity extends Activity {
     }
 
     private RaporModel modeliKur(KokpitModel k) {
-        PatronDepo.RaporKayit ob = depo.raporOnbellek(seciliDonem);
+        PatronDepo.RaporKayit ob = uyumluOnbellek(k);
         if (ob == null) {
             return null;
         }
@@ -164,6 +164,18 @@ public final class PatronRaporActivity extends Activity {
         }
     }
 
+    private PatronDepo.RaporKayit uyumluOnbellek(KokpitModel k) {
+        PatronDepo.RaporKayit ob = depo.raporOnbellek(seciliDonem);
+        if (ob == null) {
+            return null;
+        }
+        String beklenenBugun = k != null && RaporModel.gecerliGun(k.gun) ? k.gun : null;
+        if (!RaporModel.onbellekUyarMi(seciliDonem, ob.rapor, beklenenBugun)) {
+            return null;
+        }
+        return ob;
+    }
+
     private void ciz() {
         ust.removeAllViews();
         icerik.removeAllViews();
@@ -171,7 +183,7 @@ public final class PatronRaporActivity extends Activity {
         String fabrika = depo.fabrikaAd();
         String ustMetin = fabrika == null || fabrika.isEmpty() ? "Patron Kokpiti" : fabrika;
         PatronEkran.baslik(this, ust, ustMetin, "Raporlar");
-        PatronDepo.RaporKayit ob = depo.raporOnbellek(seciliDonem);
+        PatronDepo.RaporKayit ob = uyumluOnbellek(k);
         LinearLayout durumSatir = YaghaneUi.row(this);
         durumSatir.addView(
                 PatronEkran.guncellemeYazisi(this, ob == null ? 0L : ob.zaman, sonHata),
@@ -200,12 +212,13 @@ public final class PatronRaporActivity extends Activity {
         String aralik = model.bas.equals(model.son)
                 ? RaporModel.tarihTamYaz(model.bas)
                 : RaporModel.tarihTamYaz(model.bas) + " – " + RaporModel.tarihTamYaz(model.son);
-        String bilgi = model.donemAdi + " · " + aralik + " · Gün başı " + model.gunBaslangic;
+        String donemYazi = RaporModel.donemEtiketi(model.donem);
+        String bilgi = donemYazi + " · " + aralik + " · Gün başı " + model.gunBaslangic;
         icerik.addView(YaghaneUi.text(this, bilgi, 13, YaghaneUi.MUTED, false));
 
         if (model.bos) {
             icerik.addView(
-                    PatronEkran.bilgiKarti(this, model.donemAdi, "Bu dönemde kayıt bulunmuyor."),
+                    PatronEkran.bilgiKarti(this, donemYazi, "Bu dönemde kayıt bulunmuyor."),
                     YaghaneUi.margins(this, -1, -2, 8)
             );
             return;
@@ -230,34 +243,26 @@ public final class PatronRaporActivity extends Activity {
         icerik.addView(gunlukKart(), YaghaneUi.margins(this, -1, -2, 10));
     }
 
-    private LinearLayout donemSecici() {
-        LinearLayout satir = YaghaneUi.row(this);
+    private View donemSecici() {
+        String[] etiketler = new String[RaporModel.DONEMLER.length];
+        int secili = 0;
         for (int i = 0; i < RaporModel.DONEMLER.length; i++) {
-            final String id = RaporModel.DONEMLER[i];
-            boolean secili = id.equals(seciliDonem);
-            TextView cip = YaghaneUi.text(
-                    this,
-                    RaporModel.donemAdi(id),
-                    14,
-                    secili ? YaghaneUi.BG : YaghaneUi.TEXT,
-                    true
-            );
-            cip.setGravity(Gravity.CENTER);
-            cip.setMinHeight(YaghaneUi.dp(this, 48));
-            cip.setMinWidth(YaghaneUi.dp(this, 48));
-            int padV = YaghaneUi.dp(this, 10);
-            int padH = YaghaneUi.dp(this, 6);
-            cip.setPadding(padH, padV, padH, padV);
-            cip.setBackground(YaghaneUi.round(
-                    this,
-                    secili ? YaghaneUi.GREEN : YaghaneUi.CARD_LIGHT,
-                    secili ? YaghaneUi.GREEN : YaghaneUi.LINE,
-                    12
-            ));
-            cip.setOnClickListener(v -> donemSec(id));
-            satir.addView(cip, YaghaneUi.weight(this, i == 0 ? 0 : 8));
+            String id = RaporModel.DONEMLER[i];
+            etiketler[i] = RaporModel.donemEtiketi(id);
+            if (id.equals(seciliDonem)) {
+                secili = i;
+            }
         }
-        return satir;
+        YaghaneUi.Chooser secici = YaghaneUi.chooser(this, RaporModel.DONEMLER, etiketler, secili);
+        secici.setOnChange(() -> donemSec(secici.value()));
+        // Ekran her seçimde yeniden çizilir; sağdaki seçili düğme (Sezon) görünür kalsın.
+        final int seciliSira = secili;
+        secici.view.post(() -> {
+            LinearLayout satir = (LinearLayout) secici.view.getChildAt(0);
+            View dugme = satir.getChildAt(seciliSira);
+            secici.view.scrollTo(Math.max(0, dugme.getLeft() - YaghaneUi.dp(this, 16)), 0);
+        });
+        return secici.view;
     }
 
     private LinearLayout isletmeKutulari() {
@@ -404,7 +409,7 @@ public final class PatronRaporActivity extends Activity {
             satirEkle(kart, sol, sag, YaghaneUi.TEXT);
         }
         if (gunler.size() > limit) {
-            String ek = "Son " + limit + " gün gösteriliyor (toplam " + gunler.size() + " gün).";
+            String ek = "Dönemin son " + limit + " günü gösteriliyor (toplam " + gunler.size() + " gün).";
             kart.addView(YaghaneUi.text(this, ek, 12, YaghaneUi.MUTED, false), YaghaneUi.margins(this, -1, -2, 6));
         }
         if (model.isletme.eskiOzetVar) {

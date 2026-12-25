@@ -138,13 +138,70 @@ const bozukKapanis = {
   kullanici_adi: "ofis1",
 };
 
+// YD42 İş 1: kasa_acilis (dünden kalan para) ortak senaryoları — web kasaHesap.js gunDevriBul ile.
+const sonGunObj = gunler[gunler.length - 1];
+const sonToplam = KH.gunToplami(sonGunObj.satirlar);
+const oncekiAcik = [{ gun: gunler[gunler.length - 2].gun, sayilan_kurus: gunler[gunler.length - 2].sayilan_kurus }];
+
+const acilisGecerliNesne = { devir_kurus: 425000, kaynak: "elle" };
+const acilisGecerliSifreli = await A.kayitSifrele(anahtar, kisaAd, "kasa_acilis", KH.acilisOpu(sonHam.gun), acilisGecerliNesne, sabitIv());
+const acilisGecerliHam = {
+  acilis: { gun: sonHam.gun, veri_sifreli: acilisGecerliSifreli, zaman: sonGunObj.zamanMs - 60000, surum: 2, kullanici_adi: "ofis1" },
+  kasa_gunu: sonHam.gun,
+};
+const acilisGecerliDevir = KH.gunDevriBul({ gun: sonHam.gun, devir_kurus: 425000, cozulemedi: false }, oncekiAcik, sonHam.gun);
+
+const acilisYokHam = { acilis: null, kasa_gunu: sonHam.gun };
+const acilisYokDevir = KH.gunDevriBul(null, oncekiAcik, sonHam.gun);
+
+const acilisBozukSifreli = await A.kayitSifrele(anahtar, kisaAd, "kasa_acilis", "kasa_acilis|2026-01-01", { devir_kurus: 999900, kaynak: "elle" }, sabitIv());
+const acilisBozukHam = {
+  acilis: { gun: sonHam.gun, veri_sifreli: acilisBozukSifreli, zaman: sonGunObj.zamanMs - 30000, surum: 1, kullanici_adi: "ofis1" },
+  kasa_gunu: sonHam.gun,
+};
+const acilisBozukDevir = KH.gunDevriBul({ gun: sonHam.gun, cozulemedi: true }, oncekiAcik, sonHam.gun);
+
+const acilisBaskaGunSifreli = await A.kayitSifrele(anahtar, kisaAd, "kasa_acilis", KH.acilisOpu("2026-12-01"), { devir_kurus: 77700, kaynak: "elle" }, sabitIv());
+const acilisBaskaGunHam = {
+  acilis: { gun: "2026-12-01", veri_sifreli: acilisBaskaGunSifreli, zaman: sonGunObj.zamanMs - 30000, surum: 1, kullanici_adi: "ofis1" },
+  kasa_gunu: sonHam.gun,
+};
+const acilisBaskaGunDevir = KH.gunDevriBul({ gun: "2026-12-01", devir_kurus: 77700, cozulemedi: false }, oncekiAcik, sonHam.gun);
+
+const acilisSenaryolari = {
+  gun: sonHam.gun,
+  acilis_var: {
+    ham_acilis: acilisGecerliHam,
+    devir: acilisGecerliDevir,
+    tahmini_nakit: KH.kasadakiNakit(acilisGecerliDevir, sonToplam),
+  },
+  acilis_yok: {
+    ham_acilis: acilisYokHam,
+    devir: acilisYokDevir,
+    tahmini_nakit: KH.kasadakiNakit(acilisYokDevir, sonToplam),
+  },
+  acilis_cozulemiyor: {
+    ham_acilis: acilisBozukHam,
+    devir: acilisBozukDevir,
+    tahmini_nakit: KH.kasadakiNakit(acilisBozukDevir, sonToplam),
+  },
+  acilis_baska_gun: {
+    ham_acilis: acilisBaskaGunHam,
+    devir: acilisBaskaGunDevir,
+    tahmini_nakit: KH.kasadakiNakit(acilisBaskaGunDevir, sonToplam),
+  },
+};
+
 const sz = gunler[gunler.length - 1].satirlar;
 const filtreSayilari = {
   hepsi: KH.kasaSuz(sz, "hepsi").length,
   girisler: KH.kasaSuz(sz, "girisler").length,
   masraflar: KH.kasaSuz(sz, "masraflar").length,
   nakit: KH.kasaSuz(sz, "nakit").length,
+  kart: KH.kasaSuz(sz, "kart").length,
+  banka: KH.kasaSuz(sz, "banka").length,
 };
+const filtreAdlari = KH.KASA_FILTRELERI;
 
 const sonuc = {
   kaynak: "web/sira/yaghane/js/kasaHesap.js + anahtar.js + tests/sira_web/kasa-ornek.json",
@@ -156,8 +213,10 @@ const sonuc = {
   son_gun_beklenen: ornek.beklenen.son_gun_toplami,
   gun_siniri: ornek.gun_siniri,
   filtre_sayilari: filtreSayilari,
+  filtre_adlari: filtreAdlari,
   bozuk_satir: bozukSatir,
   bozuk_kapanis: bozukKapanis,
+  acilis_senaryolari: acilisSenaryolari,
 };
 writeFileSync(cikti, JSON.stringify(sonuc, null, 1) + "\n", "utf8");
 console.log("kasa örneği: " + hamGunler.length + " gün, son gün net " + sonHam.beklenen_toplam.net + " kuruş");

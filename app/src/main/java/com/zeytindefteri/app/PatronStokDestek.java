@@ -95,6 +95,9 @@ final class PatronStokDestek {
         String alt = "Emanet " + DepoModel.litreYaz(m.emanetToplamLt)
                 + " · 16 lt teneke " + m.teneke16.mevcut
                 + " · 5 lt bidon " + m.bidon5.mevcut;
+        if (m.bidonYesil != null) {
+            alt = alt + " · Yeşil bidon " + m.bidonYesil.mevcut;
+        }
         card.addView(YaghaneUi.text(a, alt, 13, YaghaneUi.MUTED, false), YaghaneUi.margins(a, -1, -2, 8));
         card.addView(YaghaneUi.text(a, "Yağ deposuna git ›", 16, YaghaneUi.GREEN, true), YaghaneUi.margins(a, -1, -2, 10));
         card.setContentDescription("Depodaki yağ " + toplam + ". " + alt + ". Yağ deposuna git.");

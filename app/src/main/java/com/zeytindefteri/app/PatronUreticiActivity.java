@@ -85,7 +85,8 @@ public final class PatronUreticiActivity extends Activity {
         CariModel.Ozet oz = CariModel.ozet(hs, System.currentTimeMillis());
         body.addView(bakiyeKarti(k, hs, oz), YaghaneUi.margins(this, -1, -2, 14));
         if (oz.eksik > 0) {
-            String uyari = oz.eksik + " kayıt bu telefondaki fabrika parolasıyla okunamadı; bakiye eksik olabilir.";
+            String uyari = oz.eksik + " kayıt bu telefondaki fabrika parolasıyla okunamadı; borcu bilinmiyor. "
+                    + "Okunabilen kayıtlara göre: " + CariModel.bakiyeCumlesi(oz.bakiye) + ".";
             body.addView(PatronEkran.serit(this, uyari, YaghaneUi.AMBER, YaghaneUi.AMBER_DIM), YaghaneUi.margins(this, -1, -2, 10));
         }
         body.addView(ekstreKarti(hs, oz), YaghaneUi.margins(this, -1, -2, 12));
@@ -99,8 +100,9 @@ public final class PatronUreticiActivity extends Activity {
     private LinearLayout bakiyeKarti(KokpitModel k, List<CariModel.Hareket> hs, CariModel.Ozet oz) {
         LinearLayout card = YaghaneUi.card(this);
         card.addView(YaghaneUi.text(this, "BAKİYE", 12, YaghaneUi.MUTED, true));
-        String cumle = CariModel.bakiyeCumlesi(oz.bakiye);
-        card.addView(YaghaneUi.text(this, cumle, 28, PatronCariActivity.bakiyeRengi(oz.bakiye), true), YaghaneUi.margins(this, -1, -2, 6));
+        String cumle = CariModel.bakiyeCumlesi(oz.bakiye, oz.eksik);
+        int renk = oz.eksik > 0 ? YaghaneUi.AMBER : PatronCariActivity.bakiyeRengi(oz.bakiye);
+        card.addView(YaghaneUi.text(this, cumle, 28, renk, true), YaghaneUi.margins(this, -1, -2, 6));
         String son = "henüz ödeme yok";
         if (oz.sonOdeme != null) {
             son = "son ödeme " + CariModel.uzunTarih(oz.sonOdeme);

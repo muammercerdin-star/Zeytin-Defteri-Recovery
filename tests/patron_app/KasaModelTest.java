@@ -130,12 +130,14 @@ public final class KasaModelTest {
         esit("+20 TL", KasaModel.farkYaz(2000L), "artı fark biçimi");
         esit("0 TL", KasaModel.farkYaz(0L), "sıfır fark biçimi");
 
-        // Filtreler (son gün).
+        // Filtreler (son gün; web KASA_FILTRELERI ile birebir).
         JSONObject fs = v.getJSONObject("filtre_sayilari");
-        esit(fs.getInt("hepsi"), KasaModel.kasaSuz(sonGun.hareketler, "hepsi").size(), "süzgeç hepsi");
-        esit(fs.getInt("girisler"), KasaModel.kasaSuz(sonGun.hareketler, "girisler").size(), "süzgeç girişler");
-        esit(fs.getInt("masraflar"), KasaModel.kasaSuz(sonGun.hareketler, "masraflar").size(), "süzgeç masraflar");
-        esit(fs.getInt("nakit"), KasaModel.kasaSuz(sonGun.hareketler, "nakit").size(), "süzgeç nakit");
+        JSONObject fa = v.getJSONObject("filtre_adlari");
+        esit(fa.length(), KasaModel.FILTRELER.length, "filtre sayısı web ile aynı (6)");
+        for (String fk : KasaModel.FILTRELER) {
+            esit(fs.getInt(fk), KasaModel.kasaSuz(sonGun.hareketler, fk).size(), "süzgeç " + fk);
+            esit(fa.getString(fk), KasaModel.filtreAdi(fk), "süzgeç adı " + fk);
+        }
 
         // Gün sınırı (05:00 / 06:00 / 00:00).
         JSONArray sinir = v.getJSONArray("gun_siniri");
@@ -186,6 +188,72 @@ public final class KasaModelTest {
         esit(0L, KasaModel.gunToplami(Collections.singletonList(ondalikH)).giris.toplam, "ondalıklı kuruş toplama girmez");
         esit(null, KasaModel.kur("2026-12-05", "bozuk", null, null, anahtar, kisaAd), "bozuk kasa JSON → null");
         esit(null, KasaModel.kur("2026-12-05", null, null, null, anahtar, kisaAd), "null kasa JSON → null");
+
+        // YD42 İş 1: kasa_acilis (dünden kalan para) — web kasaHesap.js gunDevriBul ile ortak vektörler.
+        JSONObject acSen = v.getJSONObject("acilis_senaryolari");
+        String acGun = acSen.getString("gun");
+        String sonKasaStr = gunler.getJSONObject(3).getJSONObject("ham_kasa").toString();
+        String sonKapStr = gunler.getJSONObject(3).getJSONObject("ham_kapanis").toString();
+        String sonOncStr = gunler.getJSONObject(3).getJSONObject("ham_onceki").toString();
+        esit("kasa_acilis|" + acGun, KasaModel.acilisOpu(acGun), "acilisOpu biçimi");
+
+        JSONObject sVar = acSen.getJSONObject("acilis_var");
+        KasaModel mAcVar = KasaModel.kur(acGun, sonKasaStr, sonKapStr, sonOncStr,
+                sVar.getJSONObject("ham_acilis").toString(), anahtar, kisaAd);
+        bak(mAcVar != null && mAcVar.acilis != null && !mAcVar.acilis.cozulemedi, "açılış kaydı çözülür");
+        bak(mAcVar.devir != null && !mAcVar.devir.cozulemedi, "açılış varken devir çözülür");
+        esit(sVar.getJSONObject("devir").getString("kaynak"), mAcVar.devir.kaynak, "açılış varken kaynak=acilis");
+        esit(sVar.getJSONObject("devir").getLong("devir"), mAcVar.devir.devir.longValue(), "açılış devri önceki kapanışı ezer");
+        esit(sVar.getLong("tahmini_nakit"), mAcVar.tahminiNakit.longValue(), "açılış devriyle tahmini nakit web ile aynı");
+        esit(0, mAcVar.cozulemeyen, "açılış çözüldüğünde cozulemeyen 0");
+
+        JSONObject sYok = acSen.getJSONObject("acilis_yok");
+        KasaModel mAcYok = KasaModel.kur(acGun, sonKasaStr, sonKapStr, sonOncStr,
+                sYok.getJSONObject("ham_acilis").toString(), anahtar, kisaAd);
+        bak(mAcYok != null && mAcYok.acilis == null, "acilis:null iken acilis nesnesi null");
+        bak(mAcYok.devir != null && !mAcYok.devir.cozulemedi, "açılış yokken önceki kapanış kullanılır");
+        esit(sYok.getJSONObject("devir").getString("kaynak"), mAcYok.devir.kaynak, "açılış yokken kaynak=kapanis");
+        esit(sYok.getJSONObject("devir").getLong("devir"), mAcYok.devir.devir.longValue(), "açılış yokken önceki kapanış devri");
+        esit(sYok.getLong("tahmini_nakit"), mAcYok.tahminiNakit.longValue(), "açılış yokken tahmini nakit web ile aynı");
+
+        JSONObject sBoz = acSen.getJSONObject("acilis_cozulemiyor");
+        KasaModel mAcBoz = KasaModel.kur(acGun, sonKasaStr, sonKapStr, sonOncStr,
+                sBoz.getJSONObject("ham_acilis").toString(), anahtar, kisaAd);
+        bak(mAcBoz != null && mAcBoz.acilis != null && mAcBoz.acilis.cozulemedi, "bozuk açılış cozulemedi=true");
+        bak(mAcBoz.devir != null && mAcBoz.devir.cozulemedi, "bozuk açılışta önceki kapanışa geçilmez");
+        esit(sBoz.getJSONObject("devir").getString("kaynak"), mAcBoz.devir.kaynak, "bozuk açılışta kaynak=acilis");
+        esit(null, mAcBoz.devir.devir, "bozuk açılışta devir null");
+        esit(null, mAcBoz.tahminiNakit, "bozuk açılışta tahmini nakit null (devir bilinmiyor)");
+        esit(1, mAcBoz.cozulemeyen, "bozuk açılış cozulemeyen sayımına girer");
+
+        JSONObject sBaska = acSen.getJSONObject("acilis_baska_gun");
+        KasaModel mAcBaska = KasaModel.kur(acGun, sonKasaStr, sonKapStr, sonOncStr,
+                sBaska.getJSONObject("ham_acilis").toString(), anahtar, kisaAd);
+        bak(mAcBaska != null && mAcBaska.devir != null, "başka güne ait açılışta önceki kapanış kullanılır");
+        esit(sBaska.getJSONObject("devir").getString("kaynak"), mAcBaska.devir.kaynak, "başka gün açılış → kaynak=kapanis");
+        esit(sBaska.getJSONObject("devir").getLong("devir"), mAcBaska.devir.devir.longValue(), "başka gün açılış → önceki kapanış devri");
+
+        // Çevrimdışı KasaOnbellek paketinden (açılışlı ve eski biçimli) aynı sonuç alınır.
+        String paketYeni = KasaOnbellek.paketle(acGun, sonKasaStr, sonKapStr, sonOncStr,
+                sVar.getJSONObject("ham_acilis").toString(), 1700000000000L);
+        KasaOnbellek.Paket okunanYeni = KasaOnbellek.paketOku(paketYeni);
+        bak(okunanYeni != null, "çevrimdışı kasa paketi okunur");
+        KasaModel mCevrimdisi = KasaModel.kur(okunanYeni.gun, okunanYeni.kasa, okunanYeni.kapanis,
+                okunanYeni.onceki, okunanYeni.acilis, anahtar, kisaAd);
+        esit(mAcVar.tahminiNakit, mCevrimdisi.tahminiNakit, "çevrimdışı önbellek çevrimiçi ile aynı nakdi verir");
+
+        String eskiPaket = new JSONObject()
+                .put("gun", acGun)
+                .put("kasa", sonKasaStr)
+                .put("kapanis", sonKapStr)
+                .put("onceki", sonOncStr)
+                .put("zaman", 1700000000000L)
+                .toString();
+        KasaOnbellek.Paket okunanEski = KasaOnbellek.paketOku(eskiPaket);
+        bak(okunanEski != null && okunanEski.acilis == null, "eski biçimli paket (acilis yok) düşmeden okunur");
+        KasaModel mEski = KasaModel.kur(okunanEski.gun, okunanEski.kasa, okunanEski.kapanis,
+                okunanEski.onceki, okunanEski.acilis, anahtar, kisaAd);
+        esit(mAcYok.tahminiNakit, mEski.tahminiNakit, "eski biçimli önbellek önceki kapanışla aynı nakdi verir");
 
         System.out.println("PASS " + gecen + "/" + toplam + " KasaModel (kasaHesap.js ile ortak veri)");
         if (gecen != toplam) {

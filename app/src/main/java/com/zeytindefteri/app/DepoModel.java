@@ -18,7 +18,9 @@ final class DepoModel {
     static final String TUR_DIGER = "DIGER";
     static final String AMB_TENEKE16 = "TENEKE16";
     static final String AMB_BIDON5 = "BIDON5";
+    static final String AMB_BIDON_YESIL = "BIDON_YESIL";
     static final String AMB_DIGER = "DIGER";
+    static final int BIDON_YESIL_VARSAYILAN_ESIK = 10;
     static final double TANK_UYARI_ESIK = 90.0;
 
     static final class Tank {
@@ -96,6 +98,7 @@ final class DepoModel {
     final double emanetToplamLt;
     final AmbalajDurum teneke16;
     final AmbalajDurum bidon5;
+    final AmbalajDurum bidonYesil;
     final AmbalajDurum digerAmbalaj;
     final String pirinaBugun;
     final double pirinaBugunTon;
@@ -103,7 +106,7 @@ final class DepoModel {
     final List<PirinaGun> pirinaGunler;
 
     private DepoModel(boolean kasaAcik, List<Tank> tanklar, List<EmanetSatir> emanetler, double emanetToplamLt,
-            AmbalajDurum teneke16, AmbalajDurum bidon5, AmbalajDurum digerAmbalaj,
+            AmbalajDurum teneke16, AmbalajDurum bidon5, AmbalajDurum bidonYesil, AmbalajDurum digerAmbalaj,
             String pirinaBugun, double pirinaBugunTon, double pirinaToplamTon, List<PirinaGun> pirinaGunler) {
         this.kasaAcik = kasaAcik;
         this.tanklar = Collections.unmodifiableList(tanklar);
@@ -111,6 +114,7 @@ final class DepoModel {
         this.emanetToplamLt = emanetToplamLt;
         this.teneke16 = teneke16;
         this.bidon5 = bidon5;
+        this.bidonYesil = bidonYesil;
         this.digerAmbalaj = digerAmbalaj;
         this.pirinaBugun = pirinaBugun == null ? "" : pirinaBugun;
         this.pirinaBugunTon = pirinaBugunTon;
@@ -187,6 +191,7 @@ final class DepoModel {
 
             AmbalajDurum t16 = new AmbalajDurum(AMB_TENEKE16, 0, 0, 0, 20, false);
             AmbalajDurum b5 = new AmbalajDurum(AMB_BIDON5, 0, 0, 0, 20, false);
+            AmbalajDurum bYesil = null;
             AmbalajDurum diger = new AmbalajDurum(AMB_DIGER, 0, 0, 0, null, false);
             if (ambalajJson != null) {
                 JSONObject a = new JSONObject(ambalajJson);
@@ -194,6 +199,10 @@ final class DepoModel {
                 if (stok != null) {
                     t16 = ambalajKalemiOku(AMB_TENEKE16, stok.optJSONObject(AMB_TENEKE16), 20);
                     b5 = ambalajKalemiOku(AMB_BIDON5, stok.optJSONObject(AMB_BIDON5), 20);
+                    JSONObject yesilObj = stok.optJSONObject(AMB_BIDON_YESIL);
+                    if (yesilObj != null) {
+                        bYesil = ambalajKalemiOku(AMB_BIDON_YESIL, yesilObj, BIDON_YESIL_VARSAYILAN_ESIK);
+                    }
                     diger = ambalajKalemiOku(AMB_DIGER, stok.optJSONObject(AMB_DIGER), null);
                 }
             }
@@ -223,7 +232,7 @@ final class DepoModel {
                     }
                 }
             }
-            return new DepoModel(kasaAcik, tanklar, emanetler, emanetToplam, t16, b5, diger,
+            return new DepoModel(kasaAcik, tanklar, emanetler, emanetToplam, t16, b5, bYesil, diger,
                     pBugun, pBugunTon, pToplamTon, pGunler);
         } catch (Exception e) {
             return null;
@@ -274,6 +283,8 @@ final class DepoModel {
         Integer esik = varsayilanEsik;
         if (esikD != null) {
             esik = Integer.valueOf(esikD.intValue());
+        } else if (k.has("esik") && k.isNull("esik")) {
+            esik = null;
         }
         boolean hareketVar = giris > 0 || cikis > 0;
         boolean uyari = k.has("uyari")
@@ -315,6 +326,9 @@ final class DepoModel {
         if (bidon5.uyari) {
             n++;
         }
+        if (bidonYesil != null && bidonYesil.uyari) {
+            n++;
+        }
         return n;
     }
 
@@ -329,7 +343,23 @@ final class DepoModel {
         if (teneke16.hareketVar() || bidon5.hareketVar()) {
             return true;
         }
+        if (bidonYesil != null && bidonYesil.hareketVar()) {
+            return true;
+        }
         return pirinaToplamTon > 0.0;
+    }
+
+    static String ambalajTuruAdi(String tur) {
+        if (AMB_TENEKE16.equals(tur)) {
+            return "16 lt teneke";
+        }
+        if (AMB_BIDON5.equals(tur)) {
+            return "5 lt bidon";
+        }
+        if (AMB_BIDON_YESIL.equals(tur)) {
+            return "Yeşil bidon";
+        }
+        return "Diğer";
     }
 
     static String turAdi(String tur) {

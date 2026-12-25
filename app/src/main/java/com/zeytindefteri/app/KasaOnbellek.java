@@ -57,6 +57,103 @@ final class KasaOnbellek {
         }
     }
 
+    /** /kasa-acilis?gun= cevabı geçerli mi: {"acilis": {...}|null}. */
+    static boolean acilisGecerli(String json) {
+        if (json == null) {
+            return false;
+        }
+        try {
+            JSONObject o = new JSONObject(json);
+            if (!o.has("acilis")) {
+                return false;
+            }
+            Object a = o.opt("acilis");
+            return a == null || JSONObject.NULL.equals(a) || a instanceof JSONObject;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * GET /api/yaghane/kasa-acilis çağrısında yalnız 503 GOC_GEREKLI eski yola (önceki kapanış) düşer.
+     * Diğer hatalarda eksik veri doğruymuş gibi kaydedilmez.
+     */
+    static boolean acilisGocEksik(PatronYanit.Hata hata) {
+        return hata != null && hata.tur == PatronYanit.Tur.GOC_GEREKLI;
+    }
+
+    /** Bir günün ham (şifreli) kasa önbellek paketi; çözülmüş değer taşımaz. */
+    static final class Paket {
+        final String gun;
+        final String kasa;
+        final String kapanis;
+        final String onceki;
+        final String acilis;
+        final long zaman;
+
+        Paket(String gun, String kasa, String kapanis, String onceki, String acilis, long zaman) {
+            this.gun = gun;
+            this.kasa = kasa;
+            this.kapanis = kapanis;
+            this.onceki = onceki;
+            this.acilis = acilis;
+            this.zaman = zaman;
+        }
+    }
+
+    /**
+     * Bir günün ham sunucu yanıtlarını (şifreli) tek JSON zarfında paketler; çözülmüş veri girmez.
+     */
+    static String paketle(String gun, String kasaJson, String kapanisJson, String oncekiJson,
+            String acilisJson, long zaman) {
+        if (!gecerliGun(gun) || kasaJson == null) {
+            return null;
+        }
+        JSONObject o = new JSONObject();
+        try {
+            o.put("gun", gun);
+            o.put("kasa", kasaJson);
+            if (kapanisJson != null) {
+                o.put("kapanis", kapanisJson);
+            }
+            if (oncekiJson != null) {
+                o.put("onceki", oncekiJson);
+            }
+            if (acilisJson != null) {
+                o.put("acilis", acilisJson);
+            }
+            o.put("zaman", zaman);
+            return o.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Ham kasa önbellek zarfını okur. Eski biçimli (acilis alanı olmayan ya da null olan) zarflar
+     * uygulamayı düşürmeden okunur; bozuk JSON veya zorunlu alan eksiğinde null döner.
+     */
+    static Paket paketOku(String json) {
+        if (json == null || json.isEmpty()) {
+            return null;
+        }
+        try {
+            JSONObject o = new JSONObject(json);
+            String gun = KokpitModel.metin(o, "gun");
+            String kasa = KokpitModel.metin(o, "kasa");
+            if (!gecerliGun(gun) || kasa == null) {
+                return null;
+            }
+            String kapanis = KokpitModel.metin(o, "kapanis");
+            String onceki = KokpitModel.metin(o, "onceki");
+            String acilis = KokpitModel.metin(o, "acilis");
+            long zaman = o.optLong("zaman", 0L);
+            return new Paket(gun, kasa, kapanis, onceki, acilis, zaman);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /** Cevap gövdesindeki "kasa_gunu" (YYYY-AA-GG) geçerliyse döner; yoksa null. */
     static String kasaGunuOku(String json) {
         if (json == null) {

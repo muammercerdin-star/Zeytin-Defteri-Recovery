@@ -467,10 +467,9 @@ public final class YaghaneHomeActivity extends Activity {
 
     /** "18 üretici · bugün +2.350 TL veresiye, 3.000 TL tahsilat" (varsayılan 05:00 iş günü). */
     static String veresiyeAltYazisi(CariModel m, String gun) {
-        String metin = m.borcluSayisi() + " üretici";
         long veresiye = m.bugunVeresiye(gun);
         long tahsilat = m.bugunTahsilat(gun);
-        return metin + " · bugün +" + CariModel.tlYaz(veresiye) + " veresiye, " + CariModel.tlYaz(tahsilat) + " tahsilat";
+        return CariModel.veresiyeKokpitAltYazisi(m.borcluSayisi(), m.okunamayanHareketSayisi(), veresiye, tahsilat);
     }
 
     /** Fabrikanın gun_baslangic saatine göre bugünkü veresiye ve tahsilat özeti. */
@@ -478,10 +477,9 @@ public final class YaghaneHomeActivity extends Activity {
         if (gunBaslangic == null || gunBaslangic.isEmpty()) {
             return veresiyeAltYazisi(m, gun);
         }
-        String metin = m.borcluSayisi() + " üretici";
         long veresiye = m.bugunVeresiye(gun, gunBaslangic);
         long tahsilat = m.bugunTahsilat(gun, gunBaslangic);
-        return metin + " · bugün +" + CariModel.tlYaz(veresiye) + " veresiye, " + CariModel.tlYaz(tahsilat) + " tahsilat";
+        return CariModel.veresiyeKokpitAltYazisi(m.borcluSayisi(), m.okunamayanHareketSayisi(), veresiye, tahsilat);
     }
 
     /** "Son güncelleme 17:55" ya da (önbellekten / ağ yok) "Çevrimdışı · son güncelleme …". */

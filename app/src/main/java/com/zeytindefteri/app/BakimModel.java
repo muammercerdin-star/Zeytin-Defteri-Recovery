@@ -252,7 +252,7 @@ final class BakimModel {
             return "Arıza";
         }
         if (TUR_PARCA.equals(tur)) {
-            return "Parça";
+            return "Parça değişimi";
         }
         if (TUR_PERIYODIK.equals(tur)) {
             return "Periyodik";

@@ -57,7 +57,7 @@ final class PatronKasaDestek {
             return null;
         }
         try {
-            return KasaModel.kur(gun, ob.kasa, ob.kapanis, ob.onceki, anahtar, k.kisaAd);
+            return KasaModel.kur(gun, ob.kasa, ob.kapanis, ob.onceki, ob.acilis, anahtar, k.kisaAd);
         } catch (RuntimeException | LinkageError e) {
             return null;
         } finally {
@@ -156,6 +156,8 @@ final class PatronKasaDestek {
                 + " · Çıkan " + CariModel.tutarYaz(m.toplam.cikis.toplam);
         if (m.tahminiNakit != null) {
             alt = alt + " · nakit " + CariModel.tlYaz(m.tahminiNakit);
+        } else if (m.devir != null && m.devir.cozulemedi) {
+            alt = alt + " · devir bilinmiyor";
         }
         card.addView(YaghaneUi.text(a, alt, 14, YaghaneUi.MUTED, false), YaghaneUi.margins(a, -1, -2, 4));
         card.addView(YaghaneUi.text(a, "Kasa defterine git ›", 16, YaghaneUi.GREEN, true),

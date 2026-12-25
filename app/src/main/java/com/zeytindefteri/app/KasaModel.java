@@ -34,11 +34,13 @@ final class KasaModel {
     static final String KAYNAK_CARI = "CARI";
     static final String KAYNAK_MASRAF = "MASRAF";
     static final String KAYNAK_GIRIS = "GIRIS";
+    static final String DEVIR_KAYNAK_ACILIS = "acilis";
+    static final String DEVIR_KAYNAK_KAPANIS = "kapanis";
 
     /** Ödeme şekilleri, kasaHesap.js KASA_SEKILLERI sırasıyla. */
     static final String[] SEKILLER = {"nakit", "kart", "havale"};
     /** Kasa hareket listesi süzgeçleri, kasaHesap.js KASA_FILTRELERI sırasıyla. */
-    static final String[] FILTRELER = {"hepsi", "girisler", "masraflar", "nakit"};
+    static final String[] FILTRELER = {"hepsi", "girisler", "masraflar", "nakit", "kart", "banka"};
 
     private static final long TR_OFFSET_MS = 3L * 60L * 60L * 1000L;
     private static final long DAKIKA_MS = 60L * 1000L;
@@ -90,6 +92,8 @@ final class KasaModel {
         m.put("girisler", "Girişler");
         m.put("masraflar", "Masraflar");
         m.put("nakit", "Nakit");
+        m.put("kart", "Kart");
+        m.put("banka", "IBAN / Banka");
         return Collections.unmodifiableMap(m);
     }
 
@@ -185,6 +189,31 @@ final class KasaModel {
         }
     }
 
+    /** Çözülmüş gün içi açılış devri (kasa_acilis; dünden kalan para). */
+    static final class Acilis {
+        final String gun;
+        final long zaman;
+        final long surum;
+        final String kullaniciAdi;
+        final boolean cozulemedi;
+        final long devirKurus;
+        final boolean devirGecerli;
+        final String kaynak;
+
+        Acilis(JSONObject meta, JSONObject icerik) {
+            gun = metin(meta, "gun");
+            zaman = uzun(meta, "zaman");
+            surum = uzun(meta, "surum");
+            kullaniciAdi = metin(meta, "kullanici_adi");
+            cozulemedi = icerik == null;
+            JSONObject n = icerik == null ? new JSONObject() : icerik;
+            Long dev = tamKurus(n.opt("devir_kurus"));
+            devirGecerli = dev != null;
+            devirKurus = dev == null ? 0L : dev;
+            kaynak = metin(n, "kaynak");
+        }
+    }
+
     /** Ödeme şekline göre toplamlar (giriş ya da çıkış tarafı). */
     static final class SekilToplam {
         long toplam;
@@ -243,16 +272,22 @@ final class KasaModel {
         int cozulemeyen;
     }
 
-    /** kasaHesap.devirBul sonucu. */
+    /** kasaHesap.devirBul / gunDevriBul sonucu. */
     static final class Devir {
         final String gun;
         final boolean cozulemedi;
         final Long devir;
+        final String kaynak;
 
         Devir(String gun, boolean cozulemedi, Long devir) {
+            this(gun, cozulemedi, devir, DEVIR_KAYNAK_KAPANIS);
+        }
+
+        Devir(String gun, boolean cozulemedi, Long devir, String kaynak) {
             this.gun = gun;
             this.cozulemedi = cozulemedi;
             this.devir = devir;
+            this.kaynak = kaynak;
         }
     }
 
@@ -308,23 +343,35 @@ final class KasaModel {
     final List<Hareket> hareketler;
     final Kapanis kapanis;
     final Kapanis oncekiKapanis;
+    final Acilis acilis;
     final GunToplami toplam;
     final Devir devir;
     final Long tahminiNakit;
     final int cozulemeyen;
 
     KasaModel(String gun, String kasaGunu, List<Hareket> hareketler, Kapanis kapanis, Kapanis oncekiKapanis) {
+        this(gun, kasaGunu, hareketler, kapanis, oncekiKapanis, null);
+    }
+
+    KasaModel(String gun, String kasaGunu, List<Hareket> hareketler, Kapanis kapanis,
+            Kapanis oncekiKapanis, Acilis acilis) {
         this.gun = gun == null ? "" : gun;
         this.kasaGunu = kasaGunu;
         this.hareketler = Collections.unmodifiableList(new ArrayList<>(hareketler));
         this.kapanis = kapanis;
         this.oncekiKapanis = oncekiKapanis;
+        this.acilis = acilis;
         this.toplam = gunToplami(this.hareketler);
-        List<Kapanis> oncekiListe = oncekiKapanis == null ? Collections.<Kapanis>emptyList() : Collections.singletonList(oncekiKapanis);
-        this.devir = devirBul(oncekiListe, this.gun);
+        List<Kapanis> oncekiListe = oncekiKapanis == null
+                ? Collections.<Kapanis>emptyList()
+                : Collections.singletonList(oncekiKapanis);
+        this.devir = gunDevriBul(acilis, oncekiListe, this.gun);
         this.tahminiNakit = kasadakiNakit(this.devir, this.toplam);
         int eksik = this.toplam.cozulemeyen;
         if (kapanis != null && kapanis.cozulemedi) {
+            eksik++;
+        }
+        if (acilis != null && acilis.cozulemedi) {
             eksik++;
         }
         if (oncekiKapanis != null && oncekiKapanis.cozulemedi) {
@@ -334,12 +381,21 @@ final class KasaModel {
     }
 
     /**
-     * Ham cevaplardan model kurar.
-     * kasaJson: {"hareketler":[...], "kasa_gunu":"..."}; kapanisJson: {"kapanis":{...}|null};
-     * oncekiJson: {"kapanislar":[...]} (ya da null). Anahtar null ise hiçbir satır çözülmez. Bozuk kasaJson → null.
+     * Ham cevaplardan model kurar (açılış devri yokken, eski çağrılar için).
      */
     static KasaModel kur(String gun, String kasaJson, String kapanisJson, String oncekiJson,
             byte[] veriAnahtari, String kisaAd) {
+        return kur(gun, kasaJson, kapanisJson, oncekiJson, null, veriAnahtari, kisaAd);
+    }
+
+    /**
+     * Ham cevaplardan model kurar.
+     * kasaJson: {"hareketler":[...], "kasa_gunu":"..."}; kapanisJson: {"kapanis":{...}|null};
+     * oncekiJson: {"kapanislar":[...]} (ya da null); acilisJson: {"acilis":{...}|null} (ya da null).
+     * Anahtar null ise hiçbir satır çözülmez. Bozuk kasaJson → null.
+     */
+    static KasaModel kur(String gun, String kasaJson, String kapanisJson, String oncekiJson,
+            String acilisJson, byte[] veriAnahtari, String kisaAd) {
         if (kasaJson == null) {
             return null;
         }
@@ -359,7 +415,24 @@ final class KasaModel {
             }
             Kapanis kp = tekKapanisOku(kapanisJson, veriAnahtari, kisaAd);
             Kapanis onceki = oncekiKapanisOku(oncekiJson, veriAnahtari, kisaAd);
-            return new KasaModel(gun, sunucuGunu, hl, kp, onceki);
+            Acilis ac = tekAcilisOku(acilisJson, veriAnahtari, kisaAd);
+            return new KasaModel(gun, sunucuGunu, hl, kp, onceki, ac);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Acilis tekAcilisOku(String json, byte[] anahtar, String kisaAd) {
+        if (json == null || json.trim().isEmpty()) {
+            return null;
+        }
+        try {
+            JSONObject o = new JSONObject(json);
+            if (!o.has("acilis")) {
+                return o.has("gun") && o.has("veri_sifreli") ? acilisCoz(o, anahtar, kisaAd) : null;
+            }
+            JSONObject r = o.optJSONObject("acilis");
+            return r == null ? null : acilisCoz(r, anahtar, kisaAd);
         } catch (Exception e) {
             return null;
         }
@@ -411,11 +484,23 @@ final class KasaModel {
         return new Kapanis(r, n);
     }
 
+    static Acilis acilisCoz(JSONObject r, byte[] anahtar, String kisaAd) {
+        String gun = metin(r, "gun");
+        String op = acilisOpu(gun);
+        JSONObject n = FabrikaAnahtari.kayitCoz(anahtar, kisaAd, "kasa_acilis", op, metin(r, "veri_sifreli"));
+        return new Acilis(r, n);
+    }
+
     // ================================================================== kasaHesap.js karşılıkları
 
     /** Kapanış satırının AAD op_id'si: "kapanis|" + gün. */
     static String kapanisOpu(String gun) {
         return "kapanis|" + gun;
+    }
+
+    /** Gün içi açılış devri (kasa_acilis) satırının AAD op_id'si: "kasa_acilis|" + gün. */
+    static String acilisOpu(String gun) {
+        return "kasa_acilis|" + gun;
     }
 
     /** Cari satırından türeyen kasa satırının op_id'si: cariOp + "-k". */
@@ -512,6 +597,25 @@ final class KasaModel {
         return new Devir(en.gun, false, en.sayilanKurus);
     }
 
+    /**
+     * Bir günün geçerli açılış devri (kasaHesap.js gunDevriBul): önce o günün kasa_acilis kaydı;
+     * yoksa önceki gün kapanışının sayılan nakdi. Açılış kaydı var ama çözülemiyorsa önceki kapanışa
+     * düşülmez: cozulemedi=true döner.
+     */
+    static Devir gunDevriBul(Acilis acilis, List<Kapanis> oncekiKapanislar, String gun) {
+        if (acilis != null && gun != null && gun.equals(acilis.gun)) {
+            if (acilis.cozulemedi || !acilis.devirGecerli) {
+                return new Devir(gun, true, null, DEVIR_KAYNAK_ACILIS);
+            }
+            return new Devir(gun, false, acilis.devirKurus, DEVIR_KAYNAK_ACILIS);
+        }
+        Devir onceki = devirBul(oncekiKapanislar, gun);
+        if (onceki == null) {
+            return null;
+        }
+        return new Devir(onceki.gun, onceki.cozulemedi, onceki.devir, DEVIR_KAYNAK_KAPANIS);
+    }
+
     /** Beklenen nakit = devir + nakit giriş − nakit çıkış (iptaller hariç). */
     static long beklenenNakit(long devirKurus, GunToplami toplam) {
         long g = toplam == null ? 0L : toplam.nakitGiris;
@@ -597,7 +701,7 @@ final class KasaModel {
 
     // ------------------------------------------------------------------ süzgeçler ve etiketler
 
-    /** Süzgeç: hepsi; girisler (yön G); masraflar (MASRAF kaynaklı); nakit (nakit ödeme). İptaller hepsinde görünür. */
+    /** Süzgeç: hepsi; girisler (yön G); masraflar (MASRAF kaynaklı); nakit; kart; banka (havale + kart). */
     static List<Hareket> kasaSuz(List<Hareket> satirlar, String filtre) {
         List<Hareket> out = new ArrayList<>();
         if (satirlar == null) {
@@ -617,6 +721,14 @@ final class KasaModel {
                 }
             } else if ("nakit".equals(filtre)) {
                 if ("nakit".equals(s.sekil)) {
+                    out.add(s);
+                }
+            } else if ("kart".equals(filtre)) {
+                if ("kart".equals(s.sekil)) {
+                    out.add(s);
+                }
+            } else if ("banka".equals(filtre)) {
+                if ("havale".equals(s.sekil) || "kart".equals(s.sekil)) {
                     out.add(s);
                 }
             } else {

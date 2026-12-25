@@ -22,6 +22,10 @@ node "$DIR/kasa.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yagh
 node "$DIR/rapor.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yaghane/js/raporHesap.js" "$ROOT/tests/sira_web/rapor-ornek.json" "$T/rapor.json"
 # YD2: ortak telefon verisi — web'in gerçek telefonHesap.js + anahtar.js kodu maske tablosu ve şifreli üreticileri üretir.
 node "$DIR/telefon.mjs" "$ROOT/web/sira/yaghane/js/anahtar.js" "$ROOT/web/sira/yaghane/js/telefonHesap.js" "$T/telefon.json"
+# YD42: ortak stok verisi — web'in gerçek stokHesap.js kodu ambalaj/yeşil bidon/tank beklenenlerini üretir.
+node "$DIR/stok.mjs" "$ROOT/web/sira/yaghane/js/stokHesap.js" "$T/stok.json"
+# YD42: /olaylar ucundan gelebilen tüm kodlar ve izHesap.js Türkçe karşılıkları.
+node "$DIR/olay.mjs" "$ROOT/cloud/zeytin-sira/goc-iz-2.sql" "$ROOT/cloud/zeytin-sira/src/iz.mjs" "$ROOT/web/sira/yaghane/js/izHesap.js" "$T/olay.json"
 
 javac -encoding UTF-8 -nowarn -cp "$JSON_JAR" -d "$T/classes" \
   "$A/TezgahWebProtocol.java" \
@@ -69,9 +73,9 @@ java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.a
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KasaOnbellekTest
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KokpitModelTest "$DIR" "$T/vektor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.KantarModelTest
-java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest "$T/vektor.json"
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.OlayModelTest "$T/vektor.json" "$T/olay.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.PatronYanitTest
-java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.DepoModelTest
+java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.DepoModelTest "$T/stok.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.RaporModelTest "$T/rapor.json"
 java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp "$CP" com.zeytindefteri.app.UreticiTelefonTest "$T/telefon.json"
 python3 -B "$DIR/check_wiring.py"

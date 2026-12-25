@@ -74,9 +74,9 @@ public final class PatronOlaylarActivity extends Activity {
         }
         yukleniyor = true;
         ciz(depo.olayOnbellek());
-        long sonra = Math.max(0, sonOlayId - PENCERE);
+        final long bilinenSon = sonOlayId;
         SiraPatronIstemci.calistir(() -> {
-            String json = istemci.olaylar(sonra, PENCERE);
+            String json = istemci.olaylar(0, PENCERE, bilinenSon);
             OlayModel m = OlayModel.oku(json);
             long son = m == null ? 0 : m.sonId();
             if (son > 0) {
@@ -94,6 +94,11 @@ public final class PatronOlaylarActivity extends Activity {
             }
             if (hata == null) {
                 durum = null;
+                OlayModel m = OlayModel.oku(json);
+                long son = m == null ? 0 : m.sonId();
+                if (son > sonOlayId) {
+                    sonOlayId = son;
+                }
             } else if (hata.tur == PatronYanit.Tur.CEVRIMDISI) {
                 durum = "⚠ Çevrimdışı · son kayıtlı liste";
             } else {

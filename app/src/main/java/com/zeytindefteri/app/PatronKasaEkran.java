@@ -278,7 +278,13 @@ final class PatronKasaEkran {
                     + " (devir " + CariModel.tutarYaz(m.devir.devir) + ")";
             card.addView(YaghaneUi.text(a, nakitAlt, 13, YaghaneUi.MUTED, false), YaghaneUi.margins(a, -1, -2, 8));
         } else if (m.devir != null && m.devir.cozulemedi) {
-            card.addView(YaghaneUi.text(a, "Önceki kapanış okunamadı; devir bilinmiyor.", 13, YaghaneUi.AMBER, false),
+            String devirUyari = KasaModel.DEVIR_KAYNAK_ACILIS.equals(m.devir.kaynak)
+                    ? "Dünden kalan para okunamadı; devir bilinmiyor."
+                    : "Önceki kapanış okunamadı; devir bilinmiyor.";
+            card.addView(YaghaneUi.text(a, devirUyari, 13, YaghaneUi.AMBER, false),
+                    YaghaneUi.margins(a, -1, -2, 8));
+        } else {
+            card.addView(YaghaneUi.text(a, "Devir bilinmiyor (dünden kalan para girilmemiş).", 13, YaghaneUi.MUTED, false),
                     YaghaneUi.margins(a, -1, -2, 8));
         }
         card.setContentDescription(baslik + ": " + netYazi);
