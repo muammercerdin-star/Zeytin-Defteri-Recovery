@@ -28,6 +28,7 @@ import { yeniMusteriGovdesi } from "./musteri.js";
 import { adKutusuBagla } from "./adKutusu.js";
 import { api, dugme, el, kg, listeliLink, saat } from "./ortak.js";
 import { smsKayitGonder } from "./sms.js";
+import { formuKilitle } from "./tekSeferGonder.js";
 
 function bosGirisDurumu() {
   return {
@@ -2080,37 +2081,37 @@ function girisTartimKarti() {
       return;
     }
     const temizPlaka = plakaBicimle(g.plaka);
-    const govdeSonuc = await yeniMusteriGovdesi(
-      {
-        ad: g.ad,
-        telefon: g.tel,
-        kap: g.kap,
-        kasa: g.kap === "dokme" ? 0 : g.kasa,
-        brutKg: g.brut,
-        tahminiDara: g.tahminiDara,
-        plaka: temizPlaka,
-        tartimKaynak: g.tartimKaynak,
-        plakaAnahtar: plakaAnahtari(),
-        ureticiId: g.ureticiId,
-      },
-      adAnahtari(),
-      kisaAd(),
-      islemKimligi(),
-      null,
-      listeHamAnahtar(),
-      plakaAnahtari()
-    );
-    if (govdeSonuc.hata) {
-      hataEl.textContent = govdeSonuc.hata;
-      hataEl.classList.remove("gizli");
-      sesCal("uyari");
-      return;
-    }
     const eskiMetin = kaydet.textContent;
     g.gonderiliyor = true;
     kaydet.disabled = true;
     kaydet.textContent = "Kaydediliyor…";
     try {
+      const govdeSonuc = await yeniMusteriGovdesi(
+        {
+          ad: g.ad,
+          telefon: g.tel,
+          kap: g.kap,
+          kasa: g.kap === "dokme" ? 0 : g.kasa,
+          brutKg: g.brut,
+          tahminiDara: g.tahminiDara,
+          plaka: temizPlaka,
+          tartimKaynak: g.tartimKaynak,
+          plakaAnahtar: plakaAnahtari(),
+          ureticiId: g.ureticiId,
+        },
+        adAnahtari(),
+        kisaAd(),
+        islemKimligi(),
+        null,
+        listeHamAnahtar(),
+        plakaAnahtari()
+      );
+      if (govdeSonuc.hata) {
+        hataEl.textContent = govdeSonuc.hata;
+        hataEl.classList.remove("gizli");
+        sesCal("uyari");
+        return;
+      }
       const r = await api("/api/yaghane/sira", "POST", govdeSonuc.govde).catch(() => null);
       if (!r) {
         // YD19 (Ç2): internet yok → brüt bu cihazda kuyruğa girer (geçici numara, yedek kod varsa kod ve QR).
@@ -2643,11 +2644,22 @@ function kabulSatirKarti(k, daraListesinde) {
       gonder: (d, kaynak) => y.daraKaydet(k, d, kaynak),
       vazgec: () => y.daraAcKapat(k),
     });
+    const daraBelirsiz = y.daraBelirsizKutusu ? y.daraBelirsizKutusu(k) : null;
+    if (daraBelirsiz) {
+      dara.form.append(daraBelirsiz);
+      formuKilitle(dara.form, true);
+    }
     kart.append(dara.form);
     // Yalnız form yeni açıldığında odaklanır; her çizimde odak çekilirse yeni aracın kilosu bu araca yazılabilir.
-    if (y.daraOdakAl()) {
-      setTimeout(() => dara.giris.focus(), 0);
+    if (!daraBelirsiz) {
+      if (y.daraOdakAl()) {
+        setTimeout(() => dara.giris.focus(), 0);
+      }
     }
+  }
+  const satirBelirsiz = y && y.satirBelirsizKutusu ? y.satirBelirsizKutusu(k) : null;
+  if (satirBelirsiz) {
+    kart.append(satirBelirsiz);
   }
   if (y && y.malSahibiAcikMi(k)) {
     kart.append(y.parcaFormu(k));
@@ -2847,6 +2859,9 @@ function girisKarti() {
     for (const anahtar of secimler) {
       const secili = anahtar === kp.girisSecim;
       const b = dugme(GIRIS_SECIMLERI[anahtar].ad, "panel-kantar-secim-dugme" + (secili ? " ana" : ""), () => {
+        if (kp.kabulYardimci && kp.kabulYardimci.belirsizMi && kp.kabulYardimci.belirsizMi()) {
+          return;
+        }
         if (kp.girisSecim === anahtar) {
           return;
         }
@@ -2856,6 +2871,9 @@ function girisKarti() {
       });
       b.dataset.secim = anahtar;
       b.setAttribute("aria-pressed", secili ? "true" : "false");
+      if (kp.kabulYardimci && kp.kabulYardimci.belirsizMi && kp.kabulYardimci.belirsizMi()) {
+        b.disabled = true;
+      }
       grup.append(b);
     }
     kart.append(grup);
@@ -2881,7 +2899,8 @@ function kantarSayfasiCiz(zorla = false) {
     kap.textContent = "";
     return;
   }
-  if (!zorla && kantarSayfasiKorumaliMi(kap)) {
+  const kabulBelirsiz = Boolean(kp.kabulYardimci && kp.kabulYardimci.belirsizMi && kp.kabulYardimci.belirsizMi());
+  if (!zorla && (kantarSayfasiKorumaliMi(kap) || kabulBelirsiz)) {
     return;
   }
   kap.textContent = "";

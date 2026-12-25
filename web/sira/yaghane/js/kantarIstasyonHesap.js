@@ -637,3 +637,56 @@ export function formKirliMi(ekran, durum) {
   }
   return false;
 }
+
+/**
+ * YD44 (1): K4 araç seçimi. Farklı araca geçilince yazılan dara ve tartım kaynağı sıfırlanır;
+ * aynı araca yeniden dokunulursa yazılan değer korunur.
+ */
+export function k4AracSecimiUygula(mevcut, yeniAnahtar) {
+  const onceki = mevcut || { secimAnahtari: null, dara: "", tartimKaynak: "ELLE" };
+  const hedef = yeniAnahtar || null;
+  if (onceki.secimAnahtari === hedef) {
+    return { k4: onceki, degisti: false };
+  }
+  return {
+    k4: {
+      ...onceki,
+      secimAnahtari: hedef,
+      dara: "",
+      tartimKaynak: "ELLE",
+    },
+    degisti: true,
+  };
+}
+
+/**
+ * YD44 (1): K4 onay düğmesinde seçili aracın kimliğini yazar.
+ * Plaka varsa plaka, yoksa "Sıra N", o da yoksa "Plakasız araç".
+ */
+export function k4OnayEtiketi(secili, plaka) {
+  if (!secili) {
+    return "Darayı onayla";
+  }
+  const temizPlaka = plakaBicimle(plaka);
+  if (temizPlaka) {
+    return "Darayı onayla · " + temizPlaka;
+  }
+  if (secili.sira_no) {
+    return "Darayı onayla · Sıra " + secili.sira_no;
+  }
+  return "Darayı onayla · Plakasız araç";
+}
+
+/**
+ * YD44 (1): K2'den "Değiştir" ile dönüldüğünde brüt ve onayı yalnız aynı plaka ve aynı akışta taşınır.
+ */
+export function k2TasinanEslesirMi(yeniK2, tasinan) {
+  if (!yeniK2 || !tasinan) {
+    return false;
+  }
+  const eskiPlaka = plakaAnahtar(tasinan.plaka || "");
+  const yeniPlaka = plakaAnahtar(yeniK2.plaka || "");
+  const eskiAkis = tasinan.akis === "parcali" ? "parcali" : "dokme";
+  const yeniAkis = yeniK2.akis === "parcali" ? "parcali" : "dokme";
+  return eskiPlaka === yeniPlaka && eskiAkis === yeniAkis;
+}

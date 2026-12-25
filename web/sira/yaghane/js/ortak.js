@@ -677,26 +677,47 @@ export function tartimYazi(kap, adet, kgDeger) {
  * kutusunun gizlenmesini yönetir. Dönen: { kap(), sifirla() }.
  */
 export function kapSecimiBagla(form) {
-  const radyolar = Array.from(form.querySelectorAll('input[name="y-kap"]'));
   const etiket = form.querySelector("#y-kasa-etiket");
   const kutu = form.querySelector("#y-kasa-kutu");
+  const bagli = new WeakSet();
+  const radyolar = () => Array.from(form.querySelectorAll('input[name="y-kap"]'));
   const kap = () => {
-    const secili = radyolar.find((r) => r.checked);
+    const secili = radyolar().find((r) => r.checked);
     return secili ? secili.value : "kasa";
   };
   const guncelle = () => {
     const k = kap();
-    etiket.textContent = k === "cuval" ? "Çuval sayısı" : "Kasa sayısı";
-    kutu.classList.toggle("gizli", k === "dokme");
+    if (etiket) {
+      etiket.textContent = k === "cuval" ? "Çuval sayısı" : k === "box" ? "Box sayısı" : "Kasa sayısı";
+    }
+    if (kutu) {
+      kutu.classList.toggle("gizli", k === "dokme");
+    }
   };
-  for (const r of radyolar) {
-    r.addEventListener("change", guncelle);
-  }
+  const dinleyicileriBagla = () => {
+    for (const r of radyolar()) {
+      if (!bagli.has(r)) {
+        bagli.add(r);
+        r.addEventListener("change", guncelle);
+      }
+    }
+  };
+  form.addEventListener("change", (olay) => {
+    if (olay && olay.target && olay.target.name === "y-kap") {
+      guncelle();
+    }
+  });
+  dinleyicileriBagla();
   guncelle();
   return {
     kap,
+    guncelle() {
+      dinleyicileriBagla();
+      guncelle();
+    },
     sifirla() {
-      for (const r of radyolar) {
+      dinleyicileriBagla();
+      for (const r of radyolar()) {
         r.checked = r.value === "kasa";
       }
       guncelle();

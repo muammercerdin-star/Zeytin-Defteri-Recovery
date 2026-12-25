@@ -3,6 +3,7 @@
 // başlık/özet/önizleme öğeleri eklenir ve görünüm sınıfları konur. Gönderim, kayıt, para ve kantar mantığı yoktur:
 // yeni müşteri formunda yalnız alanlar okunup önizleme yazılır (değer değiştirilmez).
 import { el, kg, kasaUyarisi } from "./ortak.js";
+import { yeniMusteriBoxHesapla } from "./musteri.js";
 import { BITENLER_SUZGECLERI, TESLIM_CIPLERI, TESLIM_SUZGECLERI, bitenlerOzeti, netOnizleme, siraOzetiMetni, suzgecDegeri, teslimOzeti, teslimSuzgecSayilari, YOK } from "./v6Hesap.js";
 // Yalnız okuma: bugünkü kasa satırlarının önbellek kopyası (Kapanan tahsilat kartı); istek atmaz, yazmaz.
 import { kasaBugunSatirlari } from "./kasaDefteri.js";
@@ -98,6 +99,50 @@ function onizlemeCiz() {
   if (!netEl) {
     return;
   }
+  const secili = document.querySelector('input[name="y-kap"]:checked');
+  const seciliKap = secili ? secili.value : "";
+  const ayar = u.veri?.ayar;
+  const hak = ayar?.hak_orani > 0
+    ? "\nHak yağı · %" + Number(ayar.hak_orani).toLocaleString("tr-TR") + " (sıkım sonrası)" : "";
+
+  if (seciliKap === "box") {
+    const modEl = document.querySelector('input[name="y-box-tartim"]:checked');
+    const box = yeniMusteriBoxHesapla({
+      kasa: deger("y-kasa"),
+      kg: deger("y-kg"),
+      boxTartim: modEl ? modEl.value : "",
+      boxDaraKg: ayar?.kabul?.box_dara_kg ?? null,
+      brutKg: deger("yk-brut"),
+      daraKg: deger("yk-dara"),
+    });
+    const adetYazi = " · " + (deger("y-kasa") || "Adet eksik");
+    if (box.hata) {
+      netEl.textContent = YOK;
+      $("kayit-bilgi").textContent = (deger("y-ad") || "İsim girilmedi") + "\nBox" + adetYazi + "\nTahmini ücret · Hesaplanamadı" + hak;
+      $("v6-yeni-net-alt").textContent = box.hata;
+      $("v6-yeni-net-alt").classList.add("uyarili");
+    } else {
+      const net = { kg: box.netKg, gecici: false, hata: "" };
+      netEl.textContent = kg(box.netKg);
+      const fiyat = satirBeklenenUcret(net, ayar?.ucret_kg);
+      const tutar = fiyat === null ? "Hesaplanamadı" : fiyat.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
+      let tartim = "";
+      if (box.mod === "brut") {
+        tartim = "\nTartılan " + kg(box.tartilanKg) + " · Dara " + kg(box.daraKg) + " · Net " + kg(box.netKg);
+      } else {
+        tartim = "\nKutusuz net · " + kg(box.netKg);
+      }
+      $("kayit-bilgi").textContent = (deger("y-ad") || "İsim girilmedi") + "\nBox" + adetYazi + tartim + "\nTahmini ücret · " + tutar + hak;
+      $("v6-yeni-net-alt").textContent = box.uyari ? "⚠ " + box.uyari : box.bilgi;
+      $("v6-yeni-net-alt").classList.toggle("uyarili", Boolean(box.uyari));
+    }
+    const ozet = $("v6-sira-ozeti-yazi");
+    if (ozet) {
+      ozet.textContent = siraOzetiMetni(u.veri);
+    }
+    return;
+  }
+
   const alanlar = { kg: deger("y-kg") };
   if (kantarAlanlariAcikMi()) {
     alanlar.brut = deger("yk-brut");
@@ -107,17 +152,13 @@ function onizlemeCiz() {
   const net = netOnizleme(alanlar);
   netEl.textContent = net.kg === null ? YOK : kg(net.kg) + (net.gecici ? " · dara bekleniyor" : "");
   // YD24: kap başına kilo ya da toplam olağan dışıysa yazarken görünür (kaydederken yine bir kez sorulur).
-  const secili = document.querySelector('input[name="y-kap"]:checked');
-  const kap = { kasa: "Kasa", cuval: "Çuval", dokme: "Dökme" }[secili?.value] || "Geliş şekli eksik";
+  const kap = { kasa: "Kasa", cuval: "Çuval", dokme: "Dökme", box: "Box" }[seciliKap] || "Geliş şekli eksik";
   const adet = kap === "Dökme" ? "" : " · " + (deger("y-kasa") || "Adet eksik");
-  const ayar = u.veri?.ayar;
   const gecerli = net.kg >= 1 && net.kg <= 100000 && !net.hata;
   const fiyat = gecerli ? satirBeklenenUcret(net, ayar?.ucret_kg) : null;
   const tartim = net.brut == null ? "" : "\nBrüt " + kg(net.brut) + " · " +
     (net.dara == null ? "Dara bekleniyor" : (net.gecici ? "Yaklaşık boş araç " : "Dara ") + kg(net.dara));
   const tutar = fiyat === null ? "Hesaplanamadı" : fiyat.toLocaleString("tr-TR", { style: "currency", currency: "TRY" });
-  const hak = ayar?.hak_orani > 0
-    ? "\nHak yağı · %" + Number(ayar.hak_orani).toLocaleString("tr-TR") + " (sıkım sonrası)" : "";
   $("kayit-bilgi").textContent = (deger("y-ad") || "İsim girilmedi") + "\n" + kap + adet + tartim + "\nTahmini ücret · " + tutar + hak;
   const uyari = net.kg === null || net.gecici || net.hata ? "" : kasaUyarisi(deger("y-kasa"), net.kg, secili ? secili.value : "kasa");
   $("v6-yeni-net-alt").textContent = net.hata || (uyari ? "⚠ " + uyari : tartim ? "" : net.metin || "kilo girilince hesaplanır");

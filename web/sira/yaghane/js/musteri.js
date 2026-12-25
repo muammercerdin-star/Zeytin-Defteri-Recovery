@@ -1,6 +1,7 @@
 // Yeni müşteri isteğinin gövdesi: sunucuya giden alanlar burada tek yerde kurulur.
 // Ad yalnız şifreli; telefonun yalnız son 2 hanesi (sunucu tuzlu özetini saklar); numaranın kendisi hiç gitmez.
 import { adSifrele, maskeSifrele, plakaSifrele } from "./anahtar.js";
+import { boxDaraHesapla } from "./kabulHesap.js";
 import { netKiloHesapla, sayiOku } from "./kantar.js";
 import { adMaskele } from "./maske.js";
 import { sonIki, telefonDuzelt } from "./telefon.js";
@@ -9,22 +10,113 @@ export const IZINLI_ALANLAR = ["op_id", "ad_sifreli", "ad_maske", "son2", "kap",
 IZINLI_ALANLAR.push("brut_kg", "ara_kg", "dara_kg", "tahmini_dara", "plaka_sifreli", "tartim_kaynak", "uretici_id");
 export const KAPLAR = ["kasa", "cuval", "dokme", "box"];
 
-/** Kap ve adet: dökmede adet 0 (sorulmaz); kasa/çuvalda 0-500 tam sayı (boş bırakılamaz). Dönen {kap, kasa} ya da {hata}. */
+export const BOX_ARAC_ENGEL_HATA = "Araçla tartılan box için Kantar sayfasındaki araç kabulünü kullan.";
+export const BOX_SECIM_HATA = "Kilo kutularla mı, net mi? Seç.";
+export const BOX_DARA_BOS_UYARI = "Box darası ayarlarda girilmemiş; dara düşülmedi.";
+export const BOX_DARA_SIFIR_UYARI = "Box darası ayarlarda 0 kg; dara düşülmedi.";
+
+function boxSayiYazi(n) {
+  return Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+}
+
+/** Kap ve adet: dökmede adet 0 (sorulmaz); box'ta 1-500, kasa/çuvalda 0-500 tam sayı. Dönen {kap, kasa} ya da {hata}. */
 export function kapVeAdet(form) {
   const kap = KAPLAR.includes(form.kap) ? form.kap : "kasa";
   if (kap === "dokme") {
     return { kap, kasa: 0 };
   }
   const ham = String(form.kasa ?? "").trim();
-  const hataMesaji = kap === "cuval" ? "Çuval sayısını yaz." : kap === "box" ? "Box sayısını yaz." : "Kasa sayısını yaz.";
+  const hataMesaji =
+    kap === "cuval"
+      ? "Çuval sayısını yaz."
+      : kap === "box"
+        ? "Box sayısı 1 ile 500 arasında tam sayı olmalı."
+        : "Kasa sayısını yaz.";
   if (ham === "" || !/^[0-9]+$/.test(ham)) {
     return { hata: hataMesaji };
   }
   const kasa = Number(ham);
-  if (!Number.isInteger(kasa) || kasa < 0 || kasa > 500) {
+  const enAz = kap === "box" ? 1 : 0;
+  if (!Number.isInteger(kasa) || kasa < enAz || kasa > 500) {
     return { hata: hataMesaji };
   }
   return { kap, kasa };
+}
+
+/**
+ * YD44 (6): Ofis Yeni müşteri ekranında Box tartım hesabı.
+ * Dara hesabını yeniden yazmaz; kabulHesap.js içindeki boxDaraHesapla'yı kullanır.
+ * Araç brüt/dara alanları doluysa box ile birlikte kaydetmeye izin vermez.
+ */
+export function yeniMusteriBoxHesapla({
+  kasa = "",
+  kg = "",
+  boxTartim = "",
+  boxDaraKg = null,
+  brutKg = "",
+  daraKg = "",
+} = {}) {
+  if (String(brutKg ?? "").trim() !== "" || String(daraKg ?? "").trim() !== "") {
+    return { hata: BOX_ARAC_ENGEL_HATA };
+  }
+  const ka = kapVeAdet({ kap: "box", kasa });
+  if (ka.hata) {
+    return { hata: ka.hata };
+  }
+  if (boxTartim !== "brut" && boxTartim !== "net") {
+    return { hata: BOX_SECIM_HATA };
+  }
+  if (boxTartim === "net") {
+    const net = sayiOku(String(kg ?? ""));
+    if (net === null || net < 1 || net > 100000) {
+      return { hata: "Kantar kilosunu yaz." };
+    }
+    const netTemiz = Math.round(net * 100) / 100;
+    return {
+      mod: "net",
+      adet: ka.kasa,
+      tartilanKg: netTemiz,
+      daraKg: 0,
+      netKg: netTemiz,
+      birimDara: null,
+      daraSatiri: "",
+      bilgi: "Kutusuz net kilo · dara düşülmedi · Net " + boxSayiYazi(netTemiz) + " kg",
+      uyari: "",
+    };
+  }
+  const hesap = boxDaraHesapla({
+    kap: "box",
+    adet: ka.kasa,
+    tartilanKg: kg,
+    boxDaraKg,
+  });
+  if (hesap.hata) {
+    return { hata: hesap.hata };
+  }
+  const daraBos = boxDaraKg === null || boxDaraKg === undefined || String(boxDaraKg).trim() === "";
+  const daraSifir = !daraBos && Number(hesap.daraKg) === 0;
+  let uyari = "";
+  let bilgi = "";
+  if (daraBos) {
+    uyari = BOX_DARA_BOS_UYARI;
+    bilgi = BOX_DARA_BOS_UYARI;
+  } else if (daraSifir) {
+    uyari = BOX_DARA_SIFIR_UYARI;
+    bilgi = BOX_DARA_SIFIR_UYARI;
+  } else {
+    bilgi = hesap.daraSatiri + " · Net " + boxSayiYazi(hesap.netKg) + " kg";
+  }
+  return {
+    mod: "brut",
+    adet: ka.kasa,
+    tartilanKg: hesap.tartilanKg,
+    daraKg: hesap.daraKg,
+    netKg: hesap.netKg,
+    birimDara: hesap.boxDaraBirim,
+    daraSatiri: hesap.daraSatiri,
+    bilgi,
+    uyari,
+  };
 }
 
 /** form: {ad, telefon, kap, kasa, kg, ...kantar}. anahtar yoksa ad/plaka gönderilmez (hata döner). */
@@ -34,13 +126,38 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
     return { hata: ka.hata };
   }
   const kasa = ka.kasa;
+  let boxHesap = null;
+  if (ka.kap === "box") {
+    const brutDolu = String(form.brutKg ?? "").trim() !== "";
+    const daraDolu = String(form.daraKg ?? "").trim() !== "";
+    if (brutDolu || daraDolu) {
+      return { hata: BOX_ARAC_ENGEL_HATA };
+    }
+    if (form.boxTartim !== undefined) {
+      boxHesap = yeniMusteriBoxHesapla({
+        kasa: form.kasa,
+        kg: form.kg,
+        boxTartim: form.boxTartim,
+        boxDaraKg: form.boxDaraKg,
+        brutKg: form.brutKg,
+        daraKg: form.daraKg,
+      });
+      if (boxHesap.hata) {
+        return { hata: boxHesap.hata };
+      }
+    }
+  }
   const plakaAnahtarEtkin = plakaAnahtari || form.plakaAnahtar || null;
   const kantarEk = await kantarAlanlariHazirla(form, plakaAnahtarEtkin, kisaAd);
   if (kantarEk.hata) {
     return { hata: kantarEk.hata };
   }
   const kgHam = String(form.kg || "").trim();
-  const kg = kgHam ? (sayiOku(kgHam) ?? NaN) : (kantarEk.net !== null ? kantarEk.net : NaN);
+  const kg = boxHesap
+    ? boxHesap.netKg
+    : kgHam
+      ? (sayiOku(kgHam) ?? NaN)
+      : (kantarEk.net !== null ? kantarEk.net : NaN);
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
     return { hata: "Kantar kilosunu yaz." };
   }

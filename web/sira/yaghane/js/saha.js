@@ -440,6 +440,21 @@ function temizleYeniForm() {
   if (s.ofis && s.ofis.durum && s.ofis.durum.kapSecim) {
     s.ofis.durum.kapSecim.sifirla();
   }
+  const yeniForm = $("yeni-form");
+  if (yeniForm) {
+    for (const r of yeniForm.querySelectorAll('input[name="y-box-tartim"]')) {
+      r.checked = false;
+    }
+    const boxKutu = $("y-box-kutu");
+    if (boxKutu) {
+      boxKutu.classList.add("gizli");
+    }
+    const boxBilgi = $("y-box-bilgi");
+    if (boxBilgi) {
+      boxBilgi.textContent = "";
+      boxBilgi.className = "box-bilgi gizli";
+    }
+  }
   s.yeniOp = null;
   s.yeniIz = null;
 }
@@ -510,13 +525,27 @@ async function cevrimdisiYeniMusteri(olay) {
   s.yeniKilit = true;
   try {
     const v = s.ofis.durum.veri;
+    const kap = s.ofis.durum.kapSecim ? s.ofis.durum.kapSecim.kap() : "kasa";
     const form = {
       ad: $("y-ad").value,
       telefon: $("y-tel").value,
-      kap: s.ofis.durum.kapSecim ? s.ofis.durum.kapSecim.kap() : "kasa",
+      kap,
       kasa: $("y-kasa").value,
       kg: $("y-kg").value,
     };
+    if (kap === "box") {
+      const boxSecili = document.querySelector('input[name="y-box-tartim"]:checked');
+      form.boxTartim = boxSecili ? boxSecili.value : "";
+      form.boxDaraKg = v && v.ayar && v.ayar.kabul ? v.ayar.kabul.box_dara_kg : null;
+      const ykBrut = $("yk-brut") ? String($("yk-brut").value || "").trim() : "";
+      const ykDara = $("yk-dara") ? String($("yk-dara").value || "").trim() : "";
+      if (ykBrut !== "") {
+        form.brutKg = ykBrut;
+      }
+      if (ykDara !== "") {
+        form.daraKg = ykDara;
+      }
+    }
     const iz = JSON.stringify(form);
     if (s.yeniIz !== iz || !s.yeniOp) {
       s.yeniOp = islemKimligi();

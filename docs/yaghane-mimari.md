@@ -1297,3 +1297,26 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - SMS ayarı, gerçek durum okunmadan düğme göstermez. Personel ve destek listeleri okunurken "yok" yazmaz.
 - Doğrudan açılan Gün sonu depoyu da okur. Menüdeki teneke/bidon rozeti yeşil bidonu da sayar.
 - Canlı sırada Durum ve Tahmini sütunu sabit İşlem sütununun altında kalmaz. Rapor grafiği en yeni günle açılır.
+
+## YD44 · Kantar güvenliği, telefon görünümü ve ofiste Box (zs-89)
+
+- **Dara ve brüt araç kilidi:** K4'te farklı araç seçilince yazılan dara, tartım kaynağı (`ELLE`), hata ve onay durumu
+  sıfırlanır; aynı araca yeniden basınca korunur. Gönderim sürerken araç değiştirilemez. Onay düğmesinde seçili araç
+  yazar (`Darayı onayla · <plaka | Sıra N | Plakasız araç>`). K2 "Değiştir" yalnız aynı plaka ve akışta brüt/onayı taşır.
+- **Belirsiz yanıtta çift kayıt koruması (`js/tekSeferGonder.js`):** Ağ hatası, zaman aşımı ya da 5xx yanıtında sonuç
+  belirsiz sayılır; gönderilen gövde `op_id` dahil yalnız bellekte (RAM) saklanır, form kilitlenir ve "Yeniden dene" aynı
+  gövdeyi aynı `op_id` ile yollar. 2xx/4xx kesin yanıtında bekleyen silinir; 4xx sonrası düzeltilen form yeni `op_id`
+  kullanır. "Kaydet · araç bitti" işinde `/parca` 201 olup `/kapat` başarısız olursa form temizlenir, kayıt listede görünür
+  ve yalnız `/kapat` yeniden denenir. K2/K3/K4/K_PLAKA/K_DUZELT/K1 brüt, `kabulPanel.js` ve `aracPanel.js` aynı yardımcıyı
+  kullanır; `kantarPanel.js` ve Yeni müşteri çevrimdışı kuyrukları korunur.
+- **Telefon görünümü (≤ 600 px):** K4'te araç seçilince liste katlanır ("Aracı değiştir" ile açılır), uzun SMS notu sabit
+  alandan kayan bölüme iner ve 360×640 klavye açıkken dara kutusu, brüt, net ve onay düğmesi birlikte görünür. K2 20.000 kg
+  üstü soru açıkken alttaki kayıt düğmelerinin yerini alır. K1 kart düğmeleri tam genişliktir, "Aracı iptal et" ≥ 16 px
+  ayrı ve 48 px yüksektir; `gelisYazisi` kullanılır, başlık "Açık araçlar (N)", bağlantı satırı tek satırdır. Nöbet
+  çubuğu ekranı taşırmaz, "Bitir" ≥ 48 px, `K_DUZELT` Kaydet düğmesi yeşildir ve kilo ile "kg" ayrı satıra düşmez. Tablet
+  düzeni (≥ 601 px) görünüm olarak aynı kalır.
+- **Ofis Yeni müşteri ekranına Box:** `ayar.kabul.goc` doğruysa dördüncü seçenek "Box" JS ile eklenir (`ofis.html` gövdesi
+  değişmez), 1–500 tam sayı istenir, "Kutularla tartıldı" / "Kutusuz net kilo" zorunludur (`boxDaraHesapla` ile net hesap).
+  Kantar kapalıyken 409, araç sayımına karışma ve sonradan dara ezilmesi riskleri nedeniyle yalnız NET `kg` gönderilir
+  (`brut_kg`/`dara_kg` gönderilmez); araç brüt/dara alanları doluysa Box ile birlikte kaydedilmez. Çevrimdışı kuyruk ve
+  aynı `#yeni-form`'u kullanan `saha.js` net kiloyu taşır; ayrı form olan havuzcu ekranına eklenmedi.
