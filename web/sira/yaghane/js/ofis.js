@@ -2813,7 +2813,7 @@ function cevrimdisiYeniKaydet(g, form) {
   } catch {
     yedekGeriKoy(d, yedek);
     $("y-hata").textContent = "Kayıt bu cihazda saklanamadı (depolama dolu); müşteri eklenmedi.";
-    $("y-hata").classList.remove("gizli");
+    yeniHataGoster();
     return null;
   }
   const ad = String(form.ad || "").trim();
@@ -2907,6 +2907,16 @@ function yeniAracBrutDaraOku() {
     brutKg: brutEl ? String(brutEl.value || "").trim() : "",
     daraKg: daraEl ? String(daraEl.value || "").trim() : "",
   };
+}
+
+// Alt çubuk sabit olduğundan uyarı ekranın altında kalabilir; görünür yere getirilir.
+function yeniHataGoster() {
+  const hata = $("y-hata");
+  hata.classList.remove("gizli");
+  const yer = hata.getBoundingClientRect();
+  if (yer.top < 0 || yer.bottom > window.innerHeight - 90) {
+    hata.scrollIntoView({ block: "center" });
+  }
 }
 
 function boxSecimUyarisiTemizle() {
@@ -3126,7 +3136,7 @@ async function yeniEkle(olay) {
       if (g.hata === BOX_SECIM_HATA) {
         $("y-hata").dataset.uyariKaynak = "box-secim";
       }
-      $("y-hata").classList.remove("gizli");
+      yeniHataGoster();
       return;
     }
     if ($("y-ad-gizli") && $("y-ad-gizli").checked) {
@@ -3135,7 +3145,7 @@ async function yeniEkle(olay) {
     const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
     if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
       $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
-      $("y-hata").classList.remove("gizli");
+      yeniHataGoster();
       return;
     }
     const r = await api("/api/yaghane/sira", "POST", g.govde).catch(() => null);
@@ -3148,7 +3158,7 @@ async function yeniEkle(olay) {
     }
     if (!r || r.status !== 201) {
       $("y-hata").textContent = (r && r.body && r.body.mesaj) || "İnternet yok; müşteri eklenmedi.";
-      $("y-hata").classList.remove("gizli");
+      yeniHataGoster();
       return;
     }
     const ad = String(form.ad || "").trim();
