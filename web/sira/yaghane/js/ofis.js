@@ -1,10 +1,10 @@
 import { siraGruplari, SIRA_FILTRELERI } from "./panel-menu.js";
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
 import { adCoz, iz, kayitSifrele, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
-import { SEBEP_SECENEKLERI, aramaAnahtari, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./cari.js";
+import { SEBEP_SECENEKLERI, aramaAnahtari, bitenTeslimOzeti, eskiMusteriOneriOzeti, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./cari.js";
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
-import { duzeltGovdesi, yeniMusteriBoxHesapla, yeniMusteriGovdesi } from "./musteri.js";
+import { BOX_SECIM_HATA, duzeltGovdesi, yeniMusteriBoxHesapla, yeniMusteriGovdesi, yeniSiraSonucMetni } from "./musteri.js";
 import { sayiOku } from "./kantar.js";
 import { bitenTarihYazilari, bitenleriGrupla, bitisSatirYazisi, bugunDarasizSayisi, darasizMi, darasizNotuSayi } from "./ozet.js";
 import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
@@ -25,7 +25,7 @@ import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi, kiloOku as kantarKiloOku } from "./kantarPanel.js";
 import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
-import { cariV6Durumu, cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeRozetleri, siraUreticiAdi, ureticiListesiAl } from "./kasa.js";
+import { cariV6Durumu, cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeDurumu, siraOdemeRozetleri, siraUreticiAdi, ureticiListesiAl } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
@@ -109,6 +109,18 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   hedef.textContent = "";
   const kutu = el("div", "mesaj-oge " + tur);
   kutu.setAttribute("role", tur === "hata" || tur === "uyari" ? "alert" : "status");
+  if (ek && (ek.teslimSiraId || (ek.href === "#bitenler" && /Geri al/.test(String(ek.etiket || ""))))) {
+    kutu.dataset.teslimBildirim = "1";
+    if (ek.teslimSiraId) {
+      kutu.dataset.siraId = String(ek.teslimSiraId);
+    }
+  }
+  if (ek && ek.uyariKaynak) {
+    kutu.dataset.uyariKaynak = String(ek.uyariKaynak);
+    if (ek.siraId !== undefined && ek.siraId !== null) {
+      kutu.dataset.siraId = String(ek.siraId);
+    }
+  }
   const gosterilen = bildirimMetniKodla(metin, ek && ek.kod, tur);
   kutu.append(el("span", "mesaj-metin", gosterilen));
   if (ek && ek.href && ek.etiket) {
@@ -144,6 +156,26 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
     durum.mesajZamanlayici = null;
     kutu.remove();
   }, sure);
+}
+
+/** YD46: yalnız belirli kaynak ve (verildiyse) aynı işe ait uyarıyı kaldırır; başka işin uyarısına dokunmaz. */
+function uyariKaldir(kaynak, siraId = null) {
+  const hedef = $("mesajlar");
+  if (!hedef) {
+    return;
+  }
+  const oge = hedef.querySelector(".mesaj-oge");
+  if (!oge || oge.dataset.uyariKaynak !== kaynak) {
+    return;
+  }
+  if (siraId !== null && oge.dataset.siraId !== String(siraId)) {
+    return;
+  }
+  if (durum.mesajZamanlayici) {
+    clearTimeout(durum.mesajZamanlayici);
+    durum.mesajZamanlayici = null;
+  }
+  oge.remove();
 }
 
 /** YD12.1 (S7): Kantar cihazı eski görünümde açılırsa da kantar ekranı kabı ve üretici yardımcısı hazır olsun. */
@@ -622,7 +654,7 @@ async function islem(yol, govde, ozet, dugmeEl = null) {
         ? durum.veri.sira.find((x) => Number(x.id) === Number(mId[1]))
         : null;
       const metin = satir && satir.sira_no ? "Sıra " + satir.sira_no + " teslim edildi" : ozet + " teslim edildi";
-      mesajGoster(metin, "bilgilendirme", { href: "#bitenler", etiket: "· Geri al" });
+      mesajGoster(metin, "bilgilendirme", { href: "#bitenler", etiket: "· Geri al", teslimSiraId: satir ? satir.id : mId ? Number(mId[1]) : null });
     }
     durum.zorlaCiz = true;
     await yukle();
@@ -927,7 +959,8 @@ function fisBas(bilgi) {
 /** Sıkım fişi: yağ yazılmış biten müşteri için. Ad yalnız bu bilgisayarda çözüldüyse; telefon yazılmaz. */
 function sonucFisBas(s, ad) {
   const v = durum.veri;
-  sonucFisiYazdir({
+  const destek = destekModu();
+  const temel = {
     fabrika: v.yaghane.ad,
     kisaAd: v.yaghane.kisa_ad,
     siraNo: s.sira_no,
@@ -939,11 +972,32 @@ function sonucFisBas(s, ad) {
     yag: s.yag_kg,
     birim: v.ayar.yag_birimi,
     asit: s.asit,
-    hakYag: s.hak_yag,
     ucretKg: s.ucret_kg,
     teslim: s.teslim,
     zaman: s.bitis || v.simdi,
     ...kantarFisEkBilgi(s),
+  };
+  if (s.teslim) {
+    const odeme = siraOdemeDurumu(s, { destek });
+    const u = odeme && odeme.uretici && !odeme.uretici.cozulemedi ? odeme.uretici : null;
+    sonucFisiYazdir({
+      ...temel,
+      ad: (u ? u.ad : ad) || "",
+      koy: u ? u.koy || "" : "",
+      ucretKg: destek ? null : temel.ucretKg,
+      hakYag: odeme && odeme.okunabilir ? odeme.hakYag : 0,
+      dagitim: odeme && odeme.okunabilir ? odeme.dagitim : null,
+      hesap: odeme && odeme.okunabilir ? odeme.hesap : null,
+      odemeDurum: odeme ? odeme.durum : "yok",
+      odemeMesaj: odeme && !odeme.okunabilir ? odeme.ozet : null,
+    });
+    return;
+  }
+  sonucFisiYazdir({
+    ...temel,
+    ucretKg: destek ? null : temel.ucretKg,
+    hakYag: destek ? null : s.hak_yag,
+    yalnizYag: destek,
   });
 }
 
@@ -1007,7 +1061,8 @@ function qrGoster(bilgi) {
   yer.textContent = "";
   yer.append(qrTuvali(listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam)));
   const kisa = durum.veri && durum.veri.yaghane ? durum.veri.yaghane.kisa_ad : "";
-  let kodParca = "Kod " + bilgi.kod + (bilgi.siraNo ? " · " + bilgi.siraNo + ". sıra" : "");
+  const onundeNot = bilgi.onunde !== undefined && bilgi.onunde !== null ? " · önünde " + bilgi.onunde + " kişi" : "";
+  let kodParca = "Kod " + bilgi.kod + (bilgi.siraNo ? " · Sıra no " + bilgi.siraNo + onundeNot : "");
   if (!bilgi.siraNo && bilgi.gecici) {
     kodParca += " · geçici no " + bilgi.gecici + " (sıra no internet gelince)";
   }
@@ -1170,9 +1225,16 @@ function sebepAlanlari(s) {
   not.setAttribute("aria-label", "Diğer sebep açıklaması, kod " + s.kod);
   const notEtiket = etiketli("Açıklama", not);
   notEtiket.classList.add("gizli");
+  const sebepTemizle = () => {
+    if (!sebepNesnesi(s.id, sec.value, not.value).hata) {
+      uyariKaldir("duzelt-sebep", s.id);
+    }
+  };
   sec.addEventListener("change", () => {
     notEtiket.classList.toggle("gizli", sec.value !== "diger");
+    sebepTemizle();
   });
+  not.addEventListener("input", sebepTemizle);
   return { sec, not, alanlar: [etiketli("Düzeltme sebebi", sec), notEtiket] };
 }
 
@@ -1320,7 +1382,7 @@ async function duzeltGonder(s, ad, yol, f) {
   if (kiloDegisti) {
     const sb = sebepNesnesi(s.id, f.sebep.sec.value, f.sebep.not.value);
     if (sb.hata) {
-      mesajGoster(sb.hata, "hata");
+      mesajGoster(sb.hata, "hata", { uyariKaynak: "duzelt-sebep", siraId: s.id });
       f.sebep.sec.focus();
       return false;
     }
@@ -1359,6 +1421,9 @@ async function duzeltGonder(s, ad, yol, f) {
   }
   durum.kiloOnay = null;
   const r = await islem(yol + "duzelt", g.govde, "Düzelt · kod " + s.kod);
+  if (r && r.status === 200) {
+    uyariKaldir("duzelt-sebep", s.id);
+  }
   if (r && r.status === 200 && cariOzet) {
     durum.kiloCariOp = null;
     const fark = cariOzet.farkKurus;
@@ -1370,6 +1435,8 @@ async function duzeltGonder(s, ad, yol, f) {
     }
     mesajGoster("Düzelt · kod " + s.kod + " · " + ek, "bilgilendirme");
     await cariOnbellekTemizle();
+  } else if (r && r.status === 200) {
+    mesajGoster("Kayıt güncellendi · Sıra " + s.sira_no + " · kod " + s.kod + ".", "bilgilendirme");
   } else if (r && r.status === 409 && r.body && r.body.hata === "CARI_DUZELTME_GEREKLI" && !document.documentElement.classList.contains("yeni-panel")) {
     mesajGoster("Bu kaydın ödemesi alınmış: kilo düzeltmesini \"Yeni panel görünümü\"nde (kasa açıkken) yap; fark orada cariye yazılır.", "uyari");
   }
@@ -1426,7 +1493,9 @@ function islemHucresi(s, ilk, son, ad) {
         iptal.dataset.emin = "1";
         iptal.textContent = "Evet, iptal";
       });
-      menu.append(iptal);
+      const iptalSatir = el("div", "menu-iptal-satir");
+      iptalSatir.append(iptal);
+      menu.append(iptalSatir);
     }
   }
   if (s.durum === "isleniyor") {
@@ -1690,13 +1759,28 @@ async function ciz(zorla = false, cariDegisti = false) {
   }
   const eslesenAktif = gorunen.filter(x => x.durum === "sirada" || x.durum === "isleniyor");
   const sonuc = $("ara-sonuc");
-  if (durum.ara.trim()) {
+  const eskiUreticiler = $("ara-ureticiler");
+  if (eskiUreticiler) {
+    eskiUreticiler.remove();
+  }
+  const aramaDolu = Boolean(durum.ara.trim());
+  if (aramaDolu) {
+    document.documentElement.dataset.aramaAktif = "1";
+  } else {
+    delete document.documentElement.dataset.aramaAktif;
+  }
+  if (aramaDolu) {
     sonuc.textContent = "";
-    const bulunanUreticiler = eskiMusteriOnerileri(ureticiListesiAl(), durum.ara, 4);
+    const yeniPanel = document.documentElement.classList.contains("yeni-panel");
+    const aktifSayfa = document.documentElement.dataset.sayfa;
+    const yeniAcik = document.documentElement.classList.contains("v6-yeni-acik");
+    const ureticiOzet = eskiMusteriOneriOzeti(ureticiListesiAl(), durum.ara, 4);
+    const bulunanUreticiler = ureticiOzet.satirlar;
+    let yeniSiraKutu = null;
     if (!gorunen.length && !bulunanUreticiler.length) {
       sonuc.textContent = "Eşleşen müşteri yok.";
     } else {
-      if (gorunen.length) {
+      if (gorunen.length && !yeniAcik) {
         const detay = [];
         if (eslesenAktif.length) {
           detay.push(eslesenAktif.length + " sırada");
@@ -1705,8 +1789,7 @@ async function ciz(zorla = false, cariDegisti = false) {
           detay.push(bitenler.length + " biten");
         }
         sonuc.append(el("span", null, gorunen.length + " eşleşme (" + detay.join(", ") + ")"));
-        if (document.documentElement.classList.contains("yeni-panel")) {
-          const aktifSayfa = document.documentElement.dataset.sayfa;
+        if (yeniPanel) {
           if (aktifSayfa === "sira" && !eslesenAktif.length && bitenler.length) {
             const git = el("a", "mesaj-eylem", "Bitenler'e git →");
             git.href = "#bitenler";
@@ -1725,7 +1808,7 @@ async function ciz(zorla = false, cariDegisti = false) {
           const satir = el("span", "ara-uretici-oge");
           const etiket = u.ad + (u.koy ? " (" + u.koy + ")" : "");
           satir.append(el("strong", null, etiket));
-          const yeniBtn = dugme("Yeni sıra ver", "ana kucuk", () => {
+          const yeniBtn = dugme("Yeni sıra ver", "kucuk ara-yeni-sira", () => {
             if ($("ara")) {
               $("ara").value = "";
             }
@@ -1735,19 +1818,24 @@ async function ciz(zorla = false, cariDegisti = false) {
           });
           yeniBtn.dataset.ureticiId = String(u.id);
           satir.append(yeniBtn);
-          if (document.documentElement.classList.contains("yeni-panel")) {
+          if (yeniPanel) {
             const kart = el("a", "mesaj-eylem", "Kart →");
             kart.href = "#uretici/" + u.id;
             satir.append(kart);
           }
           kutu.append(satir);
         }
-        sonuc.append(kutu);
+        if (ureticiOzet.fazlaMetni) {
+          kutu.append(el("span", "ara-uretici-fazla", ureticiOzet.fazlaMetni));
+        }
+        yeniSiraKutu = kutu;
       } else if (bitenler.length) {
         const ilkBiten = bitenler[0];
         const ilkAd = adMap.get(ilkBiten.id) || "";
         if (ilkAd) {
-          const yeniBtn = dugme("Yeni sıra ver", "ana kucuk", () => {
+          const kutu = el("div", "ara-ureticiler");
+          kutu.id = "ara-ureticiler";
+          const yeniBtn = dugme("Yeni sıra ver", "kucuk ara-yeni-sira", () => {
             if ($("ara")) {
               $("ara").value = "";
             }
@@ -1755,11 +1843,21 @@ async function ciz(zorla = false, cariDegisti = false) {
             ciz(true);
             yeniMusteriFormuAc({ id: ilkBiten.uretici_id || null, ad: ilkAd, koy: "" });
           });
-          sonuc.append(" ", yeniBtn);
+          kutu.append(yeniBtn);
+          yeniSiraKutu = kutu;
         }
       }
     }
-    sonuc.classList.remove("gizli");
+    if (yeniSiraKutu) {
+      if (yeniPanel && aktifSayfa === "sira" && !yeniAcik && $("tablo") && $("tablo").closest(".tablo-kutu")) {
+        $("tablo").closest(".tablo-kutu").after(yeniSiraKutu);
+      } else if (yeniPanel && (aktifSayfa === "teslim" || aktifSayfa === "bitenler") && $("bitenler")) {
+        $("bitenler").after(yeniSiraKutu);
+      } else {
+        sonuc.append(yeniSiraKutu);
+      }
+    }
+    sonuc.classList.toggle("gizli", sonuc.childNodes.length === 0);
     // Aranan müşteri bitmişse bitenler kendiliğinden açılır.
     if (bitenler.length) {
       $("bitenler").open = true;
@@ -1884,9 +1982,53 @@ function teslimBaglantisi(s) {
   return td;
 }
 
+/** YD46: Liste yenilenmeden önce tablo içindeki odaklanan satır/düğmeyi kaydeder. */
+function tabloOdakKaydet(tablo) {
+  const aktif = document.activeElement;
+  if (!aktif || !tablo || !tablo.contains(aktif)) {
+    return null;
+  }
+  const tr = aktif.closest("tr[data-sira-id]");
+  if (!tr) {
+    return null;
+  }
+  if (aktif.tagName !== "BUTTON" && aktif.tagName !== "A") {
+    return null;
+  }
+  const anahtar = aktif.dataset.odak || aktif.getAttribute("aria-label") || aktif.textContent.trim();
+  return { siraId: tr.dataset.siraId, anahtar };
+}
+
+/** YD46: Liste yenilenince klavye odağını aynı işin aynı düğmesine geri verir; iş yoksa odak arama kutusuna gider. */
+function tabloOdakYukle(tablo, kayit) {
+  if (!kayit || !tablo) {
+    return;
+  }
+  const tr = tablo.querySelector('tr[data-sira-id="' + kayit.siraId + '"]');
+  if (tr) {
+    const adaylar = [...tr.querySelectorAll("button, a")];
+    const hedef = adaylar.find((e) => (e.dataset.odak || e.getAttribute("aria-label") || e.textContent.trim()) === kayit.anahtar);
+    if (hedef && !hedef.disabled) {
+      hedef.focus({ preventScroll: true });
+      return;
+    }
+    const ilkEtkin = adaylar.find((e) => !e.disabled);
+    if (ilkEtkin) {
+      ilkEtkin.focus({ preventScroll: true });
+      return;
+    }
+  }
+  const ara = $("ara");
+  if (ara && !ara.disabled) {
+    ara.dataset.programOdak = "1";
+    ara.focus({ preventScroll: true });
+  }
+}
+
 /** Açık sıra: işlenenler ve sıradakiler. Takılı "İşleniyor" turuncu ve üstte toplu uyarı. */
 function aktifTablo(aktifler, adMap, v) {
   const tablo = $("tablo");
+  const odakKayit = tabloOdakKaydet(tablo);
   const kap = tablo.closest(".tablo-kutu");
   const konum = tablo.childElementCount ? kap.scrollTop : 0;
   const parca = document.createDocumentFragment();
@@ -1952,11 +2094,13 @@ function aktifTablo(aktifler, adMap, v) {
   if (konum) {
     kap.scrollTop = konum;
   }
+  tabloOdakYukle(tablo, odakKayit);
 }
 
 /** Bitenler ve iptaller (katlanır bölüm): bugünküler üstte, eski günler "Önceki günler" grubunda tarihle. */
 function bitenTablo(bitenler, adMap) {
   const tablo = $("biten-tablo");
+  const odakKayit = tabloOdakKaydet(tablo);
   tablo.textContent = "";
   let yagsiz = 0;
   const bugun = durum.veri ? durum.veri.gun : null;
@@ -1974,7 +2118,11 @@ function bitenTablo(bitenler, adMap) {
     let sonuc = "iptal edildi";
     let sinif = "bilgi-h sonuc-yok";
     if (s.durum === "bitti" && s.yag_kg) {
-      sonuc = sonucOzeti(s, durum.veri.ayar.yag_birimi);
+      if (s.teslim) {
+        sonuc = bitenTeslimOzeti(s, durum.veri.ayar.yag_birimi, siraOdemeDurumu(s, { destek: destekModu() }));
+      } else {
+        sonuc = sonucOzeti(s, durum.veri.ayar.yag_birimi);
+      }
       sinif = "bilgi-h";
       // YD19.4 (B2): darası alınmamışsa ücret brüt kiloyla hesaplandı.
       if (darasizMi(s) && sonuc.includes("ücret ")) {
@@ -2042,6 +2190,7 @@ function bitenTablo(bitenler, adMap) {
     tr.append(td);
     tablo.append(tr);
   }
+  tabloOdakYukle(tablo, odakKayit);
 }
 
 // ---------------------------------------------------------------- fabrika anahtarı
@@ -2696,6 +2845,10 @@ function cevrimdisiYeniKaydet(g, form) {
   yeniBoxSifirla();
   $("y-kg").value = "";
   $("y-tel").value = "";
+  const ekBilgi = document.getElementById("y-ek-bilgi");
+  if (ekBilgi) {
+    ekBilgi.open = false;
+  }
   adGizliSifirla();
   yeniUreticiTemizle();
   ciz();
@@ -2753,6 +2906,18 @@ function yeniAracBrutDaraOku() {
   };
 }
 
+function boxSecimUyarisiTemizle() {
+  const hata = $("y-hata");
+  if (!hata) {
+    return;
+  }
+  if (hata.dataset.uyariKaynak === "box-secim" || hata.textContent === BOX_SECIM_HATA) {
+    hata.textContent = "";
+    hata.classList.add("gizli");
+    delete hata.dataset.uyariKaynak;
+  }
+}
+
 function yeniBoxBilgiGuncelle() {
   const kutu = $("y-box-kutu");
   const bilgi = $("y-box-bilgi");
@@ -2761,11 +2926,15 @@ function yeniBoxBilgiGuncelle() {
   }
   const boxSecili = Boolean(durum.kapSecim && durum.kapSecim.kap() === "box");
   if (!boxSecili) {
+    boxSecimUyarisiTemizle();
     yeniBoxSifirla();
     return;
   }
   kutu.classList.remove("gizli");
   const mod = boxTartimOku();
+  if (mod) {
+    boxSecimUyarisiTemizle();
+  }
   const arac = yeniAracBrutDaraOku();
   if (arac.brutKg !== "" || arac.daraKg !== "") {
     const engel = yeniMusteriBoxHesapla({ brutKg: arac.brutKg, daraKg: arac.daraKg });
@@ -2947,9 +3116,13 @@ async function yeniEkle(olay) {
     }
     const g = await yeniMusteriGovdesi(form, durum.anahtar, v.yaghane.kisa_ad, islemKimligi(), null, durum.listeHam);
     $("y-hata").classList.add("gizli");
+    delete $("y-hata").dataset.uyariKaynak;
     $("y-sonuc").classList.add("gizli");
     if (g.hata) {
       $("y-hata").textContent = g.hata;
+      if (g.hata === BOX_SECIM_HATA) {
+        $("y-hata").dataset.uyariKaynak = "box-secim";
+      }
       $("y-hata").classList.remove("gizli");
       return;
     }
@@ -2976,8 +3149,11 @@ async function yeniEkle(olay) {
       return;
     }
     const ad = String(form.ad || "").trim();
-    $("y-sonuc").textContent = "✓ " + r.body.sira_no + ". sıra" + (ad ? " · " + kisalt(ad) : "") + " · kod " + r.body.kod + " ";
-    const bilgi = { siraNo: r.body.sira_no, kod: r.body.kod, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg, zaman: Date.now(), ad, token: r.body.token };
+    const onundeSayi = durum.veri && Array.isArray(durum.veri.sira)
+      ? durum.veri.sira.filter((x) => x.durum === "sirada" && x.id !== r.body.id).length
+      : null;
+    $("y-sonuc").textContent = yeniSiraSonucMetni(r.body.sira_no, onundeSayi, ad ? kisalt(ad) : "", r.body.kod);
+    const bilgi = { siraNo: r.body.sira_no, onunde: onundeSayi, kod: r.body.kod, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg, zaman: Date.now(), ad, token: r.body.token };
     Object.assign(bilgi, { brutKg: r.body.brut_kg ?? g.govde.brut_kg ?? null, araKg: r.body.ara_kg ?? g.govde.ara_kg ?? null, daraKg: r.body.dara_kg ?? g.govde.dara_kg ?? null, plaka: form.plaka || "" });
     // Numara yalnız bu tarayıcıda: "Ara" düğmesi için koda bağlı deftere yazılır, sunucuya gitmez.
     if (g.tel) {
@@ -2996,6 +3172,10 @@ async function yeniEkle(olay) {
     yeniBoxSifirla();
     $("y-kg").value = "";
     $("y-tel").value = "";
+    const ekBilgi = document.getElementById("y-ek-bilgi");
+    if (ekBilgi) {
+      ekBilgi.open = false;
+    }
     adGizliSifirla();
     yeniUreticiTemizle();
     kantarFormSifirla();
@@ -3274,6 +3454,7 @@ function basla() {
         $("ara").value = "";
       }
       durum.ara = "";
+      delete document.documentElement.dataset.aramaAktif;
       ciz(true);
     },
     yeniUreticiSec,

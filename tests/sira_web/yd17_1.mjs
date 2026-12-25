@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-89";') && oku(js, "surum.js").includes('SURUM = "zs-89"'), "K1 sürüm zs-89");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-90";') && oku(js, "surum.js").includes('SURUM = "zs-90"'), "K1 sürüm zs-90");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
@@ -94,7 +94,7 @@ function esit(a, b, m) {
   const of = oku(js, "ofis.js");
   check(of.includes("yeniAdOneriKur") && of.includes("eskiMusteriOnerileri(ureticiListesiAl()"), "K2 isim kutusunda tarayıcı içi öneri (sunucuya isim gitmez)");
   check(of.includes("if (durum.yeniUretici && durum.yeniUretici.id)") && of.includes("form.ureticiId = durum.yeniUretici.id;"), "K2 seçili üretici kantarFormOku null değeriyle ezilmez");
-  check(of.includes('dugme("Yeni sıra ver", "ana kucuk"') && of.includes("ara-ureticiler"), "K2 üst aramada müşteri bulununca Yeni sıra ver çıkar");
+  check(of.includes('dugme("Yeni sıra ver", "kucuk ara-yeni-sira"') && of.includes("ara-ureticiler"), "K2 üst aramada müşteri bulununca ikincil renkte Yeni sıra ver çıkar (YD46)");
 }
 
 // ---------------------------------------------------------------- K3: Canlı sıra düzeni, menü ve etiket kuyruğu

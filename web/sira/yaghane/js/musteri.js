@@ -272,3 +272,21 @@ export async function duzeltGovdesi(form, eskiAd, adAnahtari, kisaAd, opId, list
   }
   return { govde };
 }
+
+/**
+ * YD46: Yeni müşteri kaydından sonra sıra numarası ile önünde bekleyen kişi sayısı karışmasın:
+ * "Sıra no 8 · önünde 10 kişi".
+ */
+export function yeniSiraSonucMetni(siraNo, onundekiSayi, adKisa, kod) {
+  let metin = "✓ Sıra no " + siraNo;
+  if (onundekiSayi !== null && onundekiSayi !== undefined && Number.isFinite(Number(onundekiSayi)) && Number(onundekiSayi) >= 0) {
+    metin += " · önünde " + Math.floor(Number(onundekiSayi)) + " kişi";
+  }
+  if (adKisa) {
+    metin += " · " + adKisa;
+  }
+  if (kod) {
+    metin += " · kod " + kod;
+  }
+  return metin + " ";
+}

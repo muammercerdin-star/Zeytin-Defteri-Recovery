@@ -6,7 +6,7 @@
 import { telefonAramasi } from "./telefonHesap.js";
 import { kisaGunTarih } from "./ozet.js";
 import { sayiOku } from "./kantar.js";
-import { randimanHesapla } from "./ortak.js";
+import { asitYazi, randiman, randimanHesapla, yagMiktar } from "./ortak.js";
 
 /** Hareket türleri (şifreli içerikte). TENEKE fabrikadan verilen kabın (16 lt teneke ya da 5 lt bidon) ücretidir. */
 export const TURLER = ["SIKIM", "TENEKE", "TAHSILAT", "ODEME", "DUZELTME"];
@@ -538,6 +538,24 @@ export function eskiMusteriOnerileri(ureticiler, aranan, enCok = 6) {
   return ureticiAra(okunur, temiz).slice(0, Math.max(1, Number(enCok) || 6));
 }
 
+/** YD46: Üretici kartı önerileri ve dörtten çok eşleşmede "+N kart daha" özeti. */
+export function eskiMusteriOneriOzeti(ureticiler, aranan, enCok = 4) {
+  const temiz = String(aranan || "").trim();
+  if (temiz.length < 2) {
+    return { satirlar: [], fazla: 0, toplam: 0, fazlaMetni: "" };
+  }
+  const okunur = (ureticiler || []).filter((u) => u && !u.cozulemedi && u.ad);
+  const tumu = ureticiAra(okunur, temiz);
+  const sinir = Math.max(1, Number(enCok) || 4);
+  const fazla = Math.max(0, tumu.length - sinir);
+  return {
+    satirlar: tumu.slice(0, sinir),
+    fazla,
+    toplam: tumu.length,
+    fazlaMetni: fazla > 0 ? "+" + fazla + " kart daha" : "",
+  };
+}
+
 /**
  * Sıradaki çözülmüş addan üretici önerisi: sıraya daha önce üretici yazıldıysa o; yoksa adı birebir (Türkçe duyarsız)
  * tutan TEK üretici. Birden çok aynı adlı üretici varsa öneri yok (yanlış kişiye yazılmasın). Bulunamazsa null.
@@ -779,6 +797,19 @@ export function teslimHareketleri(g) {
     hak_lt: u.yagOdeme,
     uygulanan_kg: u.uygulananKgUcret,
   };
+  if (u.indirimKurus > 0) {
+    sikim.indirim_kurus = u.indirimKurus;
+    const sebepTemiz = String(g.indirimSebep || "").trim();
+    if (sebepTemiz) {
+      sikim.indirim_sebep = sebepTemiz;
+    }
+  }
+  if (u.yagKurus > 0) {
+    sikim.yag_kurus = u.yagKurus;
+  }
+  if (u.tarifeKurus > 0) {
+    sikim.tarife_kurus = u.tarifeKurus;
+  }
   const dagitim = g.dagitim || {};
   if (Number(dagitim.kendi) > 0) {
     sikim.kendi_lt = yuvarla2(dagitim.kendi);
@@ -1133,4 +1164,470 @@ export function bekleyenDigerKayitUyarisi(digerler) {
     return "Bu kişinin bekleyen bir kaydı daha var (" + etiket(digerler[0]) + ")";
   }
   return "Bu kişinin bekleyen " + digerler.length + " kaydı daha var (" + digerler.map(etiket).join(" · ") + ")";
+}
+
+// ---------------------------------------------------------------- YD46: teslim edilen işin gerçek ödeme özeti (Bitenler ve sıkım fişi ortak)
+
+const ODEME_KISA_AD = { nakit: "nakit", kart: "kart", havale: "havale" };
+const ODEME_FIS_AD = { nakit: "Nakit", kart: "Kart", havale: "Havale / EFT" };
+
+function payBirimYazi(n, birim) {
+  return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + (birim === "kg" ? " kg" : " lt");
+}
+
+function aciklamadanIndirimKurus(aciklama) {
+  const m = /indirim\s+([0-9.,]+)\s*TL/i.exec(String(aciklama || ""));
+  if (!m) {
+    return 0;
+  }
+  const okunan = kurusOku(m[1]);
+  return okunan && okunan > 0 ? okunan : 0;
+}
+
+function ambalajEtiketleri(h) {
+  const adet = Math.max(0, Math.floor(Number(h.adet) || 0));
+  if (h.kap === "teneke16") {
+    return { ad: adet > 0 ? "Teneke (" + adet + " adet)" : "Teneke", kisaAd: "teneke", tur: "teneke" };
+  }
+  if (h.kap === "bidon5") {
+    return { ad: adet > 0 ? "Bidon (" + adet + " adet)" : "Bidon", kisaAd: "bidon", tur: "bidon" };
+  }
+  if (h.kap === "bidon_yesil") {
+    return { ad: adet > 0 ? "Yeşil bidon · " + adet + " adet" : "Yeşil bidon", kisaAd: "bidon", tur: "bidon_yesil" };
+  }
+  const ac = String(h.aciklama || "");
+  if (/teneke/i.test(ac)) {
+    return { ad: ac || "Teneke", kisaAd: "teneke", tur: "teneke" };
+  }
+  if (/bidon/i.test(ac)) {
+    return { ad: ac || "Bidon", kisaAd: "bidon", tur: "bidon" };
+  }
+  return { ad: ac || "Ambalaj", kisaAd: "ambalaj", tur: "diger" };
+}
+
+function teslimAmbalajOzeti(ambalajlar) {
+  const parcalar = [];
+  const gruplar = new Map();
+  for (const a of ambalajlar) {
+    if (!(a.kurus > 0)) {
+      continue;
+    }
+    gruplar.set(a.kisaAd, (gruplar.get(a.kisaAd) || 0) + a.kurus);
+  }
+  for (const [kisaAd, kurus] of gruplar.entries()) {
+    parcalar.push(tlYaz(kurus) + " " + kisaAd);
+  }
+  return parcalar;
+}
+
+function odemeGrupla(satirlar) {
+  const toplamlar = new Map();
+  for (const h of satirlar) {
+    const tutar = Math.round(Number(h.tutar_kurus) || 0);
+    if (!(tutar > 0)) {
+      continue;
+    }
+    const sekil = ODEME_KISA_AD[h.sekil] ? h.sekil : "diger";
+    toplamlar.set(sekil, (toplamlar.get(sekil) || 0) + tutar);
+  }
+  const liste = [];
+  for (const sekil of [...Object.keys(ODEME_KISA_AD), "diger"]) {
+    const kurus = toplamlar.get(sekil) || 0;
+    if (kurus > 0) {
+      liste.push({
+        sekil,
+        ad: ODEME_FIS_AD[sekil] || "Ödeme",
+        kisaAd: ODEME_KISA_AD[sekil] || "ödeme",
+        kurus,
+      });
+    }
+  }
+  return liste;
+}
+
+/**
+ * YD46: Teslim edilmiş bir işin gerçek ödeme bilgisini çözülmüş cari hareketlerinden kurar.
+ * Hem Bitenler tablosu (İş 2) hem sonradan basılan sıkım fişi (İş 3) tek ortak kaynak olarak bunu kullanır.
+ * İptal edilmiş (silindi) ve ters kayıtla düzeltilmiş satırlar sayılmaz.
+ * Sonradan alınan tahsilat, teslim anındaki ödeme gibi gösterilmez; ayrı `sonradanKurus` alanında döner.
+ */
+export function siraOdemeBilgisi(s, siraHareketleri, secenek = {}) {
+  const birim = secenek.birim === "kg" ? "kg" : "litre";
+  const bosSonuc = (durum, ozet) => ({
+    durum,
+    okunabilir: false,
+    ozet,
+    ucretSekli: null,
+    hakYag: 0,
+    sikimBrutKurus: 0,
+    sikimNetKurus: 0,
+    yagKurus: 0,
+    indirimKurus: 0,
+    ambalaj: [],
+    ambalajKurus: 0,
+    oncekiKurus: 0,
+    oncekiBiliniyor: false,
+    toplamKurus: 0,
+    odemeler: [],
+    alinanKurus: 0,
+    veresiyeKurus: 0,
+    sonradanOdemeler: [],
+    sonradanKurus: 0,
+    guncelBakiyeKurus: null,
+    bakiyeTarihi: secenek.bakiyeTarihi || null,
+    dagitim: null,
+    hesap: null,
+  });
+  if (secenek.destek) {
+    return bosSonuc("destek", "");
+  }
+  if (secenek.kasaAcik === false) {
+    return bosSonuc("yok", "Ödeme bilgisi yok");
+  }
+  if (secenek.okunamadi) {
+    return bosSonuc("okunamadi", "Ödeme bilgisi okunamadı");
+  }
+  if (!Array.isArray(siraHareketleri)) {
+    return bosSonuc("yok", "Ödeme bilgisi yok");
+  }
+  const gecerliSira = gecerliHareketler(siraHareketleri);
+  if (gecerliSira.some((h) => h.cozulemedi)) {
+    return bosSonuc("okunamadi", "Ödeme bilgisi okunamadı");
+  }
+  const ureticiVar = Array.isArray(secenek.ureticiHareketleri);
+  const gecerliUretici = ureticiVar ? gecerliHareketler(secenek.ureticiHareketleri) : [];
+  const ureticiEksik = ureticiVar && gecerliUretici.some((h) => h.cozulemedi);
+  const siraIdler = new Set(gecerliSira.map((h) => Number(h.id)).filter((id) => Number.isFinite(id) && id > 0));
+  const terslenenler = new Set();
+  for (const h of [...gecerliSira, ...gecerliUretici]) {
+    if (h.ters_id) {
+      const tid = Number(h.ters_id);
+      if (h.cozulemedi && siraIdler.has(tid)) {
+        return bosSonuc("okunamadi", "Ödeme bilgisi okunamadı");
+      }
+      terslenenler.add(tid);
+    }
+  }
+  const aktifler = gecerliSira.filter((h) => !h.ters_id && !terslenenler.has(Number(h.id)));
+  const sikimlar = aktifler.filter((h) => h.tur === "SIKIM");
+  const kiloDuzeltmeler = aktifler.filter((h) => h.tur === "DUZELTME" && h.kilo_duzeltme);
+  const ambalajSatirlari = aktifler.filter((h) => h.tur === "TENEKE");
+  const siraTahsilatlari = aktifler.filter((h) => h.tur === "TAHSILAT");
+  if (!sikimlar.length && !ambalajSatirlari.length && !siraTahsilatlari.length) {
+    return bosSonuc("yok", "Ödeme bilgisi yok");
+  }
+  const sikimZaman = [...sikimlar, ...ambalajSatirlari].reduce((en, h) => Math.max(en, Number(h.zaman || 0)), 0);
+  const teslimSayi = s ? Number(s.teslim || 0) : 0;
+  const teslimRef = teslimSayi > 0 && teslimSayi >= sikimZaman ? teslimSayi : sikimZaman;
+  const teslimTahsilat = siraTahsilatlari.filter((h) => !(teslimRef > 0 && Number(h.zaman || 0) > teslimRef));
+  const sonradanSiraTahsilat = siraTahsilatlari.filter((h) => teslimRef > 0 && Number(h.zaman || 0) > teslimRef);
+  const sonSikim = sikimlar[sikimlar.length - 1] || null;
+  let hakYag = 0;
+  let sikimNetKurus = 0;
+  let indirimKurus = 0;
+  let yagKurus = 0;
+  let tarifeKurus = 0;
+  let kendiLt = 0;
+  let emanetLt = 0;
+  for (const h of sikimlar) {
+    hakYag += Number(h.hak_lt || 0);
+    sikimNetKurus += etki(h);
+    const ind = Number.isSafeInteger(h.indirim_kurus) && h.indirim_kurus >= 0 ? h.indirim_kurus : aciklamadanIndirimKurus(h.aciklama);
+    indirimKurus += ind;
+    if (Number.isSafeInteger(h.yag_kurus) && h.yag_kurus > 0) {
+      yagKurus += h.yag_kurus;
+    }
+    if (Number.isSafeInteger(h.tarife_kurus) && h.tarife_kurus > 0) {
+      tarifeKurus += h.tarife_kurus;
+    }
+    if (Number(h.kendi_lt) > 0) {
+      kendiLt += Number(h.kendi_lt);
+    }
+    if (Number(h.emanet_lt) > 0) {
+      emanetLt += Number(h.emanet_lt);
+    }
+  }
+  for (const h of kiloDuzeltmeler) {
+    sikimNetKurus += etki(h);
+  }
+  hakYag = yuvarla2(Math.max(0, hakYag));
+  sikimNetKurus = Math.max(0, Math.round(sikimNetKurus));
+  const ucretSekli = sonSikim
+    ? sonSikim.ucret_sekli || (hakYag > 0 && sikimNetKurus === 0 ? "yag" : hakYag > 0 ? "karisik" : "para")
+    : "para";
+  if (ucretSekli === "karisik" && yagKurus === 0) {
+    const bazTarife = tarifeKurus > 0 ? tarifeKurus : s ? sikimUcretiKurus(s.kg, s.ucret_kg) || 0 : 0;
+    if (bazTarife > sikimNetKurus + indirimKurus) {
+      yagKurus = bazTarife - sikimNetKurus - indirimKurus;
+    }
+  }
+  const sikimBrutKurus = ucretSekli === "yag" ? 0 : ucretSekli === "karisik" ? sikimNetKurus + indirimKurus + yagKurus : sikimNetKurus + indirimKurus;
+  let tenekeAdet = 0;
+  let bidonAdet = 0;
+  const ambalaj = [];
+  for (const h of ambalajSatirlari) {
+    const kurus = Math.max(0, Math.round(Number(h.tutar_kurus) || 0));
+    const bilgi = ambalajEtiketleri(h);
+    const adet = Math.max(0, Math.floor(Number(h.adet) || 0));
+    if (h.kap === "teneke16") {
+      tenekeAdet += adet;
+    } else if (h.kap === "bidon5") {
+      bidonAdet += adet;
+    }
+    ambalaj.push({ kap: h.kap || null, adet, ad: bilgi.ad, kisaAd: bilgi.kisaAd, kurus });
+  }
+  const ambalajKurus = ambalaj.reduce((t, a) => t + a.kurus, 0);
+  const buIsToplamKurus = sikimNetKurus + ambalajKurus;
+  const odemeler = odemeGrupla(teslimTahsilat);
+  const alinanKurus = odemeler.reduce((t, o) => t + o.kurus, 0);
+  let oncekiKurus = 0;
+  let oncekiBiliniyor = false;
+  let guncelBakiyeKurus = null;
+  if (ureticiVar && !ureticiEksik) {
+    oncekiBiliniyor = true;
+    for (const h of gecerliUretici) {
+      const ayniSira = s && h.sira_id !== null && h.sira_id !== undefined && Number(h.sira_id) === Number(s.id);
+      if (ayniSira) {
+        continue;
+      }
+      if (teslimRef > 0 && Number(h.zaman || 0) < teslimRef) {
+        oncekiKurus += etki(h);
+      }
+    }
+    guncelBakiyeKurus = bakiye(gecerliUretici).kurus;
+  }
+  const teslimToplamKurus = buIsToplamKurus + oncekiKurus;
+  const veresiyeKurus = Math.max(0, teslimToplamKurus - alinanKurus);
+  const buIsVeresiyeKurus = oncekiKurus > 0 ? Math.max(0, Math.min(buIsToplamKurus, veresiyeKurus)) : veresiyeKurus;
+  const sonradanHam = [...sonradanSiraTahsilat];
+  if (veresiyeKurus > 0 && ureticiVar && !ureticiEksik && teslimRef > 0) {
+    const ureticiId = sonSikim ? sonSikim.uretici_id : aktifler[0] ? aktifler[0].uretici_id : null;
+    for (const h of gecerliUretici) {
+      if (h.tur !== "TAHSILAT" || h.ters_id || terslenenler.has(Number(h.id))) {
+        continue;
+      }
+      if (h.sira_id !== null && h.sira_id !== undefined) {
+        continue;
+      }
+      if (ureticiId !== null && ureticiId !== undefined && Number(h.uretici_id) !== Number(ureticiId)) {
+        continue;
+      }
+      if (Number(h.zaman || 0) > teslimRef) {
+        sonradanHam.push(h);
+      }
+    }
+  }
+  const sonradanOdemeler = odemeGrupla(sonradanHam);
+  const sonradanKurus = sonradanOdemeler.reduce((t, o) => t + o.kurus, 0);
+  const odemeParcalari = [];
+  if (hakYag > 0 && !(ambalajKurus > 0 && sikimNetKurus === 0)) {
+    odemeParcalari.push(payBirimYazi(hakYag, birim) + " yağ ile");
+  }
+  for (const o of odemeler) {
+    odemeParcalari.push(tlYaz(o.kurus) + " " + o.kisaAd);
+  }
+  if (buIsVeresiyeKurus > 0) {
+    odemeParcalari.push(tlYaz(buIsVeresiyeKurus) + " veresiye");
+  }
+  if (indirimKurus > 0) {
+    odemeParcalari.push(tlYaz(indirimKurus) + " indirim");
+  }
+  let ozet = "";
+  if (ambalajKurus > 0) {
+    const kalemler = [];
+    if (sikimNetKurus > 0) {
+      kalemler.push(tlYaz(sikimNetKurus) + " ücret");
+    } else if (hakYag > 0) {
+      kalemler.push(payBirimYazi(hakYag, birim) + " yağ ile");
+    }
+    kalemler.push(...teslimAmbalajOzeti(ambalaj));
+    const kalemYazi = kalemler.join(" + ");
+    ozet = odemeParcalari.length ? kalemYazi + " · " + odemeParcalari.join(" · ") : kalemYazi;
+  } else if (buIsVeresiyeKurus > 0) {
+    ozet = odemeParcalari.join(" · ");
+  } else if (odemeParcalari.length) {
+    ozet = "Ödendi: " + odemeParcalari.join(" · ");
+  } else {
+    ozet = "Ödendi: 0 TL";
+  }
+  const kgDeger = s && Number(s.kg) > 0 ? Number(s.kg) : sonSikim ? Number(sonSikim.kg || 0) : 0;
+  const ucretKg = s && s.ucret_kg !== null && s.ucret_kg !== undefined ? Number(s.ucret_kg) : null;
+  const kgYazi = Number(kgDeger || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg";
+  const sikimYazi =
+    ucretKg !== null && Number.isFinite(ucretKg) && ucretKg > 0
+      ? "Sıkım ücreti (" + kgYazi + " × " + String(yuvarla2(ucretKg)).replace(".", ",") + " TL)"
+      : "Sıkım ücreti";
+  const dagitimVar = tenekeAdet > 0 || bidonAdet > 0 || kendiLt > 0 || emanetLt > 0;
+  const dagitim = dagitimVar ? { teneke: tenekeAdet, bidon: bidonAdet, kendi: yuvarla2(kendiLt), emanet: yuvarla2(emanetLt) } : null;
+  const hesap = {
+    sikimYazi,
+    sikimKurus: sikimBrutKurus,
+    yagOdeme: hakYag,
+    yagKurus,
+    indirimKurus,
+    ambalaj: ambalaj.map((a) => ({ ad: a.ad, kurus: a.kurus })),
+    oncekiKurus,
+    toplamKurus: teslimToplamKurus,
+    odemeler: odemeler.map((o) => ({ ad: o.ad, kurus: o.kurus })),
+    cariyeKurus: veresiyeKurus,
+    sonradanKurus,
+    sonradanOdemeler: sonradanOdemeler.map((o) => ({ ad: o.ad, kurus: o.kurus })),
+    yeniBakiyeKurus: guncelBakiyeKurus,
+    bakiyeTarihi: guncelBakiyeKurus !== null && secenek.bakiyeTarihi ? secenek.bakiyeTarihi : null,
+  };
+  return {
+    durum: "tamam",
+    okunabilir: true,
+    ozet,
+    ucretSekli,
+    hakYag,
+    sikimBrutKurus,
+    sikimNetKurus,
+    yagKurus,
+    indirimKurus,
+    ambalaj,
+    ambalajKurus,
+    oncekiKurus,
+    oncekiBiliniyor,
+    toplamKurus: teslimToplamKurus,
+    odemeler,
+    alinanKurus,
+    veresiyeKurus,
+    buIsVeresiyeKurus,
+    sonradanOdemeler,
+    sonradanKurus,
+    guncelBakiyeKurus,
+    bakiyeTarihi: hesap.bakiyeTarihi,
+    dagitim,
+    hesap,
+  };
+}
+
+/**
+ * YD46: Bitenler tablosunda teslim edilmiş işin Sonuç hücresi metni.
+ * Teslim edilmemiş işte mevcut ortak.sonucOzeti kullanılır; havuzcu.js bu fonksiyonu çağırmaz.
+ */
+export function bitenTeslimOzeti(s, birim, odemeBilgisi) {
+  if (!s || s.yag_kg === null || s.yag_kg === undefined) {
+    return "";
+  }
+  const parca = [yagMiktar(s.yag_kg, birim) + " · " + randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")];
+  if (s.asit !== null && s.asit !== undefined) {
+    parca.push("asit " + asitYazi(s.asit));
+  }
+  if (odemeBilgisi && odemeBilgisi.durum !== "destek" && odemeBilgisi.ozet) {
+    parca.push(odemeBilgisi.ozet);
+  }
+  return parca.join(" · ");
+}
+
+/**
+ * YD46: "Yağ ile" seçiliyken ambalaj parası ve eski borç yoksa para ödeme kutuları (nakit/kart/havale/veresiye)
+ * gizlenir ve gizli kutulardaki eski değerler hesaba girmez.
+ */
+export function yagIleParaKutulariGizliMi(sekil, ambalajKurus, oncekiBakiye) {
+  return sekil === "yag" && !(Math.round(Number(ambalajKurus) || 0) > 0) && !(Math.round(Number(oncekiBakiye) || 0) > 0);
+}
+
+/**
+ * YD46: Teslim hesap özetindeki "Teslim edilecek yağ" satırı.
+ * Depoda emanet varsa müşteriye verilecek miktarla emaneti ayırır: "Müşteriye 70 lt · depoda emanet 20 lt".
+ */
+export function teslimYagSatirMetni(teslimYag, emanet, birim = "litre") {
+  const toplam = yuvarla2(Math.max(0, Number(teslimYag) || 0));
+  const emanetSayi = yuvarla2(Math.max(0, Number(emanet) || 0));
+  if (emanetSayi > 0) {
+    const musteriye = yuvarla2(Math.max(0, toplam - emanetSayi));
+    return "Müşteriye " + payBirimYazi(musteriye, birim) + " · depoda emanet " + payBirimYazi(emanetSayi, birim);
+  }
+  return payBirimYazi(toplam, birim);
+}
+
+// ---------------------------------------------------------------- YD46 (İş 5): küsurat yuvarlama ve indirim sebebi
+
+/** 100 TL = 10.000 kuruş (yuvarlama adımı ve sebepsiz indirim sınırı). */
+export const KUSURAT_ADIM_KURUS = 10000;
+export const KUSURAT_SEBEP = "küsurat";
+
+/**
+ * YD46: Küsurat yuvarlama hesabı (tüm hesap kuruş tamsayı).
+ * Bu işin para sıkım ücreti + ambalaj toplamı alttaki 100 TL'ye iner; eski borç hesaba katılmaz.
+ * Fark 0 ise, sonuç 100 TL altına inerse, fark para ücretinden büyükse ya da "yağ ile" seçiliyse düğme çıkmaz.
+ */
+export function kusuratYuvarlamaHesabi(g) {
+  const sekil = g && g.sekil ? g.sekil : "para";
+  const para = Math.max(0, Math.round(Number(g && g.paraTarifeKurus) || 0));
+  const ambalaj = Math.max(0, Math.round(Number(g && g.ambalajKurus) || 0));
+  if (sekil === "yag" || !(para > 0)) {
+    return { uygun: false, bazKurus: para + ambalaj, hedefKurus: 0, farkKurus: 0, etiket: "" };
+  }
+  const bazKurus = para + ambalaj;
+  const hedefKurus = Math.floor(bazKurus / KUSURAT_ADIM_KURUS) * KUSURAT_ADIM_KURUS;
+  const farkKurus = bazKurus - hedefKurus;
+  if (!(farkKurus > 0) || hedefKurus < KUSURAT_ADIM_KURUS || farkKurus > para) {
+    return { uygun: false, bazKurus, hedefKurus, farkKurus, etiket: "" };
+  }
+  return {
+    uygun: true,
+    bazKurus,
+    hedefKurus,
+    farkKurus,
+    etiket: tlYaz(hedefKurus) + "'ye yuvarla (−" + tlYaz(farkKurus) + ")",
+  };
+}
+
+/**
+ * YD46: İndirim sebebi kuralı.
+ * 100 TL'nin (10.000 kuruş) altındaki indirimde sebep boşsa "küsurat" sayılır; 100 TL ve üstünde en az 3 harf zorunlu.
+ */
+export function indirimSebepCoz(indirimKurus, yazilanSebep) {
+  const tutar = Math.max(0, Math.round(Number(indirimKurus) || 0));
+  const temiz = String(yazilanSebep || "").replace(/\s+/g, " ").trim();
+  if (!(tutar > 0)) {
+    return { gecerli: true, sebep: "", otomatik: false, hata: "" };
+  }
+  if (tutar < KUSURAT_ADIM_KURUS) {
+    if (!temiz) {
+      return { gecerli: true, sebep: KUSURAT_SEBEP, otomatik: true, hata: "" };
+    }
+    if (temiz.length < 3) {
+      return { gecerli: false, sebep: temiz, otomatik: false, hata: "İndirim sebebi en az 3 harf olmalı (boş bırakırsan \"küsurat\" sayılır)." };
+    }
+    return { gecerli: true, sebep: temiz, otomatik: false, hata: "" };
+  }
+  if (temiz.length < 3) {
+    return { gecerli: false, sebep: temiz, otomatik: false, hata: "İndirim sebebi zorunlu." };
+  }
+  return { gecerli: true, sebep: temiz, otomatik: false, hata: "" };
+}
+
+/**
+ * YD46: Yuvarlama uygulanınca ya da kaldırılınca tek ödeme kutusu tam doluysa yeni toplama günceller;
+ * kısmi dağıtılmışsa ya da boşsa kutulara dokunmaz.
+ */
+export function yuvarlamaOdemeGuncelle(odeme, eskiToplamKurus, yeniToplamKurus) {
+  const o = odeme || {};
+  const kopya = {
+    nakit: Math.max(0, Math.round(Number(o.nakit) || 0)),
+    kart: Math.max(0, Math.round(Number(o.kart) || 0)),
+    havale: Math.max(0, Math.round(Number(o.havale) || 0)),
+    veresiye: Math.max(0, Math.round(Number(o.veresiye) || 0)),
+  };
+  const eski = Math.round(Number(eskiToplamKurus) || 0);
+  const yeni = Math.max(0, Math.round(Number(yeniToplamKurus) || 0));
+  const dolular = Object.keys(kopya).filter((ad) => kopya[ad] > 0);
+  if (dolular.length === 1 && kopya[dolular[0]] === eski) {
+    kopya[dolular[0]] = yeni;
+    return { guncellendi: true, alan: dolular[0], odeme: kopya };
+  }
+  return { guncellendi: false, alan: null, odeme: kopya };
+}
+
+/** YD46: Üretici kartında tahsilat düğmesinin yazısı ("100 TL tahsil et") ve geçerliliği. */
+export function tahsilatDugmeDurumu(tutarMetin) {
+  const kurus = kurusOku(tutarMetin);
+  if (kurus !== null && kurus > 0) {
+    return { gecerli: true, kurus, metin: tlYaz(kurus) + " tahsil et" };
+  }
+  return { gecerli: false, kurus: null, metin: "Tahsilatı kaydet" };
 }

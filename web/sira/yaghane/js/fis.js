@@ -2,7 +2,7 @@
 // İçerik: fabrika adı, sıra no, kod, QR (çiftçi linki), kasa ve kg, tarih ve saat; elle giriş için kısa adres.
 // Çiftçinin adı yalnız bu cihazda çözülmüşse yazılır; fiş sunucuya hiçbir şey göndermez.
 import { qrcode } from "./vendor/qrcode.js";
-import { bakiyeYaz, tlYaz, tutarYaz } from "./cari.js";
+import { bakiyeYaz, sikimUcretiKurus, tlYaz, tutarYaz } from "./cari.js";
 import { personelKartSatirlari } from "./izHesap.js";
 
 /** Türkiye saatiyle "22.11.2026 21:14". */
@@ -206,28 +206,60 @@ export function sonucFisSatirlari(b) {
   satirlar.push({ tur: "satir", metin: "Zeytin: " + kgMetni(b.kg) + kap });
   satirlar.push(...kantarFisSatirlari(b));
   satirlar.push({ tur: "satir", metin: "Çıkan yağ: " + miktarFis(b.yag, b.birim) });
-  const oran = (Number(b.kg) / Number(b.yag)).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  let randiman = "Randıman: " + oran;
+  const oranSayi = Number(b.kg) > 0 && Number(b.yag) > 0
+    ? Math.round((Number(b.kg) / Number(b.yag)) * 10 + 1e-9) / 10
+    : null;
+  if (oranSayi !== null) {
+    const oranYazi = oranSayi.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+    const yagBirimYazi = b.birim === "kg" ? "kilo" : "litre";
+    satirlar.push({ tur: "satir", metin: "1 " + yagBirimYazi + " yağ " + oranYazi + " kilo zeytinden" });
+  }
   if (b.asit !== null && b.asit !== undefined) {
-    randiman += " · Asit " + Number(b.asit).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    satirlar.push({ tur: "satir", metin: "Asit " + Number(b.asit).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) });
   }
-  satirlar.push({ tur: "satir", metin: randiman });
-  if (b.hakYag) {
-    satirlar.push({ tur: "satir", metin: "Hak yağı: " + payFis(b.hakYag, b.birim) });
-  }
-  const kalan = Math.round((Number(b.yag) - Number(b.hakYag || 0)) * 100) / 100;
-  satirlar.push({ tur: "no", metin: payFis(kalan, b.birim) });
-  satirlar.push({ tur: "not", metin: b.hakYag ? "Size kalan yağ" : "Size teslim edilecek yağ" });
-  satirlar.push(...dagitimSatirlari(b.dagitim, b.birim));
-  if (b.hesap) {
+  if (b.yalnizYag) {
+    satirlar.push({ tur: "no", metin: payFis(b.yag, b.birim) });
+    satirlar.push({ tur: "not", metin: "Çıkan yağ" });
+  } else if (b.hesap) {
+    const gercekHak = Math.round(Math.max(0, Number(b.hesap.yagOdeme || 0)) * 100) / 100;
+    if (gercekHak > 0) {
+      satirlar.push({ tur: "satir", metin: "Hak yağı: " + payFis(gercekHak, b.birim) });
+    }
+    const kalan = Math.round((Number(b.yag) - gercekHak) * 100) / 100;
+    satirlar.push({ tur: "no", metin: payFis(kalan, b.birim) });
+    satirlar.push({ tur: "not", metin: gercekHak > 0 ? "Size kalan yağ" : "Size teslim edilecek yağ" });
+    satirlar.push(...dagitimSatirlari(b.dagitim, b.birim));
     // Teslim ve tahsilat (T3a): tutarlar yalnız bu cihazda çözülmüş kayıtlardan gelir; fiş sunucuya gitmez.
     satirlar.push(...hesapSatirlari(b.hesap, b.birim));
-  } else if (b.ucretKg !== null && b.ucretKg !== undefined && Number(b.ucretKg) > 0) {
-    const tl = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 2 }) + " TL";
-    const ucret = Math.round(Number(b.kg) * Number(b.ucretKg) * 100) / 100;
-    satirlar.push({ tur: "satir", metin: "Sıkım ücreti: " + kgMetni(b.kg) + " × " + tl(b.ucretKg) });
-    if (!b.teslim) {
-      satirlar.push({ tur: "ad", metin: "Ödenecek: " + tl(ucret) });
+  } else if (b.teslim) {
+    // YD46: teslim edilmiş ama ödeme kaydı yok / okunamıyorsa hak yağı düşülmez, tahmin yazılmaz.
+    satirlar.push({ tur: "no", metin: payFis(b.yag, b.birim) });
+    satirlar.push({ tur: "not", metin: "Çıkan yağ" });
+    satirlar.push(...dagitimSatirlari(b.dagitim, b.birim));
+    if (b.odemeDurum !== "destek") {
+      const bilgiYazi = b.odemeMesaj || (b.odemeDurum === "okunamadi" ? "Ödeme bilgisi okunamadı" : "Ödeme bilgisi yok");
+      satirlar.push({ tur: "not", metin: bilgiYazi });
+    }
+  } else {
+    // YD46: teslim edilmemiş işte ödeme şekli belli değildir; seçenekler ayrı gösterilir, hak yağı düşülmez.
+    satirlar.push({ tur: "no", metin: payFis(b.yag, b.birim) });
+    satirlar.push({ tur: "not", metin: "Çıkan yağ" });
+    satirlar.push(...dagitimSatirlari(b.dagitim, b.birim));
+    const ucretKurus = b.ucretKg !== null && b.ucretKg !== undefined && Number(b.ucretKg) > 0
+      ? sikimUcretiKurus(b.kg, b.ucretKg)
+      : null;
+    const paraVar = ucretKurus !== null && ucretKurus > 0;
+    const yagVar = Number(b.hakYag) > 0;
+    if (paraVar && yagVar) {
+      satirlar.push({ tur: "etiket", metin: "ÖDEME SEÇENEKLERİ" });
+    }
+    if (paraVar) {
+      satirlar.push({ tur: "satir", metin: "Parayla: " + tlYaz(ucretKurus) + " · size " + payFis(b.yag, b.birim) });
+    }
+    if (yagVar) {
+      const hak = Math.round(Number(b.hakYag) * 100) / 100;
+      const yagKalan = Math.round((Number(b.yag) - hak) * 100) / 100;
+      satirlar.push({ tur: "satir", metin: "Yağ ile: " + payFis(hak, b.birim) + " hak · size " + payFis(yagKalan, b.birim) });
     }
   }
   satirlar.push({ tur: "etiket", metin: b.teslim ? "TESLİM EDİLDİ" : "TESLİM BEKLİYOR" });
@@ -269,7 +301,20 @@ export function hesapSatirlari(h, birim) {
   if (h.cariyeKurus) {
     out.push({ tur: "satir", metin: "Veresiye yazılan: " + tlYaz(h.cariyeKurus) });
   }
-  out.push({ tur: "ad", metin: "Güncel bakiye: " + (h.yeniBakiyeKurus ? bakiyeYaz(h.yeniBakiyeKurus) : "borç yok") });
+  if (h.sonradanKurus > 0) {
+    const liste = Array.isArray(h.sonradanOdemeler) ? h.sonradanOdemeler : [];
+    let ek = "";
+    if (liste.length === 1) {
+      ek = " (" + liste[0].ad + ")";
+    } else if (liste.length > 1) {
+      ek = " (" + liste.map((o) => o.ad + " " + tlYaz(o.kurus)).join(" · ") + ")";
+    }
+    out.push({ tur: "satir", metin: "Sonradan ödenen: " + tlYaz(h.sonradanKurus) + ek });
+  }
+  if (h.yeniBakiyeKurus !== null && h.yeniBakiyeKurus !== undefined) {
+    const tarihEk = h.bakiyeTarihi ? " (" + fisZamani(h.bakiyeTarihi) + ")" : "";
+    out.push({ tur: "ad", metin: "Güncel bakiye" + tarihEk + ": " + (h.yeniBakiyeKurus ? bakiyeYaz(h.yeniBakiyeKurus) : "borç yok") });
+  }
   return out;
 }
 

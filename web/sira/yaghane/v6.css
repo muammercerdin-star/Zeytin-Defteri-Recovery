@@ -270,7 +270,7 @@ html.yeni-panel.v6.v6-yeni-acik .panel-sayfa[data-sayfa="sira"] { display: none;
 /* Başka sayfaya geçilince form (ortak alanda durur) gizlenir; yazılanlar kaybolmaz, Yeni müşteri ya da Canlı sıra açılınca geri gelir.
    Saha modunda form her yerde açılır (T15), bu yüzden orada uygulanmaz. Sayfa bilgisine bağlıdır; F2 odaklanması gözcüyü beklemez. */
 html.yeni-panel.v6:not(.saha-modu):not([data-sayfa="sira"]) #yeni-form { display: none; }
-html.yeni-panel.v6 #yeni-form.v6-yeni-form { max-width: none; padding: 0; overflow: hidden; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form { max-width: none; padding: 0; overflow: visible; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > h2 {
   margin: 0; padding: 20px 28px; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   border-bottom: 1px solid var(--p-cizgi); background: #F8FAF7;
@@ -818,3 +818,97 @@ html.yeni-panel.v6 body.ofis40 .panel-araclar #yeni-ac {
 /* YD44: "Araçla tartılacak" yazısı kendi kutucuğunun yanında durur. */
 html.yeni-panel.v6 #yeni-form.v6-yeni-form #yk-kutu .panel-kantar-secim { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form #yk-kutu .panel-kantar-secim input[type="checkbox"] { flex: 0 0 auto; width: 22px; min-height: 22px; margin: 0; }
+
+/* YD46 (İş 4): Teslim ekranı sıkı üst düzen, çift dolgu yok ve 900 px altı sabit alt çubuk boşluğu. */
+html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-ust { margin-bottom: 8px; }
+html.yeni-panel.v6[data-sayfa="teslim-et"] .v6-ara-satir { margin: 0 0 8px; }
+html.yeni-panel.v6[data-sayfa="teslim-et"] .v6-ara-satir .ara-kutu input { min-height: 40px; padding: 6px 14px; }
+html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-teslim { grid-template-columns: minmax(0, 1.45fr) minmax(350px, 410px); gap: 16px; }
+html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-teslim-sag {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+@media (max-width: 1000px) {
+  html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-teslim { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  html.yeni-panel.v6[data-sayfa="teslim-et"] body.ofis40 main.genis { padding-bottom: 196px; }
+}
+
+/* YD46 (İş 6): Teslim ve Bitenler'de arama yapılınca özet kutuları gizlenir, bulunan iş en üstte görünür. */
+html.yeni-panel.v6[data-arama-aktif="1"][data-sayfa="teslim"] #v6-teslim-ust,
+html.yeni-panel.v6[data-arama-aktif="1"][data-sayfa="teslim"] #v6-teslim-liste-baslik,
+html.yeni-panel.v6[data-arama-aktif="1"][data-sayfa="bitenler"] #v6-bitenler-ust,
+html.yeni-panel.v6[data-arama-aktif="1"][data-sayfa="bitenler"] #v6-bitenler-liste-baslik {
+  display: none;
+}
+
+/* YD46 (İş 7): Yeni müşteri sıkı yerleşim, kapalı "Ek bilgi", geniş ve hep görünür "Sıraya ekle". */
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar {
+  gap: 10px 24px;
+  padding: 14px 20px 8px;
+}
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-ek-bilgi { order: 7; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form input:not([type="radio"]):not([type="checkbox"]) { min-height: 44px; font-size: 16px; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form .kap-sec label { min-height: 44px; font-size: 16px; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form #yk-kutu { padding: 10px 14px; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form .yeni-ek-bilgi {
+  border: 1px solid var(--p-cizgi);
+  border-radius: 10px;
+  background: #F8FAF7;
+  padding: 6px 12px;
+}
+html.yeni-panel.v6 #yeni-form.v6-yeni-form .yeni-ek-bilgi > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 15px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  color: var(--yazi);
+}
+html.yeni-panel.v6 #yeni-form.v6-yeni-form .yeni-ek-bilgi-ic {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0 4px;
+}
+html.yeni-panel.v6 #yeni-form.v6-yeni-form .yeni-ek-bilgi-ic > p.not {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--p-yesil-acik);
+  border: 1px solid #CFE8C4;
+  font-size: 14px;
+}
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .dugmeler {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  padding: 10px 20px 14px;
+  background: var(--v6-kart);
+  border-top: 1px solid var(--p-cizgi);
+  border-radius: 0 0 var(--p-kose) var(--p-kose);
+}
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .dugmeler #yeni-vazgec {
+  flex: 0 0 auto;
+  min-width: 92px;
+  min-height: 48px;
+  padding: 8px 16px;
+}
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .dugmeler button[type="submit"] {
+  flex: 1 1 220px;
+  min-width: 180px;
+  min-height: 48px;
+  padding: 8px 24px;
+}
+@media (max-width: 900px) {
+  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .dugmeler {
+    padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}

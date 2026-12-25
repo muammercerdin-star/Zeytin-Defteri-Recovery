@@ -247,3 +247,26 @@ export function aramaSecimKaydir(aktif, adet, yon) {
   }
   return a - 1 < 0 ? n - 1 : a - 1;
 }
+
+/**
+ * YD46: Başlatma/bitirme ya da arka plan yenilemesi kapalı arama listesini kendiliğinden açmaz.
+ * Yalnız liste zaten açıksa yenilenir.
+ */
+export function aramaYenilemedeAcilirMi(listeAcik) {
+  return Boolean(listeAcik);
+}
+
+/** YD46: Açık arama listesi yenilenince seçili satırı kimliğine göre korur. */
+export function aramaSeciliKoruma(oncekiAnahtar, yeniAnahtarlar, oncekiIndeks = -1) {
+  const liste = Array.isArray(yeniAnahtarlar) ? yeniAnahtarlar : [];
+  if (!liste.length) {
+    return -1;
+  }
+  if (oncekiAnahtar) {
+    const yer = liste.indexOf(oncekiAnahtar);
+    if (yer >= 0) {
+      return yer;
+    }
+  }
+  return Number.isInteger(oncekiIndeks) && oncekiIndeks >= 0 && oncekiIndeks < liste.length ? oncekiIndeks : -1;
+}

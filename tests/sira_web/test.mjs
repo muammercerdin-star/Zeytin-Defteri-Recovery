@@ -767,12 +767,12 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const metin = sat.map((x) => x.metin).join("\n");
   check(metin.includes("YAĞ SIKIM FİŞİ") && metin.includes("Fiş no 2032"), "sıkım fişi başlığı ve no");
   check(metin.includes("103,35 kg") && metin.includes("10,34 kg") && metin.includes("93,01 kg"), "fişte çıkan, hak ve kalan");
-  check(metin.includes("Asit 0,20") && metin.includes("Randıman: 5,00"), "fişte randıman ve asit");
+  check(sat.some((x) => x.metin === "1 kilo yağ 5 kilo zeytinden") && sat.some((x) => x.metin === "Asit 0,20"), "fişte 1 kilo yağ açıklaması ve ayrı satırda asit");
   check(metin.includes("TESLİM BEKLİYOR") && !metin.includes("TESLİM EDİLDİ"), "teslim edilmedi");
   check(F.sonucFisSatirlari({ ...b, teslim: 5 }).some((x) => x.metin === "TESLİM EDİLDİ"), "teslim edildi fişte");
   check(!/\+?90|5\d{9}/.test(metin), "fişte telefon yok");
   check(!sat.some((x) => x.tur === "ad"), "ad çözülmediyse fişte isim yok");
-  check(!F.sonucFisSatirlari({ ...b, hakYag: null, birim: "litre" }).some((x) => x.metin.startsWith("Hak yağı")), "hak yoksa satır yok");
+  check(!F.sonucFisSatirlari({ ...b, hakYag: null, birim: "litre" }).some((x) => x.metin.startsWith("Hak yağı") || x.metin.startsWith("Yağ ile:")), "hak yoksa satır yok");
   const tl = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: 100 }], [{ tur: "teslim", id: 7, govde: {} }], 5000);
   esit(tl[0].teslim, 5000, "kuyrukta teslim iyimser işlenir");
   const tg = K.yerelGorunum([{ id: 7, durum: "bitti", konum: 1, kod: "1", kg: 500, yag_kg: 100, teslim: 5 }], [{ tur: "geri", id: 7, govde: { beklenen: "teslim" } }], 5000);
@@ -790,7 +790,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   // T3a: üçüncü 58 mm fiş (cari ekstre), T4a: dördüncüsü (gün sonu), kantar giriş ve çıkış fişleriyle toplam 6; hepsi aynı sayfa kurulumunu kullanır.
   check((readFileSync(join(js2, "fis.js"), "utf8").match(/fisSayfasiKur\(alan\);\n  window\.print\(\);/g) || []).length === 6, "altı 58 mm fiş de (sıra, sıkım, ekstre, gün sonu, kantar giriş, kantar çıkış) sayfa boyunu kurar");
   const yv = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: 9.25, asit: 0.3 }).map((x) => x.metin).join("\n");
-  check(yv.includes("Hak yağı: 9,25 lt") && yv.includes("175,75 lt"), "hak ve kalan toplamı çıkan yağa eşit: " + yv);
+  check(yv.includes("Yağ ile: 9,25 lt hak · size 175,75 lt") && yv.includes("1 litre yağ 4,3 kilo zeytinden"), "teslim edilmemiş fişte hak ve kalan toplamı çıkan yağa eşit: " + yv);
   const yo = O.sonucOzeti({ kg: 800, yag_kg: 185, hak_yag: 9.25 }, "litre");
   check(yo.includes("hak 9,25 lt") && yo.includes("kalan 175,75 lt"), "panelde de iki ondalık: " + yo);
   // Sıra fişinde ilk kez gören üretici için QR tarifi ve uygulama tanıtımı
@@ -826,8 +826,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(O.tlYazi(4012.5), "4.012,5 TL", "TL biçimi");
   check(O.sonucOzeti({ kg: 800, yag_kg: 185, ucret_kg: 5 }, "litre").includes("ücret 4.000 TL"), "bitenlerde ücret");
   const uf = F.sonucFisSatirlari({ ...b, birim: "litre", kg: 800, yag: 185, hakYag: null, ucretKg: 5 }).map((x) => x.metin).join("\n");
-  check(uf.includes("Sıkım ücreti: 800 kg × 5 TL") && uf.includes("Ödenecek: 4.000 TL"), "fişte ücret: " + uf);
-  check(!F.sonucFisSatirlari({ ...b, ucretKg: null }).some((x) => x.metin.startsWith("Ödenecek")), "ücret yoksa fişte yok");
+  check(uf.includes("Parayla: 4.000 TL · size 185 lt") && !uf.includes("Yağ ile:"), "teslim edilmemiş fişte yalnız para seçeneği: " + uf);
+  check(!F.sonucFisSatirlari({ ...b, ucretKg: null }).some((x) => x.metin.startsWith("Parayla:")), "ücret yoksa fişte yok");
   const ofS = readFileSync(join(js2, "ofis.js"), "utf8");
   check(ofS.includes("govde.ucret_kg = ucret") && ofS.includes("ucretKg: s.ucret_kg"), "ofis ücreti ayarlar ve fişe verir");
   check(ofS.includes("govde.yag_birimi = birim") && ofS.includes("govde.hak_orani = oran"), "ayar formu birim ve hak oranı gönderir");
@@ -1408,12 +1408,12 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(P.sayfaCoz("#teslim/abc", acik), { sayfa: "ozet", eylem: null }, "bozuk kimlik varsayılana");
   esit([P.anaSayfa("teslim-et"), P.anaSayfa("uretici"), P.anaSayfa("ayarlar")], ["teslim", "cari", "ayarlar"], "kimlikli sayfada seçili menü öğesi");
   esit(P.rozetSayilari(null, { borclu: 18 }).borclu, 18, "borçlu rozeti kasa.js'ten");
-  // Fiş: hesap yoksa teslim edilmemişte sıkım fişi 'Ödenecek' basar; teslim edilmişte basmaz.
+  // Fiş: hesap yoksa teslim edilmemişte sıkım fişi seçenekleri basar; teslim edilmişte tahmin yazmaz ("Ödeme bilgisi yok").
   const temel = { fabrika: "F", kisaAd: "f", siraNo: 4, kod: "5512", ad: "Hasan Çelik", kap: "kasa", kasa: 25, kg: 850, yag: 180, birim: "litre", asit: 0.4, hakYag: 0, ucretKg: 5, teslim: null, zaman: Date.parse("2026-12-04T13:40:00+03:00") };
   const eski = F.sonucFisSatirlari(temel).map((x) => x.metin);
-  check(eski.includes("Ödenecek: 4.250 TL") && !eski.includes("HESAP"), "teslim edilmemiş hesapsız sıkım fişi 'Ödenecek' basar");
+  check(eski.includes("Parayla: 4.250 TL · size 180 lt") && !eski.includes("HESAP"), "teslim edilmemiş hesapsız sıkım fişi para seçeneğini basar");
   const teslimliEski = F.sonucFisSatirlari({ ...temel, teslim: Date.parse("2026-12-04T14:15:00+03:00") }).map((x) => x.metin);
-  check(!teslimliEski.some((m) => m.startsWith("Ödenecek:")) && teslimliEski.some((m) => m.startsWith("Teslim saati:")), "teslim edilmiş yeniden basımda 'Ödenecek' basılmaz, teslim saati yazar");
+  check(!teslimliEski.some((m) => m.startsWith("Parayla:") || m.startsWith("Ödenecek:")) && teslimliEski.includes("Ödeme bilgisi yok") && teslimliEski.some((m) => m.startsWith("Teslim saati:")), "teslim edilmiş hesapsız yeniden basımda tahmin yazılmaz, 'Ödeme bilgisi yok' ve teslim saati yazar");
   const yeni = F.sonucFisSatirlari({ ...temel, hesap: { sikimYazi: "Sıkım ücreti (850 kg × 5 TL)", sikimKurus: 425000, yagOdeme: 0, indirimKurus: 0, ambalaj: [{ ad: "Teneke (11 adet)", kurus: 110000 }], oncekiKurus: 0, toplamKurus: 535000, odemeler: [{ ad: "Nakit", kurus: 300000 }], cariyeKurus: 235000, yeniBakiyeKurus: 235000 } }).map((x) => x.metin);
   for (const m of ["Sıkım ücreti (850 kg × 5 TL): 4.250 TL", "Teneke (11 adet): 1.100 TL", "Toplam: 5.350 TL", "Nakit alınan: 3.000 TL", "Veresiye yazılan: 2.350 TL", "Güncel bakiye: 2.350 borçlu"]) {
     check(yeni.includes(m), "tutarlı fiş satırı: " + m);

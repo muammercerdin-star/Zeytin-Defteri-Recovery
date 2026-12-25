@@ -873,10 +873,6 @@ async function kasaCiz(kap) {
   baslik("Kasa", ust);
   kap.textContent = "";
   kap.append(kasaAraclari(gun, bugunMu));
-  const acilisKutu = acilisDevriKarti(bilgi, gun, bugunMu);
-  if (acilisKutu) {
-    kap.append(acilisKutu);
-  }
   if (bilgi.kapanis) {
     const bant = el("p", "panel-kasa-bant", "Bu gün " + saat(bilgi.kapanis.zaman) + "'te kapatıldı" + (bilgi.kapanis.kullanici_adi ? " (" + bilgi.kapanis.kullanici_adi + ")" : "") + ". Değişiklikten sonra gün sonunu yeniden kapatın.");
     bant.id = "kasa-kapali-bant";
@@ -890,6 +886,18 @@ async function kasaCiz(kap) {
   const izgara = el("div", "panel-kasa-izgara");
   izgara.append(hareketKarti(bilgi, gun, bugunMu), sagSutun(bilgi, gun, bugunMu));
   kap.append(izgara);
+  // YD46: Kasa sırası — para kutuları, masraf ve hareketler, sonra devir ve gün sonu.
+  const altBolum = el("div", "panel-kasa-alt-bolum");
+  const acilisKutu = acilisDevriKarti(bilgi, gun, bugunMu);
+  if (acilisKutu) {
+    altBolum.append(acilisKutu);
+  }
+  const gunSonuSatir = el("div", "panel-kasa-gunsonu-satir");
+  const gunSonuBag = baglanti("#gunsonu", "Gün sonuna git", "dugme-bag panel-gunsonu-bag");
+  gunSonuBag.id = "kasa-gunsonu-git";
+  gunSonuSatir.append(gunSonuBag);
+  altBolum.append(gunSonuSatir);
+  kap.append(altBolum);
   if (d.odak === "masraf") {
     d.odak = null;
     const g = document.getElementById("kasa-masraf-tutar");
@@ -966,7 +974,6 @@ function kasaAraclari(gun, bugunMu) {
     // YD23: "− Masraf gir" üst şeritte zaten var ve aynı formu açar; burada ikincisi yok.
     sag.append(gir);
   }
-  sag.append(baglanti("#gunsonu", "Gün sonuna git", "dugme-bag ana"));
   arac.append(sag);
   return arac;
 }

@@ -1056,13 +1056,14 @@ try {
   // Odak, F2'nin ardından gelen işlerden sonra ölçülür (anlık ölçüm yarışa açık).
   await ofis.waitForFunction(() => document.activeElement && document.activeElement.id === "y-ad", null, { timeout: 3000 }).catch(() => null);
   const yerlesim = await ofis.evaluate(() => {
-    const alanlar = [["isim", "#y-ad"], ["nasıl geldi", "#yeni-form .kap-sec"], ["sayı", "#y-kasa"], ["kilo", "#y-kg"], ["net", "#v6-yeni-onizleme"], ["telefon", "#y-tel"]].map(([ad, sec]) => {
+    const alanlar = [["isim", "#y-ad"], ["nasıl geldi", "#yeni-form .kap-sec"], ["sayı", "#y-kasa"], ["kilo", "#y-kg"], ["net", "#v6-yeni-onizleme"], ["ek bilgi", "#y-ek-bilgi"]].map(([ad, sec]) => {
       const e = document.querySelector(sec);
       const r = e && e.offsetParent !== null ? e.getBoundingClientRect() : null;
       return { ad, ust: r ? Math.round(r.top) : null, sol: r ? Math.round(r.left) : null };
     });
     const brut = document.getElementById("yk-brut");
-    return { alanlar, yukseklik: window.innerHeight, odak: document.activeElement ? document.activeElement.id : "", brutGorunur: Boolean(brut && brut.offsetParent !== null) };
+    const ek = document.getElementById("y-ek-bilgi");
+    return { alanlar, yukseklik: window.innerHeight, odak: document.activeElement ? document.activeElement.id : "", brutGorunur: Boolean(brut && brut.offsetParent !== null), ekAcik: Boolean(ek && ek.open) };
   });
   const girisler = yerlesim.alanlar.filter(a => a.ad !== "net");
   const ozetKonum = yerlesim.alanlar.find(a => a.ad === "net");
@@ -1072,6 +1073,7 @@ try {
   check(girisler.every((a) => a.sol !== null && Math.abs(a.sol - yerlesim.alanlar[0].sol) <= 4), "masaüstünde giriş sütununda alanlar aynı hizada: " + JSON.stringify(yerlesim.alanlar.map((a) => a.sol)));
   check(yerlesim.alanlar[0].ust < yerlesim.yukseklik / 2 && yerlesim.odak === "y-ad", "isim kutusu en üstte, ekranın üst yarısında ve odakta (" + yerlesim.alanlar[0].ust + " / " + yerlesim.yukseklik + ")");
   check(!yerlesim.brutGorunur, "brüt / dara alanları yalnız Araçla tartılacak seçilince açılır");
+  check(!yerlesim.ekAcik, "YD46: telefon, SMS ve QR açıklaması Ek bilgi altında kapalı başlar");
   await ofis.fill("#y-kg", "850");
   await ofis.waitForFunction(() => document.getElementById("v6-yeni-net").textContent === "850 kg");
   // YD17.1 (K5): "Verilecek sıra #N" satırı kaldırıldı (her seferinde yanlıştı); önizlemede artık yok.
@@ -1160,7 +1162,7 @@ try {
     const nakit = document.getElementById("kasa-kart-nakit");
     return { kutu, nakit: nakit ? nakit.getBoundingClientRect().top : null };
   });
-  check(kasaUst.nakit === null || kasaUst.kutu < kasaUst.nakit, "v6 kasa: Dünden kalan para kutusu kartların üstünde");
+  check(kasaUst.nakit === null || kasaUst.kutu > kasaUst.nakit, "YD46 v6 kasa: Dünden kalan para kutusu para kutuları ve hareketlerin altında");
   check(await ofis.locator('.panel-kasa-suz button[data-filtre="banka"]').isVisible(), "v6 kasa: IBAN / Banka süzgeci görünür");
   await ofis.click('.panel-kasa-suz button[data-filtre="banka"]');
   await ofis.waitForFunction(() => document.querySelector('.panel-kasa-suz button[data-filtre="banka"]').getAttribute("aria-pressed") === "true");

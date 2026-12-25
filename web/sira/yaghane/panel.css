@@ -49,6 +49,11 @@ html.yeni-panel #mesajlar:empty { display: flex; }
 html.yeni-panel #mesajlar:not(:empty) { position: sticky; top: 8px; z-index: 40; }
 html.yeni-panel.saha-modu #mesajlar:not(:empty) { top: 72px; z-index: 39; }
 @media (max-width: 900px) { html.yeni-panel #mesajlar:not(:empty) { top: 80px; z-index: 39; } }
+/* YD46: Teslim ekranında bildirim şeridi (ör. "Üretici eklendi.") hesap özetinin üstünü örtmez. */
+html.yeni-panel[data-sayfa="teslim-et"] main.genis:has(#mesajlar:not(:empty)) .panel-teslim-sag { top: 60px; }
+@media (max-width: 1000px) {
+  html.yeni-panel[data-sayfa="teslim-et"] #mesajlar:not(:empty) { position: static; }
+}
 html.yeni-panel .sira-kisa-ozet { margin: 6px 0 10px; font-size: 16px; font-weight: 700; color: var(--yazi); }
 html.yeni-panel .sira-kisa-ozet:empty { display: none; }
 html.yeni-panel .ofis-ust.alti { margin-top: 14px; }
@@ -561,8 +566,11 @@ html.yeni-panel .fis-alan.a4 .a4-imza-cizgi { margin-top: 10mm; border-bottom: 0
 html.yeni-panel .fis-alan.a4 tr.ters td { font-style: italic; }
 
 @media (max-width: 1280px) {
-  .panel-teslim, .panel-kart-izgara { grid-template-columns: minmax(0, 1fr); }
-  .panel-teslim-sag { position: static; }
+  .panel-kart-izgara { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1000px) {
+  .panel-teslim { grid-template-columns: minmax(0, 1fr); }
+  .panel-teslim-sag { position: static; max-height: none; }
 }
 
 @media (max-width: 1180px) {
@@ -1139,6 +1147,195 @@ html.yeni-panel #kantar-tahmini-net:empty { display: none; }
   html.yeni-panel .panel-kantar-acik-dugmeler { flex: 1 1 100%; max-width: 100%; flex-wrap: wrap; }
   html.yeni-panel .panel-kantar-acik-dugmeler button { flex: 1 1 120px; min-width: 0; }
   html.yeni-panel div.panel-kantar-acik-baslik .panel-kantar-acik-sag { flex: 1 1 100%; text-align: left; }
+}
+
+/* YD46 (İş 4) — Teslim et hep görünsün (1366x768) ve 900 px altı sabit alt çubuk. */
+html.yeni-panel[data-sayfa="teslim-et"] #mesajlar:empty { height: 0; min-height: 0; max-height: 0; margin: 0; }
+html.yeni-panel[data-sayfa="teslim-et"] main.genis { padding-top: 8px; padding-bottom: 24px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-ust { margin-bottom: 8px; gap: 6px 12px; align-items: center; }
+html.yeni-panel[data-sayfa="teslim-et"] h2.panel-baslik { font-size: 24px; line-height: 1.15; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-tarih { margin-bottom: 2px; font-size: 13.5px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-araclar { gap: 6px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-araclar button,
+html.yeni-panel[data-sayfa="teslim-et"] .panel-araclar .dugme { min-height: 38px; padding: 4px 10px; font-size: 13.5px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim { grid-template-columns: minmax(0, 1.45fr) minmax(350px, 410px); gap: 16px; align-items: start; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim-sol { gap: 12px; min-width: 0; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim-sol > .kart { padding: 14px 16px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim-sol .panel-kasa-baslik { margin-bottom: 10px; font-size: 17px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-kasa-sayi strong { font-size: 24px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-kasa-dortlu > *,
+html.yeni-panel[data-sayfa="teslim-et"] .panel-kasa-dortlu input { min-width: 0; max-width: 100%; box-sizing: border-box; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim-sag {
+  position: sticky;
+  top: 10px;
+  max-height: calc(100vh - 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+html.yeni-panel[data-sayfa="teslim-et"] main.genis:has(#mesajlar:not(:empty)) .panel-teslim-sag {
+  top: 58px;
+  max-height: calc(100vh - 68px);
+}
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim-sag > .not { margin: 0; font-size: 12.5px; line-height: 1.3; flex: 0 0 auto; }
+html.yeni-panel .panel-hesap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 14px 16px;
+}
+html.yeni-panel .panel-hesap-baslik { margin: 0 0 8px; font-size: 18px; flex: 0 0 auto; }
+html.yeni-panel .panel-hesap-govde { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+html.yeni-panel .panel-hesap-satir { padding: 3.5px 0; font-size: 15.5px; min-width: 0; }
+html.yeni-panel .panel-hesap-satir.toplam { margin-top: 6px; padding-top: 8px; font-size: 20px; }
+html.yeni-panel .panel-hesap-satir.yag { margin-top: 6px; padding-top: 8px; gap: 8px; align-items: baseline; }
+html.yeni-panel .panel-hesap-satir.yag strong { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+html.yeni-panel .panel-hesap-alt { flex: 0 0 auto; }
+html.yeni-panel .panel-hesap-alt-ozet { display: none; }
+html.yeni-panel .panel-hesap-engel { margin: 8px 0 0; padding: 7px 10px 7px 24px; font-size: 13.5px; max-height: 92px; overflow-y: auto; }
+html.yeni-panel .panel-hesap #teslim-et-yazdir { width: 100%; margin-top: 8px; min-height: 48px; font-size: 16px; font-weight: 800; }
+html.yeni-panel .panel-hesap-ikinciller {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+html.yeni-panel .panel-hesap-ikinciller:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
+html.yeni-panel .panel-hesap .panel-hesap-ikincil {
+  width: 100%;
+  margin-top: 0;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: transparent;
+  color: #C7D4DC;
+  border-color: #3A5466;
+  box-shadow: none;
+}
+html.yeni-panel .panel-yag-para-yok { margin: 4px 0 0; font-size: 15px; }
+html.yeni-panel .panel-yuvarla-dugme {
+  background: #F4F9F0;
+  border-color: var(--p-yesil);
+  color: #1F4E23;
+  font-weight: 700;
+}
+html.yeni-panel .panel-yuvarla-dugme.aktif {
+  background: #FFF4DC;
+  border-color: #D9A33A;
+  color: #6E4700;
+}
+html.yeni-panel .panel-yuvarlama-not { margin: 10px 0 0; font-size: 14px; }
+@media (max-width: 1000px) {
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim-sag { position: static; max-height: none; }
+}
+@media (max-width: 900px) {
+  html.yeni-panel[data-sayfa="teslim-et"] { scroll-padding-bottom: 196px; }
+  html.yeni-panel[data-sayfa="teslim-et"] main.genis { padding-bottom: 196px; }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap { max-height: none; }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-govde { overflow: visible; }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 35;
+    background: var(--p-menu);
+    color: #FFFFFF;
+    border-top: 2px solid #2C4353;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 16px rgba(15, 31, 42, 0.28);
+    box-sizing: border-box;
+  }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt-ozet {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 16px;
+    color: var(--p-menu-yazi);
+  }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt-ozet strong {
+    font-size: 20px;
+    font-weight: 800;
+    color: #FFFFFF;
+    white-space: nowrap;
+  }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt .panel-hesap-engel {
+    margin: 4px 0 0;
+    padding: 4px 8px 4px 22px;
+    font-size: 12.5px;
+    max-height: 44px;
+    overflow-y: auto;
+  }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt #teslim-et-yazdir {
+    min-height: 48px;
+    margin-top: 6px;
+    width: 100%;
+  }
+}
+@media (max-width: 420px) {
+  html.yeni-panel .panel-hesap-ikinciller { grid-template-columns: minmax(0, 1fr); }
+  html.yeni-panel .panel-hesap-satir strong { overflow-wrap: anywhere; }
+}
+
+/* YD46 (İş 6): Arama altı "Yeni sıra ver" ikincil renkte ve bulunan işlerin altında durur. */
+html.yeni-panel #ara-ureticiler {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  background: var(--kart);
+  border: 1px solid var(--p-cizgi);
+  border-radius: var(--p-kose);
+}
+html.yeni-panel .ara-uretici-oge { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+html.yeni-panel button.ara-yeni-sira {
+  background: #FFFFFF;
+  color: var(--yazi);
+  border-color: var(--p-cizgi);
+  box-shadow: none;
+  font-weight: 600;
+}
+html.yeni-panel .ara-uretici-fazla { font-size: 14px; font-weight: 600; color: var(--p-soluk); }
+
+/* YD46 (İş 7) — Kasa hareketleri Tutar sütunu, devir + gün sonu sırası, menü İptal ve üretici kartı tahsilat. */
+html.yeni-panel .panel-kasa-izgara { grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; }
+html.yeni-panel .panel-kasa-hareketler { table-layout: auto; width: 100%; }
+html.yeni-panel .panel-kasa-hareketler th,
+html.yeni-panel .panel-kasa-hareketler td { padding: 8px 6px; font-size: 14px; }
+html.yeni-panel .panel-kasa-hareketler td.aciklama { min-width: 0; width: 100%; overflow-wrap: anywhere; word-break: break-word; }
+html.yeni-panel .panel-kasa-hareketler td.saat,
+html.yeni-panel .panel-kasa-hareketler td:nth-child(3),
+html.yeni-panel .panel-kasa-hareketler td:nth-child(4),
+html.yeni-panel .panel-kasa-hareketler th:last-child,
+html.yeni-panel .panel-kasa-hareketler td.tutar { white-space: nowrap; width: 1%; }
+html.yeni-panel .panel-kasa-alt-bolum { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+html.yeni-panel .panel-kasa-alt-bolum .panel-kasa-acilis { margin: 0; }
+html.yeni-panel .panel-kasa-gunsonu-satir { display: flex; justify-content: flex-end; }
+html.yeni-panel .panel-gunsonu-bag {
+  background: #FFFFFF;
+  color: var(--yazi);
+  border: 1.5px solid var(--p-cizgi);
+  box-shadow: none;
+  font-weight: 700;
+}
+html.yeni-panel .panel-gunsonu-bag:hover { border-color: var(--yazi); }
+html.yeni-panel .panel-tahsilat-kaydet { width: 100%; min-height: 48px; }
+html.yeni-panel .panel-tahsilat-kaydet:disabled { opacity: 0.45; cursor: not-allowed; }
+html.yeni-panel .panel-islemler-kart button.panel-kart-yeni-sira:not(.ana) {
+  background: #FFFFFF;
+  color: var(--yazi);
+  border-color: var(--p-cizgi);
+  box-shadow: none;
+}
+@media (max-width: 1100px) {
+  html.yeni-panel .panel-kasa-izgara { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */

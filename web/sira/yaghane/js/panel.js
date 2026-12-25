@@ -6,7 +6,7 @@
 import { kirliAyarVarMi } from "./ortak.js";
 import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, ureticiListesiAl } from "./kasa.js";
-import { eskiMusteriOnerileri } from "./cari.js";
+import { eskiMusteriOneriOzeti } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaAdlariYenile, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
@@ -16,7 +16,7 @@ import { GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorun
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarKaydinaGit, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 // YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
-import { ARAMA_SONUC_YOK, aramaDugmesi, aramaKabulMu, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirEki, aramaSatirKimligi, aramaSecimKaydir, aramaSonuclari } from "./aramaHesap.js";
+import { ARAMA_SONUC_YOK, aramaDugmesi, aramaKabulMu, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirEki, aramaSatirKimligi, aramaSeciliKoruma, aramaSecimKaydir, aramaSonuclari, aramaYenilemedeAcilirMi } from "./aramaHesap.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
 import { aracAyarKabi } from "./aracPanel.js";
 import { dolumAyarKabi } from "./dolumAyar.js";
@@ -642,6 +642,13 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   const oncekiSayfa = panel.sayfa;
   const hedefSayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
   sayfaDegisimiTemizle(oncekiSayfa, hedefSayfa);
+  // YD46: başka işin teslim ekranı açılınca önceki işin "teslim edildi · Geri al" bildirimi kalkar (listede ve Bitenler'de kalır).
+  if (hedefSayfa === "teslim-et") {
+    const teslimMesaj = document.querySelector('#mesajlar > .mesaj-oge[data-teslim-bildirim="1"]');
+    if (teslimMesaj && (!kimlik || teslimMesaj.dataset.siraId !== String(kimlik))) {
+      teslimMesaj.remove();
+    }
+  }
   panel.sayfa = hedefSayfa;
   panel.kimlik = kimlik === undefined ? null : kimlik;
   const gorunen = panel.kaplar.get(panel.sayfa);
@@ -797,6 +804,16 @@ function aramaListesiKur() {
     panel.arama.aktif = -1;
     aramaListesiCiz();
   });
+  araEl.addEventListener("focus", () => {
+    if (araEl.dataset.programOdak === "1") {
+      delete araEl.dataset.programOdak;
+      return;
+    }
+    if (String(araEl.value || "").trim()) {
+      panel.arama.kapali = false;
+      aramaListesiCiz();
+    }
+  });
   araEl.addEventListener("keydown", aramaKlavye);
   document.addEventListener("pointerdown", (olay) => {
     if (aramaListesiAcik() && !kutu.contains(olay.target)) {
@@ -869,23 +886,28 @@ async function aramaListesiCiz() {
   const kabuller = !destek && panel.veri && Array.isArray(panel.veri.kabuller) ? panel.veri.kabuller : [];
   const plakaOf = destek ? () => "" : kantarPlakasi;
   const sonuc = aramaSonuclari(sira, (s) => adHarita.get(s) || "", metin, plakaOf, undefined, kabuller);
-  if (panel.veri && !aramaListesiAcilirMi(metin, panel.sayfa, sonuc, panel.kantarKilitli, destek)) {
+  const etkinSayfa = document.documentElement.classList.contains("v6-yeni-acik") ? "yeni" : panel.sayfa;
+  if (panel.veri && !aramaListesiAcilirMi(metin, etkinSayfa, sonuc, panel.kantarKilitli, destek)) {
     aramaListesiKapat(false);
     return;
   }
   const erisim = aramaErisimi();
-  const kartlar = destek || panel.kantarKilitli ? [] : eskiMusteriOnerileri(ureticiListesiAl(), metin, 4);
+  const kartOzet = destek || panel.kantarKilitli
+    ? { satirlar: [], fazla: 0, toplam: 0, fazlaMetni: "" }
+    : eskiMusteriOneriOzeti(ureticiListesiAl(), metin, 4);
+  const kartlar = kartOzet.satirlar;
   // YD19.6: içerik aynıysa satırlar yeniden kurulmaz; tıklama tam yenilenme anına denk gelince boşa gitmesin.
   const imza = JSON.stringify([
-    Boolean(panel.veri), sonuc.fazla, erisim, kartlar.map((u) => [u.id, u.ad, u.koy]),
+    Boolean(panel.veri), sonuc.fazla, kartOzet.fazla, erisim, kartlar.map((u) => [u.id, u.ad, u.koy]),
     sonuc.satirlar.map((x) => [x.s.id, x.durum, aramaSatirKimligi(x.s), destek ? "" : adHarita.get(x.s) || kantarPlakasi(x.s), aramaSatirEki(x.s, panel.veri)]),
   ]);
   if (aramaListesiAcik() && a.imza === imza) {
     return;
   }
   a.imza = imza;
-  // Veri yenilenince yeniden çizilir; ok tuşuyla seçilen satır (sınır içindeyse) seçili kalır.
+  // Veri yenilenince yeniden çizilir; ok tuşuyla seçilen satır kimliğine göre korunur.
   const oncekiAktif = a.aktif;
+  const oncekiAnahtar = a.aktif >= 0 && a.secenekler[a.aktif] ? a.secenekler[a.aktif].anahtar : null;
   a.satirlar.textContent = "";
   a.secenekler = [];
   a.aktif = -1;
@@ -919,7 +941,8 @@ async function aramaListesiCiz() {
       dugme.addEventListener("click", () => aramaSec(hedef, x.s));
       li.append(dugme);
     }
-    a.secenekler.push({ li, dugme });
+    const anahtar = (aramaKabulMu(x.s) ? "kabul:" : "sira:") + x.s.id;
+    a.secenekler.push({ li, dugme, anahtar });
     a.satirlar.append(li);
   });
   // YD32: aynı kutu müşteri kartlarını da bulur (bellekte çözülmüş liste; sunucuya isim gitmez).
@@ -932,28 +955,31 @@ async function aramaListesiCiz() {
   if (!panel.veri) {
     altMetin = "Yükleniyor…";
   } else if (!sonuc.satirlar.length && kartlar.length) {
-    altMetin = "";
+    altMetin = kartOzet.fazlaMetni;
   } else if (!sonuc.satirlar.length) {
     altMetin = ARAMA_SONUC_YOK;
   } else {
-    altMetin = aramaFazlaMetni(sonuc.fazla);
+    altMetin = [aramaFazlaMetni(sonuc.fazla), kartOzet.fazlaMetni].filter(Boolean).join(" · ");
   }
   a.alt.textContent = altMetin;
   a.alt.classList.toggle("gizli", !altMetin);
   a.liste.classList.remove("gizli");
   araEl.setAttribute("aria-expanded", "true");
-  a.aktif = oncekiAktif < a.secenekler.length ? oncekiAktif : -1;
+  a.aktif = aramaSeciliKoruma(oncekiAnahtar, a.secenekler.map((o) => o.anahtar), oncekiAktif);
   aramaAktifYaz(false);
 }
 
-/** Sayfa ya da /gun verisi değişince (kutu doluysa ve liste kapatılmadıysa) liste yeniden hesaplanır. */
+/** YD46: Sayfa ya da /gun verisi değişince kapalı listeyi kendiliğinden açmaz; yalnız açıksa günceller. */
 function aramaYenile() {
   const a = panel.arama;
   const araEl = $("ara");
-  if (!a || a.kapali || !araEl || !String(araEl.value).trim()) {
+  if (!a || !araEl || !String(araEl.value).trim()) {
     if (a && araEl && !String(araEl.value).trim()) {
       aramaListesiKapat(false);
     }
+    return;
+  }
+  if (!aramaYenilemedeAcilirMi(aramaListesiAcik())) {
     return;
   }
   aramaListesiCiz();
@@ -1032,7 +1058,7 @@ function aramaKartSatiri(u, sira) {
     window.location.hash = "#uretici/" + u.id;
   });
   li.append(bilgi, dugme);
-  return { li, dugme };
+  return { li, dugme, anahtar: "kart:" + u.id };
 }
 
 /**
@@ -1067,8 +1093,13 @@ function aramaSec(hedef, s) {
     panel.aramadanGecis = true;
     sayfaGoster(hedef.sayfa, false);
   }
-  if (hedef.sayfa === "sira" && !$("tablo").querySelector('tr[data-sira-id="' + Number(s.id) + '"]')) {
-    $("sira-sec")?.firstElementChild?.click();
+  if (hedef.sayfa === "sira") {
+    if ($("yeni-form") && !$("yeni-form").classList.contains("gizli")) {
+      $("yeni-form").classList.add("gizli");
+    }
+    if (!$("tablo").querySelector('tr[data-sira-id="' + Number(s.id) + '"]')) {
+      $("sira-sec")?.firstElementChild?.click();
+    }
   }
   aramaSatiriGoster(s.id, 0);
 }

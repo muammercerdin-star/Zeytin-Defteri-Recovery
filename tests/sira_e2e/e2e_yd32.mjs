@@ -34,7 +34,7 @@ await don("ureticiler");await ac("Deneme Yıldırım");await p.locator("form:has
 // borç: alacak satırı (tahsilat) ve bozuk satır
 const id1=Number((await db.prepare("SELECT MIN(id) AS n FROM uretici").first()).n);
 await don("uretici/"+id1);await p.click("#kart-tahsilat");await p.fill("#tahsilat-tutar","300");await p.locator("form:has(#tahsilat-tutar) button[type=submit]").click();await p.waitForSelector("[data-tutar-vazgec]");await cek("y32-vazgec");await p.click("[data-tutar-vazgec]");
-check((await p.locator("[data-tutar-onay]").count())===0&&(await T("form:has(#tahsilat-tutar) button[type=submit]"))==="Tahsilatı kaydet"&&(await say("cari_hareket"))===0,"vazgeç: soru kalkar, yazılmaz");
+check((await p.locator("[data-tutar-onay]").count())===0&&(await T("form:has(#tahsilat-tutar) button[type=submit]"))==="300 TL tahsil et"&&(await say("cari_hareket"))===0,"vazgeç: soru kalkar, yazılmaz");
 await p.locator("form:has(#tahsilat-tutar) button[type=submit]").click();await p.waitForTimeout(900);await p.locator("form:has(#tahsilat-tutar) button[type=submit]").click();await p.waitForTimeout(1500);check((await say("cari_hareket"))===1,"onayla yazılır");
 await db.prepare("UPDATE cari_hareket SET veri_sifreli = replace(veri_sifreli, substr(veri_sifreli,-12,6), 'AAAAAA')").run();await db.prepare("UPDATE yaghane SET veri_surum = veri_surum + 1").run();
 await don("ureticiler");const tb=await T(".panel-kasa-tablo tbody");check(tb.includes("Bilinmiyor")&&(tb.match(/Bilinmiyor/g)||[]).length===1,"okunamayan borç Bilinmiyor: "+tb);check((await p.locator(".uyari",{hasText:"bu bilgisayarda açılmıyor"}).isVisible()),"açıklama yazar");await cek("y32-bilinmiyor");

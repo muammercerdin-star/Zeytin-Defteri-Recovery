@@ -63,6 +63,38 @@ function yeniKur() {
   onizleme.setAttribute("aria-live", "polite");
   onizleme.append(onizlemeBlogu("v6-yeni-net", "NET ZEYTİN:"));
   ayarlar.append(onizleme);
+  // YD46: Telefon, SMS ve QR açıklaması "Ek bilgi" altında kapalı gelir; içinde yazı ya da işaret varsa açık kalır.
+  const telGiris = $("y-tel");
+  const telKutu = telGiris ? telGiris.parentElement : null;
+  const qrNot = form.querySelector(":scope > p.not");
+  if (telKutu) {
+    const ekBilgi = el("details", "yeni-ek-bilgi");
+    ekBilgi.id = "y-ek-bilgi";
+    const ekIcerik = el("div", "yeni-ek-bilgi-ic");
+    ekBilgi.append(el("summary", "", "Ek bilgi (telefon, SMS, QR)"), ekIcerik);
+    telKutu.before(ekBilgi);
+    ekIcerik.append(telKutu);
+    if (qrNot) {
+      ekIcerik.append(qrNot);
+    }
+    const ekDoluMu = () => {
+      const sms = $("y-sms-izin");
+      return Boolean((telGiris && telGiris.value.trim()) || (sms && sms.checked));
+    };
+    const ekDurumGuncelle = () => {
+      if (ekDoluMu()) {
+        ekBilgi.open = true;
+      }
+    };
+    ekBilgi.open = ekDoluMu();
+    ekBilgi.addEventListener("toggle", () => {
+      if (!ekBilgi.open && ekDoluMu()) {
+        ekBilgi.open = true;
+      }
+    });
+    form.addEventListener("input", ekDurumGuncelle);
+    form.addEventListener("change", ekDurumGuncelle);
+  }
   const ozet = el("div", "v6-sira-ozeti");
   ozet.id = "v6-sira-ozeti";
   const metin = el("p", "v6-sira-ozeti-metin");

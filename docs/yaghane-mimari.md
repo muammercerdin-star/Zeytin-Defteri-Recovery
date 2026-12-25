@@ -1325,3 +1325,34 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   sayılır. Belirsiz kaydın satırı listeden düşerse genel kutu çıkar, ekran çıkışsız kilitlenmez. `/kapat` reddedildikten
   sonra yazılan mal sahibi kaybolmaz; parçalı tutarlılık denetimi bütün parçalar önceden kaydedilmişken de yapılır.
   Araç seçilmeden alınan dara ilk seçimde korunur. 360×640'ta bütün rakam tuşları sabit alanın üstündedir.
+
+## YD46 · Teslim ekranı hızı, gerçek ödeme fişi ve küsurat yuvarlama (zs-90)
+
+- **Bildirim ve uyarı temizliği:** Bir işin "teslim edildi · Geri al" bildirimi başka işin teslim ekranı açılınca kalkar
+  (listede ve Bitenler'de kalır). "Üretici eklendi." şeridi hesap özetini örtmez. V-101 düzeltme sebebi uyarısı başarıda
+  kalkar ve bilgi mesajı çıkar; Yeni müşteri Box tartım seçimi uyarısı seçim yapınca kalkar (başka işin uyarısı silinmez).
+- **Tek ortak gerçek ödeme özeti (`cari.js` `siraOdemeBilgisi`):** Teslim edilmiş işin çözülmüş cari hareketlerinden
+  (iptal ve ters kayıtlar hariç, sonradan tahsilat teslim anından ayrı) tek noktada ödeme dökümü kurulur. Hem Bitenler
+  (`bitenTeslimOzeti`) hem sonradan basılan sıkım fişi (`ofis.js sonucFisBas`) aynı kaynağı kullanır; ambalaj sıkım
+  ücretiyle karışmaz. Kasa kapalı, kayıt yok ya da okunamadıysa tahmin yazılmaz ("Ödeme bilgisi yok / okunamadı"), hak
+  yağı düşülmez; destek oturumunda tutar gizlenir. Havuzcu fişi (`yalnizYag: true`) yalnız çıkan yağı basar.
+- **Sıkım fişi ve açık randıman:** Teslim anında basılan fiş ile sonradan basılan fiş aynı yağ ve tutar satırlarını
+  üretir; sonradan tahsilat ayrı "Sonradan ödenen" satırındadır, "Güncel bakiye" doğrulanamıyorsa yazılmaz, çevrimdışı
+  önbellekten geliyorsa tarih taşır. Teslim edilmemiş işte seçenekler ("Parayla: … · size …" ve "Yağ ile: … hak · size …")
+  ayrı gösterilir. Bütün sıkım fişlerinde "1 litre/kilo yağ X kilo zeytinden" yazar; asit ayrı satırdadır.
+- **Teslim düzeni (1366×768 ve ≤ 900 px):** Tekrar eden başlık ve çift dolgu kalktı; `.panel-hesap-govde` kendi içinde
+  kayar, ana düğme (`#teslim-et-yazdir`) ve engeller hep görünür kalır. "Fişsiz teslim et" ve "Yalnız kaydet" ikincil
+  sıradadır. ≤ 900 px'te toplam ve ana düğme sabit alt çubuktadır. "Yağ ile" seçilince ambalaj ve eski borç yoksa para
+  kutuları gizlenir ve eski değerleri hesaba girmez. Depoda emanet varsa "Müşteriye X · depoda emanet Y" ayrılır.
+- **Küsurat yuvarlama (`kusuratYuvarlamaHesabi`, `indirimSebepCoz`):** Bu işin para ücreti + ambalajı alttaki 100 TL'ye
+  iner (eski borç değişmez); mevcut indirim yolundan `"küsurat"` sebebiyle yazılır, tarife altı bildirimi korunur. Tek
+  dolu ödeme kutusu otomatik güncellenir ve ikinci basışta geri alınır; ücret şekli/ambalaj/kilo/tarife değişirse
+  yuvarlama kaldırılır ve kullanıcıya söylenir. Elle 100 TL altı indirimde boş sebep `"küsurat"` sayılır.
+- **Arama ve öteki ekranlar:** Teslim/Bitenler aramada özet gizlenir; "Yeni sıra ver" ikincil ve alttadır; başlat/bitir
+  ve arka plan yenilemesi kapalı arama listesini açmaz (açıksa seçili satır kimliğiyle korunur); teslim dönüşünde yazılan
+  arama korunur (`sayfaDegisinceAramaTemizlenirMi`); tablo yenilemede odak aynı düğmede (yoksa `#ara`'da) kalır; Yeni
+  müşteride arama listesi açılır ve > 4 kartta `"+N kart daha"` yazar. Kasa Tutar sütunu 1366×768'de kırılmaz, sıra para
+  kutuları → hareketler/masraf → devir ve ikincil "Gün sonuna git"tir. Yeni müşteri "Ek bilgi" (telefon, SMS, QR) kapalı
+  başlar, "Sıraya ekle" geniş ve yapışıktır, sonuç `"Sıra no N · önünde M kişi"` yazar. Canlı sıra "⋯" menüsünde "İptal"
+  en altta ≥ 16 px ayrıdır. Üretici kartında borçluda birincil eylem tahsilat, düğme tam genişlik `"X TL tahsil et"`tir.
+- **Testler:** `tests/sira_web/yd46_teslim.mjs`, `tests/sira_e2e/e2e_yd46.mjs`. Göç yok, `cloud/` ve `app/` değişmedi.

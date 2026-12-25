@@ -329,9 +329,9 @@ body.tv.bosta { cursor: none; }
 .bildirim-kutu .dugme { width: 100%; }
 /* Fiş: ekranda görünmez; yazdırırken yalnız fiş basılır. 58 mm kâğıt, yaklaşık 48 mm basılabilir alan.
    Sayfa boyu fis.js'te fişin gerçek yüksekliğinden kurulur (@page 58mm × fiş boyu): A4 ve boş 2. sayfa çıkmaz. */
-.fis-alan { display: none; width: 48mm; margin: 0 auto; padding: 3mm 0 4mm; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #000; background: #fff; text-align: center; }
+.fis-alan { display: none; width: 48mm; max-width: 100%; box-sizing: border-box; margin: 0 auto; padding: 3mm 0 4mm; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #000; background: #fff; text-align: center; }
 .fis-alan.olcum { display: block; position: absolute; left: -9999px; top: 0; visibility: hidden; }
-.fis-alan p { margin: 0 0 1.2mm; font-size: 9pt; line-height: 1.25; overflow-wrap: anywhere; }
+.fis-alan p { margin: 0 0 1.2mm; font-size: 9pt; line-height: 1.25; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
 .fis-alan .fis-fabrika { font-size: 11pt; font-weight: 700; padding-bottom: 1.5mm; border-bottom: 0.3mm dashed #000; margin-bottom: 2mm; }
 .fis-alan .fis-etiket { font-size: 8pt; letter-spacing: 0.1em; }
 .fis-alan .fis-no { font-size: 30pt; font-weight: 800; line-height: 1; margin-bottom: 1.5mm; }
@@ -785,3 +785,14 @@ body.ofis40 .ayar-bekliyor > * { visibility: hidden; }
   body.ofis40 #tablo td.tartim-h { min-width: 105px; }
 }
 body.ofis40 #kasa-taze-uyari { position: sticky; top: 8px; z-index: 5; }
+
+/* YD46 (İş 7): Canlı sıra "⋯" menüsünde İptal en altta, ayrı satırda, üstünde en az 16 px boşluk. */
+.menu .menu-iptal-satir {
+  flex: 1 0 100%;
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--cizgi, #D4DDD2);
+  display: flex;
+  justify-content: flex-start;
+}

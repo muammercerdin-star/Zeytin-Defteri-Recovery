@@ -151,9 +151,12 @@ export function yeniAcHedefSayfa(sayfa, sahaModu) {
  */
 export const ARAMA_SAYFALARI = ["sira", "teslim", "bitenler"];
 
-/** YD17.2 (B3): Sayfa değişince üst arama kutusu doluysa boşaltılır (arama yazarak geçiş hariç). */
+/** YD17.2 (B3) + YD46: Sayfa değişince üst arama kutusu doluysa boşaltılır (aramayla geçiş ve teslimden listeye dönüş hariç). */
 export function sayfaDegisinceAramaTemizlenirMi(eskiSayfa, yeniSayfa, aramaMetni, aramadan = false) {
   if (aramadan || !eskiSayfa || eskiSayfa === yeniSayfa) {
+    return false;
+  }
+  if (eskiSayfa === "teslim-et" && yeniSayfa === "teslim") {
     return false;
   }
   return String(aramaMetni || "").length > 0;

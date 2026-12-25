@@ -600,7 +600,7 @@ function teslimGeriDugmesi(s) {
   return b;
 }
 
-/** Sıkım fişi (yağ yazılmışsa). Ad yalnız bu telefonda çözüldüyse; telefon numarası yazılmaz. */
+/** Sıkım fişi (yağ yazılmışsa). Ad yalnız bu telefonda çözüldüyse; telefon, para ve hak yağı yazılmaz. */
 function sonucFisBas(s, ad) {
   const v = durum.veri;
   sonucFisiYazdir({
@@ -615,8 +615,9 @@ function sonucFisBas(s, ad) {
     yag: s.yag_kg,
     birim: v.ayar.yag_birimi,
     asit: s.asit,
-    hakYag: s.hak_yag,
-    ucretKg: s.ucret_kg,
+    hakYag: null,
+    ucretKg: null,
+    yalnizYag: true,
     teslim: s.teslim,
     zaman: s.bitis || Date.now(),
   });

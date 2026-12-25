@@ -4,7 +4,7 @@
 //    plaka ve ad yok; 24 saatten eski plakasız araçta "plaka silindi".
 // B: sade sayfa — BUGÜN şeridi (çift sayım yok), tek giriş kartı (üç seçim, plaka/brüt korunur, kabul kapalıyken
 //    seçim yok), tek bekleyen listesi (en eski üstte, kayıp/tekrar yok, "Dara gir" aynı, dara ≥ brüt engellenir),
-//    brüt 20.000 kg üstü onay, 0/boş brüt aynı uyarı, destekte plaka yok, zs-89. DOM bölümü gerçek panel kodunu çizer.
+//    brüt 20.000 kg üstü onay, 0/boş brüt aynı uyarı, destekte plaka yok, zs-90. DOM bölümü gerçek panel kodunu çizer.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -562,8 +562,8 @@ globalThis.setTimeout = zamanlayici;
   check(/#kantar-sayfa-kap label[^{]*\{[^}]*font-size: 16px/.test(css), "alan adları en az 16 px");
   check(/#kantar-sayfa-kap button[^{]*\{[^}]*min-height: 48px/.test(css), "düğmeler en az 48 px");
   const SR = await import(pathToFileURL(join(js, "surum.js")).href);
-  esit(SR.SURUM, "zs-89", "surum.js zs-89");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-89";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-89 ve yeni dosya listede");
+  esit(SR.SURUM, "zs-90", "surum.js zs-90");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-90";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-90 ve yeni dosya listede");
 }
 
 // Denetim (tarayıcıda bulundu): açık dara formu her çizimde odağı çekerse yeni aracın kilosu yanlış araca yazılabilir.
