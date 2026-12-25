@@ -648,6 +648,10 @@ export function k4AracSecimiUygula(mevcut, yeniAnahtar) {
   if (onceki.secimAnahtari === hedef) {
     return { k4: onceki, degisti: false };
   }
+  // Araç seçilmeden yazılan ya da kantardan alınan kilo hiçbir araca ait değildir; ilk seçimde korunur.
+  if (!onceki.secimAnahtari) {
+    return { k4: { ...onceki, secimAnahtari: hedef }, degisti: false };
+  }
   return {
     k4: {
       ...onceki,

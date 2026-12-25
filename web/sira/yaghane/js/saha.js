@@ -537,8 +537,9 @@ async function cevrimdisiYeniMusteri(olay) {
       const boxSecili = document.querySelector('input[name="y-box-tartim"]:checked');
       form.boxTartim = boxSecili ? boxSecili.value : "";
       form.boxDaraKg = v && v.ayar && v.ayar.kabul ? v.ayar.kabul.box_dara_kg : null;
-      const ykBrut = $("yk-brut") ? String($("yk-brut").value || "").trim() : "";
-      const ykDara = $("yk-dara") ? String($("yk-dara").value || "").trim() : "";
+      const aracli = Boolean($("yk-aracli") && $("yk-aracli").checked);
+      const ykBrut = aracli && $("yk-brut") ? String($("yk-brut").value || "").trim() : "";
+      const ykDara = aracli && $("yk-dara") ? String($("yk-dara").value || "").trim() : "";
       if (ykBrut !== "") {
         form.brutKg = ykBrut;
       }

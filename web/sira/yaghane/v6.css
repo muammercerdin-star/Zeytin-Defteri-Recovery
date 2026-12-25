@@ -815,3 +815,6 @@ html.yeni-panel.v6 body.ofis40 .panel-araclar #yeni-ac {
 @media (min-width: 1000px) {
   html.yeni-panel.v6 body.ofis40 .sira-baslik button { padding-inline: 9px; }
 }
+/* YD44: "Araçla tartılacak" yazısı kendi kutucuğunun yanında durur. */
+html.yeni-panel.v6 #yeni-form.v6-yeni-form #yk-kutu .panel-kantar-secim { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form #yk-kutu .panel-kantar-secim input[type="checkbox"] { flex: 0 0 auto; width: 22px; min-height: 22px; margin: 0; }

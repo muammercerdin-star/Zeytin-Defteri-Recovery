@@ -2068,3 +2068,61 @@ html.kantar-istasyon-acik #panel-kabuk {
 .ki-k5-liste li > span:last-child {
   white-space: nowrap;
 }
+
+/* YD44 denetim: 360x640'ta bütün rakam tuşları (0, Temizle, sil) sabit alt bölümün üstünde kalır; üç kilo aynı boyda. */
+@media (max-width: 600px) {
+  .ki-kok[data-ki-ekran="K4"] .ki-uclu-deger.brut {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 600px) and (min-height: 461px) and (max-height: 700px) {
+  .ki-kok[data-ki-ekran="K4"] .ki-ust {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-govde {
+    padding-top: 6px;
+    gap: 6px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-secili-bar {
+    padding: 4px 10px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-kilo-kutu {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-kilo-bas {
+    align-items: flex-start;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-secili {
+    margin: 0;
+    font-size: 15px;
+    text-align: left;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-kilo-giris-koyu {
+    width: 140px;
+    flex: 0 0 auto;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-alt {
+    gap: 6px;
+    padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-alt .ki-uclu {
+    padding: 6px 8px;
+  }
+}

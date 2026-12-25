@@ -40,6 +40,9 @@ const SR = await import(mod("surum.js"));
   esit(farkli.k4.dara, "", "K4 farklı araç seçilince yazılan dara silinir");
   esit(farkli.k4.tartimKaynak, "ELLE", "K4 farklı araç seçilince tartım kaynağı ELLE olur");
 
+  const secimsiz = H.k4AracSecimiUygula({ secimAnahtari: null, dara: "980", tartimKaynak: "KANTAR" }, "kabul:1");
+  esit([secimsiz.k4.dara, secimsiz.k4.tartimKaynak], ["980", "KANTAR"], "araç seçilmeden alınan kilo ilk seçimde korunur");
+
   const tersYon = H.k4AracSecimiUygula({ secimAnahtari: "kabul:2", dara: "2345", tartimKaynak: "ELLE" }, "kabul:1");
   esit(tersYon.degisti, true, "K4 ters yönde (B -> A) değişti = true");
   esit(tersYon.k4.dara, "", "K4 ters yönde de dara silinir");
@@ -581,6 +584,27 @@ const $ = (s) => kok.querySelector(s);
   esit(istekler.map((x) => x.yol), ["/api/yaghane/kabul/99/parca", "/api/yaghane/kabul/99/kapat", "/api/yaghane/kabul/99/kapat"], "yeniden dene yalnız /kapat çağırır, /parca tekrarlanmaz");
   esit(istekler[2].govde.op_id, ilkKapatOp, "/kapat aynı op_id ile gider");
   esit(ki.ekranAl(), "K5", "/kapat 200 olunca K5 açılır");
+}
+
+// Belirsiz kaydın satırı listeden düşerse ekran çıkışsız kilitli kalmaz (genel kutu)
+{
+  await $('[data-ki-eylem="k5-ana"]').click();
+  fetchYonlendir = async () => yanitYap(503, {});
+  const duzelt = kok.querySelectorAll("button").find((b) => b.textContent === "Kiloyu düzelt");
+  await duzelt.click();
+  $("#ki-k1-kilo").value = "4600";
+  await $("#ki-k1-kilo")._ates("input");
+  await kok.querySelectorAll("form")[0]._ates("submit");
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  check(Boolean($("[data-ts-belirsiz]")), "K1 kilo düzeltme 503'te belirsiz kutusu açılır");
+  await ki.verisi({ ...veri, kabuller: [], sira: [] }, "tamam");
+  check(Boolean($("[data-ts-belirsiz]")), "satır listeden düşünce de belirsiz kutusu görünür");
+  istekler.length = 0;
+  fetchYonlendir = async () => yanitYap(200, { ok: true });
+  await $('[data-ts-eylem="yeniden-dene"]').click();
+  esit(istekler.length, 1, "genel kutudan yeniden deneme gider");
+  check(!$("[data-ts-belirsiz]") && $('[data-ki-eylem="arac-geldi"]').disabled === false, "kesin yanıttan sonra ekran açılır");
 }
 
 // ===================================================================== 4) CSS, K_DUZELT ve sürüm zs-89 denetimleri

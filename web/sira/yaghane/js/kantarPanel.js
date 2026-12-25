@@ -2914,6 +2914,9 @@ function kantarSayfasiCiz(zorla = false) {
     kap.append(giris);
   }
   kap.append(acikTartimlarKarti(), altAyarKarti());
+  if (kabulBelirsiz && kp.kabulYardimci.kutusuzBelirsizGoster) {
+    kp.kabulYardimci.kutusuzBelirsizGoster(kap);
+  }
 }
 
 /** YD21: kabulPanel kendi işinden sonra (dara, mal sahibi, iptal) Kantar sayfasını yeniden çizdirir. */

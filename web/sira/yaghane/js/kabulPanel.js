@@ -59,6 +59,7 @@ const kb = {
   sonKabulOnay: null,
   sonDaraOnay: null,
   daraOdakBekliyor: false,
+  kilitliIs: 0,
   aracAcTaslak: null,
   parcaTaslak: null,
   daraTaslak: null,
@@ -76,7 +77,71 @@ function kbHerhangiBelirsizMi() {
 }
 
 function kbHerhangiGonderiliyorMi() {
-  return Object.values(kb.ts).some((t) => t.gonderiliyorMu());
+  return kb.kilitliIs > 0 || Object.values(kb.ts).some((t) => t.gonderiliyorMu());
+}
+
+/** Kayıt yazıldıktan sonraki bekleme (SMS, liste yenileme) boyunca ikinci gönderim başlamaz. */
+async function kbKilitliBekle(is) {
+  kb.kilitliIs += 1;
+  try {
+    return await is();
+  } finally {
+    kb.kilitliIs -= 1;
+  }
+}
+
+function kbKilitliYukle() {
+  return kbKilitliBekle(() => kb.yardim.yukle());
+}
+
+async function kbBelirsizBirak() {
+  kb.aracAcTaslak = null;
+  kb.parcaTaslak = null;
+  kb.daraTaslak = null;
+  kb.onDaraKabulId = null;
+  if (kb.yardim && kb.yardim.yukle) {
+    await kbKilitliYukle();
+  }
+  bolumleriCiz(true);
+}
+
+async function kbGenelYenidenDene(takip) {
+  if (kbHerhangiGonderiliyorMi()) {
+    return;
+  }
+  const sonuc = await takip.gonder({ cagir: api });
+  if (sonuc.durum !== "kesin") {
+    bolumleriCiz(true);
+    return;
+  }
+  const r = sonuc.yanit;
+  await kbBelirsizBirak();
+  if (r.status >= 200 && r.status < 300) {
+    mesaj("Bekleyen kayıt tamamlandı; listeden kontrol et.");
+    return;
+  }
+  mesaj((r.body && r.body.mesaj) || "Bekleyen kayıt yapılamadı; listeden kontrol et.", "uyari");
+}
+
+/** Belirsiz kayıt var ama bu alanda kutusu yoksa (araç listeden düştü, form kapandı) genel kutu konur; çıkışsız kalınmaz. */
+function kutusuzBelirsizGoster(kap) {
+  if (!kap || !kbHerhangiBelirsizMi() || kap.querySelector("[data-ts-belirsiz]")) {
+    return;
+  }
+  const takip = Object.values(kb.ts).find((t) => t.belirsizMi());
+  const kutu = belirsizKutusuKur({
+    takip,
+    onYenidenDene: () => kbGenelYenidenDene(takip),
+    onVazgec: kbBelirsizBirak,
+    onDurumDegisti: () => bolumleriCiz(true),
+    anaDugmeSinif: "ana kucuk",
+    ikincilDugmeSinif: "kucuk",
+  });
+  if (kap.firstChild && typeof kap.insertBefore === "function") {
+    kap.insertBefore(kutu, kap.firstChild);
+    return;
+  }
+  kap.append(kutu);
 }
 
 function $(id) {
@@ -629,7 +694,7 @@ function aracAcKarti(onek, opts = null) {
           baglam: { onek, tur, plakaMetin, brut, kantarKipi },
         };
       },
-      cagir: (yol, yontem, govde) => api("/api/yaghane/kabul", "POST", govde),
+      cagir: (yol, yontem, govde, secenek) => api("/api/yaghane/kabul", "POST", govde, secenek),
     });
     if (sonuc.durum === "mesgul" || sonuc.durum === "iptal") {
       icerdeGuncelle();
@@ -667,7 +732,7 @@ function aracAcKarti(onek, opts = null) {
     kb.sonKabulOnay = kantarKipi ? { tur, metin: (plakaMetin ? plakaMetin + " · " : "") + (brut !== null ? "Brüt " + kg(brut) + " · " : "") + onayMetni } : null;
     mesaj(onayMetni);
     if (kb.yardim && kb.yardim.yukle) {
-      await kb.yardim.yukle();
+      await kbKilitliYukle();
     }
     bolumleriCiz(true);
   };
@@ -696,7 +761,7 @@ function aracAcKarti(onek, opts = null) {
       onVazgec: async () => {
         kb.aracAcTaslak = null;
         if (kb.yardim && kb.yardim.yukle) {
-          await kb.yardim.yukle();
+          await kbKilitliYukle();
         }
         bolumleriCiz(true);
       },
@@ -774,11 +839,7 @@ function onDaraFormu(k) {
           baglam: { kabulId: k.id },
         };
       },
-      cagir: (yol, yontem, govde) => api("/api/yaghane/kabul/" + k.id + "/dara", "POST", {
-        op_id: govde.op_id,
-        dara_kg: govde.dara_kg,
-        tartim_kaynak: govde.tartim_kaynak,
-      }),
+      cagir: api,
     });
     if (sonuc.durum === "mesgul" || sonuc.durum === "iptal") {
       return;
@@ -798,7 +859,7 @@ function onDaraFormu(k) {
     kb.daraTaslak = null;
     mesaj("Dara kaydedildi: net " + kg(r.body.net_kg));
     if (kb.yardim && kb.yardim.yukle) {
-      await kb.yardim.yukle();
+      await kbKilitliYukle();
     }
     bolumleriCiz(true);
   };
@@ -815,7 +876,7 @@ function onDaraFormu(k) {
         kb.onDaraKabulId = null;
         kb.daraTaslak = null;
         if (kb.yardim && kb.yardim.yukle) {
-          await kb.yardim.yukle();
+          await kbKilitliYukle();
         }
         bolumleriCiz(true);
       },
@@ -870,7 +931,7 @@ async function kabulKapatGonder(k) {
   }
   mesaj("Araç kabulü tamamlandı (" + r.body.parca_sayisi + " parça, toplam " + kg(r.body.net_kg) + ").");
   if (kb.yardim && kb.yardim.yukle) {
-    await kb.yardim.yukle();
+    await kbKilitliYukle();
   }
   bolumleriCiz(true);
 }
@@ -923,7 +984,7 @@ async function kabulIptalGonder(k) {
   }
   mesaj("Araç kabulü iptal edildi.");
   if (kb.yardim && kb.yardim.yukle) {
-    await kb.yardim.yukle();
+    await kbKilitliYukle();
   }
   bolumleriCiz(true);
 }
@@ -955,7 +1016,7 @@ function satirBelirsizKutusu(k) {
       onYenidenDene: () => kabulKapatGonder(k),
       onVazgec: async () => {
         if (kb.yardim && kb.yardim.yukle) {
-          await kb.yardim.yukle();
+          await kbKilitliYukle();
         }
         bolumleriCiz(true);
       },
@@ -971,7 +1032,7 @@ function satirBelirsizKutusu(k) {
       onYenidenDene: () => kabulIptalGonder(k),
       onVazgec: async () => {
         if (kb.yardim && kb.yardim.yukle) {
-          await kb.yardim.yukle();
+          await kbKilitliYukle();
         }
         bolumleriCiz(true);
       },
@@ -1051,7 +1112,7 @@ async function kantarDaraKaydet(k, d, kaynak) {
   kb.sonDaraOnay = { id: k.id, metin: "Dara kaydedildi · Net " + kg(r.body.net_kg) + " · şimdi mal sahibini gir" };
   mesaj("Dara kaydedildi: net " + kg(r.body.net_kg));
   if (kb.yardim && kb.yardim.yukle) {
-    await kb.yardim.yukle();
+    await kbKilitliYukle();
   }
   bolumleriCiz(true);
   return true;
@@ -1060,6 +1121,7 @@ async function kantarDaraKaydet(k, d, kaynak) {
 /** YD21: Kantar sayfası (kantarPanel) kabul satırlarını ve giriş formlarını bu yardımcıyla çizer. */
 const kantarYardimci = {
   belirsizMi: () => kbHerhangiBelirsizMi(),
+  kutusuzBelirsizGoster: (kap) => kutusuzBelirsizGoster(kap),
   git: (id) => kabulKaydinaGit(id),
   girisFormu: (tur, ortak) => aracAcKarti("kkabul", { tur, ortak }),
   satirDugmeleri: (k) => kantarSatirDugmeleri(k),
@@ -1080,7 +1142,7 @@ const kantarYardimci = {
       onVazgec: async () => {
         kb.onDaraKabulId = null;
         if (kb.yardim && kb.yardim.yukle) {
-          await kb.yardim.yukle();
+          await kbKilitliYukle();
         }
         bolumleriCiz(true);
       },
@@ -1609,7 +1671,7 @@ function parcaFormuKarti(kabul, onek) {
       kb.acikKabulId = null;
       kb.parcaTaslak = null;
       if (kb.yardim && kb.yardim.yukle) {
-        await kb.yardim.yukle();
+        await kbKilitliYukle();
       }
       bolumleriCiz(true);
       return;
@@ -1625,10 +1687,10 @@ function parcaFormuKarti(kabul, onek) {
       kb.yardim.defter().kaydet(yanit.kod, { tel: baglam.tel });
     }
     if (baglam.yd2Onay && baglam.tel && baglam.ureticiId) {
-      await ureticiTelefonKaydet(anahtarlarAl().veri, kisaAd(), baglam.ureticiId, baglam.tel, true);
+      await kbKilitliBekle(() => ureticiTelefonKaydet(anahtarlarAl().veri, kisaAd(), baglam.ureticiId, baglam.tel, true));
     }
     if (baglam.smsOnay && baglam.tel) {
-      await smsKayitGonderKabul(yanit, baglam.tel, true);
+      await kbKilitliBekle(() => smsKayitGonderKabul(yanit, baglam.tel, true));
     }
     const uy = bidonUyarisi({
       netKg: yanit.kg,
@@ -1674,7 +1736,7 @@ function parcaFormuKarti(kabul, onek) {
       mesaj("Parça eklendi: Sıra " + yanit.sira_no + " · Kod " + yanit.kod + " · " + kg(yanit.kg));
     }
     if (kb.yardim && kb.yardim.yukle) {
-      await kb.yardim.yukle();
+      await kbKilitliYukle();
     }
     bolumleriCiz(true);
   };
@@ -1692,7 +1754,7 @@ function parcaFormuKarti(kabul, onek) {
       onVazgec: async () => {
         kb.parcaTaslak = null;
         if (kb.yardim && kb.yardim.yukle) {
-          await kb.yardim.yukle();
+          await kbKilitliYukle();
         }
         bolumleriCiz(true);
       },
@@ -1761,6 +1823,7 @@ function bolumIcerigiCiz(kap, onek, zorla) {
   if (acikKabul) {
     kap.append(parcaFormuKarti(acikKabul, onek));
   }
+  kutusuzBelirsizGoster(kap);
 }
 
 function bolumleriCiz(zorla = false) {

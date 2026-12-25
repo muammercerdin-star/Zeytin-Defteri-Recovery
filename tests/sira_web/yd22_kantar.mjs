@@ -94,7 +94,7 @@ const oku = (...p) => readFileSync(join(root, ...p), "utf8");
 // ===================================================================== (1) brutDenetle tek kural, tablette üç yerde
 {
   const ekran = oku("web/sira/yaghane/js/kantarIstasyon.js");
-  check(ekran.includes('import { brutDenetle } from "./kantarBekleyen.js";'), "(1) tablet ofisteki brutDenetle'yi kullanır");
+  check(ekran.includes('import { brutDenetle, gelisYazisi } from "./kantarBekleyen.js";'), "(1) tablet ofisteki brutDenetle'yi kullanır");
   check(!/BRUT_ONAY_ESIGI\s*=|20000/.test(ekran), "(1) tablette ikinci eşik/kural yazılmadı");
   check(!ekran.includes("1 ile 200.000 kg arasında olmalı"), "(1) tabletteki eski elle aralık denetimleri kaldırıldı");
   const dokme = ekran.slice(ekran.indexOf("async function dokmeKabulAcVeGit"), ekran.indexOf("async function parcaliKabulAcVeGit"));

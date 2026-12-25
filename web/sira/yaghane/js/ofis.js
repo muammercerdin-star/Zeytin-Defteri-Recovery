@@ -2740,7 +2740,9 @@ function yeniBoxSifirla() {
 
 function yeniAracBrutDaraOku() {
   const form = $("yeni-form");
-  if (!form) {
+  const aracli = $("yk-aracli");
+  // İşaret kaldırıldıysa gizli kutularda kalan eski kilo sayılmaz.
+  if (!form || !aracli || !aracli.checked) {
     return { brutKg: "", daraKg: "" };
   }
   const brutEl = form.querySelector("#yk-brut");

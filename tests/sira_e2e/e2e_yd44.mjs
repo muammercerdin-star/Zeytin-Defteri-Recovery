@@ -376,6 +376,69 @@ try {
     await anaDon();
   }
 
+  // 2f-2) Kayıt yazıldı ama liste yavaş yenileniyor: ikinci dokunuş ikinci kayıt açmaz
+  {
+    const once = await kabulSayisi();
+    let post = 0;
+    const yavas = async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    };
+    const say = (istek) => {
+      if (istek.method() === "POST" && istek.url().endsWith("/api/yaghane/kabul")) {
+        post++;
+      }
+    };
+    await plakaGir("00 TEST 05", "dokme");
+    await kantar.route("**/api/yaghane/gun*", yavas);
+    kantar.on("request", say);
+    await kantar.fill("#ki-k2-brut", "4300");
+    const cevap = kantar.waitForResponse((r) => r.url().endsWith("/api/yaghane/kabul") && r.status() === 201);
+    await kantar.click('[data-ki-eylem="k2-sonra"]');
+    await cevap;
+    await kantar.waitForTimeout(400);
+    await kantar.evaluate(() => document.querySelector('[data-ki-eylem="k2-sonra"]')?.click());
+    await ekran("K5");
+    await kantar.waitForTimeout(2500);
+    kantar.off("request", say);
+    await kantar.unroute("**/api/yaghane/gun*", yavas);
+    check(post === 1 && (await kabulSayisi()) === once + 1, "liste yenilenirken ikinci dokunuş ikinci kabul açmaz (istek " + post + ")");
+    if (await kantar.locator('[data-ki-eylem="k5-ana"]').count()) {
+      await anaDon();
+    }
+  }
+
+  // 2f-3) /kapat reddedilince yazılan yeni mal sahibi kaybolmaz
+  {
+    const once = await siraSayisi();
+    let reddet = true;
+    const kHandler = async (route) => {
+      if (reddet) {
+        reddet = false;
+        await route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ mesaj: "Test 409" }) });
+        return;
+      }
+      await route.continue();
+    };
+    await plakaGir("00 TEST 06", "parcali");
+    await kantar.fill("#ki-k2-brut", "5000");
+    await kantar.click('[data-ki-eylem="k2-parcali-kaydet"]');
+    await ekran("K3");
+    await kantar.route("**/api/yaghane/kabul/*/kapat", kHandler);
+    await kantar.fill("#ki-k3-ad", "Kapanış Bir");
+    await kantar.fill("#ki-k3-kg", "4500");
+    await kantar.click('[data-ki-eylem="k3-bitir"]');
+    await kantar.waitForSelector('[data-ki-kaydedilenler]:has-text("Kapanış Bir")');
+    await kantar.waitForFunction(() => document.querySelector("#ki-k3-ad")?.disabled === false);
+    await kantar.fill("#ki-k3-ad", "Kapanış İki");
+    await kantar.fill("#ki-k3-kg", "4000");
+    await kantar.click('[data-ki-eylem="k3-bitir"]');
+    await ekran("K5");
+    await kantar.unroute("**/api/yaghane/kabul/*/kapat", kHandler);
+    check((await siraSayisi()) === once + 2, "/kapat reddinden sonra yazılan mal sahibi kaydedilir");
+    await anaDon();
+  }
+
   // 2g) Ofis kabulPanel: cevap kaybolunca aynı op_id -> DB'de TEK kabul
   {
     await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#kantar");
@@ -488,6 +551,20 @@ try {
   check(onayA.startsWith("Darayı onayla · "), "K4 onay düğmesinde araç adı yazar: " + onayA);
 
   await kantar.fill("#ki-k4-dara", "1234");
+  for (const [w, h] of [[360, 640], [360, 800], [393, 873], [412, 915]]) {
+    await kantar.setViewportSize({ width: w, height: h });
+    await kantar.evaluate(() => window.scrollTo(0, 0));
+    await kantar.waitForTimeout(120);
+    const tus = await kantar.evaluate(() => ({
+      alt: Math.max(...[...document.querySelectorAll(".ki-tus")].map((t) => t.getBoundingClientRect().bottom)),
+      yuk: Math.min(...[...document.querySelectorAll(".ki-tus")].map((t) => t.getBoundingClientRect().height)),
+      sabit: document.querySelector("[data-ki-k4-alt]").getBoundingClientRect().top,
+      sw: document.documentElement.scrollWidth,
+    }));
+    check(tus.alt <= tus.sabit + 1 && tus.yuk >= 47.5 && tus.sw <= w + 1, "K4 bütün rakam tuşları görünür " + w + "x" + h + " " + JSON.stringify(tus));
+    await kantar.screenshot({ path: (process.env.EKRAN_KLASOR || "/tmp") + "/yd44-k4-" + w + "x" + h + ".png" });
+  }
+  await kantar.setViewportSize({ width: 360, height: 640 });
   // Aynı araca tekrar bas -> korunur
   await kantar.click('[data-ki-eylem="k4-arac-degistir"]');
   await kantar.locator("[data-ki-dara-arac]").nth(0).click();
@@ -607,6 +684,13 @@ try {
     "600 kg, 2 box, dara 32 -> 536 kg kaydoldu (brut_kg/dara_kg yok): " + JSON.stringify(kutuluSatir)
   );
 
+  // "Araçla tartılacak" işareti kaldırılınca gizli kalan brüt box kaydını engellemez
+  if (await patron.locator("#yk-aracli").count()) {
+    await patron.check("#yk-aracli", { force: true });
+    await patron.fill("#yk-brut", "3000");
+    await patron.uncheck("#yk-aracli", { force: true });
+  }
+  await patron.screenshot({ path: (process.env.EKRAN_KLASOR || "/tmp") + "/yd44-yeni.png" });
   // Kutusuz net kilo -> 600 kg
   await patron.check("#y-kap-box", { force: true });
   await patron.fill("#y-ad", "Box Net Müşteri");

@@ -112,8 +112,8 @@ function onizlemeCiz() {
       kg: deger("y-kg"),
       boxTartim: modEl ? modEl.value : "",
       boxDaraKg: ayar?.kabul?.box_dara_kg ?? null,
-      brutKg: deger("yk-brut"),
-      daraKg: deger("yk-dara"),
+      brutKg: kantarAlanlariAcikMi() ? deger("yk-brut") : "",
+      daraKg: kantarAlanlariAcikMi() ? deger("yk-dara") : "",
     });
     const adetYazi = " · " + (deger("y-kasa") || "Adet eksik");
     if (box.hata) {

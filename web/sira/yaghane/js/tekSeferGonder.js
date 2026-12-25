@@ -6,6 +6,9 @@
 // - Gönderiliyor kilidi ilk await'ten önce kurulur, her çıkışta kaldırılır.
 import { dugme, el } from "./ortak.js";
 
+/** Bu süre içinde cevap gelmezse istek kesilir ve sonuç belirsiz sayılır (aynı op_id ile yeniden denenir). */
+export const TEK_SEFER_ZAMAN_ASIMI_MS = 25000;
+
 export const BELIRSIZ_MESAJ = "Kaydın yapılıp yapılmadığı belli değil. Yeniden dene.";
 export const BELIRSIZ_VAZGEC_MESAJ = "Kaydın yapılıp yapılmadığı belli değil. Vazgeçersen listeden kontrol et.";
 
@@ -92,7 +95,7 @@ export function tekSeferOlustur() {
           baglam: hazir.baglam === undefined ? null : hazir.baglam,
         };
       }
-      const yanit = await cagir(hedef.yol, hedef.yontem, hedef.govde).catch(() => null);
+      const yanit = await cagir(hedef.yol, hedef.yontem, hedef.govde, { zamanAsimiMs: TEK_SEFER_ZAMAN_ASIMI_MS }).catch(() => null);
       if (belirsizYanitMi(yanit)) {
         st.bekleyen = hedef;
         st.vazgecOnayAcik = false;

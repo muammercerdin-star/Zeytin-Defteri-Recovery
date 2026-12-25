@@ -32,8 +32,7 @@ import {
 } from "./kabulHesap.js";
 import { kabulPlakaHaritasiAl, kabulPlakasi, kabulYerHaritasiAl, kabulYeri } from "./kabulPanel.js";
 import { plakaBicimle, sayiOku } from "./kantar.js";
-import { brutDenetle } from "./kantarBekleyen.js";
-import { gelisYazisi } from "./kantarBekleyen.js";
+import { brutDenetle, gelisYazisi } from "./kantarBekleyen.js";
 import {
   ISTASYON_BIDON_LT,
   K5_DONUS_SN,
@@ -171,7 +170,6 @@ function bosK3(kabul, plaka, onDoldur = null, ek = {}) {
     sonEtiket: null,
     iptalOnayAcik: false,
     tutarsizOnay: null,
-    kapatBekliyor: false,
     kapatSonKayit: null,
     belirsizMod: null,
   };
@@ -210,6 +208,7 @@ export function kantarIstasyonKur(yardim = {}) {
     mesaj: null,
     mesajZamanlayici: null,
     gonderiliyor: false,
+    kilitliIs: 0,
     kPlaka: bosKPlaka(),
     k2: bosK2(),
     k2Tasinan: null,
@@ -238,7 +237,7 @@ export function kantarIstasyonKur(yardim = {}) {
   };
 
   function herhangiGonderiliyor() {
-    if (st.gonderiliyor) {
+    if (st.gonderiliyor || st.kilitliIs > 0) {
       return true;
     }
     return Object.values(st.ts).some((t) => t.gonderiliyorMu());
@@ -285,8 +284,57 @@ export function kantarIstasyonKur(yardim = {}) {
   function kilitDegisimiUygula(kilitli) {
     st.gonderiliyor = Boolean(kilitli);
     if (st.kok) {
-      formuKilitle(st.kok, Boolean(kilitli) || herhangiBelirsiz());
+      formuKilitle(st.kok, Boolean(kilitli) || st.kilitliIs > 0 || herhangiBelirsiz());
     }
+  }
+
+  /**
+   * Kayıt sunucuya yazıldıktan sonraki bekleme (liste yenileme, SMS) boyunca form kilitli kalır. Açık kalırsa eski form
+   * ekrandayken ikinci dokunuş yeni op_id ile ikinci kayıt açar.
+   */
+  async function kilitliBekle(is) {
+    st.kilitliIs += 1;
+    kilitDegisimiUygula(st.gonderiliyor);
+    try {
+      return await is();
+    } finally {
+      st.kilitliIs -= 1;
+      kilitDegisimiUygula(st.gonderiliyor);
+    }
+  }
+
+  function kilitliYukle() {
+    return kilitliBekle(() => st.yardim.yukle());
+  }
+
+  /** Belirsiz kayıt var ama ekranda kutusu yoksa (satır listeden düştü, ekran değişti) çıkışsız kalınmasın. */
+  async function genelYenidenDene(takip) {
+    const sonuc = await takip.gonder({ kilitDegisti: kilitDegisimiUygula, cagir: api });
+    if (sonuc.durum !== "kesin") {
+      ciz();
+      return;
+    }
+    const r = sonuc.yanit;
+    await belirsizVazgecK1();
+    if (r.status >= 200 && r.status < 300) {
+      bildirimGoster("Bekleyen kayıt tamamlandı; listeden kontrol et.", "tamam");
+      return;
+    }
+    bildirimGoster((r.body && r.body.mesaj) || "Bekleyen kayıt yapılamadı; listeden kontrol et.", "uyari");
+  }
+
+  function kutusuzBelirsizGoster() {
+    if (!st.kok || !herhangiBelirsiz() || st.kok.querySelector("[data-ts-belirsiz]")) {
+      return;
+    }
+    const takip = Object.values(st.ts).find((t) => t.belirsizMi());
+    const govde = st.kok.querySelector(".ki-govde") || st.kok;
+    const kutu = kiBelirsizKutusu(takip, () => genelYenidenDene(takip));
+    if (govde.firstChild && typeof govde.insertBefore === "function") {
+      govde.insertBefore(kutu, govde.firstChild);
+      return;
+    }
+    govde.append(kutu);
   }
 
   async function belirsizVazgecK1() {
@@ -294,7 +342,7 @@ export function kantarIstasyonKur(yardim = {}) {
     st.k1IptalOnayId = null;
     st.kDuzelt = null;
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     ekranaGec("K1");
   }
@@ -762,7 +810,7 @@ export function kantarIstasyonKur(yardim = {}) {
     }
     st.k1IptalOnayId = null;
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     ekranaGec("K1");
     bildirimGoster("Araç kabulü iptal edildi.", "tamam");
@@ -843,7 +891,7 @@ export function kantarIstasyonKur(yardim = {}) {
     if (!r || r.status !== 200) {
       if (r && r.status === 409 && st.yardim && st.yardim.yukle) {
         st.k1KiloDuzelt = null;
-        await st.yardim.yukle();
+        await kilitliYukle();
       }
       bildirimGoster((r && r.body && r.body.mesaj) || "Kilo düzeltilemedi; bağlantıyı kontrol et.", "hata");
       ciz();
@@ -852,7 +900,7 @@ export function kantarIstasyonKur(yardim = {}) {
     const baglam = sonuc.baglam || {};
     st.k1KiloDuzelt = null;
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     ciz();
     bildirimGoster("Kilo düzeltildi: " + kg(baglam.eskiKg) + " → " + kg(baglam.yeniKg) + ".", "tamam");
@@ -1697,7 +1745,7 @@ export function kantarIstasyonKur(yardim = {}) {
           },
         };
       },
-      cagir: (yol, yontem, govde) => api("/api/yaghane/kabul", yontem, govde),
+      cagir: (yol, yontem, govde, secenek) => api("/api/yaghane/kabul", yontem, govde, secenek),
     });
     if (sonuc.durum === "mesgul" || sonuc.durum === "iptal") {
       return;
@@ -1718,7 +1766,7 @@ export function kantarIstasyonKur(yardim = {}) {
     const plakaMetni = baglam.plakaMetni || "";
     const gecen = plakaMetni ? plakaGecenSefer(kantarIndeksAl(), plakaMetni) : null;
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     if (baglam.simdiGir) {
       st.k3 = bosK3(kabul, plakaMetni, gecen && gecen.ad ? gecen : null, {
@@ -1794,7 +1842,7 @@ export function kantarIstasyonKur(yardim = {}) {
           },
         };
       },
-      cagir: (yol, yontem, govde) => api("/api/yaghane/kabul", yontem, govde),
+      cagir: (yol, yontem, govde, secenek) => api("/api/yaghane/kabul", yontem, govde, secenek),
     });
     if (sonuc.durum === "mesgul" || sonuc.durum === "iptal") {
       return;
@@ -1816,7 +1864,7 @@ export function kantarIstasyonKur(yardim = {}) {
       kabul.son_tartim_kg = baglam.brut;
     }
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     st.k3 = bosK3(kabul, baglam.plakaMetni || "", null, {
       kayitliArac: baglam.kayitliArac,
@@ -1862,15 +1910,15 @@ export function kantarIstasyonKur(yardim = {}) {
     const aracBant = el("section", "ki-kart ki-arac-ozet-bant");
     const bantSatir = el("div", "ki-plaka-satir");
     const bantSol = el("div");
-      bantSol.append(
-        el("strong", null, aracEtiket),
-        elKg(
-          "div",
-          "ki-bekleyen-meta",
-          (parcali ? "Parçalı" : "Dökme") +
-            (st.k2.kayitliArac && st.k2.kayitliArac.bos_kg ? " · Kayıtlı boş " + kg(st.k2.kayitliArac.bos_kg) : "")
-        )
-      );
+    bantSol.append(
+      el("strong", null, aracEtiket),
+      elKg(
+        "div",
+        "ki-bekleyen-meta",
+        (parcali ? "Parçalı" : "Dökme") +
+          (st.k2.kayitliArac && st.k2.kayitliArac.bos_kg ? " · Kayıtlı boş " + kg(st.k2.kayitliArac.bos_kg) : "")
+      )
+    );
     const geriPlaka = dugme("Değiştir", "ki-cip", () => {
       st.kPlaka.plaka = st.k2.plaka;
       // YD22 (3) + YD44 (1): yalnız aynı plaka ve aynı akışta kalınırsa kilo ve onayı korunur.
@@ -2129,7 +2177,7 @@ export function kantarIstasyonKur(yardim = {}) {
     const r = sonuc.yanit;
     if (r && r.status === 409 && r.body && r.body.hata === "KABUL_KAYDEDILDI") {
       if (st.yardim && st.yardim.yukle) {
-        await st.yardim.yukle();
+        await kilitliYukle();
       }
       ekranaGec("K1");
       bildirimGoster(r.body.mesaj || "Bu araç az önce başka cihazdan kaydedildi.", "uyari");
@@ -2149,7 +2197,7 @@ export function kantarIstasyonKur(yardim = {}) {
     const smsIzin = Boolean(smsAcikMi(st.veri) && baglam.smsOnay);
     let smsSonuc = null;
     if (smsIzin && baglam.tel) {
-      smsSonuc = await smsKayitGonderKabul(yanit, baglam.tel, true);
+      smsSonuc = await kilitliBekle(() => smsKayitGonderKabul(yanit, baglam.tel, true));
     }
     st.smsBilgi.set(yanit.id, {
       telGirildi: Boolean(baglam.tel),
@@ -2226,7 +2274,7 @@ export function kantarIstasyonKur(yardim = {}) {
     }
     const oge = sonuc.oge;
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     st.k5 = {
       tur: "dokme",
@@ -2294,7 +2342,7 @@ export function kantarIstasyonKur(yardim = {}) {
     const kabulId = st.k3.kabul ? st.k3.kabul.id : null;
     const sonTartimKg = st.k3.sonTartimKg;
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     const guncelKabul =
       (st.veri && Array.isArray(st.veri.kabuller) && st.veri.kabuller.find((x) => x.id === kabulId)) || st.k3.kabul;
@@ -2357,10 +2405,9 @@ export function kantarIstasyonKur(yardim = {}) {
       ciz();
       return;
     }
-    k3.kapatBekliyor = false;
     const baglam = sonuc.baglam || {};
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     const sunucuListe = aracKaydedilenler(st.veri ? st.veri.sira : [], k3.kabul.id, adBul);
     const yerelHarita = new Map(k3.kaydedilenler.map((x) => [Number(x.id), x]));
@@ -2461,38 +2508,40 @@ export function kantarIstasyonKur(yardim = {}) {
       kayitliBosKullan: k3.kayitliBosKullan,
       bidonAdet: k3.bidon.adet,
     });
-    const sonParcaKaydedilecek = parcaTekrar || (!k3.kapatBekliyor && (kirli || k3.kaydedilenler.length === 0));
+    const sonParcaKaydedilecek = parcaTekrar || kirli || k3.kaydedilenler.length === 0;
+    let onKontrol = null;
     if (sonParcaKaydedilecek && !parcaTekrar) {
-      const onKontrol = k3KontrolAl(k3);
+      onKontrol = k3KontrolAl(k3);
       if (!onKontrol.gecerli) {
         bildirimGoster(onKontrol.hata, "hata");
         return;
       }
-      // Parçaların brüt toplamı ↔ (ilk dolu tartım − son tartım) tutarlılık denetimi (eşik: max(20 kg, %1))
-      const ilkTartim = k3.kabul && Number(k3.kabul.brut_kg) > 0 ? Number(k3.kabul.brut_kg) : null;
-      if (ilkTartim !== null && !tutarsizOnayli) {
-        const brutler = k3.kaydedilenler.map((x) => Number(x.brutKg || x.kg || 0));
-        let kapanisAracKg = k3.sonTartimKg;
-        if (onKontrol.hesap) {
-          const yontem = k3EtkinYontem(k3);
-          const sonBrut = yontem === "fark" || yontem === "kayitli_bos" ? onKontrol.hesap.farkKg : onKontrol.hesap.tartilanKg;
-          brutler.push(sonBrut);
-          if (yontem === "fark" || yontem === "kayitli_bos") {
-            kapanisAracKg = onKontrol.hesap.yeniKg;
-          } else if (k3.sonTartimKg !== null) {
-            kapanisAracKg = Math.max(0, yuvarla2(k3.sonTartimKg - sonBrut));
-          }
+    }
+
+    // Parçaların brüt toplamı ↔ (ilk dolu tartım − son tartım) tutarlılık denetimi (eşik: max(20 kg, %1))
+    const ilkTartim = k3.kabul && Number(k3.kabul.brut_kg) > 0 ? Number(k3.kabul.brut_kg) : null;
+    if (ilkTartim !== null && !tutarsizOnayli && !parcaTekrar) {
+      const brutler = k3.kaydedilenler.map((x) => Number(x.brutKg || x.kg || 0));
+      let kapanisAracKg = k3.sonTartimKg;
+      if (onKontrol && onKontrol.hesap) {
+        const yontem = k3EtkinYontem(k3);
+        const sonBrut = yontem === "fark" || yontem === "kayitli_bos" ? onKontrol.hesap.farkKg : onKontrol.hesap.tartilanKg;
+        brutler.push(sonBrut);
+        if (yontem === "fark" || yontem === "kayitli_bos") {
+          kapanisAracKg = onKontrol.hesap.yeniKg;
+        } else if (k3.sonTartimKg !== null) {
+          kapanisAracKg = Math.max(0, yuvarla2(k3.sonTartimKg - sonBrut));
         }
-        const tutarsiz = parcaliTutarlilikKontrol({
-          ilkTartimKg: ilkTartim,
-          sonTartimKg: kapanisAracKg,
-          parcaBrutler: brutler,
-        });
-        if (tutarsiz.uyari) {
-          k3.tutarsizOnay = tutarsiz;
-          ciz();
-          return;
-        }
+      }
+      const tutarsiz = parcaliTutarlilikKontrol({
+        ilkTartimKg: ilkTartim,
+        sonTartimKg: kapanisAracKg,
+        parcaBrutler: brutler,
+      });
+      if (tutarsiz.uyari) {
+        k3.tutarsizOnay = tutarsiz;
+        ciz();
+        return;
       }
     }
     k3.tutarsizOnay = null;
@@ -2507,12 +2556,11 @@ export function kantarIstasyonKur(yardim = {}) {
       const sonTartimKg = k3.sonTartimKg;
       // YD44 (2): /parca 201 sonrası form derhal temizlenir, kayıt listede görünür; /kapat başarısızsa yalnız /kapat yeniden denenir.
       if (st.yardim && st.yardim.yukle) {
-        await st.yardim.yukle();
+        await kilitliYukle();
       }
       const guncelKabul =
         (st.veri && Array.isArray(st.veri.kabuller) && st.veri.kabuller.find((x) => x.id === kabulId)) || k3.kabul;
       k3FormAlanlariniTemizle(guncelKabul, sonTartimKg);
-      st.k3.kapatBekliyor = true;
       st.k3.kapatSonKayit = sonuc.oge;
     }
     await k3KapatGonder();
@@ -3142,16 +3190,6 @@ export function kantarIstasyonKur(yardim = {}) {
 
   // ===================================================================== K4 — BOŞ ARAÇ · DARA AL
 
-  function k4KilitUygula(kilitli) {
-    if (!st.kok || st.ekran !== "K4") {
-      return;
-    }
-    const seciciler = "[data-ki-dara-arac], #ki-k4-dara, [data-ki-eylem='k4-kantardan-al'], [data-ki-eylem='k4-onayla'], .ki-tus";
-    for (const oge of st.kok.querySelectorAll(seciciler)) {
-      oge.disabled = Boolean(kilitli);
-    }
-  }
-
   async function k4OnaylaTikla(secili) {
     if (herhangiGonderiliyor()) {
       return;
@@ -3218,7 +3256,7 @@ export function kantarIstasyonKur(yardim = {}) {
       const satir = hedefSecili.satir;
       if (r && r.status === 409) {
         if (st.yardim && st.yardim.yukle) {
-          await st.yardim.yukle();
+          await kilitliYukle();
         }
         ekranaGec("K1");
         bildirimGoster((r.body && r.body.mesaj) || "Bu aracın darası az önce kaydedildi.", "uyari");
@@ -3230,7 +3268,7 @@ export function kantarIstasyonKur(yardim = {}) {
         return;
       }
       if (satir.uretici_id && plaka) {
-        await kantarPlakaHafizaKaydet(satir.uretici_id, plaka, kontrol.daraKg).catch(() => {});
+        await kilitliBekle(() => kantarPlakaHafizaKaydet(satir.uretici_id, plaka, kontrol.daraKg).catch(() => {}));
       }
       const netKg = Number(r.body.kg);
       const ad = adBul(satir);
@@ -3258,7 +3296,7 @@ export function kantarIstasyonKur(yardim = {}) {
         bidonLt: satir.bidon_lt,
       });
       if (st.yardim && st.yardim.yukle) {
-        await st.yardim.yukle();
+        await kilitliYukle();
       }
       st.k5 = {
         tur: "dara",
@@ -3287,7 +3325,7 @@ export function kantarIstasyonKur(yardim = {}) {
     // İsim bekleyen dökme kabulde ön dara
     if (r && r.status === 409) {
       if (st.yardim && st.yardim.yukle) {
-        await st.yardim.yukle();
+        await kilitliYukle();
       }
       ekranaGec("K1");
       bildirimGoster((r.body && r.body.mesaj) || "Bu araç az önce güncellendi.", "uyari");
@@ -3299,7 +3337,7 @@ export function kantarIstasyonKur(yardim = {}) {
       return;
     }
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     st.k5 = {
       tur: "on_dara",
@@ -3366,7 +3404,6 @@ export function kantarIstasyonKur(yardim = {}) {
       const buSecili = secili && aracAnahtari(secili) === anahtar;
       const kart = el("button", "ki-arac-kart" + (buSecili ? " secili" : ""));
       kart.type = "button";
-      kart.disabled = Boolean(st.gonderiliyor);
       kart.dataset.kiDaraArac = anahtar;
       kart.setAttribute("aria-pressed", buSecili ? "true" : "false");
       const isaret = el("span", "ki-arac-isaret", buSecili ? "✓" : "");
@@ -3448,7 +3485,6 @@ export function kantarIstasyonKur(yardim = {}) {
     daraGiris.placeholder = "0";
     daraGiris.setAttribute("aria-label", "Boş araç darası (kg)");
     daraGiris.value = st.k4.dara;
-    daraGiris.disabled = Boolean(st.gonderiliyor);
     kiloKutu.append(daraGiris);
     if (d.bagli) {
       const alBtn = dugme("Kantardan al", "ki-onay-dugme", () => {
@@ -3466,7 +3502,6 @@ export function kantarIstasyonKur(yardim = {}) {
         ucluGuncelle();
       });
       alBtn.dataset.kiEylem = "k4-kantardan-al";
-      alBtn.disabled = Boolean(st.gonderiliyor);
       kiloKutu.append(alBtn);
     } else {
       kiloKutu.append(el("div", "ki-ust-alt", "Kantar bağlı değil · elle giriş"));
@@ -3946,11 +3981,11 @@ export function kantarIstasyonKur(yardim = {}) {
         def.kaydet(s.kod, baglam.temizTel);
       }
       if (baglam.temizTel && baglam.smsOnay && smsAcikMi(st.veri)) {
-        await smsKayitGonderKabul({ id: s.id }, baglam.temizTel, true, { guncelle: true });
+        await kilitliBekle(() => smsKayitGonderKabul({ id: s.id }, baglam.temizTel, true, { guncelle: true }));
       }
     }
     if (st.yardim && st.yardim.yukle) {
-      await st.yardim.yukle();
+      await kilitliYukle();
     }
     st.kDuzelt = null;
     st.k5 = {
@@ -4327,6 +4362,7 @@ export function kantarIstasyonKur(yardim = {}) {
     } else {
       k1Ciz();
     }
+    kutusuzBelirsizGoster();
     if (herhangiGonderiliyor() || herhangiBelirsiz()) {
       formuKilitle(st.kok, true);
     }
