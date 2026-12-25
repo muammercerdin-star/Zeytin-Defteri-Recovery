@@ -82,6 +82,8 @@ const tarayici = await chromium.launch({
 });
 
 const jsHatalar = [];
+const EK = process.env.EKRAN_KLASOR || "/tmp";
+let sonSayfa = null;
 const teslimIstekleri = [];
 
 try {
@@ -91,6 +93,7 @@ try {
     timezoneId: "Europe/Istanbul",
   });
   const p = await ctx.newPage();
+  sonSayfa = p;
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => jsHatalar.push(e.message));
   p.on("request", (req) => {
@@ -102,23 +105,25 @@ try {
   // Giriş + yeni görünüm + fabrika anahtarı + print yakalama
   await p.goto(SITE + "/yaghane/");
   await p.fill("#ad", "ofis1");
-  await p.fill("#sifre", "test1234");
-  await p.click('button[type="submit"]');
-  await p.waitForURL(/ofis\.html/);
-  await p.evaluate(() => {
-    localStorage.setItem("zd_gorunum", "yeni");
-    localStorage.setItem("zd_sihirbaz_kapali", "1");
+  await p.fill("#sifre", "ofis-sifresi-1");
+  await p.click("#gir");
+  await p.waitForURL("**/yaghane/ofis.html");
+  await p.waitForSelector("#anahtar-icerik button");
+  await p.waitForTimeout(400);
+  const sihirbazKaldir = () => p.evaluate(() => document.getElementById("ilk-kurulum-sihirbazi")?.remove());
+  await sihirbazKaldir();
+  await p.click("#anahtar-icerik button");
+  await p.waitForFunction(() => Boolean(window.localStorage.getItem("zs_anahtar_ornekyaghane")));
+  await p.addInitScript(() => {
     window.__baskilar = [];
     window.print = () => {
       const alan = document.getElementById("fis-alan");
       window.__baskilar.push(alan ? [...alan.querySelectorAll("p")].map((x) => x.textContent) : []);
     };
   });
-  await p.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#anahtar");
-  await p.waitForSelector("#anahtar-form");
-  await p.fill("#anahtar-parola", "deneme-parola-46");
-  await p.click("#anahtar-form button[type='submit']");
-  await p.waitForFunction(() => document.querySelector("#anahtar-durum") && /hazır|aktif|açık/i.test(document.querySelector("#anahtar-durum").textContent || ""), null, { timeout: 8000 }).catch(() => null);
+  await p.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#sira");
+  await p.waitForTimeout(2000);
+  await sihirbazKaldir();
 
   const musteriEkleVeBitir = async (ad, kg, yag) => {
     await p.click('#panel-nav a[href="#sira"]');
@@ -175,6 +180,11 @@ try {
   check(yeniKontrol.ekleGenis, "Yeni müşteri: Sıraya ekle, Kapat'tan belirgin geniş");
   check(yeniKontrol.ekleGorunur, "Yeni müşteri: Sıraya ekle 1366x768'de görünür");
   check(yeniKontrol.ekKapali, "Yeni müşteri: Ek bilgi kapalı başlar");
+  await p.screenshot({ path: EK + "/y46-yeni.png" });
+  await p.setViewportSize({ width: 393, height: 873 });
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: EK + "/y46-yeni-393.png" });
+  await p.setViewportSize({ width: 1366, height: 768 });
   await p.click("#yeni-vazgec");
 
   // ------------------------------------------------ İki iş aç: A (737 kg → 2.948 TL, 147 lt) ve B (1.050 kg → 4.200 TL, 250 lt)
@@ -200,6 +210,7 @@ try {
       };
     });
     check(olcum.gorunur, w + "x" + h + ": teslim ana düğmesi görünür ve >= 48 px (h=" + olcum.yukseklik + ")");
+    await p.screenshot({ path: EK + "/y46-teslim-" + w + "x" + h + ".png" });
     check(!olcum.tasma, w + "x" + h + ": yatay taşma yok");
   }
   await p.setViewportSize({ width: 1366, height: 768 });
@@ -243,11 +254,30 @@ try {
   check(!(await p.isDisabled("#teslim-et-yazdir")), "elle 99,99 TL sebepsiz geçer");
   await p.click("#teslim-indirim");
 
+  // Elle indirim varken yuvarla düğmesi çıkmaz (elle yazılanı silmesin)
+  await p.click("#teslim-indirim");
+  await p.fill("#teslim-indirim-tl", "200");
+  check(!(await p.isVisible("#teslim-yuvarla")), "elle indirim varken yuvarla düğmesi gizli");
+  await p.click("#teslim-indirim");
+  check(await p.isVisible("#teslim-yuvarla"), "indirim kapanınca yuvarla geri gelir");
+
   // A'yı yuvarlayıp teslim et + fişi yakala
   await p.click("#teslim-tamami-nakit");
   await p.click("#teslim-yuvarla");
   await p.click("#teslim-et-yazdir");
   await p.waitForFunction(() => location.hash === "#teslim");
+
+  await p.fill("#ara", isB.kod);
+  await p.waitForTimeout(500);
+  await p.click("h2.panel-baslik");
+  await p.waitForTimeout(200);
+  await p.screenshot({ path: EK + "/y46-ara.png" });
+  const aranan = await p.evaluate((kod) => {
+    const tr = [...document.querySelectorAll("#biten-tablo tr")].find((x) => x.textContent.includes(kod));
+    return tr ? tr.getBoundingClientRect().bottom : 9999;
+  }, isB.kod);
+  check(aranan <= 768, "aranan iş kaydırmadan görünür (" + Math.round(aranan) + ")");
+  await p.fill("#ara", "");
 
   // Şifreli istekte düz ad ve tutar YOK
   const sonIstek = teslimIstekleri[teslimIstekleri.length - 1] || "";
@@ -274,6 +304,7 @@ try {
   await p.waitForFunction(() => document.documentElement.dataset.sayfa === "bitenler");
   const satirA = p.locator("#biten-tablo tr", { hasText: isA.kod });
   check((await satirA.textContent()).includes("Ödendi: 2.900 TL nakit · 48 TL indirim"), "Bitenler'de gerçek ödeme yazar");
+  await p.screenshot({ path: EK + "/y46-bitenler.png" });
   await satirA.locator("button", { hasText: "Fiş yazdır" }).click();
   const baskilar = await p.evaluate(() => window.__baskilar);
   check(baskilar.length >= 2 && JSON.stringify(baskilar[baskilar.length - 1]) === JSON.stringify(baskilar[0]), "sonradan basılan fiş teslim anı fişiyle aynı");
@@ -285,20 +316,63 @@ try {
     const kart = document.getElementById("kasa-kart-nakit").getBoundingClientRect();
     const tablo = document.querySelector(".panel-kasa-hareketler");
     const tutar = tablo.querySelector("tbody td.tutar").getBoundingClientRect();
+    const aralik = document.createRange();
+    aralik.selectNodeContents(tablo.querySelector("tbody td.tutar"));
+    const metin = aralik.getBoundingClientRect();
     const kap = tablo.closest(".tablo-kutu").getBoundingClientRect();
     const devir = document.getElementById("kasa-acilis-kutu").getBoundingClientRect();
     const gs = document.getElementById("kasa-gunsonu-git");
     return {
-      tutarTamGorunur: tutar.right <= kap.right + 2 && tutar.height <= 36,
+      olcu: { sag: tutar.right, kap: kap.right, yuk: metin.height, kaydirma: tablo.closest(".tablo-kutu").scrollWidth - tablo.closest(".tablo-kutu").clientWidth },
+      tutarTamGorunur: tutar.right <= kap.right + 2 && metin.height <= 30,
       siraDogru: kart.top < tablo.getBoundingClientRect().top && tablo.getBoundingClientRect().top < devir.top,
       gsAnaDegil: Boolean(gs && !gs.classList.contains("ana")),
     };
   });
-  check(kasaKontrol.tutarTamGorunur, "Kasa Tutar sütunu 1366x768'de tam görünür ve kırılmaz");
+  await p.screenshot({ path: EK + "/y46-kasa.png", fullPage: true });
+  check(kasaKontrol.tutarTamGorunur, "Kasa Tutar sütunu 1366x768'de tam görünür ve kırılmaz " + JSON.stringify(kasaKontrol.olcu));
   check(kasaKontrol.siraDogru, "Kasa sırası: para kutuları → hareketler → devir");
   check(kasaKontrol.gsAnaDegil, "Gün sonuna git ana renk değil");
 
+  // Tahsilat: kayıttan sonra liste yavaş yenilenirken ikinci dokunuş ikinci tahsilat açmaz
+  const uid = (await db.prepare("SELECT id FROM uretici ORDER BY id LIMIT 1").first()).id;
+  await p.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0#uretici/" + uid);
+  await p.reload();
+  await p.waitForSelector("#kart-tahsilat");
+  await sihirbazKaldir();
+  const say = async () => (await db.prepare("SELECT COUNT(*) AS n FROM cari_hareket").first()).n;
+  const onceSay = await say();
+  await p.click("#kart-tahsilat");
+  await p.fill("#tahsilat-tutar", "100");
+  check((await p.textContent("#tahsilat-kaydet")) === "100 TL tahsil et", "tahsilat düğmesi tutarı yazar");
+  await p.screenshot({ path: EK + "/y46-kart.png" });
+  await p.route("**/api/yaghane/cari*", async (route) => {
+    if (route.request().method() === "GET") {
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await route.continue();
+  });
+  await p.click("#tahsilat-kaydet");
+  for (let i = 0; i < 40 && (await say()) === onceSay; i += 1) {
+    if (await p.locator("#tahsilat-kaydet:not([disabled])").count()) {
+      await p.click("#tahsilat-kaydet");
+    }
+    await p.waitForTimeout(100);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    await p.evaluate(() => document.getElementById("tahsilat-kaydet")?.click());
+    await p.waitForTimeout(200);
+  }
+  await p.waitForTimeout(3000);
+  const yazilan = (await say()) - onceSay;
+  check(yazilan === 1, "ikinci dokunuş ikinci tahsilat yazmaz (" + yazilan + ")");
+
   check(jsHatalar.length === 0, "JS sayfa hatası yok: " + jsHatalar.join("; "));
+} catch (e) {
+  bad += 1;
+  n += 1;
+  console.log("HATA", e.stack.slice(0, 700));
+  await sonSayfa?.screenshot({ path: EK + "/y46-hata.png" }).catch(() => 0);
 } finally {
   await tarayici.close();
   sunucu.close();

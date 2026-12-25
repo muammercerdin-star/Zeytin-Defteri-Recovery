@@ -979,6 +979,10 @@ function sonucFisBas(s, ad) {
   };
   if (s.teslim) {
     const odeme = siraOdemeDurumu(s, { destek });
+    if (odeme && odeme.durum === "yukleniyor") {
+      mesajGoster("Ödeme bilgisi yükleniyor; birkaç saniye sonra yeniden bas.", "uyari");
+      return;
+    }
     const u = odeme && odeme.uretici && !odeme.uretici.cozulemedi ? odeme.uretici : null;
     sonucFisiYazdir({
       ...temel,
@@ -2012,11 +2016,10 @@ function tabloOdakYukle(tablo, kayit) {
       hedef.focus({ preventScroll: true });
       return;
     }
-    const ilkEtkin = adaylar.find((e) => !e.disabled);
-    if (ilkEtkin) {
-      ilkEtkin.focus({ preventScroll: true });
-      return;
-    }
+    // Düğme değiştiyse (Başlat → Sıkımı bitir) odak satırda kalır: ikinci Enter başka işlemi başlatmasın.
+    tr.tabIndex = -1;
+    tr.focus({ preventScroll: true });
+    return;
   }
   const ara = $("ara");
   if (ara && !ara.disabled) {

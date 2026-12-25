@@ -2132,7 +2132,9 @@ function teslimGuncelle() {
   }
   if (t.el.yuvarlaBtn) {
     const aktif = Boolean(t.yuvarlama);
-    const gorunur = aktif || (hSon.yuvarlama.uygun && !hSon.paraKutulariGizli);
+    // Elle yazılmış indirim varken yuvarlama önerilmez; basılırsa o indirimi silerdi.
+    const elleIndirim = !aktif && (hSon.ucret.indirimKurus > 0 || hSon.indirimHatasi);
+    const gorunur = aktif || (hSon.yuvarlama.uygun && !hSon.paraKutulariGizli && !elleIndirim);
     t.el.yuvarlaBtn.classList.toggle("gizli", !gorunur);
     t.el.yuvarlaBtn.classList.toggle("aktif", aktif);
     t.el.yuvarlaBtn.setAttribute("aria-pressed", aktif ? "true" : "false");
@@ -3260,8 +3262,9 @@ function tahsilatFormu(c, u, oz, kap) {
     }
     kaydet.disabled = true;
     const r = await cariYaz(u.id, c.tahsilOp, kayit.nesne, null);
-    kaydetGuncelle();
+    // Kayıt yazıldıysa düğme kilitli kalır: liste yenilenirken ikinci dokunuş ikinci tahsilat açardı.
     if (r.hata) {
+      kaydetGuncelle();
       mesaj(r.hata, "hata");
       return;
     }

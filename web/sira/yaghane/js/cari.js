@@ -1471,6 +1471,8 @@ export function siraOdemeBilgisi(s, siraHareketleri, secenek = {}) {
     odemeler: odemeler.map((o) => ({ ad: o.ad, kurus: o.kurus })),
     cariyeKurus: veresiyeKurus,
     sonradanKurus,
+    // Sıraya bağlı olmayan tahsilat üreticinin bütün borcuna sayılır; fiş bunu "hesaba" diye söyler.
+    sonradanGenel: sonradanHam.length > sonradanSiraTahsilat.length,
     sonradanOdemeler: sonradanOdemeler.map((o) => ({ ad: o.ad, kurus: o.kurus })),
     yeniBakiyeKurus: guncelBakiyeKurus,
     bakiyeTarihi: guncelBakiyeKurus !== null && secenek.bakiyeTarihi ? secenek.bakiyeTarihi : null,

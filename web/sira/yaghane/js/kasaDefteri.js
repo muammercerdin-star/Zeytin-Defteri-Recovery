@@ -1131,7 +1131,7 @@ function ozetKartlari(bilgi, t, gun) {
   const kartlar = el("div", "panel-ozet-kartlar panel-kasa-kartlar");
   const devir = devirOf(bilgi, gun);
   const nakit = kasadakiNakit(devir, t);
-  let alt = "devir bilinmiyor: yukarıdan dünden kalan parayı kaydedin";
+  let alt = "devir bilinmiyor: aşağıdan dünden kalan parayı kaydedin";
   if (devir && devir.cozulemedi) {
     alt = "önceki devir okunamadı";
   } else if (devir) {

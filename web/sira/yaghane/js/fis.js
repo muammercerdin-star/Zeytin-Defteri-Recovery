@@ -309,7 +309,7 @@ export function hesapSatirlari(h, birim) {
     } else if (liste.length > 1) {
       ek = " (" + liste.map((o) => o.ad + " " + tlYaz(o.kurus)).join(" · ") + ")";
     }
-    out.push({ tur: "satir", metin: "Sonradan ödenen: " + tlYaz(h.sonradanKurus) + ek });
+    out.push({ tur: "satir", metin: (h.sonradanGenel ? "Sonradan hesaba ödenen: " : "Sonradan ödenen: ") + tlYaz(h.sonradanKurus) + ek });
   }
   if (h.yeniBakiyeKurus !== null && h.yeniBakiyeKurus !== undefined) {
     const tarihEk = h.bakiyeTarihi ? " (" + fisZamani(h.bakiyeTarihi) + ")" : "";

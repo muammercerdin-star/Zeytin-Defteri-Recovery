@@ -1268,7 +1268,7 @@ html.yeni-panel .panel-yuvarlama-not { margin: 10px 0 0; font-size: 14px; }
     margin: 4px 0 0;
     padding: 4px 8px 4px 22px;
     font-size: 12.5px;
-    max-height: 44px;
+    max-height: 58px;
     overflow-y: auto;
   }
   html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt #teslim-et-yazdir {
@@ -1351,3 +1351,10 @@ html.yeni-panel .panel-tel-ayar { margin-top: 18px; padding-top: 14px; border-to
 html.yeni-panel .panel-tel-pasif { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 html.yeni-panel .panel-tel-pasif select { min-height: 44px; border-radius: 12px; font-size: 16px; max-width: 220px; }
 html.yeni-panel .panel-tel-durum:empty { display: none; }
+
+/* YD46 denetim: dar ekranda bildirimdeki "Geri al" iki satıra kırılıp kesilmez; yer yetmezse metin kısalır. */
+@media (max-width: 600px) {
+  html.yeni-panel #mesajlar > .mesaj-oge { gap: 6px; padding-left: 10px; padding-right: 8px; }
+  html.yeni-panel #mesajlar > .mesaj-oge button,
+  html.yeni-panel #mesajlar > .mesaj-oge a { white-space: nowrap; flex: 0 0 auto; padding-left: 8px; padding-right: 8px; min-width: 0; }
+}

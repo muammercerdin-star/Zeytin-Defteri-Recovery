@@ -1356,3 +1356,7 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   başlar, "Sıraya ekle" geniş ve yapışıktır, sonuç `"Sıra no N · önünde M kişi"` yazar. Canlı sıra "⋯" menüsünde "İptal"
   en altta ≥ 16 px ayrıdır. Üretici kartında borçluda birincil eylem tahsilat, düğme tam genişlik `"X TL tahsil et"`tir.
 - **Testler:** `tests/sira_web/yd46_teslim.mjs`, `tests/sira_e2e/e2e_yd46.mjs`. Göç yok, `cloud/` ve `app/` değişmedi.
+- **Denetimde eklenenler:** Tahsilat yazıldıktan sonra liste yenilenirken düğme kilitli kalır (ikinci dokunuş ikinci
+  tahsilat açıyordu). Elle indirim varken yuvarlama önerilmez. Ödeme kayıtları yüklenmeden sıkım fişi basılmaz. Düğmesi
+  değişen satırda odak satırda kalır, sonraki işlemin düğmesine geçmez. Sıraya bağlı olmayan sonraki ödeme fişte
+  "Sonradan hesaba ödenen" yazar.

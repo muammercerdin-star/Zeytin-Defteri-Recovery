@@ -285,7 +285,7 @@ function esit(a, b, m) {
   ];
   const r10 = teslimFisKur(sNakit, [hSonra[0]], hSonra, { bakiyeTarihi: Z2 });
   check(r10.ozet.includes("4.200 TL veresiye") && !r10.ozet.includes("havale"), "Bitenler: sonradan tahsilat teslim ödemesi gibi yazılmaz: " + r10.ozet);
-  check(r10.fisMetin.includes("Veresiye yazılan: 4.200 TL") && r10.fisMetin.includes("Sonradan ödenen: 2.000 TL (Havale / EFT)"), "fiş: Sonradan ödenen ayrı satır");
+  check(r10.fisMetin.includes("Veresiye yazılan: 4.200 TL") && r10.fisMetin.includes("Sonradan hesaba ödenen: 2.000 TL (Havale / EFT)"), "fiş: Sonradan ödenen ayrı satır");
   check(r10.fisMetin.some((m) => m.startsWith("Güncel bakiye (") && m.includes("2.200 borçlu")), "fiş: tarihli güncel bakiye");
 
   // Güncel bakiye bilinmiyorsa (üretici hareketleri eksik) yazılmaz
