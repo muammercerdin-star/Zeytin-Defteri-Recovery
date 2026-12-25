@@ -17,6 +17,9 @@ public class View {
     public void setMinimumHeight(int h) {}
     public void setEnabled(boolean enabled) {}
     public void setAlpha(float alpha) {}
+    public boolean post(Runnable is) { return true; }
+    public void scrollTo(int x, int y) {}
+    public final int getLeft() { return 0; }
     public void setHorizontalScrollBarEnabled(boolean b) {}
     public final <T extends View> T findViewWithTag(Object tag) { return null; }
 }
