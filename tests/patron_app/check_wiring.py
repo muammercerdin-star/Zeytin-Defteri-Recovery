@@ -307,7 +307,7 @@ check("PatronBilgiActivity" not in manifest, "soyut taban sınıf manifestte yok
 check(manifest.count("PatronUreticiActivity") == 1 and "<intent-filter" not in manifest[manifest.index(".PatronUreticiActivity"):manifest.index(".PatronUreticiActivity") + 120],
       "PatronUreticiActivity tek kayıt, intent-filter yok")
 gradle = (ROOT / "app/build.gradle").read_text(encoding="utf-8")
-check("versionCode 14" in gradle and "versionName '1.6.1'" in gradle, "versionCode/versionName değişmedi")
+check("versionCode 15" in gradle and "versionName '1.7.0'" in gradle, "versionCode/versionName 1.7.0 (YD13)")
 
 # ================================================================ Faz 3: patron bildirimi
 SUNUCU = ROOT / "cloud/zeytin-sira/src"
@@ -394,8 +394,8 @@ for kod, metin in [("CARI_DUZELTME", "Cari kaydı düzeltildi (ters kayıt)"), (
     check(('"' + kod + '"') in olay_m and ('"' + metin + '"') in olay_m, "olay metni: " + kod)
 check(" tarife altı: " in olay_m and '" TL/kg (tarife "' in olay_m, "TARIFE_ALTI: uygulanan ve tarife TL/kg")
 check("OlayModel.metin(son)" in read("PatronBildirim.java"), "bildirim aynı olay metnini kullanır")
-# Yasaklı dosyalar bu işte değişmez (git diff denetimi rapor adımında; burada sürüm sabit).
-check("versionCode 14" in gradle, "versionCode değişmedi")
+# Yasaklı dosyalar bu işte değişmez (git diff denetimi rapor adımında; sürüm YD13 ile 15 oldu).
+check("versionCode 15" in gradle, "versionCode 15 (YD13)")
 
 # ================================================================ T5: yağ deposu, ambalaj ve pirina (salt okunur)
 check('<activity android:name=".PatronDepoActivity" android:exported="false" />' in manifest, "PatronDepoActivity manifestte, exported=false")

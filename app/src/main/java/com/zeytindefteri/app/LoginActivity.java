@@ -131,6 +131,7 @@ public class LoginActivity extends Activity {
 
     private TextView btnSubmit;
     private TextView tvForgotPassword;
+    private View btnFactorySetup;
     private TextView googleLabel;
     private View nameGroup, confirmGroup, strengthGroup, legalGroup;
     private ImageButton passwordEye, confirmEye;
@@ -497,6 +498,7 @@ public class LoginActivity extends Activity {
         googleLabel = findViewById(R.id.auth_google_label);
         btnSubmit = findViewById(R.id.auth_submit);
         tvForgotPassword = findViewById(R.id.auth_forgot);
+        btnFactorySetup = findViewById(R.id.auth_factory_setup);
         etName = findViewById(R.id.auth_name);
         etEmail = findViewById(R.id.auth_email);
         etPassword = findViewById(R.id.auth_password);
@@ -531,6 +533,11 @@ public class LoginActivity extends Activity {
         });
         btnSubmit.setOnClickListener(v -> handleSubmit());
         tvForgotPassword.setOnClickListener(v -> { if (!actionRunning) showForgotPasswordDialog(); });
+        btnFactorySetup.setOnClickListener(v -> {
+            if (!actionRunning) {
+                YaghaneSecimActivity.istasyonKurAc(this);
+            }
+        });
         legalAcceptance.setChecked(false);
         legalAcceptance.setEnabled(false);
         legalAcceptance.setOnCheckedChangeListener((button, checked) -> refreshAuthControls());
@@ -617,6 +624,7 @@ public class LoginActivity extends Activity {
         btnRegisterTab.setEnabled(!actionRunning);
         btnLoginTab.setEnabled(!actionRunning);
         tvForgotPassword.setEnabled(!actionRunning);
+        btnFactorySetup.setEnabled(!actionRunning);
         for (EditText field : new EditText[]{etName, etEmail, etPassword, etConfirmPassword}) {
             field.setEnabled(!actionRunning);
         }
@@ -1583,6 +1591,7 @@ public class LoginActivity extends Activity {
         strengthGroup.setVisibility(register ? View.VISIBLE : View.GONE);
         legalGroup.setVisibility(register ? View.VISIBLE : View.GONE);
         tvForgotPassword.setVisibility(register ? View.GONE : View.VISIBLE);
+        btnFactorySetup.setVisibility(register ? View.GONE : View.VISIBLE);
         etPassword.setHint(register ? R.string.auth_password_hint : R.string.auth_login_password_hint);
         etPassword.setImeOptions(register ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE);
         btnSubmit.setText(register ? R.string.auth_register_submit : R.string.auth_login_submit);

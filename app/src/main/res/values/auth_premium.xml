@@ -47,6 +47,7 @@
     <string name="auth_register_submit">Hesabımı Oluştur  →</string>
     <string name="auth_login_submit">Giriş Yap  →</string>
     <string name="auth_security">Hesabın ve bahçe kayıtların güvende.</string>
+    <string name="auth_factory_setup">Fabrikadan kurulum kodu aldım</string>
     <style name="AuthLabel">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

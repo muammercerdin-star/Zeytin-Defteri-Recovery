@@ -57,6 +57,7 @@ public class WelcomeActivity extends Activity {
     private TextView tvTerms;
 
     private Button btnStart;
+    private View btnFactorySetup;
 
 
     // =============================================================
@@ -72,6 +73,15 @@ public class WelcomeActivity extends Activity {
         getWindow().setNavigationBarColor(GreenTheme.color(R.color.zd_bg));
         getWindow().getDecorView().setSystemUiVisibility(0);
 
+        String baslangic = IstasyonQr.baslangicHedefi(
+                IstasyonDepo.acikMi(this),
+                IstasyonDepo.sonYol(this)
+        );
+        if (IstasyonQr.HEDEF_ISTASYON.equals(baslangic)) {
+            IstasyonActivity.ac(this);
+            finish();
+            return;
+        }
 
         // Açılış animasyonu (obilet tarzı, ~1,6 sn, dokununca geçer); bitince her zamanki yönlendirme.
         if (savedInstanceState == null && SplashIntroView.enabled(this)) {
@@ -208,6 +218,11 @@ public class WelcomeActivity extends Activity {
                         R.id.btnStart
                 );
 
+        btnFactorySetup =
+                findViewById(
+                        R.id.btnFactorySetup
+                );
+
 
         // =========================================================
         // GİRİŞ METNİNİ HAZIRLA
@@ -260,6 +275,11 @@ public class WelcomeActivity extends Activity {
 
             openOnboarding();
 
+        });
+
+        btnFactorySetup.setOnClickListener(v -> {
+            stopAnimations();
+            YaghaneSecimActivity.istasyonKurAc(this);
         });
 
     }
@@ -576,6 +596,9 @@ public class WelcomeActivity extends Activity {
                 40f
         );
 
+        btnFactorySetup.setAlpha(0f);
+        btnFactorySetup.setTranslationY(18f);
+
 
         tvSecurity.setAlpha(
                 0f
@@ -655,6 +678,15 @@ public class WelcomeActivity extends Activity {
                 .translationY(0f)
                 .setDuration(650)
                 .setStartDelay(1450)
+                .setInterpolator(interpolator)
+                .start();
+
+        btnFactorySetup
+                .animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(550)
+                .setStartDelay(1500)
                 .setInterpolator(interpolator)
                 .start();
 
@@ -864,6 +896,8 @@ public class WelcomeActivity extends Activity {
         cancelViewAnimation(
                 btnStart
         );
+
+        cancelViewAnimation(btnFactorySetup);
 
 
         cancelViewAnimation(

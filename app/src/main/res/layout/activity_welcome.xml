@@ -246,6 +246,43 @@
 
 
             <!-- ================================================= -->
+            <!-- FABRİKA CİHAZI KURULUMU                           -->
+            <!-- ================================================= -->
+
+            <LinearLayout
+                android:id="@+id/btnFactorySetup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:clickable="true"
+                android:contentDescription="Fabrikadan kurulum kodu aldım"
+                android:focusable="true"
+                android:gravity="center"
+                android:minHeight="48dp"
+                android:orientation="horizontal"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_qr_code"
+                    android:tint="@color/zd_green" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="Fabrikadan kurulum kodu aldım"
+                    android:textColor="@color/zd_green"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+            </LinearLayout>
+
+
+            <!-- ================================================= -->
             <!-- GÜVEN MESAJI                                      -->
             <!-- ================================================= -->
 

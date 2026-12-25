@@ -78,6 +78,9 @@ public final class UpdateGate {
             activity.startActivity(i);
             activity.finish();
         } else if (decision == OPTIONAL) {
+            if (activity instanceof IstasyonActivity) {
+                return;
+            }
             long now = System.currentTimeMillis();
             if (now - p.getLong("nudged_at", 0) < NUDGE_EVERY_MS) return;
             p.edit().putLong("nudged_at", now).apply();
