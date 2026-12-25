@@ -1289,3 +1289,11 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Yağı yazılmış Bitti geri alınınca `YAG_DUZELTILDI` (eski litre, `islem = bitti_geri`) olayı yazılır.
 - Canlı sırada işlem sütunu sağda sabittir. Ayarlar, ilk `/gun` cevabı gelene kadar kilitlidir.
 - Büyük düğmeli ekrandaki Başlat sorusu 20 saniye bekler; süre dolunca başlatılmadığını söyler.
+
+## YD43 · Canlı kontrol düzeltmeleri (zs-88)
+
+- Kasa, ekranın kendi doldurduğu "Dünden kalan para" kutusunu ve içinde imleç duran boş kutuyu yarım yazı saymaz;
+  başka ekranın kaydı kendiliğinden gelir. Elle değişen kutu varken uyarı ekranın üstünde sabit durur.
+- SMS ayarı, gerçek durum okunmadan düğme göstermez. Personel ve destek listeleri okunurken "yok" yazmaz.
+- Doğrudan açılan Gün sonu depoyu da okur. Menüdeki teneke/bidon rozeti yeşil bidonu da sayar.
+- Canlı sırada Durum ve Tahmini sütunu sabit İşlem sütununun altında kalmaz. Rapor grafiği en yeni günle açılır.

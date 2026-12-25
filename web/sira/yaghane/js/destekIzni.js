@@ -19,7 +19,7 @@ const ISLEM_ADI = {
   sms_ayar: "SMS ayarı değiştirildi",
 };
 
-const d = { veri: null, yenile: null, mesaj: "", liste: null, listeZaman: 0 };
+const d = { veri: null, yenile: null, mesaj: "", liste: null, listeZaman: 0, okuma: "" };
 
 /** Kart görünür mü: göç var, destek oturumu değil; patron ya da izin açık. Saf. */
 export function destekKartiGorunur(veri, destek) {
@@ -75,6 +75,7 @@ async function listeYukle() {
   d.listeZaman = simdi;
   const r = await api("/api/yaghane/destek-islemleri").catch(() => null);
   d.liste = r && r.status === 200 && r.body ? r.body : null;
+  d.okuma = d.liste ? "tamam" : "hata";
   kartCiz();
 }
 
@@ -111,7 +112,8 @@ function kartIcerigi(kart, veri, patron) {
     kart.append(el("p", "uyari", "Şu an açık bir destek oturumu var · bitiş " + bitisSaati(d.liste.acik_bitis)));
   }
   if (!liste.length) {
-    kart.append(el("p", "not", "Henüz destek işlemi yok."));
+    const bos = d.okuma === "tamam" ? "Henüz destek işlemi yok." : d.okuma === "hata" ? "Destek işlemleri okunamadı." : "Yükleniyor…";
+    kart.append(el("p", "not", bos));
     return;
   }
   const ul = el("ul", "destek-islemleri");

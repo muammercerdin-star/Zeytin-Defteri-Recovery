@@ -298,13 +298,8 @@ export function stokUyariSayilari() {
     depoSayi = s.depo.tanklar.filter((t) => tankDurumu(t).uyari).length;
   }
   if (s.ambalaj && s.ambalaj.stok) {
-    ambSayi = 0;
-    if (s.ambalaj.stok.TENEKE16 && s.ambalaj.stok.TENEKE16.uyari) {
-      ambSayi++;
-    }
-    if (s.ambalaj.stok.BIDON5 && s.ambalaj.stok.BIDON5.uyari) {
-      ambSayi++;
-    }
+    // YD43: yeşil bidon da sayılır; menüdeki rozet sayfadaki "çeşit kritik" ile aynıdır.
+    ambSayi = Object.values(s.ambalaj.stok).filter((x) => x && x.uyari).length;
   }
   return { depo: depoSayi, ambalaj: ambSayi };
 }
@@ -392,9 +387,9 @@ export function stokVerisi(veri, anahtarDurumu) {
   if (surum !== undefined) {
     s.sonSurum = surum;
   }
-  if (yazildi && s.yuklendi && s.kaplar.has(s.sayfa)) {
+  if (yazildi && s.yuklendi && (s.sayfa === "gunsonu" || s.kaplar.has(s.sayfa))) {
     void verileriYukle(true);
-  } else if ((s.ozetGorunur || s.sayfa === "ayarlar" || s.kaplar.has(s.sayfa)) && (!s.yuklendi || (gun && gun !== s.yukGun))) {
+  } else if ((s.ozetGorunur || ["ayarlar", "gunsonu", "bitenler"].includes(s.sayfa) || s.kaplar.has(s.sayfa)) && (!s.yuklendi || (gun && gun !== s.yukGun))) {
     void verileriYukle(false);
   }
   ozetKartiCiz();

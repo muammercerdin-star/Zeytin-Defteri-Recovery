@@ -750,10 +750,25 @@ body.ofis40 .ayar-bekliyor > * { visibility: hidden; }
   body.ofis40 #tablo td.islem-h { background: var(--kart); }
   body.ofis40 #tablo tr.takili td.islem-h { background: #fff4dc; }
   body.ofis40 #tablo .islemler:not(:has(.menu)):not(:has(form)) { justify-content: flex-start; }
-  body.ofis40 #tablo .islemler:has(> :nth-child(3)):not(:has(.menu)):not(:has(form)) { flex-wrap: wrap; width: 170px; }
+  body.ofis40 #tablo .islemler:has(> :nth-child(3)):not(:has(.menu)):not(:has(form)) { flex-wrap: wrap; width: 156px; }
 }
 @media (min-width: 1000px) {
   html.yeni-panel body.ofis40 .sira-baslik { align-items: center; }
   html.yeni-panel body.ofis40 .sira-baslik #sira-kisa-ozet { font-size: 13px; }
   html.yeni-panel.v6 body.ofis40 .sira-baslik button.kucuk { font-size: 13px; padding-inline: 7px; }
 }
+
+/* YD43 · Canlı sıra dar ekranda sığar: Durum ve Tahmini sütunu İşlem'in altında kalmaz; uzun tartım notu alt satıra iner. */
+@media (min-width: 721px) {
+  body.ofis40 .kart-tablo:has(#tablo) th, body.ofis40 #tablo td { padding-inline: 8px; }
+  body.ofis40 .kart-tablo:has(#tablo) th { letter-spacing: 0.03em; }
+  body.ofis40 #tablo td.tartim-h { white-space: normal; min-width: 130px; }
+  body.ofis40 #tablo td.durum-h { white-space: nowrap; }
+}
+@media (min-width: 721px) and (max-width: 1180px) {
+  body.ofis40 .kart-tablo:has(#tablo) th, body.ofis40 #tablo td, html.kompakt body.ofis40 #tablo td { padding-inline: 4px; }
+  body.ofis40 .kart-tablo:has(#tablo) th { font-size: 12px; letter-spacing: 0; }
+  body.ofis40 #tablo td.ad, html.kompakt body.ofis40 #tablo td.ad { min-width: 0; max-width: 105px; }
+  body.ofis40 #tablo td.tartim-h { min-width: 105px; }
+}
+body.ofis40 #kasa-taze-uyari { position: sticky; top: 8px; z-index: 5; }

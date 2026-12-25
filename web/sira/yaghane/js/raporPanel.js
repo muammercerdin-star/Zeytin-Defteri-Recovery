@@ -624,6 +624,10 @@ function isletmeBolumu(oz, sonuc = null) {
       izgara.append(sutun);
     }
     kaydir.append(izgara);
+    // YD43: uzun dönemde son günler sağda kalıyordu; grafik en yeni günle açılır.
+    requestAnimationFrame(() => {
+      kaydir.scrollLeft = kaydir.scrollWidth;
+    });
     const aciklama = el("p", "not panel-rapor-aciklama");
     const kgGoster = el("span", "panel-rapor-renk kg", "■");
     const randGoster = el("span", "panel-rapor-renk randiman", "■");

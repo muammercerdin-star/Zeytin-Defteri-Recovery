@@ -375,17 +375,47 @@ export function kasaAdlariYenile() {
   const geldi = [...d.adsizlar].some((id) => ureticiAdi(id));
   if (d.sayfa === "kasa" && geldi && !formDoluMu("kasa")) {
     d.adsizlar.clear();
-    void kasaDefteriSayfa("kasa");
+    void odakliCiz("kasa");
+  }
+}
+
+const ilkDegerler = new WeakMap();
+
+/** Kutuların çizildiği andaki değeri; sonradan değişen kutu elle yazılmış sayılır. */
+function ilkDegerleriAl(kap) {
+  for (const g of kap.querySelectorAll("input, textarea")) {
+    ilkDegerler.set(g, String(g.value || ""));
+  }
+}
+
+function elleYazildi(g) {
+  if (["date", "checkbox", "radio"].includes(g.type)) {
+    return false;
+  }
+  return String(g.value || "").trim() !== (ilkDegerler.get(g) || "").trim();
+}
+
+/** Yeniden çizer; imleç boş bir kutudaysa aynı kutuya geri konur. */
+async function odakliCiz(sayfa) {
+  const kap = d.kaplar.get(sayfa);
+  const odak = document.activeElement;
+  const kimlik = kap && odak && kap.contains(odak) ? odak.id : "";
+  await kasaDefteriSayfa(sayfa);
+  const yeni = kimlik ? document.getElementById(kimlik) : null;
+  if (yeni && d.sayfa === sayfa && kap.contains(yeni) && (!document.activeElement || document.activeElement === document.body)) {
+    yeni.focus({ preventScroll: true });
   }
 }
 
 function formDoluMu(sayfa) {
   const kap = d.kaplar.get(sayfa);
   const odak = document.activeElement;
-  const yaziyor = Boolean(kap && odak && kap.contains(odak) && ["INPUT", "SELECT", "TEXTAREA"].includes(odak.tagName));
-  const dolu = Boolean(kap) && sayfa === "kasa" && [...kap.querySelectorAll("input, textarea")]
-    .some((g) => !["date", "checkbox", "radio"].includes(g.type) && String(g.value || "").trim() !== "");
-  return yaziyor || dolu || Boolean(d.duzelt) || Boolean(d.iptal);
+  const icinde = Boolean(kap && odak && kap.contains(odak));
+  // YD43: ekranın kendi doldurduğu kutu ("Dünden kalan para") ve içinde imleç duran boş kutu yarım yazı sayılmaz.
+  const seciyor = icinde && (odak.tagName === "SELECT" || odak.type === "date");
+  const yaziyor = icinde && ["INPUT", "TEXTAREA"].includes(odak.tagName) && elleYazildi(odak);
+  const dolu = Boolean(kap) && sayfa === "kasa" && [...kap.querySelectorAll("input, textarea")].some(elleYazildi);
+  return seciyor || yaziyor || dolu || Boolean(d.duzelt) || Boolean(d.iptal);
 }
 
 /** Yeni veriyle çizer. Yarım kalan yazı varsa silmez; "Yenile" düğmeli bir uyarı koyar. */
@@ -395,7 +425,7 @@ function tazeCiz(sayfa) {
     return;
   }
   if (!formDoluMu(sayfa)) {
-    void kasaDefteriSayfa(sayfa);
+    void odakliCiz(sayfa);
     return;
   }
   if (document.getElementById("kasa-taze-uyari")) {
@@ -407,12 +437,12 @@ function tazeCiz(sayfa) {
   uyari.append("Başka ekranda kasaya kayıt girildi; buradaki toplamlar eski. ", dugme("Yenile", "kucuk", async () => {
     // Yazılanlar yeni çizilen kutulara geri konur.
     const yazilan = [...kap.querySelectorAll("input[id], textarea[id]")]
-      .filter((g) => !["date", "checkbox", "radio"].includes(g.type) && g.value)
+      .filter(elleYazildi)
       .map((g) => [g.id, g.value]);
     await kasaDefteriSayfa(sayfa);
     for (const [id, deger] of yazilan) {
       const g = document.getElementById(id);
-      if (g && kap.contains(g) && !g.value) {
+      if (g && kap.contains(g)) {
         g.value = deger;
         g.dispatchEvent(new Event("input", { bubbles: true }));
       }
@@ -714,6 +744,7 @@ export async function kasaDefteriSayfa(sayfa) {
   }
   if (sayfa === "kasa") {
     await kasaCiz(kap);
+    ilkDegerleriAl(kap);
     return;
   }
   if (sayfa === "masraflar") {
@@ -721,6 +752,7 @@ export async function kasaDefteriSayfa(sayfa) {
     return;
   }
   await gunSonuCiz(kap);
+  ilkDegerleriAl(kap);
 }
 
 /** Sayfa hâlâ açık mı (yükleme sürerken başka sayfaya geçildiyse çizilmez). */

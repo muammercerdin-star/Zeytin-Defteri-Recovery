@@ -110,6 +110,7 @@ export async function personelListesiYukle(zorla = false) {
     }
     pp.personeller = await Promise.all(r.body.personeller.map(satirCoz));
     pp.yuklendiAnahtar = anahtar;
+    pp.yukleniyor = false;
     kartlariCiz();
     return pp.personeller;
   } finally {

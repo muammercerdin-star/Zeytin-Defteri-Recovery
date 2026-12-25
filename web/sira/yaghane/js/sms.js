@@ -261,9 +261,14 @@ async function smsDurumYukle() {
     return;
   }
   s.yukleniyor = true;
+  s.durumHatasi = false;
   try {
     const r = await api("/api/yaghane/sms").catch(() => null);
     if (!r) {
+      s.durumHatasi = true;
+      if (!s.durum) {
+        ayarKartiCiz();
+      }
       return;
     }
     if (r.status === 503 && r.body && r.body.hata === "GOC_GEREKLI") {
@@ -276,6 +281,11 @@ async function smsDurumYukle() {
       s.gocYok = false;
       s.durum = r.body;
       ayarKartiCiz();
+    } else {
+      s.durumHatasi = true;
+      if (!s.durum) {
+        ayarKartiCiz();
+      }
     }
   } finally {
     s.yukleniyor = false;
@@ -442,7 +452,17 @@ function ayarKartiCiz() {
     return;
   }
   const d = s.durum;
-  const acik = d ? Boolean(d.acik) : smsAcikMi(s.veri);
+  if (!d) {
+    // YD43: gerçek durum okunmadan "kapalı (aç)" düğmesi çıkmaz.
+    kap.append(el("p", "not", s.durumHatasi ? "SMS ayarı okunamadı." : "Yükleniyor…"));
+    if (s.durumHatasi) {
+      kap.append(dugme("Yeniden dene", "", () => {
+        void smsDurumYukle();
+      }));
+    }
+    return;
+  }
+  const acik = Boolean(d.acik);
   const anahtar = dugme(acik ? "Otomatik SMS: açık (kapat)" : "Otomatik SMS: kapalı (aç)", acik ? "" : "ana", () => {
     const yeni = acik ? 0 : 1;
     smsAyarYaz({ sms_acik: yeni }, yeni ? "Otomatik SMS bildirimleri açıldı." : "Otomatik SMS kapatıldı ve bekleyen numaralar silindi.");
@@ -452,7 +472,7 @@ function ayarKartiCiz() {
   const ustSatir = el("div", "dugmeler");
   ustSatir.append(anahtar);
   kap.append(ustSatir);
-  if (!acik || !d) {
+  if (!acik) {
     return;
   }
   if (d.durdu) {
