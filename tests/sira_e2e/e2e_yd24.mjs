@@ -74,7 +74,7 @@ check((await say())===3,"üç kayıt");check(/3 kişi bekliyor · 2\.700 kg/.tes
 const satir=(m)=>p.locator("#tablo tr").filter({hasText:m});const durum=async()=>(await db.prepare("SELECT group_concat(durum) d FROM (SELECT durum FROM sira ORDER BY id)").first()).d;
 await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(500);
 check((await durum())==="sirada,sirada,sirada"&&(await p.innerText("dialog")).includes("Önünde 2 kişi bekliyor"),"sıra atlayan Başlat sorar");await cek("y24-baslat");
-await p.waitForTimeout(6200);check(await p.locator("dialog").count() === 0 && (await satir("Deneme Dokuz").locator("button",{hasText:/^Başlat$/}).count())===1,"6 sn sonra soru kalkar");
+await p.waitForTimeout(20400);check(await p.locator("dialog").count() === 0 && (await satir("Deneme Dokuz").locator("button",{hasText:/^Başlat$/}).count())===1,"20 sn sonra soru kalkar");
 await satir("Deneme Dokuz").locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(900);await p.locator("dialog button",{hasText:"Yine de başlat"}).click();await p.waitForTimeout(1800);
 check((await durum())==="sirada,sirada,isleniyor","ikinci basışta başlar");
 // 5) Bitti: bildirim, çift basma, yağı yaz

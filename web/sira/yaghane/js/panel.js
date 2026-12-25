@@ -8,7 +8,7 @@ import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, ureticiListesiAl } from "./kasa.js";
 import { eskiMusteriOnerileri } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
-import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
+import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaAdlariYenile, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
@@ -1099,9 +1099,14 @@ function kisayol(olay) {
   if (olay.defaultPrevented || olay.isComposing || olay.repeat || document.querySelector("dialog[open]")) {
     return;
   }
-  const yaziyor = olay.target.closest?.("input, textarea, select, [contenteditable]");
+  // İmleç boş bir kutudaysa (Kantar ve Üreticiler açılınca öyle) kısayol çalışır; yazı varsa çalışmaz.
+  const kutu = olay.target.closest?.("input, textarea, select, [contenteditable]");
+  const yaziyor = Boolean(kutu) && (kutu.tagName !== "INPUT" || String(kutu.value || "").trim() !== "");
+  const odakForm = document.activeElement && document.activeElement.closest ? document.activeElement.closest("form") : null;
+  const formDolu = Boolean(odakForm) && [...odakForm.querySelectorAll("input, textarea")]
+    .some((g) => !["checkbox", "radio", "hidden", "date"].includes(g.type) && String(g.value || "").trim() !== "");
   const duzenliyor = panel.sayfa === "teslim-et" ||
-    Boolean(document.querySelector("#tablo form, #biten-tablo form, form:focus-within"));
+    Boolean(document.querySelector("#tablo form, #biten-tablo form")) || formDolu;
   if (olay.altKey && olay.shiftKey && !olay.ctrlKey && !olay.metaKey && !yaziyor) {
     const hedef = { Digit3: "sira", Digit4: "kantar", Digit6: "teslim", Digit7: "ureticiler", Digit8: "cari" }[olay.code];
     const oge = hedef && document.querySelector('.panel-oge[data-oge="' + hedef + '"]');
@@ -1306,6 +1311,7 @@ function tamYardimBagla(yardim) {
     cariGuncellendi: () => {
       gostergeVerisi(panel.veri, panel.anahtarDurumu, cariV6Hareketleri());
       v6Verisi(panel.veri, panel.anahtarDurumu, cariV6Hareketleri());
+      kasaAdlariYenile();
     },
   });
   kasaDefteriYardimi({

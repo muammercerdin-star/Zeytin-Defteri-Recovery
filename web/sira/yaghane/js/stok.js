@@ -32,6 +32,9 @@ const s = {
   ayarKap: null,
   yukleniyor: false,
   yuklendi: false,
+  sonSurum: undefined,
+  tekrarOku: false,
+  okuma: null,
   yukGun: null,
   hata: null,
   sonAnahtar: null,
@@ -343,9 +346,11 @@ export function stokGorunur(gorunur) {
 }
 
 export function stokSayfa(sayfa) {
+  // YD41: sayfaya her girişte arkada yeniden okunur (başka ekranda yapılan teslim görünsün); eski sayılar o arada durur.
+  const taze = s.sayfa !== sayfa && s.yuklendi;
   s.sayfa = sayfa;
   if ((sayfa === "gunsonu" || sayfa === "ayarlar" || sayfa === "bitenler") && stokAcikMi()) {
-    void verileriYukle(false);
+    void verileriYukle(taze && sayfa === "gunsonu");
     if (sayfa === "ayarlar") {
       ayarKartiCiz();
     }
@@ -353,7 +358,7 @@ export function stokSayfa(sayfa) {
   }
   if (s.kaplar.has(sayfa)) {
     if (stokAcikMi()) {
-      void verileriYukle(false);
+      void verileriYukle(taze);
     }
     aktifSayfayiCiz(true);
   }
@@ -382,7 +387,14 @@ export function stokVerisi(veri, anahtarDurumu) {
     return;
   }
   const gun = veri ? veri.gun : null;
-  if ((s.ozetGorunur || s.sayfa === "ayarlar" || s.kaplar.has(s.sayfa)) && (!s.yuklendi || (gun && gun !== s.yukGun))) {
+  const surum = veri ? veri.veri_surum : undefined;
+  const yazildi = surum !== undefined && s.sonSurum !== undefined && surum !== s.sonSurum;
+  if (surum !== undefined) {
+    s.sonSurum = surum;
+  }
+  if (yazildi && s.yuklendi && s.kaplar.has(s.sayfa)) {
+    void verileriYukle(true);
+  } else if ((s.ozetGorunur || s.sayfa === "ayarlar" || s.kaplar.has(s.sayfa)) && (!s.yuklendi || (gun && gun !== s.yukGun))) {
     void verileriYukle(false);
   }
   ozetKartiCiz();
@@ -443,9 +455,22 @@ async function sifreleriCozVeCiz() {
 }
 
 async function verileriYukle(zorla) {
-  if (s.yukleniyor || !stokAcikMi()) {
+  if (!stokAcikMi()) {
     return;
   }
+  if (s.yukleniyor) {
+    s.tekrarOku = s.tekrarOku || Boolean(zorla);
+    return s.okuma;
+  }
+  s.okuma = verileriOku(zorla);
+  await s.okuma;
+  if (s.tekrarOku) {
+    s.tekrarOku = false;
+    await verileriYukle(true);
+  }
+}
+
+async function verileriOku(zorla) {
   if (s.yuklendi && !zorla && (!s.veri || s.veri.gun === s.yukGun)) {
     return;
   }
@@ -917,6 +942,9 @@ function depoHareketFormuCiz() {
       hf.op = null;
       hf.iz = "";
       mesaj("Stok hareketi kaydedildi.");
+      // YD41: form hemen boşalır; toplam okunurken aynı hareket ikinci kez yazılamaz.
+      hf.gonderiliyor = false;
+      kapOdakSifirlaVeCiz();
       await verileriYukle(true);
       if (s.yardim.yenile) {
         await s.yardim.yenile();

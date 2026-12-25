@@ -735,3 +735,25 @@ body.ofis40 :is(select, textarea):focus-visible {
     min-height: 44px;
   }
 }
+
+/* YD41 · İşlem düğmeleri her genişlikte görünür: sütun sağda sabit kalır, üçüncü düğme alta iner. */
+body.ofis40 .ayar-bekliyor::before { content: "Ayarlar yükleniyor…"; color: var(--soluk); }
+body.ofis40 .ayar-bekliyor > * { visibility: hidden; }
+@media (min-width: 721px) {
+  body.ofis40 .kart-tablo:has(#tablo) th:last-child,
+  body.ofis40 #tablo td.islem-h {
+    position: sticky;
+    right: 0;
+    box-shadow: -8px 0 10px -10px #183923;
+  }
+  body.ofis40 .kart-tablo:has(#tablo) th:last-child { background: #eef4eb; z-index: 2; }
+  body.ofis40 #tablo td.islem-h { background: var(--kart); }
+  body.ofis40 #tablo tr.takili td.islem-h { background: #fff4dc; }
+  body.ofis40 #tablo .islemler:not(:has(.menu)):not(:has(form)) { justify-content: flex-start; }
+  body.ofis40 #tablo .islemler:has(> :nth-child(3)):not(:has(.menu)):not(:has(form)) { flex-wrap: wrap; width: 170px; }
+}
+@media (min-width: 1000px) {
+  html.yeni-panel body.ofis40 .sira-baslik { align-items: center; }
+  html.yeni-panel body.ofis40 .sira-baslik #sira-kisa-ozet { font-size: 13px; }
+  html.yeni-panel.v6 body.ofis40 .sira-baslik button.kucuk { font-size: 13px; padding-inline: 7px; }
+}

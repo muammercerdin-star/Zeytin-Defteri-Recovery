@@ -623,6 +623,8 @@ async function gunListesi(request, env, ctx, simdi) {
     ...smsGun,
     ...destekGun,
     ...cihazGun.ek,
+    // YD41: açık ekranlar başka ekranda kayıt yazıldığını bununla anlar (kasa, cari, depo arkada tazelenir).
+    ...(hazir ? { veri_surum: Number(o.veri_surum) || 1 } : {}),
   };
   if (o.cihaz_rol === "dolum") {
     dolumCevabindanFiyatSil(govde);
@@ -1646,6 +1648,7 @@ async function ureticiEkle(request, env, simdi) {
   }
   const yeni = await opIleUretici(env.DB, op);
   tekrarDenetle(yeni, o);
+  await veriSurumArtir(env.DB, o.yaghane_id);
   return json({ uretici: ureticiSatiri(yeni) }, 201);
 }
 
@@ -1663,6 +1666,7 @@ async function ureticiDegistir(request, env, simdi, id) {
   if (r.meta.changes !== 1) {
     throw new Hata(404, "YOK", "Üretici bulunamadı.");
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const s = await env.DB.prepare("SELECT id, veri_sifreli, olusturma, op_id FROM uretici WHERE id = ?").bind(id).first();
   return json({ uretici: ureticiSatiri(s) });
 }
@@ -1923,6 +1927,8 @@ async function cariEkle(request, env, simdi, ctx) {
   if (tarifeYeri >= 0 && sonuclar[tarifeYeri].meta.changes === 1) {
     kodlar.push("TARIFE_ALTI");
   }
+  // YD41: açık öteki ekranlar kasa ve cariyi yeniden okusun.
+  await veriSurumArtir(env.DB, o.yaghane_id);
   olaylarIcinItele(env, ctx, o, simdi, kodlar);
   const cevap = { hareket: hareketSatiri(await opIleHareket(db, op)) };
   const k = kasaVar && kasa ? await opIleKasa(db, kasa.op) : null;
@@ -2453,6 +2459,7 @@ async function kasaEkle(request, env, simdi) {
   const yeni = await opIleKasa(env.DB, op);
   tekrarDenetle(yeni, o);
   if (eklendi) {
+    await veriSurumArtir(env.DB, o.yaghane_id);
     await izOlayiParaYaz(env.DB, o, {
       simdi,
       kod: "MASRAF_EKLENDI",
@@ -2504,6 +2511,7 @@ async function kasaDuzelt(request, env, simdi, ctx, id) {
   if (sonuclar[sonuclar.length - 1].meta.changes !== 1) {
     throw new Hata(409, "CAKISMA", "Kasa satırı bu arada değişti; düzeltme uygulanmadı.");
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const ezildi = olayVar && sonuclar[0].meta.changes === 1;
   if (ezildi) {
     patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "KASA_EZILDI");
@@ -2540,6 +2548,7 @@ async function kasaIptal(request, env, simdi, ctx, id) {
   if (r.meta.changes !== 1) {
     throw new Hata(409, "CAKISMA", "Kasa satırı bu arada değişti; iptal uygulanmadı.");
   }
+  await veriSurumArtir(env.DB, o.yaghane_id);
   if (olayVar) {
     patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "KASA_SILINDI");
   }
@@ -2616,6 +2625,7 @@ async function kasaAcilisYaz(request, env, simdi) {
       "ON CONFLICT (yaghane_id, gun) DO UPDATE SET " +
       "veri_sifreli = excluded.veri_sifreli, kullanici_id = excluded.kullanici_id, zaman = excluded.zaman, surum = surum + 1"
   ).bind(o.yaghane_id, gun, sifreli, o.kullanici_id, simdi).run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   const guncel = await kasaAcilisBul(db, o, gun);
   await izOlayiParaYaz(db, o, {
     simdi,
@@ -2683,6 +2693,7 @@ async function kapanisYaz(request, env, simdi, ctx) {
         "ON CONFLICT (yaghane_id, gun) DO NOTHING"
     ).bind(o.yaghane_id, gun, sifreli, o.kullanici_id, simdi).run();
     if (r.meta.changes === 1) {
+      await veriSurumArtir(env.DB, o.yaghane_id);
       await izOlayiParaYaz(db, o, {
         simdi,
         kod: "GUN_KAPATILDI",
@@ -2714,6 +2725,7 @@ async function kapanisYaz(request, env, simdi, ctx) {
   ).bind(sifreli, o.kullanici_id, simdi, o.yaghane_id, gun);
   const olayVar = await gocOlayVar(db);
   await olayliYaz(db, [olay], guncelle);
+  await veriSurumArtir(env.DB, o.yaghane_id);
   if (olayVar) {
     patronIteleGuvenli(env, ctx, o.yaghane_id, simdi, "KAPANIS_DEGISTI");
   }
@@ -4149,7 +4161,7 @@ async function geriAl(env, o, veri, id, simdi) {
     }
     return { durum: 200, sonuc: { id, durum: "bitti", teslim: null } };
   }
-  const s = await env.DB.prepare("SELECT id, gun, durum, baslama, bitis FROM sira WHERE id = ? AND yaghane_id = ?")
+  const s = await env.DB.prepare("SELECT id, gun, durum, baslama, bitis, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?")
     .bind(id, o.yaghane_id)
     .first();
   if (!s || veri.beklenen !== s.durum) {
@@ -4228,6 +4240,9 @@ async function geriAl(env, o, veri, id, simdi) {
   if (s.durum === "bitti") {
     if (yagSil || (veri.bitis === undefined && veri.hizli !== true)) {
       await dolumSil(env.DB, o.yaghane_id, id);
+    }
+    if (!bosIse(s.yag_kg)) {
+      await izOlayi2Yaz(env.DB, o, { simdi, kod: "YAG_DUZELTILDI", sira_id: id, eski: Number(s.yag_kg), islem: "bitti_geri" });
     }
     await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, yaghaneGunu(simdi, o.gun_baslangic), { veriSurum: true });
   } else {

@@ -710,6 +710,7 @@ async function doksanGunOrtam(sorguYuku, simdi = Date.parse("2026-12-21T09:00:00
 function kiyasTemizle(govde) {
   const k = JSON.parse(JSON.stringify(govde));
   delete k.istek_bugun;
+  delete k.veri_surum; // YD41: yalnız göç hazırken gelir
   return k;
 }
 

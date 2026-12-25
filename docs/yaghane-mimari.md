@@ -1278,3 +1278,14 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Kompakt tercih cihazda zd_kompakt anahtarında 0 veya 1 olarak tutulur. Uygulama dosyası eklenmedi. Önbellek ve istemci sürümü zs-86. Veritabanı göçü yok.
 - Yerel tarayıcı denemesi için PLAYWRIGHT_YOLU, CHROME_YOLU ve SIRA_EKRAN ayarlarıyla node tests/sira_e2e/yd40.mjs çalıştırılır. Tek tarayıcıda bellekteki yerel fabrikayı kullanır.
 - Kasalı teslimde atomik D1 batch, teslimi boş satırı geçici olarak teslim zamanının negatifiyle işaretler. Cari, stok, ambalaj ve tarife sorguları yalnız bu işareti kabul eder. Kasa kendi cari hareketine bağlıdır. Batch bitmeden gerçek pozitif zaman yazılır. Başka cihaz aynı milisaniyeyi gönderse de tamamlanmış kaydın pozitif zamanı üzerinden hareket ekleyemez. Hata durumunda batch bütünüyle geri döner.
+
+## YD41 · İki ekran arasında tazelik (zs-87)
+
+- `/gun` cevabı `veri_surum` taşır. Sayı değişince ofis ekranı kasa, gün sonu, masraf, cari ve depoyu arkada yeniden okur;
+  eski sayılar o arada ekranda kalır. Cari yalnız son bilinen kimlikten sonrasını ister; teslim geri alındıysa baştan okunur.
+- Üretici, cari, elle kasa satırı, açılış devri, gün kapanışı ve pirina yazımı da artık `veri_surum`u artırır.
+- Yarım yazı varken kasa yeniden çizilmez; "toplamlar eski · Yenile" uyarısı çıkar.
+- Gün kapatılmadan hemen önce kasa bir kez daha okunur; arada kayıt girildiyse kapanış durur, toplamlar yenilenir.
+- Yağı yazılmış Bitti geri alınınca `YAG_DUZELTILDI` (eski litre, `islem = bitti_geri`) olayı yazılır.
+- Canlı sırada işlem sütunu sağda sabittir. Ayarlar, ilk `/gun` cevabı gelene kadar kilitlidir.
+- Büyük düğmeli ekrandaki Başlat sorusu 20 saniye bekler; süre dolunca başlatılmadığını söyler.

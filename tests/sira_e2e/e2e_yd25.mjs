@@ -56,7 +56,7 @@ await don("sira");
 for(const [a,k,n,g] of [["Ayşe Deneme","kasa",10,400],["Ayşe Denizli","kasa",12,500],["Muhammed Abdurrahman Denemeoğlu","kasa",20,900],["","kasa",5,150],["Kemal Örnek","dokme",0,1500],["Işıl Çağlayan","cuval",8,350],["Hasan Örnek","kasa",6,250],["Veli Örnek","kasa",7,300]])await kayit(a,k,n,g);
 // 1) arama açıkken Başlat yine sorar
 await p.fill("#ara","Veli");await p.waitForTimeout(700);await p.locator("#tablo tr").first().locator("button",{hasText:"Başlat"}).click();await p.waitForTimeout(300);
-check((await p.innerText("dialog")).includes("Önünde 7 kişi bekliyor"),"aramada Başlat sorar: "+(await p.locator("#tablo tr").first().innerText()).replace(/\s+/g," "));await p.waitForTimeout(6200);await p.fill("#ara","");await p.waitForTimeout(500);
+check((await p.innerText("dialog")).includes("Önünde 7 kişi bekliyor"),"aramada Başlat sorar: "+(await p.locator("#tablo tr").first().innerText()).replace(/\s+/g," "));await p.waitForTimeout(20400);await p.fill("#ara","");await p.waitForTimeout(500);
 // 2) TV: saat dilimi UTC olan ekran
 const durumDepo=await ctx.storageState();const tctx=await b.newContext({storageState:durumDepo,viewport:{width:1920,height:1080},locale:"tr-TR",timezoneId:"UTC"});const tv=await tctx.newPage();tv.on("pageerror",e=>jsHata.push("tv "+e.message));
 const V=async(q)=>(await tv.innerText(q).catch(()=>"YOK")).replace(/\s+/g," ");

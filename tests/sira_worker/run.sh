@@ -90,3 +90,4 @@ node --no-warnings tests/sira_worker/yd22.mjs
 node --no-warnings tests/sira_worker/yd29.mjs
 # YD39: eşzamanlı soğuk isteklerde tank toplamı, goc-iz-2.sql ("Kim ne yaptı" tam), silinen kullanıcı adı, çevrimdışı teslimde stok.
 node --no-warnings tests/sira_worker/yd39.mjs
+node --no-warnings tests/sira_worker/yd41.mjs

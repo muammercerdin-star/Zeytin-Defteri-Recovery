@@ -488,6 +488,7 @@ async function veriUygula(govdeHam, cevrimdisi) {
   }
   await ciz();
   panelVerisi(govde, durum.anahtarDurumu);
+  ayarlarHazir(true);
   if (!durum.kantarCihazi) {
     yardimVerisi(govde);
   }
@@ -500,6 +501,13 @@ async function veriUygula(govdeHam, cevrimdisi) {
         yerelYenile,
         mesaj: mesajGoster,
         ureticilerHazir: () => kantarUreticilerYenilendi(),
+        // YD41: cari okununca ödeme rozetleri ve "Ödeme bekliyor" listesi burada da yenilenir ("Yükleniyor…" kalmaz).
+        listeCiz: () => {
+          ciz(false, true);
+          if (durum.istasyon) {
+            durum.istasyon.ciz();
+          }
+        },
       });
     }
     kasaVerisi(govde, durum.anahtarDurumu);
@@ -668,7 +676,10 @@ function ofisSor(metin, eylem) {
       setTimeout(() => {
         kabul.disabled = false;
       }, ONAY_KORUMA_MS);
-      sure = setTimeout(() => cevapla(false), 6000);
+      sure = setTimeout(() => {
+        cevapla(false);
+        mesajGoster("Cevap verilmedi; sıkım başlatılmadı.");
+      }, 20000);
     }
     pencere.addEventListener("close", () => cevapla(false), { once: true });
     document.body.append(pencere);
@@ -1772,6 +1783,19 @@ function durumHucresi(s) {
   return td;
 }
 
+/** YD41: ayarlar okunmadan boş kutuya yazılıp yanlış değer kaydedilmesin. */
+function ayarlarHazir(hazir) {
+  const form = $("ayar-form");
+  if (!form || !form.querySelectorAll || durum.ayarlarHazir === hazir) {
+    return;
+  }
+  durum.ayarlarHazir = hazir;
+  const kap = form.closest('[data-sayfa="ayarlar"]') || form;
+  kap.inert = !hazir;
+  kap.setAttribute("aria-busy", String(!hazir));
+  kap.classList.toggle("ayar-bekliyor", !hazir);
+}
+
 let secim = "Tümü";
 
 function siraSec(liste) {
@@ -1801,8 +1825,10 @@ function siraAraclari() {
   gorunum.id = "yogunluk";
   const temizle = el("button", "kucuk gizli", "Aramayı temizle");
   temizle.id = "ara-sil";
-  const yardim = el("button", "kucuk", "Kısayollar");
+  const yardim = el("button", "kucuk", "?");
   yardim.id = "tuslar";
+  yardim.title = "Klavye kısayolları";
+  yardim.setAttribute("aria-label", "Klavye kısayolları");
   for (const tus of [gorunum, temizle, yardim]) {
     tus.type = "button";
     baslik.append(tus);
@@ -2009,7 +2035,7 @@ function bitenTablo(bitenler, adMap) {
   $("bitenler-ozet").textContent = ozet;
   if (!bitenler.length) {
     const tr = el("tr");
-    const td = el("td", "not", "Bugün biten yok.");
+    const td = el("td", "not", durum.ara.trim() ? "Aramaya uyan biten yok." : "Bugün biten yok.");
     td.colSpan = 9;
     tr.append(td);
     tablo.append(tr);
@@ -2952,6 +2978,7 @@ function basla() {
   }
   if ($("ara")) {
     siraAraclari();
+    ayarlarHazir(false);
     $("ara").addEventListener("input", () => {
       durum.ara = $("ara").value;
       ciz();

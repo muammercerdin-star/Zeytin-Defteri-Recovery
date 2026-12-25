@@ -34,3 +34,4 @@ export SIRA_EKRAN="${SIRA_EKRAN:-${EKRAN_KLASOR:-${TMPDIR:-/tmp}/sira-ekran}}"
 node --no-warnings tests/sira_e2e/yd40.mjs
 node --no-warnings tests/sira_e2e/yd40_denetim.mjs
 node --no-warnings tests/sira_e2e/yd40_islem.mjs
+node --no-warnings tests/sira_e2e/e2e_yd41.mjs

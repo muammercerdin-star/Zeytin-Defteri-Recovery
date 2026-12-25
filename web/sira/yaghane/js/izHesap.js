@@ -617,6 +617,8 @@ export function izAyrintiMetni(kayit) {
       parcalar.push(sayiYazi(kayit.eski) + " → " + sayiYazi(kayit.yeni) + " lt");
     } else if (yeniVar) {
       parcalar.push(sayiYazi(kayit.yeni) + " lt");
+    } else if (eskiVar && islem === "bitti_geri") {
+      parcalar.push(sayiYazi(kayit.eski) + " lt silindi (Bitti geri alındı)");
     }
     if (islem.includes("fark_onay")) {
       parcalar.push("tank farkı onaylandı");

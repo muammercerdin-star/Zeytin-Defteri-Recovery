@@ -1359,6 +1359,7 @@ async function pirinaYaz(request, env, simdi, y) {
     "INSERT INTO pirina (yaghane_id, gun, ton) VALUES (?, ?, ?) " +
       "ON CONFLICT(yaghane_id, gun) DO UPDATE SET ton = excluded.ton"
   ).bind(o.yaghane_id, gun, temizTon).run();
+  await veriSurumArtir(env.DB, o.yaghane_id);
   await izOlayi2Yaz(env.DB, o, { simdi, kod: "PIRINA_YAZILDI", eski: onceki ? Number(onceki.ton) : null, yeni: temizTon });
   const tr = await env.DB.prepare("SELECT COALESCE(SUM(ton), 0) AS toplam FROM pirina WHERE yaghane_id = ?")
     .bind(o.yaghane_id)

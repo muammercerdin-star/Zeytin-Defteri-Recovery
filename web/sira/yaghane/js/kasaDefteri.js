@@ -47,6 +47,12 @@ const d = {
   // YD19.4 (B4): okuma gerçekten başarısız olan kıyas günleri ("Okunamadı" yalnız bunlarda).
   kiyasHata: new Set(),
   sonKapanislar: null,
+  // YD41: başka ekranın yazdıklarını görmek için (kasaTazele)
+  yazimNo: 0,
+  adsizlar: new Set(),
+  sonSurum: undefined,
+  tazeleniyor: false,
+  tazeTekrar: false,
   gun: null,
   filtre: "hepsi",
   odak: null,
@@ -269,6 +275,15 @@ async function gunBilgisi(gun) {
   if (d.gunler.has(gun)) {
     return d.gunler.get(gun);
   }
+  const bilgi = await gunOku(gun);
+  if (bilgi) {
+    d.gunler.set(gun, bilgi);
+  }
+  return bilgi;
+}
+
+/** Günü sunucudan okur; belleğe yazmaz. */
+async function gunOku(gun) {
   const [satirlar, kendi, onceki, acilisR] = await Promise.all([
     satirlariCek("gun=" + gun),
     api("/api/yaghane/gun-kapanis?gun=" + gun).catch(() => null),
@@ -287,11 +302,127 @@ async function gunBilgisi(gun) {
     acilis: await acilisCoz(acilisHam),
     acilisGoc,
   };
-  d.gunler.set(gun, bilgi);
   return bilgi;
 }
 
+const farkliMi = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+
+function gosterilenGun() {
+  if (d.sayfa === "kasa") {
+    return d.gun || bugun();
+  }
+  return d.sayfa === "gunsonu" ? d.gunsonu.gun || bugun() : bugun();
+}
+
+/**
+ * YD41: başka ekranda yazılan tahsilat, teslim, masraf ya da kapanış. Eski sayılar ekranda dururken arkada yeniden
+ * okunur; fark varsa ekran yenilenir. Bu ekrandan yazım araya girdiyse okunan eski sayılır ve atılır.
+ */
+async function kasaTazele() {
+  if (!defterHazir() || !bugun() || cevrimdisiMi()) {
+    return;
+  }
+  if (d.tazeleniyor) {
+    d.tazeTekrar = true;
+    return;
+  }
+  d.tazeleniyor = true;
+  try {
+    const sayfa = d.sayfa;
+    const no = d.yazimNo;
+    let degisti = false;
+    if (sayfa === "masraflar") {
+      const satirlar = d.tumSatirlar ? await satirlariCek("") : null;
+      if (satirlar && no === d.yazimNo && farkliMi(satirlar, d.tumSatirlar)) {
+        d.tumSatirlar = satirlar;
+        degisti = true;
+      }
+    } else {
+      const gun = gosterilenGun();
+      const yeni = d.gunler.has(gun) ? await gunOku(gun) : null;
+      if (yeni && no === d.yazimNo && farkliMi(yeni, d.gunler.get(gun))) {
+        d.gunler.set(gun, yeni);
+        d.sonKapanislar = null;
+        degisti = true;
+      }
+    }
+    if (!degisti) {
+      return;
+    }
+    rozetleriYenile();
+    if (d.yardim.kasaGuncellendi) {
+      d.yardim.kasaGuncellendi();
+    }
+    if (d.sayfa !== sayfa) {
+      return;
+    }
+    if (sayfa === "ozet") {
+      gostergeYenile(false);
+    } else if (KASA_DEFTERI_SAYFALARI.includes(sayfa)) {
+      tazeCiz(sayfa);
+    }
+  } finally {
+    d.tazeleniyor = false;
+    if (d.tazeTekrar) {
+      d.tazeTekrar = false;
+      void kasaTazele();
+    }
+  }
+}
+
+/** YD41: Kasa caridan önce açıldıysa satırda "üretici" yazar; cari okununca ad gelir. Yarım yazı varsa dokunmaz. */
+export function kasaAdlariYenile() {
+  const geldi = [...d.adsizlar].some((id) => ureticiAdi(id));
+  if (d.sayfa === "kasa" && geldi && !formDoluMu("kasa")) {
+    d.adsizlar.clear();
+    void kasaDefteriSayfa("kasa");
+  }
+}
+
+function formDoluMu(sayfa) {
+  const kap = d.kaplar.get(sayfa);
+  const odak = document.activeElement;
+  const yaziyor = Boolean(kap && odak && kap.contains(odak) && ["INPUT", "SELECT", "TEXTAREA"].includes(odak.tagName));
+  const dolu = Boolean(kap) && sayfa === "kasa" && [...kap.querySelectorAll("input, textarea")]
+    .some((g) => !["date", "checkbox", "radio"].includes(g.type) && String(g.value || "").trim() !== "");
+  return yaziyor || dolu || Boolean(d.duzelt) || Boolean(d.iptal);
+}
+
+/** Yeni veriyle çizer. Yarım kalan yazı varsa silmez; "Yenile" düğmeli bir uyarı koyar. */
+function tazeCiz(sayfa) {
+  const kap = d.kaplar.get(sayfa);
+  if (!kap || d.gunsonu.gonderiliyor) {
+    return;
+  }
+  if (!formDoluMu(sayfa)) {
+    void kasaDefteriSayfa(sayfa);
+    return;
+  }
+  if (document.getElementById("kasa-taze-uyari")) {
+    return;
+  }
+  const uyari = el("p", "uyari");
+  uyari.id = "kasa-taze-uyari";
+  uyari.setAttribute("role", "status");
+  uyari.append("Başka ekranda kasaya kayıt girildi; buradaki toplamlar eski. ", dugme("Yenile", "kucuk", async () => {
+    // Yazılanlar yeni çizilen kutulara geri konur.
+    const yazilan = [...kap.querySelectorAll("input[id], textarea[id]")]
+      .filter((g) => !["date", "checkbox", "radio"].includes(g.type) && g.value)
+      .map((g) => [g.id, g.value]);
+    await kasaDefteriSayfa(sayfa);
+    for (const [id, deger] of yazilan) {
+      const g = document.getElementById(id);
+      if (g && kap.contains(g) && !g.value) {
+        g.value = deger;
+        g.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
+  }));
+  kap.prepend(uyari);
+}
+
 function gunUnut(gun) {
+  d.yazimNo += 1;
   d.gunler.delete(gun);
   d.kiyas.delete(gun);
   d.sonKapanislar = null;
@@ -529,6 +660,22 @@ export function kasaDefteriVerisi(veri, anahtarDurumu) {
     d.bugunHata = false;
     d.bugunHataZamani = 0;
   }
+  const surum = veri ? veri.veri_surum : undefined;
+  if (surum !== undefined && d.sonSurum !== undefined && surum !== d.sonSurum) {
+    const acik = gosterilenGun();
+    for (const g of [...d.gunler.keys()]) {
+      if (g !== acik && g !== bugun()) {
+        d.gunler.delete(g);
+      }
+    }
+    if (d.sayfa !== "masraflar") {
+      d.tumSatirlar = null;
+    }
+    void kasaTazele();
+  }
+  if (surum !== undefined) {
+    d.sonSurum = surum;
+  }
   ustDugmeleriYaz();
   gostergeYenile(false);
   if (d.sayfa === "bitenler") {
@@ -543,6 +690,9 @@ export function kasaDefteriVerisi(veri, anahtarDurumu) {
 export async function kasaDefteriSayfa(sayfa) {
   const degisti = d.sayfa !== sayfa;
   d.sayfa = sayfa;
+  if (degisti) {
+    void kasaTazele();
+  }
   if (sayfa === "ozet") {
     gostergeYenile(false);
   }
@@ -616,7 +766,11 @@ function satirMetni(s) {
   if (s.cozulemedi) {
     return { ana: "(bu bilgisayarın anahtarıyla okunamadı)", alt: s.kullanici_adi || "" };
   }
-  const ad = s.kaynak === "CARI" ? ureticiAdi(s.uretici_id) || "üretici" : "";
+  const bulunan = s.kaynak === "CARI" ? ureticiAdi(s.uretici_id) : "";
+  if (s.kaynak === "CARI" && s.uretici_id && !bulunan) {
+    d.adsizlar.add(s.uretici_id);
+  }
+  const ad = s.kaynak === "CARI" ? bulunan || "üretici" : "";
   let ana = kategoriAdi(s.kategori);
   let alt = s.kullanici_adi || "";
   if (s.kaynak === "CARI" && s.kategori === "duzeltme") {
@@ -1831,6 +1985,22 @@ async function gunuKapat(durum, dugmesi, fissiz = false) {
   g.gonderiliyor = true;
   gunSonuGuncelle(durum);
   try {
+    // YD41: gün, bu ekran açıldıktan sonra başka yerden yazılan parayla eksik kapanmasın.
+    const taze = await gunOku(durum.gun);
+    if (!taze) {
+      mesaj("İnternet yok; gün kapatılmadı. Yeniden dene.", "hata");
+      return;
+    }
+    // Gün bu arada ilk kez başka yerden kapandıysa sunucu zaten KAPANIS_VAR der (aşağıda).
+    if ((kp || !taze.kapanis) && farkliMi(taze, durum.bilgi)) {
+      d.gunler.set(durum.gun, taze);
+      g.onay = false;
+      g.kantarOnay = false;
+      mesaj("Bu arada kasaya başka ekrandan kayıt girilmiş. Toplamlar yenilendi; kontrol edip yeniden kapat.", "uyari");
+      g.gonderiliyor = false;
+      await kasaDefteriSayfa("gunsonu");
+      return;
+    }
     const op = kapanisOpu(durum.gun);
     const govde = { gun: durum.gun, veri_sifreli: await kayitSifrele(veriAnahtari(), kisaAd(), "gun_kapanis", op, h.nesne) };
     if (kp) {

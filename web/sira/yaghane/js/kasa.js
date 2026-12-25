@@ -39,6 +39,9 @@ const k = {
   ureticiler: [],
   hareketler: [],
   yuklendi: false,
+  sonSurum: undefined,
+  sonTeslimler: null,
+  arananlar: new Set(),
   yukleniyor: null,
   ureticilerYuklendi: false,
   ureticilerYukleniyor: null,
@@ -457,6 +460,67 @@ export function cariYukle() {
   return k.yukleniyor;
 }
 
+/**
+ * YD41: başka ekranda yazılan cari. Yalnız son bilinen kimlikten sonrası istenir (çoğu kez boş cevap); teslim geri
+ * alındıysa satırlar silinmiş sayılacağından liste baştan okunur. Açık form silinmez.
+ */
+async function cariTazele(bastan) {
+  if (!kasaHazir() || !k.yuklendi || k.yukleniyor || k.cariSakli || (k.t && k.t.gonderiliyor)) {
+    return;
+  }
+  if (bastan) {
+    await cariYukle();
+  } else {
+    const son = k.hareketler.reduce((n, h) => (h.bekliyor ? n : Math.max(n, Number(h.id) || 0)), 0);
+    const r = await api("/api/yaghane/cari?sonra=" + son + "&limit=" + CARI_SAYFA_LIMIT).catch(() => null);
+    if (!r || r.status !== 200 || !Array.isArray(r.body.hareketler) || k.yukleniyor) {
+      return;
+    }
+    const yeni = r.body.hareketler.filter((h) => !k.hareketler.some((x) => !x.bekliyor && x.id === h.id));
+    if (!yeni.length) {
+      return;
+    }
+    if (r.body.devam || yeni.some((h) => !ureticiBul(h.uretici_id))) {
+      await cariYukle();
+    } else {
+      const acik = await Promise.all(yeni.map(hareketCoz));
+      const oplar = new Set(yeni.map((h) => h.op_id));
+      k.hareketler = [...k.hareketler.filter((h) => !oplar.has(h.op_id)), ...acik];
+      for (const ad of ["rozet", "listeCiz", "cariGuncellendi"]) {
+        if (k.yardim[ad]) {
+          k.yardim[ad]();
+        }
+      }
+    }
+  }
+  const kap = k.kaplar.get(k.sayfa);
+  const odak = document.activeElement;
+  const yaziyor = Boolean(kap && odak && kap.contains(odak) && ["INPUT", "SELECT", "TEXTAREA"].includes(odak.tagName));
+  const dolu = Boolean(kap) && [...kap.querySelectorAll("form input, form textarea")].some((g) => !["checkbox", "radio", "date"].includes(g.type) && String(g.value || "").trim() !== "");
+  if (kap && KASA_SAYFALARI.includes(k.sayfa) && k.sayfa !== "teslim-et" && !k.kart && !yaziyor && !dolu) {
+    sayfaCiz(k.sayfa, k.kimlik);
+  }
+}
+
+/** /gun cevabında sürüm değişti mi; değiştiyse cari arkada tazelenir. */
+function cariSurumBak(veri) {
+  const surum = veri ? veri.veri_surum : undefined;
+  if (surum === undefined || !Array.isArray(veri.sira)) {
+    return;
+  }
+  const teslimler = new Map(veri.sira.map((s) => [s.id, Boolean(s.teslim)]));
+  const once = k.sonTeslimler;
+  const degisti = k.sonSurum !== undefined && k.sonSurum !== surum;
+  k.sonSurum = surum;
+  k.sonTeslimler = teslimler;
+  if (degisti) {
+    // Kantarın yeni açtığı müşteri burada tanınmıyorsa liste bir kez baştan okunur.
+    const yabanci = k.yuklendi ? veri.sira.filter((s) => s.uretici_id && !k.arananlar.has(s.uretici_id) && !ureticiBul(s.uretici_id)) : [];
+    yabanci.forEach((s) => k.arananlar.add(s.uretici_id));
+    void cariTazele(yabanci.length > 0 || Boolean(once) && [...once].some(([id, t]) => t && teslimler.get(id) === false));
+  }
+}
+
 /** Teslim geri alındığında cari önbelleğini sıfırlar ve güncel hareketleri yeniden çeker. */
 export function cariOnbellekTemizle() {
   k.yuklendi = false;
@@ -768,6 +832,7 @@ export function kasaVerisi(veri, anahtarDurumu) {
   if (onceHazir !== hazir && k.sayfa && KASA_SAYFALARI.includes(k.sayfa)) {
     kasaSayfa(k.sayfa, k.kimlik);
   }
+  cariSurumBak(veri);
 }
 
 /** panel.js her sayfa değişiminde çağırır. Kasa sayfası değilse yalnız hatırlar. */
@@ -903,6 +968,11 @@ function ayarKartiCiz() {
   const h = el("h2", null, "Kasa ve cari (deneme)");
   h.id = "kasa-ayar-baslik";
   kap.append(h);
+  if (!k.veri) {
+    // YD41: ayar okunmadan "kapalı (aç)" yazmaz.
+    kap.append(el("p", "not", "Yükleniyor…"));
+    return;
+  }
   kap.append(el("p", "not", "Açınca teslimde sıkım ücreti, kap ve ödeme sorulur; ödenmeyen kısım üreticinin carisine yazılır. İsimler, tutarlar ve notlar bu bilgisayarda fabrika anahtarıyla şifrelenir, sunucu okuyamaz. Kapalıyken teslim bugünkü gibidir."));
   const anahtar = dugme(acik ? "Kasa ve cari: açık (kapat)" : "Kasa ve cari: kapalı (aç)", acik ? "" : "ana", () => {
     if (acik) {
