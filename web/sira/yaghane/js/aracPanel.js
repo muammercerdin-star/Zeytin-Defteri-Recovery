@@ -18,6 +18,7 @@ import {
 import { destekModu } from "./destekGorunum.js";
 import { islemKimligi } from "./kuyruk.js";
 import { api, dugme, el } from "./ortak.js";
+import { belirsizKutusuKur, formuKilitle, tekSeferOlustur } from "./tekSeferGonder.js";
 
 const ap = {
   yardim: null,
@@ -33,6 +34,7 @@ const ap = {
   silOnayId: null,
   formDurum: null,
   gonderiliyor: false,
+  tsKaydet: tekSeferOlustur(),
 };
 
 function $(id) {
@@ -198,33 +200,55 @@ export function aracTuruAlKabul(kabul) {
 
 /**
  * Yeni kayıtlı araç ekler (hem ofis kartı hem kantar "Bu aracı kaydet" kullanır).
- * Dönen: { ok, arac, hata }.
+ * Dönen: { ok, arac, hata, belirsiz?, mesgul? }.
  */
-export async function aracKaydetYeni(girdi) {
-  if (!aracGocVarMi()) {
-    return { ok: false, hata: "Kayıtlı araçlar için veritabanı güncellemesi (goc-arac.sql) henüz uygulanmadı." };
+export async function aracKaydetYeni(girdi, secenek = {}) {
+  const takip = secenek && secenek.tekSefer ? secenek.tekSefer : tekSeferOlustur();
+  const sonuc = await takip.gonder({
+    kilitDegisti: secenek && secenek.kilitDegisti,
+    hazirla: async () => {
+      if (!aracGocVarMi()) {
+        return { hata: "Kayıtlı araçlar için veritabanı güncellemesi (goc-arac.sql) henüz uygulanmadı." };
+      }
+      const anahtar = aracAnahtarAl();
+      if (ap.anahtarDurumu !== "tamam" || !anahtar || !kisaAd()) {
+        return { hata: "Fabrika anahtarı bu cihazda hazır değil." };
+      }
+      const kontrol = aracKayitDogrula(girdi);
+      if (!kontrol.gecerli) {
+        return { hata: kontrol.hata };
+      }
+      if (plakaKayitliMi(ap.araclar, kontrol.nesne.plaka)) {
+        return { hata: "Bu plaka zaten kayıtlı araçlarda var." };
+      }
+      let veriSifreli;
+      try {
+        veriSifreli = await aracSifrele(anahtar, kisaAd(), kontrol.nesne);
+      } catch (e) {
+        return { hata: (e && e.message) || "Araç bilgisi şifrelenemedi." };
+      }
+      return {
+        yol: "/api/yaghane/arac",
+        yontem: "POST",
+        govde: {
+          op_id: islemKimligi(),
+          veri_sifreli: veriSifreli,
+        },
+        baglam: secenek && secenek.baglam !== undefined ? secenek.baglam : null,
+      };
+    },
+    cagir: api,
+  });
+  if (sonuc.durum === "mesgul") {
+    return { ok: false, mesgul: true, hata: "" };
   }
-  const anahtar = aracAnahtarAl();
-  if (ap.anahtarDurumu !== "tamam" || !anahtar || !kisaAd()) {
-    return { ok: false, hata: "Fabrika anahtarı bu cihazda hazır değil." };
+  if (sonuc.durum === "iptal") {
+    return { ok: false, hata: (sonuc.hazir && sonuc.hazir.hata) || "Araç kaydedilemedi." };
   }
-  const kontrol = aracKayitDogrula(girdi);
-  if (!kontrol.gecerli) {
-    return { ok: false, hata: kontrol.hata };
+  if (sonuc.durum === "belirsiz") {
+    return { ok: false, belirsiz: true, hata: sonuc.mesaj };
   }
-  if (plakaKayitliMi(ap.araclar, kontrol.nesne.plaka)) {
-    return { ok: false, hata: "Bu plaka zaten kayıtlı araçlarda var." };
-  }
-  let veriSifreli;
-  try {
-    veriSifreli = await aracSifrele(anahtar, kisaAd(), kontrol.nesne);
-  } catch (e) {
-    return { ok: false, hata: (e && e.message) || "Araç bilgisi şifrelenemedi." };
-  }
-  const r = await api("/api/yaghane/arac", "POST", {
-    op_id: islemKimligi(),
-    veri_sifreli: veriSifreli,
-  }).catch(() => null);
+  const r = sonuc.yanit;
   if (!r || (r.status !== 201 && r.status !== 200) || !r.body || !r.body.arac) {
     return { ok: false, hata: (r && r.body && r.body.mesaj) || "Araç kaydedilemedi." };
   }
@@ -236,42 +260,63 @@ export async function aracKaydetYeni(girdi) {
     ap.araclar.push(cozulmus);
   }
   kartlariCiz(true);
-  return { ok: true, arac: cozulmus, hata: "" };
+  return { ok: true, arac: cozulmus, hata: "", baglam: sonuc.baglam };
 }
 
 /**
  * Kayıtlı aracın yalnız boş ağırlığını günceller (kantar istasyonu ±%3 onayında POST /arac/:id/bos-agirlik).
  * Mevcut tüm diğer alanlar (plaka, tür, geliş şekli, fabrika aracı, not) aynen korunur.
  */
-export async function aracBosAgirlikGuncelle(arac, yeniBosKg) {
-  if (!arac || arac.cozulemedi || !arac.id) {
-    return { ok: false, hata: "Kayıtlı araç bulunamadı." };
-  }
-  const anahtar = aracAnahtarAl();
-  if (ap.anahtarDurumu !== "tamam" || !anahtar || !kisaAd()) {
-    return { ok: false, hata: "Fabrika anahtarı hazır değil." };
-  }
-  const kontrol = aracKayitDogrula({
-    plaka: arac.plaka,
-    tur: arac.tur,
-    gelis_sekli: arac.gelis_sekli,
-    fabrika_araci: arac.fabrika_araci,
-    bos_kg: yeniBosKg,
-    not: arac.not,
+export async function aracBosAgirlikGuncelle(arac, yeniBosKg, secenek = {}) {
+  const takip = secenek && secenek.tekSefer ? secenek.tekSefer : tekSeferOlustur();
+  const sonuc = await takip.gonder({
+    kilitDegisti: secenek && secenek.kilitDegisti,
+    hazirla: async () => {
+      if (!arac || arac.cozulemedi || !arac.id) {
+        return { hata: "Kayıtlı araç bulunamadı." };
+      }
+      const anahtar = aracAnahtarAl();
+      if (ap.anahtarDurumu !== "tamam" || !anahtar || !kisaAd()) {
+        return { hata: "Fabrika anahtarı hazır değil." };
+      }
+      const kontrol = aracKayitDogrula({
+        plaka: arac.plaka,
+        tur: arac.tur,
+        gelis_sekli: arac.gelis_sekli,
+        fabrika_araci: arac.fabrika_araci,
+        bos_kg: yeniBosKg,
+        not: arac.not,
+      });
+      if (!kontrol.gecerli) {
+        return { hata: kontrol.hata };
+      }
+      let veriSifreli;
+      try {
+        veriSifreli = await aracSifrele(anahtar, kisaAd(), kontrol.nesne);
+      } catch (e) {
+        return { hata: (e && e.message) || "Araç bilgisi şifrelenemedi." };
+      }
+      return {
+        yol: "/api/yaghane/arac/" + arac.id + "/bos-agirlik",
+        yontem: "POST",
+        govde: {
+          op_id: islemKimligi(),
+          veri_sifreli: veriSifreli,
+        },
+      };
+    },
+    cagir: api,
   });
-  if (!kontrol.gecerli) {
-    return { ok: false, hata: kontrol.hata };
+  if (sonuc.durum === "mesgul") {
+    return { ok: false, mesgul: true, hata: "" };
   }
-  let veriSifreli;
-  try {
-    veriSifreli = await aracSifrele(anahtar, kisaAd(), kontrol.nesne);
-  } catch (e) {
-    return { ok: false, hata: (e && e.message) || "Araç bilgisi şifrelenemedi." };
+  if (sonuc.durum === "iptal") {
+    return { ok: false, hata: (sonuc.hazir && sonuc.hazir.hata) || "Boş ağırlık güncellenemedi." };
   }
-  const r = await api("/api/yaghane/arac/" + arac.id + "/bos-agirlik", "POST", {
-    op_id: islemKimligi(),
-    veri_sifreli: veriSifreli,
-  }).catch(() => null);
+  if (sonuc.durum === "belirsiz") {
+    return { ok: false, belirsiz: true, hata: sonuc.mesaj };
+  }
+  const r = sonuc.yanit;
   if (!r || r.status !== 200 || !r.body || !r.body.arac) {
     return { ok: false, hata: (r && r.body && r.body.mesaj) || "Boş ağırlık güncellenemedi." };
   }
@@ -293,7 +338,19 @@ function formDurumAl() {
   return ap.formDurum;
 }
 
+function aracKapKilitle(kilitli) {
+  if (ap.ayarKap) {
+    formuKilitle(ap.ayarKap, kilitli);
+  }
+  if (ap.eskiAyarKap) {
+    formuKilitle(ap.eskiAyarKap, kilitli);
+  }
+}
+
 function duzenlemeyeAl(arac) {
+  if (ap.gonderiliyor || ap.tsKaydet.gonderiliyorMu() || ap.tsKaydet.belirsizMi()) {
+    return;
+  }
   ap.duzenleId = arac.id;
   ap.silOnayId = null;
   const standart = ARAC_TURLERI.includes(arac.tur);
@@ -310,15 +367,20 @@ function duzenlemeyeAl(arac) {
 }
 
 function duzenlemeyiSifirla() {
+  if (ap.gonderiliyor || ap.tsKaydet.gonderiliyorMu() || ap.tsKaydet.belirsizMi()) {
+    return;
+  }
   ap.duzenleId = null;
   ap.formDurum = bosForm();
   kartlariCiz(true);
 }
 
 async function aracFormuKaydet() {
-  if (ap.gonderiliyor) {
+  if (ap.gonderiliyor || ap.tsKaydet.gonderiliyorMu()) {
     return;
   }
+  const bekleyen = ap.tsKaydet.bekleyenAl();
+  const duzenlemeYolu = bekleyen ? bekleyen.yontem === "PUT" : ap.duzenleId !== null;
   const f = formDurumAl();
   const turDeger = f.turSecim === "__elle__" ? f.turElle : f.turSecim;
   const girdi = {
@@ -329,61 +391,92 @@ async function aracFormuKaydet() {
     bos_kg: f.bos_kg,
     not: f.not,
   };
-  const kontrol = aracKayitDogrula(girdi);
-  if (!kontrol.gecerli) {
-    mesaj(kontrol.hata, "hata");
-    return;
-  }
-  if (plakaKayitliMi(ap.araclar, kontrol.nesne.plaka, ap.duzenleId)) {
-    mesaj("Bu plaka başka bir kayıtlı araçta zaten var.", "hata");
-    return;
-  }
-  const anahtar = aracAnahtarAl();
-  if (ap.anahtarDurumu !== "tamam" || !anahtar || !kisaAd()) {
-    mesaj("Fabrika anahtarı gerekli.", "hata");
-    return;
-  }
-  ap.gonderiliyor = true;
-  try {
-    if (ap.duzenleId !== null) {
-      let veriSifreli;
-      try {
-        veriSifreli = await aracSifrele(anahtar, kisaAd(), kontrol.nesne);
-      } catch (e) {
-        mesaj((e && e.message) || "Araç bilgisi şifrelenemedi.", "hata");
-        return;
-      }
-      const r = await api("/api/yaghane/arac/" + ap.duzenleId, "PUT", { veri_sifreli: veriSifreli }).catch(() => null);
-      if (!r || r.status !== 200 || !r.body || !r.body.arac) {
-        mesaj((r && r.body && r.body.mesaj) || "Araç güncellenemedi.", "hata");
-        return;
-      }
-      const cozulmus = await satirCoz(r.body.arac);
-      const idx = ap.araclar.findIndex((x) => x.id === cozulmus.id);
-      if (idx >= 0) {
-        ap.araclar[idx] = cozulmus;
-      }
-      ap.duzenleId = null;
-      ap.formDurum = bosForm();
-      mesaj("Kayıtlı araç güncellendi.");
+  const kilit = (kilitli) => {
+    ap.gonderiliyor = kilitli;
+    aracKapKilitle(kilitli || ap.tsKaydet.belirsizMi());
+  };
+  if (duzenlemeYolu) {
+    const sonuc = await ap.tsKaydet.gonder({
+      kilitDegisti: kilit,
+      hazirla: async () => {
+        const kontrol = aracKayitDogrula(girdi);
+        if (!kontrol.gecerli) {
+          return { hata: kontrol.hata };
+        }
+        if (plakaKayitliMi(ap.araclar, kontrol.nesne.plaka, ap.duzenleId)) {
+          return { hata: "Bu plaka başka bir kayıtlı araçta zaten var." };
+        }
+        const anahtar = aracAnahtarAl();
+        if (ap.anahtarDurumu !== "tamam" || !anahtar || !kisaAd()) {
+          return { hata: "Fabrika anahtarı gerekli." };
+        }
+        let veriSifreli;
+        try {
+          veriSifreli = await aracSifrele(anahtar, kisaAd(), kontrol.nesne);
+        } catch (e) {
+          return { hata: (e && e.message) || "Araç bilgisi şifrelenemedi." };
+        }
+        return {
+          yol: "/api/yaghane/arac/" + ap.duzenleId,
+          yontem: "PUT",
+          govde: { veri_sifreli: veriSifreli },
+        };
+      },
+      cagir: api,
+    });
+    if (sonuc.durum === "mesgul") {
+      return;
+    }
+    if (sonuc.durum === "iptal") {
+      mesaj((sonuc.hazir && sonuc.hazir.hata) || "Araç güncellenemedi.", "hata");
+      return;
+    }
+    if (sonuc.durum === "belirsiz") {
+      mesaj(sonuc.mesaj, "uyari");
       kartlariCiz(true);
       return;
     }
-    const sonuc = await aracKaydetYeni(girdi);
-    if (!sonuc.ok) {
-      mesaj(sonuc.hata || "Araç eklenemedi.", "hata");
+    const r = sonuc.yanit;
+    if (!r || r.status !== 200 || !r.body || !r.body.arac) {
+      mesaj((r && r.body && r.body.mesaj) || "Araç güncellenemedi.", "hata");
+      kartlariCiz(true);
       return;
     }
+    const cozulmus = await satirCoz(r.body.arac);
+    const idx = ap.araclar.findIndex((x) => x.id === cozulmus.id);
+    if (idx >= 0) {
+      ap.araclar[idx] = cozulmus;
+    }
+    ap.duzenleId = null;
     ap.formDurum = bosForm();
-    mesaj("Kayıtlı araç eklendi.");
+    mesaj("Kayıtlı araç güncellendi.");
     kartlariCiz(true);
-  } finally {
-    ap.gonderiliyor = false;
+    return;
   }
+  const sonuc = await aracKaydetYeni(girdi, {
+    tekSefer: ap.tsKaydet,
+    kilitDegisti: kilit,
+  });
+  if (sonuc.mesgul) {
+    return;
+  }
+  if (sonuc.belirsiz) {
+    mesaj(sonuc.hata, "uyari");
+    kartlariCiz(true);
+    return;
+  }
+  if (!sonuc.ok) {
+    mesaj(sonuc.hata || "Araç eklenemedi.", "hata");
+    kartlariCiz(true);
+    return;
+  }
+  ap.formDurum = bosForm();
+  mesaj("Kayıtlı araç eklendi.");
+  kartlariCiz(true);
 }
 
 async function aracKaydiSil(id) {
-  if (ap.gonderiliyor) {
+  if (ap.gonderiliyor || ap.tsKaydet.gonderiliyorMu() || ap.tsKaydet.belirsizMi()) {
     return;
   }
   ap.gonderiliyor = true;
@@ -414,6 +507,9 @@ function aracKartiCiz(kap, zorla = false) {
   kap.classList.toggle("gizli", !goster);
   if (!goster) {
     kap.textContent = "";
+    return;
+  }
+  if (!zorla && ap.tsKaydet.belirsizMi()) {
     return;
   }
   if (!zorla && typeof document !== "undefined") {
@@ -593,6 +689,20 @@ function aracKartiCiz(kap, zorla = false) {
     dugmeler.append(vazgecBtn);
   }
   form.append(dugmeler);
+  const belirsizKutu = belirsizKutusuKur({
+    takip: ap.tsKaydet,
+    onYenidenDene: () => aracFormuKaydet(),
+    onVazgec: () => {
+      aracListesiYukle(true);
+      kartlariCiz(true);
+    },
+    onDurumDegisti: () => kartlariCiz(true),
+    anaDugmeSinif: "ana arac-btn",
+    ikincilDugmeSinif: "arac-btn",
+  });
+  if (belirsizKutu) {
+    form.append(belirsizKutu);
+  }
   form.addEventListener("submit", (olay) => {
     olay.preventDefault();
     aracFormuKaydet();
@@ -604,6 +714,9 @@ function aracKartiCiz(kap, zorla = false) {
   kap.append(listeBaslik);
   if (ap.araclar.length === 0) {
     kap.append(el("p", "not", "Henüz kayıtlı araç yok."));
+    if (ap.tsKaydet.belirsizMi() || ap.tsKaydet.gonderiliyorMu()) {
+      formuKilitle(kap, true);
+    }
     return;
   }
   const ul = el("ul", "arac-liste");
@@ -653,6 +766,9 @@ function aracKartiCiz(kap, zorla = false) {
     ul.append(li);
   }
   kap.append(ul);
+  if (ap.tsKaydet.belirsizMi() || ap.tsKaydet.gonderiliyorMu()) {
+    formuKilitle(kap, true);
+  }
 }
 
 function kartlariCiz(zorla = false) {

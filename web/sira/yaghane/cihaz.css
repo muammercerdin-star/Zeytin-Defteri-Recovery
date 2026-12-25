@@ -125,9 +125,9 @@ html.cihaz-rol-kantar .panel-kabuk { display: block; }
 }
 
 /* Ortak cihaz üst nöbet çubuğu */
-.nobet-cubuk { position: sticky; top: 0; z-index: 800; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.6rem 1rem; background: #193819; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22); }
+.nobet-cubuk { position: sticky; top: 0; z-index: 800; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.5rem 0.9rem; width: 100%; max-width: 100%; box-sizing: border-box; background: #193819; color: #fff; font-weight: 700; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22); }
 .nobet-cubuk-metin { font-size: 1rem; min-width: 0; overflow-wrap: anywhere; }
-.nobet-bitir-btn { min-height: 44px; min-width: 72px; background: #fff; color: #193819; border: 0; font-weight: 700; }
+.nobet-bitir-btn { min-height: 48px; min-width: 72px; background: #fff; color: #193819; border: 0; font-weight: 700; flex: 0 0 auto; }
 
 /* Ortak cihaz tam ekran nöbet açılış ekranı */
 .nobet-ekran { position: fixed; inset: 0; z-index: 950; background: rgba(15, 26, 36, 0.92); display: flex; align-items: center; justify-content: center; padding: 1rem; overflow-y: auto; box-sizing: border-box; }

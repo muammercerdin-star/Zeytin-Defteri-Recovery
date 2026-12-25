@@ -27,6 +27,9 @@ html.kantar-istasyon-acik body {
   background: var(--ki-zemin);
   margin: 0;
   min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 
 html.kantar-istasyon-acik .marka-cubuk,
@@ -36,8 +39,10 @@ html.kantar-istasyon-acik #panel-kabuk {
 }
 
 .ki-kok {
+  width: 100%;
   max-width: 900px;
-  min-height: 100vh;
+  flex: 1 1 auto;
+  min-height: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -227,6 +232,14 @@ html.kantar-istasyon-acik #panel-kabuk {
 .ki-vazgec-onay p {
   margin: 0;
   font-weight: 700;
+  color: var(--ki-turuncu-koyu);
+}
+
+.ki-belirsiz {
+  background: var(--ki-turuncu-zemin);
+  border: 2px solid var(--ki-turuncu);
+  border-radius: 16px;
+  padding: 14px 16px;
   color: var(--ki-turuncu-koyu);
 }
 
@@ -1673,5 +1686,443 @@ html.kantar-istasyon-acik #panel-kabuk {
 
   .ki-uclu-deger.brut {
     font-size: 40px;
+  }
+}
+
+/* ---------------------------------------------------------------- YD44 (3): Kısa ekranda örtülmeyen alanlar (≤ 600 px) */
+.ki-k4-liste-sar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ki-k4-secili-bar {
+  display: none;
+}
+
+.ki-k4-kilo-bas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 600px) {
+  .ki-k4-liste-sar.katli {
+    display: none;
+  }
+
+  .ki-k4-secili-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 14px;
+    border: 2px solid var(--ki-yesil);
+    background: #edf7e8;
+  }
+
+  .ki-k4-secili-bilgi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .ki-k4-secili-ad {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ki-yazi);
+    overflow-wrap: anywhere;
+  }
+
+  .ki-k4-secili-meta {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ki-soluk);
+  }
+
+  .ki-k4-degistir {
+    min-height: 48px;
+    padding: 6px 12px;
+    font-size: 14px;
+    flex: 0 0 auto;
+  }
+
+  /* K2: 20.000 kg üstü soru açıkken alttaki kayıt düğmelerinin yerini alır ve iki düğmesi tam görünür */
+  .ki-k2-soru-acik .ki-alt-dugmeler,
+  .ki-k2-soru-acik .ki-ikincil-bag {
+    display: none;
+  }
+
+  .ki-k2-soru-acik .ki-brut-onay-yer {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin: auto -14px -14px;
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--ki-zemin);
+    border-top: 1px solid var(--ki-cizgi);
+  }
+
+  .ki-k2-soru-acik .ki-brut-onay {
+    padding: 10px 12px;
+  }
+
+  .ki-k2-soru-acik .ki-brut-onay-metin {
+    margin: 0 0 8px;
+    font-size: 15px;
+  }
+
+  .ki-k2-soru-acik .ki-brut-onay .dugmeler {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ki-k2-soru-acik .ki-brut-onay .ki-cip {
+    min-height: 48px;
+    min-width: 0;
+    width: 100%;
+    padding: 6px 10px;
+    font-size: 15px;
+  }
+}
+
+/* 360x640 klavye açık benzetimi (viewport ≤ 460 px): dara kutusu, brüt, net ve onay düğmesi birlikte görünür */
+@media (max-width: 600px) and (max-height: 460px) {
+  .ki-kok[data-ki-ekran="K4"] .ki-ust {
+    padding: 4px 12px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-govde {
+    padding: 6px 12px 8px;
+    gap: 6px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-secili-bar {
+    padding: 4px 10px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-kilo-kutu {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-kilo-bas {
+    align-items: flex-start;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-secili {
+    margin: 0;
+    font-size: 14px;
+    text-align: left;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-kilo-giris-koyu {
+    width: 132px;
+    min-height: 48px;
+    font-size: 24px;
+    flex: 0 0 auto;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-alt {
+    gap: 6px;
+    padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-alt .ki-uclu {
+    padding: 6px 8px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-uclu-deger,
+  .ki-kok[data-ki-ekran="K4"] .ki-uclu-deger.brut {
+    font-size: 18px;
+    margin-top: 2px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-onay-dugme {
+    min-height: 48px;
+    font-size: 15px;
+    padding: 6px 10px;
+  }
+}
+
+/* ---------------------------------------------------------------- YD44 (4): Kantar ana ekran telefon kartları (≤ 600 px) */
+.ki-baglanti::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  flex: 0 0 8px;
+}
+
+.ki-k1-ana-aksiyonlar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ki-dara-alt {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  /* K1 üst bar: fabrika adı en çok 2 satır, bağlantı durumu ayrı ve tek satır */
+  .ki-ust-k1 {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 6px 12px;
+  }
+
+  .ki-ust-k1 .ki-ust-baslik {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+
+  .ki-ust-k1 .ki-ust-alt {
+    display: none;
+  }
+
+  .ki-ust-k1 .ki-baglanti {
+    width: 100%;
+    max-width: none;
+    min-height: 48px;
+    padding: 6px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    justify-content: flex-start;
+  }
+
+  /* Dokunma alanları ≥ 48 px, okunması gereken yazılar ≥ 13 px */
+  .ki-ust-alt,
+  .ki-ust-etiket,
+  .ki-baglanti,
+  .ki-buyuk-dugme span,
+  .ki-bolum-baslik,
+  .ki-ozet-etiket,
+  .ki-ilerleme-yazi,
+  .ki-etiket,
+  .ki-kilo-baslik,
+  .ki-uclu-etiket,
+  .ki-akis-btn span {
+    font-size: 13px;
+  }
+
+  .ki-bolum-baslik {
+    text-transform: none;
+    letter-spacing: 0.02em;
+    margin: 0;
+  }
+
+  .ki-vazgec,
+  .ki-baglanti,
+  .ki-kart-aksiyon,
+  .ki-cip,
+  .ki-sms-onay,
+  .ki-tus,
+  .ki-kilo-giris-koyu {
+    min-height: 48px;
+  }
+
+  /* K1 ana düğmeler: yan yana iki sütun, düğme/yazı küçültmeden 4 kart sığsın */
+  .ki-kok[data-ki-ekran="K1"] .ki-govde {
+    padding: 6px 12px 10px;
+    gap: 6px;
+  }
+
+  .ki-k1-ana-aksiyonlar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ki-k1-ana-aksiyonlar .ki-tek-dugme,
+  .ki-k1-ana-aksiyonlar .ki-dara-dugme {
+    min-height: 56px;
+    padding: 6px 8px;
+    border-radius: 14px;
+    gap: 2px;
+  }
+
+  .ki-k1-ana-aksiyonlar .ki-buyuk-dugme strong {
+    font-size: 16px;
+    line-height: 1.15;
+  }
+
+  .ki-k1-ana-aksiyonlar .ki-buyuk-dugme span {
+    font-size: 13px;
+    line-height: 1.15;
+  }
+
+  .ki-k1-ana-aksiyonlar .ki-dara-dugme {
+    flex-direction: column;
+    font-size: 15px;
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .ki-k1-ana-aksiyonlar .ki-dara-ad {
+    font-weight: 800;
+  }
+
+  .ki-k1-ana-aksiyonlar .ki-dara-alt {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ki-soluk);
+  }
+
+  .ki-k1-ana-aksiyonlar .ki-rozet {
+    display: none;
+  }
+
+  /* K1 kartları: İsim gir ve Kiloyu düzelt kartı tam doldurur, soldaki boşluk kalkar */
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-liste {
+    gap: 5px;
+  }
+
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-kart {
+    padding: 6px 10px;
+    gap: 4px;
+    border-radius: 14px;
+  }
+
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-satir {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-baslik {
+    font-size: 16px;
+    line-height: 1.2;
+    margin: 0 0 1px;
+  }
+
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-meta {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-aksiyonlar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-kart.isim-bekliyor .ki-kart-aksiyon.yesil,
+  .ki-kok[data-ki-ekran="K1"] .ki-kart-aksiyon {
+    min-width: 0;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 10px;
+    font-size: 15px;
+    text-align: center;
+  }
+
+  /* Aracı iptal et: ana düğmelerden en az 16 px uzakta (gap 4 + margin-top 12 = 16 px), 48 px yüksek, fazla boşluk yok */
+  .ki-kok[data-ki-ekran="K1"] .ki-bekleyen-kart .ki-iptal-satir {
+    margin: 12px 0 -8px;
+  }
+
+  .ki-kok[data-ki-ekran="K1"] .ki-iptal-yazi {
+    min-height: 48px;
+    padding: 0 4px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 600px) and (max-height: 700px) {
+  .ki-tus,
+  .ki-kilo-giris-koyu {
+    min-height: 48px;
+  }
+}
+
+/* ---------------------------------------------------------------- YD44 (5): Kilo ile "kg" ayrı satıra düşmez */
+.ki-kg,
+.ki-canli-sayi,
+.ki-uclu-deger,
+.ki-ozet-deger,
+.ki-k5-liste li > span:last-child {
+  white-space: nowrap;
+}
+
+/* YD44 denetim: 360x640'ta bütün rakam tuşları (0, Temizle, sil) sabit alt bölümün üstünde kalır; üç kilo aynı boyda. */
+@media (max-width: 600px) {
+  .ki-kok[data-ki-ekran="K4"] .ki-uclu-deger.brut {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 600px) and (min-height: 461px) and (max-height: 700px) {
+  .ki-kok[data-ki-ekran="K4"] .ki-ust {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-govde {
+    padding-top: 6px;
+    gap: 6px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-secili-bar {
+    padding: 4px 10px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-kilo-kutu {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    text-align: left;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-kilo-bas {
+    align-items: flex-start;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-secili {
+    margin: 0;
+    font-size: 15px;
+    text-align: left;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-kilo-giris-koyu {
+    width: 140px;
+    flex: 0 0 auto;
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-alt {
+    gap: 6px;
+    padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .ki-kok[data-ki-ekran="K4"] .ki-k4-alt .ki-uclu {
+    padding: 6px 8px;
   }
 }

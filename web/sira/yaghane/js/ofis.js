@@ -4,7 +4,7 @@ import { adCoz, iz, kayitSifrele, kisalt, parolaYaz, yeniSir } from "./anahtar.j
 import { SEBEP_SECENEKLERI, aramaAnahtari, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./cari.js";
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
-import { duzeltGovdesi, yeniMusteriGovdesi } from "./musteri.js";
+import { duzeltGovdesi, yeniMusteriBoxHesapla, yeniMusteriGovdesi } from "./musteri.js";
 import { sayiOku } from "./kantar.js";
 import { bitenTarihYazilari, bitenleriGrupla, bitisSatirYazisi, bugunDarasizSayisi, darasizMi, darasizNotuSayi } from "./ozet.js";
 import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";
@@ -1193,7 +1193,8 @@ function duzenleFormu(s, ad, yol) {
   adGiris.setAttribute("aria-label", "İsim, kod " + s.kod);
   const kapSec = el("select");
   const kapSecenekleri = [["kasa", "Kasa"], ["cuval", "Çuval"], ["dokme", "Dökme"]];
-  if (s.kap === "box" || (durum.veri && durum.veri.ayar && durum.veri.ayar.kabul && durum.veri.ayar.kabul.acik)) {
+  const kabulAyar = durum.veri && durum.veri.ayar && durum.veri.ayar.kabul;
+  if (s.kap === "box" || (kabulAyar && (kabulAyar.acik || kabulAyar.goc))) {
     kapSecenekleri.push(["box", "Box"]);
   }
   for (const [deger, ad] of kapSecenekleri) {
@@ -1206,7 +1207,7 @@ function duzenleFormu(s, ad, yol) {
   const kasaGiris = el("input");
   kasaGiris.inputMode = "numeric";
   kasaGiris.value = String(s.kasa);
-  kasaGiris.setAttribute("aria-label", "Adet (kasa ya da çuval), kod " + s.kod);
+  kasaGiris.setAttribute("aria-label", "Adet (kasa, çuval ya da box), kod " + s.kod);
   const tartimli = tartimliSatir(s);
   const kgGiris = el("input");
   kgGiris.inputMode = "decimal";
@@ -1579,6 +1580,7 @@ async function ciz(zorla = false, cariDegisti = false) {
   if ($("y-ad-gizli-kutu")) {
     $("y-ad-gizli-kutu").classList.toggle("gizli", !v.ayar.ad_gizli);
   }
+  yeniBoxGuncelle();
   if ($("tarih")) {
     const rolYazi = patronOturumuMu(v) ? "patron" : v.ben.rol || "ofis";
     $("tarih").textContent = new Date(v.simdi).toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "Europe/Istanbul" }) + " · " + v.ben.kullanici_adi + " (" + rolYazi + ")";
@@ -2691,12 +2693,211 @@ function cevrimdisiYeniKaydet(g, form) {
   $("y-ad").value = "";
   $("y-kasa").value = "";
   durum.kapSecim.sifirla();
+  yeniBoxSifirla();
   $("y-kg").value = "";
   $("y-tel").value = "";
   adGizliSifirla();
   yeniUreticiTemizle();
   ciz();
   return { status: 0, body: { kuyrukta: true, op_id: g.govde.op_id, gecici: islem.gecici } };
+}
+
+function boxDaraAyarAl() {
+  const kabul = durum.veri && durum.veri.ayar && durum.veri.ayar.kabul;
+  if (!kabul || kabul.box_dara_kg === undefined) {
+    return null;
+  }
+  return kabul.box_dara_kg;
+}
+
+function boxTartimOku() {
+  const form = $("yeni-form");
+  if (!form) {
+    return "";
+  }
+  const secili = form.querySelector('input[name="y-box-tartim"]:checked');
+  return secili ? secili.value : "";
+}
+
+function yeniBoxSifirla() {
+  const form = $("yeni-form");
+  if (!form) {
+    return;
+  }
+  for (const r of form.querySelectorAll('input[name="y-box-tartim"]')) {
+    r.checked = false;
+  }
+  const bilgi = $("y-box-bilgi");
+  if (bilgi) {
+    bilgi.textContent = "";
+    bilgi.className = "box-bilgi gizli";
+  }
+  const kutu = $("y-box-kutu");
+  if (kutu) {
+    kutu.classList.add("gizli");
+  }
+}
+
+function yeniAracBrutDaraOku() {
+  const form = $("yeni-form");
+  const aracli = form ? form.querySelector("#yk-aracli") : null;
+  // İşaret kaldırıldıysa gizli kutularda kalan eski kilo sayılmaz.
+  if (!aracli || !aracli.checked) {
+    return { brutKg: "", daraKg: "" };
+  }
+  const brutEl = form.querySelector("#yk-brut");
+  const daraEl = form.querySelector("#yk-dara");
+  return {
+    brutKg: brutEl ? String(brutEl.value || "").trim() : "",
+    daraKg: daraEl ? String(daraEl.value || "").trim() : "",
+  };
+}
+
+function yeniBoxBilgiGuncelle() {
+  const kutu = $("y-box-kutu");
+  const bilgi = $("y-box-bilgi");
+  if (!kutu || !bilgi) {
+    return;
+  }
+  const boxSecili = Boolean(durum.kapSecim && durum.kapSecim.kap() === "box");
+  if (!boxSecili) {
+    yeniBoxSifirla();
+    return;
+  }
+  kutu.classList.remove("gizli");
+  const mod = boxTartimOku();
+  const arac = yeniAracBrutDaraOku();
+  if (arac.brutKg !== "" || arac.daraKg !== "") {
+    const engel = yeniMusteriBoxHesapla({ brutKg: arac.brutKg, daraKg: arac.daraKg });
+    bilgi.textContent = engel.hata;
+    bilgi.className = "box-bilgi hata";
+    return;
+  }
+  if (!mod) {
+    bilgi.textContent = "";
+    bilgi.className = "box-bilgi gizli";
+    return;
+  }
+  const kasaHam = $("y-kasa") ? String($("y-kasa").value || "").trim() : "";
+  const kgHam = $("y-kg") ? String($("y-kg").value || "").trim() : "";
+  if (!kasaHam || !kgHam) {
+    if (mod === "brut") {
+      const dara = boxDaraAyarAl();
+      const daraBos = dara === null || dara === undefined || String(dara).trim() === "";
+      if (daraBos) {
+        bilgi.textContent = "Box darası ayarlarda girilmemiş; dara düşülmedi.";
+        bilgi.className = "box-bilgi uyari";
+        return;
+      }
+      if (Number(dara) === 0) {
+        bilgi.textContent = "Box darası ayarlarda 0 kg; dara düşülmedi.";
+        bilgi.className = "box-bilgi uyari";
+        return;
+      }
+    }
+    bilgi.textContent = "";
+    bilgi.className = "box-bilgi gizli";
+    return;
+  }
+  const hesap = yeniMusteriBoxHesapla({
+    kasa: kasaHam,
+    kg: kgHam,
+    boxTartim: mod,
+    boxDaraKg: boxDaraAyarAl(),
+  });
+  if (hesap.hata) {
+    bilgi.textContent = hesap.hata;
+    bilgi.className = "box-bilgi hata";
+    return;
+  }
+  bilgi.textContent = hesap.bilgi;
+  bilgi.className = "box-bilgi" + (hesap.uyari ? " uyari" : "");
+}
+
+function yeniBoxGuncelle() {
+  const form = $("yeni-form");
+  if (!form) {
+    return;
+  }
+  const kapSec = form.querySelector(".kap-sec");
+  const boxEtiket = $("y-kap-box-etiket");
+  const boxGoster = Boolean(durum.veri && durum.veri.ayar && durum.veri.ayar.kabul && durum.veri.ayar.kabul.goc);
+  if (boxEtiket) {
+    boxEtiket.classList.toggle("gizli", !boxGoster);
+  }
+  if (kapSec) {
+    kapSec.classList.toggle("kap-dort", boxGoster);
+  }
+  if (!boxGoster && durum.kapSecim && durum.kapSecim.kap() === "box") {
+    durum.kapSecim.sifirla();
+    yeniBoxSifirla();
+    return;
+  }
+  if (durum.kapSecim && typeof durum.kapSecim.guncelle === "function") {
+    durum.kapSecim.guncelle();
+  }
+  yeniBoxBilgiGuncelle();
+}
+
+function yeniBoxKur() {
+  const form = $("yeni-form");
+  if (!form || $("y-kap-box")) {
+    return;
+  }
+  const kapSec = form.querySelector(".kap-sec");
+  if (kapSec) {
+    const boxEtiket = el("label", "gizli");
+    boxEtiket.id = "y-kap-box-etiket";
+    const boxRadio = el("input");
+    boxRadio.type = "radio";
+    boxRadio.name = "y-kap";
+    boxRadio.value = "box";
+    boxRadio.id = "y-kap-box";
+    boxEtiket.append(boxRadio, document.createTextNode(" Box"));
+    kapSec.append(boxEtiket);
+  }
+  const kgGiris = $("y-kg");
+  const kgAlan = kgGiris ? kgGiris.parentElement : null;
+  if (kgAlan) {
+    const kutu = el("div", "box-kutu gizli");
+    kutu.id = "y-box-kutu";
+    const baslik = el("span", "etiket-yazi", "Box kilosu nasıl tartıldı?");
+    const grup = el("div", "box-tartim-sec");
+    grup.setAttribute("role", "radiogroup");
+    grup.setAttribute("aria-label", "Box kilosu nasıl tartıldı");
+
+    const brutEtiket = el("label");
+    const brutRadio = el("input");
+    brutRadio.type = "radio";
+    brutRadio.name = "y-box-tartim";
+    brutRadio.value = "brut";
+    brutRadio.id = "y-box-brut";
+    brutEtiket.append(brutRadio, document.createTextNode(" Kutularla tartıldı"));
+
+    const netEtiket = el("label");
+    const netRadio = el("input");
+    netRadio.type = "radio";
+    netRadio.name = "y-box-tartim";
+    netRadio.value = "net";
+    netRadio.id = "y-box-net";
+    netEtiket.append(netRadio, document.createTextNode(" Kutusuz net kilo"));
+
+    grup.append(brutEtiket, netEtiket);
+    const bilgi = el("p", "box-bilgi gizli");
+    bilgi.id = "y-box-bilgi";
+    bilgi.setAttribute("role", "status");
+    kutu.append(baslik, grup, bilgi);
+    kgAlan.after(kutu);
+  }
+  form.addEventListener("change", () => {
+    yeniBoxBilgiGuncelle();
+  });
+  form.addEventListener("input", () => {
+    if (durum.kapSecim && durum.kapSecim.kap() === "box") {
+      yeniBoxBilgiGuncelle();
+    }
+  });
+  yeniBoxGuncelle();
 }
 
 /** Müşteri kartından ya da üst aramadan yeni müşteri formunu seçili üreticiyle açar. */
@@ -2730,6 +2931,17 @@ async function yeniEkle(olay) {
   try {
     const form = { ad: $("y-ad").value, telefon: $("y-tel").value, kap: durum.kapSecim.kap(), kasa: $("y-kasa").value, kg: $("y-kg").value };
     Object.assign(form, kantarFormOku());
+    if (form.kap === "box") {
+      form.boxTartim = boxTartimOku();
+      form.boxDaraKg = boxDaraAyarAl();
+      const arac = yeniAracBrutDaraOku();
+      if (arac.brutKg !== "") {
+        form.brutKg = arac.brutKg;
+      }
+      if (arac.daraKg !== "") {
+        form.daraKg = arac.daraKg;
+      }
+    }
     if (durum.yeniUretici && durum.yeniUretici.id) {
       form.ureticiId = durum.yeniUretici.id;
     }
@@ -2781,6 +2993,7 @@ async function yeniEkle(olay) {
     $("y-ad").value = "";
     $("y-kasa").value = "";
     durum.kapSecim.sifirla();
+    yeniBoxSifirla();
     $("y-kg").value = "";
     $("y-tel").value = "";
     adGizliSifirla();
@@ -2952,6 +3165,7 @@ function basla() {
   if ($("yeni-form")) {
     $("yeni-form").addEventListener("submit", yeniEkle);
     durum.kapSecim = kapSecimiBagla($("yeni-form"));
+    yeniBoxKur();
     yeniAdOneriKur();
   }
   if ($("qr-kapat")) {
