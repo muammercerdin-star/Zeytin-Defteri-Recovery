@@ -1701,3 +1701,11 @@ export function tahsilatDugmeDurumu(tutarMetin) {
   }
   return { gecerli: false, kurus: null, metin: "Tahsilatı kaydet" };
 }
+
+export function teslimGeriSorusu(odeme) {
+  const kurus = odeme?.alinanKurus;
+  if (!odeme?.okunabilir || !Number.isSafeInteger(kurus) || kurus <= 0) {
+    return "Teslim geri alınsın mı?";
+  }
+  return tlYaz(kurus) + " kasadan çıkacak. Geri alınsın mı?";
+}

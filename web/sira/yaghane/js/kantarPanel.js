@@ -2183,7 +2183,9 @@ function girisTartimKarti() {
 
   const kaydetSatir = el("div", "panel-kantar-kaydet-satir");
   kaydetSatir.append(kaydet);
-  form.append(plaka.sar, eslesmeKap, brutSatir, tahmini.sar, netOnizleme, hataEl, detay, otoFisEtiket, brutOnayKap, kaydetSatir);
+  const ilkSatir = el("div", "kantar-ilk-satir");
+  ilkSatir.append(plaka.sar, eslesmeKap, brutSatir);
+  form.append(ilkSatir, tahmini.sar, netOnizleme, hataEl, detay, otoFisEtiket, brutOnayKap, kaydetSatir);
   kart.append(form);
   // YD21 (B5): kayıt onayı kaydet düğmesinin hemen altında (ekranın üstünde değil).
   if (kp.sonOnay && kp.sonOnay.tur === "giris") {
@@ -2710,7 +2712,7 @@ function acikTartimlarKarti() {
     if (!suzulen.length) {
       const metin = daraBekleyen.length
         ? "Aramanla eşleşen araç yok."
-        : "Şu an boş dönüşü beklenen araç yok. Dolu araç gelince yukarıdaki karttan kaydet.";
+        : "Şu an boş dönüşü beklenen araç yok. Dolu araç gelince plakayı ve brütü girip kaydet.";
       listeKap.append(el("p", "not", metin));
     }
     const siraSuzulen = suzulen.filter((x) => x.kaynak === "sira");

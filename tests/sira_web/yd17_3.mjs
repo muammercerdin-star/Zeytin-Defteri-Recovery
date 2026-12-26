@@ -195,7 +195,7 @@ function esit(a, b, m) {
   );
   check(
     ofJs.includes('if (b.dataset.emin === "1") {\n      delete b.dataset.emin;\n      islem(yol + "geri"') &&
-      ofJs.includes('if (b.dataset.emin === "1") {\n      delete b.dataset.emin;\n      const r = await islem(yol + "geri"'),
+      ofJs.includes('vazgec.disabled = true;\n      delete alan.dataset.emin;\n      const r = await islem(yol + "geri"'),
     "H3 geri al onay düğmelerinde de data-emin temizlenir"
   );
   // Enter sonrası blur + durum.acik=null iken cizimKilitleri biten tablosunu kilitlemez; arka plan yenileme hâlâ kilitler

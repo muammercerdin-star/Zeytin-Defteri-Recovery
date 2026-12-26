@@ -472,6 +472,7 @@ function ogeCiz(o, ayar) {
   }
   a.addEventListener("click", (olay) => {
     menuAcKapat(false);
+    panel.qrKapat?.();
     // YD17.1 (K3 + E3): açık Yeni müşteri formu yalnız MENÜDEN bir sayfaya geçerken kapanır ("Yeni müşteri"
     // ögesi hariç). sayfaGoster formu kapatmaz: F2 / "+ Yeni müşteri" ile Canlı sırada açılan form hemen kapanmasın.
     if (menuFormuKapatir(o.id, Boolean(o.dis)) && $("yeni-form") && !$("yeni-form").classList.contains("gizli")) {

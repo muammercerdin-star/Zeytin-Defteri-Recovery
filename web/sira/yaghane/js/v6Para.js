@@ -141,7 +141,10 @@ function gunSonuIsle(kap) {
   for (const o of ogeler) {
     serit.append(seritOgesi(o));
   }
-  izgara.before(serit);
+  if (ogeler.every(o => !o.uyari)) {
+    serit.classList.add("tamam");
+  }
+  kap.querySelector("#v6-gunsonu-kartlar").before(serit);
   // Eski kantar uyarı kartı yalnız şeridin kantar öğesi gerçekten çizildiyse gizlenir (CSS bu sınıfa bağlı).
   if (serit.querySelector("#v6-serit-kantar")) {
     kap.classList.add("v6-serit-kantar");

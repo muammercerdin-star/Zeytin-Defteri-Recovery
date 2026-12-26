@@ -1527,6 +1527,53 @@ html.yeni-panel .panel-hesap #teslim-fissiz,
 html.yeni-panel .panel-hesap #teslim-yalniz-kaydet { color: white; background: #203949; }
 html.yeni-panel .panel-hesap #teslim-yalniz-kaydet { border-top: 2px solid #acc3cc; margin-top: 4px; }
 
+
+html.yeni-panel #bitenler td.islem-h .islemler,
+html.yeni-panel #bitenler td.islem-h .menu { gap: 8px; }
+html.yeni-panel #bitenler td.islem-h .islemler button { min-height: 44px; }
+html.yeni-panel #bitenler input.asit-giris { width: 185px; max-width: 100%; }
+html.yeni-panel .teslim-geri { display: grid; gap: 12px; }
+html.yeni-panel .teslim-geri p { margin: 0; white-space: normal; }
+html.yeni-panel #tablo td.islem-h { vertical-align: top; }
+html.yeni-panel body.ofis40 #tablo .islemler:has(.baslat) {
+  justify-content: flex-start;
+  width: 180px;
+  flex-wrap: wrap;
+}
+html.yeni-panel body.ofis40 #tablo .menu button { white-space: normal; }
+html.yeni-panel #tablo .baslat + button { width: 44px; }
+html.yeni-panel #tablo .islemler .menu {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+html.yeni-panel #tablo .menu button,
+html.yeni-panel #tablo .menu summary {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  text-align: center;
+}
+html.yeni-panel #tablo .menu-iptal-satir { border-top: 1px solid #af8379; padding-top: 12px; }
+html.yeni-panel #kantar-giris-form .panel-kantar-kaydet-satir {
+  position: sticky;
+  bottom: 0;
+  padding-block: 8px;
+  background: white;
+  z-index: 2;
+}
+@media (min-width: 701px) {
+  html.yeni-panel .kantar-ilk-satir {
+    gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  html.yeni-panel .kantar-ilk-satir > * { grid-column: 1 / -1; min-width: 0; }
+  html.yeni-panel .kantar-ilk-satir > :first-child { grid-area: 1 / 1; }
+  html.yeni-panel .kantar-ilk-satir > .panel-kantar-brut-satir { grid-area: 1 / 2; }
+}
+
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
 html.yeni-panel .uretici-tel-maske { display: block; font-size: 14px; color: var(--p-soluk); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 html.yeni-panel .panel-tel-kart .uretici-tel-maske { display: inline-block; font-size: 18px; color: inherit; margin-right: 8px; }

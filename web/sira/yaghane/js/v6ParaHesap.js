@@ -277,7 +277,15 @@ export function kontrolSeridi(veri) {
   const teslim = bekleyen.length
     ? { id: "teslim", uyari: true, baslik: "Teslim & tahsilat", metin: "Yağı ya da ödemesi bekleyen " + bekleyen.length + " müşteri var", baglanti: { href: "#teslim", ad: "Teslim ekranına git →" } }
     : { id: "teslim", uyari: false, baslik: "Teslim & tahsilat", metin: "Yağı veya ödemesi bekleyen müşteri yok", baglanti: null };
-  return [kantarOgesi(veri), sikim, teslim];
+  const adet = satirlar(veri).filter(s => s.durum === "sirada").length;
+  const sira = {
+    id: "sira",
+    uyari: adet > 0,
+    baslik: "Canlı sıra",
+    metin: "Sırada bekleyen: " + adet + " kişi",
+    baglanti: adet ? { href: "#sira", ad: "Canlı sıraya git →" } : null,
+  };
+  return [kantarOgesi(veri), sikim, teslim, sira];
 }
 
 

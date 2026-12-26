@@ -2,7 +2,7 @@ import { yeniKap, yeniBilgi, kapDuzelt } from "./bidon.js";
 import { siraGruplari, SIRA_FILTRELERI } from "./panel-menu.js";
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
 import { adCoz, iz, kayitSifrele, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
-import { SEBEP_SECENEKLERI, aramaAnahtari, bitenTeslimOzeti, eskiMusteriOneriOzeti, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./cari.js";
+import { teslimGeriSorusu, SEBEP_SECENEKLERI, aramaAnahtari, bitenTeslimOzeti, eskiMusteriOneriOzeti, eskiMusteriOnerileri, sebepNesnesi, tlYaz } from "./cari.js";
 import { etiketYazdir, sonucFisiYazdir, fisYazdir, qrTuvali, yagEtiketi58Yazdir, yagEtiketiA4Yazdir } from "./fis.js";
 import { islemKimligi } from "./kuyruk.js";
 import { BOX_SECIM_HATA, duzeltGovdesi, yeniMusteriBoxHesapla, yeniMusteriGovdesi, yeniSiraSonucMetni } from "./musteri.js";
@@ -23,7 +23,7 @@ import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
 // YD3: istasyon akışı ayar kartı, etiket okutma ve "Ödeme bekliyor" (ayar kapalıyken ekran bugünkü gibi).
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
-import { yerYazisi } from "./okutmaHesap.js";
+import { istasyonAcikMi, yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi, kiloOku as kantarKiloOku } from "./kantarPanel.js";
 import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
 import { cariV6Durumu, cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeDurumu, siraOdemeRozetleri, siraUreticiAdi, ureticiListesiAl } from "./kasa.js";
@@ -137,6 +137,9 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
       kutu.remove();
     });
     kutu.append(a);
+  }
+  if (ek?.yazdir) {
+    kutu.append(dugme("Makbuz yazdır", "kucuk", ek.yazdir));
   }
   if (ek?.geri) {
     const geri = dugme("↶ Geri al", "kucuk", () => {
@@ -809,7 +812,8 @@ function bittiYap(s, dugmeEl = null) {
 async function bittiYapBildir(s, dugmeEl) {
   const r = await bittiYap(s, dugmeEl);
   if (r && r.status === 200) {
-    mesajGoster("Sıra " + s.sira_no + " · kod " + s.kod + " · Sıkım tamamlandı.", "bilgilendirme", {
+    const not = istasyonAcikMi(durum.veri.ayar) ? " Yağı yağcı yazacak." : "";
+    mesajGoster("Sıra " + s.sira_no + " · kod " + s.kod + " · Sıkım tamamlandı." + not, "bilgilendirme", {
       href: "#bitenler",
       etiket: "Yağı yaz",
       geri: async () => {
@@ -831,7 +835,9 @@ async function bittiYapBildir(s, dugmeEl) {
           return;
         }
         durum.acik = s.id;
-        ciz(true);
+        ciz(true).then(() => {
+          requestAnimationFrame(() => document.querySelector("#biten-tablo .yag-giris")?.focus());
+        });
       },
     });
   }
@@ -1047,19 +1053,35 @@ function teslimGeriDugmesi(s, yol) {
     return null;
   }
   const dk = teslimGeriKalanDk(s, Date.now());
-  const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk destek-yasak", async () => {
-    if (b.dataset.emin === "1") {
-      delete b.dataset.emin;
-      const r = await islem(yol + "geri", { beklenen: "teslim", teslim: s.teslim }, "Teslim geri alındı · kod " + s.kod, b);
-      if (r && r.status === 200 && durum.panelArayuz && durum.panelArayuz.teslimGeri) {
-        await durum.panelArayuz.teslimGeri();
+  const alan = el("div", "teslim-geri destek-yasak");
+  const b = dugme("Teslimi geri al (" + dk + " dk)", "kucuk destek-yasak", () => {
+    const odeme = siraOdemeDurumu(s, { destek: destekModu() });
+    const soru = el("p", null, teslimGeriSorusu(odeme));
+    const baslangic = Date.now();
+    const vazgec = dugme("Vazgeç", "kucuk", () => {
+      delete alan.dataset.emin;
+      alan.replaceChildren(b);
+      b.focus();
+    });
+    const evet = dugme("Evet, geri al", "kucuk tehlike destek-yasak", async () => {
+      if (Date.now() - baslangic < ONAY_KORUMA_MS || evet.disabled) {
+        return;
       }
-      return;
-    }
-    b.dataset.emin = "1";
-    b.textContent = "Evet, geri al";
+      vazgec.disabled = true;
+      delete alan.dataset.emin;
+      const r = await islem(yol + "geri", { beklenen: "teslim", teslim: s.teslim }, "Teslim geri alındı · kod " + s.kod, evet);
+      if (r?.status === 200) {
+        await durum.panelArayuz?.teslimGeri?.();
+        mesajGoster("Teslim geri alındı · kod " + s.kod);
+      }
+      vazgec.disabled = false;
+    });
+    alan.dataset.emin = "1";
+    alan.replaceChildren(soru, vazgec, evet);
+    vazgec.focus();
   });
-  return b;
+  alan.append(b);
+  return alan;
 }
 
 /** Büyük QR: çiftçi ofis ekranından kendi telefonuyla okutur; telefon numarası ve yazıcı gerekmez. */
@@ -1495,7 +1517,7 @@ function islemHucresi(s, ilk, son, ad) {
       if (ara) {
         menu.append(ara);
       }
-      const iptal = dugme("İptal", "kucuk tehlike destek-yasak", () => {
+      const iptal = dugme("Sırayı iptal et", "kucuk tehlike destek-yasak", () => {
         if (iptal.dataset.emin === "1") {
           delete iptal.dataset.emin;
           islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal);
@@ -3373,6 +3395,7 @@ function basla() {
   const kayitliKilitli = kilitliCihazRoluOku(d);
   if ($("yeni-ac") && $("yeni-form")) {
     $("yeni-ac").addEventListener("click", () => {
+      qrKapat();
       $("yeni-form").classList.remove("gizli");
       if (!kantarFormOdakla() && $("y-ad")) {
         $("y-ad").focus();

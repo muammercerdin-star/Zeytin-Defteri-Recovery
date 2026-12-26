@@ -17,7 +17,7 @@ import {
   KUSURAT_SEBEP, indirimSebepCoz, kusuratYuvarlamaHesabi, duzHesapHesabi, DUZ_HESAP_SEBEP, yuvarlamaOdemeGuncelle, tahsilatDugmeDurumu,
   aramaAnahtari, ayniAdliUreticiler, okunamayanHaritasi,
 } from "./cari.js";
-import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
+import { makbuzYazdir, a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
 import { cariKasaNesnesi, fazlaTahsilatSorusu, kasaOpu, kasaliTahsilatMi, tersKasaNesnesi } from "./kasaHesap.js";
 import { islemKimligi } from "./kuyruk.js";
 import { gununBiteni } from "./gunHesap.js";
@@ -628,6 +628,8 @@ export function siraUreticiAdi(s) {
  */
 export function tahsilatIcinSec() {
   k.tahsilatSecimi = true;
+  k.liste.ara = "";
+  k.liste.yeniAcik = false;
   if (window.location.hash === "#ureticiler") {
     kasaSayfa("ureticiler", null);
     return;
@@ -3011,16 +3013,16 @@ async function teslimSonra(siraId, metin) {
 // ---------------------------------------------------------------- Üreticiler (#ureticiler)
 
 function ureticilerCiz(kap) {
-  baslik("Üreticiler", null);
+  baslik(k.tahsilatSecimi ? "Tahsilat için üretici seçin" : "Üreticiler", null);
   kap.textContent = "";
+  let bant;
   if (k.tahsilatSecimi) {
-    const bant = el("p", "panel-kasa-secim", "Tahsilat için üretici seç: kartı açılınca tahsilat formu hazır gelir. ");
+    bant = el("p", "panel-kasa-secim", "Borçlular ilk sırada. Üreticiyi seçince tahsilat formu açılır. ");
     bant.id = "tahsilat-secim-bant";
     bant.append(dugme("Vazgeç", "", () => {
       k.tahsilatSecimi = false;
       ureticilerCiz(kap);
     }));
-    kap.append(bant);
   }
   const l = k.liste;
   const ust = el("div", "panel-kasa-arac");
@@ -3034,7 +3036,12 @@ function ureticilerCiz(kap) {
     }
   });
   yeni.id = "ureticiler-yeni";
-  ust.append(ara.kutu, yeni);
+  ust.append(ara.kutu);
+  if (bant) {
+    ust.append(bant);
+  } else {
+    ust.append(yeni);
+  }
   kap.append(ust);
   if (l.yeniAcik) {
     kap.append(ureticiFormu(kap));
@@ -3057,10 +3064,16 @@ function ureticilerCiz(kap) {
   const kutu = el("div", "tablo-kutu");
   kutu.append(tablo);
   kap.append(kutu);
+  if (bant) {
+    kap.append(yeni);
+  }
   const bakiyeler = bakiyeHaritasi(k.hareketler);
   const doldur = () => {
     govde.textContent = "";
-    const liste = ureticiAra(k.ureticiler, l.ara).sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
+    const borclu = u => bant && !okunamayan.get(Number(u.id)) && bakiyeler.get(Number(u.id)) > 0;
+    const liste = ureticiAra(k.ureticiler, l.ara).sort((a, b) => {
+      return Number(Boolean(borclu(b))) - Number(Boolean(borclu(a))) || a.ad.localeCompare(b.ad, "tr");
+    });
     for (const u of liste) {
       const tr = el("tr");
       const ad = el("td", "ad");
@@ -3595,8 +3608,22 @@ function tahsilatFormu(c, u, oz, kap) {
       ureticiKartCiz(kap, u.id);
       return;
     }
-    await cariYukle();
-    mesaj(tlYaz(kurus) + " tahsilat kaydedildi.");
+    const yenilendi = await cariYukle();
+    const hareketler = ureticininHareketleri(k.hareketler, u.id);
+    const kalan = bakiye(hareketler);
+    const dogrulandi = yenilendi && !k.cariSakli && !kalan.eksik &&
+      hareketler.some(h => h.id === r.hareket?.id && !h.bekliyor);
+    const makbuz = {
+      fabrika: k.veri.yaghane.ad,
+      zaman: r.hareket?.zaman || Date.now(),
+      ad: u.ad,
+      kurus,
+      sekil: ODEME_SEKILLERI[kayit.nesne.sekil],
+      bakiye: dogrulandi ? kalan.kurus : null,
+    };
+    mesaj(tlYaz(kurus) + " tahsilat kaydedildi.", "bilgilendirme", {
+      yazdir: () => makbuzYazdir(makbuz),
+    });
     ureticiKartCiz(kap, u.id);
   });
   return form;

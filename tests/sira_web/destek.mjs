@@ -254,7 +254,7 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
   esit(D.bitisSaati(Date.parse("2026-12-13T11:30:00Z")), "14:30", "bitiş saati Türkiye");
   const ofis = oku(js, "ofis.js");
   check(ofis.includes("adGosterimi(ad, Boolean(s.ad_sifreli))"), "ofis.js ad hücresi adGosterimi kullanır");
-  for (const metin of ["\"İptal\", \"kucuk tehlike destek-yasak\"", "\"Teslim et\", \"ana kucuk destek-yasak\"", "\"Düzenle\", \"kucuk destek-yasak\""]) {
+  for (const metin of ["\"Sırayı iptal et\", \"kucuk tehlike destek-yasak\"", "\"Teslim et\", \"ana kucuk destek-yasak\"", "\"Düzenle\", \"kucuk destek-yasak\""]) {
     check(ofis.includes(metin), "ofis.js yasak düğme işaretli: " + metin);
   }
   const stil = oku(web, "stil.css");

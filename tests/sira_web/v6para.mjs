@@ -62,7 +62,7 @@ const AMB = {
   check(H.gunSonuKartlari(veri(true), null, false).every((x) => x.deger === H.YOK), "gün sonu: geçmiş günde kartlar —");
   check(H.gunSonuKartlari(veri(true), null, true)[2].deger === H.YOK, "gün sonu: stok yüklenmediyse ambalaj —");
   const s = H.kontrolSeridi(veri(true));
-  esit(s.map((x) => [x.id, x.uyari]), [["kantar", true], ["sikim", false], ["teslim", false]], "şerit: kantar uyarı, sıkım ve teslim temiz");
+  esit(s.map((x) => [x.id, x.uyari]), [["kantar", true], ["sikim", false], ["teslim", false], ["sira", false]], "şerit: kantar uyarı, sıkım ve teslim temiz");
   check(s[0].metin === "Darası alınmamış 1 araç var (Sıra #4 · Kod 2963 · Brüt 2.700 kg)" && s[0].baglanti.href === "#kantar", "şerit: kantar metni ve bağlantı");
   check(!H.kontrolSeridi(veri(false))[0].uyari, "şerit: kantar kapalıyken uyarı yok");
   esit(H.kontrolSeridi(null), [], "şerit: veri yoksa boş (şerit çizilmez)");
@@ -227,7 +227,7 @@ const v6 = (kap) => kap.children.filter((c) => c.dataset.v6 !== undefined).map((
   P.v6ParaVerisi(veri(true));
   gunSonuCiz(kap, GUN);
   await bekle();
-  esit(v6(kap), ["v6-gunsonu-kartlar", "v6-gunsonu-serit"], "gün sonu: kartlar ve şerit eklendi");
+  esit(v6(kap), ["v6-gunsonu-serit", "v6-gunsonu-kartlar"], "gün sonu: kartlar ve şerit eklendi");
   check(kap.classList.contains("v6-serit-kantar"), "gün sonu: şerit kantar öğesiyle çizildi → kart gizlenir (sınıf)");
   check(kap.querySelector("#gunsonu-kantar-uyari").parentElement.classList.contains("panel-gunsonu-sol"), "gün sonu: eski kart DOM'da yerinde");
   check(v6(kap).length === 2, "gün sonu: v6 kartları çoğalmaz (kendi ekiyle yeniden işlenmez)");

@@ -363,14 +363,39 @@ export function ekstreFisSatirlari(b) {
   return out;
 }
 
-/** Ekstre fişini #fis-alan içine kurar ve yazdırma penceresini açar. */
+/** Tahsilat makbuzu yalnız bu cihazda yazdırılır. */
+export function makbuzSatirlari(b) {
+  const kalan = b.bakiye === null ? "Bilinmiyor" : tlYaz(Math.max(0, b.bakiye));
+  const satirlar = [
+    { tur: "fabrika", metin: b.fabrika },
+    { tur: "etiket", metin: "TAHSİLAT MAKBUZU" },
+    { tur: "bilgi", metin: fisZamani(b.zaman) },
+    { tur: "ad", metin: b.ad },
+    { tur: "satir", metin: "Alınan: " + tlYaz(b.kurus) },
+    { tur: "satir", metin: "Ödeme şekli: " + b.sekil },
+    { tur: "satir", metin: "Kalan borç: " + kalan },
+  ];
+  if (b.bakiye < 0) {
+    satirlar.push({ tur: "satir", metin: "Alacak: " + tlYaz(-b.bakiye) });
+  }
+  return satirlar;
+}
+
+export function makbuzYazdir(b) {
+  return satirlariYazdir(makbuzSatirlari(b));
+}
+
 export function ekstreFisiYazdir(b) {
+  return satirlariYazdir(ekstreFisSatirlari(b));
+}
+
+function satirlariYazdir(satirlar) {
   const alan = document.getElementById("fis-alan");
   if (!alan) {
     return false;
   }
   alan.textContent = "";
-  for (const s of ekstreFisSatirlari(b)) {
+  for (const s of satirlar) {
     const p = document.createElement("p");
     p.className = fisSatirSinifi(s);
     p.textContent = s.metin;

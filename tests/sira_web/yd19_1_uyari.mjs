@@ -168,7 +168,7 @@ E.cevrimdisiEkranSifirla();
   const kantar = readFileSync(join(js, "kantarPanel.js"), "utf8");
   const bakim = readFileSync(join(js, "bakim.js"), "utf8");
   // YD21 (B3): liste "Boş dönüşü beklenen araçlar" oldu, "1. Tartım kutusu" yok; boş liste metni yine yerden bağımsız.
-  check(kantar.includes("Şu an boş dönüşü beklenen araç yok. Dolu araç gelince yukarıdaki karttan kaydet."), "kantar boş liste metni yerden bağımsız");
+  check(kantar.includes("Şu an boş dönüşü beklenen araç yok. Dolu araç gelince plakayı ve brütü girip kaydet."), "kantar boş liste metni yerden bağımsız");
   check(!/[Ss]oldaki|[Ss]ağdaki/.test(kantar) && !/soldan makine/.test(bakim), "kantar ve bakımda Soldaki / sağdaki yok");
 }
 {
