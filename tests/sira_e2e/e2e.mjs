@@ -74,6 +74,12 @@ try {
   // ------------------------------------------------ ofis: giriş, anahtar oluştur
   const ofisCtx = await tarayici.newContext({ viewport: { width: 1366, height: 900 }, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
   const ofis = await ofisCtx.newPage();
+  // YD56: menünün katlı grupları açık başlar; katlanma e2e_yd53.mjs içinde sınanır.
+  await ofisCtx.addInitScript(() => {
+    localStorage.setItem("zd_menu_Müşteri ve stok", "1");
+    localStorage.setItem("zd_menu_Rapor ve işletme", "1");
+    localStorage.setItem("zd_menu_Yönetim", "1");
+  });
   izle(ofis, "ofis");
   await ofis.goto(SITE + "/yaghane/");
   await ofis.fill("#ad", "ofis1");
@@ -363,9 +369,9 @@ try {
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni&saha=0");
   await ofis.waitForSelector("html.panel-hazir #panel-nav a");
   await ofis.waitForFunction(() => document.documentElement.dataset.sayfa === "ozet");
-  check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Gösterge paneli")), "yeni görünüm Gösterge paneli ile açılır (T2)");
+  check(await ofis.locator('nav[aria-label="Ana menü"] a[aria-current="page"]').textContent().then((t) => t.includes("Ana sayfa")), "yeni görünüm Ana sayfa ile açılır (T2)");
   check(await ofis.locator("#v6-ust-kartlar").isVisible() && await ofis.locator("#panel-yan").isVisible(), "masaüstünde sol menü ve gösterge kartları (YD5: v6 üç kart)");
-  const sayfaAdlari = { ozet: "Gösterge paneli", teslim: "Teslim bekleyenler", bitenler: "Bitenler", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Sistem & Kullanım", sira: "Canlı sıra" };
+  const sayfaAdlari = { ozet: "Ana sayfa", teslim: "Teslim bekleyenler", bitenler: "Bitenler", ayarlar: "Ayarlar ve tarife", anahtar: "Fabrika anahtarı", kullanicilar: "Kullanıcılar", kullanim: "Sistem & Kullanım", sira: "Canlı sıra" };
   const sayfaOgesi = { ozet: "#v6-ust-kartlar", teslim: "#bitenler", bitenler: "#biten-tablo", ayarlar: "#ayar-form", anahtar: "#anahtar-icerik", kullanicilar: "#kullanici-form", kullanim: "#isabet", sira: "#tablo" };
   for (const [sayfa, ad] of Object.entries(sayfaAdlari)) {
     await ofis.click('#panel-nav a[href="#' + sayfa + '"]');
@@ -793,14 +799,14 @@ try {
   const netMetni = await ofis.textContent("#ozet-kasa-net");
   // YD17.4 (P4): kart "Çekmecedeki nakit" ve "Kart" ayrı satır; altta Alınan · Masraf · Net (alınan − masraf).
   check(
-    netMetni.includes("Çekmecedeki nakit") &&
+    netMetni.includes("Bugünkü nakit") &&
       netMetni.includes("1.200 TL") &&
       netMetni.includes("Kart: 0 TL") &&
       netMetni.includes("Alınan: 3.000 TL") &&
       netMetni.includes("Masraf: 1.800 TL") &&
       netMetni.includes("Net (alınan − masraf): 1.200 TL") &&
       (await ofis.locator(".panel-kasa-son tbody tr").count()) >= 3,
-    "Gösterge: Çekmecedeki nakit 1.200 TL · Kart: 0 TL · Alınan 3.000 · Masraf 1.800 · Net 1.200 ve son hareketler: " + netMetni
+    "Gösterge (dünden kalan yazılmadı): Bugünkü nakit 1.200 TL · Kart: 0 TL · Alınan 3.000 · Masraf 1.800 · Net 1.200 ve son hareketler: " + netMetni
   );
   // Gün sonu: ilk kapanış (açılış devri), fark ve fiş
   check((await ofis.textContent('#panel-nav a[href="#gunsonu"] .panel-rozet')).trim() === "açık", "Gün sonu rozeti: açık");
@@ -1038,7 +1044,7 @@ try {
   const hatDolu = await ofis.evaluate(() => Boolean(document.querySelector("#ozet-hat .panel-hat-simdi, #ozet-hat .panel-siradaki")));
   check(await ofis.locator("#ozet-hat").isVisible() === hatDolu && await ofis.locator("#v6-bekleyenler").isVisible() && await ofis.locator("#ozet-hafta").isVisible() && await ofis.locator("#v6-ozet-alt").isVisible(), "v6 gösterge: hat durumu (doluysa), bekleyenler, son 7 gün ve alt ızgara görünür");
   const v6Gruplar = await ofis.evaluate(() => [...document.querySelectorAll("#panel-nav .panel-grup")].map((p) => p.textContent));
-  const v6Sira = ["Günlük iş", "Para", "Müşteri", "Stok", "Rapor ve işletme", "Yönetim"];
+  const v6Sira = ["Günlük iş", "Para", "Müşteri ve stok", "Rapor ve işletme", "Yönetim"];
   check(v6Gruplar.every((g, i) => i === 0 || v6Sira.indexOf(g) > v6Sira.indexOf(v6Gruplar[i - 1])) && v6Gruplar[0] === "Günlük iş", "v6 menü grupları sırası: " + v6Gruplar.join(", "));
   check(await ofis.locator("#v6-ara-satir #ara").isVisible(), "v6 arama satırı mevcut #ara kutusu");
   check(await ofis.evaluate(() => [...document.querySelectorAll("[style]")].filter((e) => e.getAttribute("style").trim() !== "").length) === 0, "v6 sayfasında satır içi stil yok");
@@ -1069,8 +1075,8 @@ try {
   const ozetKonum = yerlesim.alanlar.find(a => a.ad === "net");
   const ustler = girisler.map((a) => a.ust);
   check(ozetKonum.ust !== null && ozetKonum.sol > girisler[0].sol && ozetKonum.ust <= girisler[0].ust, "Masaüstünde net özeti sağ üst sütunda");
-  check(ustler.every((u) => u !== null) && ustler.every((u, i) => i === 0 || u > ustler[i - 1]), "masaüstünde alanlar yukarıdan aşağı doğal sırada: " + JSON.stringify(yerlesim.alanlar));
-  check(girisler.every((a) => a.sol !== null && Math.abs(a.sol - yerlesim.alanlar[0].sol) <= 4), "masaüstünde giriş sütununda alanlar aynı hizada: " + JSON.stringify(yerlesim.alanlar.map((a) => a.sol)));
+  check(ustler.every((u) => u !== null) && ustler.every((u, i) => i === 0 || u > ustler[i - 1] || (girisler[i].ad === "kilo" && u === ustler[i - 1])), "masaüstünde alanlar yukarıdan aşağı doğal sırada: " + JSON.stringify(yerlesim.alanlar));
+  check(girisler.every((a) => a.ad === "kilo" || a.sol !== null && Math.abs(a.sol - yerlesim.alanlar[0].sol) <= 4), "masaüstünde giriş sütununda alanlar aynı hizada: " + JSON.stringify(yerlesim.alanlar.map((a) => a.sol)));
   check(yerlesim.alanlar[0].ust < yerlesim.yukseklik / 2 && yerlesim.odak === "y-ad", "isim kutusu en üstte, ekranın üst yarısında ve odakta (" + yerlesim.alanlar[0].ust + " / " + yerlesim.yukseklik + ")");
   check(!yerlesim.brutGorunur, "brüt / dara alanları yalnız Araçla tartılacak seçilince açılır");
   check(!yerlesim.ekAcik, "YD46: telefon, SMS ve QR açıklaması Ek bilgi altında kapalı başlar");
@@ -1120,7 +1126,7 @@ try {
   );
   await ofis.click('#panel-nav a[href="#gunsonu"]');
   await ofis.waitForSelector("#v6-gunsonu-kartlar > article");
-  check(await ofis.locator("#v6-gunsonu-kartlar > article").count() === 4 && await ofis.locator("#v6-gunsonu-serit .v6-serit-oge").count() === 3, "v6 gün sonu: dört kart ve üç öğeli kontrol şeridi");
+  check(await ofis.locator("#v6-gunsonu-kartlar > article").count() === 4 && await ofis.locator("#v6-gunsonu-serit .v6-serit-oge").count() === 4, "v6 gün sonu: dört kart ve dört öğeli kontrol şeridi");
   // YD17.4 (P2): Bugün veresiye (cari) kutusu 5 satırlı (toplam hesap, peşin, veresiye yazılan, eski borçtan toplanan, arttı/azaldı/değişmedi).
   const gsCariMetni = (await ofis.textContent("#v6-gs-cari")) || "";
   check(
@@ -1197,9 +1203,9 @@ try {
   await ofis.screenshot({ path: cikti + "/v6-15-raporlar.png", fullPage: true });
   check(await ofis.evaluate(() => [...document.querySelectorAll("[style]")].filter((e) => e.getAttribute("style").trim() !== "").length) === 0, "v6 para ve stok sayfalarında satır içi stil yok");
   // ------------------------------------------------ YD7: v6 yönetim (menü, Kayıtlar sekmesi, ayarlar, anahtar, kullanıcılar, sistem)
-  check(!(await ofis.locator('#panel-nav a[href="#kayitlar"]').isVisible()), "v6 menü: Kayıtlar öğesi gösterilmez");
+  check(await ofis.locator('#panel-nav a[href="#kayitlar"]').isVisible(), "v6 menü: Kayıtlar Rapor grubunda");
   check((await ofis.textContent('#panel-nav a[href="#kullanim"]')).includes("Sistem & Kullanım"), "v6 menü: Sistem & Kullanım");
-  check(!(await ofis.locator('#panel-nav a[href="#masraflar"]').isVisible()), "v6 menü: Masraflar öğesi gösterilmez");
+  check(await ofis.locator('#panel-nav a[href="#masraflar"]').isVisible(), "v6 menü: Masraflar Rapor grubunda");
   await ofis.click('#panel-nav a[href="#kasa"]');
   await ofis.waitForSelector('.panel-kasa-suz button[data-filtre="masraflar"]');
   check(await ofis.locator("#v6-masraf-dokum").count() === 0, "v6 kasa: Hepsi süzgecinde döküm bağlantısı yok");
@@ -1207,7 +1213,7 @@ try {
   await ofis.waitForSelector("#v6-masraf-dokum");
   await ofis.click("#v6-masraf-dokum");
   await ofis.waitForSelector("#masraf-toplam");
-  check(await ofis.evaluate(() => window.location.hash) === "#masraflar" && await ofis.locator('#panel-nav a[href="#kasa"][aria-current="page"]').count() === 1, "v6: Dönemlik masraf dökümü açılır, menüde Kasa seçili");
+  check(await ofis.evaluate(() => window.location.hash) === "#masraflar" && await ofis.locator('#panel-nav a[href="#masraflar"][aria-current="page"]').count() === 1, "v6: Dönemlik masraf dökümü açılır, menüde Masraflar seçili");
   await ofis.click('.panel-donem-suz button[data-donem="sezon"]');
   await ofis.waitForSelector('.panel-donem-suz button[data-donem="sezon"][aria-pressed="true"]');
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#masraflar");

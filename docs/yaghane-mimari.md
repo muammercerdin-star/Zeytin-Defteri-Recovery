@@ -1409,3 +1409,13 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - Ayarlar'da iptal edilen cihazlar katlı "İptal edilen cihazlar (N)" altındadır. Deneme satırları
   `goc-iptal-cihaz-temizle.sql` ile silinir; oturumları kalır ki eski tablet açılınca CIHAZ_IPTAL alıp anahtarını silsin.
+
+## YD53–57 · Ofis düzeni (zs-97)
+
+- Menü: "Günlük iş" ve "Para" hep açık; "Müşteri ve stok", "Rapor ve işletme", "Yönetim" katlanır (seçim `zd_menu_<grup>` ile cihazda saklanır). "Gösterge paneli"nin adı "Ana sayfa"; üstte hatta / sıradaki / teslim bekleyen kartları (`sabahKartlari`).
+- Kasa: "Dünden kalan para" en üstte; yazılınca kapanır, "Düzelt" ile açılır. Yazılmadıysa kart "Bugünkü nakit" der. Masraf türü seçilmeden kayıt yapılmaz.
+- Teslim: 1201 px ve üstünde "Tamamı nakit / kart / veresiye" düğmeleri hesap özetindedir. Yeşil bidon ve yuvarlama hep görünür; ödeme bidonların üstüne çıkmaz.
+- Teslimi geri alma sorusu ödeme türünü ve tutarı söyler (`teslimGeriSorusu`).
+- Kantar: plaka ve brüt yan yana; yapışkan kaydet satırı yalnız `.kantar-giris-alt` içinde hareket eder, kutuları örtmez. 700 px ve altında yapışkan değildir.
+- Bildirimdeki "Yağı yaz" sayfa açıldıktan sonra ilgili sıranın yağ kutusuna odaklanır (`bitenYaginaOdaklan`).
+- Sınama: `tests/sira_e2e/e2e_yd53.mjs`.

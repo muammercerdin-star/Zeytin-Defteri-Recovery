@@ -347,13 +347,13 @@ try {
     return {
       olcu: { sag: tutar.right, kap: kap.right, yuk: metin.height, kaydirma: tablo.closest(".tablo-kutu").scrollWidth - tablo.closest(".tablo-kutu").clientWidth },
       tutarTamGorunur: tutar.right <= kap.right + 2 && metin.height <= 30,
-      siraDogru: kart.top < tablo.getBoundingClientRect().top && tablo.getBoundingClientRect().top < devir.top,
+      siraDogru: kart.top < tablo.getBoundingClientRect().top && devir.top < tablo.getBoundingClientRect().top,
       gsAnaDegil: Boolean(gs && !gs.classList.contains("ana")),
     };
   });
   await p.screenshot({ path: EK + "/y46-kasa.png", fullPage: true });
   check(kasaKontrol.tutarTamGorunur, "Kasa Tutar sütunu 1366x768'de tam görünür ve kırılmaz " + JSON.stringify(kasaKontrol.olcu));
-  check(kasaKontrol.siraDogru, "Kasa sırası: para kutuları → hareketler → devir");
+  check(kasaKontrol.siraDogru, "Kasa sırası: dünden kalan ve para kutuları → hareketler");
   check(kasaKontrol.gsAnaDegil, "Gün sonuna git ana renk değil");
 
   // Tahsilat: kayıttan sonra liste yavaş yenilenirken ikinci dokunuş ikinci tahsilat açmaz

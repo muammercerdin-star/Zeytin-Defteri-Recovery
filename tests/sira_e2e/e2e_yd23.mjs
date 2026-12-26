@@ -47,7 +47,7 @@ const teslim=async(kod,nakit,ver)=>{
  await p.fill("#teslim-nakit",String(nakit));await p.fill("#teslim-veresiye",String(ver));await p.waitForTimeout(400);
  if(await p.isDisabled("#teslim-et-yazdir")){console.log("PASIF",(await p.textContent(".panel-hesap")).slice(0,300));await cek("hata-teslim");}
  await p.click("#teslim-et-yazdir");await p.waitForFunction(()=>location.hash==="#teslim");};
-const masraf=async(tl,n)=>{await p.click("#ust-masraf-gir");await p.waitForSelector("#kasa-masraf-tutar");await p.fill("#kasa-masraf-tutar",String(tl));await p.fill("#kasa-masraf-not",n);await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(1200);};
+const masraf=async(tl,n)=>{await p.click("#ust-masraf-gir");await p.waitForSelector("#kasa-masraf-tutar");await p.fill("#kasa-masraf-tutar",String(tl));await p.fill("#kasa-masraf-not",n);await p.locator(".panel-hizli-masraf").getByRole("button",{name:"Mazot"}).click();await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(1200);};
 
 
 
@@ -67,13 +67,13 @@ await p.click(".panel-atlanan-gun button");await p.waitForTimeout(1200);check((a
 check((await p.locator(".panel-atlanan-gun").count())===0,"atlanan günün kendisinde uyarı yok");
 // 2) büyük masraf
 await don("kasa");
-for(const x of ["","0","-50"]){await p.fill("#kasa-masraf-tutar",x);await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(250);}
+await p.locator(".panel-hizli-masraf").getByRole("button",{name:"Mazot"}).click();for(const x of ["","0","-50"]){await p.fill("#kasa-masraf-tutar",x);await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(250);}
 check((await say("kasa_hareket"))===0,"boş, 0 ve eksi masraf yazılmaz");
 await p.fill("#kasa-masraf-tutar","180000");await p.dblclick("#kasa-masraf-kaydet");await p.waitForTimeout(500);
 check((await say("kasa_hareket"))===0&&(await T("[data-tutar-onay]")).includes("180.000 TL yazdın"),"180.000 TL sorulur, çift tık onay sayılmaz");await cek("y23-buyuk");
 await p.fill("#kasa-masraf-tutar","1800");check((await p.locator("[data-tutar-onay]").count())===0&&(await T("#kasa-masraf-kaydet"))==="Masrafı kaydet","tutar değişince soru kalkar");
 await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(1200);check((await say("kasa_hareket"))===1,"1.800 TL sormadan yazılır");
-await p.fill("#kasa-masraf-tutar","60000");await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(900);await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(1200);check((await say("kasa_hareket"))===2,"ikinci basışta yazılır");
+await p.locator(".panel-hizli-masraf").getByRole("button",{name:"Mazot"}).click();await p.fill("#kasa-masraf-tutar","60000");await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(900);await p.click("#kasa-masraf-kaydet");await p.waitForTimeout(1200);check((await say("kasa_hareket"))===2,"ikinci basışta yazılır");
 // 3) teslim süzgeci ve hızlı kart
 const a=await ekle("Deneme Altı",1000,20);await bitir(a,200);const c=await ekle("Deneme Yedi",500,10);await bitir(c,0);
 await don("teslim");const gor=()=>p.$$eval("#biten-tablo tr",(l)=>l.filter((t)=>t.offsetParent&&t.dataset.siraId).map((t)=>t.dataset.yag));
