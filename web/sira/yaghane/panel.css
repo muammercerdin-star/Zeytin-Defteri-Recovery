@@ -1518,7 +1518,7 @@ html.yeni-panel .panel-hesap .panel-tamami:not(.gizli) {
   gap: 6px;
   margin: 6px 0;
 }
-html.yeni-panel .panel-hesap #teslim-tamami-veresiye { margin-left: 8px; }
+html.yeni-panel .panel-hesap .panel-tamami button { min-width: 0; }
 html.yeni-panel[data-sayfa="teslim-et"] .panel-tamami button { min-height: 58px; font-size: 16px; }
 html.yeni-panel[data-sayfa="teslim-et"] .panel-odeme-ayar { min-height: 48px; }
 html.yeni-panel[data-sayfa="teslim-et"] .panel-odeme-ayar button { font-size: 14px; min-height: 44px; }
@@ -1539,7 +1539,7 @@ html.yeni-panel .teslim-geri p { margin: 0; white-space: normal; }
 html.yeni-panel #tablo td.islem-h { vertical-align: top; }
 html.yeni-panel body.ofis40 #tablo .islemler:has(.baslat) {
   justify-content: flex-start;
-  width: 180px;
+  max-width: 180px;
   flex-wrap: wrap;
 }
 html.yeni-panel body.ofis40 #tablo .menu button { white-space: normal; }
@@ -1557,12 +1557,53 @@ html.yeni-panel #tablo .menu summary {
   text-align: center;
 }
 html.yeni-panel #tablo .menu-iptal-satir { border-top: 1px solid #af8379; padding-top: 12px; }
-html.yeni-panel #kantar-giris-form .panel-kantar-kaydet-satir {
-  position: sticky;
-  bottom: 0;
-  padding-block: 8px;
-  background: white;
-  z-index: 2;
+html.yeni-panel #kantar-sayfa-kap.kantar-sade {
+  row-gap: 8px;
+}
+html.yeni-panel #kantar-gosterge.panel-kantar-ust-tek,
+html.yeni-panel #kantar-bugun {
+  padding: 4px 12px;
+}
+html.yeni-panel #kantar-giris-kart {
+  padding: 8px 12px;
+}
+html.yeni-panel #kantar-giris-kart .panel-kasa-baslik,
+html.yeni-panel #kantar-giris-kart .panel-kantar-secim,
+html.yeni-panel #kantar-giris-kart .panel-kantar-secim-aciklama {
+  margin: 2px 0;
+}
+html.yeni-panel #kantar-giris-kart .panel-kantar-secim {
+  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html.yeni-panel #kantar-giris-kart .panel-kantar-secim-dugme {
+  padding: 4px;
+  min-height: 44px;
+  font-size: 15px;
+  white-space: normal;
+}
+html.yeni-panel #kantar-giris-form,
+html.yeni-panel #kantar-giris-form .panel-kasa-alan,
+html.yeni-panel #kantar-giris-form .panel-kantar-brut-satir {
+  gap: 4px;
+}
+html.yeni-panel #kantar-giris-form .kantar-giris-alt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+html.yeni-panel #kantar-giris-form label {
+  margin: 0;
+}
+@media (min-width: 1200px) {
+  html.yeni-panel #kantar-gosterge.panel-kantar-ust-tek {
+    grid-column: 1;
+  }
+  html.yeni-panel #kantar-gosterge.panel-kantar-ust-tek + #kantar-bugun {
+    grid-column: 2;
+    align-self: stretch;
+    align-items: center;
+  }
 }
 @media (min-width: 701px) {
   html.yeni-panel .kantar-ilk-satir {
@@ -1602,6 +1643,79 @@ html.yeni-panel.saha-modu #ozet-sabah { display: none; }
 html.yeni-panel .panel-yan .panel-kullanici { margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid #536878; }
 html.yeni-panel #ozet-sabah { order: -1; margin-bottom: 16px; }
 html.yeni-panel #ozet-sabah button { min-height: 46px; }
+
+/* YD57 */
+html.yeni-panel #ozet-sabah button.teslim-et {
+  background: #125b96;
+  border-color: #125b96;
+  color: white;
+}
+html.yeni-panel #ureticiler-yeni.kucuk {
+  width: auto;
+  justify-self: start;
+  align-self: start;
+  background: white;
+  color: #253726;
+  min-height: 44px;
+  font-size: 15px;
+}
+@media (max-width: 767px) {
+  html.yeni-panel body.ofis40 #bitenler #biten-tablo td.ad {
+    flex: 1 0 100%;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+}
+html.yeni-panel.v6[data-sayfa="kantar"] .panel-ust,
+html.yeni-panel.v6[data-sayfa="kantar"] .v6-ara-satir,
+html.yeni-panel.v6[data-sayfa="uretici"]:has(#tahsilat-kaydet) .panel-ust,
+html.yeni-panel.v6[data-sayfa="uretici"]:has(#tahsilat-kaydet) .v6-ara-satir {
+  margin-bottom: 4px;
+}
+html.yeni-panel .panel-islemler-kart:has(#tahsilat-kaydet) {
+  padding-block: 8px;
+}
+html.yeni-panel .panel-islemler-kart:has(#tahsilat-kaydet) h3,
+html.yeni-panel .panel-islemler-kart:has(#tahsilat-kaydet) h4,
+html.yeni-panel .panel-islemler-kart:has(#tahsilat-kaydet) label {
+  margin-block: 0;
+}
+html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form:has(#tahsilat-kaydet) {
+  margin-top: 4px;
+}
+html.yeni-panel[data-sayfa="kantar"] #mesajlar:empty {
+  display: none;
+}
+@media (min-width: 701px) {
+  /* Yapışkan satır yalnız alt bölümde hareket eder, tartım kutularını örtemez. */
+  html.yeni-panel #kantar-giris-form .panel-kantar-kaydet-satir {
+    position: sticky;
+    bottom: 0;
+    background: white;
+  }
+  html.yeni-panel #kantar-eslesme:not(.gizli):has(> .not + button:last-child) {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 8px;
+  }
+  html.yeni-panel #kantar-giris-form .kantar-ilk-satir:has(.panel-kantar-al) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 6px;
+  }
+  html.yeni-panel #kantar-giris-form .panel-kantar-brut-satir > .panel-kasa-alan {
+    flex-basis: 145px;
+  }
+  html.yeni-panel #kantar-giris-form .panel-kantar-al {
+    max-width: 94px;
+    padding: 2px 6px;
+    white-space: normal;
+  }
+}
+/* Son satırdaki yağ kutusu da ekranın ortasına kaydırılabilsin. */
+html.yeni-panel[data-sayfa="bitenler"] #bitenler:has(.yag-giris) {
+  margin-bottom: 50vh;
+}
 
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
 html.yeni-panel .uretici-tel-maske { display: block; font-size: 14px; color: var(--p-soluk); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }

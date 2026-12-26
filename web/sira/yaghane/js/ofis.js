@@ -808,6 +808,28 @@ function bittiYap(s, dugmeEl = null) {
   return islem(yol + "bitti", kontrol, "Bitti · kod " + s.kod, dugmeEl);
 }
 
+function bitenYaginaOdaklan(id) {
+  const yagiAc = async () => {
+    if (location.hash !== "#bitenler") {
+      return;
+    }
+    durum.acik = id;
+    await ciz(true);
+    requestAnimationFrame(() => {
+      const kutu = document.querySelector('#biten-tablo tr[data-sira-id="' + id + '"] .yag-giris');
+      if (kutu && location.hash === "#bitenler") {
+        kutu.focus({ preventScroll: true });
+        kutu.scrollIntoView({ block: "center" });
+      }
+    });
+  };
+  if (location.hash === "#bitenler") {
+    void yagiAc();
+  } else {
+    window.addEventListener("hashchange", yagiAc, { once: true });
+  }
+}
+
 /** YD24: satırdan "Bitti": satır listeden kalkınca ne olduğu ve "Yağı yaz" yolu bildirimde görünür (sayfa değişmez). */
 async function bittiYapBildir(s, dugmeEl) {
   const r = await bittiYap(s, dugmeEl);
@@ -834,10 +856,7 @@ async function bittiYapBildir(s, dugmeEl) {
           mesajGoster("Kayıt değişti. Bitenler’i kontrol edin.", "uyari");
           return;
         }
-        durum.acik = s.id;
-        ciz(true).then(() => {
-          requestAnimationFrame(() => document.querySelector("#biten-tablo .yag-giris")?.focus());
-        });
+        bitenYaginaOdaklan(s.id);
       },
     });
   }

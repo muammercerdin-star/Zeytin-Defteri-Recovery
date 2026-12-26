@@ -3027,7 +3027,7 @@ function ureticilerCiz(kap) {
   const l = k.liste;
   const ust = el("div", "panel-kasa-arac");
   const ara = etiketliGiris("Üretici ara (ad ya da köy)", "ureticiler-ara", l.ara, { yer: "örn. Yukarıköy" });
-  const yeni = dugme("+ Yeni üretici", "ana", () => {
+  const yeni = dugme("+ Yeni üretici", bant ? "kucuk" : "ana", () => {
     l.yeniAcik = !l.yeniAcik;
     ureticilerCiz(kap);
     const ilk = document.getElementById("ureticiler-yeni-ad");

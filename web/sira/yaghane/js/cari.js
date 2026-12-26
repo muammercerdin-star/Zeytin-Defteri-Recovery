@@ -1707,5 +1707,15 @@ export function teslimGeriSorusu(odeme) {
   if (!odeme?.okunabilir || !Number.isSafeInteger(kurus) || kurus <= 0) {
     return "Teslim geri alınsın mı?";
   }
-  return tlYaz(kurus) + " kasadan çıkacak. Geri alınsın mı?";
+  const odemeler = odeme.odemeler ?? [{ sekil: "nakit", kurus }];
+  const cumleler = odemeler.map(o => {
+    const tutar = tlYaz(o.kurus);
+    if (o.sekil === "nakit") {
+      return tutar + " kasadan çıkacak.";
+    }
+    const tur = ODEME_KISA_AD[o.sekil];
+    return tutar + (tur ? " " + tur : "") + " tahsilatı geri alınacak.";
+  });
+  cumleler.push("Geri alınsın mı?");
+  return cumleler.join(" ");
 }

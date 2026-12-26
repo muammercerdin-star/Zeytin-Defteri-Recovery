@@ -704,7 +704,7 @@ function siradakiKarti(siradaki) {
     alt += " · gönderilmeyi bekliyor";
   }
   k.append(el("p", "panel-saha-alt", alt));
-  const b = dugme("Sırayı başlat", "ana panel-saha-dugme", () => baslatTik(siradaki, b));
+  const b = dugme("Sıkımı başlat", "ana panel-saha-dugme", () => baslatTik(siradaki, b));
   b.id = "saha-siradaki-baslat";
   if (siradaki.gecici) {
     b.disabled = true;
@@ -806,14 +806,18 @@ function bekleyenlerBolumu(bekleyenler) {
       alt += " · gönderilmeyi bekliyor";
     }
     bilgi.append(el("span", null, alt));
+    li.append(no, bilgi);
+    liste.append(li);
+    if (x === bekleyenler[0]) {
+      continue;
+    }
     const b = dugme("Başlat", "ana panel-saha-satir-dugme", () => baslatTik(x, b));
     if (x.gecici) {
       b.disabled = true;
     } else {
       hatDugmesi(b);
     }
-    li.append(no, bilgi, b);
-    liste.append(li);
+    li.append(b);
   }
   bolum.append(liste);
   return bolum;

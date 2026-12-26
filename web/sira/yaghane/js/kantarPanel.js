@@ -2185,7 +2185,9 @@ function girisTartimKarti() {
   kaydetSatir.append(kaydet);
   const ilkSatir = el("div", "kantar-ilk-satir");
   ilkSatir.append(plaka.sar, eslesmeKap, brutSatir);
-  form.append(ilkSatir, tahmini.sar, netOnizleme, hataEl, detay, otoFisEtiket, brutOnayKap, kaydetSatir);
+  const alt = el("div", "kantar-giris-alt");
+  alt.append(detay, otoFisEtiket, brutOnayKap, kaydetSatir);
+  form.append(ilkSatir, tahmini.sar, netOnizleme, hataEl, alt);
   kart.append(form);
   // YD21 (B5): kayıt onayı kaydet düğmesinin hemen altında (ekranın üstünde değil).
   if (kp.sonOnay && kp.sonOnay.tur === "giris") {

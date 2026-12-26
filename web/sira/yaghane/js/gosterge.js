@@ -418,7 +418,7 @@ export function sabahKartlari(veri, adlar, yardim, destek) {
   }
   if (ilk && !destek) {
     if (ilk.hazir) {
-      const ver = dugme("Teslim et", "ana destek-yasak", () => {
+      const ver = dugme("Teslim et", "ana teslim-et destek-yasak", () => {
         return yardim.teslimEt(ilk.ham, "/api/yaghane/sira/" + ilk.id + "/", ver);
       });
       bekleyen.append(ver);
