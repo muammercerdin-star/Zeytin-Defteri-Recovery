@@ -1509,6 +1509,24 @@ html.yeni-panel button.tehlike.uzak { margin-inline: 16px; }
   html.yeni-panel .panel-kasa-hareketler td.tutar { font-size: 18px; text-align: right; }
 }
 
+
+html.yeni-panel .panel-hesap .panel-tamami:not(.gizli) {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 6px;
+  margin: 6px 0;
+}
+html.yeni-panel .panel-hesap #teslim-tamami-veresiye { margin-left: 8px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-tamami button { min-height: 58px; font-size: 16px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-odeme-ayar { min-height: 48px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-odeme-ayar button { font-size: 14px; min-height: 44px; }
+html.yeni-panel .hesap-eylemler { display: contents; }
+html.yeni-panel .teslim-litre { display: grid; color: white; gap: 4px; }
+html.yeni-panel .teslim-litre strong { font-size: 28px; }
+html.yeni-panel .panel-hesap #teslim-fissiz,
+html.yeni-panel .panel-hesap #teslim-yalniz-kaydet { color: white; background: #203949; }
+html.yeni-panel .panel-hesap #teslim-yalniz-kaydet { border-top: 2px solid #acc3cc; margin-top: 4px; }
+
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
 html.yeni-panel .uretici-tel-maske { display: block; font-size: 14px; color: var(--p-soluk); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 html.yeni-panel .panel-tel-kart .uretici-tel-maske { display: inline-block; font-size: 18px; color: inherit; margin-right: 8px; }

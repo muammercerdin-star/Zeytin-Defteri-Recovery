@@ -1784,6 +1784,10 @@ function ucretKarti(s) {
   };
   karisikGoster();
   t.el.karisikKutu = karisik.kutu;
+  t.el.litreUyari = el("span", "hata");
+  t.el.litreUyari.id = "teslim-litre-uyari";
+  karisik.giris.setAttribute("aria-describedby", t.el.litreUyari.id);
+  karisik.kutu.append(t.el.litreUyari);
   const uyari = el("p", "panel-kasa-tarife");
   uyari.setAttribute("aria-live", "polite");
   t.el.tarife = uyari;
@@ -1815,10 +1819,14 @@ function kendiKabiniHesapla(s, girisler) {
 
 export function bidonBilgisi(s, fiyat) {
   const d = s.dolum;
-  const getirilen = Number(s.bidon_adet);
+  const turAdedi = s.bidonlar?.reduce((n, b) => n + Number(b.getirilen || 0), 0);
+  const getirilen = turAdedi || Number(s.bidon_adet);
   const satirlar = ["Müşteri getirdi · " + (getirilen > 0 ? getirilen : "yazılmamış")];
   if (!d) {
-    return { satirlar, uyari: "Yağcı bidon girmemiş, müşteriye sorun." };
+    const uyari = getirilen > 0
+      ? "Müşteri " + getirilen + " bidon getirdi. Yağcı dolanı girmemiş, kaçı doldu, sorun."
+      : "Yağcı bidon girmemiş, müşteriye sorun.";
+    return { satirlar, uyari };
   }
   const dolan = Number(d.dolu_adet || 0) + (d.yarim_lt > 0 ? 1 : 0);
   const adet = Number(d.yesil_fabrika_adet || 0);
@@ -1885,7 +1893,9 @@ function dagitimKarti(s) {
   if (t.kaplar) {
     kutu.replaceChildren(el("strong","","Bidonlar"));
     if (!s.bidonlar?.length && s.bidon_adet) kutu.append(el("p","","Getirdi "+s.bidon_adet+" bidon"));
-    if (!s.dolum) kutu.append(el("p","uyari","Yağcı bidon girmemiş, müşteriye sorun."));
+    if (!s.dolum) {
+      kutu.append(el("p", "uyari", bilgi.uyari));
+    }
     const diger = el("details");
     diger.append(el("summary","","Başka bidon ekle ▾"));
     t.el.kapStok = new Map();
@@ -2140,7 +2150,9 @@ function odemeKarti(s) {
   yuvarlamaNot.setAttribute("role", "status");
   t.el.yuvarlamaNot = yuvarlamaNot;
   const kutular = el("div", "panel-odeme-kutular");
-  kutular.append(dugmeler, ayarlar, satir);
+  t.el.tamamiGrup = dugmeler;
+  t.el.solYer = el("div");
+  kutular.append(t.el.solYer, ayarlar, satir);
   t.el.odemeKutular = kutular;
   const yagParaYok = el("p", "not panel-yag-para-yok gizli", "Sıkım ücreti yağ ile ödeniyor; para tahsilatı gerekmiyor.");
   yagParaYok.id = "teslim-yag-para-yok";
@@ -2374,15 +2386,53 @@ function hesapSatiri(liste, ad, deger, sinif) {
   liste.append(satir);
 }
 
+const genisTeslim = globalThis.matchMedia?.("(min-width: 1201px)");
+
+function odemeYerlestir() {
+  const alan = k.t?.el;
+  if (!alan?.sagYer || !alan.tamamiGrup) {
+    return;
+  }
+  const hedef = genisTeslim?.matches ? alan.sagYer : alan.solYer;
+  if (alan.tamamiGrup.parentNode !== hedef) {
+    const odak = document.activeElement;
+    const koru = alan.tamamiGrup.contains(odak);
+    hedef.replaceChildren(alan.tamamiGrup);
+    if (koru) {
+      odak.focus({ preventScroll: true });
+    }
+  }
+}
+genisTeslim?.addEventListener?.("change", odemeYerlestir);
+
 function hesapCiz(s, h) {
   const t = k.t;
   const kap = t.el.hesap;
-  kap.textContent = "";
-  kap.append(el("h3", "panel-hesap-baslik", "Hesap özeti"));
-  const govde = el("div", "panel-hesap-govde");
-  const liste = el("div", "panel-hesap-liste");
+  const alan = t.el;
+  if (alan.govdeKap !== kap) {
+    alan.govdeKap = kap;
+    const govde = el("div", "panel-hesap-govde");
+    alan.ustListe = el("div", "panel-hesap-liste");
+    alan.sagYer = el("div");
+    alan.altListe = el("div", "panel-hesap-liste");
+    govde.append(alan.ustListe, alan.sagYer, alan.altListe);
+    alan.eylemler = el("div", "hesap-eylemler");
+    kap.replaceChildren(el("h3", "panel-hesap-baslik", "Hesap özeti"), govde, alan.eylemler);
+  }
+  odemeYerlestir();
+  alan.tamamiGrup.classList.toggle("gizli", h.paraKutulariGizli);
+  alan.ustListe.replaceChildren();
+  alan.altListe.replaceChildren();
+  let liste = alan.ustListe;
+  const litreHata = h.ucret.sekil === "karisik" && !h.ucret.yagOdeme && h.ucret.hatalar[0];
+  alan.litreUyari.textContent = litreHata || "";
+  alan.litreUyari.hidden = !litreHata;
   const fiyat = String(yuvarla2(h.ucretKg || 0)).replace(".", ",");
   if (h.ucret.sekil === "yag") {
+    const baslik = el("div", "teslim-litre");
+    baslik.append(el("strong", null, "Teslim " + litreYaz(h.ucret.teslimYag)));
+    baslik.append(el("span", null, "çıkan " + litreYaz(s.yag_kg).slice(0, -3) + " − hak " + litreYaz(h.ucret.yagOdeme).slice(0, -3)));
+    liste.append(baslik);
     hesapSatiri(liste, "Sıkım ücreti (yağ ile)", litreYaz(h.ucret.yagOdeme));
   } else if (h.ucret.sekil === "karisik") {
     hesapSatiri(liste, "Sıkım ücreti (" + kg(s.kg).replace(" kg", "") + " kg × " + fiyat + ")", tlYaz(h.ucret.tarifeKurus));
@@ -2410,8 +2460,9 @@ function hesapCiz(s, h) {
   }
   const onceYazi = !t.ureticiId && !t.otomatik ? "— (üretici seçilmedi)" : h.once ? bakiyeYaz(h.once) : "0 TL";
   hesapSatiri(liste, "Önceki bakiye", h.onceEksik > 0 ? "Bilinmiyor" : onceYazi);
-  const toplamMetin = h.onceEksik > 0 ? "Bilinmiyor" : tlYaz(h.ozet.toplam);
+  const toplamMetin = litreHata ? "—" : h.onceEksik > 0 ? "Bilinmiyor" : tlYaz(h.ozet.toplam);
   hesapSatiri(liste, "Toplam", toplamMetin, "toplam");
+  liste = alan.altListe;
   for (const [ad, adi] of Object.entries(ODEME_SEKILLERI)) {
     if (h.ozet[ad] > 0) {
       hesapSatiri(liste, adi.replace(" (POS)", "") + " alınan", tlYaz(h.ozet[ad]), "alinan");
@@ -2422,8 +2473,6 @@ function hesapCiz(s, h) {
   }
   hesapSatiri(liste, h.ozet.veresiye < 0 ? "Hesapta kalan alacak" : "Veresiye yazılacak", h.onceEksik > 0 ? "Bilinmiyor" : tlYaz(Math.abs(h.ozet.veresiye)), "cari");
   hesapSatiri(liste, "Teslim edilecek yağ", teslimYagSatirMetni(h.ucret.teslimYag, sayiOku(h.dag.emanet), ayar().yag_birimi), "yag");
-  govde.append(liste);
-  kap.append(govde);
   const alt = el("div", "panel-hesap-alt");
   const altOzet = el("div", "panel-hesap-alt-ozet");
   altOzet.append(el("span", null, "Toplam"), el("strong", null, toplamMetin));
@@ -2449,7 +2498,7 @@ function hesapCiz(s, h) {
   kaydet.disabled = t.gonderiliyor || h.engel.length > 0;
   const ikinciller = el("div", "panel-hesap-ikinciller");
   ikinciller.append(fissiz, kaydet);
-  kap.append(alt, ikinciller);
+  alan.eylemler.replaceChildren(alt, ikinciller);
 }
 
 function kayitliHesapCiz(s) {
