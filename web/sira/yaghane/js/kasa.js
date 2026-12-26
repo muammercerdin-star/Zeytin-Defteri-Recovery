@@ -2177,7 +2177,7 @@ function teslimGuncelle() {
   if (t.el.tarife) {
     t.el.tarife.classList.toggle("uyari", hSon.ucret.tarifeAlti);
     if (hSon.ucret.tarifeAlti) {
-      t.el.tarife.textContent = fiyat + " TL/kg altına indiniz. Patrona uyarı gider.";
+      t.el.tarife.textContent = "Uygulanan ücret " + String(hSon.ucret.uygulananKgUcret).replace(".", ",") + " TL/kg, tarifenin (" + fiyat + " TL/kg) altında. Patrona uyarı gider.";
     } else {
       t.el.tarife.textContent = fiyat + " TL/kg altına inerseniz patrona uyarı gider.";
     }

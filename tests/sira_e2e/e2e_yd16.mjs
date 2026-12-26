@@ -271,6 +271,11 @@ try {
 
   const yesilMetin = await dolum.textContent("#yi-durum-kutu");
   check(yesilMetin.includes("tank ile tutuyor"), "Y2: 4×55 + 28 + 32 = 280 lt yeşil tutar kutusu");
+  // YD48: getirilen sayı yazılmamış; cevap verilmeden ilerlenmez
+  await ekranDenetle(dolum, "Y2-kac-fabrikadan");
+  await dolum.click("#yi-y2-devam");
+  check((await dolum.locator("#yi-onayla-gonder").count()) === 0, "YD48: bidon sorusu cevapsızken ilerlenmez");
+  await dolum.click("#yi-y2-hicbiri");
   await ekranDenetle(dolum, "Y2");
 
   // Y4: onay özeti
@@ -313,6 +318,7 @@ try {
   for (let i = 0; i < 3; i++) {
     await dolum.click("[data-yi-dolu-arti]");
   }
+  await dolum.click("#yi-y2-hicbiri");
   const farkDugme1 = await dolum.textContent("#yi-y2-devam");
   check(farkDugme1.includes("Tank doğru"), "Y2: farkta ana düğme 'Tank doğru'");
   // YD37: hızlı çift dokunuş uyarıyı geçmez; fark düzelince eski uyarı kalkar.
