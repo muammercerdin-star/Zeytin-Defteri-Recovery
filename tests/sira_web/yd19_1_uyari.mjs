@@ -2,7 +2,7 @@
 // - YD19 çevrimdışı satırı görünürken tazelik.js'in "Bağlantı yok" bandı gizlenir; "Başlat/Bitti kapalı" satırın sonuna
 //   ve açılır ayrıntıya taşınır.
 // - Satır görünmezken (saha, satır kurulmamış) "Bağlantı yok" bandı eskisi gibi çalışır.
-// - Kantar ve bakım metinleri yerden bağımsız ("Soldaki / sağdaki" yok); sürüm zs-90.
+// - Kantar ve bakım metinleri yerden bağımsız ("Soldaki / sağdaki" yok); sürüm zs-91.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -173,8 +173,8 @@ E.cevrimdisiEkranSifirla();
 }
 {
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SURUM, "zs-90", "surum.js = zs-90");
-  check(sw.includes('const SURUM = "zs-90";'), "sw.js = zs-90");
+  esit(SURUM, "zs-91", "surum.js = zs-91");
+  check(sw.includes('const SURUM = "zs-91";'), "sw.js = zs-91");
 }
 
 if (bad) {

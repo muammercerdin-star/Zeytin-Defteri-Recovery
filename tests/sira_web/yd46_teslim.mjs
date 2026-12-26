@@ -6,7 +6,7 @@
 // - İş 5: küsurat yuvarlama (kuruş tamsayı), tek ödeme güncelleme/geri alma, 100 TL altı küsurat sebebi, şifreli istek
 // - İş 6: arama özet gizleme, liste kendiliğinden açılmaz, teslim dönüşünde arama korunur, odak koruma, +N kart daha
 // - İş 7: Kasa Tutar/sıra, Yeni müşteri Ek bilgi & Sıra no / önünde kişi, menü İptal, üretici tahsilat düğmesi
-// - Sürüm zs-90, CSP ve güvenlik
+// - Sürüm zs-91, CSP ve güvenlik
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -75,6 +75,19 @@ function esit(a, b, m) {
   const ozBorclu = C.hesapOzeti(ucretYuv.paraKurus, 0, 100000, { nakit: 390000, kart: 0, havale: 0, veresiye: 0 });
   esit(ucretYuv.paraKurus, 290000, "bu işin ücreti 2.900 TL");
   esit(ozBorclu.toplam, 390000, "eski borç 1.000 TL değişmez, toplam 3.900 TL");
+
+  // YD47: düz hesap (alttaki 500 TL; en çok 200 TL ve hesabın %10'u)
+  const duz = (tl, ek = {}) => C.duzHesapHesabi({ sekil: "para", paraTarifeKurus: tl * 100, ambalajKurus: 0, ...ek });
+  esit(duz(3600).etiket, "3.500 TL'ye yuvarla (−100 TL)", "3.600 → 3.500");
+  esit(duz(4200).etiket, "4.000 TL'ye yuvarla (−200 TL)", "4.200 → 4.000");
+  esit(duz(1100).hedefKurus, 100000, "1.100 → 1.000 (tam %10)");
+  esit(duz(4190).farkKurus, 19000, "4.190 → 4.000 (100'lük düğmenin yanında)");
+  esit([4300, 1200, 600, 4000, 500, 300, 0].map((x) => duz(x).uygun).join(","), Array(7).fill("false").join(","), "çok indirim, düz tutar ve küçük hesapta düğme yok");
+  esit(duz(4090).uygun, false, "100'lük düğme de 4.000'e iniyorsa ikinci düğme çıkmaz");
+  esit(duz(3600, { sekil: "yag" }).uygun, false, "yağ ile ödemede düz hesap yok");
+  esit(duz(3600, { ambalajKurus: 55000 }).hedefKurus, 400000, "3.600 + 550 bidon → 4.000");
+  esit(duz(50, { ambalajKurus: 360000 }).uygun, false, "indirim para ücretini aşamaz");
+  esit(C.indirimSebepCoz(20000, C.DUZ_HESAP_SEBEP).gecerli, true, "düz hesap sebebi 100 TL üstünde geçerli");
 
   // Tamamı nakit + yuvarla → 2.900; geri alınca 2.948
   const g1 = C.yuvarlamaOdemeGuncelle({ nakit: 294800, kart: 0, havale: 0, veresiye: 0 }, 294800, 290000);
@@ -393,7 +406,7 @@ function esit(a, b, m) {
   esit(M.yeniSiraSonucMetni(8, 10, "Ali Y.", "4821"), "✓ Sıra no 8 · önünde 10 kişi · Ali Y. · kod 4821 ", "Sıra no 8 · önünde 10 kişi");
 }
 
-// ===================================================================== 4) Statik CSP, sürüm zs-90 ve kaynak denetimleri
+// ===================================================================== 4) Statik CSP, sürüm zs-91 ve kaynak denetimleri
 {
   const kasaJs = oku(js, "kasa.js");
   const ofisJs = oku(js, "ofis.js");
@@ -425,8 +438,8 @@ function esit(a, b, m) {
   check(kdJs.includes('baglanti("#gunsonu", "Gün sonuna git", "dugme-bag panel-gunsonu-bag")') && !kdJs.includes('"Gün sonuna git", "dugme-bag ana"'), "Kasa Gün sonuna git ana renk değil");
   check(panelCss.includes('html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt') && panelCss.includes("min-height: 48px"), "900 px altı sabit teslim çubuğu ve >= 48 px dokunma hedefi");
   check(v6Css.includes('data-arama-aktif="1"') && v6Css.includes("#v6-teslim-ust") && v6Css.includes("#v6-bitenler-ust"), "arama aktifken Teslim ve Bitenler özeti gizlenir");
-  esit(SR.SURUM, "zs-90", "surum.js = zs-90");
-  check(swJs.includes('const SURUM = "zs-90";'), "sw.js = zs-90");
+  esit(SR.SURUM, "zs-91", "surum.js = zs-91");
+  check(swJs.includes('const SURUM = "zs-91";'), "sw.js = zs-91");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD46 teslim hız, fiş, yuvarlama, arama ve ekranlar (web)");

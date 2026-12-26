@@ -1348,6 +1348,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   iner (eski borç değişmez); mevcut indirim yolundan `"küsurat"` sebebiyle yazılır, tarife altı bildirimi korunur. Tek
   dolu ödeme kutusu otomatik güncellenir ve ikinci basışta geri alınır; ücret şekli/ambalaj/kilo/tarife değişirse
   yuvarlama kaldırılır ve kullanıcıya söylenir. Elle 100 TL altı indirimde boş sebep `"küsurat"` sayılır.
+- **YD47 düz hesap (`duzHesapHesabi`, zs-91):** Yüzlük yuvarlamanın yanında alttaki 500 TL de önerilir (3.600 → 3.500,
+  4.200 → 4.000). İndirim en çok 200 TL ve hesabın %10'u olabilir; `"düz hesap"` sebebiyle aynı indirim yolundan yazılır.
 - **Arama ve öteki ekranlar:** Teslim/Bitenler aramada özet gizlenir; "Yeni sıra ver" ikincil ve alttadır; başlat/bitir
   ve arka plan yenilemesi kapalı arama listesini açmaz (açıksa seçili satır kimliğiyle korunur); teslim dönüşünde yazılan
   arama korunur (`sayfaDegisinceAramaTemizlenirMi`); tablo yenilemede odak aynı düğmede (yoksa `#ara`'da) kalır; Yeni

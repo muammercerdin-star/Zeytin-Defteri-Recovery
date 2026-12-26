@@ -240,7 +240,7 @@ async function cihazOturumuAc(rol) {
     belirtec: dav.body.belirtec,
     eslesme_jetonu: esl.body.eslesme_jetonu,
     kalici_depolama: true,
-    surum: "zs-90",
+    surum: "zs-91",
   });
   esit(tam.status, 200, "cihaz oturumu açıldı: " + rol);
   return tam.cookie;

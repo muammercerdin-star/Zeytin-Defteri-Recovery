@@ -13,7 +13,7 @@ import {
   kiloDuzeltmeHesabi, kiloDuzeltmeKaydi, kiloDuzeltmeOnayMetni, odemeRozetleri,
   ayniKisininDigerBekleyenleri, bekleyenDigerKayitUyarisi, siraOdemeBilgisi,
   yagIleParaKutulariGizliMi, teslimYagSatirMetni,
-  KUSURAT_SEBEP, indirimSebepCoz, kusuratYuvarlamaHesabi, yuvarlamaOdemeGuncelle, tahsilatDugmeDurumu,
+  KUSURAT_SEBEP, indirimSebepCoz, kusuratYuvarlamaHesabi, duzHesapHesabi, DUZ_HESAP_SEBEP, yuvarlamaOdemeGuncelle, tahsilatDugmeDurumu,
   aramaAnahtari, ayniAdliUreticiler, okunamayanHaritasi,
 } from "./cari.js";
 import { a4EkstreYazdir, ekstreFisiYazdir, sonucFisiYazdir } from "./fis.js";
@@ -1264,6 +1264,7 @@ function teslimHesabi(s) {
   const para = ucret.sekil === "yag" ? 0 : ucret.paraKurus;
   const ozet = hesapOzeti(para, ambalaj.toplamKurus, once, odeme);
   const yuvarlama = kusuratYuvarlamaHesabi({ sekil: ucret.sekil, paraTarifeKurus, ambalajKurus: ambalaj.toplamKurus });
+  const duzHesap = duzHesapHesabi({ sekil: ucret.sekil, paraTarifeKurus, ambalajKurus: ambalaj.toplamKurus });
   const yuvImza = yuvarlamaImzasi(s, t, ucretKg, paraTarifeKurus, ambalaj.toplamKurus);
   const sebepSonuc = indirimHatasi ? { gecerli: true, sebep: "", otomatik: false, hata: "" } : indirimSebepCoz(indirimKurus, t.indirimSebep);
   const engel = [];
@@ -1317,6 +1318,7 @@ function teslimHesabi(s) {
     yesilTutarHatasi,
     paraKutulariGizli,
     yuvarlama,
+    duzHesap,
     yuvImza,
     indirimSebepSon: sebepSonuc.sebep,
   };
@@ -1894,7 +1896,8 @@ function odemeKarti(s) {
   nakit.id = "teslim-tamami-nakit";
   const veresiye = dugme("Tamamı veresiye", "", () => doldur("veresiye"));
   veresiye.id = "teslim-tamami-veresiye";
-  const yuvarla = dugme("", "panel-yuvarla-dugme gizli", () => {
+  // tur: "yuvarlama" (alttaki 100 TL) ya da "duzHesap" (alttaki 500 TL). Açıkken iki düğmeden yalnız basılan görünür.
+  const yuvarlamaBas = (tur) => {
     const guncelS = siraSatiri(t.siraId);
     if (!guncelS) {
       return;
@@ -1908,16 +1911,18 @@ function odemeKarti(s) {
       t.indirimSebep = "";
       t.yuvarlamaUyari = "";
     } else {
-      if (!hOnce.yuvarlama.uygun) {
+      const secilen = hOnce[tur];
+      if (!secilen.uygun) {
         return;
       }
-      t.indirimKurus = hOnce.yuvarlama.farkKurus;
-      t.indirimTl = tlKutusu(hOnce.yuvarlama.farkKurus);
-      t.indirimSebep = KUSURAT_SEBEP;
+      t.indirimKurus = secilen.farkKurus;
+      t.indirimTl = tlKutusu(secilen.farkKurus);
+      t.indirimSebep = tur === "duzHesap" ? DUZ_HESAP_SEBEP : KUSURAT_SEBEP;
       t.yuvarlama = {
+        tur,
         imza: hOnce.yuvImza,
-        farkKurus: hOnce.yuvarlama.farkKurus,
-        hedefKurus: hOnce.yuvarlama.hedefKurus,
+        farkKurus: secilen.farkKurus,
+        hedefKurus: secilen.hedefKurus,
       };
       t.yuvarlamaUyari = "";
     }
@@ -1939,10 +1944,15 @@ function odemeKarti(s) {
       }
     }
     teslimGuncelle();
-  });
+  };
+  const yuvarla = dugme("", "panel-yuvarla-dugme gizli", () => yuvarlamaBas("yuvarlama"));
   yuvarla.id = "teslim-yuvarla";
   yuvarla.setAttribute("aria-pressed", "false");
   t.el.yuvarlaBtn = yuvarla;
+  const duzHesap = dugme("", "panel-yuvarla-dugme gizli", () => yuvarlamaBas("duzHesap"));
+  duzHesap.id = "teslim-duz-hesap";
+  duzHesap.setAttribute("aria-pressed", "false");
+  t.el.duzHesapBtn = duzHesap;
   const indirim = dugme(t.indirimAcik ? "İndirimi kapat" : "İndirim", "", () => {
     t.indirimAcik = !t.indirimAcik;
     if (!t.indirimAcik) {
@@ -1961,7 +1971,7 @@ function odemeKarti(s) {
   });
   indirim.id = "teslim-indirim";
   t.el.indirimBtn = indirim;
-  dugmeler.append(nakit, veresiye, yuvarla, indirim);
+  dugmeler.append(nakit, veresiye, yuvarla, duzHesap, indirim);
   const yuvarlamaNot = el("p", "uyari panel-yuvarlama-not gizli", "");
   yuvarlamaNot.id = "teslim-yuvarlama-not";
   yuvarlamaNot.setAttribute("role", "status");
@@ -2130,15 +2140,18 @@ function teslimGuncelle() {
   if (t.el.indirimAlan) {
     t.el.indirimAlan.classList.toggle("gizli", hSon.ucret.sekil === "yag");
   }
-  if (t.el.yuvarlaBtn) {
-    const aktif = Boolean(t.yuvarlama);
-    // Elle yazılmış indirim varken yuvarlama önerilmez; basılırsa o indirimi silerdi.
-    const elleIndirim = !aktif && (hSon.ucret.indirimKurus > 0 || hSon.indirimHatasi);
-    const gorunur = aktif || (hSon.yuvarlama.uygun && !hSon.paraKutulariGizli && !elleIndirim);
-    t.el.yuvarlaBtn.classList.toggle("gizli", !gorunur);
-    t.el.yuvarlaBtn.classList.toggle("aktif", aktif);
-    t.el.yuvarlaBtn.setAttribute("aria-pressed", aktif ? "true" : "false");
-    t.el.yuvarlaBtn.textContent = aktif ? "Yuvarlamayı kaldır" : hSon.yuvarlama.etiket;
+  // Elle yazılmış indirim varken yuvarlama önerilmez; basılırsa o indirimi silerdi.
+  const elleIndirim = !t.yuvarlama && (hSon.ucret.indirimKurus > 0 || hSon.indirimHatasi);
+  for (const [tur, btn] of [["yuvarlama", t.el.yuvarlaBtn], ["duzHesap", t.el.duzHesapBtn]]) {
+    if (!btn) {
+      continue;
+    }
+    const aktif = Boolean(t.yuvarlama) && t.yuvarlama.tur === tur;
+    const gorunur = aktif || (!t.yuvarlama && !elleIndirim && !hSon.paraKutulariGizli && hSon[tur].uygun);
+    btn.classList.toggle("gizli", !gorunur);
+    btn.classList.toggle("aktif", aktif);
+    btn.setAttribute("aria-pressed", aktif ? "true" : "false");
+    btn.textContent = aktif ? "Yuvarlamayı kaldır" : hSon[tur].etiket;
   }
   if (t.el.yuvarlamaNot) {
     t.el.yuvarlamaNot.textContent = t.yuvarlamaUyari || "";

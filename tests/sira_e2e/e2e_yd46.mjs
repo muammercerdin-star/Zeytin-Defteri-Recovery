@@ -292,6 +292,26 @@ try {
   await p.click("#teslim-hizli-uretici");
   await p.waitForSelector(".panel-uretici-secili:not(.bos)");
   await p.click("#teslim-tamami-nakit");
+  // YD47: 4.200 zaten yüzlük; düz hesap düğmesi 4.000 önerir
+  check(!(await p.isVisible("#teslim-yuvarla")) && (await p.textContent("#teslim-duz-hesap")) === "4.000 TL'ye yuvarla (−200 TL)", "4.200'de düz hesap düğmesi");
+  await p.locator("#teslim-duz-hesap").scrollIntoViewIfNeeded();
+  await p.screenshot({ path: EK + "/y47-once.png" });
+  await p.click("#teslim-duz-hesap");
+  check((await p.inputValue("#teslim-nakit")) === "4.000" && (await p.textContent("#teslim-duz-hesap")) === "Yuvarlamayı kaldır", "düz hesap: nakit 4.000");
+  check(!(await p.isDisabled("#teslim-et-yazdir")), "düz hesapta sebep kendiliğinden yazılır, teslim açık");
+  await p.click("#teslim-duz-hesap");
+  check((await p.inputValue("#teslim-nakit")) === "4.200", "geri alınca 4.200");
+  await p.fill("#teslim-teneke", "0");
+  await p.fill("#teslim-yesil-bidon", "0").catch(() => {});
+  for (const [en, boy] of [[393, 873], [360, 640]]) {
+    await p.setViewportSize({ width: en, height: boy });
+    await p.locator("#teslim-duz-hesap").scrollIntoViewIfNeeded();
+    const tasma = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(tasma <= 0, "düz hesap düğmesi telefonda taşırmaz " + en);
+    await p.screenshot({ path: EK + "/y47-" + en + ".png" });
+  }
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.click("#teslim-duz-hesap");
   await p.fill("#ara", "Demir");
   await p.click("#teslim-fissiz");
   await p.waitForFunction(() => location.hash === "#teslim");

@@ -1578,6 +1578,38 @@ export function kusuratYuvarlamaHesabi(g) {
   };
 }
 
+/** YD47: düz hesap adımı 500 TL; indirim en çok 200 TL ve hesabın %10'u olabilir. */
+export const DUZ_HESAP_ADIM_KURUS = 50000;
+export const DUZ_HESAP_EN_COK_KURUS = 20000;
+export const DUZ_HESAP_SEBEP = "düz hesap";
+
+/**
+ * YD47: Düz hesap (3.600 → 3.500, 4.200 → 4.000). Bu işin tutarı alttaki 500 TL'nin katına iner.
+ * İndirim sınırı aşılırsa ya da 100 TL'lik yuvarlama zaten aynı tutara iniyorsa düğme çıkmaz.
+ */
+export function duzHesapHesabi(g) {
+  const yakin = kusuratYuvarlamaHesabi(g);
+  const bazKurus = yakin.bazKurus;
+  const hedefKurus = Math.floor(bazKurus / DUZ_HESAP_ADIM_KURUS) * DUZ_HESAP_ADIM_KURUS;
+  const farkKurus = bazKurus - hedefKurus;
+  const para = Math.max(0, Math.round(Number(g && g.paraTarifeKurus) || 0));
+  const sinirKurus = Math.min(DUZ_HESAP_EN_COK_KURUS, Math.floor(bazKurus / 10), para);
+  const yok = { uygun: false, bazKurus, hedefKurus, farkKurus, etiket: "" };
+  if ((g && g.sekil === "yag") || !(para > 0) || !(hedefKurus > 0) || !(farkKurus > 0) || farkKurus > sinirKurus) {
+    return yok;
+  }
+  if (yakin.uygun && yakin.hedefKurus === hedefKurus) {
+    return yok;
+  }
+  return {
+    uygun: true,
+    bazKurus,
+    hedefKurus,
+    farkKurus,
+    etiket: tlYaz(hedefKurus) + "'ye yuvarla (−" + tlYaz(farkKurus) + ")",
+  };
+}
+
 /**
  * YD46: İndirim sebebi kuralı.
  * 100 TL'nin (10.000 kuruş) altındaki indirimde sebep boşsa "küsurat" sayılır; 100 TL ve üstünde en az 3 harf zorunlu.
