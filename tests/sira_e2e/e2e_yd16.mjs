@@ -394,7 +394,7 @@ try {
   check(hazirYesilAdet === "1", "YD16.1 Ofis teslimde yeşil bidon adedi 1 hazır (" + hazirYesilAdet + ")");
   check(hazirYesilTutar === "250", "YD16.1 Ofis teslimde yeşil bidon tutarı 250 TL hazır (" + hazirYesilTutar + ")");
   check(hesapMetin.includes("Yeşil bidon · 1 adet"), "YD16.1 Ofis hesap özetinde 'Yeşil bidon · 1 adet' görünür");
-  check(fabNotMetin.includes("Fabrikadan aldı · 1 · 250 TL"), "YD16.1 Bidonlar kutusunda fabrika adedi ve tutarı görünür");
+  check(fabNotMetin.includes("Fabrikadan aldı1250 TL"), "YD16.1 Bidonlar kutusunda fabrika adedi ve tutarı görünür");
   await ekranDenetle(patron, "ofis-teslim-yesil");
 
   await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#iz");

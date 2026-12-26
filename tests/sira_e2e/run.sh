@@ -38,3 +38,5 @@ node --no-warnings tests/sira_e2e/e2e_yd41.mjs
 node --no-warnings tests/sira_e2e/e2e_yd43.mjs
 node --no-warnings tests/sira_e2e/e2e_yd44.mjs
 node --no-warnings tests/sira_e2e/e2e_yd46.mjs
+# YD48: teslim düzeni, bidon kutusu, kendiliğinden üretici kartı ve teslim listesi.
+node --no-warnings tests/sira_e2e/e2e_yd48.mjs

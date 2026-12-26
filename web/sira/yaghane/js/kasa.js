@@ -710,8 +710,11 @@ async function ureticiEkle(ad, koy, bekleyen) {
   if (kayit.hata) {
     return { hata: kayit.hata };
   }
-  const op = bekleyen.op || islemKimligi();
+  // Yarıda kalan denemenin kimliği yalnız aynı ad ve köyle yeniden kullanılır; ad değişirse eski kart dönmesin.
+  const iz = JSON.stringify([kayit.nesne.ad, kayit.nesne.koy || ""]);
+  const op = bekleyen.op && (!bekleyen.iz || bekleyen.iz === iz) ? bekleyen.op : islemKimligi();
   bekleyen.op = op;
+  bekleyen.iz = iz;
   const veriSifreli = await kayitSifrele(veriAnahtari(), kisaAd(), "uretici", op, kayit.nesne);
   const r = await api("/api/yaghane/uretici", "POST", { op_id: op, veri_sifreli: veriSifreli }).catch(() => null);
   if (!r || (r.status !== 201 && r.status !== 200)) {
@@ -1141,19 +1144,15 @@ function teslimBekleyenSayisi() {
 }
 
 export function teslimKartSecimi(liste, ad, bagli, hazir) {
-  if (!hazir || !Array.isArray(liste) || liste.some((u) => u.cozulemedi || !aramaAnahtari(u.ad))) {
-    return {};
-  }
-  const isim = aramaAnahtari(ad);
-  if (!isim) {
-    return {};
-  }
+  // Var olan kartın önerilmesi eskisi gibidir (okunamayan başka kart onu engellemez).
   const oneri = ureticiOner(liste, ad, bagli);
-  if (bagli) {
-    return Number(oneri?.id) === Number(bagli) ? { oneri } : {};
-  }
   if (oneri) {
     return { oneri };
+  }
+  const isim = aramaAnahtari(ad);
+  // Yeni kart kendiliğinden ancak liste eksiksiz okunduysa ve sıra hiçbir karta bağlı değilse açılır.
+  if (bagli || !isim || !hazir || !Array.isArray(liste) || liste.some((u) => u.cozulemedi || !aramaAnahtari(u.ad))) {
+    return {};
   }
   if (isim.length < 2 || ureticiAra(liste, ad).length || liste.some((u) => isim.includes(aramaAnahtari(u.ad)))) {
     return {};
@@ -1565,7 +1564,7 @@ function ureticiSecimiCiz(s) {
     kutu.append(el("strong", null, u.ad));
     kutu.append(el("span", null, [u.koy, "bakiye " + bakiyeCumlesi(ureticiBakiyesi(u.id)).replace("Borcu yok", "0 TL"), "bu sezon " + (sezon.sikim + 1) + ". sıkım"].filter(Boolean).join(" · ")));
   } else if (t.otomatik) {
-    kutu.append(el("strong", null, t.ad + " · yeni müşteri, kartı teslimde açılacak"));
+    kutu.append(el("strong", null, t.ad), el("span", null, "yeni müşteri, kartı teslimde açılacak"));
   } else {
     kutu.append(el("strong", null, "Üretici seçilmedi"));
   }
@@ -1824,7 +1823,21 @@ function dagitimKarti(s) {
   const bilgi = bidonBilgisi(s, ayar().bidon_yesil_kurus);
   const kutu = el("div", "panel-bidonlar");
   kutu.id = "teslim-fabrika-yesil-not";
-  kutu.append(el("strong", null, "Bidonlar"), el("p", null, bilgi.satirlar.join("  |  ")));
+  // İlk üç satır büyük sayı (müşteri getirdi, dolan, fabrikadan aldı), kalanı küçük ayrıntı.
+  const sayilar = el("div", "panel-bidon-sayilar");
+  for (const satirMetni of bilgi.satirlar.slice(0, 3)) {
+    const [etiket, deger, alt] = satirMetni.split(" · ");
+    const sayi = el("div", "panel-bidon-sayi");
+    sayi.append(el("span", null, etiket), el("strong", null, deger));
+    if (alt && deger !== "0") {
+      sayi.append(el("span", null, alt));
+    }
+    sayilar.append(sayi);
+  }
+  kutu.append(el("strong", null, "Bidonlar"), sayilar);
+  if (bilgi.satirlar.length > 3) {
+    kutu.append(el("p", "not", bilgi.satirlar.slice(3).join(" · ")));
+  }
   if (bilgi.uyari) {
     kutu.append(el("p", "uyari", bilgi.uyari));
   }
@@ -2126,6 +2139,9 @@ function teslimGuncelle() {
       t.el.ucretRadyo[deger].disabled = !yaglaAcik;
       t.el.ucretEtiket[deger].classList.toggle("pasif", !yaglaAcik);
     }
+  }
+  if (t.el.sol) {
+    t.el.sol.inert = Boolean(t.gonderiliyor);
   }
   const h = teslimHesabi(s);
   if (t.dagitimDokunuldu && !t.kendiDokunuldu && t.el.dagitimGiris) {

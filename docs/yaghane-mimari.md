@@ -1362,3 +1362,15 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   tahsilat açıyordu). Elle indirim varken yuvarlama önerilmez. Ödeme kayıtları yüklenmeden sıkım fişi basılmaz. Düğmesi
   değişen satırda odak satırda kalır, sonraki işlemin düğmesine geçmez. Sıraya bağlı olmayan sonraki ödeme fişte
   "Sonradan hesaba ödenen" yazar.
+
+## YD48 · Teslim düzeni, bidon kutusu ve kendiliğinden üretici kartı (zs-92)
+
+- **Ödeme:** Tamamı nakit / veresiye üstte, yuvarlama ve İndirim sabit yerde, dört kutu altta. "Kalanı buraya" yalnız
+  kısmi ödemede görünür. Özet "X TL kaldı / fazla girdiniz" der. "Parayı kaydet, yağı sonra ver" eski "Yalnız kaydet"tir.
+- **Bidonlar (`bidonBilgisi`):** Müşteri getirdi (`sira.bidon_adet`), dolan ve fabrikadan alınan (`sira_dolum`) hep
+  görünür; dolan getirilenden fazla ve fabrikadan 0 ise uyarır, engellemez. Muhasebeci adet ve tutarı düzeltebilir.
+- **Yağcı Y2 (`yesilBidonSorusu`):** Getirilen sayı yazılmamışsa ve yeşil bidon satılıyorsa "Kaçı fabrikadan?" cevabı
+  zorunludur; `yesil_fabrika_adet` alanına yazılır. Yeni sütun yok, yağcı fiyat görmez.
+- **Üretici kartı (`teslimKartSecimi`, `teslimKartiAc`):** Birebir ya da benzer kart yoksa kart ancak kayıt düğmesine
+  basınca, `yeniOp` ile bir kez açılır. İşlem kimliği ad ve köye bağlıdır; ad değişirse yeni kimlik üretilir.
+- **Teslim listesi:** 768–1199 px'te satır ızgaradır (ad ve "Teslim et" hep görünür); sonuç "80 lt · 1.600 TL".

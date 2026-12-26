@@ -162,6 +162,26 @@ try {
     }
     check((await satir.innerText()).includes("80 lt · 1.600 TL"), "Kısa sonuç");
   }
+  const EK = process.env.EKRAN_KLASOR;
+  const cek = async (ad2, tam = false) => {
+    if (EK) {
+      await p.screenshot({ path: EK + "/y48-" + ad2 + ".png", fullPage: tam });
+    }
+  };
+  // Yağcının girdiği dolum: müşteri 2 bidon getirmiş, 1'i yarım 3 bidon dolmuş, 1'i fabrikadan
+  await db.prepare("UPDATE yaghane SET bidon_yesil_kurus = 55000").run();
+  await db.prepare("UPDATE sira SET bidon_adet = 2, bidon_lt = 55 WHERE kod = ?").bind(is.kod).run();
+  await db.prepare("INSERT INTO sira_dolum (sira_id, yaghane_id, tank_lt, bidon_lt, dolu_adet, yarim_lt, yesil_fabrika_adet, zaman) SELECT id, yaghane_id, 80, 30, 2, 20, 1, 1 FROM sira WHERE kod = ?").bind(is.kod).run();
+  await db.prepare("UPDATE yaghane SET kabul_acik = 1, veri_surum = veri_surum + 1").run();
+  await p.reload();
+  await p.waitForTimeout(2500);
+  await sihirbazKaldir();
+  for (const [en, boy] of [[1366, 768], [980, 900], [768, 1024], [393, 873]]) {
+    await p.setViewportSize({ width: en, height: boy });
+    await p.waitForTimeout(300);
+    await teslim.scrollIntoViewIfNeeded();
+    await cek("liste-" + en);
+  }
   await p.setViewportSize({ width: 980, height: 900 });
   await teslim.click();
   await p.waitForSelector("#teslim-fissiz");
@@ -169,7 +189,32 @@ try {
   check(await say() === once, "Bakınca kart açılmaz");
   check(!await p.isVisible("#ust-tahsilat-al"), "Üst tahsilat gizli");
   check(await p.isVisible(".panel-bidonlar"), "Bidon kutusu");
+  check((await p.innerText(".panel-bidonlar")).includes("Fabrikadan aldı"), "yağcının girdiği bidonlar görünür");
+  check((await p.inputValue("#teslim-yesil-bidon")) === "1" && (await p.inputValue("#teslim-yesil-bidon-tutar")) === "550", "fabrika bidonu ve tutarı hazır");
+  for (const [en, boy] of [[1366, 768], [980, 1700], [768, 1024], [393, 873], [360, 640]]) {
+    await p.setViewportSize({ width: en, height: boy });
+    await p.waitForTimeout(300);
+    check((await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, "teslim ekranı taşmaz " + en);
+    await cek("teslim-" + en, en >= 700);
+    if (en < 700) {
+      await p.locator("#teslim-tamami-nakit").scrollIntoViewIfNeeded();
+      await p.evaluate(() => scrollBy(0, 250));
+      await cek("odeme-" + en);
+    }
+  }
+  await p.setViewportSize({ width: 980, height: 900 });
+  await p.fill("#teslim-yesil-bidon", "0");
+  const yerler = () => p.evaluate(() => ["teslim-tamami-nakit", "teslim-tamami-veresiye", "teslim-indirim", "teslim-nakit"].map((i) => {
+    const r = document.getElementById(i).getBoundingClientRect();
+    return Math.round(r.x) + "," + Math.round(r.y + scrollY);
+  }).join(" "));
+  const yer0 = await yerler();
+  await p.click("#teslim-tamami-nakit");
+  await p.click("#teslim-duz-hesap");
+  check((await yerler()) === yer0, "yuvarlama açılınca düğmeler kaymaz: " + yer0 + " / " + (await yerler()));
+  await p.click("#teslim-duz-hesap");
   await p.fill("#teslim-nakit", "800");
+  await cek("kismi-980", true);
   check(await p.isVisible("#teslim-kalani-kart"), "Kısmi ödeme");
   await p.click("#teslim-kalani-kart");
   check(!await p.isVisible("#teslim-kalani-kart"), "Tam ödeme");

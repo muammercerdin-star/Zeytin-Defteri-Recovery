@@ -1376,6 +1376,11 @@ html.yeni-panel .panel-odeme-ayar {
   }
 }
 html.yeni-panel[data-sayfa="teslim-et"] #teslim-indirim { grid-column: 3; }
+/* Tek yuvarlama önerisi varken iki sütunu kaplar; İndirim yerinde kalır. */
+html.yeni-panel[data-sayfa="teslim-et"] #teslim-yuvarla:has(+ #teslim-duz-hesap.gizli),
+html.yeni-panel[data-sayfa="teslim-et"] #teslim-yuvarla.gizli + #teslim-duz-hesap { grid-column: 1 / 3; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-kasa-tarife { border: 1px solid transparent; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-kasa-tarife.uyari { border-color: #D9A33A; }
 html.yeni-panel[data-sayfa="teslim-et"] #teslim-tamami-nakit, html.yeni-panel[data-sayfa="teslim-et"] #teslim-tamami-veresiye {
   min-height: 52px;
   border: 2px solid #216432;
@@ -1411,12 +1416,18 @@ html.yeni-panel[data-sayfa="teslim-et"] .panel-kasa-dortlu label {
   border-radius: 12px;
   line-height: 1.5;
 }
+.panel-bidon-sayilar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.panel-bidon-sayi { display: flex; flex-direction: column; padding: 8px 10px; background: #FFFFFF; border: 1px solid #CFE3CB; border-radius: 10px; font-size: 14px; line-height: 1.3; }
+.panel-bidon-sayi strong { font-size: 22px; overflow-wrap: anywhere; }
 .panel-bidonlar .uyari { background: #fff1b8; color: #664200; padding: 10px; }
 
 .panel-teslim-kisa,
 html.yeni-panel[data-sayfa="teslim"] #bitenler .biten-uzun { display: none; }
 html.yeni-panel[data-sayfa="teslim"] #bitenler .panel-teslim-kisa { display: inline; }
-@media (min-width: 768px) and (max-width: 1366px) {
+@media (max-width: 767px) {
+  html.yeni-panel[data-sayfa="teslim"] #biten-tablo td.ad { flex: 1 1 calc(100% - 60px); }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
   html.yeni-panel[data-sayfa="teslim"] #bitenler table.kart-tablo,
   html.yeni-panel[data-sayfa="teslim"] #bitenler tbody {
     display: block;

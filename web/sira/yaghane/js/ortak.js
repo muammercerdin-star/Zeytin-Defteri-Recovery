@@ -499,7 +499,7 @@ export function sikimUcreti(s) {
   return Math.round(Number(s.kg) * Number(s.ucret_kg) * 100) / 100;
 }
 
-/** Bitenler tablosundaki Sonuç: "1.033,5 kg · 5 kg/kg · hak 103,35 · kalan 930,15 · asit 0,2". */
+/** YD48: Teslim listesindeki kısa sonuç: "80 lt · 1.600 TL". */
 export function teslimKisaSonuc(s, birim, destek = false) {
   if (!s.yag_kg) {
     return "yağ yazılmadı";
@@ -509,6 +509,7 @@ export function teslimKisaSonuc(s, birim, destek = false) {
   return yagMiktar(s.yag_kg, birim) + ek;
 }
 
+/** Bitenler tablosundaki Sonuç: "1.033,5 kg · 5 kg/kg · hak 103,35 · kalan 930,15 · asit 0,2". */
 export function sonucOzeti(s, birim) {
   if (!s || s.yag_kg === null || s.yag_kg === undefined) {
     return "";
