@@ -688,6 +688,8 @@ try {
   if (await patron.locator("#yk-aracli").count()) {
     await patron.check("#yk-aracli", { force: true });
     await patron.fill("#yk-brut", "3000");
+    // Net özeti yazılınca form kayar; force tıklaması yerleşimi beklemediği için birkaç ms içinde ıskalayabiliyordu.
+    await patron.waitForTimeout(400);
     await patron.uncheck("#yk-aracli", { force: true });
   }
   await patron.screenshot({ path: (process.env.EKRAN_KLASOR || "/tmp") + "/yd44-yeni.png" });
@@ -707,6 +709,7 @@ try {
   // Box'tan Kasa'ya geçince box alanları temizlenir
   await patron.check("#y-kap-box", { force: true });
   await patron.check("#y-box-brut", { force: true });
+  await patron.waitForTimeout(300);
   await patron.check('input[name="y-kap"][value="kasa"]', { force: true });
   check(await patron.locator("#y-box-kutu").evaluate((x) => x.classList.contains("gizli")), "Box'tan Kasa'ya geçince #y-box-kutu gizlenir");
   check(!(await patron.locator("#y-box-brut").isChecked()), "Box'tan Kasa'ya geçince box seçimi temizlenir");
