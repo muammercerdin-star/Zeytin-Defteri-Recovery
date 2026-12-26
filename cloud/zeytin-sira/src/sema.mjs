@@ -6,8 +6,6 @@
 let bidonYok = new WeakMap();
 let dbSutunlari = new WeakMap();
 let taranmis = new WeakSet();
-/** Süren tarama: aynı anda gelen istek boş kümeye bakıp "göç yok" sanmasın diye aynı sözü bekler (YD39). */
-let tarananlar = new WeakMap();
 let izParaVarDb = new WeakSet();
 let sorguYukuHazirDb = new WeakSet();
 let sorguYukuYokZaman = new WeakMap();
@@ -90,39 +88,38 @@ export async function semaHazirla(db) {
   if (!anahtar || taranmis.has(anahtar)) {
     return;
   }
-  if (tarananlar.has(anahtar)) {
-    await tarananlar.get(anahtar);
-    return;
-  }
-  const is = semaTara(db, anahtar);
-  tarananlar.set(anahtar, is);
-  try {
-    await is;
-  } finally {
-    taranmis.add(anahtar);
-    tarananlar.delete(anahtar);
-  }
-}
-
-async function semaTara(db, anahtar) {
-  const kume = sutunKumesi(anahtar);
+  // Her istek kendi taramasını tamamlar. Yalnız başarılı sonuç diğer isteklere görünür.
+  const bulunan = new Set();
+  let izParaVar = false;
   try {
     const r = await db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table'").all();
-    for (const row of r.results || []) {
+    if (r.success === false || !Array.isArray(r.results)) {
+      return;
+    }
+    for (const row of r.results) {
       if (!row || !row.name || !row.sql) {
         continue;
       }
       const sqlMetin = String(row.sql);
       if (row.name === "olay" && sqlMetin.includes("TAHSILAT_ALINDI")) {
-        izParaVarDb.add(anahtar);
+        izParaVar = true;
       }
       for (const col of ddlSutunlari(sqlMetin)) {
-        kume.add(row.name + "." + col);
+        bulunan.add(row.name + "." + col);
       }
     }
   } catch {
-    // sqlite_master erişilemiyorsa (özel sahte DB) sutunVar tekil sondaya düşer.
+    // Tekil sonda kullanılabilir. Sonraki istek taramayı yeniden dener.
+    return;
   }
+  const kume = sutunKumesi(anahtar);
+  for (const sutun of bulunan) {
+    kume.add(sutun);
+  }
+  if (izParaVar) {
+    izParaVarDb.add(anahtar);
+  }
+  taranmis.add(anahtar);
 }
 
 /** Sütun var mı (göç uygulanmış mı). Var bulununca hatırlanır; yoksa her seferinde yeniden bakılır. */
@@ -138,7 +135,9 @@ export async function sutunVar(db, tablo, sutun) {
     if (kume.has(anahtar)) {
       return true;
     }
-    return false;
+    if (taranmis.has(anahtarDb)) {
+      return false;
+    }
   }
   try {
     await db.prepare("SELECT " + sutun + " FROM " + tablo + " LIMIT 0").all();
@@ -154,7 +153,6 @@ export function sutunOnbellegiSifirla() {
   bidonYok = new WeakMap();
   dbSutunlari = new WeakMap();
   taranmis = new WeakSet();
-  tarananlar = new WeakMap();
   izParaVarDb = new WeakSet();
   sorguYukuHazirDb = new WeakSet();
   sorguYukuYokZaman = new WeakMap();
