@@ -41,7 +41,9 @@ function basliklar(yol) {
 export async function baslat(port = 0, secenek = {}) {
   const db = new D1();
   db.exec(readFileSync(join(root, "cloud/zeytin-sira/schema.sql"), "utf8"));
-  for (const dosya of secenek.gocler || []) {
+  // EK_GOC: aynı senaryoyu sonraki göçler uygulanmış veritabanında da koşmak için (virgülle; ör. EK_GOC=goc-bidon.sql).
+  const ekGoc = secenek.gocler ? (process.env.EK_GOC || "").split(",").filter((g) => g && !secenek.gocler.includes(g)) : [];
+  for (const dosya of [...(secenek.gocler || []), ...ekGoc]) {
     db.exec(readFileSync(join(root, "cloud/zeytin-sira", dosya), "utf8"));
   }
   const a = tohum.argumanlar(["--fabrika", "[FABRİKA ADI]", "--kisa", "ornekyaghane", "--ofis", "ofis1", "--havuzcu", "havuz1", "--tekrar", "2000"]);

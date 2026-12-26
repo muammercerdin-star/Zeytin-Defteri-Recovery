@@ -40,3 +40,5 @@ node --no-warnings tests/sira_e2e/e2e_yd44.mjs
 node --no-warnings tests/sira_e2e/e2e_yd46.mjs
 # YD48: teslim düzeni, bidon kutusu, kendiliğinden üretici kartı ve teslim listesi.
 node --no-warnings tests/sira_e2e/e2e_yd48.mjs
+# YD49: bidon tanımı ve fotoğraf, yeni müşteri, yağcı, teslim, fiş, stok (goc-bidon.sql uygulanmış).
+node --no-warnings tests/sira_e2e/e2e_yd49.mjs

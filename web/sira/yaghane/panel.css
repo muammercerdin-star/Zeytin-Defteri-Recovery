@@ -1489,61 +1489,11 @@ html.yeni-panel .panel-tel-pasif { display: flex; flex-direction: column; gap: 8
 html.yeni-panel .panel-tel-pasif select { min-height: 44px; border-radius: 12px; font-size: 16px; max-width: 220px; }
 html.yeni-panel .panel-tel-durum:empty { display: none; }
 
-html.yeni-panel .kap-sat, html.yeni-panel .kap-editor {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  align-items: center;
-  padding-block: .45rem;
-}
-html.yeni-panel .kap-editor label, html.yeni-panel .kap-editor input {
-  display: block;
-  max-width: 100%;
-}
-html.yeni-panel .kap-simge {
-  display: inline-grid;
-  place-items: center;
-  min-width: 42px;
-  min-height: 42px;
-  border: 1px solid currentColor;
-  border-radius: 10px;
-  font-size: .8rem;
-}
-
-html.yeni-panel .bidon-sec {
-  grid-column: 1 / -1;
-  min-width: 0;
-  max-width: 100%;
-}
-html.yeni-panel .kap-kaydir, html.yeni-panel .kap-grup {
-  display: flex;
-  align-items: center;
-  gap: .3rem;
-  overflow-x: auto;
-}
-html.yeni-panel .kap-grup {
-  flex: none;
-  white-space: nowrap;
-}
-html.yeni-panel .kap-grup button {
-  width: auto;
-  min-height: 44px;
-}
-html.yeni-panel .kap-editor canvas {
-  max-width: 100%;
-}
-
-html.yeni-panel #yeni-form.v6-yeni-form .bidon-sec {
-  order: 5;
-}
-html.yeni-panel #yeni-form.v6-yeni-form:has(.bidon-sec) > .dugmeler {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  background: white;
-}
-html.yeni-panel #yeni-form.v6-yeni-form:has(.bidon-sec) > #y-hata {
-  position: sticky;
-  bottom: 92px;
-  z-index: 4;
-}
+/* YD49: Yeni müşteride bidon seçimi uzayınca "Sıraya ekle" ve hata görünür kalır (kap stilleri stil.css'te). */
+html.yeni-panel #yeni-form.v6-yeni-form .bidon-sec { grid-column: 1 / -1; order: 5; }
+html.yeni-panel #yeni-form.v6-yeni-form:has(.bidon-sec) > .dugmeler { position: sticky; bottom: 0; z-index: 3; flex-wrap: nowrap; background: #FFFFFF; }
+html.yeni-panel #yeni-form.v6-yeni-form:has(.bidon-sec) > #y-hata { position: sticky; bottom: 92px; z-index: 4; }
+html.yeni-panel .panel-bidonlar .teslim-kap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; padding: 10px 0; border-top: 1px solid #CFE3CB; }
+html.yeni-panel .panel-bidonlar .teslim-kap > .teslim-kap-ad, html.yeni-panel .panel-bidonlar .teslim-kap > .uyari { grid-column: 1 / -1; margin: 0; }
+html.yeni-panel .panel-bidonlar .teslim-kap-ad strong { margin-right: 10px; }
+html.yeni-panel .panel-bidonlar summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }

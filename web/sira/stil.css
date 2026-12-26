@@ -796,3 +796,36 @@ body.ofis40 #kasa-taze-uyari { position: sticky; top: 8px; z-index: 5; }
   display: flex;
   justify-content: flex-start;
 }
+
+/* YD49: fabrikanın bidon ve kapları (Ayarlar listesi, Yeni müşteri, mal kabul ve kantar seçimi). */
+.kap-simge { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden; border: 1px solid #97BF93; border-radius: 10px; background: #EFF8ED; color: #1F4E23; font-size: 12px; font-weight: 700; }
+.kap-simge img { width: 44px; height: 44px; object-fit: cover; }
+.kap-kart .uyari:empty { display: none; }
+.kap-sat { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--cizgi-ince); }
+.kap-sat-ad { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.kap-sat-ad span { color: var(--soluk); font-size: 15px; }
+.kap-sat.kapali { opacity: 0.65; }
+.kap-sat-dugmeler { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.kap-kart { margin-bottom: 22px; }
+.kap-kart button { width: auto; min-height: 44px; }
+.kap-kart > button.ana { margin: 4px 0 12px; }
+.kap-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; padding: 14px; border: 1px solid #97BF93; border-radius: 14px; background: #F7FBF5; }
+.kap-editor label { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; margin: 0; }
+.kap-editor input { width: 100%; box-sizing: border-box; }
+.kap-editor > .dugmeler, .kap-editor > p, .kap-editor > input, .kap-editor > canvas { grid-column: 1 / -1; margin: 0; }
+.kap-editor > canvas { max-width: 140px; max-height: 160px; border-radius: 10px; }
+.kap-editor .kap-litreler { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+.bidon-sec { flex: 1 1 100%; min-width: 0; margin: 12px 0; }
+.bidon-sec-ust { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-bottom: 8px; font-size: 15px; }
+.bidon-sec-ust strong { color: #1F4E23; }
+.kap-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 8px; }
+.kap-grup { display: grid; grid-template-columns: minmax(0, 1fr) 44px 30px 44px; align-items: center; gap: 6px; padding: 6px; border: 1px solid var(--cizgi-ince); border-radius: 12px; background: #FFFFFF; }
+.kap-grup.secili { border-color: #5DB53B; background: #F1F9ED; }
+.kap-grup button { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0; }
+.kap-grup .kap-ad { display: flex; align-items: center; justify-content: flex-start; gap: 8px; border: 0; background: transparent; box-shadow: none; text-align: left; line-height: 1.2; }
+.kap-grup > strong { text-align: center; font-size: 18px; }
+@media (max-width: 480px) {
+  .kap-izgara { grid-template-columns: minmax(0, 1fr); }
+  .kap-sat { grid-template-columns: 44px minmax(0, 1fr); }
+  .kap-sat-dugmeler { grid-column: 1 / -1; justify-content: flex-start; }
+}

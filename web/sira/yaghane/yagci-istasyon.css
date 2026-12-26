@@ -661,3 +661,8 @@ html.nobet-cubuk-acik .yi-ekran {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* YD49: kap türü satırları */
+.yi-kap { padding: 6px 0; border-bottom: 1px solid #DDE5DC; }
+.yi-kap .yi-satir-sayac { border-bottom: 0; }
+.yi-kap .yi-yesil-soru { margin: 6px 0 8px; }

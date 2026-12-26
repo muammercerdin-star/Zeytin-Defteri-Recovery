@@ -1290,7 +1290,7 @@ function teslimHesabi(s) {
     yesilOzelKurus
   );
   if (t.kaplar) {
-    Object.assign(ambalaj,turAmbalaj(t.kaplar));
+    Object.assign(ambalaj,turAmbalaj(t.kaplar,yuvarla2(ucret.teslimYag-(t.dagitimDokunuldu?sayiOku(dag.emanet):0))));
     dag.kapLt = ambalaj.kapLt;
     if (!t.dagitimDokunuldu) dag.kendi = Math.max(0,yuvarla2(ucret.teslimYag-dag.kapLt));
   }
@@ -1793,7 +1793,7 @@ function kendiKabiniHesapla(s, girisler) {
   const tenekeLt = Math.floor(sayiOku(t.dagitim.teneke)) * TENEKE_LT;
   const bidonLt = Math.floor(sayiOku(t.dagitim.bidon)) * BIDON_LT;
   const emanetLt = sayiOku(t.dagitim.emanet);
-  const kalan = Math.max(0, yuvarla2(teslimYag - tenekeLt - bidonLt - emanetLt - turAmbalaj(t.kaplar||[]).kapLt));
+  const kalan = Math.max(0, yuvarla2(teslimYag - tenekeLt - bidonLt - emanetLt - turAmbalaj(t.kaplar||[],teslimYag-emanetLt).kapLt));
   t.dagitim.kendi = kalan ? String(kalan).replace(".", ",") : "0";
   if (girisler && girisler.kendi) {
     girisler.kendi.value = t.dagitim.kendi;
@@ -1860,12 +1860,15 @@ function dagitimKarti(s) {
   if (t.kaplar) {
     kutu.replaceChildren(el("strong","","Bidonlar"));
     if (!s.bidonlar?.length && s.bidon_adet) kutu.append(el("p","","Getirdi "+s.bidon_adet+" bidon"));
+    if (!s.dolum) kutu.append(el("p","uyari","Yağcı bidon girmemiş, müşteriye sorun."));
     const diger = el("details");
-    diger.append(el("summary","","Başka bidon"));
+    diger.append(el("summary","","Başka bidon ekle ▾"));
     for (const b of t.kaplar) {
-      const row = el("div","kap-sat");
+      const row = el("div","teslim-kap");
       const dolan = b.dolu+Number(b.yarim_lt>0);
-      row.append(el("strong","",b.ad+" "+b.litre+" lt"),el("span","","Getirdi "+b.getirilen+" · Dolan "+dolan));
+      const adSatiri = el("p","teslim-kap-ad");
+      adSatiri.append(el("strong","",b.ad+" "+String(b.litre).replace(".",",")+" lt"),el("span","","Getirdi "+b.getirilen+" · Dolan "+dolan));
+      row.append(adSatiri);
       if (b.satilir || b.adet) {
         const adet = etiketliGiris("Fabrikadan aldı","kap-adet-"+b.id,String(b.adet),{mod:"numeric"});
         const tl = etiketliGiris("Tutar (TL)","kap-tl-"+b.id,b.tutar,{mod:"decimal"});
@@ -1882,6 +1885,9 @@ function dagitimKarti(s) {
           teslimGuncelle();
         };
         row.append(adet.kutu,tl.kutu);
+      }
+      if (b.satilir && b.getirilen && dolan>b.getirilen && !Number(b.adet)) {
+        row.append(el("p","uyari",(dolan-b.getirilen)+" bidon fazla dolmuş. Fabrikadan mı verildi?"));
       }
       (b.getirilen || dolan || b.adet ? kutu : diger).append(row);
     }
@@ -2415,7 +2421,7 @@ function kayitliHesapCiz(s) {
   const teslimYag = sikim ? yuvarla2(Number(s.yag_kg) - Number(sikim.hak_lt || 0)) : Number(s.yag_kg);
   const dag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, teslimYag);
   if (t.kaplar) {
-    dag.kapLt = turAmbalaj(t.kaplar).kapLt;
+    dag.kapLt = turAmbalaj(t.kaplar,teslimYag-sayiOku(dag.emanet)).kapLt;
     if (!t.dagitimDokunuldu) dag.kendi = Math.max(0,yuvarla2(teslimYag-dag.kapLt));
   }
   const dagitim = yagDagitimi(dag, teslimYag);
@@ -2540,7 +2546,7 @@ function fisBas(s, ad, teslimAni, hesap, yagOdeme, ek) {
     kasa: s.kasa,
     kg: s.kg,
     yag: s.yag_kg,
-    birim: v.ayar.bidonlar ? "litre" : v.ayar.yag_birimi,
+    birim: v.ayar.yag_birimi,
     asit: s.asit,
     hakYag: yagOdeme || 0,
     ucretKg: s.ucret_kg,
@@ -2813,7 +2819,7 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
     }
     const kayitDag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, teslimYag);
     if (t.kaplar) {
-      kayitDag.kapLt = turAmbalaj(t.kaplar).kapLt;
+      kayitDag.kapLt = turAmbalaj(t.kaplar,teslimYag-sayiOku(kayitDag.emanet)).kapLt;
       if (!t.dagitimDokunuldu) kayitDag.kendi = Math.max(0,yuvarla2(teslimYag-kayitDag.kapLt));
     }
     const kayitHak = yuvarla2(Math.max(0, Number(s.yag_kg) - teslimYag));

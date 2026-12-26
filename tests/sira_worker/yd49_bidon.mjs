@@ -149,6 +149,13 @@ const alim = {op_id:op(),tur_id:id,adet:10,islem:"alim"};
 await api("ambalaj",alim,O,201);
 await api("ambalaj",alim);
 await api("bidon",{op_id:op(),id,litre:40},O,409);
+// Yeni tür sınırın altına inince patron uyarısı bir kez yazılır; hiç hareketi olmayan tür uyarı vermez.
+const { stokEsikDenetle } = await import("../../cloud/zeytin-sira/src/stok.mjs");
+await api("bidon",{op_id:op(),id,esik:20});
+await stokEsikDenetle(db,1,"05:00",simdi);
+await stokEsikDenetle(db,1,"05:00",simdi);
+assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM olay WHERE kod='STOK_UYARI' AND kasa_id=?").bind(-1000-id).first()).n,1);
+await api("bidon",{op_id:op(),id,esik:5});
 const bidonlar = [{tur_id:id,adet:1}];
 const s = await api("sira",{op_id:op(),kasa:20,kg:500,bidonlar},O,201);
 const yol = "sira/"+s.id+"/";

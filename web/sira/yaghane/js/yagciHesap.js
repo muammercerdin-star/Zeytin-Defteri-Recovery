@@ -109,7 +109,20 @@ export function kirilimHesapla(g) {
   const tutar = kirilimGirildi && !esikAsildi;
   const kapSayisi = kaplar.reduce((a,b)=>a+b.dolu+Number(b.yarim_lt>0),0) + dolu + (yarim > 0 ? 1 : 0) + teneke16 + bidon5;
 
-  const terimler = kaplar.map(b=>b.ad+" "+b.dolu+" × "+b.litre+" + "+b.yarim_lt+" lt · fabrikadan "+(b.fabrika??0));
+  const terimler = [];
+  const detaylar = [];
+  for (const b of kaplar) {
+    if (b.dolu > 0) {
+      terimler.push(b.dolu + " × " + sayiYazi(b.litre));
+    }
+    if (b.yarim_lt > 0) {
+      terimler.push(sayiYazi(b.yarim_lt));
+    }
+    detaylar.push(
+      b.ad + " " + sayiYazi(b.litre) + " lt: " + b.dolu + " dolu" + (b.yarim_lt > 0 ? " + " + sayiYazi(b.yarim_lt) + " lt yarım" : "") +
+        (b.fabrika > 0 ? " (fabrikadan " + b.fabrika + ")" : "")
+    );
+  }
   if (dolu > 0) {
     terimler.push(dolu + " × " + sayiYazi(bidonLt));
   }
@@ -128,7 +141,7 @@ export function kirilimHesapla(g) {
     ozetMetni = ifade + " · tank ile " + sayiYazi(Math.abs(farkLt)) + " lt fark var";
   }
   return {
-    detay: kaplar.length ? terimler.join(", ") : "",
+    detay: detaylar.join(" · "),
     tankLt: yuvarla2(tank),
     bidonLt,
     doluAdet: dolu,

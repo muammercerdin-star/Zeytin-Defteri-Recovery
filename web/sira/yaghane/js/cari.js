@@ -704,11 +704,8 @@ export function ambalajHesabi(
   };
 }
 
-/**
- * Yağ dağıtımı denetimi: 16 lt teneke × adet + 5 lt bidon × adet + kendi kabına + depoda emanet = teslim edilecek yağ.
- * Dönen: { toplam, fark (teslim − toplam), tamam }.
- */
-export function turAmbalaj(kaplar) {
+/** YD49: fabrikadan verilen kapların kalemleri, tutarı ve içlerindeki yağ (yarım dolan son kap kendi litresiyle). */
+export function turAmbalaj(kaplar, teslimYag = Infinity) {
   const kalemler = [];
   let toplamKurus = 0;
   let kapLt = 0;
@@ -731,9 +728,14 @@ export function turAmbalaj(kaplar) {
     kapLt += adet*b.litre;
     if (b.yarim_lt && adet>b.dolu) kapLt -= b.litre-b.yarim_lt;
   }
-  return {kalemler,toplamKurus,kapLt:yuvarla2(kapLt),hata};
+  // Yağdan çok hacimli bidon da alınabilir (80 lt yağ, 2 × 55 lt bidon): dağıtımda teslim edilecek yağı aşmaz.
+  return {kalemler,toplamKurus,kapLt:yuvarla2(Math.min(kapLt,Math.max(0,teslimYag))),hata};
 }
 
+/**
+ * Yağ dağıtımı denetimi: 16 lt teneke × adet + 5 lt bidon × adet + kendi kabına + depoda emanet = teslim edilecek yağ.
+ * Dönen: { toplam, fark (teslim − toplam), tamam }.
+ */
 export function yagDagitimi(d, teslimYag) {
   const sayi = (x) => Math.max(0, sayiOku(x) || 0);
   const toplam = yuvarla2(sayi(d.kapLt) + Math.floor(sayi(d.teneke)) * TENEKE_LT + Math.floor(sayi(d.bidon)) * BIDON_LT + sayi(d.kendi) + sayi(d.emanet));

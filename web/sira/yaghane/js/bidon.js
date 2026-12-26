@@ -26,7 +26,8 @@ export function simge(t) {
 }
 
 async function yaz(v) {
-  const r = await api("/api/yaghane/bidon","POST",{...v,op_id:crypto.randomUUID()});
+  const r = await api("/api/yaghane/bidon","POST",{...v,op_id:crypto.randomUUID()}).catch(()=>null);
+  if (!r) throw Error("Bağlantı kurulamadı. Listeyi kontrol edip yeniden deneyin.");
   if (r.status!==200) throw Error(r.body?.mesaj || "Kap kaydedilemedi.");
   return r.body.id;
 }
@@ -40,13 +41,17 @@ export function kapKart(liste,kisitli,yenile) {
   async function kaydet(v,foto) {
     if (kart.hasAttribute("aria-busy")) return;
     kart.setAttribute("aria-busy","true");
+    let uyari = "";
     try {
       const id = await yaz(v);
       if (foto !== undefined) {
-        await yaz({id,foto}).catch(()=>alert("Kap kaydedildi. Fotoğraf yüklenemedi."));
+        await yaz({id,foto}).catch(()=>{ uyari = "Kap kaydedildi, fotoğraf yüklenemedi. Düzenle ile yeniden ekleyin."; });
       }
       alan.replaceChildren();
       await yenile();
+      if (uyari) {
+        window.alert(uyari);
+      }
     } catch (e) {
       hata.textContent = e.message;
     } finally {
@@ -70,15 +75,17 @@ export function kapKart(liste,kisitli,yenile) {
     ad.maxLength = 40;
     const lt = gir("Kaç litre alır?",t.litre,"decimal");
     lt.disabled = Boolean(t.kullanildi || (t.eski_tur && t.eski_tur!=="BIDON_YESIL"));
-    const sec = el("div","dugmeler");
+    const sec = el("div","kap-litreler");
     for (const n of [5,10,16,20,30,50,55]) {
       sec.append(tus(n+" lt",()=>{ lt.value = n; }));
     }
     f.append(lt.disabled ? el("p","not","Litre farklıysa yeni bidon oluştur.") : sec);
+    sec.classList.add("dugmeler");
     const fiyat = gir("Fiyat (TL) · Boşsa yalnız müşteri getirir",t.fiyat_kurus==null?"":tutarYaz(t.fiyat_kurus),"decimal");
     const esik = gir("Stok uyarı sınırı",t.esik??0,"numeric");
     const foto = fotoAlan(f,t);
-    f.append(tus("Kaydet",()=>{
+    const alt = el("div","dugmeler");
+    const kaydetB = tus("Kaydet",()=>{
       if (foto.bekle) return;
       const fiyat_kurus = fiyat.value.trim()?kurusOku(fiyat.value):null;
       if (fiyat.value.trim() && fiyat_kurus===null) {
@@ -86,18 +93,29 @@ export function kapKart(liste,kisitli,yenile) {
         return;
       }
       kaydet({id:t.id,ad:ad.value,litre:Number(lt.value.replace(",",".")),fiyat_kurus,esik:Number(esik.value)},foto.veri);
-    }),tus("Vazgeç",()=>alan.replaceChildren()));
+    });
+    kaydetB.className = "ana";
+    alt.append(kaydetB,tus("Vazgeç",()=>alan.replaceChildren()));
+    f.append(alt);
     ad.focus();
   }
-  if (!kisitli) kart.append(tus("+ Yeni bidon oluştur",()=>duzenle()));
+  if (!kisitli) {
+    const yeniB = tus("+ Yeni bidon oluştur",()=>duzenle());
+    yeniB.className = "ana";
+    kart.append(yeniB);
+  }
   for (const t of liste) {
-    const sat = el("div","kap-sat");
+    const sat = el("div","kap-sat"+(t.aktif?"":" kapali"));
     const fiyat = t.fiyat_kurus==null?"Yalnız müşteri getirir":(t.fiyat_kurus/100).toLocaleString("tr-TR")+" TL";
-    sat.append(simge(t),el("strong","",kapAdi(t)),el("span","",fiyat));
+    const bilgi = el("div","kap-sat-ad");
+    bilgi.append(el("strong","",kapAdi(t)),el("span","",t.aktif?fiyat:"Satışa kapalı"));
+    sat.append(simge(t),bilgi);
     if (!kisitli) {
-      sat.append(tus("Düzenle",()=>duzenle(t)),tus(t.aktif?"Satışa kapat":"Satışa aç",()=>kaydet({id:t.id,aktif:1-t.aktif})));
+      const dugmeler = el("div","kap-sat-dugmeler");
+      sat.append(dugmeler);
+      dugmeler.append(tus("Düzenle",()=>duzenle(t)),tus(t.aktif?"Satışa kapat":"Satışa aç",()=>kaydet({id:t.id,aktif:1-t.aktif})));
       if (!t.kullanildi && !t.eski_tur) {
-        sat.append(tus("Sil",()=>{
+        dugmeler.append(tus("Sil",()=>{
           if (confirm(kapAdi(t)+" silinsin mi?")) kaydet({id:t.id,sil:true});
         }));
       }
@@ -173,9 +191,11 @@ export function getirilen(liste,secim) {
 
 export function secici(liste,secim,degis) {
   const kutu = el("section","bidon-sec");
-  const sat = el("div","kap-kaydir");
+  const sat = el("div","kap-izgara");
   const bilgi = el("strong");
-  kutu.append(el("span","","Müşteri bidon getirdi mi? "),bilgi,sat);
+  const ust = el("div","bidon-sec-ust");
+  ust.append(el("span","","Müşteri bidon getirdi mi? (isteğe bağlı)"),bilgi);
+  kutu.append(ust,sat);
   bilgi.textContent = getirilen(liste,secim).ozet;
   for (const t of liste.filter(x=>x.aktif || secim[x.id])) {
     const adet = el("strong","",String(secim[t.id]||0));
@@ -183,14 +203,20 @@ export function secici(liste,secim,degis) {
       if (n>0 && getirilen(liste,secim).adet>=200) return;
       secim[t.id] = Math.max(0,(secim[t.id]||0)+n);
       adet.textContent = secim[t.id];
+      grup.classList.toggle("secili",secim[t.id]>0);
       const g = getirilen(liste,secim);
       bilgi.textContent = g.ozet;
       degis(g);
     }
-    const b = tus(kapAdi(t),()=>ekle(1));
-    b.prepend(simge(t));
-    const grup = el("div","kap-grup");
-    grup.append(b,tus("−",()=>ekle(-1)),adet,tus("+",()=>ekle(1)));
+    const b = tus("",()=>ekle(1));
+    b.className = "kap-ad";
+    b.append(simge(t),el("span","",kapAdi(t)));
+    const eksi = tus("−",()=>ekle(-1));
+    eksi.setAttribute("aria-label",kapAdi(t)+" azalt");
+    const arti = tus("+",()=>ekle(1));
+    arti.setAttribute("aria-label",kapAdi(t)+" artır");
+    const grup = el("div","kap-grup"+(secim[t.id]?" secili":""));
+    grup.append(b,eksi,adet,arti);
     sat.append(grup);
   }
   return kutu;

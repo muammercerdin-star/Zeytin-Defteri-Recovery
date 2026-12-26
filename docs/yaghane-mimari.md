@@ -1374,3 +1374,16 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - **Üretici kartı (`teslimKartSecimi`, `teslimKartiAc`):** Birebir ya da benzer kart yoksa kart ancak kayıt düğmesine
   basınca, `yeniOp` ile bir kez açılır. İşlem kimliği ad ve köye bağlıdır; ad değişirse yeni kimlik üretilir.
 - **Teslim listesi:** 768–1199 px'te satır ızgaradır (ad ve "Teslim et" hep görünür); sonuç "80 lt · 1.600 TL".
+
+## YD49 · Fabrikanın kendi bidon ve kapları (goc-bidon.sql, zs-93)
+
+- **Tablolar:** `bidon_tur` (ad, litre, fiyat, sınır, satışta mı, `eski_tur`), `bidon_foto` (en çok 60 KB, ayrı istek),
+  `sira_bidon` (sıra + tür: getirilen, dolu, yarım, fabrikadan ve o andaki litre). `ambalaj_hareket.tur_id` yeni türü
+  taşır; bakiye anahtarı `K<id>`. Göç bugünkü teneke, 5 lt ve yeşil bidonu birer tür yapar; eski sütunlarla tetikleyici eşitler.
+- **Göç yokken** bütün ekranlar zs-92 gibi çalışır (`gocBidonVar`, yok bilgisi 60 sn tutulur).
+- **Kurallar:** Litre birimdir. Fiyat boşsa yalnız müşteri getirir. Kullanılan türün litresi değişmez, tür silinmez, kapatılır.
+  Yağcı, kantar ve havuz cihazına fiyat gitmez. Fotoğraf tarayıcıda küçültülüp yeniden kodlanır (konum bilgisi kalmaz).
+- **Teslim:** Kap hacmi yağdan büyük olabilir; dağıtımda teslim edilecek yağla sınırlanır (`turAmbalaj`). Ad, litre, adet ve
+  tutar şifreli cari satırındadır; yeniden basılan fiş oradan okur.
+- **Uyarı:** Yeni tür sınırın altına inince `STOK_UYARI` yazılır (`olay.kasa_id = −1000 − tür no`).
+- **Test:** `EK_GOC=goc-bidon.sql` ile eski uçtan uca senaryolar göç uygulanmış veritabanında da koşulur.

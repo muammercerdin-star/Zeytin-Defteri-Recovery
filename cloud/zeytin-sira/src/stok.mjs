@@ -18,6 +18,8 @@ export const TANK_DOLULUK_UYARI_YUZDE = 90;
 export const OLAY_KASA_TENEKE16 = -1;
 export const OLAY_KASA_BIDON5 = -2;
 export const OLAY_KASA_BIDON_YESIL = -3;
+/** YD49: fabrikanın kendi bidon türü: −1000 − bidon_tur.id. */
+export const OLAY_KASA_TUR = -1000;
 export const HAREKET_LIMIT_VARSAYILAN = 100;
 export const HAREKET_LIMIT_EN_COK = 500;
 export const PIRINA_LIMIT_VARSAYILAN = 60;
@@ -330,7 +332,7 @@ async function ambalajDurumuHesapla(db, yaghaneId, ySatir = null) {
     const key = "K"+t.id;
     const k = harita.get(key) || {giris:0,cikis:0};
     const mevcut = k.giris-k.cikis;
-    stok[key] = {...k,mevcut,esik:t.esik,uyari:t.esik>0 && mevcut<t.esik};
+    stok[key] = {...k,mevcut,esik:t.esik,uyari:(k.giris>0 || k.cikis>0) && t.esik>0 && mevcut<t.esik};
   }
   return {esik,stok,bidonlar:r.results};
 }
@@ -369,6 +371,12 @@ export async function stokEsikDenetle(db, yaghaneId, gunBaslangic, simdi) {
     ["BIDON5", OLAY_KASA_BIDON5],
     ["BIDON_YESIL", OLAY_KASA_BIDON_YESIL],
   ];
+  // YD49: fabrikanın kendi türleri de sınırın altına inince patrona bildirilir (olay.kasa_id = −1000 − tür no).
+  for (const t of ambalaj.bidonlar || []) {
+    if (!t.eski_tur) {
+      kalemler.push(["K" + t.id, OLAY_KASA_TUR - t.id]);
+    }
+  }
   for (const [tur, kodId] of kalemler) {
     const s = ambalaj.stok[tur];
     if (!s || !s.uyari) {
@@ -443,6 +451,9 @@ export async function stokOlayBilgisiEkle(db, o, liste) {
       x.stok_tur = "BIDON5";
     } else if (kid === OLAY_KASA_BIDON_YESIL) {
       x.stok_tur = "BIDON_YESIL";
+    } else if (kid < OLAY_KASA_TUR) {
+      x.stok_tur = "DIGER";
+      x.bidon_tur_id = OLAY_KASA_TUR - kid;
     } else if (kid > 0) {
       x.stok_tur = "TANK";
       x.tank_ad = bilgi.tank_ad || null;
@@ -520,14 +531,10 @@ export async function stokGunAlani(db, yaghaneId, kasaAcik, ySatir = null, gun =
   ]);
   const depoUyari = tanklar.filter((t) => t.uyari).length;
   let ambUyari = 0;
-  if (ambalaj.stok.TENEKE16.uyari) {
-    ambUyari++;
-  }
-  if (ambalaj.stok.BIDON5.uyari) {
-    ambUyari++;
-  }
-  if (ambalaj.stok.BIDON_YESIL && ambalaj.stok.BIDON_YESIL.uyari) {
-    ambUyari++;
+  for (const kalem of Object.values(ambalaj.stok)) {
+    if (kalem.uyari) {
+      ambUyari++;
+    }
   }
   const alan = {
     stok_acik: true,

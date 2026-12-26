@@ -45,4 +45,7 @@ assert.equal(stok.DIGER.mevcut,0);
 assert.equal(stok.K7.mevcut,3);
 assert.equal(stok.K7.uyari,true);
 assert.ok(ambalajKartlari({stok,hareketler,bidonlar},{bidonlar}).kartlar[0].alt.includes("Küçük"));
+// Bidon hacmi yağdan büyük olabilir (80 lt yağ, 2 × 55 lt): dağıtım teslim edilecek yağı aşmaz.
+assert.equal(turAmbalaj([{...b,adet:2}],80).kapLt,80);
+assert.equal(h.detay,"Yeşil bidon 55 lt: 2 dolu · Mavi 50 lt: 0 dolu + 12 lt yarım");
 console.log("PASS YD49 bidon web");

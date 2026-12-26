@@ -232,6 +232,7 @@ export function yagciIstasyonKur(b) {
     d.duzenleme = Boolean(duzenleme);
     const eski = satir.dolum;
     const eskiKayit = eski && (eski.dolu_adet || eski.yarim_lt || eski.teneke16_adet || eski.bidon5_adet);
+    d.baskaBidon = false;
     d.kaplar = eskiKayit ? null : veri()?.ayar?.bidonlar?.map(t=>{
       const b = satir.bidonlar?.find(x=>x.tur_id===t.id);
       return {tur_id:t.id,ad:t.ad,litre:t.litre,satilir:t.satilir,aktif:t.aktif,
@@ -361,6 +362,78 @@ export function yagciIstasyonKur(b) {
     if (eski) {
       eski.remove();
     }
+  }
+
+  /** − sayı + (en az 48 px); veri adı testler ve erişilebilirlik içindir. */
+  function sayacKontrol(deger, ad, veriAdi, enCok, degistir) {
+    const kontrol = el("div", "yi-sayac-kontrol");
+    const sayi = Number(deger) || 0;
+    const eksi = dugme("−", "yi-arti-eksi", () => degistir(sayi - 1));
+    eksi.dataset[veriAdi + "Eksi"] = "1";
+    eksi.setAttribute("aria-label", ad + " azalt");
+    eksi.disabled = sayi <= 0;
+    const arti = dugme("+", "yi-arti-eksi", () => degistir(sayi + 1));
+    arti.dataset[veriAdi + "Arti"] = "1";
+    arti.setAttribute("aria-label", ad + " artır");
+    arti.disabled = sayi >= enCok;
+    kontrol.append(eksi, el("span", "yi-sayac-deger", deger === null ? "?" : String(sayi)), arti);
+    return kontrol;
+  }
+
+  /** YD49: bir kap türünün dolan adedi, yarım litresi ve gerekiyorsa "Kaçı fabrikadan?" sorusu. Fiyat gösterilmez. */
+  function kapSatiri(b, kapDegisti, tazele) {
+    const ad = b.ad + " " + sayiYaz(b.litre, 1) + " lt";
+    const kutu = el("div", "yi-kap");
+    kutu.dataset.yiKap = String(b.tur_id);
+    const ust = el("div", "yi-satir-sayac");
+    const bilgi = el("div", "yi-sayac-etiket");
+    bilgi.append(el("div", null, ad), el("div", "yi-sayac-alt", b.getirilen > 0 ? "Müşteri " + b.getirilen + " getirdi" : "Müşteri getirmedi"));
+    ust.append(bilgi, sayacKontrol(b.dolu, ad, "yiKap", ADET_EN_COK, (n) => {
+      b.dolu = n;
+      b.fabrika = null;
+      kapDegisti();
+      cizEkran();
+    }));
+    kutu.append(ust);
+
+    const soru = el("div", "yi-yesil-soru");
+    const soruCiz = () => {
+      soru.classList.toggle("gizli", !kapSor(b));
+      const dolan = b.dolu + Number(b.yarim_lt > 0);
+      const sec = (n) => {
+        b.fabrika = Math.min(Math.max(0, n), dolan);
+        kapDegisti();
+        cizEkran();
+      };
+      const dugmeler = el("div", "yi-yesil-soru-dugmeler");
+      const yok = dugme("Hiçbiri, müşterinin", "yi-yesil-soru-dugme", () => sec(0));
+      yok.dataset.yiKapFabYok = "1";
+      dugmeler.append(sayacKontrol(b.fabrika, "Fabrikadan " + ad, "yiKapFab", dolan, sec), yok);
+      soru.replaceChildren(el("p", "yi-yesil-soru-metin", dolan + " bidon doldu. Kaçı fabrikadan?"), dugmeler);
+    };
+
+    if (b.dolu > 0 || b.yarim_lt > 0 || b.getirilen > 0 || d.baskaBidon) {
+      const yarimSat = el("label", "yi-satir-sayac");
+      const giris = el("input", "yi-yarim-giris");
+      giris.type = "text";
+      giris.inputMode = "decimal";
+      giris.autocomplete = "off";
+      giris.placeholder = "0";
+      giris.dataset.yiKapYarim = "1";
+      giris.value = b.yarim_lt ? String(b.yarim_lt).replace(".", ",") : "";
+      giris.addEventListener("input", () => {
+        b.yarim_lt = Number(giris.value.trim().replace(",", ".") || 0);
+        b.fabrika = null;
+        kapDegisti();
+        soruCiz();
+        tazele();
+      });
+      yarimSat.append(el("span", "yi-sayac-alt", "Yarım kalan bidon (litre)"), giris);
+      kutu.append(yarimSat);
+    }
+    soruCiz();
+    kutu.append(soru);
+    return kutu;
   }
 
   function bidonSorusu(s, yarimSayi) {
@@ -851,41 +924,30 @@ export function yagciIstasyonKur(b) {
     }
 
     if (d.kaplar) {
-      kirilimKart.replaceChildren(el("h2","yi-kart-baslik","Dolan bidonlar"));
-      const diger = el("details");
-      diger.open = d.kaplar.some(b=>!b.getirilen && (b.dolu || b.yarim_lt));
-      diger.append(el("summary","","Başka bidon"));
-      for (const b of d.kaplar) {
-        const grup = el("div","kap-sat");
-        grup.append(el("strong","",b.ad+" "+b.litre+" lt · getirdi "+b.getirilen));
-        function gir(ad,key) {
-          const l = el("label","",ad);
-          const g = el("input");
-          g.inputMode = key==="yarim_lt"?"decimal":"numeric";
-          g.size = 5;
-          g.value = b[key]??"";
-          g.oninput = ()=>{
-            b[key] = key==="fabrika" && !g.value.trim()?null:Number(g.value.replace(",","."));
-            if (key!=="fabrika") {
-              b.fabrika = null;
-              soru.querySelector("input").value = "";
-            }
-            soru.hidden = !kapSor(b);
-            d.farkOnay = false;
-            onaySifirla();
-            durumKutusunuGuncelle(s,durumKutu,ileri,soruKutu);
-          };
-          l.append(g);
-          grup.append(l);
-          return l;
+      kirilimKart.replaceChildren(el("h2", "yi-kart-baslik", "Dolan bidonlar"));
+      const kapDegisti = () => {
+        d.farkOnay = false;
+        onaySifirla();
+        d.hata = "";
+      };
+      const kullanilan = (b) => b.getirilen > 0 || b.dolu > 0 || b.yarim_lt > 0;
+      const gizliKalan = d.kaplar.filter((b) => !kullanilan(b));
+      // Müşterinin getirdiği ya da doldurulan kap hep görünür; ötekiler "Başka bidon" ile açılır.
+      const acik = d.baskaBidon || gizliKalan.length === d.kaplar.length;
+      const sirali = d.kaplar.filter((b) => b.getirilen > 0).concat(d.kaplar.filter((b) => !b.getirilen));
+      for (const b of sirali) {
+        if (kullanilan(b) || acik) {
+          kirilimKart.append(kapSatiri(b, kapDegisti, () => durumKutusunuGuncelle(satirGetir(d.satirId) || s, durumKutu, ileri, soruKutu)));
         }
-        gir("Tam adet","dolu");
-        gir("Yarım (lt)","yarim_lt");
-        const soru = gir("Kaçı fabrikadan?","fabrika");
-        soru.hidden = !kapSor(b);
-        (b.getirilen?kirilimKart:diger).append(grup);
       }
-      kirilimKart.append(diger);
+      if (!acik && gizliKalan.length > 0) {
+        const baska = dugme("Başka bidon ›", "yi-fabrika-dugme", () => {
+          d.baskaBidon = true;
+          cizEkran();
+        });
+        baska.id = "yi-baska-bidon";
+        kirilimKart.append(baska);
+      }
     }
     durumKutu = el("div", "yi-kutu-durum gizli");
     durumKutu.id = "yi-durum-kutu";
