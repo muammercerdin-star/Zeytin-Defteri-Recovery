@@ -189,6 +189,10 @@ function okumaBekleniyor(durum) {
   return durum === "yukleniyor" || durum === "bekliyor";
 }
 
+function devirVar(gunDevri) {
+  return gunDevri && !gunDevri.cozulemedi && Number.isSafeInteger(gunDevri.devir);
+}
+
 function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareketler = null, kasaDurum = null) {
   const ayar = veri.ayar || {};
   const defter = Boolean(ayar.kasa_acik && ayar.kasa_gunu);
@@ -202,8 +206,8 @@ function kasaKarti(veri, kasaSatirlari, gunSonuAcik, gunDevri = null, cariHareke
   if (Array.isArray(kasaSatirlari)) {
     const t = gunToplami(kasaSatirlari);
     const nakitNet = t.nakitGiris - t.nakitCikis;
-    const cekmece = gunDevri && !gunDevri.cozulemedi ? gunDevri.devir + nakitNet : nakitNet;
-    deger = "Çekmecedeki nakit: " + tlYaz(cekmece);
+    const cekmece = devirVar(gunDevri) ? gunDevri.devir + nakitNet : nakitNet;
+    deger = (devirVar(gunDevri) ? "Çekmecedeki nakit: " : "Bugünkü nakit: ") + tlYaz(cekmece);
     devir = kasaDevirMetni(gunDevri, nakitNet);
     const kartParca = "Kart: " + tlYaz(t.giris.kart) + (t.cikis.kart > 0 ? " (çıkış " + tlYaz(t.cikis.kart) + ")" : "");
     // YD19.2: havale (eski Kasa & günlük hareketler kutusundaki IBAN / Havale) burada her zaman görünür.
@@ -258,11 +262,7 @@ export function kasaDevirMetni(gunDevri, nakitNetKurus) {
   if (gunDevri && !gunDevri.cozulemedi && Number.isSafeInteger(gunDevri.devir)) {
     return "Devir " + tutarYaz(gunDevri.devir) + " " + bugunParca;
   }
-  const tekBasina = net < 0 ? "bugün −" + tutarYaz(-net) : "bugün " + tutarYaz(net);
-  if (gunDevri && gunDevri.cozulemedi) {
-    return "Devir okunamadı · " + tekBasina;
-  }
-  return "Önceki kapanış yok · " + tekBasina;
+  return "dünden kalan para yazılmadı";
 }
 
 /**
@@ -770,7 +770,7 @@ export function patronTelefonOzeti({
   if (Array.isArray(kasaSatirlari)) {
     const kt = gunToplami(kasaSatirlari);
     const nakitNet = kt.nakitGiris - kt.nakitCikis;
-    nakitKurus = gunDevri && !gunDevri.cozulemedi ? gunDevri.devir + nakitNet : nakitNet;
+    nakitKurus = devirVar(gunDevri) ? gunDevri.devir + nakitNet : nakitNet;
     nakitDeger = tlYaz(nakitKurus);
     nakitAlt = kasaDevirMetni(gunDevri, nakitNet);
     kartKurus = kt.giris.kart;
@@ -817,7 +817,7 @@ export function patronTelefonOzeti({
       yon: randFark.yon,
       alt: randAlt,
     },
-    { id: "nakit", etiket: "Çekmecedeki nakit", deger: nakitDeger, fark: nakitFark.metin, yon: nakitFark.yon, alt: nakitAlt },
+    { id: "nakit", etiket: nakitKurus !== null && !devirVar(gunDevri) ? "Bugünkü nakit" : "Çekmecedeki nakit", deger: nakitDeger, fark: nakitFark.metin, yon: nakitFark.yon, alt: nakitAlt },
     { id: "kart", etiket: "Kart", deger: kartDeger, fark: kartFark.metin, yon: kartFark.yon, alt: "" },
     { id: "veresiye", etiket: "Veresiye yazılan", deger: veresiyeDeger, fark: veresiyeFark.metin, yon: veresiyeFark.yon, alt: "" },
     { id: "masraf", etiket: "Masraf", deger: masrafDeger, fark: masrafFark.metin, yon: masrafFark.yon, alt: "" },

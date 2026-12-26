@@ -3315,7 +3315,7 @@ function duzeltmeFormu(c, satirlar, kap, u) {
   sebep.giris.addEventListener("input", () => {
     c.sebep = sebep.giris.value;
   });
-  const kaydet = el("button", "ana", "Yanlış kaydı iptal et");
+  const kaydet = el("button", "tehlike uzak", "Yanlış kaydı iptal et");
   kaydet.type = "submit";
   form.append(el("p", null, "Yukarıdan yanlış satırı seç. Kayıt silinmez: altına aynı tutarda iptal satırı yazılır ve patrona bildirilir."), sebep.kutu, kaydet, dugme("Vazgeç", "", () => {
     c.duzeltme = false;
@@ -3376,35 +3376,29 @@ async function tersKasaSatiri(h, sebep) {
   return { nesne: acik ? tersKasaNesnesi(h, sebep) : null };
 }
 
-function islemlerKarti(c, u, oz, satirlar, kap) {
+export function islemlerKarti(c, u, oz, satirlar, kap) {
   const kart = kartBolum("İşlemler", "panel-islemler-kart");
   const borclu = oz.bakiye > 0;
-  const yeniSira = dugme("Bu müşteriye yeni sıra ver", (borclu ? "" : "ana ") + "panel-kart-yeni-sira", () => {
+  const yeniSira = dugme("Bu müşteriye yeni sıra ver", (borclu || c.tahsilat ? "" : "ana ") + "panel-kart-yeni-sira", () => {
     if (k.yardim.yeniSiraAc) {
       k.yardim.yeniSiraAc({ id: u.id, ad: u.ad, koy: u.koy || "" });
     }
   });
   yeniSira.id = "kart-yeni-sira";
-  const tahsil = dugme("₺ Tahsilat al", borclu ? "ana" : "", () => {
-    c.tahsilat = !c.tahsilat;
-    ureticiKartCiz(kap, u.id);
-    const ilk = document.getElementById("tahsilat-tutar");
-    if (ilk) {
-      ilk.focus();
-    }
-  });
-  tahsil.id = "kart-tahsilat";
-  tahsil.setAttribute("aria-expanded", c.tahsilat ? "true" : "false");
-  if (borclu) {
-    kart.append(tahsil);
-    if (c.tahsilat) {
-      kart.append(tahsilatFormu(c, u, oz, kap));
-    }
-    kart.append(yeniSira);
+  if (c.tahsilat) {
+    kart.append(el("h4", null, "Tahsilat al"), tahsilatFormu(c, u, oz, kap), yeniSira);
   } else {
-    kart.append(yeniSira, tahsil);
-    if (c.tahsilat) {
-      kart.append(tahsilatFormu(c, u, oz, kap));
+    const tahsil = dugme("₺ Tahsilat al", borclu ? "ana" : "", () => {
+      c.tahsilat = true;
+      ureticiKartCiz(kap, u.id);
+      document.getElementById("tahsilat-tutar")?.focus();
+    });
+    tahsil.id = "kart-tahsilat";
+    tahsil.setAttribute("aria-expanded", "false");
+    if (borclu) {
+      kart.append(tahsil, yeniSira);
+    } else {
+      kart.append(yeniSira, tahsil);
     }
   }
   const ekstreVeri = () => ({
@@ -3508,7 +3502,15 @@ function tahsilatFormu(c, u, oz, kap) {
     }
   };
   tutar.giris.addEventListener("input", kaydetGuncelle);
-  form.append(tutar.kutu, sekilKutu, not.kutu, kaydet);
+  const ilkTutar = tutar.giris.value;
+  const vazgec = dugme("Vazgeç", "tahsilat-vazgec", () => {
+    if (ilkTutar !== tutar.giris.value && !confirm("Tutar değişti. Kaydetmeden vazgeçilsin mi?")) {
+      return;
+    }
+    c.tahsilat = false;
+    ureticiKartCiz(kap, u.id);
+  });
+  form.append(tutar.kutu, sekilKutu, not.kutu, kaydet, vazgec);
   kaydetGuncelle();
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();

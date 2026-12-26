@@ -830,7 +830,7 @@ html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-teslim-sag {
   border: none;
   box-shadow: none;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
   html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-teslim { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {

@@ -115,9 +115,11 @@ export function kapKart(liste,kisitli,yenile) {
       sat.append(dugmeler);
       dugmeler.append(tus("Düzenle",()=>duzenle(t)),tus(t.aktif?"Satışa kapat":"Satışa aç",()=>kaydet({id:t.id,aktif:1-t.aktif})));
       if (!t.kullanildi && !t.eski_tur) {
-        dugmeler.append(tus("Sil",()=>{
+        const sil = tus("Sil", () => {
           if (confirm(kapAdi(t)+" silinsin mi?")) kaydet({id:t.id,sil:true});
-        }));
+        });
+        sil.className = "tehlike uzak";
+        dugmeler.append(sil);
       }
     }
     kart.append(sat);

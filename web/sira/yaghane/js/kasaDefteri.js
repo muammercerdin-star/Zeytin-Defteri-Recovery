@@ -1224,7 +1224,7 @@ function hareketSatiri(s) {
       kasaDefteriSayfa("kasa").then(() => odakla("kasa-duzelt-tutar"));
     });
     duz.dataset.duzelt = String(s.id);
-    const ipt = dugme("İptal et", "", () => {
+    const ipt = dugme(s.yon === "G" ? "Girişi iptal et" : "Masrafı iptal et", "tehlike uzak", () => {
       d.iptal = { id: s.id, sebep: "", onay: false };
       d.duzelt = null;
       d.giris.acik = false;
@@ -1494,7 +1494,7 @@ function iptalFormu(s, bilgi, gun) {
   sebep.giris.addEventListener("input", () => {
     f.sebep = sebep.giris.value;
   });
-  const kaydet = el("button", "tehlike", "İptal et");
+  const kaydet = el("button", "tehlike uzak", s.yon === "G" ? "Girişi iptal et" : "Masrafı iptal et");
   kaydet.type = "submit";
   kaydet.id = "kasa-iptal-kaydet";
   form.append(el("p", "not", "Satır silinmez; sebebiyle iptal edilir ve patrona bildirilir."), sebep.kutu, kaydet, dugme("Vazgeç", "", () => {
@@ -2193,7 +2193,11 @@ function gostergeCiz(bilgi, durum = "hata") {
   if (t) {
     kartAlt = "Kart: " + tlYaz(t.giris.kart) + (t.giris.havale > 0 ? " · Havale: " + tlYaz(t.giris.havale) : "");
   }
-  const netKart = ozetKart("Çekmecedeki nakit", cekmeceDeger, kartAlt, "panel-kasa-net");
+  const eksik = t && nakit === null;
+  if (eksik) {
+    kartAlt = "dünden kalan para yazılmadı · " + kartAlt;
+  }
+  const netKart = ozetKart(eksik ? "Bugünkü nakit" : "Çekmecedeki nakit", cekmeceDeger, kartAlt, "panel-kasa-net");
   netKart.id = "ozet-kasa-net";
   if (t) {
     let cariCikis = 0;

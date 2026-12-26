@@ -326,10 +326,7 @@ export function ambalajDurumu(k) {
 const fiyatParcasi = (ad, kurus) => ad + " fiyatı: " + (kurus === null || kurus === undefined ? YOK : tlYaz(kurus));
 
 /** Dört özet kart ve tür rozetleri. ayar: /gun ayarı (satış fiyatları Ayarlar'dan). Maliyet değeri verisi yok → "—". */
-export function ambalajKartlari(ambalaj, ayar, gun) {
-  if (!ambalaj) {
-    return { kartlar: [], rozetler: [] };
-  }
+function ambalajSatirlari(ambalaj) {
   const stok = ambalaj.stok || {};
   let toplam = 0;
   const kalemler = [];
@@ -340,14 +337,25 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
     toplam += mevcut;
     kalemler.push({ ad, adet: mevcut });
     // YD50: hiç alınıp satılmamış fabrika türü "tükendi" sayılmaz (yalnız müşterinin getirdiği kap gibi).
-    const bos = kod.startsWith("K") && !k.giris && !k.cikis;
-    const durum = bos ? null : ambalajDurumu(k);
-    if (durum) {
-      rozetler.push({ tur: kod, ad, durum, uyari: k.uyari });
+    const bos = k.giris === 0 && k.cikis === 0;
+    const durum = bos && kod !== "DIGER" ? { kod: "bos", ad: "Alım girilmedi" } : ambalajDurumu(k);
+    if (durum || k.uyari) {
+      const uyari = !bos && (k.uyari ?? durum.kod !== "yeterli");
+      rozetler.push({ tur: kod, ad, durum: durum || { kod: "esik", ad: "Azaldı (uyarı)" }, uyari });
     }
   }
-  // Menüdeki rozetle aynı sayı: sunucunun uyarısı varsa o geçerlidir.
-  const kritik = rozetler.filter((r) => r.uyari ?? r.durum.kod !== "yeterli");
+  return { toplam, kalemler, rozetler, kritik: rozetler.filter((r) => r.uyari) };
+}
+
+export function kritikSayisi(ambalaj) {
+  return ambalajSatirlari(ambalaj).kritik.length;
+}
+
+export function ambalajKartlari(ambalaj, ayar, gun) {
+  if (!ambalaj) {
+    return { kartlar: [], rozetler: [] };
+  }
+  const { toplam, kalemler, rozetler, kritik } = ambalajSatirlari(ambalaj);
   const a = ayar || {};
   const teslim = bugunTeslimAmbalaji(ambalaj, gun, a.gun_baslangic);
   const fiyatAlt = a.bidonlar ? a.bidonlar.filter(t=>t.satilir).map(t=>fiyatParcasi(t.ad+" "+t.litre+" lt",t.fiyat_kurus)) : [fiyatParcasi("16 lt", a.teneke16_kurus), fiyatParcasi("5 lt", a.bidon5_kurus)];

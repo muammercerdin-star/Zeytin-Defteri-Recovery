@@ -28,7 +28,7 @@ assert.equal(kirilimHesapla({ tankLt: 55, bidonlar: [kap(15)], zeytinKg: 300 }).
 const bidonlar = [{ id: 8, ad: "Mavi", litre: 30 }, { id: 9, ad: "Kap", litre: 20 }];
 const k = ambalajKartlari({ stok, hareketler: [], bidonlar }, {});
 assert.ok(k.kartlar.find((x) => x.id === "amb-kritik").deger.startsWith("1 "), "kritik sayısı menüyle aynı");
-assert.ok(!k.rozetler.some((r) => r.tur === "K9"), "hiç alınıp satılmamış kap tükendi sayılmaz");
+assert.equal(k.rozetler.find((r) => r.tur === "K9").durum.ad, "Alım girilmedi", "hiç alınıp satılmamış kap tükendi sayılmaz");
 
 assert.deepEqual(tamamiOdeme(270000, "kart"), { nakit: 0, kart: 270000, havale: 0, veresiye: 0 });
 assert.equal(ayarDegisikligiMetni({ islem: "kap_fiyat", eski: 40000, yeni: 45000 }), "Kap fiyatı: 400 TL → 450 TL");

@@ -65,8 +65,8 @@ function veri(ek = {}) {
 esit(H.kasaDevirMetni({ devir: 2490000, cozulemedi: false }, 0), "Devir 24.900 + bugün 0", "devir + bugün 0");
 esit(H.kasaDevirMetni({ devir: 2490000, cozulemedi: false }, 150050), "Devir 24.900 + bugün 1.500,50", "devir + bugünkü nakit");
 esit(H.kasaDevirMetni({ devir: 2490000, cozulemedi: false }, -50000), "Devir 24.900 − bugün 500", "bugünkü nakit eksiyse eksi");
-esit(H.kasaDevirMetni({ devir: null, cozulemedi: true }, 10000), "Devir okunamadı · bugün 100", "devir okunamadı");
-esit(H.kasaDevirMetni(null, 10000), "Önceki kapanış yok · bugün 100", "önceki kapanış yok");
+esit(H.kasaDevirMetni({ devir: null, cozulemedi: true }, 10000), "dünden kalan para yazılmadı", "devir okunamadı");
+esit(H.kasaDevirMetni(null, 10000), "dünden kalan para yazılmadı", "önceki kapanış yok");
 {
   const k = H.v6UstKartlar(veri(), [], false, { devir: 2490000, cozulemedi: false })[2];
   esit([k.deger, k.devir], ["Çekmecedeki nakit: 24.900 TL", "Devir 24.900 + bugün 0"], "kasa kartı: 24.900 TL altında devir satırı");

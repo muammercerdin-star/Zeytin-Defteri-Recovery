@@ -2632,7 +2632,7 @@ function kullanicilariCiz() {
       }));
     }
     if (!k.ben && yonetir) {
-      const sil = dugme("Sil", "kucuk tehlike", async () => {
+      const sil = dugme("Sil", "kucuk tehlike uzak", async () => {
         if (sil.dataset.emin !== "1") {
           sil.dataset.emin = "1";
           sil.textContent = "Evet, " + k.kullanici_adi + " silinsin";

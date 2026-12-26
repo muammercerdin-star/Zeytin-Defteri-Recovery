@@ -2,6 +2,7 @@
 // Yalnız yeni görünümde ve stok_acik (kasa_acik=1 + goc-stok.sql) açıkken görünür. Açıklama, düzeltme sebebi, tedarikçi,
 // birim fiyat, tutar ve not bu bilgisayarda fabrika anahtarından türetilen veri anahtarıyla şifrelenir; sunucu okuyamaz.
 // Çözülmüş hiçbir veri tarayıcı deposuna yazılmaz; DOM'a yalnız textContent ile yazılır (CSP uyumlu).
+import { kritikSayisi } from "./v6ParaHesap.js";
 import { kayitCoz, kayitSifrele } from "./anahtar.js";
 import { kurusOku, tlYaz } from "./cari.js";
 import { sayiOku } from "./kantar.js";
@@ -299,7 +300,7 @@ export function stokUyariSayilari() {
   }
   if (s.ambalaj && s.ambalaj.stok) {
     // YD43: yeşil bidon da sayılır; menüdeki rozet sayfadaki "çeşit kritik" ile aynıdır.
-    ambSayi = Object.values(s.ambalaj.stok).filter((x) => x && x.uyari).length;
+    ambSayi = kritikSayisi(s.ambalaj);
   }
   return { depo: depoSayi, ambalaj: ambSayi };
 }

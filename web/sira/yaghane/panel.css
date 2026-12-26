@@ -1228,7 +1228,7 @@ html.yeni-panel .panel-yuvarla-dugme.aktif {
   color: #6E4700;
 }
 html.yeni-panel .panel-yuvarlama-not { margin: 10px 0 0; font-size: 14px; }
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
   html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim { grid-template-columns: minmax(0, 1fr); }
   html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim-sag { position: static; max-height: none; }
 }
@@ -1474,6 +1474,39 @@ html.yeni-panel[data-sayfa="teslim"] #bitenler .panel-teslim-kisa { display: inl
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
+}
+
+html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+}
+html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form > * { min-width: 0; }
+html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form > :nth-child(n+3) { grid-column: 1 / -1; }
+html.yeni-panel .panel-islemler-kart #tahsilat-kaydet { width: 100%; margin: 0; }
+html.yeni-panel .panel-islemler-kart button.tahsilat-vazgec { background: white; color: #253726; margin: 0; }
+html.yeni-panel button.tehlike.uzak { margin-inline: 16px; }
+@media (max-width: 600px) {
+  html.yeni-panel button.tehlike.uzak { flex-basis: 100%; grid-column: 1 / -1; margin: 16px 0; }
+  html.yeni-panel .panel-kasa-hareketler,
+  html.yeni-panel .panel-kasa-hareketler tbody { display: block; }
+  html.yeni-panel .panel-kasa-hareketler thead { display: none; }
+  html.yeni-panel .panel-kasa-hareketler tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr);
+    align-items: center;
+  }
+  html.yeni-panel .panel-kasa-hareketler tbody tr td:nth-child(n) {
+    width: auto;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 6px 2px;
+  }
+  html.yeni-panel .panel-kasa-hareketler td.aciklama { grid-column: 2 / -1; }
+  html.yeni-panel .panel-kasa-hareketler td:nth-child(4) { text-align: center; }
+  html.yeni-panel .panel-kasa-hareketler td.tutar { font-size: 18px; text-align: right; }
 }
 
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
