@@ -1142,7 +1142,7 @@ export function ayniKisininDigerBekleyenleri(siraListesi, mevcutSira, { ureticiI
   if (!Array.isArray(siraListesi) || !mevcutSira) {
     return [];
   }
-  const hedefUretici = ureticiId ? Number(ureticiId) : null;
+  const hedefUretici = Number(ureticiId || mevcutSira.uretici_id || 0);
   const hedefAd = aramaAnahtari(ad);
   if (!hedefUretici && !hedefAd) {
     return [];
@@ -1155,10 +1155,13 @@ export function ayniKisininDigerBekleyenleri(siraListesi, mevcutSira, { ureticiI
     if (s.durum !== "bitti" || s.teslim) {
       continue;
     }
-    const ayniUretici = Boolean(hedefUretici && s.uretici_id && Number(s.uretici_id) === hedefUretici);
+    const ikiKart = Boolean(hedefUretici && s.uretici_id);
+    if (ikiKart && Number(s.uretici_id) !== hedefUretici) {
+      continue;
+    }
     const satirAd = adlar && adlar.get ? adlar.get(s.id) : "";
     const ayniAd = Boolean(hedefAd && satirAd && aramaAnahtari(satirAd) === hedefAd);
-    if (!ayniUretici && !ayniAd) {
+    if (!ikiKart && !ayniAd) {
       continue;
     }
     const eskiGun = Boolean(bugun && s.gun && s.gun !== bugun);
@@ -1171,6 +1174,7 @@ export function ayniKisininDigerBekleyenleri(siraListesi, mevcutSira, { ureticiI
       eskiGun,
       tarihYazi: eskiGun ? tarihYazi : "bugün",
       tamTarih: tarihYazi,
+      yalnizAd: !ikiKart,
       yagVar: Boolean(s.yag_kg),
     });
   }
@@ -1195,6 +1199,10 @@ export function bekleyenDigerKayitUyarisi(digerler) {
     return "";
   }
   const etiket = (x) => "Kod " + x.kod + ", " + (x.tarihYazi || x.tamTarih || "bugün");
+  if (digerler.some((x) => x.yalnizAd)) {
+    const adet = digerler.length === 1 ? "bir" : digerler.length;
+    return "Aynı adla bekleyen " + adet + " kayıt daha var (" + digerler.map(etiket).join(" · ") + ")";
+  }
   if (digerler.length === 1) {
     return "Bu kişinin bekleyen bir kaydı daha var (" + etiket(digerler[0]) + ")";
   }

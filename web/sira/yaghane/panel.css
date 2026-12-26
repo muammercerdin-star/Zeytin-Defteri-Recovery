@@ -1740,8 +1740,13 @@ html.yeni-panel .sira-koy {
   font-weight: 400;
 }
 html.yeni-panel #tablo .menu-iptal-satir {
+  scroll-margin-block: 10px;
   flex-direction: column;
   overflow-wrap: anywhere;
+}
+html.yeni-panel #tablo .menu-iptal-satir button:not(.tehlike) {
+  background: white;
+  color: #253726;
 }
 html.yeni-panel #yeni-form #y-koy-kutu {
   order: 1;
@@ -1774,6 +1779,9 @@ html.yeni-panel #yeni-form #y-koy-kutu {
   }
   html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form #tahsilat-kaydet {
     grid-row: 2;
+  }
+  html.yeni-panel .panel-islemler-kart .tahsilat-fazla:not(.gizli) ~ #tahsilat-kaydet {
+    grid-row: 3;
   }
   html.yeni-panel .panel-islemler-kart:has(#tahsilat-kaydet) h4 {
     display: none;

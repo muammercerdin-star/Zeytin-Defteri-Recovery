@@ -1199,8 +1199,9 @@ function kisayol(olay) {
   const odakForm = document.activeElement && document.activeElement.closest ? document.activeElement.closest("form") : null;
   const formDolu = Boolean(odakForm) && [...odakForm.querySelectorAll("input, textarea")]
     .some((g) => !["checkbox", "radio", "hidden", "date"].includes(g.type) && String(g.value || "").trim() !== "");
-  const duzenliyor = panel.sayfa === "teslim-et" ||
-    Boolean(document.querySelector("#tablo form, #biten-tablo form")) || formDolu;
+  const acikForm = panel.sayfa === "teslim-et" ||
+    Boolean(document.querySelector("#tablo form, #biten-tablo form"));
+  const duzenliyor = acikForm || formDolu;
   if (olay.altKey && olay.shiftKey && !olay.ctrlKey && !olay.metaKey && !yaziyor) {
     const hedef = { Digit3: "sira", Digit4: "kantar", Digit6: "teslim", Digit7: "ureticiler", Digit8: "cari" }[olay.code];
     const oge = hedef && document.querySelector('.panel-oge[data-oge="' + hedef + '"]');
@@ -1232,6 +1233,10 @@ function kisayol(olay) {
   }
   if (eylem === "yeni") {
     olay.preventDefault();
+    if (acikForm && panel.sayfa !== "kantar") {
+      panel.mesaj?.("Önce açık formu kaydet ya da kapat, sonra F2'ye bas.", "uyari");
+      return;
+    }
     $("y-sonuc")?.classList.add("gizli");
     yeniMusteri();
     return;

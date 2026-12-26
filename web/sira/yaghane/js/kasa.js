@@ -3631,7 +3631,6 @@ function tahsilatFormu(c, u, oz, kap) {
   kaydet.type = "submit";
   const fazla = el("div", "uyari tahsilat-fazla gizli");
   fazla.setAttribute("role", "status");
-  tutar.kutu.append(fazla);
   const kaydetGuncelle = () => {
     const durum = tahsilatDugmeDurumu(tutar.giris.value);
     const borc = Math.max(0, oz.bakiye);
@@ -3652,7 +3651,7 @@ function tahsilatFormu(c, u, oz, kap) {
     c.tahsilat = false;
     ureticiKartCiz(kap, u.id);
   });
-  form.append(tutar.kutu, sekilKutu, not.kutu, kaydet, vazgec);
+  form.append(tutar.kutu, sekilKutu, fazla, not.kutu, kaydet, vazgec);
   kaydetGuncelle();
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();

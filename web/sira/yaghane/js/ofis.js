@@ -1547,13 +1547,20 @@ function islemHucresi(s, ilk, son, ad) {
       const sor = dugme("Sırayı iptal et", "kucuk tehlike destek-yasak", () => {
         if (iptalSatir.childElementCount > 1) {
           iptalSatir.replaceChildren(sor);
+          sor.classList.add("tehlike");
           sor.textContent = "Sırayı iptal et";
           return;
         }
+        sor.classList.remove("tehlike");
         sor.textContent = "Vazgeç";
+        const soruldu = Date.now();
         const kisi = ad || s.kod;
         const soru = el("p", null, "Sıra " + s.sira_no + " · " + kisi + " iptal edilsin mi?");
-        const iptal = dugme("Evet, iptal et", "kucuk tehlike destek-yasak", () => {
+        const iptal = dugme("Evet, iptal et", "kucuk tehlike destek-yasak", (olay) => {
+          // Kaydırma ikinci tıklamayı onay düğmesinin üzerine getirebilir.
+          if (olay.isTrusted && Date.now() - soruldu < ONAY_KORUMA_MS) {
+            return;
+          }
           if (iptal.dataset.emin === "1") {
             delete iptal.dataset.emin;
             islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal);
@@ -1561,6 +1568,7 @@ function islemHucresi(s, ilk, son, ad) {
         });
         iptalSatir.append(soru, iptal);
         iptal.dataset.emin = "1";
+        iptalSatir.scrollIntoView({ block: "nearest" });
       });
       iptalSatir.append(sor);
       menu.append(iptalSatir);
