@@ -152,7 +152,7 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   kapat.setAttribute("aria-label", "Bildirimi kapat");
   kutu.append(kapat);
   hedef.appendChild(kutu);
-  const sure = ek?.href ? 15000 : ek?.geri ? 10000 : 12000;
+  const sure = ek?.href ? 15000 : ek?.geri ? 10000 : ek || tur !== "bilgilendirme" ? 12000 : 5000;
   durum.mesajZamanlayici = setTimeout(() => {
     durum.mesajZamanlayici = null;
     kutu.remove();
@@ -1483,7 +1483,10 @@ function islemHucresi(s, ilk, son, ad) {
       const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, yag_kg: s.yag_kg, brut_kg: s.brut_kg, dara_kg: s.dara_kg, duzeltme_no: Number(s.duzeltme_no || 0) };
       menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
       menu.append(duzenleDugmesi(s));
-      if (!s.gecici && durum.veri.ayar?.bidonlar && !durum.veri.destek) menu.append(kapDuzelt(s,durum.veri.ayar.bidonlar,yukle));
+      if (!s.gecici && durum.veri.ayar?.bidonlar && !durum.veri.destek) menu.append(kapDuzelt(s,durum.veri.ayar.bidonlar,async()=>{
+        await yukle();
+        mesajGoster("Bidonlar kaydedildi.");
+      }));
       const ekranAd = ekranAdDugmesi(s, yol);
       if (ekranAd) {
         menu.append(ekranAd);
@@ -1905,6 +1908,13 @@ function ayarlarHazir(hazir) {
 }
 
 let secim = "Tümü";
+
+/** YD50: yeni eklenen müşteri eski arama ya da süzgeç yüzünden listede kaybolmasın. */
+function siraSuzgeciSifirla() {
+  secim = "Tümü";
+  durum.ara = "";
+  $("ara").value = "";
+}
 
 function siraSec(liste) {
   const hazir = !durum.cevrimdisi && cariV6Durumu() === "hazir";
@@ -2870,6 +2880,7 @@ function cevrimdisiYeniKaydet(g, form) {
   }
   adGizliSifirla();
   yeniUreticiTemizle();
+  siraSuzgeciSifirla();
   ciz();
   return { status: 0, body: { kuyrukta: true, op_id: g.govde.op_id, gecici: islem.gecici } };
 }
@@ -3210,6 +3221,7 @@ async function yeniEkle(olay) {
     adGizliSifirla();
     yeniUreticiTemizle();
     kantarFormSifirla();
+    siraSuzgeciSifirla();
     await yukle();
   } finally {
     durum.yeniGonderiliyor = false;

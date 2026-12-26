@@ -29,6 +29,16 @@ import {
 
 const TUSLAR = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"];
 const ADET_EN_COK = 200;
+
+/** YD50: eski günden kalan işte sıra numarası bugünküyle aynı olabilir; satırda günü yazar. */
+function gunNotu(s, v) {
+  if (!s.gun || !v?.gun || s.gun === v.gun) {
+    return "";
+  }
+  const [, ay, gun] = String(s.gun).split("-");
+  return gun + "." + ay + " gününden · ";
+}
+
 const YARIM_EN_COK = 1000;
 
 function stilYukle() {
@@ -381,7 +391,7 @@ export function yagciIstasyonKur(b) {
   }
 
   /** YD49: bir kap türünün dolan adedi, yarım litresi ve gerekiyorsa "Kaçı fabrikadan?" sorusu. Fiyat gösterilmez. */
-  function kapSatiri(b, kapDegisti, tazele) {
+  function kapSatiri(b, acik, kapDegisti, tazele) {
     const ad = b.ad + " " + sayiYaz(b.litre, 1) + " lt";
     const kutu = el("div", "yi-kap");
     kutu.dataset.yiKap = String(b.tur_id);
@@ -409,11 +419,13 @@ export function yagciIstasyonKur(b) {
       const yok = dugme("Hiçbiri, müşterinin", "yi-yesil-soru-dugme", () => sec(0));
       yok.dataset.yiKapFabYok = "1";
       dugmeler.append(sayacKontrol(b.fabrika, "Fabrikadan " + ad, "yiKapFab", dolan, sec), yok);
-      soru.replaceChildren(el("p", "yi-yesil-soru-metin", dolan + " bidon doldu. Kaçı fabrikadan?"), dugmeler);
+      soru.replaceChildren(el("p", "yi-yesil-soru-metin", dolan + " adet " + ad + " doldu. Kaçı fabrikadan?"), dugmeler);
     };
 
-    if (b.dolu > 0 || b.yarim_lt > 0 || b.getirilen > 0 || d.baskaBidon) {
-      const yarimSat = el("label", "yi-satir-sayac");
+    // Yalnız bir kap yarım kalabilir: biri yazılınca ötekilerin kutusu kalkar.
+    const baskaYarim = d.kaplar.some((x) => x !== b && x.yarim_lt > 0);
+    if (b.dolu > 0 || b.yarim_lt > 0 || b.getirilen > 0 || acik) {
+      const yarimSat = el("label", "yi-satir-sayac" + (baskaYarim && !b.yarim_lt ? " gizli" : ""));
       const giris = el("input", "yi-yarim-giris");
       giris.type = "text";
       giris.inputMode = "decimal";
@@ -427,8 +439,11 @@ export function yagciIstasyonKur(b) {
         kapDegisti();
         soruCiz();
         tazele();
+        for (const diger of d.ekran.querySelectorAll("[data-yi-kap-yarim]")) {
+          diger.closest("label").classList.toggle("gizli", diger !== giris && !diger.value && b.yarim_lt > 0);
+        }
       });
-      yarimSat.append(el("span", "yi-sayac-alt", "Yarım kalan bidon (litre)"), giris);
+      yarimSat.append(el("span", "yi-sayac-alt", "Yarım kalan " + ad + " (kaç litre dolu?)"), giris);
       kutu.append(yarimSat);
     }
     soruCiz();
@@ -720,7 +735,7 @@ export function yagciIstasyonKur(b) {
         const bilgi = el("div", "yi-satir-bilgi");
         bilgi.append(
           el("div", "yi-satir-ad", ad || "Kod " + s.kod),
-          el("div", "yi-satir-alt", tartimYazi(s.kap, s.kasa, s.kg) + (ad ? " · Kod " + s.kod : ""))
+          el("div", "yi-satir-alt", gunNotu(s, v) + tartimYazi(s.kap, s.kasa, s.kg) + (ad ? " · Kod " + s.kod : ""))
         );
         sol.append(bilgi);
         btn.append(sol, el("span", "yi-rozet " + item.rozetSinif, item.rozet));
@@ -937,7 +952,7 @@ export function yagciIstasyonKur(b) {
       const sirali = d.kaplar.filter((b) => b.getirilen > 0).concat(d.kaplar.filter((b) => !b.getirilen));
       for (const b of sirali) {
         if (kullanilan(b) || acik) {
-          kirilimKart.append(kapSatiri(b, kapDegisti, () => durumKutusunuGuncelle(satirGetir(d.satirId) || s, durumKutu, ileri, soruKutu)));
+          kirilimKart.append(kapSatiri(b, acik, kapDegisti, () => durumKutusunuGuncelle(satirGetir(d.satirId) || s, durumKutu, ileri, soruKutu)));
         }
       }
       if (!acik && gizliKalan.length > 0) {
@@ -1066,7 +1081,7 @@ export function yagciIstasyonKur(b) {
       }
     }
     if (ileri) {
-      if (hesap.esikAsildi && !d.farkOnay) {
+      if (hesap.esikAsildi && !hesap.tasan && !d.farkOnay) {
         ileri.textContent = d.onay["fark-" + s.id] ? "Evet, tank doğru · Devam" : "Tank doğru";
       } else {
         ileri.textContent = "Devam →";

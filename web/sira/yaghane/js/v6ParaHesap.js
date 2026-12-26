@@ -339,12 +339,15 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
     const mevcut = sayi(k.mevcut);
     toplam += mevcut;
     kalemler.push({ ad, adet: mevcut });
-    const durum = ambalajDurumu(k);
+    // YD50: hiç alınıp satılmamış fabrika türü "tükendi" sayılmaz (yalnız müşterinin getirdiği kap gibi).
+    const bos = kod.startsWith("K") && !k.giris && !k.cikis;
+    const durum = bos ? null : ambalajDurumu(k);
     if (durum) {
-      rozetler.push({ tur: kod, ad, durum });
+      rozetler.push({ tur: kod, ad, durum, uyari: k.uyari });
     }
   }
-  const kritik = rozetler.filter((r) => r.durum.kod !== "yeterli");
+  // Menüdeki rozetle aynı sayı: sunucunun uyarısı varsa o geçerlidir.
+  const kritik = rozetler.filter((r) => r.uyari ?? r.durum.kod !== "yeterli");
   const a = ayar || {};
   const teslim = bugunTeslimAmbalaji(ambalaj, gun, a.gun_baslangic);
   const fiyatAlt = a.bidonlar ? a.bidonlar.filter(t=>t.satilir).map(t=>fiyatParcasi(t.ad+" "+t.litre+" lt",t.fiyat_kurus)) : [fiyatParcasi("16 lt", a.teneke16_kurus), fiyatParcasi("5 lt", a.bidon5_kurus)];

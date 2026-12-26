@@ -74,6 +74,7 @@ const AYAR_ADLARI = {
   teneke_fiyat: ["16 lt teneke fiyatı", "kurus"],
   bidon_fiyat: ["5 lt bidon fiyatı", "kurus"],
   yesil_fiyat: ["Yeşil bidon fiyatı", "kurus"],
+  kap_fiyat: ["Kap fiyatı", "kurus"],
   yesil_litre: ["Yeşil bidon litresi", "sayi: lt"],
   skt_ay: ["Son kullanma süresi", "sayi: ay"],
   hak_tank: ["Hak yağının gittiği tank", ""],

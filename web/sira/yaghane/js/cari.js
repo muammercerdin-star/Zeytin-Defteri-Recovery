@@ -788,6 +788,9 @@ export function tamamiOdeme(toplam, sekil) {
   if (sekil === "veresiye") {
     return { nakit: 0, kart: 0, havale: 0, veresiye: t };
   }
+  if (sekil === "kart") {
+    return { nakit: 0, kart: t, havale: 0, veresiye: 0 };
+  }
   return { nakit: t, kart: 0, havale: 0, veresiye: 0 };
 }
 

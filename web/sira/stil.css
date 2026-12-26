@@ -801,8 +801,8 @@ body.ofis40 #kasa-taze-uyari { position: sticky; top: 8px; z-index: 5; }
 .kap-simge { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden; border: 1px solid #97BF93; border-radius: 10px; background: #EFF8ED; color: #1F4E23; font-size: 12px; font-weight: 700; }
 .kap-simge img { width: 44px; height: 44px; object-fit: cover; }
 .kap-kart .uyari:empty { display: none; }
-.kap-sat { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--cizgi-ince); }
-.kap-sat-ad { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.kap-sat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--cizgi-ince); }
+.kap-sat-ad { flex: 1 1 170px; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .kap-sat-ad span { color: var(--soluk); font-size: 15px; }
 .kap-sat.kapali { opacity: 0.65; }
 .kap-sat-dugmeler { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
@@ -812,6 +812,9 @@ body.ofis40 #kasa-taze-uyari { position: sticky; top: 8px; z-index: 5; }
 .kap-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0; padding: 14px; border: 1px solid #97BF93; border-radius: 14px; background: #F7FBF5; }
 .kap-editor label { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; margin: 0; }
 .kap-editor input { width: 100%; box-sizing: border-box; }
+.kap-editor input:disabled { border-style: dashed; background: #E6EBE3; color: #4B5A4C; cursor: not-allowed; }
+/* YD50: yazılan kutu alttaki sabit "Sıraya ekle" şeridinin arkasında kalmaz. */
+html:has(#yeni-form:not(.gizli) .bidon-sec) { scroll-padding-bottom: 110px; }
 .kap-editor > .dugmeler, .kap-editor > p, .kap-editor > input, .kap-editor > canvas { grid-column: 1 / -1; margin: 0; }
 .kap-editor > canvas { max-width: 140px; max-height: 160px; border-radius: 10px; }
 .kap-editor .kap-litreler { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
@@ -826,6 +829,5 @@ body.ofis40 #kasa-taze-uyari { position: sticky; top: 8px; z-index: 5; }
 .kap-grup > strong { text-align: center; font-size: 18px; }
 @media (max-width: 480px) {
   .kap-izgara { grid-template-columns: minmax(0, 1fr); }
-  .kap-sat { grid-template-columns: 44px minmax(0, 1fr); }
-  .kap-sat-dugmeler { grid-column: 1 / -1; justify-content: flex-start; }
+  .kap-sat-dugmeler { flex: 1 1 100%; justify-content: flex-start; }
 }

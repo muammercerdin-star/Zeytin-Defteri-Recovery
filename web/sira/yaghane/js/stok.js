@@ -313,6 +313,30 @@ export function stokOnbellekTemizle() {
   }
 }
 
+/** YD50: teslim ekranı açılınca bidon stoğu arkadan okunur; okunamazsa uyarı çıkmaz, teslim sürer. */
+export async function kapStoguOku() {
+  if (!stokAcikMi()) {
+    return;
+  }
+  const r = await api("/api/yaghane/ambalaj").catch(() => null);
+  if (r?.status === 200 && r.body?.stok) {
+    s.ambalaj = r.body;
+  }
+}
+
+/** Alımı hiç girilmemiş türde stok bilinmez; uyarı da çıkmaz. tur: { id, eski_tur }. */
+export function kapStokMetni(stok, tur, adet) {
+  const k = stok?.[tur.eski_tur || "K" + tur.id];
+  if (!k || !(k.giris > 0) || !(Number(adet) > k.mevcut)) {
+    return "";
+  }
+  return k.mevcut > 0 ? "Stokta " + k.mevcut + " adet görünüyor. Adedi kontrol edin." : "Stokta görünmüyor. Adedi kontrol edin.";
+}
+
+export function kapStokUyarisi(tur, adet) {
+  return stokAcikMi() ? kapStokMetni(s.ambalaj?.stok, tur, adet) : "";
+}
+
 export function teslimStokEkle(govde, girdi) {
   if (!govde || !stokAcikMi()) {
     return;

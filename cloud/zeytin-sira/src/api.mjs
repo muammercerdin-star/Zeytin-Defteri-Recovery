@@ -5460,9 +5460,15 @@ async function apiYonlendir(request, env, ctx, simdi, rawDb = null) {
       }
       await yonetimGerekli(db,o,Hata);
       return await tekSefer(env,o,v,simdi,async()=>{
+        const once = v.id!=null && v.fiyat_kurus!==undefined
+          ? await db.prepare("SELECT fiyat_kurus FROM bidon_tur WHERE id=? AND yaghane_id=?").bind(v.id,o.yaghane_id).first()
+          : null;
         const id = await turYaz(db,o,v,Hata);
         await veriSurumArtir(db,o.yaghane_id);
         await izOlayi2Yaz(db,o,{simdi,kod:"AYAR_DEGISTI",islem:v.id?"bidon_duzenle":"bidon_ekle",yeni:id});
+        if (once && once.fiyat_kurus!==v.fiyat_kurus) {
+          await izOlayi2Yaz(db,o,{simdi,kod:"AYAR_DEGISTI",islem:"kap_fiyat",eski:once.fiyat_kurus,yeni:v.fiyat_kurus});
+        }
         return {durum:200,sonuc:{id}};
       });
     }

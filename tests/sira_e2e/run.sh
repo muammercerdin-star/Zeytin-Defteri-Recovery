@@ -42,3 +42,4 @@ node --no-warnings tests/sira_e2e/e2e_yd46.mjs
 node --no-warnings tests/sira_e2e/e2e_yd48.mjs
 # YD49: bidon tanımı ve fotoğraf, yeni müşteri, yağcı, teslim, fiş, stok (goc-bidon.sql uygulanmış).
 node --no-warnings tests/sira_e2e/e2e_yd49.mjs
+node --no-warnings tests/sira_e2e/e2e_yd50.mjs

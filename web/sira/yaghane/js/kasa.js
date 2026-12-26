@@ -25,7 +25,7 @@ import { sayiOku as miktarOku } from "./kantar.js";
 import { cariOku, cariSakla, itibarenMetni, kuyruktaTeslimVar, kuyruktakiCariSatirlari, paraKuyruga } from "./cevrimdisiPara.js";
 import { kantarFisEkBilgi, kantarTeslimOzeti } from "./kantarPanel.js";
 import { kabulTeslimOzeti } from "./kabulPanel.js";
-import { stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
+import { kapStoguOku, kapStokUyarisi, stokOnbellekTemizle, teslimStokEkle } from "./stok.js";
 import { adKutusuBagla } from "./adKutusu.js";
 import { api, asitYazi, ayarDoldur, ayarTemizle, depo, dugme, el, kg, kirliAyarVarMi, randiman, randimanHesapla, saat, yagMiktar, yagsizNotu } from "./ortak.js";
 import { telAlanlari, telefonAyarBolumu, telefonMaskesi, telefonuKoru, ureticiTelefonKarti } from "./ureticiTelefon.js";
@@ -1151,11 +1151,16 @@ export function teslimKartSecimi(liste, ad, bagli, hazir) {
     return { oneri };
   }
   const isim = aramaAnahtari(ad);
-  // Yeni kart kendiliğinden ancak liste eksiksiz okunduysa ve sıra hiçbir karta bağlı değilse açılır.
-  if (bagli || !isim || !hazir || !Array.isArray(liste) || liste.some((u) => u.cozulemedi || !aramaAnahtari(u.ad))) {
+  // Yeni kart kendiliğinden ancak liste okunduysa ve sıra hiçbir karta bağlı değilse açılır.
+  if (bagli || !isim || !hazir || !Array.isArray(liste)) {
     return {};
   }
-  if (isim.length < 2 || ureticiAra(liste, ad).length || liste.some((u) => isim.includes(aramaAnahtari(u.ad)))) {
+  // YD50: başka anahtarla yazılmış birkaç eski kart herkesi durdurmaz. Hiçbiri okunmuyorsa anahtar yanlıştır, kart açılmaz.
+  const okunan = liste.filter((u) => !u.cozulemedi && aramaAnahtari(u.ad));
+  if (liste.length && !okunan.length) {
+    return {};
+  }
+  if (isim.length < 2 || ureticiAra(okunan, ad).length || okunan.some((u) => isim.includes(aramaAnahtari(u.ad)))) {
     return {};
   }
   return { otomatik: true };
@@ -1431,6 +1436,14 @@ async function teslimCiz(kap, siraId) {
   const ad = k.yardim.adOf ? await k.yardim.adOf(s) : "";
   if (!k.t || k.t.siraId !== s.id) {
     k.t = teslimDurumu(s, ad);
+    if (k.t.kaplar) {
+      const acilan = k.t;
+      void kapStoguOku().then(() => {
+        if (k.t === acilan) {
+          kapStokYaz();
+        }
+      });
+    }
   }
   // YD17.3 (H2): Aynı kişinin bekleyen başka kayıtlarını bulmak için bekleyen satırların adlarını tarayıcıda çöz.
   const digerAdlar = new Map();
@@ -1833,6 +1846,18 @@ export function bidonBilgisi(s, fiyat) {
   return { satirlar, uyari };
 }
 
+/** YD50: stoktakinden çok bidon yazılınca satırın altında uyarı çıkar; teslimi engellemez. */
+function kapStokYaz() {
+  const t = k.t;
+  for (const [b, not] of t?.el.kapStok || []) {
+    const metin = t.kayitli ? "" : kapStokUyarisi(b, b.adet);
+    if (not.textContent !== metin) {
+      not.textContent = metin;
+    }
+    not.classList.toggle("gizli", !metin);
+  }
+}
+
 function dagitimKarti(s) {
   const t = k.t;
   const kart = kartBolum("2 · Yağ nasıl teslim edilecek?");
@@ -1844,7 +1869,7 @@ function dagitimKarti(s) {
   for (const satirMetni of bilgi.satirlar.slice(0, 3)) {
     const [etiket, deger, alt] = satirMetni.split(" · ");
     const sayi = el("div", "panel-bidon-sayi");
-    sayi.append(el("span", null, etiket), el("strong", null, deger));
+    sayi.append(el("span", null, etiket), el("strong", /^\d/.test(deger) ? null : "yazi", deger));
     if (alt && deger !== "0") {
       sayi.append(el("span", null, alt));
     }
@@ -1863,6 +1888,7 @@ function dagitimKarti(s) {
     if (!s.dolum) kutu.append(el("p","uyari","Yağcı bidon girmemiş, müşteriye sorun."));
     const diger = el("details");
     diger.append(el("summary","","Başka bidon ekle ▾"));
+    t.el.kapStok = new Map();
     for (const b of t.kaplar) {
       const row = el("div","teslim-kap");
       const dolan = b.dolu+Number(b.yarim_lt>0);
@@ -1884,7 +1910,11 @@ function dagitimKarti(s) {
           b.tutar = tl.giris.value;
           teslimGuncelle();
         };
-        row.append(adet.kutu,tl.kutu);
+        const stokNot = el("p","uyari gizli");
+        stokNot.id = "kap-stok-"+b.id;
+        stokNot.setAttribute("role","status");
+        t.el.kapStok.set(b,stokNot);
+        row.append(adet.kutu,tl.kutu,stokNot);
       }
       if (b.satilir && b.getirilen && dolan>b.getirilen && !Number(b.adet)) {
         row.append(el("p","uyari",(dolan-b.getirilen)+" bidon fazla dolmuş. Fabrikadan mı verildi?"));
@@ -1892,6 +1922,7 @@ function dagitimKarti(s) {
       (b.getirilen || dolan || b.adet ? kutu : diger).append(row);
     }
     kutu.append(diger);
+    kapStokYaz();
   }
   kart.append(kutu);
   const satir = el("div", "panel-kasa-dortlu");
@@ -2022,6 +2053,9 @@ function odemeKarti(s) {
   nakit.id = "teslim-tamami-nakit";
   const veresiye = dugme("Tamamı veresiye", "", () => doldur("veresiye"));
   veresiye.id = "teslim-tamami-veresiye";
+  const kartla = dugme("Tamamı kart", "", () => doldur("kart"));
+  kartla.id = "teslim-tamami-kart";
+  t.el.tamami = { nakit, kart: kartla, veresiye };
   // tur: "yuvarlama" (alttaki 100 TL) ya da "duzHesap" (alttaki 500 TL). Açıkken iki düğmeden yalnız basılan görünür.
   const yuvarlamaBas = (tur) => {
     const guncelS = siraSatiri(t.siraId);
@@ -2098,7 +2132,7 @@ function odemeKarti(s) {
   indirim.id = "teslim-indirim";
   t.el.indirimBtn = indirim;
   dugmeler.classList.add("panel-tamami");
-  dugmeler.append(nakit, veresiye);
+  dugmeler.append(nakit, kartla, veresiye);
   const ayarlar = el("div", "panel-odeme-ayar");
   ayarlar.append(yuvarla, duzHesap, indirim);
   const yuvarlamaNot = el("p", "uyari panel-yuvarlama-not gizli", "");
@@ -2236,6 +2270,7 @@ function teslimGuncelle() {
     }
   }
   dagitimYaz(hSon.dag, hSon.dagitim);
+  kapStokYaz();
   if (t.el.yesilOzet) {
     const a = ayar();
     const yesilFiyatVar = a.bidon_yesil_kurus !== null && a.bidon_yesil_kurus !== undefined;
@@ -2259,6 +2294,9 @@ function teslimGuncelle() {
       t.el.eksikUyari.textContent = "";
       t.el.eksikUyari.classList.add("gizli");
     }
+  }
+  for (const [ad, btn] of Object.entries(t.el.tamami || {})) {
+    btn.setAttribute("aria-pressed", hSon.ozet.toplam > 0 && hSon.odeme[ad] === hSon.ozet.toplam ? "true" : "false");
   }
   if (t.el.odemeKutular) {
     t.el.odemeKutular.classList.toggle("gizli", hSon.paraKutulariGizli);

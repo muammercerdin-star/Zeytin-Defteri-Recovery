@@ -1387,3 +1387,15 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
   tutar şifreli cari satırındadır; yeniden basılan fiş oradan okur.
 - **Uyarı:** Yeni tür sınırın altına inince `STOK_UYARI` yazılır (`olay.kasa_id = −1000 − tür no`).
 - **Test:** `EK_GOC=goc-bidon.sql` ile eski uçtan uca senaryolar göç uygulanmış veritabanında da koşulur.
+
+## YD50 · TEST70 bulut raporu düzeltmeleri (zs-94)
+
+- **Üretici kartı (`teslimKartSecimi`):** Başka anahtarla yazılmış, okunamayan kartlar kendiliğinden kart açmayı artık
+  durdurmaz. Listede okunan hiç kart yoksa (anahtar yanlış olabilir) kart açılmaz, eskisi gibi sorulur.
+- **Stok (`kapStokMetni`):** Teslimde stoktan çok bidon yazılınca uyarı çıkar, teslim sürer. Alımı hiç girilmemiş türde ya da
+  stok okunamadığında uyarı yoktur. Kritik sayısı menüyle aynı kaynaktan (`uyari`) gelir.
+- **Yağcı:** Yarım litre kabın litresine ulaşırsa "tutuyor" yazmaz (sunucu zaten reddediyordu). Bir kapta yarım yazılınca
+  öteki yarım kutuları kalkar. Eski günden kalan işte günü yazar.
+- **Ofis:** Yeni müşteri eklenince süzgeç ve arama sıfırlanır. Tamamı kart düğmesi; seçili olan `aria-pressed` ile koyudur.
+  Bidon fiyatı değişince ayrı iz satırı yazılır (`islem = kap_fiyat`, eski ve yeni kuruş).
+- **Bilerek bırakılan:** zs-93'ten önce yağı girilmiş bekleyen işler eski teslim ekranıyla açılır.

@@ -6,7 +6,7 @@
 // - İş 5: küsurat yuvarlama (kuruş tamsayı), tek ödeme güncelleme/geri alma, 100 TL altı küsurat sebebi, şifreli istek
 // - İş 6: arama özet gizleme, liste kendiliğinden açılmaz, teslim dönüşünde arama korunur, odak koruma, +N kart daha
 // - İş 7: Kasa Tutar/sıra, Yeni müşteri Ek bilgi & Sıra no / önünde kişi, menü İptal, üretici tahsilat düğmesi
-// - Sürüm zs-93, CSP ve güvenlik
+// - Sürüm zs-94, CSP ve güvenlik
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -406,7 +406,7 @@ function esit(a, b, m) {
   esit(M.yeniSiraSonucMetni(8, 10, "Ali Y.", "4821"), "✓ Sıra no 8 · önünde 10 kişi · Ali Y. · kod 4821 ", "Sıra no 8 · önünde 10 kişi");
 }
 
-// ===================================================================== 4) Statik CSP, sürüm zs-93 ve kaynak denetimleri
+// ===================================================================== 4) Statik CSP, sürüm zs-94 ve kaynak denetimleri
 {
   const kasaJs = oku(js, "kasa.js");
   const ofisJs = oku(js, "ofis.js");
@@ -438,8 +438,8 @@ function esit(a, b, m) {
   check(kdJs.includes('baglanti("#gunsonu", "Gün sonuna git", "dugme-bag panel-gunsonu-bag")') && !kdJs.includes('"Gün sonuna git", "dugme-bag ana"'), "Kasa Gün sonuna git ana renk değil");
   check(panelCss.includes('html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt') && panelCss.includes("min-height: 48px"), "900 px altı sabit teslim çubuğu ve >= 48 px dokunma hedefi");
   check(v6Css.includes('data-arama-aktif="1"') && v6Css.includes("#v6-teslim-ust") && v6Css.includes("#v6-bitenler-ust"), "arama aktifken Teslim ve Bitenler özeti gizlenir");
-  esit(SR.SURUM, "zs-93", "surum.js = zs-93");
-  check(swJs.includes('const SURUM = "zs-93";'), "sw.js = zs-93");
+  esit(SR.SURUM, "zs-94", "surum.js = zs-94");
+  check(swJs.includes('const SURUM = "zs-94";'), "sw.js = zs-94");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD46 teslim hız, fiş, yuvarlama, arama ve ekranlar (web)");

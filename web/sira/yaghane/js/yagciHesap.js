@@ -106,7 +106,9 @@ export function kirilimHesapla(g) {
   const farkLt = kirilimGirildi ? yuvarla2(tank - toplamLt) : 0;
   const esik = dolumEsigi(tank);
   const esikAsildi = kirilimGirildi && Math.abs(farkLt) > esik;
-  const tutar = kirilimGirildi && !esikAsildi;
+  // YD50: kabın aldığından çok yarım litre yazıldıysa toplam tutsa da "tutuyor" denmez.
+  const tasan = kaplar.find((b) => b.yarim_lt >= b.litre);
+  const tutar = kirilimGirildi && !esikAsildi && !tasan;
   const kapSayisi = kaplar.reduce((a,b)=>a+b.dolu+Number(b.yarim_lt>0),0) + dolu + (yarim > 0 ? 1 : 0) + teneke16 + bidon5;
 
   const terimler = [];
@@ -135,7 +137,9 @@ export function kirilimHesapla(g) {
   const ifade = terimler.length > 0 ? terimler.join(" + ") + " = " + sayiYazi(toplamLt) + " lt" : "";
   const randYazi = randimanYazisi(zeytinKg, tank);
   let ozetMetni = "";
-  if (tutar) {
+  if (tasan) {
+    ozetMetni = tasan.ad + " " + sayiYazi(tasan.litre) + " lt alır; yarımına " + sayiYazi(tasan.yarim_lt) + " lt yazılamaz.";
+  } else if (tutar) {
     ozetMetni = ifade + " · tank ile tutuyor" + (randYazi ? " · " + randYazi : "");
   } else if (esikAsildi) {
     ozetMetni = ifade + " · tank ile " + sayiYazi(Math.abs(farkLt)) + " lt fark var";
@@ -156,6 +160,7 @@ export function kirilimHesapla(g) {
     farkLt,
     esik,
     kirilimGirildi,
+    tasan: Boolean(tasan),
     esikAsildi,
     tutar,
     kapSayisi,

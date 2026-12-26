@@ -52,6 +52,9 @@ esit(sec([], ad, 7), {});
 esit(sec([], ad, null, false), {});
 esit(sec([u, { cozulemedi: true }]), { oneri: u });
 esit(sec([{ cozulemedi: true }]), {});
+// YD50: okunamayan eski kart, okunan kart varken yeni müşteriyi durdurmaz; benzer ad yine sorar.
+esit(sec([{ ad: "Ayşe Kaya" }, { cozulemedi: true }, { ad: "" }]), { otomatik: true });
+esit(sec([{ ad: ad + " Ali" }, { cozulemedi: true }]), {});
 esit(sec([u], ad, 5), { oneri: u });
 const is = { kg: 400, yag_kg: 80, ucret_kg: 4, hak_yag: 8 };
 esit(teslimKisaSonuc(is), "80 lt · 1.600 TL");
