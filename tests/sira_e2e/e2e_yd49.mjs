@@ -280,6 +280,7 @@ try {
   await patron.waitForFunction(() => location.hash === "#teslim");
   const fis = (await patron.evaluate(() => window.__baskilar.at(-1) || [])).join(" | ");
   check(fis.includes("Mavi bidon 30 lt × 3 = 1.200 TL") && fis.includes("4.400 TL"), "fişte bidon satırı: " + fis);
+  check(fis.includes("Fabrikadan alınan bidona: 85 lt") && fis.includes("Kendi kabına: 110 lt"), "fişte 85 + 110 = 195 lt");
   const stokMavi = async () => (await (await patCtx.request.get(SITE + "/api/yaghane/ambalaj")).json()).stok["K" + mavi].mevcut;
   check((await stokMavi()) === 7, "stok 10 → 7");
 

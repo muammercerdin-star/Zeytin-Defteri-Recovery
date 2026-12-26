@@ -387,9 +387,9 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
     "D Taslak 2 v6Guvenlik.js içinde",
   );
 
-  // Sürüm zs-94
-  esit(SR.SURUM, "zs-94", "surum.js SURUM = zs-94");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-94";'), "sw.js SURUM = zs-94");
+  // Sürüm zs-95
+  esit(SR.SURUM, "zs-95", "surum.js SURUM = zs-95");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-95";'), "sw.js SURUM = zs-95");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.2 metin sadeleştirme, hızlı kazanımlar ve düzeltmeler");

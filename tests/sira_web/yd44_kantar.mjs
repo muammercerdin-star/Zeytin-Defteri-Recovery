@@ -607,7 +607,7 @@ const $ = (s) => kok.querySelector(s);
   check(!$("[data-ts-belirsiz]") && $('[data-ki-eylem="arac-geldi"]').disabled === false, "kesin yanıttan sonra ekran açılır");
 }
 
-// ===================================================================== 4) CSS, K_DUZELT ve sürüm zs-94 denetimleri
+// ===================================================================== 4) CSS, K_DUZELT ve sürüm zs-95 denetimleri
 {
   const kantarJs = oku(js, "kantarIstasyon.js");
   check(kantarJs.includes('el("button", "ki-alt-btn yesil", "Kaydet")'), "K_DUZELT Kaydet düğmesi yesil sınıflı");
@@ -616,9 +616,9 @@ const $ = (s) => kok.querySelector(s);
   const kiCss = oku(yag, "kantar-istasyon.css");
   check(kiCss.includes("flex: 1 1 auto;") && kiCss.includes("min-height: 0;"), "nöbet çubuğu ana ekranı taşırmaz (flex düzeni)");
   check(kiCss.includes(".ki-kg,"), "kilo ile kg satır kırılması engeli (.ki-kg)");
-  esit(SR.SURUM, "zs-94", "surum.js = zs-94");
+  esit(SR.SURUM, "zs-95", "surum.js = zs-95");
   const sw = oku(yag, "sw.js");
-  check(sw.includes('const SURUM = "zs-94";') && sw.includes('"/yaghane/js/tekSeferGonder.js"'), "sw.js zs-94 ve tekSeferGonder.js listede");
+  check(sw.includes('const SURUM = "zs-95";') && sw.includes('"/yaghane/js/tekSeferGonder.js"'), "sw.js zs-95 ve tekSeferGonder.js listede");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD44 kantar istasyonu (web)");

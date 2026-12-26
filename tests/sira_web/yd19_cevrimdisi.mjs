@@ -93,8 +93,8 @@ function ornekGun({ destek = false, cihaz = null, rol = "ofis", izi = IZ, simdi 
 // ===================================================================== 1) Sürüm, sw ve modül listesi
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
-  esit(SURUM, "zs-94", "surum.js = zs-94");
-  check(sw.includes('const SURUM = "zs-94";'), "sw.js = zs-94");
+  esit(SURUM, "zs-95", "surum.js = zs-95");
+  check(sw.includes('const SURUM = "zs-95";'), "sw.js = zs-95");
   check(sw.includes('"/yaghane/js/cevrimdisi.js"'), "sw önbellek listesinde cevrimdisi.js var");
   check(/caches\.match\(istek, \{ ignoreSearch: true \}\)/.test(sw), "sw: sorgulu adres (?gorunum=yeni) önbellekte sorgusuz kopyayla eşleşir");
   check(sw.includes("onbellektenVer(olay.request)"), "sw: ağ yokken onbellektenVer kullanılır");

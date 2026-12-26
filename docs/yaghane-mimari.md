@@ -1399,3 +1399,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - **Ofis:** Yeni müşteri eklenince süzgeç ve arama sıfırlanır. Tamamı kart düğmesi; seçili olan `aria-pressed` ile koyudur.
   Bidon fiyatı değişince ayrı iz satırı yazılır (`islem = kap_fiyat`, eski ve yeni kuruş).
 - **Bilerek bırakılan:** zs-93'ten önce yağı girilmiş bekleyen işler eski teslim ekranıyla açılır.
+
+## YD51 · Fişte yağ dağıtımı (zs-95)
+
+- Fabrikadan alınan bidona giren litre de "YAĞ DAĞITIMI" altında yazar; satırların toplamı teslim edilen yağdır. Değer
+  saklanmaz, fiş basılırken hesaplanır; eski kayıtların yeniden basımında da çıkar.

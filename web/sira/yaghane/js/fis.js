@@ -155,10 +155,21 @@ function miktarFis(n, birim) {
   return Number(n || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " lt";
 }
 
-function dagitimSatirlari(dag, birim) {
-  if (!dag) {
+/** YD51: fabrikadan alınan bidonlara giren yağ = size verilen yağ − teneke, 5 lt, kendi kabı ve emanet. */
+function fabrikaBidonLt(kalan, dag, ambalaj) {
+  if (!ambalaj?.length) {
+    return 0;
+  }
+  const g = dag || {};
+  const yazilan = Math.floor(Number(g.teneke) || 0) * 16 + Math.floor(Number(g.bidon) || 0) * 5 + (Number(g.kendi) || 0) + (Number(g.emanet) || 0);
+  return Math.max(0, Math.round((kalan - yazilan) * 100) / 100);
+}
+
+function dagitimSatirlari(dag, birim, bidonLt = 0) {
+  if (!dag && !bidonLt) {
     return [];
   }
+  dag = dag || {};
   const parcalar = [];
   const teneke = Math.floor(Number(dag.teneke) || 0);
   const bidon = Math.floor(Number(dag.bidon) || 0);
@@ -169,6 +180,9 @@ function dagitimSatirlari(dag, birim) {
   }
   if (bidon > 0) {
     parcalar.push({ tur: "satir", metin: "5 lt bidon: " + bidon + " adet (" + payFis(bidon * 5, "litre") + ")" });
+  }
+  if (bidonLt > 0) {
+    parcalar.push({ tur: "satir", metin: "Fabrikadan alınan bidona: " + payFis(bidonLt, birim) });
   }
   if (kendi > 0) {
     parcalar.push({ tur: "satir", metin: "Kendi kabına: " + payFis(kendi, birim) });
@@ -229,7 +243,7 @@ export function sonucFisSatirlari(b) {
     const kalan = Math.round((Number(b.yag) - gercekHak) * 100) / 100;
     satirlar.push({ tur: "no", metin: payFis(kalan, b.birim) });
     satirlar.push({ tur: "not", metin: gercekHak > 0 ? "Size kalan yağ" : "Size teslim edilecek yağ" });
-    satirlar.push(...dagitimSatirlari(b.dagitim, b.birim));
+    satirlar.push(...dagitimSatirlari(b.dagitim, b.birim, fabrikaBidonLt(kalan, b.dagitim, b.hesap.ambalaj)));
     // Teslim ve tahsilat (T3a): tutarlar yalnız bu cihazda çözülmüş kayıtlardan gelir; fiş sunucuya gitmez.
     satirlar.push(...hesapSatirlari(b.hesap, b.birim));
   } else if (b.teslim) {

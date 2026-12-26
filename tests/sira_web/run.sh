@@ -104,3 +104,4 @@ node --no-warnings tests/sira_web/yd48_teslim.mjs
 
 node --no-warnings tests/sira_web/yd49_bidon.mjs
 node --no-warnings tests/sira_web/yd50_duzeltme.mjs
+node --no-warnings tests/sira_web/yd51_fis.mjs
