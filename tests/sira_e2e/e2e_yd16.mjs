@@ -11,7 +11,7 @@
 //      "Yağ girildi" / "Yağ düzeltildi", Ayarlar'da #dolum-ayar-kart.
 //   4) TV ekranında 60 sn büyük çağrı kutusu ("Yağınız çıktı · <sira_no> · Ofise geçebilirsiniz", adsız).
 //   5) YD16.1: 6 bidon getirilen kayıt → tank 385 → 6 dolu + 55 yarım → "Evet, fabrikadan" → onay →
-//      ofiste teslim ekranında "Yeşil bidon · 1 adet" (tutar 250 TL) ve "Fabrikadan: 1 × 55 lt yeşil bidon" hazır.
+//      ofiste teslim ekranında "Yeşil bidon · 1 adet" (tutar 250 TL) ve "Fabrikadan aldı · 1 · 250 TL" hazır.
 //   6) Her ekranda yana taşma yok (scrollWidth <= innerWidth + 1), 800×1280 ve 390×760, 0 JS/CSP/403 hatası.
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -384,7 +384,7 @@ try {
   const hazirTeneke = await patron.inputValue("#teslim-teneke");
   check(hazirTeneke === "2", "Ofis teslim ekranında 2 teneke ön doldurulmuş (" + hazirTeneke + ")");
 
-  // YD16.1: ofis teslim ekranında 1 yeşil bidon hazır (tutar 250 TL) ve sonuç kartında not
+  // YD16.1: ofis teslim ekranında 1 yeşil bidon hazır (tutar 250 TL) ve Bidonlar kutusunda özet
   await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#teslim/" + s4.id);
   await patron.waitForSelector("#teslim-yesil-bidon");
   const hazirYesilAdet = await patron.inputValue("#teslim-yesil-bidon");
@@ -394,7 +394,7 @@ try {
   check(hazirYesilAdet === "1", "YD16.1 Ofis teslimde yeşil bidon adedi 1 hazır (" + hazirYesilAdet + ")");
   check(hazirYesilTutar === "250", "YD16.1 Ofis teslimde yeşil bidon tutarı 250 TL hazır (" + hazirYesilTutar + ")");
   check(hesapMetin.includes("Yeşil bidon · 1 adet"), "YD16.1 Ofis hesap özetinde 'Yeşil bidon · 1 adet' görünür");
-  check(fabNotMetin.includes("Fabrikadan: 1 × 55 lt yeşil bidon"), "YD16.1 Sıkım sonucu kartında fabrika yeşil bidon notu görünür");
+  check(fabNotMetin.includes("Fabrikadan aldı · 1 · 250 TL"), "YD16.1 Bidonlar kutusunda fabrika adedi ve tutarı görünür");
   await ekranDenetle(patron, "ofis-teslim-yesil");
 
   await patron.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#iz");

@@ -79,7 +79,10 @@ const a=await ekle("Deneme Altı",1000,20);await bitir(a,200);const c=await ekle
 await don("teslim");const gor=()=>p.$$eval("#biten-tablo tr",(l)=>l.filter((t)=>t.offsetParent&&t.dataset.siraId).map((t)=>t.dataset.yag));
 check((await T("#v6-teslim-suzgec")).includes("Yağı hazır (1)"),"süzgeç sayısı: "+(await T("#v6-teslim-suzgec")));check((await gor()).length===2,"hepsi 2 satır");
 await p.click('[data-teslim-suzgec="hazir"]');check(JSON.stringify(await gor())==='["hazir"]',"yağı hazır süzgeci");await cek("y23-teslim");
-await p.locator("#biten-tablo tr").filter({hasText:a}).locator("button",{hasText:"Teslim et"}).click();await p.waitForSelector("#teslim-hizli-uretici");await cek("y23-hizli");
+await p.locator("#biten-tablo tr").filter({hasText:a}).locator("button",{hasText:"Teslim et"}).click();
+await p.click("#teslim-uretici-degistir");
+await p.waitForSelector("#teslim-hizli-uretici");
+await cek("y23-hizli");
 await p.click("#teslim-hizli-uretici");await p.waitForSelector(".panel-uretici-secili:not(.bos)");check((await T("#teslim-uretici")).includes("Deneme Altı")&&(await say("uretici"))===1,"tek basışta kart açıldı ve seçildi");
 await p.fill("#teslim-nakit","1000");await p.fill("#teslim-veresiye","4000");await p.waitForTimeout(400);await p.click("#teslim-fissiz");await p.waitForFunction(()=>location.hash==="#teslim");await p.waitForTimeout(900);
 check(!(await p.evaluate(()=>document.documentElement.dataset.v6Teslim))&&(await gor()).length===1,"hazır kalmayınca süzgeç Hepsi'ne döner");

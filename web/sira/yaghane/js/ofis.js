@@ -16,7 +16,7 @@ import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi, destekModu, destekOturumunuSonlandir, destekSuresiDolduMu } from "./destekGorunum.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
 import { adKutusuBagla } from "./adKutusu.js";
-import { ONAY_KORUMA_MS, anahtariKaydet, anahtariSil, api, ayarDoldur, ayarTemizle, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagSinirMetni, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
+import { ONAY_KORUMA_MS, anahtariKaydet, anahtariSil, api, ayarDoldur, ayarTemizle, cihazAnahtari, cikisYap, depo, dugme, el, kesintiBeklemedeMi, kg, listeliLink, maskeleriTamamla, parolaKaydet, qrAnahtariniAl, randiman, saat, yagMiktar, teslimKisaSonuc, sonucOzeti, asitGirdisi, teslimGeriAlinabilir, teslimGeriKalanDk, takiliDakika, geriAlinabilir, geriAlMetni, kasaUyarisi, yagSinirMetni, yagUyarisi, onaylandiMi, aramaEslesir, cizimKilitleri, duraklamaCiz, tartimYazi, kapSecimiBagla } from "./ortak.js";
 // YD1: yönetim yetkisi kartı ve kısıt açıkken pasif düğmeler (yalnız görünüm; kural sunucuda).
 import { yetkiCiz } from "./yetki.js";
 import { destekIzniCiz } from "./destekIzni.js";
@@ -2139,14 +2139,24 @@ function bitenTablo(bitenler, adMap) {
     const gelisYazi = t.gelis;
     // YD19.4 (C1): bugün biten (önceki gün gelmiş) iş "bugün 09:09 · geliş 20.12".
     const bitisYazi = bitisSatirYazisi(t);
+    // İki sayfa aynı tabloyu kullanır. Sekme değişimi tabloyu yeniden çizmek zorunda değil.
+    const ortakHucre = (tip, uzun, kisa, etiket) => {
+      const td = hucre(tip, "", etiket);
+      if (s.durum !== "bitti" || s.teslim || uzun === kisa) {
+        td.textContent = uzun;
+      } else {
+        td.append(el("span", "biten-uzun", uzun), el("span", "panel-teslim-kisa", kisa));
+      }
+      return td;
+    };
     tr.append(
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
       hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
-      hucre("bilgi-h", gelisYazi, t.gelisTarih ? "Tarih / Geliş" : "Geliş"),
-      hucre("bilgi-h", bitisYazi, "Bitiş"),
-      hucre(sinif, sonuc, "Sonuç"),
+      ortakHucre("bilgi-h", gelisYazi, t.gelis.replace(" · ", " "), t.gelisTarih ? "Tarih / Geliş" : "Geliş"),
+      ortakHucre("bilgi-h", bitisYazi, t.bitis.replace(" · ", " "), "Bitiş"),
+      ortakHucre(sinif, sonuc, teslimKisaSonuc(s, durum.veri.ayar.yag_birimi, destekModu()), "Sonuç"),
       durumHucresi(s),
       islemHucresi(s, false, false, ad)
     );

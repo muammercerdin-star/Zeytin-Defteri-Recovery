@@ -621,10 +621,10 @@ function esit(a, b, m) {
   check(tvCss.includes("visibility: hidden"), "P7d: tv.css bosta durumunda düğmeleri tamamen gizler");
   check(tvJs.includes("imzaCiz()") && tvCss.includes(".tv2-imza"), "P7e: tv.js sade imzayı dinamik ekler ve tv.css biçimlendirir");
 
-  // Sürüm zs-91
+  // Sürüm zs-92
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SR.SURUM, "zs-91", "YD18.3 sürüm: surum.js = zs-91");
-  check(sw.includes('const SURUM = "zs-91";'), "YD18.3 sürüm: sw.js = zs-91");
+  esit(SR.SURUM, "zs-92", "YD18.3 sürüm: surum.js = zs-92");
+  check(sw.includes('const SURUM = "zs-92";'), "YD18.3 sürüm: sw.js = zs-92");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");

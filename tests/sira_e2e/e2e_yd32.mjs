@@ -43,7 +43,13 @@ await db.prepare("DELETE FROM cari_hareket").run();await db.prepare("UPDATE yagh
 // teslim → veresiye, defter, kısa yol
 await p.click('#panel-nav a[href="#sira"]');await p.keyboard.press("F2");await p.waitForSelector("#yeni-form:not(.gizli)");await p.fill("#y-ad","Deneme Sekiz");await p.fill("#y-kasa","6");await p.fill("#y-kg","300");await p.click("#yeni-form button[type=submit]");await p.waitForTimeout(1500);
 await db.prepare("UPDATE sira SET durum='bitti', baslama="+(Date.now()-600000)+", bitis="+Date.now()+", yag_kg=60").run();const sid=Number((await db.prepare("SELECT MAX(id) AS n FROM sira").first()).n);await db.prepare("UPDATE yaghane SET veri_surum = veri_surum + 1").run();
-await don("teslim/"+sid);await p.click("#teslim-hizli-uretici");await p.waitForTimeout(1200);await p.locator("button",{hasText:"Tamamı veresiye"}).click();await p.waitForTimeout(300);await cek("y32-teslim");
+await don("teslim/"+sid);
+await p.click("#teslim-uretici-degistir");
+await p.click("#teslim-hizli-uretici");
+await p.waitForTimeout(1200);
+await p.locator("button",{hasText:"Tamamı veresiye"}).click();
+await p.waitForTimeout(300);
+await cek("y32-teslim");
 await p.click("#teslim-fissiz");await p.waitForTimeout(2500);
 await don("cari");const df=await T(".panel-kasa-tablo");check(df.includes("1.500 borçlu")&&/KAÇ GÜNDÜR BORÇLU/i.test(df)&&df.includes("Bugün")&&df.includes("Hiç ödemedi"),"defter: "+df);await cek("y32-defter");
 await p.setViewportSize({width:390,height:844});await cek("y32-defter-dar");check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"390 px taşma yok");await p.setViewportSize({width:1366,height:900});

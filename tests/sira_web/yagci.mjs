@@ -768,6 +768,23 @@ function esit(a, b, m) {
       for (let i = 0; i < 6; i++) {
         globalThis.document.querySelector("[data-yi-dolu-arti]").click();
       }
+      for (const tus of ["3", "3", "0"]) {
+        globalThis.document.querySelector('[data-yi-tus="' + tus + '"]').click();
+      }
+      globalThis.document.querySelector("#yi-y2-devam").click();
+      esit(yi.durumAl().adim, "y2", "YD48 seçim olmadan ilerlenmez");
+      globalThis.document.querySelector("#yi-y2-arti").click();
+      esit(yi.durumAl().yesilFabrikaAdet, 1, "YD48 sayaç");
+      globalThis.document.querySelector("#yi-y2-hicbiri").click();
+      esit(yi.durumAl().yesilFabrikaAdet, 0, "YD48 hiçbiri");
+      globalThis.document.querySelector("#yi-y2-devam").click();
+      esit(yi.durumAl().adim, "y4", "YD48 sıfır seçimiyle ilerlenir");
+      globalThis.document.querySelector("#yi-y4-geri").click();
+      globalThis.document.querySelector("#yi-y2-geri").click();
+      globalThis.document.querySelector('[data-yi-satir="33"]').click();
+      for (let i = 0; i < 6; i++) {
+        globalThis.document.querySelector("[data-yi-dolu-arti]").click();
+      }
       // Y2 açıkken arka plan yoklaması bidon_adet = 6 getirdi
       veri.sira = [
         { id: 33, sira_no: 25, kod: "7788", durum: "isleniyor", baslama: T0, kg: 1925, kap: "kasa", kasa: 40, bidon_adet: 6, bidon_lt: 55 },
@@ -791,8 +808,8 @@ function esit(a, b, m) {
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(SURUM, "zs-91", "surum.js SURUM = zs-91");
-  esit(swSurum, "zs-91", "sw.js SURUM = zs-91");
+  esit(SURUM, "zs-92", "surum.js SURUM = zs-92");
+  esit(swSurum, "zs-92", "sw.js SURUM = zs-92");
   for (const dosya of [
     "/yaghane/yagci-istasyon.css",
     "/yaghane/js/yagciHesap.js",

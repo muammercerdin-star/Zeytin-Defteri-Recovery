@@ -1345,6 +1345,125 @@ html.yeni-panel .panel-islemler-kart button.panel-kart-yeni-sira:not(.ana) {
   html.yeni-panel #mesajlar > .mesaj-oge a { white-space: nowrap; flex: 0 0 auto; padding-left: 8px; padding-right: 8px; min-width: 0; }
 }
 
+/* YD48 */
+html.yeni-panel .panel-odeme-kutular .panel-tamami,
+html.yeni-panel .panel-odeme-ayar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+html.yeni-panel .panel-odeme-ayar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-height: 76px;
+  align-items: stretch;
+}
+.panel-odeme-ayar button, .panel-tamami button {
+  min-width: 0;
+  padding: 6px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 480px) {
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-odeme-ayar {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 82px;
+    min-height: 114px;
+  }
+  html.yeni-panel[data-sayfa="teslim-et"] .panel-odeme-ayar button {
+    padding: 4px;
+    font-size: 15px;
+  }
+}
+html.yeni-panel[data-sayfa="teslim-et"] #teslim-indirim { grid-column: 3; }
+html.yeni-panel[data-sayfa="teslim-et"] #teslim-tamami-nakit, html.yeni-panel[data-sayfa="teslim-et"] #teslim-tamami-veresiye {
+  min-height: 52px;
+  border: 2px solid #216432;
+  background: white;
+  color: #216432;
+  font-weight: 700;
+}
+html.yeni-panel[data-sayfa="teslim-et"] #teslim-tamami-nakit { background: #216432; color: white; }
+.panel-odeme-kutular:not(.kalan-var) .panel-kalani-dugme { visibility: hidden; }
+html.yeni-panel[data-sayfa="teslim-et"] #ust-tahsilat-al { display: none; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-ikinciller { grid-template-columns: minmax(0, 1fr); }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim button,
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim input,
+html.yeni-panel[data-sayfa="teslim-et"] .panel-teslim select,
+html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap .panel-hesap-ikincil {
+  min-height: 44px;
+  min-width: 44px;
+}
+html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt .panel-hesap-engel,
+html.yeni-panel[data-sayfa="teslim-et"] .uyari,
+html.yeni-panel[data-sayfa="teslim-et"] .hata,
+html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap .panel-hesap-ikincil { font-size: 15px; }
+html.yeni-panel[data-sayfa="teslim-et"] .panel-kasa-dortlu label {
+  flex: 1;
+  display: flex;
+  align-items: end;
+}
+.panel-bidonlar {
+  padding: 12px;
+  margin-bottom: 16px;
+  background: #eff8ed;
+  border: 1px solid #97bf93;
+  border-radius: 12px;
+  line-height: 1.5;
+}
+.panel-bidonlar .uyari { background: #fff1b8; color: #664200; padding: 10px; }
+
+.panel-teslim-kisa,
+html.yeni-panel[data-sayfa="teslim"] #bitenler .biten-uzun { display: none; }
+html.yeni-panel[data-sayfa="teslim"] #bitenler .panel-teslim-kisa { display: inline; }
+@media (min-width: 768px) and (max-width: 1366px) {
+  html.yeni-panel[data-sayfa="teslim"] #bitenler table.kart-tablo,
+  html.yeni-panel[data-sayfa="teslim"] #bitenler tbody {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler thead { display: none; }
+  html.yeni-panel[data-sayfa="teslim"] #biten-tablo tr:where([data-yag]:has(.durum.bitti)) {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 122px 122px minmax(165px, 24%);
+    grid-template-areas: "no ad kod durum islem" "no tartim gelis bitis islem" "no sonuc sonuc sonuc islem";
+    align-items: center;
+    border-bottom: 1px solid var(--p-cizgi);
+  }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler #biten-tablo td {
+    padding: 5px;
+    border: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td.no { grid-area: no; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td.ad { grid-area: ad; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td:nth-child(3) { grid-area: kod; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td.tartim-h { grid-area: tartim; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td:nth-child(5) { grid-area: gelis; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td:nth-child(6) { grid-area: bitis; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td:nth-child(7) { grid-area: sonuc; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td.durum-h { grid-area: durum; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td.islem-h { grid-area: islem; }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td:nth-child(5)::before,
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td:nth-child(6)::before {
+      display: block;
+      content: attr(data-etiket);
+      font-size: 12px;
+    }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler td.islem-h button {
+    max-width: 100%;
+    min-height: 44px;
+  }
+  html.yeni-panel[data-sayfa="teslim"] #bitenler #biten-tablo td:nth-child(5),
+  html.yeni-panel[data-sayfa="teslim"] #bitenler #biten-tablo td:nth-child(6) {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
 html.yeni-panel .uretici-tel-maske { display: block; font-size: 14px; color: var(--p-soluk); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 html.yeni-panel .panel-tel-kart .uretici-tel-maske { display: inline-block; font-size: 18px; color: inherit; margin-right: 8px; }

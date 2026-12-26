@@ -216,6 +216,7 @@ try {
   await p.setViewportSize({ width: 1366, height: 768 });
 
   // Üretici hızlı ekle: "Üretici eklendi." şeridi hesap özetini örtmez
+  await p.click("#teslim-uretici-degistir");
   await p.click("#teslim-hizli-uretici");
   await p.waitForSelector(".panel-uretici-secili:not(.bos)");
   const ortusme = await p.evaluate(() => {
@@ -289,6 +290,7 @@ try {
   check((await p.locator('#mesajlar > .mesaj-oge[data-teslim-bildirim="1"]').count()) === 0, "B açılınca A'nın Geri al bildirimi kalkar");
 
   // İş 6: Teslimden dönerken o arada yazılan arama korunur
+  await p.click("#teslim-uretici-degistir");
   await p.click("#teslim-hizli-uretici");
   await p.waitForSelector(".panel-uretici-secili:not(.bos)");
   await p.click("#teslim-tamami-nakit");

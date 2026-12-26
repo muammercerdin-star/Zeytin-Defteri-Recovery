@@ -500,6 +500,15 @@ export function sikimUcreti(s) {
 }
 
 /** Bitenler tablosundaki Sonuç: "1.033,5 kg · 5 kg/kg · hak 103,35 · kalan 930,15 · asit 0,2". */
+export function teslimKisaSonuc(s, birim, destek = false) {
+  if (!s.yag_kg) {
+    return "yağ yazılmadı";
+  }
+  const ucret = sikimUcreti(s);
+  const ek = !destek && ucret > 0 ? " · " + tlYazi(ucret) : "";
+  return yagMiktar(s.yag_kg, birim) + ek;
+}
+
 export function sonucOzeti(s, birim) {
   if (!s || s.yag_kg === null || s.yag_kg === undefined) {
     return "";

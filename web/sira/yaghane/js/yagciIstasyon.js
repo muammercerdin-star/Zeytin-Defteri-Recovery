@@ -241,6 +241,9 @@ export function yagciIstasyonKur(b) {
       d.bidon5Adet = Math.max(0, Math.floor(Number(dolum.bidon5_adet) || 0));
       d.yesilFabrikaAdet = Math.max(0, Math.floor(Number(dolum.yesil_fabrika_adet) || 0));
       d.yesilSoruEvet = d.yesilFabrikaAdet > 0;
+      if (!satir.bidon_adet && dolum.yesil_fabrika_adet === 0 && yesilKapSayisi(d.doluAdet, dolum.yarim_lt)) {
+        d.yesilSoruRed = true;
+      }
       d.farkOnay = Boolean(dolum.fark_onaylandi);
     } else {
       d.doluAdet = 0;
@@ -350,6 +353,17 @@ export function yagciIstasyonKur(b) {
     }
   }
 
+  function bidonSorusu(s, yarimSayi) {
+    return yesilBidonSorusu({
+      bidonYesil: fabrikaAmbalajSecenekleri(veri()?.ayar).bidonYesil,
+      getirilenAdet: s ? s.bidon_adet : null,
+      doluAdet: d.doluAdet,
+      yarimLt: yarimSayi,
+      reddedildi: d.yesilSoruRed,
+      fabrikaAdet: d.yesilFabrikaAdet,
+    });
+  }
+
   function y2Ilerle() {
     const s = satirGetir(d.satirId);
     if (!s) {
@@ -367,6 +381,11 @@ export function yagciIstasyonKur(b) {
     if (yarim === null) {
       d.hata = "Son bidon (yarım) 0 ile " + YARIM_EN_COK + " lt arasında olmalı.";
       haberVer("uyari");
+      cizEkran();
+      return;
+    }
+    if (bidonSorusu(s, yarim).cevapBekliyor) {
+      d.hata = "Fabrikadan verilen bidon sayısını seçin.";
       cizEkran();
       return;
     }
@@ -848,13 +867,7 @@ export function yagciIstasyonKur(b) {
     }
     const yarim = yarimOku(d.yarimMetin);
     const yarimSayi = yarim === null ? 0 : yarim;
-    const soru = yesilBidonSorusu({
-      getirilenAdet: s ? s.bidon_adet : null,
-      doluAdet: d.doluAdet,
-      yarimLt: yarimSayi,
-      reddedildi: d.yesilSoruRed,
-      fabrikaAdet: d.yesilFabrikaAdet,
-    });
+    const soru = bidonSorusu(s, yarimSayi);
     if (!soru.goster) {
       kutu.className = "yi-yesil-soru gizli";
       kutu.textContent = "";
@@ -864,6 +877,29 @@ export function yagciIstasyonKur(b) {
     kutu.textContent = "";
     kutu.append(el("p", "yi-yesil-soru-metin", soru.metin));
     const dugmeler = el("div", "yi-yesil-soru-dugmeler");
+    if (soru.sayac) {
+      const sec = (adet) => {
+        d.yesilFabrikaAdet = yesilFabrikaSinirla(adet, d.doluAdet, yarimSayi);
+        d.yesilSoruRed = d.yesilFabrikaAdet === 0;
+        onaySifirla();
+        cizEkran();
+      };
+      const eksi = dugme("−", "yi-arti-eksi", () => sec(d.yesilFabrikaAdet - 1));
+      eksi.id = "yi-y2-eksi";
+      eksi.setAttribute("aria-label", "Fabrikadan verilen bidonu azalt");
+      eksi.disabled = !d.yesilFabrikaAdet;
+      const arti = dugme("+", "yi-arti-eksi", () => sec(d.yesilFabrikaAdet + 1));
+      arti.id = "yi-y2-arti";
+      arti.setAttribute("aria-label", "Fabrikadan verilen bidonu artır");
+      arti.disabled = d.yesilFabrikaAdet >= Math.min(ADET_EN_COK, soru.dolanKap);
+      const yok = dugme("Hiçbiri, hepsi müşterinin", "yi-yesil-soru-dugme", () => sec(0));
+      yok.id = "yi-y2-hicbiri";
+      const sayac = el("div", "yi-sayac-kontrol");
+      sayac.append(eksi, el("span", "yi-sayac-deger", soru.cevapBekliyor ? "?" : String(d.yesilFabrikaAdet)), arti);
+      dugmeler.append(sayac, yok);
+      kutu.append(dugmeler);
+      return;
+    }
     const evetBtn = dugme("Evet, fabrikadan", "ana yi-yesil-soru-dugme", () => {
       d.yesilFabrikaAdet = yesilFabrikaSinirla(soru.fark, d.doluAdet, yarimSayi);
       d.yesilSoruEvet = true;

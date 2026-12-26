@@ -173,6 +173,15 @@ export function yesilBidonSorusu(g) {
   const dolanKap = yesilKapSayisi(g && g.doluAdet, g && g.yarimLt);
   const reddedildi = Boolean(g && g.reddedildi);
   const fabrikaAdet = Math.max(0, Math.floor(Number(g && g.fabrikaAdet) || 0));
+  if (!getirilen && dolanKap && g.bidonYesil) {
+    return {
+      goster: true,
+      sayac: true,
+      cevapBekliyor: !reddedildi && !fabrikaAdet,
+      dolanKap,
+      metin: dolanKap + " bidon doldu. Kaçı fabrikadan?",
+    };
+  }
   if (!(getirilen > 0) || dolanKap <= getirilen) {
     return { goster: false, getirilen: Math.max(0, getirilen), dolanKap, fark: 0, metin: "" };
   }

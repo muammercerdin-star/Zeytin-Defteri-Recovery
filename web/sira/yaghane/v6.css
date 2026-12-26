@@ -822,7 +822,7 @@ html.yeni-panel.v6 #yeni-form.v6-yeni-form #yk-kutu .panel-kantar-secim input[ty
 /* YD46 (İş 4): Teslim ekranı sıkı üst düzen, çift dolgu yok ve 900 px altı sabit alt çubuk boşluğu. */
 html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-ust { margin-bottom: 8px; }
 html.yeni-panel.v6[data-sayfa="teslim-et"] .v6-ara-satir { margin: 0 0 8px; }
-html.yeni-panel.v6[data-sayfa="teslim-et"] .v6-ara-satir .ara-kutu input { min-height: 40px; padding: 6px 14px; }
+html.yeni-panel.v6[data-sayfa="teslim-et"] .v6-ara-satir .ara-kutu input { min-height: 44px; padding: 6px 14px; }
 html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-teslim { grid-template-columns: minmax(0, 1.45fr) minmax(350px, 410px); gap: 16px; }
 html.yeni-panel.v6[data-sayfa="teslim-et"] .panel-teslim-sag {
   padding: 0;
