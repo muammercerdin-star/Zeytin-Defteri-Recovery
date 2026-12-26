@@ -142,7 +142,7 @@ function esit(a, b, m) {
     { id: 202 },
     { ureticiId: null, ad: "test ahmet", adlar: new Map([[201, "TEST Ahmet"]]), bugun: "2026-12-20" }
   );
-  esit(CR.bekleyenDigerKayitUyarisi(adla), "Bu kişinin bekleyen bir kaydı daha var (Kod 8888, 19.12)", "H2 ad eşleşmesiyle diğer bekleyen kayıt uyarısı");
+  esit(CR.bekleyenDigerKayitUyarisi(adla), "Aynı adla bekleyen bir kayıt daha var (Kod 8888, 19.12)", "H2 ad eşleşmesiyle diğer bekleyen kayıt uyarısı");
 
   // Çoklu diğer kayıt uyarısı
   const coklu = CR.bekleyenDigerKayitUyarisi([
@@ -431,10 +431,10 @@ function esit(a, b, m) {
   );
   check(gunluk.includes("bitenlerOzeti(u.veri, kasaSatirlari, kasaDurum)"), "H7: v6Gunluk kasaDurum'u bitenlerOzeti'ne geçirir");
 
-  // Sürüm zs-97
+  // Sürüm zs-98
   const sw = oku(yag, "sw.js");
   const surumJs = oku(js, "surum.js");
-  check(sw.includes('const SURUM = "zs-97";') && surumJs.includes('SURUM = "zs-97"'), "YD18.3 sürümü zs-97 (sw.js ve surum.js)");
+  check(sw.includes('const SURUM = "zs-98";') && surumJs.includes('SURUM = "zs-98"'), "YD18.3 sürümü zs-98 (sw.js ve surum.js)");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");

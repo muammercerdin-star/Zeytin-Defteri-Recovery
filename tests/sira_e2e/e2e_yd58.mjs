@@ -300,10 +300,12 @@ try {
   }
   await teslimAc(a.kod);
   check(!(await metin("main")).includes("Bu müşteri hangisi?"), "karta bağlı sırada soru yok");
+  check((await metin("main")).includes("Aynı adla bekleyen bir kayıt daha var"), "başka karta bağlı Mehmet sayılmaz");
   check((await metin("#teslim-uretici")).includes("Kavaklıdere"), "doğru kart seçili");
   await teslimAc(b.kod);
   check((await metin("main")).includes("Bu müşteri hangisi?"), "yalnız isimle bulununca sorar");
   check(await patron.isDisabled("#teslim-et-yazdir") && await patron.isDisabled("#teslim-fissiz"), "seçmeden teslim kapalı");
+  check((await metin("main")).includes("Aynı adla bekleyen 2 kayıt daha var"), "aynı adlılar için doğru yazı");
   check((await metin(".panel-hesap")).includes("Önce müşteriyi seçin"), "nedeni yazar: " + (await metin(".panel-hesap")));
   await cek("teslim-hangisi", 1366);
   await cek("teslim-hangisi", 393, 873);
@@ -370,6 +372,12 @@ try {
   await patron.waitForTimeout(300);
   const tk = await patron.locator("#tahsilat-kaydet").boundingBox();
   check(tk.y + tk.height <= 647, "1536x647 tahsil düğmesi görünür " + Math.round(tk.y + tk.height));
+  const kutular = await patron.evaluate(() => {
+    const f = document.querySelector(".tahsilat-fazla");
+    const y = [...f.parentElement.querySelectorAll("input, select")].slice(0, 2).map((x) => Math.round(x.getBoundingClientRect().top));
+    return { y, f: Math.round(f.getBoundingClientRect().height) };
+  });
+  check(Math.abs(kutular.y[0] - kutular.y[1]) <= 3 && kutular.f < 40, "tutar ve ödeme şekli aynı hizada, uyarı tek satır " + JSON.stringify(kutular));
   await cek("tahsilat-fazla", 1536, 647);
   await patron.setViewportSize({ width: 1366, height: 768 });
   await patron.click("#tahsilat-kaydet");
@@ -385,9 +393,14 @@ try {
   await patron.waitForTimeout(700);
   const durumu = async () => (await db.prepare("SELECT durum FROM sira WHERE id = ?").bind(a2.id).first()).durum;
   check(await durumu() === "sirada", "çift tık iptal etmez");
-  await satir().getByRole("button", { name: "Sırayı iptal et" }).click();
-  await patron.waitForTimeout(300);
+  // Çift tıktan sonra soru açık da kapalı da kalabilir; iptal olmaması yeter.
+  if (await satir().getByRole("button", { name: "Sırayı iptal et" }).count()) {
+    await satir().getByRole("button", { name: "Sırayı iptal et" }).click();
+  }
+  await patron.waitForTimeout(700);
   check((await metin("#tablo .menu-iptal-satir")).includes("Mehmet Yılmaz iptal edilsin mi?"), "soru kişiyi söyler: " + (await metin("#tablo .menu-iptal-satir")));
+  const ib = await patron.locator("#tablo .menu-iptal-satir").boundingBox();
+  check(ib.y >= 0 && ib.y + ib.height <= 768, "iptal sorusu ekranda " + JSON.stringify(ib));
   await cek("iptal", 1366);
   await satir().getByRole("button", { name: "Evet, iptal et" }).click();
   await patron.waitForTimeout(1200);

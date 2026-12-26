@@ -1419,3 +1419,13 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Kantar: plaka ve brüt yan yana; yapışkan kaydet satırı yalnız `.kantar-giris-alt` içinde hareket eder, kutuları örtmez. 700 px ve altında yapışkan değildir.
 - Bildirimdeki "Yağı yaz" sayfa açıldıktan sonra ilgili sıranın yağ kutusuna odaklanır (`bitenYaginaOdaklan`).
 - Sınama: `tests/sira_e2e/e2e_yd53.mjs`.
+
+## YD58, YD59, YD61 · Kâtip testi düzeltmeleri (zs-98)
+
+- Teslimde kart yalnız isimle bulunduysa sorulur ("Bu müşteri hangisi?"); seçilmeden teslim kapalı, önceki bakiye hesaba girmez. `sira.uretici_id` varsa soru yok.
+- Yeni müşteride isteğe bağlı "Köy": aynı ad ve köyde kart varsa bağlanır, yoksa şifreli kart açılır; sıraya yalnız `uretici_id` gider. Kasa kapalıyken ve çevrimdışıyken kutu gizlidir.
+- `ayniAdSorusu`: köyler farklıysa "Başka kişi, yeni kart aç" öne çıkar. Aynı adlı sıralarda köy adın altında yazar (`siraKoyleri`).
+- Sıra iptali ayrı onay düğmesiyle; çift tık iptal etmez. F2 Kantar dahil Yeni müşteri açar; yarım teslim ya da satır formu varken uyarır.
+- Borç yaşı fabrika gününe göre sayılır. Alımı girilmemiş bidonda satış uyarısı çıkar, teslim engellenmez.
+- Sunucu: `semaHazirla` süren taramayı istekler arasında paylaşmaz (`tests/sira_worker/sema_paylasim.mjs`). 26 Aralık S-101 kesintisinin sebebi kanıtlanmadı; bu, olası sebeplerden birini kapatır.
+- Sınama: `tests/sira_e2e/e2e_yd58.mjs`.
