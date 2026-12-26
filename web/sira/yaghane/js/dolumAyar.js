@@ -1,3 +1,4 @@
+import { kapKart } from "./bidon.js";
 // YD16 — Yağcı istasyonu ve bidon etiketi ayarları kartı (yeşil bidon hacmi lt + SKT süresi ay).
 // ofis.html gövdesine dokunmaz; yeni görünümde panel.js (#dolum-ayar-kart, Kasa ve cari kartının hemen yanında),
 // eski görünümde ofis.js (#dolum-ayar-kart-eski) kurar. Göç yoksa ya da destek oturumunda gizlidir.
@@ -53,6 +54,7 @@ function kartCiz(kap) {
     kap.textContent = "";
     return;
   }
+  if (kap.querySelector(".kap-editor")) return;
   const odak = typeof document !== "undefined" ? document.activeElement : null;
   if (odak && kap.contains(odak) && odak.tagName === "INPUT") {
     return;
@@ -69,6 +71,7 @@ function kartCiz(kap) {
     el(
       "p",
       "not",
+      da.veri.ayar.bidonlar ? "Ofiste basılan yağ etiketlerinin son kullanma süresi." :
       "Yağcı istasyonunda dolu yeşil bidon hacmi ve ofiste basılan bidon etiketlerinin son kullanma süresi."
     )
   );
@@ -108,7 +111,8 @@ function kartCiz(kap) {
   sktGiris.disabled = kisitli;
   sktKutu.append(sktEtiket, sktGiris);
 
-  const goc2 = Boolean(ayar.goc2);
+  const liste = da.veri.ayar.bidonlar;
+  const goc2 = Boolean(ayar.goc2 && !liste);
   let yesilFiyatKutu = null;
   let yesilFiyatGiris = null;
   if (goc2) {
@@ -135,7 +139,9 @@ function kartCiz(kap) {
   kaydet.disabled = kisitli;
   const dugmeler = el("div", "dugmeler");
   dugmeler.append(kaydet);
-  if (yesilFiyatKutu) {
+  if (liste) {
+    form.append(sktKutu,dugmeler);
+  } else if (yesilFiyatKutu) {
     form.append(bidonKutu, sktKutu, yesilFiyatKutu, dugmeler);
   } else {
     form.append(bidonKutu, sktKutu, dugmeler);
@@ -160,6 +166,7 @@ function kartCiz(kap) {
       yesil_bidon_lt: Math.round(lt * 100) / 100,
       skt_ay: ay,
     };
+    if (liste) delete govde.yesil_bidon_lt;
     if (yesilFiyatGiris) {
       const hamFiyat = yesilFiyatGiris.value.trim();
       const okunanKurus = hamFiyat === "" ? null : kurusOku(hamFiyat);
@@ -186,6 +193,7 @@ function kartCiz(kap) {
   });
 
   kap.append(form);
+  if (liste) kap.prepend(kapKart(liste,kisitli,()=>da.yardim.yukle()));
 }
 
 /** panel.js Ayarlar sayfasına ekler (#kasa-ayar-kart'ın hemen yanında). */

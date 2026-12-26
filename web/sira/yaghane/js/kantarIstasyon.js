@@ -1,3 +1,4 @@
+import { secici } from "./bidon.js";
 // YD12.1 + YD14 — Kantar istasyon ekranı (K1 → K_PLAKA → K2 → K3 → K5 ve K1 → K4 → K5).
 // Yalnız cihaz rolü "kantar" ve kabul akışı açıkken (ayar.kabul.acik === true) açılır.
 // CSP uyumlu: satır içi stil ve HTML yok; plaka, araç ve köy önerileri yalnız tarayıcıda çözülmüş yerel veriden üretilir.
@@ -582,6 +583,7 @@ export function kantarIstasyonKur(yardim = {}) {
       kg: kgDeger,
       zaman: zaman || Date.now(),
       link,
+      kapOzet:bidonAdet ? bidonAdet+" bidon · "+(bidonAdet*bidonLt).toLocaleString("tr-TR")+" lt" : "",
       bidonEksikLt: uy ? uy.eksikLt : 0,
     };
   }
@@ -2152,7 +2154,7 @@ export function kantarIstasyonKur(yardim = {}) {
         return {
           yol: "/api/yaghane/kabul/" + k3.kabul.id + "/parca",
           yontem: "POST",
-          govde: g.govde,
+          govde: k3.bidon.bidonlar ? {...g.govde,bidonlar:k3.bidon.bidonlar} : g.govde,
           baglam: {
             ad: g.ad,
             tel: g.tel,
@@ -3098,6 +3100,15 @@ export function kantarIstasyonKur(yardim = {}) {
     const bidonCipler = el("div", "ki-cipler");
     const bidonCipleriCiz = () => {
       bidonCipler.textContent = "";
+      const liste = st.veri?.ayar?.bidonlar;
+      if (liste) {
+        const sec = k3.bidon.secim || {};
+        bidonCipler.append(secici(liste,sec,g=>{
+          k3.bidon = {...g,secim:sec};
+          hesapGuncelle();
+        }));
+        return;
+      }
       const secim = (k3.bidon && k3.bidon.secim) || {};
       for (const lt of ISTASYON_BIDON_LT) {
         const adet = Number(secim[String(lt)] || 0);

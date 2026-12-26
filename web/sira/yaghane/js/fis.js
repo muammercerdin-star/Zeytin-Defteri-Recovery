@@ -118,6 +118,7 @@ export function fisSatirlari(b) {
   if (b.ad) {
     satirlar.push({ tur: "ad", metin: b.ad });
   }
+  if (b.kapOzet) satirlar.push({tur:"bilgi",metin:b.kapOzet});
   satirlar.push({ tur: "bilgi", metin: tartimMetniFis(b) });
   satirlar.push(...kantarFisSatirlari(b));
   satirlar.push({ tur: "bilgi", metin: fisZamani(b.zaman) });
@@ -289,7 +290,7 @@ export function hesapSatirlari(h, birim) {
     out.push({ tur: "satir", metin: "İndirim: −" + tlYaz(h.indirimKurus) });
   }
   for (const a of h.ambalaj || []) {
-    out.push({ tur: "satir", metin: a.ad + ": " + tlYaz(a.kurus) });
+    out.push({ tur: "satir", metin: a.ad + (a.ad.includes(" × ") ? " = " : ": ") + tlYaz(a.kurus) });
   }
   if (h.oncekiKurus) {
     out.push({ tur: "satir", metin: "Önceki bakiye: " + bakiyeYaz(h.oncekiKurus) });
@@ -530,6 +531,7 @@ export function etiketSatirlari(b) {
   if (Number(b.kg) > 0) {
     satirlar.push({ tur: "etiket-tartim", metin: tartimMetniFis(b) });
   }
+  if (b.kapOzet) satirlar.push({tur:"bilgi",metin:b.kapOzet});
   const eksikLt = Math.round(Number(b.bidonEksikLt || 0));
   if (eksikLt > 0) {
     satirlar.push({ tur: "etiket-bidon", metin: "Bidon eksik ~" + eksikLt.toLocaleString("tr-TR") + " lt" });
@@ -989,7 +991,7 @@ export function yagEtiketSatirlari(etiket) {
   const qr = etiket.qrMetni || "ZD:" + String(etiket.partiNo);
   return [
     { tur: "yag-etiket-fabrika", metin: String(etiket.fabrika || "Yağhane") },
-    { tur: "yag-etiket-baslik", metin: "YAĞ ETİKETİ" },
+    { tur: "yag-etiket-baslik", metin: etiket.kapTur==="tur" ? etiket.kapAd : "YAĞ ETİKETİ" },
     { tur: "yag-etiket-kap", metin: "Sıra " + String(etiket.siraKapMetni || "") },
     { tur: "yag-etiket-parti", metin: "Parti: " + String(etiket.partiNo) },
     { tur: "qr", metin: qr },

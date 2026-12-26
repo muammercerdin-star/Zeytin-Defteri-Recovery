@@ -1,3 +1,4 @@
+import { secici, getirilen } from "./bidon.js";
 // YD12 — Mal kabul akışı arayüzü: araç kabulü → isim bekleyen araçlar → mal sahibi (parça) formu,
 // box darası, geldiği yer (şifreli), getirilen bidon ve tahmini yağ uyarısı, satır/teslim ayrıntısı.
 // Kabul akışı kapalıyken (kabul_acik = 0) yalnız Ayarlar'da açma-kapama kartı görünür; göç yoksa hiçbir şey eklenmez.
@@ -1560,7 +1561,17 @@ function parcaFormuKarti(kabul, onek) {
     tartSatir.append(tartilanKap, boxDaraKap);
     form.append(kapSatir, tartSatir, daraOzet);
   }
-  form.append(bidonSatir, bidonCipler, bidonUyariEl);
+  const turler = kb.veri?.ayar?.bidonlar;
+  const secim = taslak?.kapSecim || {};
+  if (turler) {
+    form.append(secici(turler,secim,g=>{
+      bidonAdetGiris.value = g.adet || "";
+      bidonLtGiris.value = g.lt || "";
+      canliGuncelle();
+    }),bidonUyariEl);
+  } else {
+    form.append(bidonSatir, bidonCipler, bidonUyariEl);
+  }
 
   const gonderBtn = el("button", "ana", "Kaydet ve sıraya ekle");
   gonderBtn.type = "submit";
@@ -1633,6 +1644,7 @@ function parcaFormuKarti(kabul, onek) {
           adet: adetGiris.value,
           tartilan: tartilanGiris.value,
           boxDara: boxDaraGiris.value,
+          kapSecim: secim,
           bidonAdet: bidonAdetGiris.value,
           bidonLt: bidonLtGiris.value,
           ureticiId,
@@ -1643,7 +1655,7 @@ function parcaFormuKarti(kabul, onek) {
         return {
           yol: "/api/yaghane/kabul/" + kabul.id + "/parca",
           yontem: "POST",
-          govde: g.govde,
+          govde: turler ? {...g.govde,bidonlar:getirilen(turler,secim).bidonlar} : g.govde,
           baglam: {
             kabulId: kabul.id,
             ad: g.ad,
@@ -1713,6 +1725,7 @@ function parcaFormuKarti(kabul, onek) {
       brutKg: yanit.brut_kg,
       daraKg: yanit.dara_kg,
       plaka: kabulPlakasi(kabul),
+      kapOzet:bidonOzeti(yanit.bidon_adet,yanit.bidon_lt),
       bidonEksikLt: uy ? uy.eksikLt : 0,
     };
     if (dokme) {

@@ -192,6 +192,9 @@ export function cihazIzinli(cihazRol, yol, yontem) {
   if (!liste) {
     return false;
   }
+  if (yol === "/api/yaghane/bidon") {
+    return yontem === "GET" || (cihazRol === "ofis" && yontem === "POST");
+  }
   for (const k of liste) {
     if (k.yontem === yontem && k.desen.test(yol)) {
       return true;

@@ -100,15 +100,16 @@ export function kirilimHesapla(g) {
   const teneke16Lt = teneke16 * TENEKE16_LT;
   const bidon5Lt = bidon5 * BIDON5_LT;
   const fabrikaLt = teneke16Lt + bidon5Lt;
-  const kirilimGirildi = dolu > 0 || yarim > 0 || teneke16 > 0 || bidon5 > 0;
-  const toplamLt = yuvarla2(doluLt + yarim + fabrikaLt);
+  const kaplar = g?.bidonlar || [];
+  const kirilimGirildi = kaplar.length>0 || dolu > 0 || yarim > 0 || teneke16 > 0 || bidon5 > 0;
+  const toplamLt = yuvarla2(doluLt + yarim + fabrikaLt + kaplar.reduce((a,b)=>a+b.dolu*b.litre+b.yarim_lt,0));
   const farkLt = kirilimGirildi ? yuvarla2(tank - toplamLt) : 0;
   const esik = dolumEsigi(tank);
   const esikAsildi = kirilimGirildi && Math.abs(farkLt) > esik;
   const tutar = kirilimGirildi && !esikAsildi;
-  const kapSayisi = dolu + (yarim > 0 ? 1 : 0) + teneke16 + bidon5;
+  const kapSayisi = kaplar.reduce((a,b)=>a+b.dolu+Number(b.yarim_lt>0),0) + dolu + (yarim > 0 ? 1 : 0) + teneke16 + bidon5;
 
-  const terimler = [];
+  const terimler = kaplar.map(b=>b.ad+" "+b.dolu+" × "+b.litre+" + "+b.yarim_lt+" lt · fabrikadan "+(b.fabrika??0));
   if (dolu > 0) {
     terimler.push(dolu + " × " + sayiYazi(bidonLt));
   }
@@ -127,6 +128,7 @@ export function kirilimHesapla(g) {
     ozetMetni = ifade + " · tank ile " + sayiYazi(Math.abs(farkLt)) + " lt fark var";
   }
   return {
+    detay: kaplar.length ? terimler.join(", ") : "",
     tankLt: yuvarla2(tank),
     bidonLt,
     doluAdet: dolu,
@@ -343,6 +345,13 @@ export function yagEtiketleriOlustur(satir, ayar, fabrikaAdi) {
   for (let i = 0; i < bidon5; i += 1) {
     kaplar.push({ kapTur: "bidon5", kapAd: "5 lt bidon", netLt: BIDON5_LT });
   }
+  for (const b of satir.bidonlar || []) {
+    const kapAd = b.ad+" "+b.litre+" lt";
+    for (let i=0; i<b.dolu; i++) {
+      kaplar.push({kapTur:"tur",kapAd,netLt:b.litre});
+    }
+    if (b.yarim_lt) kaplar.push({kapTur:"tur",kapAd,netLt:b.yarim_lt});
+  }
   if (kaplar.length === 0) {
     return [];
   }
@@ -556,4 +565,8 @@ export function farkOnayliTekrarGovde(eskiGovde, yeniOpId) {
     kopya.dolum = { ...kopya.dolum, fark_onaylandi: 1 };
   }
   return kopya;
+}
+
+export function kapSor(b) {
+  return Boolean(b.satilir && b.dolu+Number(b.yarim_lt>0)>b.getirilen);
 }

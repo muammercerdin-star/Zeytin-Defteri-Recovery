@@ -3,6 +3,7 @@
 // YD17.1 (K10b): Soğuk başlangıçta 80+ ayrı "SELECT col FROM tbl LIMIT 0" sondası yerine tek bir
 // sqlite_master sorgusuyla tüm tablo ve sütunlar bir seferde okunur; göç sonradan eklenirse tekil sonda yine çalışır.
 
+let bidonYok = new WeakMap();
 let dbSutunlari = new WeakMap();
 let taranmis = new WeakSet();
 /** Süren tarama: aynı anda gelen istek boş kümeye bakıp "göç yok" sanmasın diye aynı sözü bekler (YD39). */
@@ -150,6 +151,7 @@ export async function sutunVar(db, tablo, sutun) {
 
 /** Yalnız testler için: göç öncesini taklit ederken hatırlanan sütunları siler. */
 export function sutunOnbellegiSifirla() {
+  bidonYok = new WeakMap();
   dbSutunlari = new WeakMap();
   taranmis = new WeakSet();
   tarananlar = new WeakMap();
@@ -544,4 +546,15 @@ export async function stokOzetiHazir(db) {
     }
     throw e;
   }
+}
+
+export async function gocBidonVar(db) {
+  const key = hamDb(db);
+  await semaHazirla(db);
+  if (sutunKumesi(key).has("ambalaj_hareket.tur_id")) return true;
+  const zaman = bidonYok.get(key);
+  if (zaman && Date.now()-zaman<60000) return false;
+  bidonYok.set(key,Date.now());
+  if (zaman) return sutunVar(db,"ambalaj_hareket","tur_id");
+  return false;
 }

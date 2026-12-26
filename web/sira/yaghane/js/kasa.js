@@ -1,3 +1,4 @@
+import { turAmbalaj } from "./cari.js";
 // Teslim ve tahsilat, Üreticiler, Cari hesaplar, üretici kartı ve Ayarlar'daki "Kasa ve cari" kartı (T3a).
 // Yalnız yeni görünümde; sayfalar yalnız kasa_acik = 1 iken açılır (panel.js kapları kurar, bu dosya çizer).
 // İsim, köy, not ve bütün tutarlar bu bilgisayarda fabrika anahtarından türetilen veri anahtarıyla şifrelenir ve
@@ -1000,7 +1001,7 @@ function ayarKartiCiz() {
     kap.append(onayKutusu());
   }
   const fiyat = fiyatFormu(a);
-  kap.append(fiyat.form);
+  if (!k.veri.ayar?.bidonlar) kap.append(fiyat.form);
   for (const [id, deger] of kirli) {
     if (deger !== null) {
       fiyat[id].value = deger;
@@ -1167,6 +1168,14 @@ function teslimDurumu(s, ad) {
   const { oneri, otomatik } = teslimKartSecimi(k.ureticiler, temizAd, bagli, k.ureticilerYuklendi && !k.yukHatasi);
   const a = ayar();
   const basDag = varsayilanDagitim(s, s.yag_kg, a.bidon_yesil_kurus);
+  const eski = basDag.teneke || basDag.bidon || basDag.yesilBidon || s.dolum?.dolu_adet || s.dolum?.yarim_lt;
+  const kaplar = eski ? null : a.bidonlar?.map(t=>{
+    const b = s.bidonlar?.find(x=>x.tur_id===t.id);
+    const kayit = kayitli.find(x=>x.kap==="tur" && x.tur_id===t.id && !x.silindi);
+    const adet = kayitli.length ? kayit?.adet||0 : b?.fabrika||0;
+    const kurus = kayit?.tutar_kurus ?? adet*t.fiyat_kurus;
+    return {...t,adet,tutar:tlKutusu(kurus),getirilen:b?.getirilen||0,dolu:b?.dolu||0,yarim_lt:b?.yarim_lt||0};
+  }).filter(b=>b.satilir || b.adet || b.getirilen || b.dolu || b.yarim_lt);
   const basYesil = basDag.yesilBidon;
   const basYesilTutar =
     basYesil > 0 && basDag.yesilBidonTutarKurus !== null ? tlKutusu(basDag.yesilBidonTutarKurus) : "";
@@ -1184,6 +1193,7 @@ function teslimDurumu(s, ad) {
     indirimSebep: "",
     yuvarlama: null,
     yuvarlamaUyari: "",
+    kaplar,
     dagitim: { teneke: "", bidon: "", kendi: "", emanet: "" },
     dagitimDokunuldu: false,
     kendiDokunuldu: false,
@@ -1279,6 +1289,11 @@ function teslimHesabi(s) {
     a.bidon_yesil_kurus,
     yesilOzelKurus
   );
+  if (t.kaplar) {
+    Object.assign(ambalaj,turAmbalaj(t.kaplar));
+    dag.kapLt = ambalaj.kapLt;
+    if (!t.dagitimDokunuldu) dag.kendi = Math.max(0,yuvarla2(ucret.teslimYag-dag.kapLt));
+  }
   const dagitim = yagDagitimi(dag, ucret.teslimYag);
   const onceBilgi = t.ureticiId ? bakiye(ureticininHareketleri(k.hareketler, t.ureticiId)) : { kurus: 0, eksik: 0 };
   const once = onceBilgi.kurus;
@@ -1312,6 +1327,7 @@ function teslimHesabi(s) {
     engel.push("Önceki bakiye doğrulanamadı. Kayıtları açabilen cihazdan kontrol edin.");
   }
   engel.push(...ucret.hatalar);
+  if (ambalaj.hata) engel.push("Bidon adet ve tutarlarını kontrol edin.");
   if (ambalaj.fiyatYok) {
     engel.push("Teneke / bidon fiyatı Ayarlar'da girilmemiş.");
   }
@@ -1777,7 +1793,7 @@ function kendiKabiniHesapla(s, girisler) {
   const tenekeLt = Math.floor(sayiOku(t.dagitim.teneke)) * TENEKE_LT;
   const bidonLt = Math.floor(sayiOku(t.dagitim.bidon)) * BIDON_LT;
   const emanetLt = sayiOku(t.dagitim.emanet);
-  const kalan = Math.max(0, yuvarla2(teslimYag - tenekeLt - bidonLt - emanetLt));
+  const kalan = Math.max(0, yuvarla2(teslimYag - tenekeLt - bidonLt - emanetLt - turAmbalaj(t.kaplar||[]).kapLt));
   t.dagitim.kendi = kalan ? String(kalan).replace(".", ",") : "0";
   if (girisler && girisler.kendi) {
     girisler.kendi.value = t.dagitim.kendi;
@@ -1841,10 +1857,41 @@ function dagitimKarti(s) {
   if (bilgi.uyari) {
     kutu.append(el("p", "uyari", bilgi.uyari));
   }
+  if (t.kaplar) {
+    kutu.replaceChildren(el("strong","","Bidonlar"));
+    if (!s.bidonlar?.length && s.bidon_adet) kutu.append(el("p","","Getirdi "+s.bidon_adet+" bidon"));
+    const diger = el("details");
+    diger.append(el("summary","","Başka bidon"));
+    for (const b of t.kaplar) {
+      const row = el("div","kap-sat");
+      const dolan = b.dolu+Number(b.yarim_lt>0);
+      row.append(el("strong","",b.ad+" "+b.litre+" lt"),el("span","","Getirdi "+b.getirilen+" · Dolan "+dolan));
+      if (b.satilir || b.adet) {
+        const adet = etiketliGiris("Fabrikadan aldı","kap-adet-"+b.id,String(b.adet),{mod:"numeric"});
+        const tl = etiketliGiris("Tutar (TL)","kap-tl-"+b.id,b.tutar,{mod:"decimal"});
+        adet.giris.disabled = Boolean(t.kayitli);
+        tl.giris.disabled = Boolean(t.kayitli);
+        adet.giris.oninput = ()=>{
+          b.adet = adet.giris.value;
+          b.tutar = tlKutusu(Number(b.adet)*b.fiyat_kurus);
+          tl.giris.value = b.tutar;
+          teslimGuncelle();
+        };
+        tl.giris.oninput = ()=>{
+          b.tutar = tl.giris.value;
+          teslimGuncelle();
+        };
+        row.append(adet.kutu,tl.kutu);
+      }
+      (b.getirilen || dolan || b.adet ? kutu : diger).append(row);
+    }
+    kutu.append(diger);
+  }
   kart.append(kutu);
   const satir = el("div", "panel-kasa-dortlu");
   const girisler = {};
   for (const [ad, etiket] of [["teneke", "16 lt teneke (fabrikadan)"], ["bidon", "5 lt bidon (fabrikadan)"], ["kendi", "Kendi kabına (lt)"], ["emanet", "Depoda emanet (lt)"]]) {
+    if (t.kaplar && ["teneke","bidon"].includes(ad)) continue;
     const g = etiketliGiris(etiket, "teslim-" + ad, t.dagitim[ad], { mod: "decimal", yer: "0" });
     g.giris.addEventListener("input", () => {
       if (!t.dagitimDokunuldu) {
@@ -1878,7 +1925,7 @@ function dagitimKarti(s) {
   kart.append(satir, ozet, el("p", "not", emanetNot));
   const a = ayar();
   const yesilFiyatVar = a.bidon_yesil_kurus !== null && a.bidon_yesil_kurus !== undefined;
-  if (!t.kayitli) {
+  if (!t.kayitli && !t.kaplar) {
     const yesilSatir = el("div", "panel-kasa-fiyat");
     yesilSatir.id = "teslim-yesil-bidon-satir";
     const yesilAdet = etiketliGiris("Yeşil bidon (fabrikadan, adet)", "teslim-yesil-bidon", t.yesilBidon, {
@@ -2252,6 +2299,7 @@ function dagitimYaz(dag, dagitim) {
     }
   }
   const parca = [];
+  if (dag.kapLt) parca.push(litreYaz(dag.kapLt)+" fabrikadan");
   const teneke = Math.floor(sayiOku(dag.teneke));
   const bidon = Math.floor(sayiOku(dag.bidon));
   if (teneke) {
@@ -2269,7 +2317,7 @@ function dagitimYaz(dag, dagitim) {
   const durum = dagitim.tamam ? "✓ yağın tamamı dağıtıldı" : "✗ " + (dagitim.fark > 0 ? litreYaz(dagitim.fark) + " dağıtılmadı" : litreYaz(-dagitim.fark) + " fazla");
   let fiyat = "";
   const a = ayar();
-  if (a.teneke16_kurus !== null && a.teneke16_kurus !== undefined) {
+  if (!t.kaplar && a.teneke16_kurus !== null && a.teneke16_kurus !== undefined) {
     fiyat = " · teneke " + tlYaz(a.teneke16_kurus) + "/adet (Ayarlar)";
   }
   t.el.dagitim.textContent = (parca.length ? parca.join(" + ") : "0 lt") + " = " + litreYaz(dagitim.toplam) + " · " + durum + fiyat;
@@ -2302,6 +2350,7 @@ function hesapCiz(s, h) {
   if (h.ucret.indirimKurus > 0) {
     hesapSatiri(liste, "İndirim", "−" + tlYaz(h.ucret.indirimKurus));
   }
+  for (const b of h.ambalaj.kalemler||[]) hesapSatiri(liste,b.ad,tlYaz(b.kurus));
   if (h.ambalaj.teneke) {
     hesapSatiri(liste, "Teneke (" + h.ambalaj.teneke + " adet)", tlYaz(h.ambalaj.tenekeKurus));
   }
@@ -2365,6 +2414,10 @@ function kayitliHesapCiz(s) {
   const sikim = t.kayitli.find((h) => h.tur === "SIKIM" && !h.cozulemedi);
   const teslimYag = sikim ? yuvarla2(Number(s.yag_kg) - Number(sikim.hak_lt || 0)) : Number(s.yag_kg);
   const dag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, teslimYag);
+  if (t.kaplar) {
+    dag.kapLt = turAmbalaj(t.kaplar).kapLt;
+    if (!t.dagitimDokunuldu) dag.kendi = Math.max(0,yuvarla2(teslimYag-dag.kapLt));
+  }
   const dagitim = yagDagitimi(dag, teslimYag);
   dagitimYaz(dag, dagitim);
   kap.textContent = "";
@@ -2424,7 +2477,7 @@ function teslimIcerigi(s, h) {
     odeme: h.ozet,
     indirimSebep: h.indirimSebepSon,
   });
-  const ambalaj = [];
+  const ambalaj = [...(h.ambalaj.kalemler||[])];
   if (h.ambalaj.teneke) {
     ambalaj.push({ ad: "Teneke (" + h.ambalaj.teneke + " adet)", kurus: h.ambalaj.tenekeKurus });
   }
@@ -2487,7 +2540,7 @@ function fisBas(s, ad, teslimAni, hesap, yagOdeme, ek) {
     kasa: s.kasa,
     kg: s.kg,
     yag: s.yag_kg,
-    birim: v.ayar.yag_birimi,
+    birim: v.ayar.bidonlar ? "litre" : v.ayar.yag_birimi,
     asit: s.asit,
     hakYag: yagOdeme || 0,
     ucretKg: s.ucret_kg,
@@ -2662,6 +2715,7 @@ async function teslimGonder(yalnizKaydet, fissiz = false) {
         teslimOp: t.teslimOp,
         hakLt: h.ucret.yagOdeme,
         emanetLt: sayiOku(h.dag.emanet),
+        bidonlar:h.ambalaj.kalemler,
         teneke16: h.ambalaj.teneke,
         bidon5: h.ambalaj.bidon,
         bidonYesil: h.ambalaj.yesilBidon,
@@ -2758,6 +2812,10 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
       govde.kasa = [];
     }
     const kayitDag = t.dagitimDokunuldu ? t.dagitim : varsayilanDagitim(s, teslimYag);
+    if (t.kaplar) {
+      kayitDag.kapLt = turAmbalaj(t.kaplar).kapLt;
+      if (!t.dagitimDokunuldu) kayitDag.kendi = Math.max(0,yuvarla2(teslimYag-kayitDag.kapLt));
+    }
     const kayitHak = yuvarla2(Math.max(0, Number(s.yag_kg) - teslimYag));
     const fisEk = { ureticiId: t.ureticiId, dagitim: fisDagitimBilgisi(kayitDag) };
     const kayitYesil = t.kayitli
@@ -2768,6 +2826,7 @@ async function kayitliTeslim(s, teslimYag, fissiz = false) {
       teslimOp: t.teslimOp,
       hakLt: kayitHak,
       emanetLt: sayiOku(kayitDag.emanet),
+      bidonlar:turAmbalaj(t.kaplar||[]).kalemler,
       teneke16: Math.floor(sayiOku(kayitDag.teneke)),
       bidon5: Math.floor(sayiOku(kayitDag.bidon)),
       bidonYesil: yesilAdet,

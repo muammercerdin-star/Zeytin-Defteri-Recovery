@@ -1,3 +1,4 @@
+import { gocBidonVar } from "./sema.mjs";
 // YD18.1 (S3 + S5) — Günlük biten sıra özeti (sira_gun_ozet), geçmiş gün bellek önbelleği ve sezon randımanı.
 // - Geçmiş günler (gun < bugun) sira_gun_ozet + gun_ozet tablolarından tek sorguda okunup Worker belleğinde
 //   3 dakika önbelleklenir; anahtar (db, yaghane_id, bugun, ozet_surum) olduğu için başka bir Worker örneği
@@ -470,6 +471,7 @@ export async function ozetleriDenetle(db, simdi, env = null, ctx = null) {
 
     // 2) tank_bakiye ve ambalaj_bakiye (goc-stok varsa)
     if (stokVar) {
+      const tablo = await gocBidonVar(db) ? "bidon_hareket" : "ambalaj_hareket";
       const [hamTankR, mevTankR, hamAmbR, mevAmbR] = await Promise.all([
         db
           .prepare(
@@ -487,7 +489,7 @@ export async function ozetleriDenetle(db, simdi, env = null, ctx = null) {
             "SELECT tur, " +
               "COALESCE(SUM(CASE WHEN yon = 'GIRIS' THEN adet ELSE 0 END), 0) AS giris, " +
               "COALESCE(SUM(CASE WHEN yon = 'CIKIS' THEN adet ELSE 0 END), 0) AS cikis " +
-              "FROM ambalaj_hareket WHERE yaghane_id = ? AND silindi = 0 GROUP BY tur"
+              "FROM " + tablo + " WHERE yaghane_id = ? AND silindi = 0 GROUP BY tur"
           )
           .bind(yid)
           .all(),
@@ -531,7 +533,7 @@ export async function ozetleriDenetle(db, simdi, env = null, ctx = null) {
               .prepare(
                 "INSERT OR REPLACE INTO ambalaj_bakiye (yaghane_id, tur, giris, cikis) SELECT ?, ?, " +
                   "COALESCE(SUM(CASE WHEN yon = 'GIRIS' THEN adet ELSE 0 END), 0), COALESCE(SUM(CASE WHEN yon = 'CIKIS' THEN adet ELSE 0 END), 0) " +
-                  "FROM ambalaj_hareket WHERE yaghane_id = ? AND tur = ? AND silindi = 0"
+                  "FROM " + tablo + " WHERE yaghane_id = ? AND tur = ? AND silindi = 0"
               )
               .bind(yid, tur, yid, tur)
           );

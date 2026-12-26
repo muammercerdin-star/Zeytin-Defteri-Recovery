@@ -1,3 +1,4 @@
+import { stokTurleri } from "./stokHesap.js";
 // YD6 — yeni panel düzeni (v6) "Para ve stok": saf hesaplar ve sayfa gözcüsü. DOM oluşturmaz; tarayıcıda v6Para.js,
 // Node'da tests/sira_web/v6para.mjs kullanır. Yeni iş kuralı ya da para hesabı yoktur: değerler /gun cevabından ve
 // stok.js'in salt okunur özetinden gelir, yalnız ekrana yazılacak biçime getirilir. Veri yoksa değer "—" olur.
@@ -56,14 +57,15 @@ export function bugunTeslimAmbalaji(ambalaj, gun, gunBaslangic) {
   if (!ambalaj || !Array.isArray(ambalaj.hareketler)) {
     return null;
   }
-  const sonuc = Object.fromEntries([["toplam", 0]].concat(AMBALAJ_TURLERI.map(([kod]) => [kod, 0])));
+  const sonuc = Object.fromEntries([["toplam", 0]].concat(stokTurleri(ambalaj.bidonlar).map(([kod]) => [kod, 0])));
   for (const h of ambalaj.hareketler) {
-    const teslimCikisi = h && Number(h.silindi) !== 1 && h.yon === "CIKIS" && h.sira_no && h.zaman && sonuc[h.tur] !== undefined;
+    const kod = h?.tur_id ? "K"+h.tur_id : h?.tur;
+    const teslimCikisi = h && Number(h.silindi) !== 1 && h.yon === "CIKIS" && h.sira_no && h.zaman && sonuc[kod] !== undefined;
     if (!teslimCikisi || yaghaneGunu(h.zaman, gunBaslangic) !== gun) {
       continue;
     }
     const adet = Math.floor(sayi(h.adet));
-    sonuc[h.tur] += adet;
+    sonuc[kod] += adet;
     sonuc.toplam += adet;
   }
   return sonuc;
@@ -119,7 +121,9 @@ export function bugunCariAmbalaj(cariSatirlari, gun, gunBaslangic) {
     if (hGun !== gun) {
       continue;
     }
-    const tur = KAP_TURU[h.kap] || "DIGER";
+    const tur = h.tur_id ? h.eski_tur || "K"+h.tur_id : KAP_TURU[h.kap] || "DIGER";
+    adet[tur] ??= 0;
+    kurus[tur] ??= 0;
     const a = Math.max(0, Math.floor(sayi(h.adet)));
     const t = Number.isSafeInteger(h.tutar_kurus) && h.tutar_kurus > 0 ? h.tutar_kurus : 0;
     adet[tur] += a;
@@ -181,7 +185,7 @@ export function gunSonuKartlari(veri, stok, bugunMu, cariSatirlari = null) {
   if (stokAmb || cariAmb) {
     let toplamAdet = 0;
     const kalemler = [];
-    for (const [kod, ad] of AMBALAJ_TURLERI) {
+    for (const [kod, ad] of stokTurleri(veri.ayar?.bidonlar)) {
       const a = Math.max(stokAmb ? stokAmb[kod] || 0 : 0, cariAmb ? cariAmb.adet[kod] || 0 : 0);
       toplamAdet += a;
       const ek = kod === "BIDON_YESIL" && cariAmb && (a > 0 || cariAmb.kurus.BIDON_YESIL > 0) ? tlYaz(cariAmb.kurus.BIDON_YESIL) : "";
@@ -330,7 +334,7 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
   let toplam = 0;
   const kalemler = [];
   const rozetler = [];
-  for (const [kod, ad] of AMBALAJ_TURLERI) {
+  for (const [kod, ad] of stokTurleri(ambalaj.bidonlar)) {
     const k = stok[kod] || { mevcut: 0, esik: null };
     const mevcut = sayi(k.mevcut);
     toplam += mevcut;
@@ -343,8 +347,8 @@ export function ambalajKartlari(ambalaj, ayar, gun) {
   const kritik = rozetler.filter((r) => r.durum.kod !== "yeterli");
   const a = ayar || {};
   const teslim = bugunTeslimAmbalaji(ambalaj, gun, a.gun_baslangic);
-  const fiyatAlt = [fiyatParcasi("16 lt", a.teneke16_kurus), fiyatParcasi("5 lt", a.bidon5_kurus)];
-  if (a.bidon_yesil_kurus !== undefined && a.bidon_yesil_kurus !== null) {
+  const fiyatAlt = a.bidonlar ? a.bidonlar.filter(t=>t.satilir).map(t=>fiyatParcasi(t.ad+" "+t.litre+" lt",t.fiyat_kurus)) : [fiyatParcasi("16 lt", a.teneke16_kurus), fiyatParcasi("5 lt", a.bidon5_kurus)];
+  if (!a.bidonlar && a.bidon_yesil_kurus !== undefined && a.bidon_yesil_kurus !== null) {
     fiyatAlt.push(fiyatParcasi("Yeşil", a.bidon_yesil_kurus));
   }
   const kartlar = [

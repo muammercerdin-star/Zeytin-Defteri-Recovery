@@ -159,7 +159,12 @@ export function emanetBakiyeleri(hareketler, tanklar) {
 }
 
 /** Ambalaj hareketlerinden TENEKE16, BIDON5, BIDON_YESIL ve DIGER stok ve eşik altı uyarı hesabı. */
-export function ambalajOzeti(hareketler, esikler) {
+export function stokTurleri(liste) {
+  if (!liste) return AMBALAJ_TURLERI;
+  return [...liste.map(t=>[t.eski_tur || "K"+t.id,t.ad+" "+t.litre+" lt"]),["DIGER","Diğer"]];
+}
+
+export function ambalajOzeti(hareketler, esikler, liste) {
   const tEsik = esikler && Number.isInteger(Number(esikler.teneke16_esik)) ? Number(esikler.teneke16_esik) : 20;
   const bEsik = esikler && Number.isInteger(Number(esikler.bidon5_esik)) ? Number(esikler.bidon5_esik) : 20;
   const yEsik = esikler && Number.isInteger(Number(esikler.bidon_yesil_esik)) ? Number(esikler.bidon_yesil_esik) : 10;
@@ -169,19 +174,23 @@ export function ambalajOzeti(hareketler, esikler) {
     BIDON_YESIL: { giris: 0, cikis: 0 },
     DIGER: { giris: 0, cikis: 0 },
   };
+  for (const t of liste||[]) {
+    if (!t.eski_tur) sayac["K"+t.id] = {giris:0,cikis:0};
+  }
   for (const h of hareketler || []) {
-    if (!h || Number(h.silindi) === 1 || !sayac[h.tur]) {
+    const kod = h?.tur_id ? "K"+h.tur_id : h?.tur;
+    if (!h || Number(h.silindi) === 1 || !sayac[kod]) {
       continue;
     }
     const adet = Math.floor(Number(h.adet) || 0);
     if (h.yon === "GIRIS") {
-      sayac[h.tur].giris += adet;
+      sayac[kod].giris += adet;
     } else if (h.yon === "CIKIS") {
-      sayac[h.tur].cikis += adet;
+      sayac[kod].cikis += adet;
     }
   }
   const sonuc = {};
-  for (const [kod] of AMBALAJ_TURLERI) {
+  for (const [kod] of stokTurleri(liste)) {
     const mevcut = sayac[kod].giris - sayac[kod].cikis;
     const hareketVar = sayac[kod].giris > 0 || sayac[kod].cikis > 0;
     let esik = null;
@@ -191,6 +200,8 @@ export function ambalajOzeti(hareketler, esikler) {
       esik = bEsik;
     } else if (kod === "BIDON_YESIL") {
       esik = yEsik;
+    } else if (kod.startsWith("K")) {
+      esik = liste.find(t=>"K"+t.id===kod).esik;
     }
     const uyari = hareketVar && esik !== null && esik > 0 && mevcut < esik;
     sonuc[kod] = {

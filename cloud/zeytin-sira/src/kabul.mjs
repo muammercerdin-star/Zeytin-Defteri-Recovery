@@ -1,3 +1,4 @@
+import { getirilenOku } from "./bidon.mjs";
 // YD12 — Mal kabul akışı (docs/yaghane-mimari.md → "Mal kabul akışı (YD12)").
 // - Araç kabulü (dokme | parcali) → mal sahibi / parça ekleme → sıra satırı (sira.kabul_id).
 // - Sıra adaleti: kabulden açılan sıra satırının gelis'i ve sıradaki konumu kabul.olusturma'ya göre belirlenir;
@@ -790,7 +791,8 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
     son2 = veri.son2;
   }
   const yerSifreli = yerOku(veri.yer_sifreli, Hata);
-  const bidon = bidonOku(veri, Hata);
+  const getirilen = await getirilenOku(env.DB,o,veri,Hata);
+  const bidon = getirilen || bidonOku(veri, Hata);
   let ureticiId = null;
   if (!bosIse(veri.uretici_id) && veri.uretici_id !== "") {
     ureticiId = tamSayi(veri.uretici_id, 1, Number.MAX_SAFE_INTEGER);
@@ -981,7 +983,7 @@ async function kabulParcaEkle(request, env, o, kabulId, veri, simdi, baglam) {
         const r = await baglam.satirEkle(
           env.DB,
           [o.yaghane_id, gun, ust.no, konum, kod, token, adSifreli, bulTuz, bulOz, kasa, netKg, gelisMs, tahminBaslama],
-          adMaske
+          adMaske,getirilen
         );
         const siraId = Number(r.meta.last_row_id);
         const eskiKap = kap === "cuval" || kap === "dokme" ? kap : null;

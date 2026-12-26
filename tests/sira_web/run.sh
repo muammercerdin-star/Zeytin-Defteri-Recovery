@@ -101,3 +101,5 @@ node --no-warnings tests/sira_web/yd44_box.mjs
 # YD46: teslim ekranı hızlandırma, gerçek ödeme özeti/fiş, küsurat yuvarlama, arama ve öteki ekranlar (zs-92).
 node --no-warnings tests/sira_web/yd46_teslim.mjs
 node --no-warnings tests/sira_web/yd48_teslim.mjs
+
+node --no-warnings tests/sira_web/yd49_bidon.mjs

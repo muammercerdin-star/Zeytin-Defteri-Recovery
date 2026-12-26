@@ -378,6 +378,11 @@ export function yerelGorunum(sira, islemler, simdi) {
         kod: is.govde.yedek ? is.govde.yedek.kod : "····",
         token: is.govde.yedek ? is.govde.yedek.token : null,
         ad_sifreli: is.govde.ad_sifreli || null,
+        ...(is.govde.bidonlar ? {
+          bidonlar:is.govde.bidonlar.map(b=>({tur_id:b.tur_id,getirilen:b.adet})),
+          bidon_adet:is.govde.bidon_adet,
+          bidon_lt:is.govde.bidon_lt
+        } : {}),
         kap: is.govde.kap || "kasa",
         kasa: is.govde.kasa,
         kg: is.govde.kg,

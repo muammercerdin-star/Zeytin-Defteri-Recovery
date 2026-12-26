@@ -1,3 +1,4 @@
+import { yeniKap, yeniBilgi, kapDuzelt } from "./bidon.js";
 import { siraGruplari, SIRA_FILTRELERI } from "./panel-menu.js";
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
 import { adCoz, iz, kayitSifrele, kisalt, parolaYaz, yeniSir } from "./anahtar.js";
@@ -475,6 +476,7 @@ async function veriUygula(govdeHam, cevrimdisi) {
   cevrimdisiEkranGuncelle();
   // YD19 (Ç2): kuyruktaki yeni kayıtlar listeye geçici satır olarak eklenir (saha modu kendisi ekler).
   const govde = sahaModuMu() ? govdeHam : kuyrukOrtusu(govdeHam, d);
+  yeniKap(govde.ayar?.bidonlar);
   const cihaz = cihazOturumuUygula(govde, "ofis", d);
   if (cihaz && cihaz.rol !== "ofis" && cihaz.rol !== "kantar") {
     return;
@@ -948,6 +950,7 @@ function fisBas(bilgi) {
     gecici: bilgi.gecici || null,
     link: listeliLink(window.location.origin + "/s/" + bilgi.token, durum.listeHam),
     site: window.location.host,
+    kapOzet: bilgi.kapOzet || (bilgi.bidon_adet ? bilgi.bidon_adet+" bidon · "+(bilgi.bidon_lt*bilgi.bidon_adet).toLocaleString("tr-TR")+" lt" : ""),
     bidonEksikLt: bilgi.bidonEksikLt !== undefined ? bilgi.bidonEksikLt : kabulBidonEksikLt(bilgi),
     ...kantarFisEkBilgi(bilgi),
   });
@@ -1480,6 +1483,7 @@ function islemHucresi(s, ilk, son, ad) {
       const satirBilgi = { siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, yag_kg: s.yag_kg, brut_kg: s.brut_kg, dara_kg: s.dara_kg, duzeltme_no: Number(s.duzeltme_no || 0) };
       menu.append(dugme("QR göster", "kucuk", () => qrGoster(satirBilgi)), dugme("Fiş yazdır", "kucuk", () => fisBas(satirBilgi)));
       menu.append(duzenleDugmesi(s));
+      if (!s.gecici && durum.veri.ayar?.bidonlar && !durum.veri.destek) menu.append(kapDuzelt(s,durum.veri.ayar.bidonlar,yukle));
       const ekranAd = ekranAdDugmesi(s, yol);
       if (ekranAd) {
         menu.append(ekranAd);
@@ -2839,6 +2843,7 @@ function cevrimdisiYeniKaydet(g, form) {
   if (g.govde.yedek) {
     const bilgi = {
       siraNo: null,
+      kapOzet: yeniBilgi(v.ayar?.bidonlar,g.govde),
       gecici: islem.gecici,
       kod: g.govde.yedek.kod,
       kap: g.govde.kap,
@@ -2856,6 +2861,7 @@ function cevrimdisiYeniKaydet(g, form) {
   $("y-kasa").value = "";
   durum.kapSecim.sifirla();
   yeniBoxSifirla();
+  yeniKap(v.ayar?.bidonlar,true);
   $("y-kg").value = "";
   $("y-tel").value = "";
   const ekBilgi = document.getElementById("y-ek-bilgi");
@@ -3152,6 +3158,7 @@ async function yeniEkle(olay) {
     if ($("y-ad-gizli") && $("y-ad-gizli").checked) {
       g.govde.ad_gizli = true;
     }
+    const kapOzet = yeniBilgi(durum.veri.ayar?.bidonlar,g.govde);
     const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
     if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
       $("y-hata").textContent = uyari + " Doğruysa yeniden “Sıraya ekle”ye bas.";
@@ -3176,7 +3183,7 @@ async function yeniEkle(olay) {
       ? durum.veri.sira.filter((x) => x.durum === "sirada" && x.id !== r.body.id).length
       : null;
     $("y-sonuc").textContent = yeniSiraSonucMetni(r.body.sira_no, onundeSayi, ad ? kisalt(ad) : "", r.body.kod);
-    const bilgi = { siraNo: r.body.sira_no, onunde: onundeSayi, kod: r.body.kod, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg, zaman: Date.now(), ad, token: r.body.token };
+    const bilgi = { kapOzet, siraNo: r.body.sira_no, onunde: onundeSayi, kod: r.body.kod, kap: g.govde.kap, kasa: g.govde.kasa, kg: g.govde.kg, zaman: Date.now(), ad, token: r.body.token };
     Object.assign(bilgi, { brutKg: r.body.brut_kg ?? g.govde.brut_kg ?? null, araKg: r.body.ara_kg ?? g.govde.ara_kg ?? null, daraKg: r.body.dara_kg ?? g.govde.dara_kg ?? null, plaka: form.plaka || "" });
     // Numara yalnız bu tarayıcıda: "Ara" düğmesi için koda bağlı deftere yazılır, sunucuya gitmez.
     if (g.tel) {
@@ -3193,6 +3200,7 @@ async function yeniEkle(olay) {
     $("y-kasa").value = "";
     durum.kapSecim.sifirla();
     yeniBoxSifirla();
+    yeniKap(v.ayar?.bidonlar,true);
     $("y-kg").value = "";
     $("y-tel").value = "";
     const ekBilgi = document.getElementById("y-ek-bilgi");
@@ -3362,6 +3370,7 @@ function basla() {
   if ($("yeni-vazgec") && $("yeni-form")) {
     $("yeni-vazgec").addEventListener("click", () => {
       yeniUreticiTemizle();
+      yeniKap(durum.veri?.ayar?.bidonlar,true);
       $("yeni-form").classList.add("gizli");
     });
   }

@@ -9,7 +9,7 @@ import { islemKimligi } from "./kuyruk.js";
 import { api, dugme, el } from "./ortak.js";
 import { YETKI_MESAJI, yetkiKisitliMi } from "./yetki.js";
 import {
-  AMBALAJ_TURLERI,
+  stokTurleri,
   TANK_TURLERI,
   ambalajAciklamaNesnesi,
   ambalajTuruAdi,
@@ -318,6 +318,10 @@ export function teslimStokEkle(govde, girdi) {
     return;
   }
   const plan = teslimStokPlani(girdi);
+  if (girdi.bidonlar?.length) {
+    govde.stok = {...plan,bidonlar:girdi.bidonlar.map(b=>({tur_id:b.tur_id,adet:b.adet}))};
+    return;
+  }
   if (plan) {
     govde.stok = plan;
   }
@@ -1040,14 +1044,19 @@ function ambalajSayfasiCiz(zorla = false) {
   if (anahtarHazir()) {
     kap.append(ambalajAlimFormuCiz());
   }
-  kap.append(ambalajEsikFormuCiz(), bolum("hareketler", ambalajHareketListesiCiz()));
+  if (!s.ambalaj.bidonlar) kap.append(ambalajEsikFormuCiz());
+  kap.append(bolum("hareketler", ambalajHareketListesiCiz()));
+}
+
+function kapTurleri() {
+  return stokTurleri(s.ambalaj?.bidonlar);
 }
 
 function ambalajStokCiz() {
   const kart = el("section", "kart panel-stok-bolum");
   kart.append(el("h3", null, "Mevcut teneke ve bidon stoğu"));
   const izgara = el("div", "panel-stok-kartlar");
-  for (const [kod, ad] of AMBALAJ_TURLERI) {
+  for (const [kod, ad] of kapTurleri()) {
     const k = (s.ambalaj.stok && s.ambalaj.stok[kod]) || { mevcut: 0, giris: 0, cikis: 0, esik: null, uyari: false };
     const kutu = el("article", "panel-stok-kart" + (k.uyari ? " uyari" : ""));
     kutu.append(
@@ -1067,7 +1076,7 @@ function ambalajAlimFormuCiz() {
   kart.append(el("h3", null, "Teneke ve bidon ekle"));
   const form = el("form", "panel-stok-form");
   form.noValidate = true;
-  const turAlani = secimAlani("Ambalaj türü", "amb-tur", AMBALAJ_TURLERI, af.tur);
+  const turAlani = secimAlani("Ambalaj türü", "amb-tur", kapTurleri(), af.tur);
   const yonAlani = secimAlani("İşlem", "amb-yon", [["GIRIS", "Alım girişi (+)"], ["CIKIS", "Kırılan, eksilen"]], af.yon);
   const adetAlani = girisAlani("Adet", "amb-adet", af.adet, { mod: "numeric", yer: "örn. 200" });
   const tedAlani = girisAlani("Tedarikçi (isteğe bağlı, şifreli)", "amb-ted", af.tedarikci, { yer: "örn. Ege Teneke", uzunluk: 120 });
@@ -1129,6 +1138,7 @@ function ambalajAlimFormuCiz() {
         islem: af.yon === "CIKIS" ? "duzeltme" : "alim",
         op_id: af.op,
         tur: af.tur,
+        tur_id: af.tur.startsWith("K") ? Number(af.tur.slice(1)) : undefined,
         yon: af.yon,
         adet,
         aciklama_sifreli: sifreli,
@@ -1251,7 +1261,7 @@ function ambalajHareketListesiCiz() {
     }
     tr.append(
       el("td", null, tarihSaatYaz(h.zaman)),
-      el("td", null, ambalajTuruAdi(h.tur)),
+      el("td", null, kapTurleri().find(([kod])=>kod===(h.tur_id?"K"+h.tur_id:h.tur))?.[1] || ambalajTuruAdi(h.tur)),
       el("td", null, h.yon === "GIRIS" ? "+ Giriş" : "− Çıkış"),
       el("td", null, h.adet + " adet"),
       el("td", null, parca.length ? parca.join(" · ") : "—")

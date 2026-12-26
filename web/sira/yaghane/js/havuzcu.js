@@ -1,3 +1,4 @@
+import { yeniKap, yeniBilgi } from "./bidon.js";
 // Havuzcu ekranı (telefon): yeni müşteri, Başlat, tek dokunuş Bitti, sonradan yağ kg, ↑↓, iptal. İnternet giderse işlemler
 // kuyruğa girer, ekranda hemen görünür, bağlantı gelince sırayla gönderilir.
 import { adCoz } from "./anahtar.js";
@@ -120,6 +121,7 @@ async function yukle() {
     }
     durum.cevrimici = true;
     durum.veri = r.body;
+    yeniKap(durum.veri.ayar?.bidonlar);
     if (!cihaz) {
       yardimVerisi(r.body);
     }
@@ -160,6 +162,7 @@ async function yukle() {
       try {
         const sakli = JSON.parse(d.getItem("zs_son_liste") || "null");
         durum.veri = onbellekDestekTemizle(sakli);
+        yeniKap(durum.veri?.ayar?.bidonlar);
       } catch {
         durum.veri = null;
       }
@@ -293,6 +296,7 @@ function formAc(ac) {
     $("yeni-form").reset();
     if (durum.kapSecim) {
       durum.kapSecim.sifirla();
+      yeniKap(durum.veri?.ayar?.bidonlar,true);
     }
     if ($("y-kasa")) {
       $("y-kasa").focus();
@@ -334,6 +338,7 @@ async function yeniEkle(olay) {
       $("y-hata").classList.remove("gizli");
       return;
     }
+    const kapOzet = yeniBilgi(durum.veri.ayar?.bidonlar,g.govde);
     const uyari = kasaUyarisi(g.govde.kasa, g.govde.kg, g.govde.kap);
     if (uyari && !onaylandiMi(durum.onay, "yeni", g.govde.kap + "|" + g.govde.kasa + "|" + g.govde.kg)) {
       if (yedek) {
@@ -345,6 +350,7 @@ async function yeniEkle(olay) {
     }
     kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg) });
     durum.sonEklenen = {
+      kapOzet,
       opId,
       tel: g.tel,
       kod: yedek ? yedek.kod : null,
@@ -516,6 +522,7 @@ function fisBas(bilgi) {
     ad: bilgi.ad,
     link: listeliLink(bilgi.token ? window.location.origin + "/" + bilgi.token : bilgi.link, durum.listeHam),
     site: window.location.host,
+    kapOzet:bilgi.kapOzet || (bilgi.bidon_adet ? bilgi.bidon_adet+" bidon · "+(bilgi.bidon_lt*bilgi.bidon_adet).toLocaleString("tr-TR")+" lt" : ""),
     bidonEksikLt: uy ? uy.eksikLt : 0,
   });
 }

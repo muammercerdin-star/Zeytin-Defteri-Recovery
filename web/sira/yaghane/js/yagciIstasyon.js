@@ -21,6 +21,7 @@ import {
   yagciGunOzeti,
   yagciIstasyonAcikMi,
   yagciSonKayitlarim,
+  kapSor,
   yesilBidonSorusu,
   yesilFabrikaSinirla,
   yesilKapSayisi,
@@ -229,6 +230,14 @@ export function yagciIstasyonKur(b) {
     d.hata = "";
     d.satirId = satir.id;
     d.duzenleme = Boolean(duzenleme);
+    const eski = satir.dolum;
+    const eskiKayit = eski && (eski.dolu_adet || eski.yarim_lt || eski.teneke16_adet || eski.bidon5_adet);
+    d.kaplar = eskiKayit ? null : veri()?.ayar?.bidonlar?.map(t=>{
+      const b = satir.bidonlar?.find(x=>x.tur_id===t.id);
+      return {tur_id:t.id,ad:t.ad,litre:t.litre,satilir:t.satilir,aktif:t.aktif,
+        getirilen:b?.getirilen||0,dolu:b?.dolu||0,yarim_lt:b?.yarim_lt||0,
+        fabrika:duzenleme && b && (b.dolu || b.yarim_lt) ? b.fabrika : null};
+    }).filter(b=>b.aktif || b.getirilen || b.dolu || b.yarim_lt);
     d.onay = {};
     const mevcutYag = satir.yag_kg !== null && satir.yag_kg !== undefined && Number(satir.yag_kg) > 0 ? Number(satir.yag_kg) : null;
     d.tus = duzenleme && mevcutYag !== null ? String(mevcutYag).replace(".", ",") : "";
@@ -333,6 +342,7 @@ export function yagciIstasyonKur(b) {
     const tankLt = Number.isFinite(tankHam) && tankHam > 0 ? tankHam : 0;
     const yarim = yarimOku(d.yarimMetin);
     return kirilimHesapla({
+      bidonlar:d.kaplar?.filter(b=>b.dolu || b.yarim_lt),
       tankLt,
       bidonLt: yesilBidonLt(),
       doluAdet: d.doluAdet,
@@ -384,7 +394,15 @@ export function yagciIstasyonKur(b) {
       cizEkran();
       return;
     }
-    if (bidonSorusu(s, yarim).cevapBekliyor) {
+    if (d.kaplar && (d.kaplar.filter(b=>b.yarim_lt>0).length>1 || d.kaplar.some(b=>
+      !Number.isInteger(b.dolu) || b.dolu<0 || b.dolu+Number(b.yarim_lt>0)>200 ||
+      !(b.yarim_lt>=0 && b.yarim_lt<b.litre) ||
+      (b.fabrika!=null && (!Number.isInteger(b.fabrika) || b.fabrika<0 || b.fabrika>b.dolu+Number(b.yarim_lt>0)))))) {
+      d.hata = "Adetleri ve yarım litreyi kontrol edin. Yalnız bir kap yarım olabilir.";
+      cizEkran();
+      return;
+    }
+    if (d.kaplar ? d.kaplar.some(b=>kapSor(b) && b.fabrika==null) : bidonSorusu(s, yarim).cevapBekliyor) {
       d.hata = "Fabrikadan verilen bidon sayısını seçin.";
       cizEkran();
       return;
@@ -444,6 +462,10 @@ export function yagciIstasyonKur(b) {
       yesil_fabrika_adet: d.yesilFabrikaAdet,
       fark_onaylandi: hesap.esikAsildi && d.farkOnay ? 1 : 0,
     };
+    if (d.kaplar) {
+      dolumPayload.bidonlar = d.kaplar.filter(b=>b.dolu || b.yarim_lt)
+        .map(({tur_id,dolu,yarim_lt,fabrika})=>({tur_id,dolu,yarim_lt,fabrika:fabrika??0}));
+    }
     const smsAcik = Boolean(v.sms && v.sms.acik);
     const smsGidecek = !d.duzenleme && smsAcik && Boolean(s.sms_hazir);
     const islemler = dolumIslemleri(s, yag, dolumPayload);
@@ -828,6 +850,43 @@ export function yagciIstasyonKur(b) {
       kirilimKart.append(fabBtn);
     }
 
+    if (d.kaplar) {
+      kirilimKart.replaceChildren(el("h2","yi-kart-baslik","Dolan bidonlar"));
+      const diger = el("details");
+      diger.open = d.kaplar.some(b=>!b.getirilen && (b.dolu || b.yarim_lt));
+      diger.append(el("summary","","Başka bidon"));
+      for (const b of d.kaplar) {
+        const grup = el("div","kap-sat");
+        grup.append(el("strong","",b.ad+" "+b.litre+" lt · getirdi "+b.getirilen));
+        function gir(ad,key) {
+          const l = el("label","",ad);
+          const g = el("input");
+          g.inputMode = key==="yarim_lt"?"decimal":"numeric";
+          g.size = 5;
+          g.value = b[key]??"";
+          g.oninput = ()=>{
+            b[key] = key==="fabrika" && !g.value.trim()?null:Number(g.value.replace(",","."));
+            if (key!=="fabrika") {
+              b.fabrika = null;
+              soru.querySelector("input").value = "";
+            }
+            soru.hidden = !kapSor(b);
+            d.farkOnay = false;
+            onaySifirla();
+            durumKutusunuGuncelle(s,durumKutu,ileri,soruKutu);
+          };
+          l.append(g);
+          grup.append(l);
+          return l;
+        }
+        gir("Tam adet","dolu");
+        gir("Yarım (lt)","yarim_lt");
+        const soru = gir("Kaçı fabrikadan?","fabrika");
+        soru.hidden = !kapSor(b);
+        (b.getirilen?kirilimKart:diger).append(grup);
+      }
+      kirilimKart.append(diger);
+    }
     durumKutu = el("div", "yi-kutu-durum gizli");
     durumKutu.id = "yi-durum-kutu";
     durumKutu.setAttribute("role", "status");
@@ -927,7 +986,7 @@ export function yagciIstasyonKur(b) {
       fabOzet.textContent =
         fabrikaAmbalajOzetMetni(d.teneke16Adet, d.bidon5Adet, d.yesilFabrikaAdet, yesilBidonLt()) + " ›";
     }
-    yesilSoruKutusunuGuncelle(s, soruOge);
+    if (!d.kaplar) yesilSoruKutusunuGuncelle(s, soruOge);
     if (!kutu && !ileri) {
       return;
     }
@@ -1108,7 +1167,7 @@ export function yagciIstasyonKur(b) {
     ekle("Müşteri", "Sıra " + (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod));
     ekle("Zeytin", sayiYaz(s.kg, 1) + " kg");
     ekle("Çıkan yağ (tank)", sayiYaz(hesap.tankLt, 2) + " lt" + (hesap.randimanMetni ? " (" + hesap.randimanMetni + ")" : ""));
-    ekle("Kırılım", kirilimOzetSatiri(hesap, d.yesilFabrikaAdet));
+    ekle("Kırılım", hesap.detay || kirilimOzetSatiri(hesap, d.yesilFabrikaAdet));
     if (hesap.esikAsildi && d.farkOnay) {
       ekle("Tank farkı", sayiYaz(Math.abs(hesap.farkLt), 1) + " lt (Tank doğru onaylandı)");
     }
@@ -1202,6 +1261,7 @@ export function yagciIstasyonKur(b) {
     if (!k.duzenleme) {
       ekle("TV çağrısı", "Sarı ekran: " + (k.siraNo || "–") + " · OFİSE GELİN (20 sn, sonra bir kez daha)");
     }
+    if (k.hesap.detay) ekle("Kırılım",k.hesap.detay);
     if (k.hesap.kapSayisi > 0) {
       ekle("Ofis etiket kuyruğu", k.hesap.kapSayisi + " adet yağ etiketi hazır");
     }

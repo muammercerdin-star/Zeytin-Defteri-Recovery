@@ -115,6 +115,8 @@ function ayarDegeri(tur, n) {
 
 /** YD39: "Sıkım ücreti: 4 → 4,5 TL/kg", "Kasa ve cari: açıldı". */
 export function ayarDegisikligiMetni(kayit) {
+  if (kayit.islem==="bidon_ekle") return "Kap eklendi · No "+kayit.yeni;
+  if (kayit.islem==="bidon_duzenle") return "Kap değiştirildi · No "+kayit.yeni;
   const [ad, tur] = AYAR_ADLARI[kayit.islem] || [String(kayit.islem || "Ayar"), ""];
   if (tur === "acik") {
     return ad + ": " + (Number(kayit.yeni) === 1 ? "açıldı" : "kapatıldı");

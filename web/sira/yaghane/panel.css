@@ -1488,3 +1488,62 @@ html.yeni-panel .panel-tel-ayar { margin-top: 18px; padding-top: 14px; border-to
 html.yeni-panel .panel-tel-pasif { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 html.yeni-panel .panel-tel-pasif select { min-height: 44px; border-radius: 12px; font-size: 16px; max-width: 220px; }
 html.yeni-panel .panel-tel-durum:empty { display: none; }
+
+html.yeni-panel .kap-sat, html.yeni-panel .kap-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  align-items: center;
+  padding-block: .45rem;
+}
+html.yeni-panel .kap-editor label, html.yeni-panel .kap-editor input {
+  display: block;
+  max-width: 100%;
+}
+html.yeni-panel .kap-simge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  min-height: 42px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  font-size: .8rem;
+}
+
+html.yeni-panel .bidon-sec {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-width: 100%;
+}
+html.yeni-panel .kap-kaydir, html.yeni-panel .kap-grup {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  overflow-x: auto;
+}
+html.yeni-panel .kap-grup {
+  flex: none;
+  white-space: nowrap;
+}
+html.yeni-panel .kap-grup button {
+  width: auto;
+  min-height: 44px;
+}
+html.yeni-panel .kap-editor canvas {
+  max-width: 100%;
+}
+
+html.yeni-panel #yeni-form.v6-yeni-form .bidon-sec {
+  order: 5;
+}
+html.yeni-panel #yeni-form.v6-yeni-form:has(.bidon-sec) > .dugmeler {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: white;
+}
+html.yeni-panel #yeni-form.v6-yeni-form:has(.bidon-sec) > #y-hata {
+  position: sticky;
+  bottom: 92px;
+  z-index: 4;
+}

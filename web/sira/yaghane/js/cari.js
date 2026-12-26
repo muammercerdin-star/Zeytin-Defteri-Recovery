@@ -708,9 +708,35 @@ export function ambalajHesabi(
  * Yağ dağıtımı denetimi: 16 lt teneke × adet + 5 lt bidon × adet + kendi kabına + depoda emanet = teslim edilecek yağ.
  * Dönen: { toplam, fark (teslim − toplam), tamam }.
  */
+export function turAmbalaj(kaplar) {
+  const kalemler = [];
+  let toplamKurus = 0;
+  let kapLt = 0;
+  let hata = false;
+  for (const b of kaplar) {
+    const adet = Number(b.adet);
+    if (!Number.isInteger(adet) || adet<0 || adet>200) {
+      hata = true;
+      continue;
+    }
+    if (!adet) continue;
+    const kurus = kurusOku(String(b.tutar));
+    if (kurus===null || kurus<0 || !String(b.tutar).trim()) {
+      hata = true;
+      continue;
+    }
+    const ad = b.ad+" "+String(b.litre).replace(".",",")+" lt × "+adet;
+    kalemler.push({tur_id:b.id,eski_tur:b.eski_tur,ad,kap_adi:b.ad,litre:b.litre,adet,kurus});
+    toplamKurus += kurus;
+    kapLt += adet*b.litre;
+    if (b.yarim_lt && adet>b.dolu) kapLt -= b.litre-b.yarim_lt;
+  }
+  return {kalemler,toplamKurus,kapLt:yuvarla2(kapLt),hata};
+}
+
 export function yagDagitimi(d, teslimYag) {
   const sayi = (x) => Math.max(0, sayiOku(x) || 0);
-  const toplam = yuvarla2(Math.floor(sayi(d.teneke)) * TENEKE_LT + Math.floor(sayi(d.bidon)) * BIDON_LT + sayi(d.kendi) + sayi(d.emanet));
+  const toplam = yuvarla2(sayi(d.kapLt) + Math.floor(sayi(d.teneke)) * TENEKE_LT + Math.floor(sayi(d.bidon)) * BIDON_LT + sayi(d.kendi) + sayi(d.emanet));
   const fark = yuvarla2(Number(teslimYag) - toplam);
   return { toplam, fark, tamam: Math.abs(fark) < YAG_PAYI };
 }
@@ -818,6 +844,10 @@ export function teslimHareketleri(g) {
     sikim.emanet_lt = yuvarla2(dagitim.emanet);
   }
   const liste = [sikim];
+  for (const b of a?.kalemler || []) {
+    liste.push({tur:"TENEKE",kap:"tur",tur_id:b.tur_id,eski_tur:b.eski_tur,kap_adi:b.kap_adi,litre:b.litre,
+      adet:b.adet,tutar_kurus:b.kurus,yon:"B",sekil:null,aciklama:b.ad});
+  }
   if (a && a.teneke > 0) {
     liste.push({ tur: "TENEKE", tutar_kurus: a.tenekeKurus, yon: "B", sekil: null, aciklama: "Teneke · " + a.teneke + " adet", kap: "teneke16", adet: a.teneke });
   }
@@ -1185,6 +1215,7 @@ function aciklamadanIndirimKurus(aciklama) {
 }
 
 function ambalajEtiketleri(h) {
+  if (h.kap==="tur") return {ad:h.aciklama,kisaAd:h.kap_adi,tur:h.kap};
   const adet = Math.max(0, Math.floor(Number(h.adet) || 0));
   if (h.kap === "teneke16") {
     return { ad: adet > 0 ? "Teneke (" + adet + " adet)" : "Teneke", kisaAd: "teneke", tur: "teneke" };
