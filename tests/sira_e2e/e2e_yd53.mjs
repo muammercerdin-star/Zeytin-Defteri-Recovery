@@ -260,7 +260,7 @@ try {
   await satir.locator('.baslat + button').click();
   await patron.waitForTimeout(400);
   const sonra = await patron.locator('#tablo tr', { hasText: String(a.kod) }).locator(".baslat").boundingBox();
-  check(Math.abs(once.x - sonra.x) < 30 && Math.abs(once.y - sonra.y) < 30, "⋯ açılınca Başlat yerinde " + JSON.stringify([once.x, once.y, sonra.x, sonra.y].map(Math.round)));
+  check(Math.abs(once.x - sonra.x) < 6, "⋯ açılınca Başlat yana kaymaz (YD58: sayfa menü sığsın diye kayabilir) " + JSON.stringify([once.x, once.y, sonra.x, sonra.y].map(Math.round)));
   await cek("sira-menu", 1366, 900);
   await cek("sira-menu", 393, 873);
   await patron.setViewportSize({ width: 1366, height: 768 });
@@ -421,7 +421,7 @@ try {
   await cek("geri-al", 393, 873);
   await patron.setViewportSize({ width: 1366, height: 768 });
   await patron.waitForTimeout(300);
-  check((await patron.innerText("#bitenler")).includes("3.200 TL kasadan çıkacak"), "geri alma tutarı söyler");
+  check((await patron.innerText("#bitenler")).includes("3.200 TL nakit kasadan çıkacak"), "geri alma tutarı söyler");
   const ev = await patron.getByRole("button", { name: "Evet, geri al" }).first().boundingBox();
   const orta = { x: gb.x + gb.width / 2, y: gb.y + gb.height / 2 };
   check(!(orta.x > ev.x && orta.x < ev.x + ev.width && orta.y > ev.y && orta.y < ev.y + ev.height), "Evet ilk düğmenin yerinde değil");

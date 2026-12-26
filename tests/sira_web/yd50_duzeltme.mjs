@@ -16,7 +16,8 @@ const yesil = { id: 3, eski_tur: "BIDON_YESIL" };
 assert.equal(kapStokMetni(stok, yesil, "2"), "Stokta 1 adet görünüyor. Adedi kontrol edin.");
 assert.equal(kapStokMetni(stok, yesil, 1), "");
 assert.equal(kapStokMetni(stok, { id: 8 }, 1), "Stokta görünmüyor. Adedi kontrol edin.");
-assert.equal(kapStokMetni(stok, { id: 7 }, 1), "", "alımı hiç girilmemiş türde uyarı yok");
+assert.equal(kapStokMetni(stok, { id: 7 }, 1), "Bu bidonun alımı girilmemiş, stok eksiye düşer.", "YD58: alımı girilmemiş türde uyarı");
+assert.equal(kapStokMetni(stok, { id: 7 }, 0), "", "satış yoksa uyarı yok");
 assert.equal(kapStokMetni(undefined, yesil, 2), "", "stok okunamadıysa uyarı yok");
 
 const kap = (yarim_lt) => ({ ad: "Kap", litre: 20, dolu: 2, yarim_lt, fabrika: 0 });

@@ -6,7 +6,7 @@ import { kontrolSeridi } from "../../web/sira/yaghane/js/v6ParaHesap.js";
 import { acilisDevriKarti, hizliMasraf, kasaDefteriYardimi } from "../../web/sira/yaghane/js/kasaDefteri.js";
 
 const odeme = { okunabilir: true, alinanKurus: 320000, sonradanKurus: 90000 };
-assert.equal(teslimGeriSorusu(odeme), "3.200 TL kasadan çıkacak. Geri alınsın mı?");
+assert.equal(teslimGeriSorusu(odeme), "3.200 TL nakit kasadan çıkacak. Geri alınsın mı?");
 assert.equal(teslimGeriSorusu({ ...odeme, okunabilir: false }), "Teslim geri alınsın mı?");
 const makbuz = makbuzSatirlari({
   fabrika: "Fabrika", ad: "Üretici", zaman: 1798000000000,

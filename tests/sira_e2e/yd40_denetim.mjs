@@ -11,9 +11,10 @@ await deneme(async (p, adres, listeKur, baslatma) => {
     await p.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await p.waitForFunction(adet => document.querySelectorAll("#tablo tr[data-sira-id]").length === adet, n);
   };
-  const konum = () => p.evaluate(() => document.querySelector("#tablo").closest(".tablo-kutu").scrollTop);
+  // YD58: liste artık kendi içinde değil, sayfayla kayar.
+  const konum = () => p.evaluate(() => Math.round(window.scrollY));
   await p.evaluate(() => {
-    document.querySelector("#tablo").closest(".tablo-kutu").scrollTop = 500;
+    window.scrollTo(0, 900);
   });
   const once = await konum();
   assert.ok(once > 0);

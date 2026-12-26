@@ -45,3 +45,5 @@ node --no-warnings tests/sira_e2e/e2e_yd49.mjs
 node --no-warnings tests/sira_e2e/e2e_yd50.mjs
 # YD53–57: kâtibin bir günü (menü, sıra, teslim, kasa, tahsilat, kantar) ve ekran ölçüleri.
 node --no-warnings tests/sira_e2e/e2e_yd53.mjs
+# YD58: kâtip testi (aynı ad, köy, iptal, F2, fazla tahsilat, stok, uyarı yeri).
+node --no-warnings tests/sira_e2e/e2e_yd58.mjs
