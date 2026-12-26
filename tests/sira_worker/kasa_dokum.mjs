@@ -155,8 +155,19 @@ const ARANAN = [
   "nakit", "havale", "kart_kurus", "sayilan", "beklenen", "devir", "fark", "bozuk para", "yarın kontrol",
   "yanlış girildi", "iptal_sebep", "kategori", "tutar_kurus", "\"yon\"", "Hasan", "Çelik",
 ];
+// Kısa sayılar rastgele müşteri kodunda ya da şifreli metnin içinde tesadüfen geçebilir: kod değerleri çıkarılır,
+// sayı yalnız kendi başına duruyorsa (harf/rakam bitişik değilse) sızıntı sayılır.
+const kodsuzDokum = dokum.replace(/(\\*"kod\\*":\\*")\d{4}(\\*")/g, "$1$2");
+function duzGeciyor(metin, a) {
+  if (!/^\d+$/.test(a)) {
+    return metin.includes(a);
+  }
+  return new RegExp("(?<![A-Za-z0-9_+/-])" + a + "(?![A-Za-z0-9_+/-])").test(metin);
+}
+check(duzGeciyor('{"x":765}', "765") && duzGeciyor('{\\"x\\":\\"765,00\\"}', "765") && duzGeciyor("Tutar 765 TL", "765"), "tarayıcı düz tutarı yakalar");
+check(!duzGeciyor("BWRSj765-iIJA", "765"), "tarayıcı şifreli metindeki tesadüfü saymaz");
 for (const a of ARANAN) {
-  check(!dokum.includes(a), "D1 dökümünde düz geçmiyor: " + a);
+  check(!duzGeciyor(kodsuzDokum, a), "D1 dökümünde düz geçmiyor: " + a);
 }
 const cevaplar = JSON.stringify([t.body, m1.body, g1.body, m2.body, d.body, ip.body, kp.body]);
 for (const a of ["312500", "mazot", "nakit", "bozuk para"]) {
