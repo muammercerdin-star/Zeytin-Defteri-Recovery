@@ -24,26 +24,26 @@ export const ESKI_GORUNUM_ANAHTARI = "zs_gorunum";
  *   dis     — sayfa yerine açılan bağlantı (yeni sekmede).
  *   kosul   — ayar adı: /api/yaghane/gun cevabındaki ayar[kosul] doğru değilse öğe görünmez.
  *   kosulAd — { ayar adı: başka ad }: o ayar açıkken öğe bu adla görünür (T3a: "Teslim ve tahsilat").
- * T3a: kasa_acik = 1 iken "Teslim bekleyenler" → "Teslim ve tahsilat" ve MÜŞTERİ grubu (Üreticiler, Cari hesaplar).
- * T4a: kasa defteri açıkken (kasa_acik = 1 ve goc-kasa uygulanmış: ayar.kasa_gunu dolu) PARA grubu (Kasa, Masraflar,
- * Gün sonu). Koşulun adı "kasa_defteri" (türetilmiş; ayarKosulu).
+ * Kasa açıkken Teslim ve tahsilat, Veresiye defteri ve Üreticiler görünür.
+ * T4a: kasa defteri açıkken (kasa_acik = 1 ve goc-kasa uygulanmış: ayar.kasa_gunu dolu) Kasa, Masraflar ve Gün sonu görünür.
+ * Koşulun adı "kasa_defteri" (türetilmiş; ayarKosulu).
  */
 export const MENU = [
-  { id: "ozet", grup: "Günlük iş", ad: "Gösterge paneli" },
+  { id: "ozet", grup: "Günlük iş", ad: "Ana sayfa" },
   { id: "kantar", grup: "Günlük iş", ad: "Kantar", rozet: "kantar", kosul: "kantar_acik" },
   { id: "yeni", grup: "Günlük iş", ad: "Yeni müşteri", kisayol: "F2" },
   { id: "sira", grup: "Günlük iş", ad: "Canlı sıra", rozet: "bekleyen" },
   { id: "teslim", grup: "Günlük iş", ad: "Teslim bekleyenler", rozet: "teslim", rozetRenk: "sari", kosulAd: { kasa_acik: "Teslim ve tahsilat" } },
   { id: "bitenler", grup: "Günlük iş", ad: "Bitenler", rozet: "bitenler" },
   { id: "kasa", grup: "Para", ad: "Kasa", kosul: "kasa_defteri" },
-  { id: "masraflar", grup: "Para", ad: "Masraflar", kosul: "kasa_defteri" },
+  { id: "cari", grup: "Para", ad: "Veresiye defteri", rozet: "borclu", kosul: "kasa_acik" },
   { id: "gunsonu", grup: "Para", ad: "Gün sonu", rozet: "gunsonu", rozetRenk: "sari", kosul: "kasa_defteri" },
-  { id: "ureticiler", grup: "Müşteri", ad: "Üreticiler", kosul: "kasa_acik" },
-  { id: "cari", grup: "Müşteri", ad: "Veresiye defteri", rozet: "borclu", kosul: "kasa_acik" },
-  { id: "depo", grup: "Stok", ad: "Yağ deposu", rozet: "depo", rozetRenk: "sari", kosul: "stok_acik" },
-  { id: "ambalaj", grup: "Stok", ad: "Teneke ve bidon", rozet: "ambalaj", rozetRenk: "sari", kosul: "stok_acik" },
-  { id: "pirina", grup: "Stok", ad: "Pirina", kosul: "stok_acik" },
+  { id: "ureticiler", grup: "Müşteri ve stok", ad: "Üreticiler", kosul: "kasa_acik" },
+  { id: "depo", grup: "Müşteri ve stok", ad: "Yağ deposu", rozet: "depo", rozetRenk: "sari", kosul: "stok_acik" },
+  { id: "ambalaj", grup: "Müşteri ve stok", ad: "Teneke ve bidon", rozet: "ambalaj", rozetRenk: "sari", kosul: "stok_acik" },
+  { id: "pirina", grup: "Müşteri ve stok", ad: "Pirina", kosul: "stok_acik" },
   { id: "rapor", grup: "Rapor ve işletme", ad: "Raporlar" },
+  { id: "masraflar", grup: "Rapor ve işletme", ad: "Masraflar", kosul: "kasa_defteri" },
   { id: "kayitlar", grup: "Rapor ve işletme", ad: "Kayıtlar" },
   { id: "bakim", grup: "Rapor ve işletme", ad: "Makine ve bakım", rozet: "bakim", rozetRenk: "sari", kosul: "bakim_acik" },
   { id: "iz", grup: "Rapor ve işletme", ad: "Kim ne yaptı", kosul: "iz_acik" },
@@ -432,4 +432,17 @@ export function siraGruplari(liste, rozetOku) {
     }
   }
   return gruplar;
+}
+
+export function grupRozeti(ogeler, sayilar, anahtarYok) {
+  let toplam = 0;
+  for (const o of ogeler) {
+    if (o.rozet) {
+      toplam += Number(sayilar[o.rozet]) || 0;
+    }
+    if (o.nokta === "anahtar" && anahtarYok) {
+      toplam++;
+    }
+  }
+  return toplam;
 }

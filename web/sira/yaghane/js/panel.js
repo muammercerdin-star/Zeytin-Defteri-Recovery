@@ -4,7 +4,7 @@
 // Rozetler ofis.js'in zaten çektiği /api/yaghane/gun cevabından gelir (panelVerisi); ek istek yok.
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { kirliAyarVarMi } from "./ortak.js";
-import { gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
+import { sabahKabi, gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, ureticiListesiAl } from "./kasa.js";
 import { eskiMusteriOneriOzeti } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
@@ -12,7 +12,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, teslimBosMetni, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
+import { grupRozeti, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, teslimBosMetni, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarKaydinaGit, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
 // YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
@@ -251,7 +251,7 @@ function sayfalariKur(main, p) {
   const ortak = yeni("div", "panel-ortak");
   ortak.append(...p.ortak);
   const kaplar = [
-    sayfaKabi("ozet", gostergeKabi(), kasaGostergeKabi()),
+    sayfaKabi("ozet", sabahKabi(), gostergeKabi(), kasaGostergeKabi()),
     sayfaKabi("sira", ...p.sira),
     sayfaKabi("bitenler", teslimBos, p.bitenler),
     sayfaKabi("kayitlar", p.raporKart),
@@ -486,6 +486,40 @@ function ogeCiz(o, ayar) {
   return a;
 }
 
+const katliGruplar = [];
+
+function grupAc(grup, acik, hatirla = false) {
+  grup.liste.hidden = !acik;
+  grup.baslik.setAttribute("aria-expanded", String(acik));
+  grup.rozet.hidden = acik;
+  if (hatirla) {
+    try {
+      localStorage.setItem(grup.anahtar, acik ? "1" : "0");
+    } catch {
+      // Tarayıcı depolamaya izin vermese de düğme çalışır.
+    }
+  }
+}
+
+export function grupDugmesi(g, liste) {
+  const baslik = yeni("button", "panel-grup-ac", g.grup);
+  baslik.type = "button";
+  liste.id = "panel-grup-" + g.ogeler[0].id;
+  baslik.setAttribute("aria-controls", liste.id);
+  const rozet = yeni("span", "panel-rozet sari gizli");
+  baslik.append(rozet);
+  const grup = { baslik, liste, rozet, ogeler: g.ogeler, anahtar: "zd_menu_" + g.grup };
+  let acik = false;
+  try {
+    acik = localStorage.getItem(grup.anahtar) === "1";
+  } catch {
+    // İlk açılışta kapalı.
+  }
+  grupAc(grup, acik);
+  baslik.addEventListener("click", () => grupAc(grup, liste.hidden, true));
+  return grup;
+}
+
 function menuCiz() {
   if (panel.kantarKilitli) {
     return;
@@ -494,7 +528,15 @@ function menuCiz() {
   if (!nav) {
     return;
   }
-  const ayar = panel.veri ? panel.veri.ayar : {};
+  if (!panel.veri?.ayar) {
+    if (!panel.menuIzi) {
+      nav.setAttribute("aria-busy", "true");
+      nav.textContent = "Menü yükleniyor…";
+    }
+    return;
+  }
+  nav.removeAttribute("aria-busy");
+  const ayar = panel.veri.ayar;
   const ogelerHam = gorunurOgeler(MENU, ayar, { destek: destekModu() });
   const ogeler = yetkiKisitliMi(panel.veri) ? ogelerHam.filter((o) => o.id !== "iz") : ogelerHam;
   const iz = ogeler.map((o) => o.id + ":" + ogeAdi(o, ayar)).join(",");
@@ -503,10 +545,17 @@ function menuCiz() {
   }
   panel.menuIzi = iz;
   nav.textContent = "";
+  katliGruplar.length = 0;
   for (const g of menuGruplari(ogeler)) {
-    const baslik = yeni("p", "panel-grup", g.grup);
-    nav.append(baslik);
     const liste = yeni("ul", "panel-liste");
+    if (g.grup === "Günlük iş" || g.grup === "Para") {
+      liste.classList.add("panel-sabit");
+      nav.append(yeni("p", "panel-grup", g.grup));
+    } else {
+      const grup = grupDugmesi(g, liste);
+      katliGruplar.push(grup);
+      nav.append(grup.baslik);
+    }
     for (const o of g.ogeler) {
       const li = yeni("li");
       li.append(ogeCiz(o, ayar));
@@ -520,6 +569,11 @@ function menuCiz() {
 
 function seciliIsaretle() {
   const ana = anaSayfa(panel.sayfa);
+  for (const grup of katliGruplar) {
+    if (grup.ogeler.some(o => o.id === ana || (panel.sayfa === "uretici" && o.id === "ureticiler"))) {
+      grupAc(grup, true);
+    }
+  }
   for (const a of document.querySelectorAll(".panel-oge")) {
     if (a.dataset.oge === ana) {
       a.setAttribute("aria-current", "page");
@@ -542,10 +596,13 @@ function rozetleriYaz() {
   if (stokRozet.ambalaj !== undefined) {
     sayilar.ambalaj = stokRozet.ambalaj;
   }
-  for (const r of document.querySelectorAll(".panel-rozet")) {
+  for (const r of document.querySelectorAll(".panel-rozet[data-rozet]")) {
     rozetYaz(r, sayilar[r.dataset.rozet] || 0);
   }
   const anahtarYok = Boolean(panel.veri) && panel.anahtarDurumu !== "tamam";
+  for (const grup of katliGruplar) {
+    rozetYaz(grup.rozet, grupRozeti(grup.ogeler, sayilar, anahtarYok));
+  }
   for (const n of document.querySelectorAll('.panel-nokta[data-nokta="anahtar"]')) {
     n.classList.toggle("gizli", !anahtarYok);
   }

@@ -903,7 +903,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   // Kasa kapalıyken (varsayılan) menü T1/T2'deki gibidir; T3a öğeleri yalnız kasa_acik ile görünür.
   const gruplar = P.menuGruplari(P.gorunurOgeler(P.MENU, { kasa_acik: false })).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
   esit(gruplar, [
-    "Günlük iş:Gösterge paneli|Yeni müşteri|Canlı sıra|Teslim bekleyenler|Bitenler",
+    "Günlük iş:Ana sayfa|Yeni müşteri|Canlı sıra|Teslim bekleyenler|Bitenler",
     "Rapor ve işletme:Raporlar|Kayıtlar",
     "Yönetim:Ayarlar ve tarife|Fabrika anahtarı|Kullanıcılar|TV ekranı|Kullanım",
   ], "menü grupları ve sırası (kasa kapalı)");
@@ -922,7 +922,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(P.sayfaCoz(""), { sayfa: "ozet", eylem: null }, "varsayılan sayfa Gösterge paneli (T2)");
   esit(P.sayfaCoz("#yok-boyle"), { sayfa: "ozet", eylem: null }, "bilinmeyen adres Gösterge paneline düşer");
   esit(P.sayfaCoz("#sira"), { sayfa: "sira", eylem: null }, "eski adres #sira Canlı sırayı açar");
-  check(P.MENU[0].id === "ozet" && P.MENU[0].grup === "Günlük iş" && P.MENU[0].ad === "Gösterge paneli" && P.VARSAYILAN_SAYFA === "ozet", "menünün başında Gösterge paneli, varsayılan sayfa");
+  check(P.MENU[0].id === "ozet" && P.MENU[0].grup === "Günlük iş" && P.MENU[0].ad === "Ana sayfa" && P.VARSAYILAN_SAYFA === "ozet", "menünün başında Ana sayfa, varsayılan sayfa");
   check(pj.includes('history.pushState(null, "", "#" + SIRA_SAYFASI);') && !/pushState\(null, "", "#" \+ VARSAYILAN_SAYFA\)/.test(pj), "Yeni müşteri ve arama Canlı sırada açılır");
   esit(P.sayfaCoz("#yeni"), { sayfa: "sira", eylem: "yeni" }, "#yeni Yeni müşteri formunu açar");
   check(P.MENU.find((o) => o.id === "tv").dis === "/yaghane/tv.html" && ofHtml.includes('href="/yaghane/tv.html"'), "TV ekranı mevcut Ekrana yansıt bağlantısını açar");
@@ -1172,7 +1172,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const of2 = readFileSync(join(js, "ofis.js"), "utf8");
   const css2 = readFileSync(join(web, "yaghane/panel.css"), "utf8");
   check(!/style=|\.style\b|innerHTML|insertAdjacentHTML/.test(gj + readFileSync(join(js, "ozet.js"), "utf8")), "gösterge satır içi stil ve HTML kullanmaz (CSP)");
-  check(pj2.includes('sayfaKabi("ozet", gostergeKabi(), kasaGostergeKabi())'), "gösterge sayfa kabı kurulur (T4a: altında kasa kartı)");
+  check(pj2.includes('sayfaKabi("ozet", sabahKabi(), gostergeKabi(), kasaGostergeKabi())'), "ana sayfada önce sabah kartları, ardından gösterge ve kasa kurulur");
   check(gj.includes('cubuk.setAttribute("aria-hidden", "true")') || gj.includes('cubuklar.setAttribute("aria-hidden", "true")'), "görsel çubuklar ekran okuyucudan gizli");
   check(gj.includes('el("figure", "panel-hafta")') && gj.includes('el("div", "gizli-etiket")') && gj.includes('tabloKap.append(tablo)'), "grafik <figure> + görünmez tablo");
   check(gj.includes('cubuk.setAttribute("role", "progressbar")') && gj.includes('cubuk.setAttribute("aria-valuenow", String(yuzde))'), "ilerleme çubuğu role=progressbar, aria-valuenow");
@@ -1397,7 +1397,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const P = await import(join(js, "panel-menu.js"));
   const acik = { kasa_acik: true };
   const gruplar = P.menuGruplari(P.gorunurOgeler(P.MENU, acik)).map((g) => g.grup + ":" + g.ogeler.map((o) => P.ogeAdi(o, acik)).join("|"));
-  esit(gruplar.slice(0, 2), ["Günlük iş:Gösterge paneli|Yeni müşteri|Canlı sıra|Teslim ve tahsilat|Bitenler", "Müşteri:Üreticiler|Veresiye defteri"], "kasa açık: Teslim ve tahsilat + MÜŞTERİ grubu");
+  esit(gruplar.slice(0, 3), ["Günlük iş:Ana sayfa|Yeni müşteri|Canlı sıra|Teslim ve tahsilat|Bitenler", "Para:Veresiye defteri", "Müşteri ve stok:Üreticiler"], "kasa açık: Teslim ve tahsilat + MÜŞTERİ grubu");
   esit(P.MENU.find((o) => o.id === "cari").rozet, "borclu", "Cari hesaplar rozeti borçlu sayısı");
   esit([P.sayfaBasligi("teslim", acik), P.sayfaBasligi("teslim", { kasa_acik: false }), P.sayfaBasligi("teslim")], ["Teslim ve tahsilat", "Teslim bekleyenler", "Teslim bekleyenler"], "başlık ayara göre");
   esit(P.sayfaCoz("#teslim/12", acik), { sayfa: "teslim-et", eylem: null, kimlik: 12 }, "#teslim/12 → teslim ekranı");
@@ -1520,12 +1520,12 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const PM = await import(join(js, "panel-menu.js"));
   const F = await import(join(js, "fis.js"));
   const grup = (ayar) => PM.menuGruplari(PM.gorunurOgeler(PM.MENU, ayar)).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
-  const para = "Para:Kasa|Masraflar|Gün sonu";
+  const para = "Para:Kasa|Veresiye defteri|Gün sonu";
   check(!grup({ kasa_acik: false, kasa_gunu: null }).includes(para), "kasa kapalı: PARA grubu yok");
-  check(!grup({ kasa_acik: true, kasa_gunu: null }).includes(para), "kasa açık ama goc-kasa yok (kasa_gunu null): PARA grubu yok");
+  check(grup({ kasa_acik: true, kasa_gunu: null }).includes("Para:Veresiye defteri"), "göç yoksa yalnız Veresiye defteri");
   check(!grup({ kasa_acik: false, kasa_gunu: "2026-12-05" }).includes(para), "göç var ama kasa kapalı: PARA grubu yok");
   const acik = grup({ kasa_acik: true, kasa_gunu: "2026-12-05" });
-  esit(acik.slice(1, 3), [para, "Müşteri:Üreticiler|Veresiye defteri"], "kasa defteri açık: PARA (Kasa, Masraflar, Gün sonu) MÜŞTERİ'den önce (fabrika akışı)");
+  esit(acik.slice(1, 3), [para, "Müşteri ve stok:Üreticiler"], "kasa defteri açık: PARA (Kasa, Veresiye defteri, Gün sonu) MÜŞTERİ'den önce (fabrika akışı)");
   esit([PM.ayarKosulu({ kasa_acik: true, kasa_gunu: "2026-12-05" }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: true }, "kasa_defteri"), PM.ayarKosulu({ kasa_acik: 1 }, "kasa_acik")], [true, false, true], "ayarKosulu: kasa_defteri türetilmiş");
   for (const sayfa of ["kasa", "masraflar", "gunsonu"]) {
     esit(PM.sayfaCoz("#" + sayfa, { kasa_acik: true, kasa_gunu: "2026-12-05" }), { sayfa, eylem: null }, "#" + sayfa + " defter açıkken açılır");

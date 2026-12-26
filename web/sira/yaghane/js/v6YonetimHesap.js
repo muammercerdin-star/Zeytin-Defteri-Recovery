@@ -9,14 +9,9 @@ export { YOK };
 /** v6 menüsünde yeni adı olan öğeler (MENU dizisi değişmez; ad yalnız yeni görünümde ekrana yazılır). */
 export const V6_MENU_ADLARI = { kullanim: "Sistem & Kullanım" };
 
-/**
- * v6 menüsünde gösterilmeyen öğeler (sayfaları ve adresleri çalışmaya devam eder). Masraflar (karar M/a): #masraflar
- * sayfası aynen kalır, yönlendirilmez; Kasa'da "Masraflar" süzgeci seçiliyken "Dönemlik masraf dökümü →" bağlantısıyla açılır.
- */
-export const V6_GIZLI_OGELER = ["kayitlar", "masraflar"];
-
-/** Menüde gizli sayfa açıkken seçili görünen öğe: Masraflar sayfasında "Kasa". */
-export const V6_MENU_ANA = { masraflar: "kasa" };
+/** YD56: Kayıtlar ve Masraflar da Rapor ve işletme içinde kendi bağlantılarıyla görünür. */
+export const V6_GIZLI_OGELER = [];
+export const V6_MENU_ANA = {};
 
 /** Sayfa açıkken menüde seçili görünecek v6 öğesi (yoksa null: panel.js'in seçimi aynen kalır). */
 export function v6MenuAnaOgesi(sayfa) {

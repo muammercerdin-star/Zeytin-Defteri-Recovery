@@ -35,8 +35,8 @@ const mimari = oku(root, "docs/yaghane-mimari.md");
   esit([H.v6Yonlendirme("#kasa"), H.v6Yonlendirme(""), H.v6Yonlendirme(null), H.v6Yonlendirme("#teslim/12")], [null, null, null, null], "yönlendirme: öteki adresler aynen");
   esit(H.v6Yonlendirme("#masraflar"), null, "yönlendirme: #masraflar sayfası aynen çalışır, yönlendirilmez (karar M/a)");
   esit([H.v6SayfaAdi("kullanim"), H.v6SayfaAdi("ayarlar")], ["Sistem & Kullanım", null], "başlık: yalnız kullanim yeni adla");
-  esit(H.V6_GIZLI_OGELER, ["kayitlar", "masraflar"], "menü: v6'da gizlenen öğeler (Masraflar karar M/a)");
-  esit([H.v6MenuAnaOgesi("masraflar"), H.v6MenuAnaOgesi("kasa"), H.v6MenuAnaOgesi(undefined)], ["kasa", null, null], "menü: Masraflar sayfasında Kasa seçili");
+  esit(H.V6_GIZLI_OGELER, [], "menü: v6 ek bağlantı gizlemez");
+  esit([H.v6MenuAnaOgesi("masraflar"), H.v6MenuAnaOgesi("kasa"), H.v6MenuAnaOgesi(undefined)], [null, null, null], "menü: Masraflar kendi öğesini kullanır");
   esit(H.MASRAF_DOKUM, { href: "#masraflar", ad: "Dönemlik masraf dökümü →", filtre: "masraflar" }, "masraf dökümü bağlantısı");
   const dg = (secili) => ["hepsi", "girisler", "masraflar", "nakit", "banka"].map((f) => ({ filtre: f, basili: f === secili }));
   esit(["masraflar", "hepsi", "banka", null].map((f) => H.masrafDokumuGosterilsinMi(dg(f))), [true, false, false, false], "masraf dökümü: yalnız Masraflar süzgeci basılıyken");
@@ -431,7 +431,7 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
   await bekle();
   check(document.getElementById("v6-masraf-dokum") === null, "kasa: başka süzgeçte bağlantı kalkar");
 
-  // Menü: Kayıtlar ve Masraflar gizli, Kullanım yeni adla; Masraflar sayfasında Kasa seçili.
+  // Menüde Kayıtlar ve Masraflar görünür, Kullanım yeni adıyla yer alır.
   const nav = yeni("nav", "", "panel-nav");
   const liste2 = yeni("ul", "panel-liste");
   for (const id of ["kasa", "masraflar", "gunsonu", "rapor", "kayitlar", "kullanim"]) {
@@ -447,8 +447,8 @@ function kullaniciSatiri(ad, rol, ben, dugmeli) {
   html.dataset.sayfa = "masraflar";
   Y.v6YonetimSayfa("masraflar");
   const ogeLi = (id) => liste2.children.find((li) => li.children[0].dataset.oge === id);
-  esit(["kasa", "masraflar", "gunsonu", "rapor", "kayitlar", "kullanim"].map((id) => ogeLi(id).classList.contains("v6-menu-gizli")), [false, true, false, false, true, false], "menü: yalnız Masraflar ve Kayıtlar gizli");
-  esit(ogeLi("kasa").children[0].getAttribute("aria-current"), "page", "menü: Masraflar sayfasında Kasa seçili");
+  esit(["kasa", "masraflar", "gunsonu", "rapor", "kayitlar", "kullanim"].map((id) => ogeLi(id).classList.contains("v6-menu-gizli")), [false, false, false, false, false, false], "menü: Masraflar ve Kayıtlar da görünür");
+  esit(ogeLi("kasa").children[0].getAttribute("aria-current"), null, "menü: Masraflar sayfasında Kasa seçilmez");
   esit(ogeLi("kullanim").children[0].textContent, "Sistem & Kullanım", "menü: Sistem & Kullanım adı");
   ogeLi("kasa").children[0].setAttribute("aria-current", null);
   html.dataset.sayfa = "rapor";

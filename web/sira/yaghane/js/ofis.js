@@ -3505,6 +3505,9 @@ function basla() {
   }
   durum.panelArayuz = panelBagla({
     adOf: gorunenAd,
+    baslatYap,
+    bittiYapBildir,
+    teslimEt,
     bittiYagYaz,
     // T3a (kasa ve cari): veri anahtarı, listeyi yenileme ve mesaj.
     anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar, personel: durum.personelAnahtar }),

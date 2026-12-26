@@ -2,6 +2,8 @@
 // "Bitti · yağı yaz" düğmesinin ofis.js'teki mevcut işleme bağlanması ve "Son 7 gün" için tek ek istek var.
 // Ek istek Kayıtlar'ın kullandığı /api/yaghane/rapor ucudur: sayfa açılırken ve günde bir kez (yeni yağhane günü
 // başlayınca); 15 sn'lik gün döngüsüne bağlanmaz, sayfa gizliyken atılmaz. Veri ekrana yalnız textContent ile yazılır.
+import { sahaKartVerisi } from "./sahaHesap.js";
+import { destekModu } from "./destekGorunum.js";
 import { api, dugme, el, yagsizNotu } from "./ortak.js";
 import { gunKaydir } from "./raporHesap.js";
 import { hatDugmesi } from "./tazelik.js";
@@ -292,6 +294,10 @@ async function ciz() {
     return;
   }
   g.adlar = adlar;
+  if (g.sabah) {
+    const destek = destekModu() || g.veri.destek;
+    g.sabah.replaceChildren(...sabahKartlari(g.veri, adlar, g.yardim, destek));
+  }
   kartlarCiz();
   hatCiz();
   haftaCiz();
@@ -373,4 +379,54 @@ export function gostergeAdlari() {
 /** YD17.4 (P3/P4): Gösterge rapor cevabının salt okunur hâli (yeni istek atmaz). */
 export function gostergeRaporVerisi() {
   return g.hafta || null;
+}
+
+export function sabahKabi() {
+  g.sabah = el("section", "panel-saha-kartlar");
+  g.sabah.id = "ozet-sabah";
+  g.sabah.setAttribute("aria-label", "Hattaki ve bekleyen işler");
+  return g.sabah;
+}
+
+function sabahKarti(tur, etiket, is, bos) {
+  const kart = el("article", "panel-saha-kart panel-saha-" + tur);
+  const ad = is ? (is.siraNo ? is.siraNo + " · " : "") + is.ad : bos;
+  kart.append(el("p", "panel-saha-etiket", etiket), el("p", "panel-saha-baslik", ad));
+  if (is) {
+    kart.append(el("p", "panel-saha-alt", is.tartim));
+  }
+  return kart;
+}
+
+export function sabahKartlari(veri, adlar, yardim, destek) {
+  const { hatta, siradaki, teslim } = sahaKartVerisi(veri, adlar);
+  const hat = sabahKarti("hatta", "Hatta", hatta, "Şu an işlenen yok");
+  const sira = sabahKarti("siradaki", "Sıradaki", siradaki, "Sırada bekleyen yok");
+  const ilk = teslim.ilk;
+  const bekleyen = sabahKarti("teslim", "Teslim bekleyen · " + teslim.toplam, ilk, "Teslim bekleyen yok");
+  if (hatta && !destek) {
+    const bitir = dugme("Sıkımı bitir", "ana destek-yasak", () => yardim.bittiYapBildir(hatta.ham, bitir));
+    hat.append(hatDugmesi(bitir));
+  }
+  if (siradaki && !destek) {
+    if (siradaki.gecici) {
+      sira.append(el("p", "panel-saha-alt", "Gönderilmeyi bekliyor"));
+    } else {
+      const baslat = dugme("Sıkımı başlat", "ana destek-yasak", () => yardim.baslatYap(siradaki.ham, baslat));
+      sira.append(hatDugmesi(baslat));
+    }
+  }
+  if (ilk && !destek) {
+    if (ilk.hazir) {
+      const ver = dugme("Teslim et", "ana destek-yasak", () => {
+        return yardim.teslimEt(ilk.ham, "/api/yaghane/sira/" + ilk.id + "/", ver);
+      });
+      bekleyen.append(ver);
+    } else {
+      const git = el("a", "dugme", "Yağ yazılmadı · Teslim listesi");
+      git.href = "#teslim";
+      bekleyen.append(git);
+    }
+  }
+  return [hat, sira, bekleyen];
 }

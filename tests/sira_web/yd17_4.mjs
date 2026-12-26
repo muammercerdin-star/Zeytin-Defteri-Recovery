@@ -362,7 +362,7 @@ function esit(a, b, m) {
     [
       "Sıkım ücreti (bugün işlenen)",
       "Alınan (nakit + kart + havale)",
-      "Veresiyede kalan",
+      "Bugün yazılan veresiye",
       "Masraf",
       "Net (alınan − masraf)",
     ],
@@ -371,7 +371,7 @@ function esit(a, b, m) {
   // Çifte sayım yok:
   // - Sıkım ücreti: Sıra 1 (10.000) + Sıra 2 (5.000) + Sıra 3 (4.000) = 19.000 TL (Sıra 1 & 2 iki kez sayılmaz)
   // - Alınan: Kasa giriş 12.000 − CARI iade 500 = 11.500 TL (cari TAHSILAT iki kez eklenmez)
-  // - Veresiyede kalan: 3.000 TL (Alınan veya Net'e eklenmez)
+  // - Bugün yazılan veresiye: 3.000 TL (Alınan veya Net'e eklenmez)
   // - Masraf: 1.500 TL (CARI iade 500 masrafa ikinci kez girmez)
   // - Net: 11.500 − 1.500 = 10.000 TL
   esit(

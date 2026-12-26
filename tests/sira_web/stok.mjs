@@ -123,7 +123,7 @@ function esit(a, b, m) {
 // 6) Menü koşulları, rozetler, sw.js zs-27 ve CSP / depolama statik denetimleri
 {
   const grup = (ayar) => PM.menuGruplari(PM.gorunurOgeler(PM.MENU, ayar)).map((g) => g.grup + ":" + g.ogeler.map((o) => o.ad).join("|"));
-  const stokGrup = "Stok:Yağ deposu|Teneke ve bidon|Pirina";
+  const stokGrup = "Müşteri ve stok:Üreticiler|Yağ deposu|Teneke ve bidon|Pirina";
   check(!grup({ kasa_acik: false, stok_acik: false }).includes(stokGrup), "stok_acik kapalıyken STOK grubu görünmez");
   check(grup({ kasa_acik: true, stok_acik: true }).includes(stokGrup), "stok_acik açıkken STOK grubu görünür");
 

@@ -69,10 +69,9 @@ function ornek() {
   const v6Menu = [
     // Fabrika akışı (11.12.2026): kantar → yeni müşteri → sıra → teslim; PARA, MÜŞTERİ'den önce; TV Yönetim'de.
     ["Günlük iş", ["ozet", "kantar", "yeni", "sira", "teslim", "bitenler"]],
-    ["Para", ["kasa", "masraflar", "gunsonu"]],
-    ["Müşteri", ["ureticiler", "cari"]],
-    ["Stok", ["depo", "ambalaj", "pirina"]],
-    ["Rapor ve işletme", ["rapor", "kayitlar", "bakim", "iz"]],
+    ["Para", ["kasa", "cari", "gunsonu"]],
+    ["Müşteri ve stok", ["ureticiler", "depo", "ambalaj", "pirina"]],
+    ["Rapor ve işletme", ["rapor", "masraflar", "kayitlar", "bakim", "iz"]],
     ["Yönetim", ["ayarlar", "anahtar", "kullanicilar", "tv", "kullanim"]],
   ];
   const gruplar = PM.menuGruplari(PM.MENU).map((g) => [g.grup, g.ogeler.map((o) => o.id)]);

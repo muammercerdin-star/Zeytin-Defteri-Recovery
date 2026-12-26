@@ -329,9 +329,9 @@ const ACIK = (satir) => ({ simdi: T0, web_surum: SURUM, destek_ekrani: { acik: t
     check(!destek.some((o) => o.id === id), "destek oturumunda menüde yok: " + id);
   }
   const gruplar = M.menuGruplari(destek).map((g) => g.grup);
-  check(!gruplar.includes("Para") && !gruplar.includes("Müşteri"), "boş kalan grup başlıkları yok (Para, Müşteri): " + gruplar.join(", "));
-  check(M.menuGruplari(normal).some((g) => g.grup === "Para") && M.menuGruplari(normal).some((g) => g.grup === "Müşteri"), "normal oturumda Para ve Müşteri başlıkları yerinde");
-  check(gruplar.includes("Günlük iş") && gruplar.includes("Yönetim") && gruplar.includes("Stok"), "izinli gruplar kalır");
+  check(!gruplar.includes("Para") && !destek.some(o => o.id === "ureticiler"), "destekte Para ve Üreticiler yok: " + gruplar.join(", "));
+  check(M.menuGruplari(normal).some((g) => g.grup === "Para") && M.menuGruplari(normal).some((g) => g.grup === "Müşteri ve stok"), "normal oturumda Para ve Müşteri başlıkları yerinde");
+  check(gruplar.includes("Günlük iş") && gruplar.includes("Yönetim") && gruplar.includes("Müşteri ve stok"), "izinli gruplar kalır");
   esit(destek.filter((o) => o.grup === "Günlük iş").map((o) => o.id), ["ozet", "sira", "bitenler"], "Günlük iş: gösterge, canlı sıra, bitenler");
   esit(destek.filter((o) => o.grup === "Yönetim").map((o) => o.id), ["ayarlar", "tv", "kullanim"], "Yönetim: ayarlar, TV, kullanım");
   for (const hash of ["#kasa", "#teslim", "#teslim/12", "#uretici/7", "#cari", "#ureticiler", "#gunsonu", "#masraflar", "#kantar", "#anahtar", "#kullanicilar", "#yeni", "#iz"]) {

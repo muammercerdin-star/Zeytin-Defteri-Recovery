@@ -627,7 +627,7 @@ function paraYazi(kurus, durum = null) {
 
 /**
  * YD17.4 (P4): Gösterge tek satır özet:
- * "Sıkım ücreti (bugün işlenen) · Alınan (nakit + kart + havale) · Veresiyede kalan · Masraf · Net (alınan − masraf)"
+ * "Sıkım ücreti (bugün işlenen) · Alınan (nakit + kart + havale) · Bugün yazılan veresiye · Masraf · Net (alınan − masraf)"
  * yanında dün ve geçen haftanın aynı günü. Aynı para iki kez sayılmaz.
  */
 export function bugunKazancOzeti({
@@ -682,7 +682,7 @@ export function bugunKazancOzeti({
     },
     {
       id: "veresiye",
-      etiket: "Veresiyede kalan",
+      etiket: "Bugün yazılan veresiye",
       deger: paraYazi(bugun.veresiyeKurus, dr.cari),
       dun: paraYazi(dun.veresiyeKurus, dr.cari),
       gecenHafta: paraYazi(gecenHafta.veresiyeKurus, dr.cari),
