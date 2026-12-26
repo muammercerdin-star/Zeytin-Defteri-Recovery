@@ -325,10 +325,16 @@ export async function kapStoguOku() {
   }
 }
 
-/** Alımı hiç girilmemiş türde stok bilinmez; uyarı da çıkmaz. tur: { id, eski_tur }. */
+/** Okunamayan stok ile hiç alım yapılmamış türü ayır. tur: { id, eski_tur }. */
 export function kapStokMetni(stok, tur, adet) {
   const k = stok?.[tur.eski_tur || "K" + tur.id];
-  if (!k || !(k.giris > 0) || !(Number(adet) > k.mevcut)) {
+  if (!k || !(Number(adet) > 0)) {
+    return "";
+  }
+  if (k.giris === 0) {
+    return "Bu bidonun alımı girilmemiş, stok eksiye düşer.";
+  }
+  if (!(Number(adet) > k.mevcut)) {
     return "";
   }
   return k.mevcut > 0 ? "Stokta " + k.mevcut + " adet görünüyor. Adedi kontrol edin." : "Stokta görünmüyor. Adedi kontrol edin.";

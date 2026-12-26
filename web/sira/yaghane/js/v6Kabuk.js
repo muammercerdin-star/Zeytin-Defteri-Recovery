@@ -81,6 +81,7 @@ function baslikYaz(acik) {
     if (baslik.textContent !== "Yeni müşteri") {
       k.eskiBaslik = baslik.textContent;
     }
+    document.title = "Yeni müşteri · Yağhane paneli";
     baslik.textContent = "Yeni müşteri";
     if (telefon) {
       telefon.textContent = "Yeni müşteri";
@@ -88,6 +89,7 @@ function baslikYaz(acik) {
     return;
   }
   if (baslik.textContent === "Yeni müşteri" && k.eskiBaslik) {
+    document.title = k.eskiBaslik + " · Yağhane paneli";
     baslik.textContent = k.eskiBaslik;
     if (telefon) {
       telefon.textContent = k.eskiBaslik;

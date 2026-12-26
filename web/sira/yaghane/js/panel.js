@@ -5,7 +5,7 @@
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { kirliAyarVarMi } from "./ortak.js";
 import { sabahKabi, gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
-import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, ureticiListesiAl } from "./kasa.js";
+import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, siraKoyleri, ureticiListesiAl } from "./kasa.js";
 import { eskiMusteriOneriOzeti } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
 import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, kasaDefteriYardimi, kasaGostergeKabi, kasaAdlariYenile, kasaOnbellekTemizle, kasaUstDugmeleri } from "./kasaDefteri.js";
@@ -14,7 +14,7 @@ import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemi
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
 import { grupRozeti, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, teslimBosMetni, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
-import { kantarAyarKabi, kantarKaydinaGit, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarYeniOdakla } from "./kantarPanel.js";
+import { kantarAyarKabi, kantarKaydinaGit, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi } from "./kantarPanel.js";
 // YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
 import { ARAMA_SONUC_YOK, aramaDugmesi, aramaKabulMu, aramaFazlaMetni, aramaListesiAcilirMi, aramaSatirEki, aramaSatirKimligi, aramaSeciliKoruma, aramaSecimKaydir, aramaSonuclari, aramaYenilemedeAcilirMi } from "./aramaHesap.js";
 import { kabulAyarKabi } from "./kabulPanel.js";
@@ -939,6 +939,7 @@ async function aramaListesiCiz() {
   if (sayac !== a.sayac) {
     return;
   }
+  const koyler = destek ? new Map() : siraKoyleri(sira, adlar);
   const adHarita = new Map(sira.map((s, i) => [s, adlar[i] || ""]));
   // YD21 (A3): isim bekleyen kabuller de aranır (yalnız plakayla; destek oturumunda /gun kabul taşımaz, plaka aranmaz).
   const kabuller = !destek && panel.veri && Array.isArray(panel.veri.kabuller) ? panel.veri.kabuller : [];
@@ -957,7 +958,7 @@ async function aramaListesiCiz() {
   // YD19.6: içerik aynıysa satırlar yeniden kurulmaz; tıklama tam yenilenme anına denk gelince boşa gitmesin.
   const imza = JSON.stringify([
     Boolean(panel.veri), sonuc.fazla, kartOzet.fazla, erisim, kartlar.map((u) => [u.id, u.ad, u.koy]),
-    sonuc.satirlar.map((x) => [x.s.id, x.durum, aramaSatirKimligi(x.s), destek ? "" : adHarita.get(x.s) || kantarPlakasi(x.s), aramaSatirEki(x.s, panel.veri)]),
+    sonuc.satirlar.map((x) => [x.s.id, x.durum, koyler.get(x.s.id), aramaSatirKimligi(x.s), destek ? "" : adHarita.get(x.s) || kantarPlakasi(x.s), aramaSatirEki(x.s, panel.veri)]),
   ]);
   if (aramaListesiAcik() && a.imza === imza) {
     return;
@@ -978,7 +979,11 @@ async function aramaListesiCiz() {
     bilgi.append(yeni("strong", "ara-liste-kimlik", aramaSatirKimligi(x.s)));
     const ad = destek ? "" : adHarita.get(x.s);
     if (ad) {
-      bilgi.append(yeni("span", "ara-liste-ad", ad));
+      const isim = yeni("span", "ara-liste-ad", ad);
+      if (koyler.has(x.s.id)) {
+        isim.append(yeni("small", "sira-koy", koyler.get(x.s.id)));
+      }
+      bilgi.append(isim);
     }
     // YD21 (A3): kabul satırının adı yoktur; destek oturumu dışında plakası yazılır.
     const kabulPlaka = destek || !aramaKabulMu(x.s) ? "" : kantarPlakasi(x.s);
@@ -1210,15 +1215,6 @@ function kisayol(olay) {
     }
     return;
   }
-  // F2 arama kutusundan da çalışır. Yalnız kaydedilmemiş satır ya da teslim formu varken geçmez, nedeni söylenir.
-  const acikForm = panel.sayfa === "teslim-et" || Boolean(document.querySelector("#tablo form, #biten-tablo form"));
-  if (acikForm && olay.key === "F2") {
-    olay.preventDefault();
-    if (panel.mesaj) {
-      panel.mesaj("Önce açık formu kaydet ya da kapat, sonra F2'ye bas.", "uyari");
-    }
-    return;
-  }
   const eylem = kisayolEylemi(olay);
   if (eylem === "kapat") {
     if (document.body.classList.contains("panel-menu-acik")) {
@@ -1236,9 +1232,7 @@ function kisayol(olay) {
   }
   if (eylem === "yeni") {
     olay.preventDefault();
-    if (panel.sayfa === "kantar" && kantarYeniOdakla()) {
-      return;
-    }
+    $("y-sonuc")?.classList.add("gizli");
     yeniMusteri();
     return;
   }

@@ -576,7 +576,7 @@ function ureticiSeciciKutusu({ baslik, seciliId, onSec, onIptal, bekleyenOp, idO
   yeniKoy.maxLength = 40;
   yeniKoy.autocomplete = "off";
   const yeniKaydet = dugme("Ekle ve seç", "ana kucuk", async () => {
-    if (!ayniAdSorusu(yeniKutu, yeniKaydet, yeniAd.value, onSec)) {
+    if (!ayniAdSorusu(yeniKutu, yeniKaydet, yeniAd.value, onSec, yeniKoy)) {
       return;
     }
     const eskiMetin = yeniKaydet.textContent;
@@ -641,6 +641,9 @@ function yeniFormEslesmeGuncelle() {
   const eslesme = plakaEslesmeBul(kp.indeks, yazilan);
 
   if (anahtar !== s.sonAnahtar) {
+    if (s.ureticiId && s.ureticiId === kp.yardim.durum?.yeniUretici?.id) {
+      kp.yardim.yeniUreticiTemizle?.();
+    }
     s.sonAnahtar = anahtar;
     s.degistirildi = false;
     s.aramaAcik = false;
@@ -652,6 +655,7 @@ function yeniFormEslesmeGuncelle() {
       s.sonDaraKg = eslesme.sonDaraKg;
       if ($("y-ad")) {
         $("y-ad").value = eslesme.uretici.ad;
+        kp.yardim.yeniUreticiSec?.(eslesme.uretici);
       }
       if (eslesme.sonDaraKg !== null) {
         kp.yeniEleman.tahmini.value = girisMetni(eslesme.sonDaraKg);
@@ -718,6 +722,7 @@ function yeniFormEslesmeGuncelle() {
       s.aramaAcik = true;
       if ($("y-ad")) {
         $("y-ad").value = "";
+        kp.yardim.yeniUreticiTemizle?.();
       }
       yeniFormEslesmeGuncelle();
     });
@@ -738,6 +743,7 @@ function yeniFormEslesmeGuncelle() {
         s.aramaAcik = false;
         if ($("y-ad")) {
           $("y-ad").value = u.ad;
+          kp.yardim.yeniUreticiSec?.(u);
         }
         if (u.sonDaraKg !== null) {
           s.sonDaraKg = u.sonDaraKg;
@@ -759,6 +765,7 @@ function yeniFormEslesmeGuncelle() {
       s.aramaAcik = true;
       if ($("y-ad")) {
         $("y-ad").value = "";
+        kp.yardim.yeniUreticiTemizle?.();
       }
       yeniFormEslesmeGuncelle();
     }));
@@ -798,6 +805,7 @@ function yeniFormEslesmeGuncelle() {
         s.aramaAcik = false;
         if ($("y-ad")) {
           $("y-ad").value = u.ad;
+          kp.yardim.yeniUreticiSec?.(u);
         }
         yeniFormEslesmeGuncelle();
       },
@@ -808,6 +816,7 @@ function yeniFormEslesmeGuncelle() {
         s.aramaAcik = false;
         if ($("y-ad")) {
           $("y-ad").value = "";
+          kp.yardim.yeniUreticiTemizle?.();
         }
         yeniFormEslesmeGuncelle();
       },
@@ -950,6 +959,22 @@ function yeniFormNetGuncelle() {
   if ($("y-kg")) {
     $("y-kg").value = girisMetni(sonuc.kg);
   }
+}
+
+export function kantarSeciminiBirak(id) {
+  if (kp.yeniFormSecim.ureticiId !== id) {
+    kp.yeniFormSecim.ureticiId = null;
+  }
+}
+
+export function kantarHataAlani(metin) {
+  const alan = kp.yeniEleman;
+  if (!alan?.aracli.checked) return null;
+  if (/plaka/i.test(metin)) return alan.plaka;
+  if (/Boş araç/.test(metin)) return alan.tahmini;
+  if (/dara/i.test(metin)) return alan.dara;
+  if (/brüt/i.test(metin)) return alan.brut;
+  return null;
 }
 
 export function kantarFormOku() {

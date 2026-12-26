@@ -69,7 +69,7 @@ export function yeniMusteriBoxHesapla({
   if (boxTartim === "net") {
     const net = sayiOku(String(kg ?? ""));
     if (net === null || net < 1 || net > 100000) {
-      return { hata: "Kantar kilosunu yaz." };
+      return { hata: net > 100000 ? "Kilo en çok 100.000 olabilir." : "Kantar kilosunu yaz." };
     }
     const netTemiz = Math.round(net * 100) / 100;
     return {
@@ -159,7 +159,7 @@ export async function yeniMusteriGovdesi(form, adAnahtari, kisaAd, opId, yedek, 
       ? (sayiOku(kgHam) ?? NaN)
       : (kantarEk.net !== null ? kantarEk.net : NaN);
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
-    return { hata: "Kantar kilosunu yaz." };
+    return { hata: kg > 100000 ? "Kilo en çok 100.000 olabilir." : "Kantar kilosunu yaz." };
   }
   if (kantarEk.net !== null && kg !== kantarEk.net) {
     return { hata: "Kilo, brüt ve dara ile uyuşmuyor. Tartımı kontrol edin." };
@@ -250,7 +250,7 @@ export async function duzeltGovdesi(form, eskiAd, adAnahtari, kisaAd, opId, list
   const kasa = ka.kasa;
   const kg = sayiOku(String(form.kg || "")) ?? NaN;
   if (!Number.isFinite(kg) || kg < 1 || kg > 100000) {
-    return { hata: "Kantar kilosunu yaz." };
+    return { hata: kg > 100000 ? "Kilo en çok 100.000 olabilir." : "Kantar kilosunu yaz." };
   }
   const govde = { op_id: opId, kap: ka.kap, kasa, kg };
   const ad = String(form.ad || "").trim();

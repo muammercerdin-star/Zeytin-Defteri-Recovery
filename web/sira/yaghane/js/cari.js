@@ -1,3 +1,4 @@
+import { baslangicDakikasi, DAKIKA_MS, TR_OFFSET_MS } from "./gunHesap.js";
 // Teslim ve tahsilat, üretici kartı ve cari hesabın SAF hesapları (T3a). DOM yok: tarayıcıda kasa ekranları,
 // Node'da tests/sira_web aynı fonksiyonları çalıştırır.
 // Para her yerde KURUŞ cinsinden tamsayıdır; ondalıklı TL hiçbir yerde saklanmaz, yalnız ekrana yazılırken oluşur.
@@ -269,13 +270,12 @@ export function islemMetni(h) {
 
 // ---------------------------------------------------------------- borçlular ve üretici özeti
 
-const TR_SAAT_MS = 3 * 60 * 60 * 1000;
 const TAKVIM_GUN_MS = 24 * 60 * 60 * 1000;
 /** Veresiye defteri "30 günü geçenler" süzgeç eşiği (YD17.4 P7b). */
 export const BORC_YASI_ESIK_GUN = 30;
 
-function trTakvimGunu(ms) {
-  return Math.floor((Number(ms) + TR_SAAT_MS) / TAKVIM_GUN_MS);
+function fabrikaGunu(ms, baslangic) {
+  return Math.floor((Number(ms) + TR_OFFSET_MS - baslangicDakikasi(baslangic) * DAKIKA_MS) / TAKVIM_GUN_MS);
 }
 
 /**
@@ -283,7 +283,7 @@ function trTakvimGunu(ms) {
  * Ters kayıtla düzeltilmiş satırlar ve karşılıkları dışlanır; kalan ödemeler en eski borçtan düşülür.
  * Borç yoksa (bakiye ≤ 0) ya da geçerli borç zamanı yoksa null.
  */
-export function borcYasi(hareketler, simdi = Date.now()) {
+export function borcYasi(hareketler, simdi = Date.now(), baslangic) {
   const gecerli = gecerliHareketler(hareketler);
   if (!gecerli.length) {
     return null;
@@ -323,14 +323,14 @@ export function borcYasi(hareketler, simdi = Date.now()) {
   if (enEskiBorc === null) {
     return null;
   }
-  return Math.max(0, trTakvimGunu(simdi) - trTakvimGunu(enEskiBorc));
+  return Math.max(0, fabrikaGunu(simdi, baslangic) - fabrikaGunu(enEskiBorc, baslangic));
 }
 
 /**
  * Borçlular: bakiyesi B (> 0) olan üreticiler, büyükten küçüğe. toplam: toplam veresiye (kuruş).
  * ureticiler: [{id, ad, ...}]; hareketler: çözülmüş bütün hareketler; simdi: borç yaşı hesabı için an (ms).
  */
-export function borclular(ureticiler, hareketler, simdi = Date.now()) {
+export function borclular(ureticiler, hareketler, simdi = Date.now(), baslangic) {
   const bakiyeler = new Map();
   const gruplar = new Map();
   for (const h of gecerliHareketler(hareketler)) {
@@ -351,7 +351,7 @@ export function borclular(ureticiler, hareketler, simdi = Date.now()) {
       liste.push({
         uretici: u,
         bakiye: b,
-        borcYasiGun: borcYasi(gruplar.get(uid) || [], simdi),
+        borcYasiGun: borcYasi(gruplar.get(uid) || [], simdi, baslangic),
       });
     }
   }
@@ -1711,7 +1711,7 @@ export function teslimGeriSorusu(odeme) {
   const cumleler = odemeler.map(o => {
     const tutar = tlYaz(o.kurus);
     if (o.sekil === "nakit") {
-      return tutar + " kasadan çıkacak.";
+      return tutar + " nakit kasadan çıkacak.";
     }
     const tur = ODEME_KISA_AD[o.sekil];
     return tutar + (tur ? " " + tur : "") + " tahsilatı geri alınacak.";
