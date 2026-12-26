@@ -1404,3 +1404,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - Fabrikadan alınan bidona giren litre de "YAĞ DAĞITIMI" altında yazar; satırların toplamı teslim edilen yağdır. Değer
   saklanmaz, fiş basılırken hesaplanır; eski kayıtların yeniden basımında da çıkar.
+
+## YD52 · İptal edilen cihazlar (zs-96)
+
+- Ayarlar'da iptal edilen cihazlar katlı "İptal edilen cihazlar (N)" altındadır. Deneme satırları
+  `goc-iptal-cihaz-temizle.sql` ile silinir; oturumları kalır ki eski tablet açılınca CIHAZ_IPTAL alıp anahtarını silsin.

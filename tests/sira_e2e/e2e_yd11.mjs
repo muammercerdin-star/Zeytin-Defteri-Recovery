@@ -180,7 +180,10 @@ try {
   });
   check(korumali, "İlk onayda hızlı ikinci tıklama kilitli");
   await iptalDugme.click();
-  await patron.waitForSelector('#cihaz-liste .cihaz-satir.iptal:has-text("Dolum tableti 1")');
+  await patron.waitForSelector('#cihaz-liste .cihaz-satir.iptal:has-text("Dolum tableti 1")', { state: "attached" });
+  await patron.click("#cihaz-iptaller summary");
+  await patron.waitForSelector('#cihaz-iptaller .cihaz-satir.iptal:has-text("Dolum tableti 1")');
+  await patron.locator("#cihazlar-kart").screenshot({ path: "/tmp/yd52.png" }).catch(() => {});
 
   // Dolum cihazı bir sonraki /gun isteğinde 401 CIHAZ_IPTAL alır → anahtar silinir ve /kur/?iptal=1'e döner
   await dolum.reload();

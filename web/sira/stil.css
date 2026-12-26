@@ -797,6 +797,8 @@ body.ofis40 #kasa-taze-uyari { position: sticky; top: 8px; z-index: 5; }
   justify-content: flex-start;
 }
 
+.cihaz-iptaller summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+
 /* YD49: fabrikanın bidon ve kapları (Ayarlar listesi, Yeni müşteri, mal kabul ve kantar seçimi). */
 .kap-simge { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden; border: 1px solid #97BF93; border-radius: 10px; background: #EFF8ED; color: #1F4E23; font-size: 12px; font-weight: 700; }
 .kap-simge img { width: 44px; height: 44px; object-fit: cover; }

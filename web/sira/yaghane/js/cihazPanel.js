@@ -412,6 +412,18 @@ function kartCiz() {
   } else if (p.cihazlar.length === 0) {
     liste.append(el("p", "not", "Henüz eşlenmiş cihaz yok."));
   } else {
+    // YD52: iptal edilenler listeyi uzatmasın; katlı durur, kart yeniden çizilince açık kalır.
+    const iptalSayi = p.cihazlar.filter((c) => c.iptal_zaman).length;
+    const iptaller = el("details", "cihaz-iptaller");
+    iptaller.id = "cihaz-iptaller";
+    iptaller.open = Boolean(p.iptallerAcik);
+    iptaller.append(el("summary", null, "İptal edilen cihazlar (" + iptalSayi + ")"));
+    iptaller.addEventListener("toggle", () => {
+      p.iptallerAcik = iptaller.open;
+    });
+    if (iptalSayi === p.cihazlar.length) {
+      liste.append(el("p", "not", "Şu an bağlı cihaz yok."));
+    }
     for (const c of p.cihazlar) {
       const satir = el("div", "cihaz-satir" + (c.iptal_zaman ? " iptal" : ""));
       satir.dataset.cihazId = String(c.id);
@@ -489,7 +501,10 @@ function kartCiz() {
         islem.append(iptalBtn);
         satir.append(islem);
       }
-      liste.append(satir);
+      (c.iptal_zaman ? iptaller : liste).append(satir);
+    }
+    if (iptalSayi > 0) {
+      liste.append(iptaller);
     }
   }
   kart.append(liste);
