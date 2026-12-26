@@ -152,7 +152,6 @@ let satirSayaci = 0;
 async function satirEkle(yaghaneId, alanlar) {
   satirSayaci++;
   const token = ("tok" + satirSayaci).padEnd(22, "x");
-  const kod = String(1000 + satirSayaci);
   const s = {
     gun: "2026-11-22",
     kg: 500,
@@ -163,6 +162,12 @@ async function satirEkle(yaghaneId, alanlar) {
     yag_kg: null,
     ...alanlar,
   };
+  // API rastgele kod üretir; aynı gün aynı kod çıkarsa bir sonraki boş kod alınır.
+  let sayi = 1000 + satirSayaci;
+  while (await db.prepare("SELECT 1 AS var FROM sira WHERE yaghane_id = ? AND gun = ? AND kod = ?").bind(yaghaneId, s.gun, String(sayi)).first()) {
+    sayi++;
+  }
+  const kod = String(sayi);
   const r = await db.prepare(
     "INSERT INTO sira (yaghane_id, gun, sira_no, konum, kod, token, kasa, kg, durum, gelis, baslama, bitis, yag_kg) " +
       "VALUES (?, ?, ?, ?, ?, ?, 10, ?, ?, ?, ?, ?, ?)"
