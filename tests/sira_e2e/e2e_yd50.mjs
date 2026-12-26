@@ -196,6 +196,10 @@ try {
       await istek("post", "sira/" + id + "/bitti", { op_id: "yd50-bitti-" + id, yag_kg });
     }
   };
+  const bitir2 = async (id) => {
+    await istek("post", "sira/" + id + "/baslat", { op_id: "yd50-sifir-b-" + id });
+    await istek("post", "sira/" + id + "/bitti", { op_id: "yd50-sifir-s-" + id, yag_kg: 80 });
+  };
   const teslimAc = async (id) => {
     await git("#teslim/" + id);
     await patron.waitForSelector("#teslim-et-yazdir");
@@ -319,6 +323,28 @@ try {
   const kritik = await patron.innerText("#panel-stok-ambalaj");
   check(!/Getirilen kap[^·]*tükendi/i.test(kritik), "yalnız getirilen kap tükendi sayılmaz");
   await ekranDenetle(patron, "stok");
+
+  // Sıfırlama (goc-sifirla-ortahan.sql) sonrası panel boş açılır, yeni iş 1 numaradan baştan sona yürür
+  const { readFileSync } = await import("node:fs");
+  db.exec(readFileSync("cloud/zeytin-sira/goc-sifirla-ortahan.sql", "utf8").replaceAll("'ortahan'", "'ornekyaghane'"));
+  for (const h of ["#sira", "#teslim", "#bitenler", "#kasa", "#gunsonu", "#ureticiler", "#veresiye", "#depo", "#ambalaj", "#raporlar"]) {
+    await git(h);
+    check((await patron.evaluate(() => document.documentElement.scrollHeight)) > 300, "sıfırdan sonra " + h + " açılır");
+  }
+  const sifirStok = (await (await patCtx.request.get(SITE + "/api/yaghane/ambalaj")).json()).stok;
+  check(Object.values(sifirStok).every((x) => x.mevcut === 0), "bütün bidon stokları 0");
+  await git("#sira");
+  await yeniMusteri("Ayşe Kaya", 10);
+  await patron.fill("#y-kg", "400");
+  const ilk = await ekle();
+  check(ilk.sira_no === 1, "numara 1'den başlar (" + ilk.sira_no + ")");
+  await bitir2(ilk.id);
+  await teslimAc(ilk.id);
+  check((await patron.innerText("#teslim-uretici")).includes("kartı teslimde açılacak"), "üretici kartı da sıfırdan");
+  await patron.click("#teslim-tamami-nakit");
+  await patron.click("#teslim-et-yazdir");
+  await patron.waitForFunction(() => location.hash === "#teslim");
+  check((await db.prepare("SELECT COUNT(*) AS n FROM uretici WHERE yaghane_id = 1").first()).n === 1, "sıfırdan sonra ilk teslim oldu");
   check(sayfaHatalari.length === 0, "JS/CSP hatası yok: " + sayfaHatalari.join(" / "));
   check(ag403Hatalari.length === 0, "403 yok: " + ag403Hatalari.join(" / "));
 } catch (e) {

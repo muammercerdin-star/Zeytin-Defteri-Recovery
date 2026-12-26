@@ -1,3 +1,4 @@
+-- ESKİ DOSYA, KULLANMA: stok bakiyelerini ve kabulleri silmez. Yerine goc-sifirla-ortahan.sql.
 -- Not: bildirim_abone canlıda yok (goc-bildirim hiç uygulanmadı); bu yüzden dosyada yer almaz.
 -- Pilot öncesi DENEME VERİSİ TEMİZLİĞİ — yalnız kisa_ad = 'ortahan' olan fabrika.
 -- Çalıştırma: GitHub → Actions → sira-goc → goc_dosyasi: goc-temizle-ortahan-deneme.sql, onay: ONAYLIYORUM.

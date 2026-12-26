@@ -93,3 +93,4 @@ node --no-warnings tests/sira_worker/yd39.mjs
 node --no-warnings tests/sira_worker/yd41.mjs
 
 node --no-warnings tests/sira_worker/yd49_bidon.mjs
+node --no-warnings tests/sira_worker/sifirla.mjs
