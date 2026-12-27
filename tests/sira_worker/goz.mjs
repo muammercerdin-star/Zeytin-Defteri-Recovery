@@ -762,7 +762,7 @@ for (const goc of [false, true]) {
   e.ilerle(31 * DK);
   esit((await is(eski.id, "goz/geri", { baslama, goz_no: 8 })).status, 409, "geri süresi");
   e.db.exec("UPDATE sira SET durum='bitti' WHERE durum='isleniyor'");
-  await olc("açık iş yok", 0);
+  esit((await olc("açık iş yok", 0)).body.goz.akis, true, "iş yokken de akış");
   e.db.exec("DELETE FROM sira WHERE id=" + a.id);
   esit(await e.db.prepare("SELECT id FROM goz_gecmis WHERE sira_id=?").bind(a.id).first(), null, "geçmiş temizliği");
 }

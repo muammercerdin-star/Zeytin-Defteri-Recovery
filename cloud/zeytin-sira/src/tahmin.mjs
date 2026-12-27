@@ -61,7 +61,7 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null) 
       const bitis = belli ? Math.max(...acik.map(a => a.bitis_ms)) : null;
       byId[s.id] = {
         baslangic: s.baslama,
-        bitis,
+        bitis: belli ? Math.max(simdi, bitis) : null,
         akis: {
           asama: acik.length ? "malaksorde" : "havuzda",
           goz_dolum: dolum,
@@ -70,7 +70,7 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null) 
         },
       };
       if (belli) {
-        sonBitis = Math.max(sonBitis ?? bitis, bitis);
+        sonBitis = Math.max(sonBitis ?? simdi, simdi, bitis);
       }
       continue;
     }

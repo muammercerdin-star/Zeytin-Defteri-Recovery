@@ -68,6 +68,10 @@ function tahminEtYerel(satirlar, kapasite, simdi) {
   let kalan = 0;
   for (const s of isleniyor) {
     kalan += kalanKg(s, k, simdi);
+    if (s.goz_bitis_ms === null) {
+      byId[s.id] = { bitis: null };
+      continue;
+    }
     const bitis = s.goz_bitis_ms ?? (etkinBaslama(s, simdi) + (Number(s.kg) / k) * SAAT);
     byId[s.id] = { baslangic: Number(s.baslama || simdi), bitis: Math.max(simdi, bitis) };
   }
@@ -122,7 +126,7 @@ export function gunZamanGuncelle(veri, simdi) {
     if (tah && s.durum === "sirada") {
       tahmini = gosterilenGunYerel(tah.baslangic, an);
     }
-    if (tah && s.durum === "isleniyor") {
+    if (tah?.bitis != null && s.durum === "isleniyor") {
       tahmini = gosterilenGunYerel(tah.bitis, an);
     }
     return { ...s, tahmini };
@@ -131,15 +135,19 @@ export function gunZamanGuncelle(veri, simdi) {
   const ozet = { ...veri.ozet, biter: null };
   if (!duraklama && (t.bekleyen > 0 || isleniyorVar)) {
     let son = t.kuyrukSonu;
-    if (satirlar.some(s => s.goz_bitis_ms)) {
-      ozet.kuyruk_sonu = gosterilenGunYerel(son, an);
+    if (isleniyorVar && (veri.goz || satirlar.some(s => s.goz_bitis_ms !== undefined))) {
+      const akis = veri.goz?.akis || satirlar.some(s => s.goz_bitis_ms === null);
+      if (akis && !t.bekleyen) {
+        son = null;
+      }
+      ozet.kuyruk_sonu = gosterilenGunYerel(t.kuyrukSonu, an);
       for (const s of satirlar) {
-        if (s.durum === "isleniyor") {
-          son = Math.max(son, t.byId[s.id].bitis);
+        if (s.durum === "isleniyor" && t.byId[s.id].bitis != null) {
+          son = Math.max(son ?? an, t.byId[s.id].bitis);
         }
       }
     }
-    ozet.biter = gosterilenGunYerel(son, an);
+    ozet.biter = son == null ? null : gosterilenGunYerel(son, an);
   }
   return {
     ...veri,

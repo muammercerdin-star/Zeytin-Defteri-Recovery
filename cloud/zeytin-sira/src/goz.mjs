@@ -79,7 +79,8 @@ export async function gozGunAlani(db, yaghaneId, aktif, duraklama) {
     return {};
   }
   const adet = Number(r.adet);
-  const akis = aktif && await gocGozAkisVar(db);
+  const hazir = await gocGozAkisVar(db);
+  const akis = aktif && hazir;
   const saatler = akis ? ", COALESCE(g.dolum_ms, s.baslama) AS dolum_ms, g.durak_baz_ms, s.durak_ms " : "";
   // Tek okumada say ve ata. Araya bir boşaltma girip aynı dolumu iki kere saydırmasın.
   const sayim = akis
@@ -115,6 +116,7 @@ export async function gozGunAlani(db, yaghaneId, aktif, duraklama) {
   return {
     bosalan,
     goz: {
+      ...(hazir ? { akis: true } : {}),
       adet,
       hedef_kg: Number(r.hedef_kg),
       en_cok_kg: Number(r.en_cok_kg),
