@@ -6,7 +6,7 @@
 import { gununBiteni } from "./gunHesap.js";
 import { sayiOku } from "./kantar.js";
 
-export const ISTASYONLAR = ["liste", "havuz", "dolum"];
+export const ISTASYONLAR = ["liste", "havuz", "malaksor", "dolum"];
 export const ISTASYON_ANAHTARI = "zd_istasyon";
 export const HAVUZ_ANAHTARI = "zd_istasyon_havuz";
 export const HER_SEFER = "sor";
@@ -263,12 +263,23 @@ function yaz(depo, anahtar, deger) {
 }
 
 /** Bu tabletin istasyonu. Ayar kapalıysa, kayıt yoksa, bozuksa ya da depo erişilemezse "liste" (bugünkü ekran). */
-export function istasyonOku(depo, ayar) {
-  if (!istasyonAcikMi(ayar)) {
+export function istasyonSecenekleri(goz, rol) {
+  if (rol === "dolum") {
+    return ["dolum"];
+  }
+  if (rol === "havuz") {
+    return goz ? ["havuz", "malaksor"] : ["havuz"];
+  }
+  return ISTASYONLAR.filter(m => goz || m !== "malaksor");
+}
+
+export function istasyonOku(depo, ayar, goz = null, rol = null) {
+  if (!rol && !istasyonAcikMi(ayar) && !goz) {
     return "liste";
   }
   const v = oku(depo, ISTASYON_ANAHTARI);
-  return ISTASYONLAR.includes(v) ? v : "liste";
+  const secenekler = istasyonSecenekleri(goz, rol);
+  return secenekler.includes(v) ? v : secenekler[0];
 }
 
 export function istasyonYaz(depo, deger) {

@@ -172,7 +172,7 @@ export const CIHAZ_IZINLI = {
     { yontem: "POST", desen: /^\/api\/yaghane\/hata$/ },
     { yontem: "PUT", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/goz$") },
     { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/goz/(doldur|bosalt|geri)$") },
-    { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|geri)$") },
+    { yontem: "POST", desen: new RegExp("^/api/yaghane/sira/" + KIMLIK + "/(baslat|bitti|geri)$") },
     { yontem: "GET", desen: /^\/api\/yaghane\/nobet$/ },
     { yontem: "POST", desen: /^\/api\/yaghane\/nobet\/(baslat|bitir)$/ },
   ],
@@ -218,11 +218,21 @@ export function cihazKapisi(o, request, Hata) {
   }
 }
 
+const HAVUZ_BITIR_ALANLARI = new Set(["op_id", "baslama", "kg"]);
 const DOLUM_DUZELT_ALANLARI = new Set(["yag_kg", "asit", "op_id"]);
 
 /** S3 gövde denetimi: dolum /duzelt yalnız yağ/asit alanlarını kabul eder; havuz/dolum teslim/iptal geri alamaz. */
 export function cihazGovdeDenetle(o, islem, veri, Hata) {
   if (!o || !o.cihaz_id || !veri || typeof veri !== "object") {
+    return;
+  }
+  if (o.cihaz_rol === "havuz" && islem === "bitti") {
+    const ekAlan = Object.keys(veri).some(k => !HAVUZ_BITIR_ALANLARI.has(k));
+    const kontrol = "baslama" in veri || "kg" in veri;
+    const sayisal = Number.isSafeInteger(veri.baslama) && Number.isFinite(veri.kg);
+    if (ekAlan || (kontrol && !sayisal)) {
+      throw new Hata(403, "CIHAZ_YASAK", CIHAZ_YASAK_MESAJ);
+    }
     return;
   }
   if (o.cihaz_rol === "dolum" && islem === "duzelt") {

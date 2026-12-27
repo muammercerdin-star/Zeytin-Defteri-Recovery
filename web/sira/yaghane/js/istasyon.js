@@ -1,6 +1,6 @@
+import { ustaAc, ustaKapat, gozPanelVerisi } from "./gozPanel.js";
 import { asama } from "./gozHesap.js";
-// YD3 — Havuzcu tabletinde istasyon: "Bu tablet: Liste / Havuz / Dolum" (cihaza özel, localStorage; varsayılan Liste).
-// Ayarlar'da "İstasyon akışı" kapalıysa seçici hiç görünmez ve havuzcu ekranı bugünkü gibidir.
+// İstasyon ve Malaksör birlikte kapalıysa serbest tablette yalnız liste görünür.
 // Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 10 sn "Geri al" = mevcut "geri".
 // Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
 // kuyruğundan geçer (islem). Okutulan link ya da kod sunucuya gönderilmez; eşleştirme /gun listesinde yapılır.
@@ -8,7 +8,7 @@ import { dugme, el, onaylandiMi, yagSinirMetni, yagUyarisi } from "./ortak.js";
 import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import {
-  HER_SEFER, dolumIslemleri, dolumKarari, havuzKarari, havuzOku, havuzYaz, istasyonAcikMi, istasyonOku, istasyonYaz,
+  HER_SEFER, dolumIslemleri, dolumKarari, havuzKarari, havuzOku, havuzYaz, istasyonAcikMi, istasyonOku, istasyonYaz, istasyonSecenekleri,
   okutulanCoz, onundeUyarisi, satirBul, tusEkle, yagOku, yerAdimlari, yerYazisi,
 } from "./okutmaHesap.js";
 import { yagciIstasyonAcikMi } from "./yagciHesap.js";
@@ -16,7 +16,7 @@ import { yagciIstasyonAcikMi } from "./yagciHesap.js";
 const GERI_AL_SN = 10;
 const BILGI_MS = 4000;
 const TUSLAR = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "⌫"];
-const ADLAR = { liste: "Liste", havuz: "Havuz", dolum: "Dolum" };
+const ADLAR = { liste: "Liste", havuz: "Havuz", malaksor: "Malaksör", dolum: "Dolum" };
 
 /**
  * b: { depo, veri(), liste(), adOf(s), islem(tur, id, yol, govde, ozet), yagBirimi(), mesaj(metin, tur) }.
@@ -97,7 +97,7 @@ export function istasyonKur(b) {
   function seciciCiz(kap) {
     kap.textContent = "";
     kap.append(el("span", "istasyon-sec-etiket", "Bu tablet:"));
-    for (const m of ["liste", "havuz", "dolum"]) {
+    for (const m of istasyonSecenekleri(b.veri()?.goz, kilitliRolBul())) {
       const db = dugme(ADLAR[m], m === d.mod ? "ana istasyon-sec-dugme" : "istasyon-sec-dugme", () => modSec(m));
       db.setAttribute("aria-pressed", m === d.mod ? "true" : "false");
       kap.append(db);
@@ -365,10 +365,21 @@ export function istasyonKur(b) {
       return;
     }
     kap.textContent = "";
+    if (d.mod === "malaksor") {
+      const sec = el("nav", "usta-sec");
+      seciciCiz(sec);
+      kap.append(sec);
+      ustaAc(kap, b, () => haberVer("uyari"));
+      return;
+    }
     const ust = el("div", "istasyon-ust");
     ust.append(el("h1", "istasyon-baslik", d.mod === "havuz" ? "Havuz istasyonu" : "Dolum istasyonu"));
     if (!kilitliRolBul()) {
       const sec = el("div", "istasyon-sec");
+      seciciCiz(sec);
+      ust.append(sec);
+    } else if (kilitliRolBul() === "havuz" && b.veri()?.goz) {
+      const sec = el("nav", "usta-sec");
       seciciCiz(sec);
       ust.append(sec);
     }
@@ -489,6 +500,7 @@ export function istasyonKur(b) {
   /** Ayara ve cihaz seçimine göre seçiciyi ve modu kurar. Ayar kapalıyken hiçbir şey görünmez (bugünkü ekran). */
   function ciz() {
     if (yagciIstasyonAcikMi(b.veri())) {
+      ustaKapat();
       const ekran = $("istasyon");
       if (ekran) {
         ekran.classList.add("gizli");
@@ -507,7 +519,8 @@ export function istasyonKur(b) {
       return;
     }
     const kilitliRol = kilitliRolBul();
-    const acik = Boolean(kilitliRol) || istasyonAcikMi(ayar());
+    const goz = b.veri()?.goz;
+    const acik = Boolean(kilitliRol || goz) || istasyonAcikMi(ayar());
     if (!acik && !$("istasyon")) {
       return;
     }
@@ -516,7 +529,14 @@ export function istasyonKur(b) {
     }
     const seciciKap = $("istasyon-sec");
     const ekran = $("istasyon");
-    const mod = kilitliRol || istasyonOku(b.depo, ayar());
+    const mod = istasyonOku(b.depo, ayar(), goz, kilitliRol);
+    ekran.classList.toggle("usta", mod === "malaksor");
+    if (mod !== "malaksor") {
+      ustaKapat();
+    }
+    const degisti = d.goz !== Boolean(goz) || d.rol !== kilitliRol;
+    d.rol = kilitliRol;
+    d.goz = Boolean(goz);
     if (kilitliRol && seciciKap) {
       seciciKap.remove();
     } else if (seciciKap) {
@@ -549,7 +569,9 @@ export function istasyonKur(b) {
       }
       return;
     }
-    if (d.aktif !== mod) {
+    if (d.aktif === "malaksor" && mod === d.aktif && !degisti) {
+      void gozPanelVerisi(b.veri());
+    } else if (d.aktif !== mod || degisti) {
       d.aktif = mod;
       d.mod = mod;
       uyanik.ac();

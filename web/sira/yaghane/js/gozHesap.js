@@ -92,3 +92,17 @@ export function bitisYazisi(a, simdi) {
   const dk = Math.ceil((a.bitis_ms - simdi) / 60000);
   return saat + " · " + (dk > 0 ? dk + " dk kaldı" : "Süresi doldu · boşaltılmayı bekliyor");
 }
+
+// Her gözün son uyarılan dolumunu tutar. Sayfa yenilenince de aynı dolum sessiz kalır.
+export function sureUyarisi(depo, fabrika, a, simdi) {
+  if (a.bitis_ms == null || a.bitis_ms > simdi) {
+    return false;
+  }
+  const anahtar = "zs_goz_ses_" + fabrika + "_" + a.goz_no;
+  const dolum = a.sira_id + "-" + a.dolum_ms;
+  if (depo.getItem(anahtar) === dolum) {
+    return false;
+  }
+  depo.setItem(anahtar, dolum);
+  return true;
+}

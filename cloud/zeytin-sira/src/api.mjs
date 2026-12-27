@@ -3000,6 +3000,12 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
   const veri = await govdeOku(request, islem === "teslim" || islem === "duzelt" ? CARI_GOVDE_SINIRI : GOVDE_SINIRI);
   destekGovdeDenetle(o, islem, veri, Hata);
   cihazGovdeDenetle(o, islem, veri, Hata);
+  if (o.cihaz_rol === "havuz" && islem === "bitti") {
+    const { goz } = await gozGunAlani(env.DB, o.yaghane_id, true, null);
+    if (!goz || goz.atama.filter(a => a.sira_id === id).length > 1) {
+      throw new Hata(403, "CIHAZ_YASAK", "Bu cihaz bu sıkımı bitiremez.");
+    }
+  }
   anahtarIziDenetle(request, o, veri, Hata);
   // Bu istekte yazılan denetim olaylarının kodları (Faz 3): olay kaydından SONRA patron itilir. Tekrar eden
   // (op_id ile kaydedilmiş) istek iş gövdesini çalıştırmaz; böylece aynı olay için ikinci itme gitmez.

@@ -860,3 +860,129 @@ dialog.bitir-onay button {
   min-height: 52px;
   margin-right: 8px;
 }
+
+.istasyon.usta {
+  background: #eff4ef;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #152d24;
+}
+.usta-icerik {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+}
+.usta-baslik, .usta-sec, .usta .goz-bant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+.usta-baslik {
+  justify-content: space-between;
+  font-size: 26px;
+  padding-left: 8px;
+}
+.usta-baslik strong, .usta-kart b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.usta-izgara {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 10px;
+  flex: 1;
+}
+.usta-kart {
+  background: white;
+  border: 2px solid #becdc4;
+  border-radius: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  text-align: center;
+  padding: 10px;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.usta-no {
+  font-size: clamp(54px, 9vh, 96px);
+  font-weight: 900;
+}
+.usta-dolu {
+  background: #daebe2;
+  border-color: #689579;
+}
+.usta-sure {
+  background: #ffda42;
+  color: #382700;
+  border-color: #bf8400;
+}
+.usta-sure span {
+  font-weight: 900;
+}
+.usta-kart button, .usta .goz-bant button, .usta-secimler button {
+  width: 100%;
+  min-height: 72px;
+  font-size: 22px;
+  padding: 4px;
+  font-weight: 800;
+}
+.usta-dolu .usta-tus button {
+  background: #163c31;
+  color: white;
+}
+.usta .goz-soru {
+  display: grid;
+  gap: 6px;
+}
+.usta .goz-bant, .usta .uyari {
+  font-size: 26px;
+  font-weight: 800;
+  text-align: center;
+}
+.usta .goz-bant button {
+  width: auto;
+  padding: 8px 22px;
+}
+.usta .uyari {
+  background: #852a15;
+  color: white;
+  padding: 10px;
+}
+@media (max-width: 760px) {
+  .istasyon.usta, .usta-icerik, .usta-izgara, .usta-sec {
+    gap: 5px;
+  }
+  .istasyon.usta, .usta-kart {
+    padding: 5px;
+  }
+  .usta-baslik {
+    font-size: 16px;
+    padding-left: 0;
+    gap: 4px;
+  }
+  .usta-kart, .usta-kart button {
+    font-size: 20px;
+  }
+  .usta-no {
+    font-size: 46px;
+  }
+  .usta-izgara {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+  .usta-sec .istasyon-sec-etiket {
+    display: none;
+  }
+  .usta-sec button {
+    min-width: 0;
+    padding: 6px;
+  }
+}

@@ -3,7 +3,7 @@ import { hatDugmesi, gozIslemKilidi } from "./tazelik.js";
 import { islemKimligi } from "./kuyruk.js";
 import { destekModu } from "./destekGorunum.js";
 import {
-  VARSAYILAN_GOZ, asama, bitisYazisi, cevrimdisiIsMi, gidenIs, iyelikliAd,
+  VARSAYILAN_GOZ, asama, bitisYazisi, cevrimdisiIsMi, gidenIs, iyelikliAd, sureUyarisi,
   gozPaneliAcikMi, gozYeri, ilerleme, patronGozYetkiliMi,
 } from "./gozHesap.js";
 
@@ -45,14 +45,17 @@ async function gonder(is) {
   gozIslemKilidi(true);
   void ciz();
   try {
+    const dogru = r => tur === "bitti" ? r?.body?.durum === "bitti" : r?.body?.islem === tur;
     const sor = () => api(yol, "POST", govde, { zamanAsimiMs: 10000 }).catch(() => null);
     let r = await sor();
-    if (!r || r.status >= 500 || (r.status === 200 && !r.body?.islem)) {
+    if (!r || r.status >= 500 || (r.status === 200 && !dogru(r))) {
       r = await sor();
     }
     durum.belirsiz = null;
-    if (r?.status === 200 && r.body?.islem === tur) {
-      if (tur !== "geri") {
+    if (r?.status === 200 && dogru(r)) {
+      if (tur === "bitti") {
+        durum.secim = null;
+      } else if (tur !== "geri") {
         durum.bant = { s, no, tur, son: Date.now() + 12000 };
         setTimeout(ciz, 12050);
       }
@@ -225,13 +228,14 @@ function tekGoz(d, no, goz, isler, giden, salt, simdi) {
 
 function anaTusKur(tuslar, s, no, a, son) {
   if (!a) {
-    tuslar.append(gozDugmesi(s, no, "doldur", "", "ana"));
+    tuslar.append(gozDugmesi(s, no, "doldur", durum.usta ? "DOLDUR" : "", "ana"));
     return;
   }
-  tuslar.append(gozDugmesi(s, no, "bosalt", "Boşaldı", "", son ? () => {
+  tuslar.append(gozDugmesi(s, no, "bosalt", durum.usta ? "BOŞALDI" : "Boşaldı", "", son ? () => {
     durum.soru = a;
+    durum.degistir = false;
     void ciz().then(() => {
-      durum.kap.querySelector?.(".goz-soru")?.scrollIntoView({ block: "nearest" });
+      durum.kap?.querySelector?.(".goz-soru")?.scrollIntoView({ block: "nearest" });
     });
   } : null));
 }
@@ -240,17 +244,33 @@ function sonSoru(kart, s, no) {
   const soru = el("div", "goz-soru");
   soru.append(el("strong", "", iyelikliAd(ad(s)) + " malı bitti mi?"));
   const eksik = s.goz_dolum < s.goz_plan;
-  const evet = dugme("Evet, sıkımı bitir", eksik ? "" : "ana", () => {
-    durum.soru = null;
-    void durum.yardim.bittiYapBildir(s, evet, true);
-  });
-  soru.append(hatDugmesi(evet));
-  soru.append(gozDugmesi(s, no, "bosalt", "Hayır, göz bekliyor", eksik ? "ana" : ""));
+  if (durum.usta) {
+    soru.append(ustaBitir(s, no));
+  } else {
+    soru.append(ofisBitir(s, eksik));
+  }
+  const hayir = durum.usta ? "HAYIR, GÖZ BEKLİYOR" : "Hayır, göz bekliyor";
+  soru.append(gozDugmesi(s, no, "bosalt", hayir, eksik && !durum.usta ? "ana" : ""));
   soru.append(dugme("Vazgeç", "", () => {
     durum.soru = null;
     void ciz();
   }));
   kart.append(soru);
+}
+
+function ofisBitir(s, eksik) {
+  const evet = dugme("Evet, sıkımı bitir", eksik ? "" : "ana", () => {
+    durum.soru = null;
+    void durum.yardim.bittiYapBildir(s, evet, true);
+  });
+  return hatDugmesi(evet);
+}
+
+function secimYap(s) {
+  const ekDolum = s.goz_dolum >= s.goz_plan ? s.goz_dolum : null;
+  durum.secim = { id: s.id, baslama: s.baslama, ekDolum };
+  durum.degistir = false;
+  void ciz();
 }
 
 function isSatiri(s, giden, goz, salt) {
@@ -259,11 +279,7 @@ function isSatiri(s, giden, goz, salt) {
   const kart = el("div", "goz-is" + (secili ? " goz-secili" : ""));
   kart.classList.add("goz-renk-" + gozRenkNo(s.sira_no));
   const secilebilir = aktif && !salt;
-  const sec = () => {
-    const ekDolum = s.goz_dolum >= s.goz_plan ? s.goz_dolum : null;
-    durum.secim = { id: s.id, baslama: s.baslama, ekDolum };
-    void ciz();
-  };
+  const sec = () => secimYap(s);
   const bilgi = el("div", "goz-bilgi");
   bilgi.append(el("strong", "", ad(s) + " · " + kg(s.kg)));
   kart.append(bilgi);
@@ -298,7 +314,8 @@ function isSatiri(s, giden, goz, salt) {
 
 function bantCiz(kap) {
   if (baglantiYok()) {
-    kap.append(el("div", "uyari", "İnternet yok. Göz işlemleri için bağlantı gerekli."));
+    const metin = durum.usta ? "İnternet yok" : "İnternet yok. Göz işlemleri için bağlantı gerekli.";
+    kap.append(el("div", "uyari", metin));
   }
   const is = durum.belirsiz;
   if (is) {
@@ -364,6 +381,10 @@ async function ciz() {
     if (acik.length !== 1 || acik[0].goz_no !== a.goz_no || acik[0].dolum_ms !== a.dolum_ms) {
       durum.soru = null;
     }
+  }
+  if (durum.usta) {
+    ustaCiz(kap, goz, isler, giden, salt);
+    return;
   }
   if (!durum.panel) {
     kap.textContent = "";
@@ -674,4 +695,132 @@ export function gozPanelVerisi(veri) {
   }
   ayarKartiCiz();
   return ciz();
+}
+
+export function ustaAc(ekran, yardim, ses) {
+  durum.usta = { ses, ekran };
+  durum.yardim = yardim;
+  durum.kap = el("div", "usta-icerik");
+  ekran.prepend(durum.kap);
+  durum.ozetGorunur = true;
+  window.addEventListener("online", ciz);
+  window.addEventListener("offline", ciz);
+  void gozPanelVerisi(yardim.veri());
+}
+
+export function ustaKapat() {
+  if (!durum.usta) {
+    return;
+  }
+  clearTimeout(durum.saat);
+  durum.cizimNo++;
+  durum.kap = null;
+  durum.usta = null;
+  durum.soru = null;
+  durum.degistir = false;
+  window.removeEventListener("online", ciz);
+  window.removeEventListener("offline", ciz);
+}
+
+function ustaBaslik(kap, isler, giden, goz) {
+  const ust = el("div", "usta-baslik");
+  const isim = giden ? ad(giden) + " · " + kg(giden.kg) : "–";
+  ust.append(el("strong", "", "Göze giden: " + isim));
+  const degistir = dugme(durum.degistir ? "Vazgeç" : "Değiştir", "", () => {
+    durum.degistir = !durum.degistir;
+    durum.soru = null;
+    void ciz();
+  });
+  degistir.disabled = !isler.length;
+  ust.append(degistir);
+  kap.append(ust);
+  if (durum.degistir) {
+    const liste = el("div", "usta-secimler");
+    for (const s of isler) {
+      const metin = ad(s) + " · " + kg(s.kg) + " · " + ilerleme(s, goz);
+      liste.append(dugme(metin, "", () => secimYap(s)));
+    }
+    kap.append(liste);
+  }
+}
+
+function ustaBitir(s, no) {
+  const bitir = () => gonder({
+    s, no, tur: "bitti",
+    yol: "/api/yaghane/sira/" + s.id + "/bitti",
+    govde: { op_id: islemKimligi(), baslama: s.baslama, kg: s.kg },
+  });
+  return gozDugmesi(s, no, "bitti", "EVET, BİTTİ", "ana", bitir);
+}
+
+function ustaKart(no, goz, isler, giden, simdi) {
+  const a = goz.atama.find(x => x.goz_no === no);
+  const s = a ? isler.find(x => x.id === a.sira_id) : giden;
+  const dk = durum.veri.ayar?.duraklama || a?.bitis_ms == null ? null : Math.ceil((a.bitis_ms - simdi) / 60000);
+  const doldu = dk != null && dk <= 0;
+  const kart = el("article", "usta-kart");
+  kart.classList.toggle("usta-dolu", Boolean(a));
+  kart.classList.toggle("usta-sure", doldu);
+  if (a && s && durum.soru?.goz_no === no) {
+    sonSoru(kart, s, no);
+    return kart;
+  }
+  kart.append(el("strong", "usta-no", String(no)));
+  kart.append(el("b", "", s ? ad(s) : "–"));
+  const kalan = dk == null ? "Arada" : doldu ? "SÜRESİ DOLDU" : dk + " dk kaldı";
+  kart.append(el("span", "", a ? kalan : "Boş"));
+  if (!s) {
+    const bos = dugme("DOLDUR", "", () => {});
+    bos.disabled = true;
+    kart.append(bos);
+  } else {
+    const son = a && goz.atama.filter(x => x.sira_id === a.sira_id).length === 1;
+    const tuslar = el("div", "usta-tus");
+    anaTusKur(tuslar, s, no, a, son);
+    kart.append(tuslar);
+  }
+  return kart;
+}
+
+function ustaCiz(kap, goz, isler, giden, salt) {
+  const { ekran, ses } = durum.usta;
+  const simdi = Date.now() + durum.sunucuFarkMs;
+  const yok = baglantiYok();
+  const fabrika = durum.veri.yaghane.kisa_ad;
+  let uyar = false;
+  let bekle = 15000;
+  for (const a of goz.atama) {
+    if (!yok && !durum.veri.ayar?.duraklama && sureUyarisi(durum.yardim.depo, fabrika, a, simdi)) {
+      uyar = true;
+    }
+    if (a.bitis_ms > simdi) {
+      bekle = Math.min(bekle, (a.bitis_ms - simdi) % 60000 + 50);
+    }
+  }
+  if (uyar) {
+    ses();
+  }
+  const imza = JSON.stringify([goz, durum.veri.ayar?.duraklama, isler.map(s => [s.id, ad(s), s.kg, s.baslama, s.goz_dolum, s.goz_plan]),
+    goz.atama.map(a => a.bitis_ms == null ? null : Math.ceil((a.bitis_ms - simdi) / 60000)),
+    Array.from(durum.kilit, ([n]) => kilitli(n)), durum.gonderiliyor, giden?.id, durum.soru,
+    durum.degistir, durum.belirsiz, durum.bant?.son > Date.now() && durum.bant, salt, !!yok]);
+  if (durum.usta.imza !== imza) {
+    durum.usta.imza = imza;
+    kap.textContent = "";
+    bantCiz(kap);
+    ustaBaslik(kap, isler, giden, goz);
+    const izgara = el("div", "usta-izgara");
+    for (let no = 1; no <= goz.adet; no++) {
+      izgara.append(ustaKart(no, goz, isler, giden, simdi));
+    }
+    kap.append(izgara);
+    for (const b of ekran.querySelectorAll("button")) {
+      if (!kap.contains(b)) {
+        b.disabled = Boolean(yok || durum.gonderiliyor);
+      } else if (yok || salt || durum.gonderiliyor) {
+        b.disabled = true;
+      }
+    }
+  }
+  durum.saat = setTimeout(ciz, bekle);
 }

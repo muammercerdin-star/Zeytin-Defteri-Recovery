@@ -1491,3 +1491,10 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Havuzcu girişte göz seçmez. Ofis, her dolumu ve boşaltmayı ayrı kaydeder. Son açık gözde operatör işi bitirebilir veya yeni göz için havuzda bırakabilir. Plan yalnız tahmindir.
 - Göz işlemleri internet ister. Belirsiz yanıtta aynı işlem kimliğiyle tekrar sorulur. Çakışmada liste yenilenir. Hat işlemlerinin mevcut saha ve havuzcu kuyrukları korunur.
 - 304 yenilemesinde bilinmeyen bitiş boş kalır. Gösterilen iş bitişi en erken şu andır. Gözün kendi sayacında ham saat korunur.
+
+## YD69 · Malaksör usta ekranı (zs-105)
+
+- Bekleyen işin panel bitişinde en az bir sıkım süresi ayrılır. Başlama ve yeni müşteri saati kapasiteyle hesaplanır. 304 aynı hesabı kullanır.
+- Malaksör istasyonu açık ayarda seçilir. Kilitli havuz cihazında yalnız Havuz ve Malaksör arasında geçilir. Tablet, seçimi ve göz başına son ses verilen dolumu yerel tutar.
+- Ofis ve usta aynı göz isteklerini, kilidi, işlem kimliğiyle tekrarı ve 12 saniyelik geri alma bandını kullanır. Usta ekranında bağlantı yokken işlem yapılmaz.
+- YD68-A’daki havuz cihazı bitirme kısıtı daraltıldı. Sunucu yalnız açık ayarda, en çok bir açık gözü olan iş için işlem kimliğini ve varsa sayısal başlama ile kilo kontrolünü kabul eder. Yeni rol veya şema değişikliği yoktur.
