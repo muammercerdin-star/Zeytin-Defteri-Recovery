@@ -465,7 +465,7 @@ function sirala(satirlar) {
 async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
   const duraklama = await duraklamaOku(db, o.yaghane_id, ySatir);
   const aktif = satirlar.some(s => s.durum === "isleniyor");
-  const { bosalan, ...gozGun } = ySatir || aktif ? await gozGunAlani(db, o.yaghane_id, aktif, duraklama) : {};
+  const { bosalan, ...gozGun } = ySatir || aktif || satirlar.some(s => s.durum === "sirada") ? await gozGunAlani(db, o.yaghane_id, aktif, duraklama) : {};
   const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi, gozGun.goz, bosalan);
   let islenenKg = 0;
   let yagKg = 0;
@@ -622,7 +622,7 @@ async function gunListesi(request, env, ctx, simdi) {
       islenen_kg: h.islenenKg,
       yag_kg: h.yagKg,
       biter: h.biter,
-      ...(h.gozGun.goz && !h.duraklama && h.sira.some(s => s.durum === "isleniyor") ? { kuyruk_sonu: gosterilenGun(h.t.kuyrukSonu, simdi) } : {}),
+      ...(h.gozGun.goz && !h.duraklama && (h.t.bekleyen || h.sira.some(s => s.durum === "isleniyor")) ? { kuyruk_sonu: gosterilenGun(h.t.kuyrukSonu, simdi) } : {}),
       sezon_randiman: sezonOzet.randiman,
       sezon_yagsiz: sezonOzet.yagsiz,
     },

@@ -3,7 +3,7 @@ import { hatDugmesi, gozIslemKilidi } from "./tazelik.js";
 import { islemKimligi } from "./kuyruk.js";
 import { destekModu } from "./destekGorunum.js";
 import {
-  VARSAYILAN_GOZ, asama, bitisYazisi, cevrimdisiIsMi, gidenIs,
+  VARSAYILAN_GOZ, asama, bitisYazisi, cevrimdisiIsMi, gidenIs, iyelikliAd,
   gozPaneliAcikMi, gozYeri, ilerleme, patronGozYetkiliMi,
 } from "./gozHesap.js";
 
@@ -238,15 +238,11 @@ function anaTusKur(tuslar, s, no, a, son) {
 
 function sonSoru(kart, s, no) {
   const soru = el("div", "goz-soru");
-  const isim = ad(s);
-  const ses = isim.toLocaleLowerCase("tr").match(/[aeıioöuü]/g)?.pop();
-  const ek = { a: "ın", ı: "ın", o: "un", u: "un", ö: "ün", ü: "ün" }[ses] || "in";
-  const iyelik = /[aeıioöuü]$/i.test(isim) ? "n" + ek : ek;
-  soru.append(el("strong", "", isim + "'" + iyelik + " malı bitti mi?"));
+  soru.append(el("strong", "", iyelikliAd(ad(s)) + " malı bitti mi?"));
   const eksik = s.goz_dolum < s.goz_plan;
   const evet = dugme("Evet, sıkımı bitir", eksik ? "" : "ana", () => {
     durum.soru = null;
-    void durum.yardim.bittiYapBildir(s, evet);
+    void durum.yardim.bittiYapBildir(s, evet, true);
   });
   soru.append(hatDugmesi(evet));
   soru.append(gozDugmesi(s, no, "bosalt", "Hayır, göz bekliyor", eksik ? "ana" : ""));
@@ -264,14 +260,15 @@ function isSatiri(s, giden, goz, salt) {
   kart.classList.add("goz-renk-" + gozRenkNo(s.sira_no));
   const secilebilir = aktif && !salt;
   const sec = () => {
-    durum.secim = s;
+    const ekDolum = s.goz_dolum >= s.goz_plan ? s.goz_dolum : null;
+    durum.secim = { id: s.id, baslama: s.baslama, ekDolum };
     void ciz();
   };
   const bilgi = el("div", "goz-bilgi");
   bilgi.append(el("strong", "", ad(s) + " · " + kg(s.kg)));
   kart.append(bilgi);
   if (aktif) {
-    bilgi.append(el("span", "", [ilerleme(s), gozYeri(s, goz)].filter(Boolean).join(" · ")));
+    bilgi.append(el("span", "", ilerleme(s, goz)));
     if (secilebilir) {
       if (secili) {
         bilgi.append(el("strong", "goz-secim", "Göze giden mal"));
@@ -358,7 +355,7 @@ async function ciz() {
   const salt = destekModu() || veri.destek;
   const isler = sira.filter(s => s.durum === "isleniyor");
   const giden = gidenIs(isler, durum.secim);
-  if (giden?.id !== durum.secim?.id) {
+  if (giden?.id !== durum.secim?.id || giden?.baslama !== durum.secim?.baslama) {
     durum.secim = null;
   }
   const a = durum.soru;

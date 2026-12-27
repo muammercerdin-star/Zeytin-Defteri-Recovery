@@ -1,3 +1,4 @@
+import { bitirOnayi } from "./ortak.js";
 import { asama, gozYeri } from "./gozHesap.js";
 import { yeniKap, yeniBilgi } from "./bidon.js";
 // Havuzcu ekranı (telefon): yeni müşteri, Başlat, tek dokunuş Bitti, sonradan yağ kg, ↑↓, iptal. İnternet giderse işlemler
@@ -182,6 +183,7 @@ async function yukle() {
     }
   }
   await ciz();
+  return durum.cevrimici ? durum.veri : null;
 }
 
 async function yedekTamamla() {
@@ -579,7 +581,11 @@ function isleniyorKarti(s, ad) {
   // Yoğun saatte tek dokunuş: yağ litresi "Biten" listesinden sonra yazılır.
   k.append(el("div", "dugmeler"));
   k.lastChild.append(
-    dugme(goz ? "Sıkımı bitir" : "Bitti", "ana", () => islem("bitti", s.id, "/api/yaghane/sira/" + s.id + "/bitti", {}, "Bitti · kod " + s.kod))
+    dugme(goz ? "Sıkımı bitir" : "Bitti", "ana", async () => {
+      if (!goz || await bitirOnayi(s, durum.veri.goz, adOf)) {
+        islem("bitti", s.id, "/api/yaghane/sira/" + s.id + "/bitti", {}, "Bitti · kod " + s.kod);
+      }
+    })
   );
   const geri = geriDugmesi(s);
   if (geri) {
@@ -857,6 +863,8 @@ function basla() {
     veri: () => durum.veri,
     liste: () => (durum.veri ? yerelGorunum(durum.veri.sira, kuyruk.liste(), Date.now()) : []),
     adOf,
+    yenile: yukle,
+    agYok: () => !durum.cevrimici,
     islem,
     yagBirimi,
     mesaj: mesajGoster,

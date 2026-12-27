@@ -1,3 +1,4 @@
+import { iyelikliAd } from "./gozHesap.js";
 // Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
 // Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
 import { adAnahtari, b64u, iz, listeAnahtariHam, maskeSifrele, parolaOku, parolaYaz, veriAnahtari } from "./anahtar.js";
@@ -1153,4 +1154,28 @@ export async function cikisYap(d, kisaAd) {
     d.removeItem(k);
   }
   window.location.href = "/yaghane/";
+}
+
+
+export async function bitirOnayi(s, goz, adOf) {
+  const gozler = goz?.atama?.filter(a => a.sira_id === s.id).map(a => a.goz_no) || [];
+  if (!gozler.length) {
+    return true;
+  }
+  const ad = await adOf(s).catch(() => "");
+  const kimin = ad ? iyelikliAd(ad) : "Sıra " + s.sira_no + " için";
+  const son = gozler.pop();
+  const yer = gozler.length ? gozler.join(", ") + " ve " + son : son;
+  const pencere = el("dialog", "ofis-onay bitir-onay");
+  pencere.append(el("p", "", "Göz " + yer + " hâlâ dolu. " + kimin + " sıkımı bitsin mi?"));
+  pencere.append(dugme("Vazgeç", "", () => pencere.close()));
+  pencere.append(dugme("Evet, bitir", "ana", () => pencere.close("evet")));
+  document.body.append(pencere);
+  return new Promise(coz => {
+    pencere.addEventListener("close", () => {
+      pencere.remove();
+      coz(pencere.returnValue === "evet");
+    }, { once: true });
+    pencere.showModal();
+  });
 }

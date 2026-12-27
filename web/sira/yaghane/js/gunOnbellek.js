@@ -59,7 +59,7 @@ function kalanKg(satir, kapasite, simdi) {
   return Math.max(0, Number(satir.kg) - islenen);
 }
 
-function tahminEtYerel(satirlar, kapasite, simdi) {
+function tahminEtYerel(satirlar, kapasite, simdi, goz) {
   const k = kapasiteOf(kapasite);
   const isleniyor = satirlar.filter((s) => s.durum === "isleniyor");
   const sirada = satirlar.filter((s) => s.durum === "sirada");
@@ -78,7 +78,8 @@ function tahminEtYerel(satirlar, kapasite, simdi) {
   let imlec = simdi + (kalan / k) * SAAT;
   for (const s of sirada) {
     const sure = (Number(s.kg) / k) * SAAT;
-    byId[s.id] = { baslangic: imlec, bitis: imlec + sure };
+    const bitis = imlec + Math.max(sure, (goz?.sure_dk || 0) * DAKIKA);
+    byId[s.id] = { baslangic: imlec, bitis };
     imlec += sure;
   }
   return { byId, kuyrukSonu: imlec, bekleyen: sirada.length };
@@ -119,7 +120,7 @@ export function gunZamanGuncelle(veri, simdi) {
   const duraklama = ayar.duraklama;
   const kapasite = ayar.kapasite_kg_saat;
   const satirlar = Array.isArray(veri.sira) ? veri.sira : [];
-  const t = tahminEtYerel(satirlar, kapasite, an);
+  const t = tahminEtYerel(satirlar, kapasite, an, veri.goz);
   const yeniSira = satirlar.map((s) => {
     const tah = duraklama ? null : t.byId[s.id];
     let tahmini = null;
@@ -135,14 +136,14 @@ export function gunZamanGuncelle(veri, simdi) {
   const ozet = { ...veri.ozet, biter: null };
   if (!duraklama && (t.bekleyen > 0 || isleniyorVar)) {
     let son = t.kuyrukSonu;
-    if (isleniyorVar && (veri.goz || satirlar.some(s => s.goz_bitis_ms !== undefined))) {
+    if (veri.goz || (isleniyorVar && satirlar.some(s => s.goz_bitis_ms !== undefined))) {
       const akis = veri.goz?.akis || satirlar.some(s => s.goz_bitis_ms === null);
       if (akis && !t.bekleyen) {
         son = null;
       }
       ozet.kuyruk_sonu = gosterilenGunYerel(t.kuyrukSonu, an);
       for (const s of satirlar) {
-        if (s.durum === "isleniyor" && t.byId[s.id].bitis != null) {
+        if (t.byId[s.id] && t.byId[s.id].bitis != null) {
           son = Math.max(son ?? an, t.byId[s.id].bitis);
         }
       }

@@ -32,6 +32,9 @@ function gunluSaat(metin) {
 function karsilikMetni(v, sayi, birim) {
   const para = v.ucret ? sayi(v.ucret) + " TL (" + sayi(v.ucret_kg) + " TL/kg)" : "";
   const yag = v.hak_yag ? sayi(v.hak_yag) + birim + " hak yağı (size " + sayi(v.kalan_yag) + birim + " kalır)" : "";
+  if (para && yag && v.teslim) {
+    return "";
+  }
   if (para && yag) {
     return " Sıkım karşılığı: para ile " + para + " ya da yağ ile " + yag + ".";
   }
@@ -111,7 +114,7 @@ function ciz(v) {
   } else if (Number(v.kasa) > 0) {
     kapYazi = " · " + v.kasa + (v.kap === "cuval" ? " çuval" : " kasa");
   }
-  $("teslim").textContent = kg + " kg" + kapYazi + " · teslim " + v.gelis;
+  $("teslim").textContent = kg + " kg" + kapYazi + " · getirildi " + v.gelis;
   olculuyor = v.durum === "bitti" && !v.yag_kg && !v.teslim;
   gelisNotu(v.durum === "sirada" && !v.duraklama && Boolean(v.tahmini));
   goster("sira-kutu", v.durum === "sirada");

@@ -1,3 +1,4 @@
+import { bitirOnayi } from "./ortak.js";
 import { asama, gozYeri } from "./gozHesap.js";
 import { yeniKap, yeniBilgi, kapDuzelt } from "./bidon.js";
 import { siraGruplari, SIRA_FILTRELERI } from "./panel-menu.js";
@@ -224,7 +225,7 @@ function ofisEklentileriniKur(veri) {
     }
     if (!durum.baslatilanSaha && document.documentElement.classList.contains("saha-modu")) {
       durum.baslatilanSaha = true;
-      sahaBaslat({ d, durum, adOf, islem, baslatYap, bittiYap, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
+      sahaBaslat({ d, durum, adOf, islem, baslatYap, bittiYap, bittiYapBildir, bittiYagYaz, teslimEt, ciz, yukle, mesajGoster, defter });
     }
     if (!durum.etiketKuyrugu) {
       durum.etiketKuyrugu = etiketKuyruguKur({
@@ -717,7 +718,7 @@ function ofisSor(metin, eylem) {
       pencere.append(vazgec);
     }
     pencere.append(kabul);
-    if (eylem === "Yine de başlat") {
+    if (eylem === "Yine de başlat" || eylem === "Yine de havuza al") {
       kabul.disabled = true;
       setTimeout(() => {
         kabul.disabled = false;
@@ -750,7 +751,7 @@ async function baslatYap(s, dugmeEl = null, liste = () => durum.veri.sira, kuyru
     const ad = siradakiAd(s.id);
     const metin = "Sıra " + s.sira_no + " · " + ad + " · Kod " + s.kod + " · " + kg(s.kg)
       + "\nÖnünde " + onunde + " kişi bekliyor.";
-    if (!await ofisSor(metin, "Yine de başlat")) {
+    if (!await ofisSor(metin, durum.veri.goz ? "Yine de havuza al" : "Yine de başlat")) {
       return;
     }
   }
@@ -871,7 +872,10 @@ function bitenYaginaOdaklan(id) {
 }
 
 /** YD24: satırdan "Bitti": satır listeden kalkınca ne olduğu ve "Yağı yaz" yolu bildirimde görünür (sayfa değişmez). */
-async function bittiYapBildir(s, dugmeEl) {
+async function bittiYapBildir(s, dugmeEl, sonGozOnayli = false) {
+  if (!sonGozOnayli && durum.veri.goz && !await bitirOnayi(s, durum.veri.goz, adOf)) {
+    return;
+  }
   const r = await bittiYap(s, dugmeEl);
   if (r && r.status === 200) {
     const not = istasyonAcikMi(durum.veri.ayar) ? " Yağı yağcı yazacak." : "";

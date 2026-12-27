@@ -86,7 +86,11 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null) 
   let bekleyenKg = 0;
   for (const s of sirada) {
     const sure = (Number(s.kg) / k) * SAAT;
-    byId[s.id] = { baslangic: imlec, bitis: imlec + sure };
+    const bitis = imlec + Math.max(sure, (goz?.sure_dk || 0) * DAKIKA);
+    byId[s.id] = { baslangic: imlec, bitis };
+    if (goz) {
+      sonBitis = Math.max(sonBitis ?? simdi, bitis);
+    }
     imlec += sure;
     bekleyenKg += Number(s.kg);
   }

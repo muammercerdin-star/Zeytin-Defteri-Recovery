@@ -1,3 +1,4 @@
+import { bitirOnayi } from "./ortak.js";
 import { asama, hatOzeti } from "./gozHesap.js";
 // Tablet saha modu (T15): büyük dokunma hedefleri, kaydırmasız hızlı kartlar, bağlantı rozeti ve
 // mevcut kuyruk.js deseniyle çevrimdışı ofis kuyruğu. Yalnız yeni görünümde kurulur; saha modu
@@ -633,7 +634,15 @@ function bittiTik(hatta, dugmeEl) {
     return;
   }
   kilitliCalistir("bitti-" + hatta.id, dugmeEl, async () => {
+    const goz = s.ofis.durum.veri?.goz;
+    if (goz && s.cevrimici) {
+      await s.ofis.bittiYapBildir(hatta.ham, dugmeEl);
+      return;
+    }
     if (!s.cevrimici) {
+      if (goz && !await bitirOnayi(hatta.ham, goz, s.ofis.adOf)) {
+        return;
+      }
       const yol = "/api/yaghane/sira/" + hatta.id + "/bitti";
       // Yerel başlangıç saati yalnız gösterim içindir. Eşitlemede kendi
       // başlatma isteğimizin sunucudaki gerçek saatine bağlanırız.

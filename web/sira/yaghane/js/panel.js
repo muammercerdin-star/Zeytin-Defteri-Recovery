@@ -285,7 +285,6 @@ function sayfalariKur(main, p) {
   panel.kaplar.get("ayarlar").append(personelAyarKabi());
   panel.kaplar.get("ayarlar").append(bakimAyarKabi());
   panel.kaplar.get("ayarlar").append(stokAyarKabi());
-  panel.kaplar.get("ozet").prepend(gozPanelKabi());
   panel.kaplar.get("ozet").append(stokGostergeKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
@@ -293,6 +292,7 @@ function sayfalariKur(main, p) {
   if (sahaKap) {
     panel.kaplar.get("ozet").prepend(sahaKap);
   }
+  panel.kaplar.get("ozet").prepend(gozPanelKabi());
   sahaKullanimKartiBagla(p.kullanim);
   panel.kaplar.get("ayarlar").append(smsAyarKabi());
   panel.kaplar.get("ayarlar").append(gozAyarKabi());

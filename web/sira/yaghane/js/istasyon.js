@@ -63,6 +63,7 @@ export function istasyonKur(b) {
   }
 
   function adimaGec(adim) {
+    d.okuma = null;
     zamanlayiciSil();
     if (d.kamera) {
       d.kamera.kapat();
@@ -111,6 +112,7 @@ export function istasyonKur(b) {
   // ---------------------------------------------------------------- okutma
 
   function okut(metin) {
+    d.okuma = Symbol();
     const okunan = okutulanCoz(metin);
     if (!okunan) {
       bilgi("Etiket okunamadı. Etiketteki 4 haneli kodu kutuya yaz.", "uyari");
@@ -125,7 +127,7 @@ export function istasyonKur(b) {
     dolumOkut(satir);
   }
 
-  function havuzOkut(satir) {
+  async function havuzOkut(satir) {
     const karar = havuzKarari(b.liste(), satir);
     if (karar.tur === "yok") {
       bilgi("Bu etiket bugünkü sırada yok.", "uyari");
@@ -137,7 +139,11 @@ export function istasyonKur(b) {
     }
     if (karar.tur === "zaten_islemde") {
       if (b.veri()?.goz) {
-        bilgi(siraAdi(satir) + " · zaten " + asama(satir).toLocaleLowerCase("tr"), "uyari");
+        const okuma = d.okuma;
+        const metin = await islemAsamasi(satir, b.yenile);
+        if (okuma === d.okuma && d.aktif === "havuz") {
+          bilgi(metin, "uyari");
+        }
         return;
       }
       const yer = yerYazisi(satir);
@@ -552,4 +558,13 @@ export function istasyonKur(b) {
   }
 
   return { ciz };
+}
+
+export async function islemAsamasi(satir, yenile) {
+  const veri = await yenile().catch(() => null);
+  const yeni = veri?.sira?.find(s => s.id === satir.id && s.durum === "isleniyor");
+  if (!veri?.goz || !yeni?.asama) {
+    return "zaten işlemde";
+  }
+  return "zaten " + asama(yeni).toLocaleLowerCase("tr");
 }

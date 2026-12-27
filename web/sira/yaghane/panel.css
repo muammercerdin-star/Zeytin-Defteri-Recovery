@@ -1943,7 +1943,7 @@ html.yeni-panel .goz-is {
 html.yeni-panel .goz-kart {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 22px 44px 19px 17px 5px 90px;
+  grid-template-rows: 22px 44px 19px 17px 5px minmax(100px, auto);
   align-items: center;
   gap: 1px;
   padding: 4px;
@@ -1977,7 +1977,7 @@ html.yeni-panel .goz-tuslar {
   grid-template-columns: minmax(0, 1fr);
   align-self: stretch;
   align-content: start;
-  gap: 2px;
+  gap: 12px;
 }
 html.yeni-panel .goz-is {
   align-items: center;
@@ -2031,7 +2031,8 @@ html.yeni-panel #ozet-goz-panel .goz-tuslar button {
   white-space: nowrap;
   padding: 2px;
 }
-html.yeni-panel #ozet-goz-panel .goz-geri {
+html.yeni-panel #ozet-goz-panel .goz-tuslar .goz-geri {
+  min-height: 44px;
   background: transparent;
   border: none;
   box-shadow: none;
@@ -2173,6 +2174,9 @@ html.yeni-panel .goz-svg-kurek-ters {
   }
 }
 
+html.yeni-panel.saha-modu #ozet-goz-panel .goz-tuslar button:first-child {
+  min-height: 64px;
+}
 /* YD2 — Üretici telefonu (ureticiTelefon.js): maskeli numara, kart bölümü, onay kutusu. Yalnız yeni görünüm. */
 html.yeni-panel .uretici-tel-maske { display: block; font-size: 14px; color: var(--p-soluk); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 html.yeni-panel .panel-tel-kart .uretici-tel-maske { display: inline-block; font-size: 18px; color: inherit; margin-right: 8px; }
