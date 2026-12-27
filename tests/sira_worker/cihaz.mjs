@@ -510,5 +510,67 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   esit(Number(kalanOturum.n), 0, "iptalden 30 gün sonra ölü cihaz oturumları silindi");
 }
 
+// YD69 · Eşleştirilmiş havuz cihazıyla gerçek Worker yolunu dene.
+{
+  const o = await ortamKur(true);
+  o.db.exec(readFileSync(join(root, "cloud/zeytin-sira/goc-durakla-2.sql"), "utf8"));
+  const ofis = await o.giris("ofis1", "ofis-sifresi-1");
+  const pk = await o.cagir("/api/yaghane/kullanicilar", "POST", { kullanici_adi: "patron1", sifre: "patron-sifresi-1", rol: "patron" }, ofis);
+  esit(pk.status, 201, "patron1 açıldı");
+  const patron = await o.giris("patron1", "patron-sifresi-1");
+  const sir = yeniSir();
+  const cHavuz = await cihazEsle(o, patron, { ad: "Havuz 1", rol: "havuz", sir });
+  let sayac = 0;
+  const op = () => "yd69-deneme-" + ++sayac;
+  const post = (yol, veri = {}) => o.cagir("/api/yaghane/sira/" + yol, "POST", { op_id: op(), ...veri }, cHavuz.cerez);
+  async function baslat() {
+    const r = await o.cagir("/api/yaghane/sira", "POST", { op_id: op(), kasa: 5, kg: 500 }, ofis);
+    const id = r.body.id;
+    const bas = await post(id + "/baslat");
+    esit(bas.status, 200, "başlat");
+    return id;
+  }
+  const id = await baslat();
+  const bitir = govde => post(id + "/bitti", govde);
+  esit((await bitir()).status, 403, "kapalı");
+  const ac = await o.cagir("/api/yaghane/goz/ayar", "PUT", { acik: 1 }, patron);
+  esit(ac.status, 200, "ayar");
+  for (const alan of ["yag_kg", "dolum", "asit", "para", "tutar", "not", "baslat_op", "teslim", "serbest"]) {
+    for (const deger of [null, 0, "deneme", {}]) {
+      esit((await bitir({ [alan]: deger })).status, 403, alan);
+    }
+  }
+  for (const veri of [
+    { baslama: o.zaman() },
+    { kg: 500 },
+    { baslama: "serbest", kg: 500 },
+    { baslama: o.zaman(), kg: {} },
+    { baslama: null, kg: null },
+  ]) {
+    esit((await bitir(veri)).status, 403, "eksik veya geçersiz başlangıç ve kilo");
+  }
+  const kontrol = { baslama: o.zaman(), kg: 500 };
+  for (const goz_no of [1, 2]) {
+    const r = await post(id + "/goz/doldur", { baslama: o.zaman(), goz_no });
+    esit(r.status, 200, "doldur");
+  }
+  esit((await bitir(kontrol)).status, 403, "iki açık göz");
+  esit((await bitir()).status, 403, "yalnız kimlikle de iki göz bitirilemez");
+  const bosalt = await post(id + "/goz/bosalt", { baslama: o.zaman(), goz_no: 2 });
+  esit(bosalt.status, 200, "ikinci göz boşaldı");
+  esit((await bitir({ ...kontrol, kg: 501 })).status, 409, "eski kilo ile bitmez");
+  const op_id = op();
+  esit((await bitir({ ...kontrol, op_id })).status, 200, "tek göz");
+  esit((await bitir({ ...kontrol, op_id })).body.tekrar, true, "aynı işlem");
+  const ikinci = await baslat();
+  esit((await post(ikinci + "/bitti")).status, 200, "gözsüz");
+  const ucuncu = await baslat();
+  esit((await post(ucuncu + "/bitti", kontrol)).status, 200, "gözsüz başlangıç ve kilo ile");
+  const son = await baslat();
+  const dolum = await post(son + "/goz/doldur", { baslama: o.zaman(), goz_no: 3 });
+  esit(dolum.status, 200, "son işe tek göz");
+  esit((await post(son + "/bitti")).status, 200, "tek göz yalnız işlem kimliğiyle");
+}
+
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD11 cihaz kurulumu, eşleşme, yetki ve K7 (sunucu)");
 process.exit(bad ? 1 : 0);

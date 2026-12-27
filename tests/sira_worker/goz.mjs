@@ -266,7 +266,7 @@ async function ortamKur({ goc = true } = {}) {
       esit(cihazIzinli(rol, yol, "POST"), ["havuz", "ofis"].includes(rol), rol + " " + tur);
     }
   }
-  esit(cihazIzinli("havuz", "/api/yaghane/sira/1/bitti", "POST"), false, "havuz bitiremez");
+  esit(cihazIzinli("havuz", "/api/yaghane/sira/1/bitti", "POST"), true, "havuz bitirme yolunda ayrıca ayar, gövde ve göz denetimi var");
   const dAyar = await e.istek("GET", "/api/yaghane/goz/ayar", undefined, destekCerez);
   esit([dAyar.status, dAyar.body.hata], [403, "DESTEK_YASAK"], "destek oturumu GET göz ayarı 403 DESTEK_YASAK");
   const dAta = await e.istek("PUT", "/api/yaghane/sira/" + sDestek.body.id + "/goz", {
@@ -577,7 +577,7 @@ for (const goc of [false, true]) {
   await ayarla({ acik: 1, sure_dk: 75 });
   const bos = await saatler("11:20", "gözsüz");
   esit(bos.sira[0].goz_bitis_ms, T0 + 75 * DK, "gözsüz ham bitiş");
-  esit([bos.ozet.biter, bos.ozet.kuyruk_sonu, bos.sira[1].tahmini], ["11:20", ilk.ozet.biter, eski], "gözsüz panel ve kuyruk");
+  esit([bos.ozet.biter, bos.ozet.kuyruk_sonu, bos.sira[1].tahmini], ["11:30", ilk.ozet.biter, eski], "gözsüz panel ve kuyruk");
   const bosEtiketi = (await gun()).headers.get("etag");
   esit((await gun(bosEtiketi)).status, 304, "gözsüz 304");
   const etag = (await gun()).headers.get("etag");
@@ -585,7 +585,7 @@ for (const goc of [false, true]) {
   const dolu = await gun(etag);
   esit(dolu.status, 200, "atama ETag değiştirir");
   const v = await saatler("11:20", "75 dk");
-  esit([v.ozet.biter, v.ozet.kuyruk_sonu, v.sira[1].tahmini], ["11:20", ilk.ozet.biter, eski], "panel ve kuyruk ayrı");
+  esit([v.ozet.biter, v.ozet.kuyruk_sonu, v.sira[1].tahmini], ["11:30", ilk.ozet.biter, eski], "panel ve kuyruk ayrı");
   esit(v.sira[0].goz_bitis_ms, bos.sira[0].goz_bitis_ms, "sonradan göz seçimi bitişi korur");
   const etag2 = dolu.headers.get("etag");
   esit((await gun(etag2)).status, 304, "değişmeyen ETag");

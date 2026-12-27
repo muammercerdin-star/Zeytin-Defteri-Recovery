@@ -327,11 +327,12 @@ function havuzcuDom() {
   body.append(main, fisAlan);
   return { html, body, main };
 }
-function kurulum(ayar, depo, liste) {
+function kurulum(ayar, depo, liste, yenile) {
   const dom = havuzcuDom();
   const islemler = [];
   const veri = { gun: GUN, ayar, sira: liste, yaghane: { kisa_ad: "ortahan" } };
   const ist = istasyonKur({
+    yenile,
     depo,
     veri: () => veri,
     liste: () => liste,
@@ -364,20 +365,38 @@ function dugmeBul(metin) {
   const ayar = { istasyon: { goc: true, acik: true, havuz_sayisi: 1, goz_sayisi: 0 } };
   const liste = [satir(21, "sirada"), satir(22, "isleniyor"), satir(23, "sirada"), satir(24, "bitti", { yag_kg: 60 })];
   {
-    const ak = kurulum({ istasyon: { ...ayar.istasyon, goz_sayisi: 8 } }, bellekDepo({ zd_istasyon: "havuz" }), liste);
+    let okuma = 0;
+    let cevap;
+    const yenile = () => {
+      okuma++;
+      return new Promise(coz => {
+        cevap = coz;
+      });
+    };
+    const ak = kurulum({ istasyon: { ...ayar.istasyon, goz_sayisi: 8 } }, bellekDepo({ zd_istasyon: "havuz" }), liste, yenile);
     ak.veri.goz = { akis: true };
     ak.ist.ciz();
     okut("1021");
+    esit(okuma, 0, "yeni mal için yenileme beklenmez");
     esit(ak.islemler.map(x => x.govde), [{}], "Malaksör açıkken göz sorulmaz");
     check(document.getElementById("istasyon").textContent.includes("Sıra 21 · Havuzda"), "Havuz onayı");
     dugmeBul("Sonraki").tikla();
     for (const asama of ["havuzda", "malaksorde"]) {
-      liste[1].asama = asama;
+      liste[1].asama = asama === "havuzda" ? "malaksorde" : "havuzda";
       okut("1022");
+      check(!dugmeBul("Tamam"), "eski aşama yenileme öncesi gösterilmez");
+      cevap({ ...ak.veri, sira: [{ ...liste[1], asama }] });
+      await new Promise(coz => setImmediate(coz));
       const metin = asama === "havuzda" ? "zaten havuzda" : "zaten malaksörde";
       check(document.getElementById("istasyon").textContent.includes(metin), metin);
       dugmeBul("Tamam").tikla();
     }
+    okut("1022");
+    cevap(null);
+    await new Promise(coz => setImmediate(coz));
+    esit(document.querySelector(".istasyon-bilgi").textContent, "zaten işlemde", "yenileme başarısız");
+    esit(okuma, 3, "her çift okutmada tek yenileme");
+    dugmeBul("Tamam").tikla();
   }
 
   const k = kurulum(ayar, bellekDepo(), liste);

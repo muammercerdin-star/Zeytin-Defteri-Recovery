@@ -114,3 +114,4 @@ node --no-warnings tests/sira_web/yd64.mjs
 # YD68 — Havuz, malaksör, müşteri seçimi, son göz ve işlem kilitleri.
 node --no-warnings tests/sira_web/goz.mjs
 node --no-warnings tests/sira_web/goz_akis.mjs
+node --no-warnings tests/sira_web/yd69.mjs

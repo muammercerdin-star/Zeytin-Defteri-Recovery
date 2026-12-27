@@ -583,9 +583,14 @@ export function istasyonKur(b) {
 }
 
 export async function islemAsamasi(satir, yenile) {
-  const veri = await yenile().catch(() => null);
+  let veri;
+  try {
+    veri = await yenile?.();
+  } catch {
+    return "zaten işlemde";
+  }
   const yeni = veri?.sira?.find(s => s.id === satir.id && s.durum === "isleniyor");
-  if (!veri?.goz || !yeni?.asama) {
+  if (!veri?.goz || !["havuzda", "malaksorde"].includes(yeni?.asama)) {
     return "zaten işlemde";
   }
   return "zaten " + asama(yeni).toLocaleLowerCase("tr");
