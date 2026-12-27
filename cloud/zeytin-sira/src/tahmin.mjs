@@ -42,17 +42,38 @@ export function kalanKg(satir, kapasite, simdi) {
  * satirlar: {id, durum, konum, kg, baslama} (bitti/iptal yok sayılır).
  * Dönen: { byId: {id: {baslangic, bitis}}, kuyrukSonu, bekleyen, bekleyenKg }
  */
-export function tahminEt(satirlar, kapasite, simdi, goz = null) {
+export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null) {
   const k = kapasiteOf(kapasite);
   const isleniyor = satirlar.filter((s) => s.durum === "isleniyor");
   const sirada = satirlar.filter((s) => s.durum === "sirada");
   sirada.sort((a, b) => Number(a.konum) - Number(b.konum));
   const byId = {};
-  // Açık ayarda süre tüm sıkımlara uygulanır. Kuyruk yine kalan kiloya göre ilerler.
-  let sonBitis = simdi;
+  // Kuyruk her iki yolda da kalan kiloya göre ilerler.
+  let sonBitis = bosalan ? null : simdi;
   let kalan = 0;
   for (const s of isleniyor) {
     kalan += kalanKg(s, k, simdi);
+    if (bosalan) {
+      const acik = goz.atama.filter(a => a.sira_id === s.id);
+      const plan = Math.max(1, Math.round(s.kg / goz.hedef_kg), Math.ceil(s.kg / goz.en_cok_kg));
+      const dolum = (bosalan.get(s.id) || 0) + acik.length;
+      const belli = dolum >= plan && acik.length > 0 && acik.every(a => a.bitis_ms != null);
+      const bitis = belli ? Math.max(...acik.map(a => a.bitis_ms)) : null;
+      byId[s.id] = {
+        baslangic: s.baslama,
+        bitis,
+        akis: {
+          asama: acik.length ? "malaksorde" : "havuzda",
+          goz_dolum: dolum,
+          goz_plan: plan,
+          goz_bitis_ms: bitis,
+        },
+      };
+      if (belli) {
+        sonBitis = Math.max(sonBitis ?? bitis, bitis);
+      }
+      continue;
+    }
     const sure = goz ? goz.sure_dk * DAKIKA : (Number(s.kg) / k) * SAAT;
     const bitis = etkinBaslama(s, simdi) + sure;
     sonBitis = Math.max(sonBitis, bitis);
@@ -69,7 +90,7 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null) {
     imlec += sure;
     bekleyenKg += Number(s.kg);
   }
-  const panelSonu = goz ? Math.max(imlec, sonBitis) : imlec;
+  const panelSonu = bosalan && !sirada.length ? sonBitis : goz ? Math.max(imlec, sonBitis ?? imlec) : imlec;
   return { byId, panelSonu, kuyrukSonu: imlec, bekleyen: sirada.length, bekleyenKg };
 }
 

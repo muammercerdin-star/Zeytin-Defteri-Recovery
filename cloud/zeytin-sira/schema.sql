@@ -319,6 +319,23 @@ CREATE TABLE IF NOT EXISTS sira_goz (
   goz_no INTEGER NOT NULL CHECK (goz_no BETWEEN 1 AND 12),
   sira_id INTEGER NOT NULL CHECK (sira_id > 0),
   baslama INTEGER NOT NULL CHECK (baslama > 0),
+  dolum_ms INTEGER,
+  durak_baz_ms INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (yaghane_id, goz_no)
 );
 CREATE INDEX IF NOT EXISTS sira_goz_sira ON sira_goz (yaghane_id, sira_id);
+
+CREATE TABLE IF NOT EXISTS goz_gecmis (
+  id INTEGER PRIMARY KEY,
+  yaghane_id INTEGER NOT NULL,
+  sira_id INTEGER NOT NULL REFERENCES sira(id) ON DELETE CASCADE,
+  baslama INTEGER NOT NULL,
+  goz_no INTEGER NOT NULL CHECK (goz_no BETWEEN 1 AND 12),
+  dolum_ms INTEGER,
+  durak_baz_ms INTEGER NOT NULL,
+  kapanis_ms INTEGER NOT NULL,
+  bosaltma_geri_ms INTEGER,
+  neden TEXT NOT NULL CHECK (neden IN ('bosaldi','bitir','iptal','geri'))
+);
+CREATE INDEX IF NOT EXISTS goz_gecmis_is ON goz_gecmis(sira_id, yaghane_id, baslama);
+CREATE INDEX IF NOT EXISTS goz_gecmis_son ON goz_gecmis(yaghane_id, goz_no, id);

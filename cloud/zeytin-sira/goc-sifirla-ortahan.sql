@@ -37,6 +37,7 @@ DELETE FROM destek_talep WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_a
 DELETE FROM hata_kaydi WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
 DELETE FROM silinen_kullanici WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
 DELETE FROM sira_dolum WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
+DELETE FROM goz_gecmis WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
 DELETE FROM sira_goz WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');
 DELETE FROM sira_bidon WHERE sira_id IN (SELECT id FROM sira WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan'));
 DELETE FROM sira WHERE yaghane_id = (SELECT id FROM yaghane WHERE kisa_ad = 'ortahan');

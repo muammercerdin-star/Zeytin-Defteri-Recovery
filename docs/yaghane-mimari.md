@@ -1446,7 +1446,7 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 ## YD65 · Makine gözleri
 
-- Önce `goc-goz-panel.sql`, ardından `goc-sifirla-ortahan.sql` çalıştırılır. `goz_ayar` fabrika ayarını, `sira_goz` gözün sıra ve başlangıç zamanını tutar.
+- YD65 için `goc-goz-panel.sql` uygulanır. Güncel göç sırası YD68-A bölümündedir. `goz_ayar` fabrika ayarını, `sira_goz` gözün sıra ve başlangıç zamanını tutar.
 - Göz yalnız bağlı sıra `isleniyor` durumundaysa ve `baslama` eşleşiyorsa doludur. Başlat öncesinde sıra kimliğiyle alınan seçim, liste yenilendikten sonra kullanılır. Boş bırakılan elle seçime öneri yazılmaz.
 
 ## YD64 · Kısa kontrol (zs-101)
@@ -1464,3 +1464,22 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - Malaksör açıkken işlenen her işin ham bitişi etkin başlama + sıkım süresidir. Sonradan göz seçmek saati değiştirmez. 304 yenilemesi aynı ham bitişi kullanır.
 - Arada tahmin gizlenir. Bekleyenlerin başlangıcı ve yeni müşteri saati kapasiteye göre hesaplanır. Ayar kapalıysa veya göç yoksa iş bitişinde de kapasite kullanılır.
+
+## YD68-A · Her gözün kendi saati
+
+### Göç ve geri dönüş
+
+1. Yedek alıp aktif atamaları fabrika, sıra, başlama ve göz numarasıyla karşılaştırmak için kaydet. Yazıcıları geçiş sırasında durdur.
+2. Mevcut kurulumda önce `goc-durakla.sql`, `goc-durakla-2.sql` ve `goc-goz-panel.sql` ön koşullarını doğrula. ETag için `goc-sorgu-yuku.sql` hazır olmalı. Eksik göçleri tamamla.
+3. `goc-goz-akis.sql` dosyasını bir kez uygula. Kısmi uygulamada sütunları ve iki indeksi denetleyip yalnız eksik adımları tamamla. Yeni kurulumda `schema.sql` göz tablolarını içerir. Göz göçlerini tekrar uygulama. `sira.durak_ms` için yine `goc-durakla-2.sql` gerekir.
+4. Güncel Worker'ı şema önbelleği yenilenecek şekilde başlat. Malaksör ayarı zaten açık olan fabrikalarda geçiş hemen etkilidir. İlk `/gun` isteğini ETag göndermeden yapıp atamaları karşılaştır. Geri dönüş için ayarı kapat, tabloları koru. Eski Worker'a dönmeden önce açık gözleri uzlaştır.
+5. `goc-sifirla-ortahan.sql` yalnız pilot öncesi deneme verisini siler. Bu betik artık göz akışı göçünü gerektirir ve geçişin parçası değildir.
+
+### İşlem ve saat
+
+- Ofis ve havuz cihazı `POST /api/yaghane/sira/:id/goz/{doldur,bosalt,geri}` uçlarına `op_id`, `baslama`, `goz_no` yollar. Destek giremez. Havuz cihazı işi bitiremez. Göç eksikse yeni uçlar 503, ayar kapalıysa 409 verir. Mevcut PUT listedeki gözleri korur, çıkarılanları geri alınmış sayar.
+- Aynı fabrika ve aynı başlangıçtaki işlenen iş gözü tutar. Bitirme ve iptal atamayı yerinde bırakır. Yeniden dolumda eski kapanış saati `sira.bitis` olur. Başlatması geri alınan işin eski ataması geçmiş üretmez.
+- Boşaltılan çevrim `bosaldi` olarak sayılır. Son dolumu veya boşaltmayı 30 dakika içinde geri almak mümkündür. Boşaltma geri alınırsa ilk saat ve ara bazı döner. Geçmişte neden `geri` olur ve `bosaltma_geri_ms` ikinci geri almayı engeller. Geçmişte yalnız kimlikler, göz numarası, saatler, ara süresi ve neden tutulur. Sıra silinince yabancı anahtar geçmişi de siler.
+- Ham bitiş, doluma sıkım süresi ile dolumdan sonraki ara toplamı eklenerek bulunur. Eski NULL dolumda başlangıç kullanılır. Arada dolum yapılırsa o ana kadar işle örtüşen ara baza girer. Açık arada bitiş gösterilmez.
+- Plan `max(1, round(kg/hedef_kg), ceil(kg/en_cok_kg))`. Açık gözler ve gerçek boşaltmalar plana ulaşınca son açık gözün olgunlaşması işin bitişidir. Açık göz yoksa saat yine boştur. Panel yalnız bilinen bitişleri ve varsa bekleyenlerin kuyruk sonunu kullanır. Bekleyen ve yeni müşteri hesabı değişmez.
+- `/gun` geçmiş sayımını yalnız ayar açıkken işlenen iş varsa atama sorgusuyla birlikte okur. İşlenen satırda `asama`, `goz_plan`, `goz_dolum` ve `goz_bitis_ms` bulunur. Çiftçiye yalnız kendi aşaması ve varsa yuvarlanmış bitişi gider. İstemci panelinin zs-103 sürümü 304 sonrası boş saati yeniden hesaplayabilir. Panel güncellemesine kadar bu sınırlamayı dikkate al.

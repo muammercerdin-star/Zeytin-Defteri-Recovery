@@ -122,10 +122,20 @@ function ciz(v) {
     $("saat-etiket").textContent = "Zeytininizin sıkılacağı saat";
     $("saat").textContent = gunluSaat(v.tahmini) + " civarı";
   } else if (v.durum === "isleniyor") {
-    $("baslik").textContent = "Zeytininiz şu an işleniyor";
+    let baslik = "Zeytininiz şu an işleniyor";
+    if (v.asama === "havuzda") {
+      baslik = "Zeytininiz havuzda";
+    } else if (v.asama === "malaksorde") {
+      baslik = "Zeytininiz malaksörde yoğruluyor";
+    }
+    $("baslik").textContent = baslik;
     $("onunde").textContent = "";
     $("saat-etiket").textContent = "Tahmini bitiş";
-    $("saat").textContent = gunluSaat(v.biter) + " civarı";
+    $("saat").textContent = v.biter ? gunluSaat(v.biter) + " civarı" : "";
+    if (!v.biter && v.asama) {
+      goster("saat-kutu", false);
+      $("onunde").textContent = "Bitiş saati, zeytininizin tamamı malaksöre girince burada görünür.";
+    }
   } else if (v.durum === "bitti") {
     $("baslik").textContent = v.teslim ? "Yağınız teslim edildi" : olculuyor ? "Sıkım bitti · yağınız ölçülüyor" : "Bitti · yağınız hazır";
     if (v.yag_kg) {

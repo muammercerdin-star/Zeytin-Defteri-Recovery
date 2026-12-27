@@ -580,3 +580,16 @@ export async function gocGozVar(db) {
   }
   return true;
 }
+
+/** YD68-A yalnız sabit başlama ve eksiksiz göz geçmişiyle çalışır. */
+export async function gocGozAkisVar(db) {
+  const alanlar = [
+    "sira.durak_ms", "yaghane.duraklama", "sira_goz.dolum_ms", "sira_goz.durak_baz_ms",
+    "goz_gecmis.id", "goz_gecmis.yaghane_id", "goz_gecmis.sira_id", "goz_gecmis.baslama",
+    "goz_gecmis.goz_no", "goz_gecmis.dolum_ms", "goz_gecmis.durak_baz_ms",
+    "goz_gecmis.kapanis_ms", "goz_gecmis.neden", "goz_gecmis.bosaltma_geri_ms",
+  ];
+  await semaHazirla(db);
+  const sutunlar = sutunKumesi(db);
+  return alanlar.every(alan => sutunlar.has(alan));
+}

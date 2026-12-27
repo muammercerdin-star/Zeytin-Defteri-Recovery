@@ -1,7 +1,8 @@
 // YD65 — Makine göz ayarı ve aktif sıkım gözü ataması (goc-goz-panel.sql).
 // Ana kural: Başlat, bitir, iptal, geri al, bakım, SMS ve rapor değişmez.
 // Göz, yalnız bağlı sıra hâlâ 'isleniyor' VE sira.baslama = sira_goz.baslama ise doludur; bitir/iptalde silme yazılmaz.
-import { gocGozVar } from "./sema.mjs";
+import { akisYazilari } from "./gozAkis.mjs";
+import { gocGozAkisVar, gocGozVar } from "./sema.mjs";
 import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 
 export const VARSAYILAN_GOZ_AYAR = {
@@ -66,7 +67,7 @@ async function gozAyariOku(db, yaghaneId) {
  * Yalnız göç varsa VE ayar açıksa { goz: { adet, hedef_kg, en_cok_kg, sure_dk, atama } } döner; değilse {}.
  * Ad hiçbir zaman gönderilmez.
  */
-export async function gozGunAlani(db, yaghaneId) {
+export async function gozGunAlani(db, yaghaneId, aktif, duraklama) {
   if (!(await gocGozVar(db))) {
     return {};
   }
@@ -78,22 +79,41 @@ export async function gozGunAlani(db, yaghaneId) {
     return {};
   }
   const adet = Number(r.adet);
-  const atamaSorgu = await db
-    .prepare(
-      "SELECT g.goz_no, g.sira_id " +
-        "FROM sira_goz g " +
-        "JOIN sira s ON s.id = g.sira_id AND s.yaghane_id = g.yaghane_id " +
-        "WHERE g.yaghane_id = ? AND g.goz_no <= ? AND s.durum = 'isleniyor' AND s.baslama = g.baslama " +
-        "ORDER BY g.goz_no ASC"
-    )
-    .bind(yaghaneId, adet)
-    .all();
-  const satirlar = atamaSorgu.results || [];
+  const akis = aktif && await gocGozAkisVar(db);
+  const saatler = akis ? ", COALESCE(g.dolum_ms, s.baslama) AS dolum_ms, g.durak_baz_ms, s.durak_ms " : "";
+  // Tek okumada say ve ata. Araya bir boşaltma girip aynı dolumu iki kere saydırmasın.
+  const sayim = akis
+    ? "UNION ALL SELECT NULL, s.id, NULL, NULL, NULL, COUNT(h.id) FROM sira s " +
+      "LEFT JOIN goz_gecmis h ON h.sira_id=s.id AND h.yaghane_id=s.yaghane_id " +
+      "AND h.baslama=s.baslama AND h.neden='bosaldi' " +
+      "WHERE s.yaghane_id=? AND s.durum='isleniyor' GROUP BY s.id "
+    : "";
+  const bag = akis ? [yaghaneId, adet, yaghaneId] : [yaghaneId, adet];
+  const atamaSorgu = await db.prepare(
+    "SELECT g.goz_no, g.sira_id " + saatler + (akis ? ", NULL AS bosalan " : "") +
+    "FROM sira_goz g JOIN sira s ON s.id=g.sira_id AND s.yaghane_id=g.yaghane_id " +
+    "WHERE g.yaghane_id=? AND g.goz_no<=? AND s.durum='isleniyor' AND s.baslama=g.baslama " +
+    sayim + "ORDER BY 1 ASC"
+  ).bind(...bag).all();
+  const satirlar = [];
+  const bosalan = akis ? new Map() : null;
+  for (const satir of atamaSorgu.results) {
+    if (satir.goz_no == null) {
+      bosalan.set(satir.sira_id, satir.bosalan);
+    } else {
+      satirlar.push(satir);
+    }
+  }
   const atama = satirlar.map((satir) => ({
     goz_no: Number(satir.goz_no),
     sira_id: Number(satir.sira_id),
+    ...(akis ? {
+      dolum_ms: satir.dolum_ms,
+      bitis_ms: duraklama ? null : satir.dolum_ms + r.sure_dk * 60000 + satir.durak_ms - satir.durak_baz_ms,
+    } : {}),
   }));
   return {
+    bosalan,
     goz: {
       adet,
       hedef_kg: Number(r.hedef_kg),
@@ -266,31 +286,47 @@ async function islemHatasiKaydet(db, yaghaneId, op, durum, sonuc, simdi) {
  * ve seçilen gözlerin başka aktif işte olmaması SQL kısıtlarıyla denetlenir. Koşul tutmazsa tüm batch ROLLBACK olur:
  * hiçbir göz yazılmaz ve varsa eski atama aynen kalır.
  */
-async function siraGozAta(request, env, simdi, siraId, yardim) {
+async function siraGozAta(request, env, simdi, siraId, yardim, tur = null) {
   const { Hata, json, govdeOku, oturumGerekli } = yardim;
   const o = await oturumGerekli(request, env, simdi);
   if (o.destek) {
     throw new Hata(403, "DESTEK_YASAK", DESTEK_GOZ_MESAJ);
   }
   await gocGozGerekli(env.DB, Hata);
+  const akis = await gocGozAkisVar(env.DB);
+  if (tur && !akis) {
+    throw new Hata(503, "GOC_GEREKLI", "Göz akışı için goc-goz-akis.sql gerekli.");
+  }
   const veri = await govdeOku(request);
   const op = veri.op_id;
   if (typeof op !== "string" || !OP_DESENI.test(op)) {
     throw new Hata(400, "GECERSIZ_ISTEK", "İşlem kimliği eksik.");
   }
+  function tekrarla(kayit) {
+    const kayitli = JSON.parse(kayit.sonuc);
+    if (tur && !kayitli.hata && (
+      kayitli.id !== siraId || kayitli.islem !== tur ||
+      kayitli.goz_no !== Number(veri.goz_no) || kayitli.baslama !== Number(veri.baslama)
+    )) {
+      throw new Hata(409, "CAKISMA", "Bu işlem kimliği başka bir istekte kullanıldı.");
+    }
+    return json({ ...kayitli, tekrar: true }, Number(kayit.durum));
+  }
   const once = await islemKaydiOku(env.DB, o.yaghane_id, op);
   if (once) {
-    const kayitli = JSON.parse(once.sonuc);
-    return json({ ...kayitli, tekrar: true }, Number(once.durum));
+    return tekrarla(once);
   }
   let baslama;
   let temiz;
   try {
+    if (tur && (typeof veri.goz_no === "object" || typeof veri.baslama === "object")) {
+      throw new Hata(400, "GECERSIZ_ISTEK", "Başlama ve göz numarası sayı olmalı.");
+    }
     baslama = tamSayiOku(veri.baslama, 1, 9999999999999);
     if (baslama === null) {
       throw new Hata(400, "GECERSIZ_ISTEK", "Başlama zamanı geçersiz.");
     }
-    temiz = gozListesiDogrula(veri.gozler, Hata);
+    temiz = gozListesiDogrula(tur ? [veri.goz_no] : veri.gozler, Hata);
   } catch (e) {
     if (e instanceof Hata && e.durum >= 400 && e.durum < 500) {
       const hataSonuc = { hata: e.kod, mesaj: e.mesaj, ...e.ek };
@@ -298,7 +334,9 @@ async function siraGozAta(request, env, simdi, siraId, yardim) {
     }
     throw e;
   }
-  const sonuc = { id: siraId, baslama, gozler: temiz };
+  const sonuc = tur
+    ? { id: siraId, baslama, goz_no: temiz[0], islem: tur }
+    : { id: siraId, baslama, gozler: temiz };
   const enBuyukGoz = temiz.length > 0 ? temiz[temiz.length - 1] : 1;
   const sorgular = [
     env.DB.prepare(
@@ -311,22 +349,31 @@ async function siraGozAta(request, env, simdi, siraId, yardim) {
         "AND s.id = ? AND s.durum = 'isleniyor' AND s.baslama = ?" +
         ")"
     ).bind(o.yaghane_id, siraId, baslama, o.yaghane_id, enBuyukGoz, siraId, baslama),
-    env.DB.prepare("DELETE FROM sira_goz WHERE yaghane_id = ? AND sira_id = ?").bind(o.yaghane_id, siraId),
   ];
-  for (const gozNo of temiz) {
-    sorgular.push(
-      env.DB.prepare(
-        "INSERT INTO sira_goz (yaghane_id, goz_no, sira_id, baslama) " +
-          "VALUES (?, CASE WHEN NOT EXISTS (" +
-          "SELECT 1 FROM sira_goz g " +
-          "JOIN sira s ON s.id = g.sira_id AND s.yaghane_id = g.yaghane_id " +
-          "WHERE g.yaghane_id = ? AND g.goz_no = ? AND g.sira_id != ? " +
-          "AND s.durum = 'isleniyor' AND s.baslama = g.baslama" +
-          ") THEN ? ELSE NULL END, ?, ?) " +
-          "ON CONFLICT(yaghane_id, goz_no) DO UPDATE SET " +
-          "sira_id = excluded.sira_id, baslama = excluded.baslama"
-      ).bind(o.yaghane_id, o.yaghane_id, gozNo, siraId, gozNo, siraId, baslama)
-    );
+  if (akis) {
+    const yazilar = await akisYazilari(env.DB, o.yaghane_id, siraId, baslama, temiz, tur, simdi);
+    sorgular.push(...yazilar);
+  } else {
+    // Eski şemada da yalnız listeden çıkan gözleri bırak.
+    sorgular.push(env.DB.prepare(
+      "DELETE FROM sira_goz WHERE yaghane_id=? AND sira_id=? AND goz_no NOT IN (SELECT value FROM json_each(?))"
+    ).bind(o.yaghane_id, siraId, JSON.stringify(temiz)));
+    for (const gozNo of temiz) {
+      sorgular.push(
+        env.DB.prepare(
+          "INSERT INTO sira_goz (yaghane_id, goz_no, sira_id, baslama) " +
+            "VALUES (?, CASE WHEN NOT EXISTS (" +
+            "SELECT 1 FROM sira_goz g " +
+            "JOIN sira s ON s.id = g.sira_id AND s.yaghane_id = g.yaghane_id " +
+            "WHERE g.yaghane_id = ? AND g.goz_no = ? AND g.sira_id != ? " +
+            "AND s.durum = 'isleniyor' AND s.baslama = g.baslama" +
+            ") THEN ? ELSE NULL END, ?, ?) " +
+            "ON CONFLICT(yaghane_id, goz_no) DO UPDATE SET " +
+            "sira_id = excluded.sira_id, baslama = excluded.baslama " +
+            "WHERE sira_goz.sira_id<>excluded.sira_id OR sira_goz.baslama<>excluded.baslama"
+        ).bind(o.yaghane_id, o.yaghane_id, gozNo, siraId, gozNo, siraId, baslama)
+      );
+    }
   }
   const surumSorgu = await veriSurumSorgusu(env.DB, o.yaghane_id);
   if (surumSorgu) {
@@ -345,15 +392,14 @@ async function siraGozAta(request, env, simdi, siraId, yardim) {
     return json(sonuc, 200);
   } catch (err) {
     const ileti = String((err && err.message) || "");
-    if (/UNIQUE constraint failed:\s*islem_kaydi/i.test(ileti)) {
+    if (tur || /UNIQUE constraint failed:\s*islem_kaydi/i.test(ileti)) {
       const kazanan = await islemKaydiOku(env.DB, o.yaghane_id, op);
       if (kazanan) {
-        const kayitli = JSON.parse(kazanan.sonuc);
-        return json({ ...kayitli, tekrar: true }, Number(kazanan.durum));
+        return tekrarla(kazanan);
       }
     }
     if (/NOT NULL constraint failed/i.test(ileti)) {
-      const doluGozler = await doluGozleriBul(env.DB, o.yaghane_id, siraId, temiz);
+      const doluGozler = tur ? temiz : await doluGozleriBul(env.DB, o.yaghane_id, siraId, temiz);
       const mesaj = doluGozler.length
         ? "Seçilen göz dolu: Göz " + doluGozler.join(", ") + "."
         : "Seçilen gözlerden biri başka sıkımda dolu.";
@@ -381,6 +427,10 @@ export async function gozIstegi(yol, yontem, request, env, simdi, yardim) {
       return gozAyarYaz(request, env, simdi, yardim);
     }
     return null;
+  }
+  const tek = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/goz\/(doldur|bosalt|geri)$/.exec(yol);
+  if (tek && yontem === "POST") {
+    return siraGozAta(request, env, simdi, Number(tek[1]), yardim, tek[2]);
   }
   const eslesme = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/goz$/.exec(yol);
   if (eslesme && yontem === "PUT") {

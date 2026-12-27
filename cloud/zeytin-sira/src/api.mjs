@@ -465,8 +465,8 @@ function sirala(satirlar) {
 async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
   const duraklama = await duraklamaOku(db, o.yaghane_id, ySatir);
   const aktif = satirlar.some(s => s.durum === "isleniyor");
-  const gozGun = ySatir || (aktif && !duraklama) ? await gozGunAlani(db, o.yaghane_id) : {};
-  const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi, gozGun.goz);
+  const { bosalan, ...gozGun } = ySatir || aktif ? await gozGunAlani(db, o.yaghane_id, aktif, duraklama) : {};
+  const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi, gozGun.goz, bosalan);
   let islenenKg = 0;
   let yagKg = 0;
   // YD19.3: işlenen kilo ve yağ bitiş gününe yazılır (geliş gününe değil).
@@ -482,8 +482,11 @@ async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
     if (tah && s.durum === "sirada") {
       tahmini = gosterilenGun(tah.baslangic, simdi);
     }
-    if (tah && s.durum === "isleniyor") {
+    if (tah?.bitis != null && s.durum === "isleniyor") {
       tahmini = gosterilenGun(tah.bitis, simdi);
+    }
+    if (t.byId[s.id]?.akis) {
+      return { ...s, tahmini, ...t.byId[s.id].akis };
     }
     if (tah?.gozBitis) {
       return { ...s, tahmini, goz_bitis_ms: tah.gozBitis };
@@ -491,7 +494,7 @@ async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
     return { ...s, tahmini };
   });
   let biter = null;
-  if (!duraklama && (t.bekleyen > 0 || aktif)) {
+  if (!duraklama && t.panelSonu != null && (t.bekleyen > 0 || aktif)) {
     biter = gosterilenGun(t.panelSonu, simdi);
   }
   return { gozGun, duraklama, t, islenenKg, yagKg, sira, biter };
@@ -4725,8 +4728,10 @@ async function ciftciDurumu(env, token, simdi) {
     .all();
   const satirlar = aktif.results || [];
   const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
-  const { goz } = !duraklama && s.durum === "isleniyor" ? await gozGunAlani(env.DB, s.yaghane_id) : {};
-  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi, goz);
+  const { goz, bosalan } = s.durum === "isleniyor"
+    ? await gozGunAlani(env.DB, s.yaghane_id, true, duraklama)
+    : {};
+  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi, goz, bosalan);
   const tah = t.byId[s.id];
   const body = {
     fabrika: s.fabrika,
@@ -4756,11 +4761,14 @@ async function ciftciDurumu(env, token, simdi) {
   body.ucret_kg = fiyat;
   body.ucret = fiyat !== null ? yuvarla2(Number(s.kg) * fiyat) : null;
   // Duraklama (arıza/mola): saat verilmez, "kısa ara" denir. Ne zaman başladığı söylenir (kişisel veri değil).
+  if (tah?.akis) {
+    body.asama = tah.akis.asama;
+  }
   body.duraklama = duraklama ? saatDakika(duraklama) : null;
   if (tah && s.durum === "sirada" && !duraklama) {
     body.tahmini = gosterilenGun(tah.baslangic, simdi);
   }
-  if (tah && s.durum === "isleniyor" && !duraklama) {
+  if (tah?.bitis != null && s.durum === "isleniyor" && !duraklama) {
     body.biter = gosterilenGun(tah.bitis, simdi);
   }
   // Çiftçi sayfası bildirim düğmesini bununla kurar: açık VAPID anahtarı sır değildir. Kapalıysa düğme gösterilmez.
@@ -4794,15 +4802,15 @@ async function ciftciListesi(env, token, simdi) {
   const satirlar = r.results || [];
   const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
   const aktif = satirlar.some(x => x.durum === "isleniyor");
-  const { goz } = !duraklama && aktif ? await gozGunAlani(env.DB, s.yaghane_id) : {};
-  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi, goz);
+  const { goz, bosalan } = !duraklama && aktif ? await gozGunAlani(env.DB, s.yaghane_id, true, duraklama) : {};
+  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi, goz, bosalan);
   const liste = sirala(satirlar).map((x) => {
     const tah = duraklama ? null : t.byId[x.id];
     let saat = null;
     if (tah && x.durum === "sirada") {
       saat = gosterilenGun(tah.baslangic, simdi);
     }
-    if (tah && x.durum === "isleniyor") {
+    if (tah?.bitis != null && x.durum === "isleniyor") {
       saat = gosterilenGun(tah.bitis, simdi);
     }
     return {
