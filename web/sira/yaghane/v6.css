@@ -282,8 +282,12 @@ html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar {
 }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > * { min-width: 0; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > div:has(#y-ad) { order: 1; }
-html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > div:has(.kap-sec) { order: 2; }
-html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-kasa-kutu { order: 3; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > div:has(.kap-sec) { order: 3; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-kasa-kutu { order: 2; }
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-ad-gizli-kutu,
+html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-uretici-secili {
+  order: 2;
+}
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > div:has(#y-kg) { order: 4; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-box-kutu { order: 4; }
 html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #yk-kutu { order: 5; }
@@ -924,16 +928,13 @@ html.yeni-panel.v6 #v6-gunsonu-serit.tamam p,
 html.yeni-panel.v6 #v6-gunsonu-serit.tamam strong { color: #24552a; }
 @media (min-width: 1201px) {
   html.yeni-panel.v6 body.ofis40 #yeni-form.v6-yeni-form > .ayarlar {
-    grid-template-columns: repeat(2, minmax(0, 3fr)) minmax(270px, 4fr);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(125px, 1fr) minmax(270px, 4fr);
     gap: 8px 16px;
   }
-  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > * { grid-column: 1 / 3; }
-  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #v6-yeni-onizleme { grid-column: 3; }
-  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-kasa-kutu { grid-column: 1; }
-  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar:has(#y-kasa-kutu:not(.gizli)) > div:has(#y-kg) {
-    grid-column: 2;
-    order: 3;
-  }
+  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > * { grid-column: 1 / 4; }
+  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #v6-yeni-onizleme { grid-column: 4; }
+  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > div:has(#y-ad) { grid-column: 1 / 3; }
+  html.yeni-panel.v6 #yeni-form.v6-yeni-form > .ayarlar > #y-kasa-kutu { grid-column: 3; }
 }
 @media (max-width: 1200px) {
   html.yeni-panel.v6 #yeni-form.v6-yeni-form .kap-sec.kap-dort {

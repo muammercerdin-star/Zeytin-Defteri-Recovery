@@ -156,6 +156,7 @@ function secimGrubu(etiketMetni, sinif, secenekler, secili, sec) {
         x.setAttribute("aria-pressed", x === b ? "true" : "false");
       }
       sec(deger);
+      b.dispatchEvent(new Event("input", { bubbles: true }));
     });
     b.dataset.deger = deger;
     b.setAttribute("aria-pressed", deger === secili ? "true" : "false");
@@ -1337,7 +1338,7 @@ export function hizliMasraf(gun) {
       mesaj(kurus === null ? "Tutarı TL olarak yaz (örn. 1.800)." : sonuc.hata, "hata");
       return;
     }
-    if (!tutarOnayla(form, kaydet, kurus, buyukTutarSorusu(kurus, tlYaz(kurus)))) {
+    if (!tutarOnayla(form, kaydet, kurus, buyukTutarSorusu(kurus, tlYaz(kurus)), olay.submitter)) {
       return;
     }
     const iz = JSON.stringify(sonuc.nesne);
@@ -1412,7 +1413,7 @@ function girisFormu(gun) {
       mesaj(kurus === null ? "Tutarı TL olarak yaz." : sonuc.hata, "hata");
       return;
     }
-    if (!tutarOnayla(form, kaydet, kurus, buyukTutarSorusu(kurus, tlYaz(kurus)))) {
+    if (!tutarOnayla(form, kaydet, kurus, buyukTutarSorusu(kurus, tlYaz(kurus)), olay.submitter)) {
       return;
     }
     const iz = JSON.stringify(sonuc.nesne);

@@ -130,6 +130,9 @@ function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
     a.addEventListener("click", () => {
       if (ek.href === "#bitenler" && $("bitenler")) {
         $("bitenler").open = true;
+        if (ek.teslimSiraId) {
+          teslimGeriSorusuAc(ek.teslimSiraId);
+        }
       }
       if (ek.tikla) {
         ek.tikla();
@@ -810,6 +813,31 @@ function bittiYap(s, dugmeEl = null) {
   const yol = "/api/yaghane/sira/" + s.id + "/";
   const kontrol = { baslama: s.baslama, kg: s.kg };
   return islem(yol + "bitti", kontrol, "Bitti · kod " + s.kod, dugmeEl);
+}
+
+function teslimGeriSorusuAc(id) {
+  const ac = async () => {
+    if (location.hash !== "#bitenler") {
+      return;
+    }
+    siraSuzgeciSifirla();
+    durum.menu = id;
+    await ciz(true);
+    requestAnimationFrame(() => {
+      if (location.hash !== "#bitenler") {
+        return;
+      }
+      const satir = document.querySelector('#biten-tablo tr[data-sira-id="' + id + '"]');
+      const alan = satir?.querySelector(".teslim-geri");
+      alan?.querySelector(":scope > button:only-child")?.click();
+      (alan || satir)?.scrollIntoView({ block: "center" });
+    });
+  };
+  if (location.hash === "#bitenler") {
+    void ac();
+  } else {
+    window.addEventListener("hashchange", ac, { once: true });
+  }
 }
 
 function bitenYaginaOdaklan(id) {
@@ -1705,7 +1733,10 @@ function yagFormu(s, yol) {
     const r = await islem(yol + "yag", veri, "Yağ · kod " + s.kod, kaydet);
     if (r?.status >= 200 && r.status < 300 && !s.teslim) {
       const ek = {
+        uyariKaynak: "yag-kaydi",
+        siraId: s.id,
         teslimAc: () => {
+          uyariKaldir("yag-kaydi", s.id);
           const guncel = durum.veri.sira.find(x => x.id === s.id);
           if (!guncel || guncel.teslim || !guncel.yag_kg) {
             mesajGoster("Sıra değişti. Listeyi kontrol edin.", "uyari");
@@ -1723,7 +1754,8 @@ function yagFormu(s, yol) {
           }
         },
       };
-      mesajGoster("Yağ kaydedildi.", "bilgilendirme", ek);
+      const kisi = durum.adMap.get(s.id) || "Kod " + s.kod;
+      mesajGoster(kisi + " · " + yagMiktar(yag, birimAdi) + " kaydedildi.", "bilgilendirme", ek);
     }
   });
   return form;
@@ -2788,7 +2820,7 @@ function yeniAdOneriKur() {
   gizli.type = "checkbox";
   gizli.id = "y-ad-gizli";
   gizliKutu.append(gizli, el("span", null, "TV'de adı görünmesin (yalnız kod yazar)"));
-  adGiris.after(secili, oneriler, ayni, gizliKutu);
+  adGiris.after(oneriler, ayni);
   const alan = el("div", "gizli");
   alan.id = "y-koy-kutu";
   const etiket = el("label", null, "Köy (isteğe bağlı)");
@@ -2798,7 +2830,29 @@ function yeniAdOneriKur() {
   koy.maxLength = 40;
   koy.autocomplete = "off";
   alan.append(etiket, koy);
-  adGiris.parentElement.after(alan);
+  adGiris.parentElement.after(alan, $("y-kasa-kutu"), gizliKutu, secili);
+  koy.addEventListener("input", ayniIsimNotuCiz);
+  adGiris.setAttribute("role", "combobox");
+  adGiris.setAttribute("aria-controls", oneriler.id);
+  adGiris.setAttribute("aria-expanded", "false");
+  adGiris.addEventListener("keydown", olay => {
+    const secenekler = [...oneriler.children];
+    if (!secenekler.length) {
+      return;
+    }
+    const i = secenekler.findIndex(b => b.getAttribute("aria-selected") === "true");
+    if (olay.key === "Enter" && i >= 0) {
+      olay.preventDefault();
+      secenekler[i].click();
+    } else if (olay.key === "ArrowDown" || olay.key === "ArrowUp") {
+      olay.preventDefault();
+      const son = secenekler.length - 1;
+      const hedef = olay.key === "ArrowDown" ? (i === son ? 0 : i + 1) : (i <= 0 ? son : i - 1);
+      secenekler.forEach((b, j) => b.setAttribute("aria-selected", String(j === hedef)));
+      adGiris.setAttribute("aria-activedescendant", secenekler[hedef].id);
+      secenekler[hedef].scrollIntoView({ block: "nearest" });
+    }
+  });
   yeniKoyGoster();
   // YD34: ofis.html gövdesi değişmez; 60 harf sınırı buradan bağlanır.
   adKutusuBagla(adGiris);
@@ -2823,9 +2877,20 @@ function ayniIsimNotuCiz() {
     ? durum.veri.sira.find((s) => (s.durum === "sirada" || s.durum === "isleniyor") && aramaAnahtari(durum.adMap.get(s.id) || "") === ad)
     : null;
   not.classList.toggle("gizli", !satir);
-  not.textContent = satir
-    ? "Bu isim zaten " + (satir.durum === "isleniyor" ? "işleniyor" : "sırada") + ": sıra " + satir.sira_no + " · kod " + satir.kod + " · " + kg(satir.kg) + ". İkinci kez zeytin getirdiyse devam et."
-    : "";
+  if (!satir) {
+    not.textContent = "";
+    return;
+  }
+  const koy = satir.uretici_id && ureticiListesiAl().find(u => Number(u.id) === Number(satir.uretici_id))?.koy;
+  const konum = satir.durum === "isleniyor" ? "işleniyor" : "sırada";
+  const yazilan = aramaAnahtari($("y-koy")?.value || "");
+  if (koy && yazilan && yazilan !== aramaAnahtari(koy)) {
+    not.textContent = "Aynı isimde başka köyden biri " + konum + ": " + koy + ", sıra " + satir.sira_no + ".";
+    return;
+  }
+  const yer = koy ? koy + ", " : "";
+  not.textContent = "Bu isim zaten " + konum + ": " + yer + "sıra " + satir.sira_no +
+    " · kod " + satir.kod + " · " + kg(satir.kg) + ". İkinci kez zeytin getirdiyse devam et.";
 }
 
 function yeniUreticiRozetCiz() {
@@ -2863,6 +2928,8 @@ function yeniAdOnerileriCiz() {
     return;
   }
   kutu.textContent = "";
+  adGiris.removeAttribute("aria-activedescendant");
+  adGiris.setAttribute("aria-expanded", "false");
   if (durum.yeniUretici && durum.yeniUretici.id) {
     kutu.classList.add("gizli");
     return;
@@ -2876,9 +2943,12 @@ function yeniAdOnerileriCiz() {
     const etiket = u.ad + (u.koy ? " · " + u.koy : "");
     const b = dugme(etiket, "kucuk yeni-ad-oneri", () => yeniUreticiSec({ id: u.id, ad: u.ad, koy: u.koy || "" }));
     b.setAttribute("role", "option");
+    b.tabIndex = -1;
+    b.id = "y-oneri-" + u.id;
     b.dataset.ureticiId = String(u.id);
     kutu.append(b);
   }
+  adGiris.setAttribute("aria-expanded", "true");
   kutu.classList.remove("gizli");
 }
 
@@ -2893,8 +2963,14 @@ function yeniUreticiSec(u) {
   if ($("y-ad") && u.ad) {
     $("y-ad").value = String(u.ad);
   }
-  ayniIsimNotuCiz();
   yeniUreticiRozetCiz();
+  ayniIsimNotuCiz();
+  onerileriKapat();
+}
+
+function onerileriKapat() {
+  $("y-ad")?.removeAttribute("aria-activedescendant");
+  $("y-ad")?.setAttribute("aria-expanded", "false");
   const kutu = $("y-ad-oneriler");
   if (kutu) {
     kutu.textContent = "";
@@ -2926,11 +3002,7 @@ function yeniUreticiTemizle() {
   if ($("y-ad-sirada")) {
     $("y-ad-sirada").classList.add("gizli");
   }
-  const kutu = $("y-ad-oneriler");
-  if (kutu) {
-    kutu.textContent = "";
-    kutu.classList.add("gizli");
-  }
+  onerileriKapat();
 }
 
 /**

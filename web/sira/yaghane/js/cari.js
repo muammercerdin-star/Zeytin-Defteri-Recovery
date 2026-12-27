@@ -788,6 +788,9 @@ export function tamamiOdeme(toplam, sekil) {
   if (sekil === "veresiye") {
     return { nakit: 0, kart: 0, havale: 0, veresiye: t };
   }
+  if (sekil === "havale") {
+    return { nakit: 0, kart: 0, havale: t, veresiye: 0 };
+  }
   if (sekil === "kart") {
     return { nakit: 0, kart: t, havale: 0, veresiye: 0 };
   }
@@ -1442,7 +1445,7 @@ export function siraOdemeBilgisi(s, siraHareketleri, secenek = {}) {
   }
   const teslimToplamKurus = buIsToplamKurus + oncekiKurus;
   const veresiyeKurus = Math.max(0, teslimToplamKurus - alinanKurus);
-  const buIsVeresiyeKurus = oncekiKurus > 0 ? Math.max(0, Math.min(buIsToplamKurus, veresiyeKurus)) : veresiyeKurus;
+  const buIsVeresiyeKurus = oncekiKurus > 0 ? Math.max(0, buIsToplamKurus - alinanKurus) : veresiyeKurus;
   const sonradanHam = [...sonradanSiraTahsilat];
   if (veresiyeKurus > 0 && ureticiVar && !ureticiEksik && teslimRef > 0) {
     const ureticiId = sonSikim ? sonSikim.uretici_id : aktifler[0] ? aktifler[0].uretici_id : null;

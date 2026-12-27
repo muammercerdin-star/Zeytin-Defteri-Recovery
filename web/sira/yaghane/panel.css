@@ -1780,11 +1780,18 @@ html.yeni-panel #yeni-form #y-koy-kutu {
   html.yeni-panel .panel-islemler-kart .panel-kasa-satir-form #tahsilat-kaydet {
     grid-row: 2;
   }
-  html.yeni-panel .panel-islemler-kart .tahsilat-fazla:not(.gizli) ~ #tahsilat-kaydet {
-    grid-row: 3;
-  }
   html.yeni-panel .panel-islemler-kart:has(#tahsilat-kaydet) h4 {
     display: none;
+  }
+}
+
+@media (min-width: 1201px) {
+  html.yeni-panel .panel-kart-ozet:has(+ .panel-kart-izgara #tahsilat-kaydet) .panel-ozet-alt,
+  html.yeni-panel .panel-islemler-kart:has(#tahsilat-kaydet) h3 {
+    display: none;
+  }
+  html.yeni-panel .panel-kart-ozet:has(+ .panel-kart-izgara #tahsilat-kaydet) .panel-ozet-kart {
+    padding-block: 5px;
   }
 }
 
@@ -1809,3 +1816,62 @@ html.yeni-panel .panel-bidonlar .teslim-kap { display: grid; grid-template-colum
 html.yeni-panel .panel-bidonlar .teslim-kap > .teslim-kap-ad, html.yeni-panel .panel-bidonlar .teslim-kap > .uyari { grid-column: 1 / -1; margin: 0; }
 html.yeni-panel .panel-bidonlar .teslim-kap-ad strong { margin-right: 10px; }
 html.yeni-panel .panel-bidonlar summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+
+/* YD62 */
+html.yeni-panel .tutar-soruluyor > button:not([data-tutar-vazgec]):not([data-tutar-evet]),
+html.yeni-panel .tutar-soruluyor > .tahsilat-fazla {
+  display: none;
+}
+html.yeni-panel .tutar-soruluyor > button[data-tutar-vazgec],
+html.yeni-panel .tutar-soruluyor > button[data-tutar-evet] {
+  flex: 1 1 100%;
+  min-height: 44px;
+  margin: 0;
+}
+html.yeni-panel .tutar-soruluyor > button[data-tutar-vazgec] {
+  color: #253726;
+  background: white;
+}
+html.yeni-panel .panel-islemler-kart .tahsilat-fazla:not(.gizli) ~ #tahsilat-kaydet {
+  grid-row: 3;
+}
+html.yeni-panel .tutar-soruluyor > .panel-kasa-alan:has(#kasa-masraf-not),
+html.yeni-panel .tutar-soruluyor > .panel-kasa-alan:has(#kasa-giris-aciklama),
+html.yeni-panel .tutar-soruluyor > .panel-kasa-alan:has(#tahsilat-not) {
+  order: 1;
+}
+html.yeni-panel .panel-islemler-kart .tahsilat-fazla,
+html.yeni-panel .panel-islemler-kart [data-tutar-onay] {
+  min-height: 54px;
+  box-sizing: border-box;
+  margin: 0;
+}
+html.yeni-panel .panel-islemler-kart button[data-tutar-vazgec] {
+  min-height: 52px;
+}
+html.yeni-panel .tutar-soruluyor > [data-tutar-onay] {
+  font-size: 15px;
+  padding: 6px 10px;
+  line-height: 1.25;
+}
+html.yeni-panel .yeni-ad-oneri[aria-selected="true"] {
+  background: #216432;
+  color: white;
+}
+html.yeni-panel .panel-tamami .odeme-kapsam:not(.gizli) {
+  grid-column: 1 / -1;
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+html.yeni-panel .dugmeler.panel-tamami:not(.gizli) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+html.yeni-panel .panel-tamami.dugmeler button {
+  min-height: 44px;
+  padding: 5px;
+  min-width: 0;
+}

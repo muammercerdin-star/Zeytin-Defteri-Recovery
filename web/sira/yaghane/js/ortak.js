@@ -552,7 +552,7 @@ export function teslimGeriKalanDk(s, simdi) {
   if (kalan <= 0) {
     return 0;
   }
-  return Math.max(1, Math.ceil(kalan / DAKIKA_MS));
+  return Math.min(30, Math.max(1, Math.ceil(kalan / DAKIKA_MS)));
 }
 
 /** Yağ formundaki asit kutusu: boş = null (yazılmadı), sayı 0–10; geçersizse undefined. */

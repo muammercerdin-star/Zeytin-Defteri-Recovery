@@ -700,6 +700,9 @@ function sayfaGoster(sayfa, odakla, kimlik) {
   const oncekiSayfa = panel.sayfa;
   const hedefSayfa = panel.kaplar.has(sayfa) ? sayfa : VARSAYILAN_SAYFA;
   sayfaDegisimiTemizle(oncekiSayfa, hedefSayfa);
+  if (oncekiSayfa !== hedefSayfa || hedefSayfa === "teslim-et") {
+    document.querySelector('#mesajlar [data-uyari-kaynak="yag-kaydi"]')?.remove();
+  }
   // YD46: başka işin teslim ekranı açılınca önceki işin "teslim edildi · Geri al" bildirimi kalkar (listede ve Bitenler'de kalır).
   if (hedefSayfa === "teslim-et") {
     const teslimMesaj = document.querySelector('#mesajlar > .mesaj-oge[data-teslim-bildirim="1"]');

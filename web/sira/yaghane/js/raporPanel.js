@@ -3,6 +3,7 @@
 // bilgisayarda fabrika anahtarıyla çözülür. Hiçbir çözülmüş veri depolamaya yazılmaz; DOM'a yalnız textContent ile
 // yazılır (CSP uyumlu, satır içi stil yok, grafik kütüphanesi yok).
 import { kayitCoz, yerCoz } from "./anahtar.js";
+import { raporKoyleri } from "./kasa.js";
 import { tlYaz } from "./cari.js";
 import { a4RaporYazdir } from "./fis.js";
 import { yerRaporuHesapla } from "./kabulHesap.js";
@@ -325,11 +326,13 @@ async function donemVerisiniGetir(donem) {
     const ka = kisaAd();
     if (r.anahtarDurumu === "tamam" && yk && ka) {
       const cozulmus = [];
+      const kartGerekli = raporBody.yer_satirlari.some(s => s?.uretici_id && !s.yer_sifreli);
+      const koyler = kartGerekli ? await raporKoyleri() : new Map();
       for (const s of raporBody.yer_satirlari) {
-        if (!s || !s.yer_sifreli) {
+        if (!s) {
           continue;
         }
-        const yer = await yerCoz(yk, ka, s.yer_sifreli);
+        const yer = s.yer_sifreli ? await yerCoz(yk, ka, s.yer_sifreli) : koyler.get(Number(s.uretici_id));
         if (yer) {
           cozulmus.push({ yer, kg: Number(s.kg || 0) });
         }
