@@ -1,6 +1,3 @@
-// YD65 — Malaksör için saf hesap işlevleri (öneri, süre, duraklatma, pay, doluluk, özet ve gözsüz işler).
-// DOM, ağ ve tarayıcı yan etkisi içermez; hem ekran hem birim testleri doğrudan kullanır.
-
 export const VARSAYILAN_GOZ = {
   adet: 8,
   hedef_kg: 700,
@@ -8,20 +5,12 @@ export const VARSAYILAN_GOZ = {
   sure_dk: 75,
 };
 
-export const RENK_SAYISI = 6;
-const DAKIKA_MS = 60 * 1000;
-
 function tamSayi(deger, varsayilan) {
   const n = Number(deger);
   if (!Number.isFinite(n)) {
     return varsayilan;
   }
   return Math.trunc(n);
-}
-
-export function kgMetni(deger) {
-  const n = Math.round(Number(deger) || 0);
-  return n.toLocaleString("tr-TR") + " kg";
 }
 
 /** Göz paneli açık mı: /gun cevabında goz nesnesi varsa açıktır. */
@@ -52,243 +41,43 @@ export function cevrimdisiIsMi(satir, veri = null) {
   return Boolean(satir.gecici || satir.bekliyor);
 }
 
-/** Sıra numarasına göre sabit 6 çerçeve rengi sınıfı (1..6). */
-export function gozRenkNo(siraNo) {
-  const n = Math.abs(tamSayi(siraNo, 0));
-  return (n % RENK_SAYISI) + 1;
+export function asama(s) {
+  return s.asama === "malaksorde" ? "Malaksörde" : "Havuzda";
 }
 
-/** Üst özet metni: "8 göz · 5 dolu · 3 boş". */
-export function gozUstOzetMetni(adet, doluSayi) {
-  const toplam = Math.max(1, tamSayi(adet, VARSAYILAN_GOZ.adet));
-  const dolu = Math.max(0, Math.min(toplam, tamSayi(doluSayi, 0)));
-  const bos = Math.max(0, toplam - dolu);
-  return toplam + " göz · " + dolu + " dolu · " + bos + " boş";
+export function gozYeri(s, goz) {
+  const liste = goz.atama.filter(a => a.sira_id === s.id);
+  return liste.length ? "Göz " + liste.map(a => a.goz_no).join(", ") : "";
 }
 
-/** Göz başına kilo payı ve metni (pay veritabanında saklanmaz, kilo / göz sayısı olarak hesaplanır). */
-export function gozPayHesabi(toplamKg, gozSayisi, enCokKg) {
-  const kgDeger = Math.max(0, Number(toplamKg) || 0);
-  const bolen = Math.max(1, tamSayi(gozSayisi, 1));
-  const tavan = Math.max(1, Number(enCokKg) || VARSAYILAN_GOZ.en_cok_kg);
-  const payKg = kgDeger / bolen;
-  const yuvarlak = Math.round(payKg);
-  const tamBolundu = Math.abs(payKg - yuvarlak) < 0.05;
-  const onEk = tamBolundu ? "" : "~";
-  const metin = onEk + yuvarlak.toLocaleString("tr-TR") + " kg";
-  const hamOran = payKg / tavan;
-  const oran = Math.max(0, Math.min(1, hamOran));
-  const seviye = Math.round((oran * 100) / 5) * 5;
-  return {
-    payKg,
-    metin,
-    oran,
-    seviye,
-  };
+export function hatOzeti(isler) {
+  const sayi = isler.filter(s => s.asama === "malaksorde").length;
+  return "Havuzda " + (isler.length - sayi) + " · Malaksörde " + sayi;
 }
 
-/**
- * Boş göz numaralarını (1..adet arasında, küçükten büyüğe) döner.
- * atamaHaritasi: Map<gozNo, siraSatiri>
- */
-export function bosGozNumaralari(adet, atamaHaritasi) {
-  const toplam = Math.max(1, Math.min(12, tamSayi(adet, VARSAYILAN_GOZ.adet)));
-  const sonuc = [];
-  for (let no = 1; no <= toplam; no++) {
-    if (!atamaHaritasi || !atamaHaritasi.has(no)) {
-      sonuc.push(no);
-    }
+export function ilerleme(s) {
+  if (s.goz_dolum > s.goz_plan) {
+    return s.goz_dolum + " dolum · plan " + s.goz_plan;
   }
-  return sonuc;
+  const ek = ["ı", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+  const n = s.goz_dolum;
+  const onlar = ["ı", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+  const son = n % 10 ? ek[n % 10] : onlar[Math.floor(n / 10) % 10];
+  return s.goz_plan + " gözün " + n + "'" + son + " doldu";
 }
 
-/**
- * Öneri hesabı:
- * Göz sayısı = en az 1, kilo / en_cok_kg sınırını aşmayan ve hedef_kg'ye en yakın bölüm;
- * boş ve küçük numaralı gözler seçilir.
- * Örnekler (hedef=700, en_cok=1000): 300 kg -> 1 göz, 1.400 kg -> 2 göz, 1.800 kg -> 3 göz.
- * Yer yetmezse gozler: [] ve açık Türkçe neden döner.
- */
-export function gozOnerisi(zeytinKg, gozAyar, bosGozler) {
-  const kgDeger = Number(zeytinKg) || 0;
-  const ayar = gozAyar || VARSAYILAN_GOZ;
-  const adet = Math.max(1, Math.min(12, tamSayi(ayar.adet, VARSAYILAN_GOZ.adet)));
-  const hedef = Math.max(1, Number(ayar.hedef_kg) || VARSAYILAN_GOZ.hedef_kg);
-  const enCok = Math.max(1, Number(ayar.en_cok_kg) || VARSAYILAN_GOZ.en_cok_kg);
-  const siraliBos = Array.isArray(bosGozler)
-    ? [...bosGozler].map((x) => Number(x)).filter((x) => Number.isInteger(x) && x >= 1 && x <= adet).sort((a, b) => a - b)
-    : [];
-
-  if (kgDeger <= 0) {
-    return {
-      gozSayisi: 0,
-      gozler: [],
-      neden: "Kilo bilgisi bekleniyor.",
-    };
-  }
-
-  const gerekliEnAz = Math.max(1, Math.ceil(kgDeger / enCok));
-  if (gerekliEnAz > adet) {
-    return {
-      gozSayisi: 0,
-      gozler: [],
-      neden: kgMetni(kgDeger) + " için en az " + gerekliEnAz + " göz gerekir; makinede " + adet + " göz var.",
-    };
-  }
-
-  if (siraliBos.length === 0) {
-    return {
-      gozSayisi: 0,
-      gozler: [],
-      neden: "Boş göz yok; tüm gözler dolu.",
-    };
-  }
-
-  if (gerekliEnAz > siraliBos.length) {
-    return {
-      gozSayisi: 0,
-      gozler: [],
-      neden: "Yer yetmiyor: " + kgMetni(kgDeger) + " için en az " + gerekliEnAz + " boş göz gerekir, şu an " + siraliBos.length + " göz boş.",
-    };
-  }
-
-  let enIyiN = gerekliEnAz;
-  let enIyiFark = Infinity;
-  for (let n = gerekliEnAz; n <= siraliBos.length; n++) {
-    const pay = kgDeger / n;
-    if (pay > enCok) {
-      continue;
-    }
-    const fark = Math.abs(pay - hedef);
-    if (fark < enIyiFark) {
-      enIyiFark = fark;
-      enIyiN = n;
-    }
-  }
-
-  return {
-    gozSayisi: enIyiN,
-    gozler: siraliBos.slice(0, enIyiN),
-    neden: "",
-  };
+export function gidenIs(isler, secim) {
+  const sirali = [...isler].sort((a, b) => a.baslama - b.baslama || a.id - b.id);
+  return sirali.find(s => s.id === secim?.id && s.baslama === secim.baslama)
+    || sirali.find(s => s.goz_dolum < s.goz_plan)
+    || sirali[0];
 }
 
-/**
- * Süre ve ilerleme hesabı:
- * baslama + sure_dk toplam süresinden birikmiş durak_ms ve varsa açık ara (duraklama) düşülür.
- * Süre dolunca "Süresi doldu" döner (kendiliğinden bitirmez). Açık arada "Duraklatıldı" döner.
- */
-export function gozSureHesabi(satir, sureDk, duraklama, simdiMs) {
-  const baslama = Number(satir && satir.baslama) || 0;
-  const dakika = Math.max(1, Number(sureDk) || VARSAYILAN_GOZ.sure_dk);
-  const toplamMs = dakika * DAKIKA_MS;
-  const birikmisDurak = Math.max(0, Number(satir && satir.durak_ms) || 0);
-  const simdi = Number(simdiMs) || 0;
-  const araBas = duraklama ? Number(duraklama) : 0;
-  const arada = araBas > 0;
-  let acikAraMs = 0;
-  if (arada && simdi > baslama) {
-    const baslangicSiniri = Math.max(baslama, araBas);
-    acikAraMs = Math.max(0, simdi - baslangicSiniri);
+export function bitisYazisi(a, simdi) {
+  if (a.bitis_ms == null) {
+    return "–";
   }
-  const hamGecen = baslama > 0 ? Math.max(0, simdi - baslama) : 0;
-  const gecenMs = Math.max(0, hamGecen - birikmisDurak - acikAraMs);
-  const kalanMs = !arada && satir?.goz_bitis_ms ? satir.goz_bitis_ms - simdi : toplamMs - gecenMs;
-  const suresiDoldu = kalanMs <= 0;
-  const hamYuzde = toplamMs > 0 ? Math.round((gecenMs / toplamMs) * 100) : 0;
-  const ilerleme = Math.max(0, Math.min(100, hamYuzde));
-  const kalanDk = suresiDoldu ? 0 : Math.max(1, Math.ceil(kalanMs / DAKIKA_MS));
-
-  let durumMetni = "İşleniyor";
-  let sureMetni = satir?.tahmini
-    ? "Bitiş ~" + satir.tahmini + " · " + kalanDk + " dk kaldı"
-    : "Kalan ~" + kalanDk + " dk";
-  if (arada) {
-    durumMetni = "Duraklatıldı";
-    sureMetni = "Duraklatıldı";
-  } else if (suresiDoldu) {
-    durumMetni = "Süresi doldu";
-    sureMetni = "Süresi doldu";
-  }
-
-  return {
-    gecenMs,
-    kalanMs: Math.max(0, kalanMs),
-    kalanDk,
-    ilerleme,
-    arada,
-    suresiDoldu,
-    durumMetni,
-    sureMetni,
-  };
-}
-
-export function gozsuzIsMetni(satir, ad) {
-  const kim = ad?.trim() || "Sıra " + satir.sira_no;
-  return kim + " · gözü belli değil";
-}
-
-/**
- * /gun verisinden aktif işleniyor satırlarını, göz atamalarını, gözsüz işleri ve sıradaki ilk müşteriyi çıkarır.
- * Yalnız hâlâ 'isleniyor' olan sıraların gözleri dolu sayılır.
- */
-export function gozDurumuCoz(veri) {
-  if (!gozPaneliAcikMi(veri)) {
-    return null;
-  }
-  const goz = veri.goz;
-  const adet = Math.max(1, Math.min(12, tamSayi(goz.adet, VARSAYILAN_GOZ.adet)));
-  const sira = Array.isArray(veri.sira) ? veri.sira : [];
-  const islenenler = sira.filter((x) => x && x.durum === "isleniyor");
-  islenenler.sort((a, b) => (Number(a.baslama) || 0) - (Number(b.baslama) || 0));
-  const islenenHarita = new Map();
-  for (const s of islenenler) {
-    islenenHarita.set(s.id, s);
-  }
-
-  const gozdenSiraya = new Map();
-  const siradanGozlere = new Map();
-  const atamaListesi = Array.isArray(goz.atama) ? goz.atama : [];
-  for (const kayit of atamaListesi) {
-    const no = tamSayi(kayit && kayit.goz_no, 0);
-    const sid = kayit ? kayit.sira_id : null;
-    if (no < 1 || no > adet || !islenenHarita.has(sid) || gozdenSiraya.has(no)) {
-      continue;
-    }
-    const bagli = islenenHarita.get(sid);
-    gozdenSiraya.set(no, bagli);
-    let liste = siradanGozlere.get(sid);
-    if (!liste) {
-      liste = [];
-      siradanGozlere.set(sid, liste);
-    }
-    liste.push(no);
-  }
-  for (const liste of siradanGozlere.values()) {
-    liste.sort((a, b) => a - b);
-  }
-
-  const gozsuzler = islenenler.filter((s) => !siradanGozlere.has(s.id));
-  const gozluler = islenenler.filter((s) => siradanGozlere.has(s.id));
-
-  const bekleyenler = sira.filter((x) => x && x.durum === "sirada");
-  bekleyenler.sort((a, b) => (Number(a.konum) || 0) - (Number(b.konum) || 0));
-  const siradaki = bekleyenler.length > 0 ? bekleyenler[0] : null;
-  const bosGozler = bosGozNumaralari(adet, gozdenSiraya);
-
-  return {
-    adet,
-    hedefKg: Math.max(1, Number(goz.hedef_kg) || VARSAYILAN_GOZ.hedef_kg),
-    enCokKg: Math.max(1, Number(goz.en_cok_kg) || VARSAYILAN_GOZ.en_cok_kg),
-    sureDk: Math.max(1, Number(goz.sure_dk) || VARSAYILAN_GOZ.sure_dk),
-    duraklama: veri.ayar && veri.ayar.duraklama ? Number(veri.ayar.duraklama) : null,
-    doluSayi: gozdenSiraya.size,
-    bosGozler,
-    gozdenSiraya,
-    siradanGozlere,
-    islenenler,
-    gozsuzler,
-    gozluler,
-    siradaki,
-  };
+  const saat = new Date(a.bitis_ms + 10800000).toISOString().slice(11, 16);
+  const dk = Math.ceil((a.bitis_ms - simdi) / 60000);
+  return saat + " · " + (dk > 0 ? dk + " dk kaldı" : "Süresi doldu · boşaltılmayı bekliyor");
 }

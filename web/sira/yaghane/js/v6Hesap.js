@@ -1,3 +1,4 @@
+import { hatOzeti } from "./gozHesap.js";
 // YD5 — yeni panel düzeni (v6): saf hesaplar. DOM'a dokunmaz; tarayıcıda v6Kabuk/v6Gosterge/v6Gunluk/tvV6,
 // Node'da tests/sira_web/v6.mjs kullanır. Yeni iş kuralı ya da para hesabı yoktur: değerler mevcut yardımcılardan
 // (ozet.js, ortak.js, kantar.js, kasaHesap.js) gelir; burada yalnız ekrana yazılacak biçime getirilir.
@@ -113,6 +114,10 @@ function siraKarti(veri, adlar = null) {
     const ek = islenenler.length > 1 ? " +" + (islenenler.length - 1) : "";
     hat = "Hatta: " + (ad || siraKimligi(s)) + ek;
     hatEk = s.tahmini ? "biter ~" + s.tahmini : "";
+  }
+  if (veri?.goz) {
+    hat = hatOzeti(islenenler);
+    hatEk = "";
   }
   return {
     id: "sira",

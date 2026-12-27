@@ -1483,3 +1483,11 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Ham bitiş, doluma sıkım süresi ile dolumdan sonraki ara toplamı eklenerek bulunur. Eski NULL dolumda başlangıç kullanılır. Arada dolum yapılırsa o ana kadar işle örtüşen ara baza girer. Açık arada bitiş gösterilmez.
 - Plan `max(1, round(kg/hedef_kg), ceil(kg/en_cok_kg))`. Açık gözler ve gerçek boşaltmalar plana ulaşınca son açık gözün olgunlaşması işin bitişidir. Açık göz yoksa saat yine boştur. Panel yalnız bilinen bitişleri ve varsa bekleyenlerin kuyruk sonunu kullanır. Bekleyen ve yeni müşteri hesabı değişmez.
 - `/gun` geçmiş sayımını yalnız ayar açıkken işlenen iş varsa atama sorgusuyla birlikte okur. İşlenen satırda `asama`, `goz_plan`, `goz_dolum` ve `goz_bitis_ms` bulunur. Çiftçiye yalnız kendi aşaması ve varsa yuvarlanmış bitişi gider. İstemci panelinin zs-103 sürümü 304 sonrası boş saati yeniden hesaplayabilir. Panel güncellemesine kadar bu sınırlamayı dikkate al.
+
+## YD68-B · Havuz ve malaksör (zs-104)
+
+- Önce değişiklikler `main` dalına gönderilir. YD68-A geçiş kontrollerinden sonra `goc-goz-akis.sql` göçü uygulanır. Şema önbelleği yenilenir ve açık fabrikada tam `/gun` yanıtında `goz.akis: true` doğrulanır. Sonra yayın dalına gönderilir.
+- Ayar açıkken işlenen müşteri olmasa da göç bilgisi gelir. Göç yoksa panel güncelleme bekler. Havuza alma ve sıkımı bitirme sürer. Ayar kapalıyken eski istasyon göz sayısı korunur.
+- Havuzcu girişte göz seçmez. Ofis, her dolumu ve boşaltmayı ayrı kaydeder. Son açık gözde operatör işi bitirebilir veya yeni göz için havuzda bırakabilir. Plan yalnız tahmindir.
+- Göz işlemleri internet ister. Belirsiz yanıtta aynı işlem kimliğiyle tekrar sorulur. Çakışmada liste yenilenir. Hat işlemlerinin mevcut saha ve havuzcu kuyrukları korunur.
+- 304 yenilemesinde bilinmeyen bitiş boş kalır. Gösterilen iş bitişi en erken şu andır. Gözün kendi sayacında ham saat korunur.

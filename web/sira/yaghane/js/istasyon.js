@@ -1,3 +1,4 @@
+import { asama } from "./gozHesap.js";
 // YD3 — Havuzcu tabletinde istasyon: "Bu tablet: Liste / Havuz / Dolum" (cihaza özel, localStorage; varsayılan Liste).
 // Ayarlar'da "İstasyon akışı" kapalıysa seçici hiç görünmez ve havuzcu ekranı bugünkü gibidir.
 // Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 10 sn "Geri al" = mevcut "geri".
@@ -135,6 +136,10 @@ export function istasyonKur(b) {
       return;
     }
     if (karar.tur === "zaten_islemde") {
+      if (b.veri()?.goz) {
+        bilgi(siraAdi(satir) + " · zaten " + asama(satir).toLocaleLowerCase("tr"), "uyari");
+        return;
+      }
       const yer = yerYazisi(satir);
       bilgi(siraAdi(satir) + " — bu mal zaten işlemde" + (yer ? " (" + yer + ")" : "") + ". Hiçbir şey değişmedi.", "uyari");
       return;
@@ -166,7 +171,7 @@ export function istasyonKur(b) {
   }
 
   function gozAdimi() {
-    if (yerAdimlari(ayar(), 1).goz) {
+    if (!b.veri()?.goz && yerAdimlari(ayar(), 1).goz) {
       adimaGec("goz");
       return;
     }
@@ -422,7 +427,7 @@ export function istasyonKur(b) {
     if (d.adim === "basladi") {
       const k = el("div", "istasyon-bilgi tamam");
       k.setAttribute("role", "status");
-      k.append(el("div", "istasyon-no", siraAdi(d.satir) + " — işleme alındı"));
+      k.append(el("div", "istasyon-no", siraAdi(d.satir) + (b.veri()?.goz ? " · Havuzda" : " — işleme alındı")));
       if (d.yer) {
         k.append(el("div", "istasyon-yer", d.yer));
       }
@@ -516,6 +521,11 @@ export function istasyonKur(b) {
       } else {
         seciciKap.textContent = "";
       }
+    }
+    const akis = Boolean(b.veri()?.goz) && mod === "havuz";
+    ekran.classList.toggle("goz-akis", akis);
+    if (akis && d.adim === "goz") {
+      okutmaya();
     }
     const istasyonModu = acik && mod !== "liste";
     ekran.classList.toggle("gizli", !istasyonModu);

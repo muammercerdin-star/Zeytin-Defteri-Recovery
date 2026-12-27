@@ -1,3 +1,4 @@
+import { asama, gozYeri } from "./gozHesap.js";
 import { yeniKap, yeniBilgi, kapDuzelt } from "./bidon.js";
 import { siraGruplari, SIRA_FILTRELERI } from "./panel-menu.js";
 // Ofis paneli (geniş ekran): aynı liste, kayıtlar (gün/hafta/ay/sezon), kapasite ve gün başlangıcı, fabrika anahtarı, TV'ye yansıtma.
@@ -768,13 +769,9 @@ async function baslatYap(s, dugmeEl = null, liste = () => durum.veri.sira, kuyru
   }
   const hatBos = !liste().some(x => x.durum === "isleniyor");
   const govde = hatBos ? { hat_bos: true } : {};
-  const secim = durum.panelArayuz?.gozSecimi?.(s.id);
   const r = await islem(yol, { ...govde, ...kontrol }, "Başlat · kod " + s.kod, dugmeEl);
   if (r?.status === 200) {
-    mesajGoster("Sıra " + s.sira_no + " · Sıkım başladı.");
-    if (durum.panelArayuz && durum.panelArayuz.gozBaslatSonrasi) {
-      await durum.panelArayuz.gozBaslatSonrasi(s.id, durum.veri, secim);
-    }
+    mesajGoster("Sıra " + s.sira_no + (durum.veri.goz ? " · Havuzda" : " · Sıkım başladı."));
   }
   return r;
 }
@@ -978,7 +975,7 @@ const ODEME_ROZET_SINIFI = { "Ödenmedi": "odenmedi", "Ödendi · yağ bekliyor"
  * v6 süzgeçleri buna bakar); teslim + borç kalmışsa ikinci rozet "Veresiye".
  */
 function durumEtiketleri(s) {
-  const adlar = { sirada: "Sırada", isleniyor: "İşleniyor", bitti: "Bitti", iptal: "İptal" };
+  const adlar = { sirada: "Sırada", isleniyor: durum.veri?.goz ? asama(s) : "İşleniyor", bitti: "Bitti", iptal: "İptal" };
   if (s.durum !== "bitti") {
     return [el("span", "durum " + s.durum, adlar[s.durum])];
   }
@@ -1553,7 +1550,7 @@ function islemHucresi(s, ilk, son, ad) {
   }
   const menu = el("div", "menu");
   if (s.durum === "sirada") {
-    const baslat = hatDugmesi(dugme("Başlat", "ana kucuk", () => {
+    const baslat = hatDugmesi(dugme(durum.veri.goz ? "Havuza al" : "Başlat", "ana kucuk", () => {
       baslatYap(s, baslat);
     }));
     baslat.classList.add("baslat");
@@ -2026,7 +2023,7 @@ function durumHucresi(s) {
   const td = hucre("durum-h", "", "Durum");
   td.append(...durumEtiketleri(s));
   // YD3: havuz okutmasında seçilen havuz / malaksör gözü (yalnız işlenirken ve seçildiyse).
-  const yer = s.durum === "isleniyor" ? yerYazisi(s) : "";
+  const yer = s.durum === "isleniyor" ? (durum.veri.goz ? gozYeri(s, durum.veri.goz) : yerYazisi(s)) : "";
   if (yer) {
     td.append(el("div", "sira-yer", yer));
   }
@@ -2196,7 +2193,7 @@ function aktifTablo(aktifler, adMap, v) {
     // YD19.5 (1): aramadan "Canlı sırada göster" bu satırı bulur (iç kimlik; kişisel veri değil).
     tr.dataset.siraId = String(s.id);
     const ad = adMap.get(s.id);
-    let tahmini = "";
+    let tahmini = v.goz && s.durum === "isleniyor" ? "–" : "";
     if (s.durum === "sirada" && s.tahmini) {
       tahmini = "~" + s.tahmini;
     }
@@ -2204,7 +2201,7 @@ function aktifTablo(aktifler, adMap, v) {
       tahmini = s.tahmini;
     }
     // Duraklamada takılı uyarısı verilmez: makine zaten durdu, devamda başlama kaydırılır.
-    const takili = v.ayar.duraklama ? 0 : takiliDakika(s, kapasite, v.simdi);
+    const takili = v.goz || v.ayar.duraklama ? 0 : takiliDakika(s, kapasite, v.simdi);
     if (takili) {
       takiliSayi += 1;
       tr.className = "takili";
@@ -3763,6 +3760,7 @@ function basla() {
   durum.panelArayuz = panelBagla({
     adOf: gorunenAd,
     ortakAdlar: () => destekModu() ? null : durum.ortakAdlar,
+    agYok: () => durum.cevrimdisi,
     baslatYap,
     bittiYapBildir,
     teslimEt,

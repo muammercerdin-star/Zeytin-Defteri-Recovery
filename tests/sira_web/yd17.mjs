@@ -185,7 +185,7 @@ const kaynak = (ad) => readFileSync(join(js, ad), "utf8");
   check(/hatBos \? \{ hat_bos: true \} : \{\}/.test(ofis), "M2: panel hattı boş görüyorsa hat_bos gönderir");
   check(/delete kuyrukGovde\.hat_bos/.test(ofis), "M2: çevrimdışı kuyruğa hat_bos girmez");
   check(/"HAT_DOLU"/.test(ofis) && /Hatta işlenen var, liste yenilendi\./.test(ofis), "M2: 409 HAT_DOLU mesajı");
-  check(/hatDugmesi\(dugme\("Başlat", "ana kucuk"/.test(ofis) && /hatDugmesi\(dugme\("Sıkımı bitir", "ana kucuk"/.test(ofis), "M2: canlı sıradaki Başlat/Bitti kilitli düğme");
+  check(/hatDugmesi\(dugme\(durum\.veri\.goz \? "Havuza al" : "Başlat", "ana kucuk"/.test(ofis) && /hatDugmesi\(dugme\("Sıkımı bitir", "ana kucuk"/.test(ofis), "M2: canlı sıradaki Başlat/Bitti kilitli düğme");
   check(/hatDugmesi\(dugme\("Sıkımı bitir · yağı yaz"/.test(kaynak("gosterge.js")), "M2: gösterge panelindeki Bitti kilitli düğme");
   const saha = kaynak("saha.js");
   check(/s\.ofis\.baslatYap\(/.test(saha), "M2: saha Başlat ofis baslatYap'ı kullanır (hat_bos)");

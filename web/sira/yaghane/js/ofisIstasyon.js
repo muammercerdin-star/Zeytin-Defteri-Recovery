@@ -33,6 +33,7 @@ export function ofisIstasyonBagla(b) {
   function etiketli(kap, id, yazi, giris) {
     const l = el("label", "", yazi);
     l.htmlFor = id;
+    l.id = id + "-etiket";
     kap.append(l, giris);
   }
 
@@ -58,6 +59,9 @@ export function ofisIstasyonBagla(b) {
     kart.append(acikEtiket);
     etiketli(kart, "ist-havuz", "Havuz sayısı", secim("ist-havuz", HAVUZ_SECENEKLERI.map((n) => [n, String(n)])));
     etiketli(kart, "ist-goz", "Malaksör gözü seçimi", secim("ist-goz", GOZ_SECENEKLERI.map((n) => [n, n === 0 ? "Kapalı" : n + " göz"])));
+    const not = el("p", "not", "Göz sayısı Malaksör ayarından gelir");
+    not.id = "ist-goz-not";
+    kart.append(not);
     etiketli(kart, "ist-fis", "Fiş türü", secim("ist-fis", [["fis", "Sıra fişi (bugünkü)"], ["etiket58", "58 mm yapışkan etiket"]]));
     const kaydet = el("button", "ana", "Kaydet");
     kaydet.type = "submit";
@@ -93,7 +97,7 @@ export function ofisIstasyonBagla(b) {
       govde.havuz_sayisi = havuz;
     }
     const goz = Number($("ist-goz").value);
-    if (goz !== Number(ist.goz_sayisi || 0)) {
+    if (!v.goz && goz !== Number(ist.goz_sayisi || 0)) {
       govde.goz_sayisi = goz;
     }
     const fis = $("ist-fis").value;
@@ -223,6 +227,9 @@ export function ofisIstasyonBagla(b) {
     }
     if (d.kart) {
       kartDoldur(v.ayar.istasyon);
+      $("ist-goz").hidden = Boolean(v.goz);
+      $("ist-goz-etiket").hidden = Boolean(v.goz);
+      $("ist-goz-not").hidden = !v.goz;
     }
     const acik = istasyonAcikMi(v.ayar);
     if (!d.bolum && acik) {

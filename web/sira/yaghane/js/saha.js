@@ -1,3 +1,4 @@
+import { asama, hatOzeti } from "./gozHesap.js";
 // Tablet saha modu (T15): büyük dokunma hedefleri, kaydırmasız hızlı kartlar, bağlantı rozeti ve
 // mevcut kuyruk.js deseniyle çevrimdışı ofis kuyruğu. Yalnız yeni görünümde kurulur; saha modu
 // kapalıyken yalnız "Saha modu" anahtarı ve ≤ 1024 px'te tek seferlik öneri şeridi görünür.
@@ -662,10 +663,23 @@ function teslimTik(ilk, dugmeEl) {
   });
 }
 
-function hattaKarti(hatta) {
+function hattaKarti(hatta, isler) {
   const k = el("article", "panel-saha-kart panel-saha-hatta");
   k.dataset.sahaKart = "hatta";
   k.append(el("p", "panel-saha-etiket", "HATTA"));
+  if (isler) {
+    k.append(el("p", "panel-saha-baslik", hatOzeti(isler.map(x => x.ham))));
+    for (const is of isler) {
+      const satir = el("div", "saha-is");
+      satir.append(el("p", "panel-saha-alt", asama(is.ham) + " · " + is.kg + " · " + (is.tahmini || "–")));
+      const ad = is.siraNo + " · " + is.ad;
+      const b = dugme(ad + " · Sıkımı bitir", "ana panel-saha-dugme", () => bittiTik(is, b));
+      satir.append(hatDugmesi(b));
+      k.append(satir);
+    }
+    pasifNedeni(k);
+    return k;
+  }
   if (!hatta) {
     k.append(el("p", "panel-saha-baslik", "Şu an işlenen yok"));
     k.append(el("p", "panel-saha-alt", "Sıradaki müşteriyi başlatabilirsin."));
@@ -705,7 +719,7 @@ function siradakiKarti(siradaki) {
     alt += " · gönderilmeyi bekliyor";
   }
   k.append(el("p", "panel-saha-alt", alt));
-  const b = dugme("Sıkımı başlat", "ana panel-saha-dugme", () => baslatTik(siradaki, b));
+  const b = dugme(s.ofis.durum.veri?.goz ? "Havuza al" : "Sıkımı başlat", "ana panel-saha-dugme", () => baslatTik(siradaki, b));
   b.id = "saha-siradaki-baslat";
   if (siradaki.gecici) {
     b.disabled = true;
@@ -812,7 +826,7 @@ function bekleyenlerBolumu(bekleyenler) {
     if (x === bekleyenler[0]) {
       continue;
     }
-    const b = dugme("Başlat", "ana panel-saha-satir-dugme", () => baslatTik(x, b));
+    const b = dugme(s.ofis.durum.veri?.goz ? "Havuza al" : "Başlat", "ana panel-saha-satir-dugme", () => baslatTik(x, b));
     if (x.gecici) {
       b.disabled = true;
     } else {
@@ -878,14 +892,14 @@ async function ciz() {
   s.adlar = adlar;
   const veri = sahaKartVerisi(v, adlar);
   // Adların çözülmesi ağ yanıtından sonra bitebilir. İlk açılışı ve aynı kartın yenilenmesini kilitleme.
-  const hatId = veri.hatta?.id ?? null;
+  const hatId = veri.isler ? veri.isler.map(x => x.id).join(",") : veri.hatta?.id ?? null;
   if (s.hatId !== undefined && s.hatId !== hatId) {
     hatKilitle();
   }
   s.hatId = hatId;
   s.kap.textContent = "";
   const kartlar = el("div", "panel-saha-kartlar" + (veri.depoAcik ? " dortlu" : ""));
-  kartlar.append(hattaKarti(veri.hatta), siradakiKarti(veri.siradaki), teslimKarti(veri.teslim));
+  kartlar.append(hattaKarti(veri.hatta, veri.isler), siradakiKarti(veri.siradaki), teslimKarti(veri.teslim));
   if (veri.depoAcik) {
     kartlar.append(depoKarti());
   }

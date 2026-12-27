@@ -1,3 +1,4 @@
+import { asama, gozYeri } from "./gozHesap.js";
 import { yeniKap, yeniBilgi } from "./bidon.js";
 // Havuzcu ekranı (telefon): yeni müşteri, Başlat, tek dokunuş Bitti, sonradan yağ kg, ↑↓, iptal. İnternet giderse işlemler
 // kuyruğa girer, ekranda hemen görünür, bağlantı gelince sırayla gönderilir.
@@ -446,7 +447,7 @@ function satirBilgisi(s, ad) {
 
 /** YD36: önünde bekleyen varken Başlat bir kez sorar (yanlış satıra basılınca sıra atlanmasın); 6 sn'de vazgeçer. */
 function baslatDugmesi(s) {
-  const b = dugme("Başlat", "ana kucuk", () => {
+  const b = dugme(durum.veri?.goz ? "Havuza al" : "Başlat", "ana kucuk", () => {
     const onde = onundekiler(yerelGorunum(durum.veri ? durum.veri.sira : [], kuyruk.liste(), Date.now()), s).length;
     if (onde > 0 && b.dataset.emin !== "1") {
       b.dataset.emin = "1";
@@ -454,7 +455,7 @@ function baslatDugmesi(s) {
       setTimeout(() => {
         if (b.isConnected && b.dataset.emin === "1") {
           delete b.dataset.emin;
-          b.textContent = "Başlat";
+          b.textContent = durum.veri?.goz ? "Havuza al" : "Başlat";
         }
       }, 6000);
       return;
@@ -565,11 +566,12 @@ function geriDugmesi(s) {
 }
 
 function isleniyorKarti(s, ad) {
-  const takili = durum.veri ? takiliDakika(s, durum.veri.ayar.kapasite_kg_saat, Date.now()) : 0;
+  const takili = durum.veri && !durum.veri.goz ? takiliDakika(s, durum.veri.ayar.kapasite_kg_saat, Date.now()) : 0;
   const k = el("div", takili ? "kart vurgu takili" : "kart vurgu");
   k.append(el("div", "ad", (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod)));
-  const yer = yerYazisi(s);
-  k.append(el("div", "alt", tartimYazi(s.kap, s.kasa, s.kg) + " · başladı " + saat(s.baslama) + (yer ? " · " + yer : "") + (s.tahmini ? " · tahmini bitiş " + s.tahmini : "")));
+  const goz = durum.veri?.goz;
+  const yer = goz ? [asama(s), gozYeri(s, goz)].filter(Boolean).join(" · ") : yerYazisi(s);
+  k.append(el("div", "alt", tartimYazi(s.kap, s.kasa, s.kg) + " · başladı " + saat(s.baslama) + (yer ? " · " + yer : "") + (s.tahmini || goz ? " · tahmini bitiş " + (s.tahmini || "–") : "")));
   if (takili) {
     // Unutulan "Bitti" sıradakilerin saatini kaydırır.
     k.append(el("div", "takili-not", "⚠ " + takili + " dk'dır işleniyor. Bittiyse “Bitti”ye bas."));
@@ -577,7 +579,7 @@ function isleniyorKarti(s, ad) {
   // Yoğun saatte tek dokunuş: yağ litresi "Biten" listesinden sonra yazılır.
   k.append(el("div", "dugmeler"));
   k.lastChild.append(
-    dugme("Bitti", "ana", () => islem("bitti", s.id, "/api/yaghane/sira/" + s.id + "/bitti", {}, "Bitti · kod " + s.kod))
+    dugme(goz ? "Sıkımı bitir" : "Bitti", "ana", () => islem("bitti", s.id, "/api/yaghane/sira/" + s.id + "/bitti", {}, "Bitti · kod " + s.kod))
   );
   const geri = geriDugmesi(s);
   if (geri) {
@@ -757,7 +759,9 @@ async function ciz(zorla = false) {
     $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
   }
   if ($("bekleyen-kg")) {
-    $("bekleyen-kg").textContent = kg(v.ozet.bekleyen_kg);
+    const agirlik = $("bekleyen-kg");
+    agirlik.textContent = kg(v.ozet.bekleyen_kg);
+    agirlik.classList.toggle("uzun", Boolean(v.goz));
   }
   if ($("biter")) {
     $("biter").classList.toggle("uzun", String(v.ozet.biter || "").length > 5);

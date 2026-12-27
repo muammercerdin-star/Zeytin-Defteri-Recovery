@@ -363,6 +363,23 @@ function dugmeBul(metin) {
   // Açık, kayıt yok: seçici görünür, Liste seçili, liste ekranı aynen (istasyon gizli).
   const ayar = { istasyon: { goc: true, acik: true, havuz_sayisi: 1, goz_sayisi: 0 } };
   const liste = [satir(21, "sirada"), satir(22, "isleniyor"), satir(23, "sirada"), satir(24, "bitti", { yag_kg: 60 })];
+  {
+    const ak = kurulum({ istasyon: { ...ayar.istasyon, goz_sayisi: 8 } }, bellekDepo({ zd_istasyon: "havuz" }), liste);
+    ak.veri.goz = { akis: true };
+    ak.ist.ciz();
+    okut("1021");
+    esit(ak.islemler.map(x => x.govde), [{}], "Malaksör açıkken göz sorulmaz");
+    check(document.getElementById("istasyon").textContent.includes("Sıra 21 · Havuzda"), "Havuz onayı");
+    dugmeBul("Sonraki").tikla();
+    for (const asama of ["havuzda", "malaksorde"]) {
+      liste[1].asama = asama;
+      okut("1022");
+      const metin = asama === "havuzda" ? "zaten havuzda" : "zaten malaksörde";
+      check(document.getElementById("istasyon").textContent.includes(metin), metin);
+      dugmeBul("Tamam").tikla();
+    }
+  }
+
   const k = kurulum(ayar, bellekDepo(), liste);
   k.ist.ciz();
   const sec = document.getElementById("istasyon-sec");
@@ -371,7 +388,6 @@ function dugmeBul(metin) {
   esit(basili, ["Liste"], "varsayılan seçim Liste");
   check(document.getElementById("istasyon").classList.contains("gizli"), "Liste'de istasyon ekranı gizli (bugünkü liste)");
   esit(k.main.children[1].id, "istasyon-sec", "seçici başlığın hemen altında");
-
   // Havuz moduna geç: okutma kutusu, okut → başlat
   sec.tumu().find((o) => o.textContent === "Havuz").tikla();
   check(!document.getElementById("istasyon").classList.contains("gizli") && k.body.classList.contains("istasyon-acik"), "Havuz: tam ekran açılır");
@@ -507,6 +523,13 @@ function ofisDom() {
   check(document.getElementById("istasyon-kart") !== null, "göç var, akış kapalı: yalnız ayar kartı");
   esit(document.getElementById("ofis-okutma"), null, "akış kapalı: okutma bölümü yok");
   esit([document.getElementById("ist-acik").checked, document.getElementById("ist-fis").value], [false, "fis"], "kart varsayılanları");
+  veri.ayar.istasyon.goz_sayisi = 6;
+  veri.goz = { akis: true };
+  await o.ciz();
+  check(document.getElementById("ist-goz").hidden && !document.getElementById("ist-goz-not").hidden, "eski göz seçimi gizli");
+  delete veri.goz;
+  await o.ciz();
+  esit(document.getElementById("ist-goz").value, "6", "eski göz sayısı korunur");
   veri.ayar.istasyon.acik = true;
   await o.ciz();
   const bolum = document.getElementById("ofis-okutma");

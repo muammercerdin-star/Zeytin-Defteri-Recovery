@@ -111,6 +111,6 @@ node --no-warnings tests/sira_web/yd55_akis.mjs
 node --no-warnings tests/sira_web/yd56_menu.mjs
 node --no-warnings tests/sira_web/yd63.mjs
 node --no-warnings tests/sira_web/yd64.mjs
-# YD65: makine göz paneli (öneri, süre, duraklatma, ayar kapalıyken panel yok, gözsüz iş uyarısı).
+# YD68 — Havuz, malaksör, müşteri seçimi, son göz ve işlem kilitleri.
 node --no-warnings tests/sira_web/goz.mjs
 node --no-warnings tests/sira_web/goz_akis.mjs

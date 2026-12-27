@@ -161,10 +161,8 @@ export function sahaKartVerisi(veri, adlar) {
   sirada.sort((a, b) => sayi(a.konum) - sayi(b.konum));
   const teslimler = teslimOncelikSirala(hepsi.filter(teslimBekliyor), bugun, baslangic);
 
-  let hatta = null;
-  if (islenenler.length) {
-    const s = islenenler[0];
-    hatta = {
+  const isler = islenenler.map(s => {
+    return {
       id: s.id,
       siraNo: s.sira_no,
       kod: s.kod,
@@ -176,7 +174,8 @@ export function sahaKartVerisi(veri, adlar) {
       ayricaIslenen: Math.max(0, islenenler.length - 1),
       ham: s,
     };
-  }
+  });
+  const hatta = isler[0] || null;
 
   const bekleyenler = sirada.map((s) => ({
     id: s.id,
@@ -218,6 +217,7 @@ export function sahaKartVerisi(veri, adlar) {
 
   return {
     hatta,
+    ...(veri?.goz ? { isler } : {}),
     siradaki,
     teslim: {
       toplam: teslimler.length,

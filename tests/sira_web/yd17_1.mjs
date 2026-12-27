@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-103";') && oku(js, "surum.js").includes('SURUM = "zs-103"'), "K1 sürüm zs-103");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-104";') && oku(js, "surum.js").includes('SURUM = "zs-104"'), "K1 sürüm zs-104");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
@@ -205,7 +205,7 @@ function esit(a, b, m) {
 
   const ofJs = oku(js, "ofis.js");
   check(ofJs.includes('dugmeEl.textContent = "Kaydediliyor…"') && ofJs.includes('dugmeEl.disabled = true'), "K7 ofis.js islem() düğmeyi anında kilitler ve Kaydediliyor… yazar");
-  check(/dugme\("Başlat", "ana kucuk", \(\) => \{[^]*?baslatYap\(s, baslat\);\n/.test(ofJs), "K7 Başlat düğmesi kilitlenir");
+  check(/dugme\(durum\.veri\.goz \? "Havuza al" : "Başlat", "ana kucuk", \(\) => \{[^]*?baslatYap\(s, baslat\);\n/.test(ofJs), "K7 Başlat düğmesi kilitlenir");
   check(ofJs.includes('islem(yol + "iptal", { beklenen: s.durum }, "İptal · kod " + s.kod, iptal)'), "K7 İptal düğmesi anında Kaydediliyor… olur");
   check(ofJs.includes('gonderDugme.textContent = "Kaydediliyor…"'), "K7 yeni müşteri eklemede Kaydediliyor… yazar");
   check(ofJs.includes('b.textContent = "Kaydediliyor…";\n        cikisYap('), "K7 Çıkış onayında düğme kilitlenir ve Kaydediliyor… yazar");

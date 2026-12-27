@@ -103,7 +103,7 @@ function adim1Ciz(kart) {
   const fKap = alanSatiri("sih-kap", "Saatlik kapasite (kg/saat)", "number", ayar.kapasite_kg_saat || 1200);
   const fHavuz = alanSatiri("sih-havuz", "Havuz sayısı", "number", ist.havuz_sayisi || 1);
   const fGoz = alanSatiri("sih-goz", "Malaksör göz sayısı", "number", ist.goz_sayisi || 0);
-  form.append(fAd.kap, fGun.kap, fKap.kap, fHavuz.kap, fGoz.kap);
+  form.append(fAd.kap, fGun.kap, fKap.kap, fHavuz.kap, v?.goz ? el("p", "not", "Göz sayısı Malaksör ayarından gelir") : fGoz.kap);
   const ileri = el("button", "ana", "Kaydet ve devam et");
   ileri.type = "submit";
   const dugmeler = el("div", "dugmeler");
@@ -120,7 +120,9 @@ function adim1Ciz(kart) {
     };
     if (ist.goc) {
       govde.havuz_sayisi = Number(fHavuz.inp.value);
-      govde.goz_sayisi = Number(fGoz.inp.value);
+      if (!v.goz) {
+        govde.goz_sayisi = Number(fGoz.inp.value);
+      }
     }
     const r = await api("/api/yaghane/ayar", "PUT", govde).catch(() => null);
     ileri.disabled = false;

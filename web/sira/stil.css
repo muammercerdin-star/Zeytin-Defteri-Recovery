@@ -833,3 +833,16 @@ html:has(#yeni-form:not(.gizli) .bidon-sec) { scroll-padding-bottom: 110px; }
   .kap-izgara { grid-template-columns: minmax(0, 1fr); }
   .kap-sat-dugmeler { flex: 1 1 100%; justify-content: flex-start; }
 }
+
+.istasyon.goz-akis button {
+  min-height: 56px;
+  min-width: 56px;
+}
+
+#bekleyen-kg.uzun {
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 4.4vw, 19px);
+}
+#istasyon-kart [hidden] {
+  display: none;
+}

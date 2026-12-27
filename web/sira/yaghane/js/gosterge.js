@@ -1,3 +1,4 @@
+import { hatOzeti } from "./gozHesap.js";
 // Gösterge paneli (T2) sayfası: yalnız yeni görünümde, panel.js kurar. Hesap yok (hepsi ozet.js'te); burada çizim,
 // "Bitti · yağı yaz" düğmesinin ofis.js'teki mevcut işleme bağlanması ve "Son 7 gün" için tek ek istek var.
 // Ek istek Kayıtlar'ın kullandığı /api/yaghane/rapor ucudur: sayfa açılırken ve günde bir kez (yeni yağhane günü
@@ -399,15 +400,16 @@ function sabahKarti(tur, etiket, is, bos) {
 }
 
 export function sabahKartlari(veri, adlar, yardim, destek) {
+  const toplam = veri.goz ? hatOzeti(veri.sira.filter(s => s.durum === "isleniyor")) : null;
   const { hatta, siradaki, teslim } = sahaKartVerisi(veri, adlar);
-  const hat = sabahKarti("hatta", "Hatta", hatta, "Şu an işlenen yok");
+  const hat = sabahKarti("hatta", "Hatta", toplam ? null : hatta, toplam || "Şu an işlenen yok");
   const sira = sabahKarti("siradaki", "Sıradaki", siradaki, "Sırada bekleyen yok");
   const ilk = teslim.ilk;
   const bekleyen = sabahKarti("teslim", "Teslim bekleyen · " + teslim.toplam, ilk, "Teslim bekleyen yok");
-  if (hatta?.ayricaIslenen) {
+  if (!toplam && hatta?.ayricaIslenen) {
     hat.append(el("p", "panel-saha-alt", "+" + hatta.ayricaIslenen + " kişi daha işleniyor"));
   }
-  if (hatta && !destek) {
+  if (!toplam && hatta && !destek) {
     const bitir = dugme("Sıkımı bitir", "ana destek-yasak", () => yardim.bittiYapBildir(hatta.ham, bitir));
     hat.append(hatDugmesi(bitir));
   }
@@ -415,7 +417,7 @@ export function sabahKartlari(veri, adlar, yardim, destek) {
     if (siradaki.gecici) {
       sira.append(el("p", "panel-saha-alt", "Gönderilmeyi bekliyor"));
     } else {
-      const baslat = dugme("Sıkımı başlat", "ana destek-yasak", () => yardim.baslatYap(siradaki.ham, baslat));
+      const baslat = dugme(veri.goz ? "Havuza al" : "Sıkımı başlat", "ana destek-yasak", () => yardim.baslatYap(siradaki.ham, baslat));
       sira.append(hatDugmesi(baslat));
     }
   }

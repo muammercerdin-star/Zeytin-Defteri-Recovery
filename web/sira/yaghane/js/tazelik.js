@@ -10,7 +10,7 @@ export const HAT_KILIT_MS = 700;
 export const BAYAT_NEDEN = "Liste sunucudan yenilenemiyor; Başlat ve Bitti, liste yenilenene kadar kapalı.";
 export const KILIT_NEDEN = "Az önce işlem yapıldı; çift dokunuş olmasın diye düğmeler kısa süre kapalı.";
 
-const tz = { gozDuzenleniyor: false, sonOkuma: 0, kilitBitis: 0 };
+const tz = { gozIslemi: false, sonOkuma: 0, kilitBitis: 0 };
 
 function saatYaz(ms) {
   return new Date(Number(ms)).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
@@ -76,11 +76,11 @@ export function hatKilitle(simdi = Date.now()) {
   }
 }
 
-export function gozDuzenlemeKilidi(acik) {
-  if (tz.gozDuzenleniyor === acik) {
+export function gozIslemKilidi(acik) {
+  if (tz.gozIslemi === acik) {
     return;
   }
-  tz.gozDuzenleniyor = acik;
+  tz.gozIslemi = acik;
   if (!acik) {
     hatKilitle();
   }
@@ -88,8 +88,8 @@ export function gozDuzenlemeKilidi(acik) {
 }
 
 export function hatDurumuSimdi(simdi = Date.now()) {
-  if (tz.gozDuzenleniyor) {
-    return { pasif: true, neden: "Önce göz seçimini tamamlayın.", bayat: false };
+  if (tz.gozIslemi) {
+    return { pasif: true, neden: "Göz işlemi sürüyor.", bayat: false };
   }
   return hatDugmeDurumu({ sonOkuma: tz.sonOkuma, simdi, kilitBitis: tz.kilitBitis });
 }
@@ -129,7 +129,7 @@ export function hatDugmeleriniGuncelle(kok) {
 
 /** Testler için durumu sıfırlar. */
 export function tazelikSifirla() {
-  tz.gozDuzenleniyor = false;
+  tz.gozIslemi = false;
   tz.sonOkuma = 0;
   tz.kilitBitis = 0;
 }

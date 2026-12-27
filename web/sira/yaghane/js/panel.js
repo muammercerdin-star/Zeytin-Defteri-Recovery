@@ -5,7 +5,7 @@
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { kirliAyarVarMi } from "./ortak.js";
 import { sabahKabi, gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
-import { gozAyarKabi, gozBaslatSonrasi, gozSecimi, gozPanelGorunur, gozPanelKabi, gozPanelVerisi, gozPanelYardimi } from "./gozPanel.js";
+import { gozAyarKabi, gozPanelGorunur, gozPanelKabi, gozPanelVerisi, gozPanelYardimi } from "./gozPanel.js";
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, siraKoyleri, ureticiListesiAl } from "./kasa.js";
 import { eskiMusteriOneriOzeti } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
@@ -285,7 +285,7 @@ function sayfalariKur(main, p) {
   panel.kaplar.get("ayarlar").append(personelAyarKabi());
   panel.kaplar.get("ayarlar").append(bakimAyarKabi());
   panel.kaplar.get("ayarlar").append(stokAyarKabi());
-  panel.kaplar.get("ozet").querySelector("#ozet-sabah").after(gozPanelKabi());
+  panel.kaplar.get("ozet").prepend(gozPanelKabi());
   panel.kaplar.get("ozet").append(stokGostergeKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
@@ -1437,8 +1437,6 @@ function tamYardimBagla(yardim) {
     yeniMusteriAc(secim) {
       yeniMusteri(secim);
     },
-    gozSecimi,
-    gozBaslatSonrasi,
   };
 }
 
@@ -1457,15 +1455,6 @@ export function panelBagla(yardim) {
         if (panel.arayuz && panel.arayuz.yeniMusteriAc) {
           panel.arayuz.yeniMusteriAc(secim);
         }
-      },
-      gozSecimi(siraId) {
-        return panel.arayuz?.gozSecimi(siraId);
-      },
-      gozBaslatSonrasi(siraId, guncelVeri, secim) {
-        if (panel.arayuz && panel.arayuz.gozBaslatSonrasi) {
-          return panel.arayuz.gozBaslatSonrasi(siraId, guncelVeri, secim);
-        }
-        return undefined;
       },
     };
   }
