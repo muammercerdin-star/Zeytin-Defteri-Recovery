@@ -5,6 +5,7 @@
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { kirliAyarVarMi } from "./ortak.js";
 import { sabahKabi, gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
+import { gozAyarKabi, gozBaslatSonrasi, gozPanelGorunur, gozPanelKabi, gozPanelVerisi, gozPanelYardimi } from "./gozPanel.js";
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, siraKoyleri, ureticiListesiAl } from "./kasa.js";
 import { eskiMusteriOneriOzeti } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
@@ -284,6 +285,7 @@ function sayfalariKur(main, p) {
   panel.kaplar.get("ayarlar").append(personelAyarKabi());
   panel.kaplar.get("ayarlar").append(bakimAyarKabi());
   panel.kaplar.get("ayarlar").append(stokAyarKabi());
+  panel.kaplar.get("ozet").querySelector("#ozet-sabah").after(gozPanelKabi());
   panel.kaplar.get("ozet").append(stokGostergeKabi());
   // Teslim bekleyenler aynı Bitenler bölümünü süzerek gösterir (tek tablo; ofis.js aynı kalır).
   panel.kaplar.set("teslim", panel.kaplar.get("bitenler"));
@@ -293,6 +295,7 @@ function sayfalariKur(main, p) {
   }
   sahaKullanimKartiBagla(p.kullanim);
   panel.kaplar.get("ayarlar").append(smsAyarKabi());
+  panel.kaplar.get("ayarlar").append(gozAyarKabi());
   const ust = ustKur(p);
   const artik = artikKabi(p.eski);
   main.prepend(...[p.mesajlar, ust, uyarilar, ortak].filter(Boolean));
@@ -721,6 +724,7 @@ function sayfaGoster(sayfa, odakla, kimlik) {
     $("bitenler").open = true;
   }
   gostergeGorunur(panel.sayfa === "ozet");
+  gozPanelGorunur(panel.sayfa === "ozet", panel.sayfa === "ayarlar");
   stokGorunur(panel.sayfa === "ozet");
   sahaGorunur(panel.sayfa === "ozet");
   panel.ozelUst = false;
@@ -1347,6 +1351,7 @@ export function panelVerisi(veri, anahtarDurumu) {
     kullaniciYaz(veri.ben, veri.yetki);
   }
   gostergeVerisi(veri, anahtarDurumu, cariV6Hareketleri());
+  gozPanelVerisi(veri);
   sahaVerisi(veri, anahtarDurumu);
   kasaVerisi(veri, anahtarDurumu);
   kasaDefteriVerisi(veri, anahtarDurumu);
@@ -1391,6 +1396,7 @@ function tamYardimBagla(yardim) {
   }
   const paraBeklet = sahaModuAcikMi() ? sahaParaBeklet : null;
   gostergeYardimi(yardim);
+  gozPanelYardimi(yardim);
   kasaYardimi({
     ...yardim,
     baslik: ustBaslik,
@@ -1431,6 +1437,9 @@ function tamYardimBagla(yardim) {
     yeniMusteriAc(secim) {
       yeniMusteri(secim);
     },
+    gozBaslatSonrasi(siraId, guncelVeri) {
+      return gozBaslatSonrasi(siraId, guncelVeri);
+    },
   };
 }
 
@@ -1449,6 +1458,12 @@ export function panelBagla(yardim) {
         if (panel.arayuz && panel.arayuz.yeniMusteriAc) {
           panel.arayuz.yeniMusteriAc(secim);
         }
+      },
+      gozBaslatSonrasi(siraId, guncelVeri) {
+        if (panel.arayuz && panel.arayuz.gozBaslatSonrasi) {
+          return panel.arayuz.gozBaslatSonrasi(siraId, guncelVeri);
+        }
+        return undefined;
       },
     };
   }
