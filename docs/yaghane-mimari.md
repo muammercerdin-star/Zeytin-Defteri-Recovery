@@ -1429,3 +1429,11 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Borç yaşı fabrika gününe göre sayılır. Alımı girilmemiş bidonda satış uyarısı çıkar, teslim engellenmez.
 - Sunucu: `semaHazirla` süren taramayı istekler arasında paylaşmaz (`tests/sira_worker/sema_paylasim.mjs`). 26 Aralık S-101 kesintisinin sebebi kanıtlanmadı; bu, olası sebeplerden birini kapatır.
 - Sınama: `tests/sira_e2e/e2e_yd58.mjs`.
+
+## YD62 · Kontrol raporu düzeltmeleri (zs-99)
+
+- `tutarOnayla`: ikinci onay ayrı "Evet, … kaydet" düğmesidir; ilk düğmenin yerine "Vazgeç, düzelteyim" gelir. Enter ve çift tık onay sayılmaz. Tahsilat, hızlı masraf ve diğer giriş aynı yardımcıyı kullanır.
+- Bitenler: eski borç varken alınan para gösterimde önce o işe sayılır (`buIsVeresiyeKurus`). Cari ve kasa hesabı değişmedi.
+- Teslim: eski borç varsa "Yalnız bugünkü / Eski borçla birlikte" seçilir; başlangıç birlikte. "Tamamı havale" eklendi.
+- Yeni müşteri: sıra İsim → Köy → Kasa. İsim önerileri ok tuşları ve Enter ile seçilir, Tab sırasına girmez.
+- Geldiği yere göre raporda yer yazılmamışsa bağlı kartın köyü tarayıcıda çözülüp kullanılır.

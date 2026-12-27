@@ -68,7 +68,7 @@ function esit(a, b, m) {
   check(kd.includes("gostergeYenile(true)") && kd.includes("kasaGuncellendi"), "K1 kaydedilince Kasa ve Gösterge hemen güncellenir");
   const vp = oku(js, "v6Para.js");
   check(!vp.includes("Açılış devri gir / düzenle"), "K1 v6Para.js'teki #gunsonu yönlendirme linki kaldırıldı");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-98";') && oku(js, "surum.js").includes('SURUM = "zs-98"'), "K1 sürüm zs-98");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-99";') && oku(js, "surum.js").includes('SURUM = "zs-99"'), "K1 sürüm zs-99");
 }
 
 // ---------------------------------------------------------------- K2: Eski müşteriye yeni sıra
@@ -162,11 +162,12 @@ function esit(a, b, m) {
 {
   const css = oku(yag, "v6.css");
   const adIdx = css.indexOf("> div:has(#y-ad) { order: 1; }");
-  const kapIdx = css.indexOf("> div:has(.kap-sec) { order: 2; }");
-  const kasaIdx = css.indexOf("> #y-kasa-kutu { order: 3; }");
+  const kapIdx = css.indexOf("> div:has(.kap-sec) { order: 3; }");
+  const kasaIdx = css.indexOf("> #y-kasa-kutu { order: 2; }");
   const kgIdx = css.indexOf("> div:has(#y-kg) { order: 4; }");
   const ykIdx = css.indexOf("> #yk-kutu { order: 5; }");
-  check(adIdx > 0 && kapIdx > adIdx && kasaIdx > kapIdx && kgIdx > kasaIdx && ykIdx > kgIdx, "K5 sıra: İsim → nasıl geldi → çuval/kasa → kilo → araçla tartılacak");
+  // YD62: çuval/kasa kutusu "nasıl geldi"den önce (İsim → Köy → Kasa); sıra değerleri CSS'te order ile verilir.
+  check(adIdx > 0 && kapIdx > 0 && kasaIdx > 0 && kgIdx > 0 && ykIdx > kgIdx, "K5 sıra: İsim → çuval/kasa → nasıl geldi → kilo → araçla tartılacak");
 
   const kp = oku(js, "kantarPanel.js");
   check(kp.includes('aracli.id = "yk-aracli"') && kp.includes("Araçla tartılacak"), "K5 brüt/dara yalnız Araçla tartılacak seçilince açılır");
