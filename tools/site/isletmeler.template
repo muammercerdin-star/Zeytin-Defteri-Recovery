@@ -3,44 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0F1F2A">
-<title>İşletmeler ve Güvenlik Mimarisi · Zeytin Defteri</title>
-<meta name="description" content="Zeytin alan tüccarlar için Tezgâh, yağ fabrikaları için Yağhane Yönetim Sistemi ve Sıfır-Bilgi / uçtan uca şifreleme güvenlik mimarisi.">
-<meta property="og:title" content="İşletmeler ve Güvenlik Mimarisi · Zeytin Defteri">
-<meta property="og:description" content="Yağhane sırası, kantar, kasa ve depo; tüccar için Tezgâh ve büyük ekran Web bağlantısı. Sıfır-Bilgi güvenlik mimarisiyle.">
+<meta name="theme-color" content="#11212E">
+<title>İşletmeler ve güvenlik · Zeytin Defteri</title>
+<meta name="description" content="Yağ fabrikanda sırayı, Tezgâhta zeytin alımını takip et. Kayıtlarını nasıl koruduğunu öğren.">
+<meta property="og:title" content="İşletmeler ve güvenlik · Zeytin Defteri">
+<meta property="og:description" content="Yağ fabrikanda sırayı, Tezgâhta zeytin alımını takip et. Kayıtlarını nasıl koruduğunu öğren.">
 <meta property="og:url" content="{{SITE_URL}}/isletmeler">
 <link rel="canonical" href="{{SITE_URL}}/isletmeler">
 {{HEAD_SHARED}}
 </head>
 <body class="business-page">
 <a class="skip" href="#icerik">İçeriğe geç</a>
-{{NAV_ISLETMELER}}
+{{NAV}}
 
 <main id="icerik">
 <section class="hero-gate" id="tezgah" aria-labelledby="biz-title">
  <div class="container">
-  <p class="hero-pill">İşletmeler · Yağ Fabrikası + Tezgâh + Güvenlik</p>
-  <h1 id="biz-title">Yağhaneler ve zeytin tüccarları için şifreli işletme sistemi.</h1>
-  <p class="hero-lead">Fabrikanızda canlı sıra, kantar, kasa ve depo; tezgâhınızda hızlı tartım, 58 mm fiş ve büyük ekran bilgisayar bağlantısı. Verileriniz daima sizin anahtarınızla korunur.</p>
+  <p class="hero-pill">İşletmeler</p>
+  <h1 id="biz-title">Fabrikada sırayı, tezgâhta alımı takip et.</h1>
+  <p class="hero-lead">Sıkım yapıyorsan yağ fabrikasını, zeytin alıyorsan Tezgâhı seç.</p>
   <div class="role-grid biz-role-grid">
    <article class="role-card role-featured">
-    <p class="role-kicker">Yağ Fabrikası</p>
-    <h2>Yağhane Yönetim Sistemi</h2>
-    <p>Duvar TV sıra panosu, Web Serial kantar, 58 mm fiş, kasa/cari, tank/pirina deposu, otomatik SMS ve Patron Android kokpiti.</p>
+    <p class="role-kicker">Sıkım</p>
+    <h2>Yağ fabrikası</h2>
+    <p>Sırayı televizyonda göster. Kantarı, kasayı ve depoyu aynı yerden izle.</p>
     <div class="role-actions">
-     <a class="btn btn-primary" href="/yaghane/">/yaghane İncele →</a>
-     <a class="btn btn-ghost-light" href="{{SIRA_URL}}/yaghane/">Yağhane Girişi</a>
-     <a class="role-web-link" href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF) ›</a>
+     <a class="btn btn-primary" href="/yaghane/">Yağ fabrikasını incele</a>
+     <a class="btn btn-ghost-light" href="{{SIRA_URL}}/yaghane/ofis">Fabrika girişi</a>
     </div>
    </article>
    <article class="role-card">
-    <p class="role-kicker">Tüccar / Alım</p>
-    <h2>Tezgâh &amp; Büyük Ekran Web</h2>
-    <p>Telefondan hızlı tartım, elek sınıflandırma, 58 mm fiş ve üretici cari hesabı; QR ile bilgisayarda canlı kasa defteri.</p>
+    <p class="role-kicker">Zeytin alımı</p>
+    <h2>Tezgâh</h2>
+    <p>Kiloyu ve fiyatı gir. Fişi yazdır, üreticiye kalan borcunu gör.</p>
     <div class="role-actions">
-     <a class="btn btn-outline-light" href="/tezgah/">/tezgah İncele →</a>
-     <a class="btn btn-ghost-light" href="{{WEB_URL}}">Web'i Aç</a>
-     <a class="role-web-link" href="{{PLAY_URL}}">Google Play ›</a>
+     <a class="btn btn-outline-light" href="/tezgah/">Tezgâhı incele</a>
+     <a class="btn btn-ghost-light" href="{{WEB_URL}}">Tezgâh web</a>
+     <a class="role-web-link" href="{{PLAY_URL}}">Google Play</a>
     </div>
    </article>
   </div>
@@ -49,90 +48,91 @@
 
 <section class="flow-section" id="yaghane" aria-labelledby="yaghane-title">
  <div class="container">
-  <h2 id="yaghane-title" class="section-title">Yağhaneler İçin: Kuyruk Telefonda, Kalabalık Değil</h2>
-  <p class="section-sub">Zeytini tartın, sıraya alın; üretici sırasını kendi telefonundan veya bekleme salonundaki TV'den izlesin. Kurulum yok, ek program yok.</p>
+  <h2 id="yaghane-title" class="section-title">Yağ fabrikasında sıra nasıl işler?</h2>
+  <p class="section-sub">Çiftçi sırasını fişteki kodla telefonundan takip eder.</p>
   <div class="flow-grid">
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">01</span>
-     <h3>Kayıt 15 Saniye</h3>
+     <h3>Tart ve fişi ver</h3>
     </div>
-    <p>Kasa ve kantar kilosunu girin; 58 mm fişte çıkan QR kodu üretici kendi telefonuyla okutur. Numara yazmak gerekmez.</p>
+    <p>Kantarın bilgisayara bağlıysa kiloyu kendisi okur. Sıra numarası ve takip kodu fişte çıkar.</p>
    </article>
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">02</span>
-     <h3>Havuzcuya Tek Dokunuş</h3>
+     <h3>Sıkımı başlat</h3>
     </div>
-    <p>Başlat ve Bitti, hat başındaki tablet veya telefondan. İnternet kesilse de çevrimdışı kuyrukla çalışır, bağlanınca gönderir.</p>
+    <p>Havuz başındaki tablette Başlat’a dokun. İşin bitince Bitti’ye dokun.</p>
    </article>
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">03</span>
-     <h3>"Sıram Ne Zaman?" Telefonu Biter</h3>
+     <h3>SMS (isteğe bağlı)</h3>
     </div>
-    <p>Üretici sıra numarasını, önündeki kişi sayısını ve tahmini saati görür; isteğe bağlı SMS ve uygulama bildirimiyle yağı hazır olunca öğrenir.</p>
+    <p>SMS firmasıyla anlaşman olunca açılır. İzin veren çiftçiye sırası yaklaşınca veya yağı çıkınca mesaj gider.</p>
    </article>
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">04</span>
-     <h3>İsimler ve Tutarlar Şifreli</h3>
+     <h3>Telefon numarası</h3>
     </div>
-    <p>Üretici adı, kasa ve cari yalnız fabrikanızın cihazlarında okunur; telefon numarası sunucuda saklanmaz. Ayrıntılar <a href="/kvkk#bolum-10">KVKK</a> sayfasında.</p>
+    <p>Telefon numarası isteğe bağlıdır ve şifreli tutulur. <a href="{{SIRA_URL}}/kvkk">Yağ fabrikası aydınlatma metni</a></p>
    </article>
   </div>
   <div class="section-actions">
-   <a class="btn btn-primary" href="{{SIRA_URL}}/yaghane/">Yağhane Girişi</a>
-   <a class="btn btn-outline" href="{{SIRA_URL}}/bul/">Sıranı Kodla Bul</a>
-   <a class="btn btn-outline" href="{{YAGHANE_MAILTO}}">Yağhanem İçin Başvur</a>
+   <a class="btn btn-primary" href="{{SIRA_URL}}/yaghane/ofis">Fabrika girişi</a>
+   <a class="btn btn-outline" href="{{SIRA_URL}}/bul/">Sıranı bul</a>
+   <a class="btn btn-outline" href="{{YAGHANE_MAILTO}}">Fabrikam için başvur</a>
   </div>
  </div>
 </section>
 
 <section class="steps-section" id="nasil" aria-labelledby="nasil-title">
  <div class="container">
-  <h2 id="nasil-title" class="section-title">Tezgâh İçin: Üç Adımda Bilgisayara Bağlanın</h2>
-  <p class="section-sub">Kurulum yok, şifre yok. Telefonunuzdaki Tezgâh ekranını büyük ekranda anlık görüntüleyin.</p>
+  <h2 id="nasil-title" class="section-title">Tezgâhı bilgisayarda aç</h2>
+  <p class="section-sub">Alımları ve ödemeleri büyük ekranda görmek için telefonunu bağla.</p>
   {{TEZGAH_ADIMLAR}}
  </div>
 </section>
 
 <section class="diff-section" id="guvenlik" aria-labelledby="guvenlik-title">
  <div class="container">
-  <h2 id="guvenlik-title" class="section-title">Sıfır-Bilgi ve Uçtan Uca Güvenlik Mimarisi</h2>
-  <p class="section-sub">Hem Yağhane Yönetim Sistemi hem de Tezgâh Web bağlantısı, işletme verilerinizi sunucunun dahi okuyamayacağı biçimde korur.</p>
+  <h2 id="guvenlik-title" class="section-title">Güvenlik</h2>
+  <p class="section-sub">Kayıtlar senin anahtarınla şifrelenir, biz okuyamayız.</p>
+  <p class="cta-note"><small>Teknik ayrıntı · Yağ fabrikasında HKDF-SHA256 ve AES-256-GCM, Tezgâh bağlantısında P-256 ECDH + AES-256-GCM kullanılır.</small></p>
   <div class="diff-grid">
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">01</span>
-     <p class="diff-kicker">Fabrika Anahtarı (AES-GCM-256)</p>
+     <p class="diff-kicker">Yağ fabrikası</p>
     </div>
-    <h3>Yağhane Verilerinde Sıfır-Bilgi</h3>
-    <p>İsimler, kasa, cari, masraf, araç plakaları ve notlar tarayıcıda fabrika anahtarıyla (HKDF-SHA256 + AES-GCM-256) şifrelenir; bulut sunucusu düz metin görmez.</p>
+    <h3>Fabrika anahtarı</h3>
+    <p>Müşteri adı, plaka ve kasa bilgileri cihazında şifrelenir.</p>
    </article>
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">02</span>
-     <p class="diff-kicker">P-256 ECDH + AES-256-GCM</p>
+     <p class="diff-kicker">Tezgâh</p>
     </div>
-    <h3>Tezgâh Telefon-Bilgisayar Arası Şifreli</h3>
-    <p>Bilgisayar bağlantısı tek kullanımlık QR ile kurulur ve uçtan uca şifrelenir; yetkiyi her zaman telefonunuzdan siz verirsiniz.</p>
+    <h3>Bağlantıya izin ver</h3>
+    <p>Tek kullanımlık QR kodu okut. Bilgisayara telefonundan izin ver.</p>
    </article>
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">03</span>
-     <p class="diff-kicker">Ortak Bilgisayarda İz Yok</p>
+     <p class="diff-kicker">Ortak bilgisayar</p>
     </div>
-    <h3>5 Dakikada Otomatik Kapanma</h3>
-    <p>Tezgâh verileri bilgisayarda kalıcı olarak saklanmaz; 5 dakika işlem yapılmazsa bağlantı kendiliğinden kapanır.</p>
+    <h3>Oturumunu kontrol et</h3>
+    <p>Kayıtların bilgisayara kaydedilmez. Ortak bilgisayarda 'oturumum açık kalsın' kutusunu boş bırak; işaretlersen bilgisayar kayıtlı kalır, telefonundan kaldırabilirsin.</p>
    </article>
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">04</span>
-     <p class="diff-kicker">İçeriksiz Bildirim &amp; Şeffaf Yasal Metin</p>
+     <p class="diff-kicker">Yetki</p>
     </div>
-    <h3>KVKK ve Gizlilik Uyumlu Tasarım</h3>
-    <p>Patron bildirimleri içeriksiz veri iletisi olarak gider; veri işleme ve saklama ilkelerinin tamamı <a href="/gizlilik">Gizlilik</a> ve <a href="/kvkk">KVKK</a> sayfalarında açıktır.</p>
+    <h3>Bağlantıyı kes</h3>
+    <p>Bilgisayarın yetkisini telefonundan değiştir. İşin bittiğinde bağlantıyı kes.</p>
    </article>
   </div>
  </div>
@@ -141,13 +141,12 @@
 <section class="trust-section" aria-labelledby="son-title">
  <div class="container">
   <div class="trust-strip">
-   <p id="son-title" class="trust-copy"><strong>İşletmeniz için kurulum veya bilgi alın:</strong> Yağhane kurulumu, Tezgâh Web veya üretici uygulaması için doğrudan yazabilirsiniz.</p>
+   <p id="son-title" class="trust-copy">İşletmen için kurulum yardımı ister misin?</p>
    <div class="trust-actions">
-    <a class="btn btn-primary" href="{{ISLETME_MAILTO}}">Bize Ulaşın →</a>
-    <a class="btn btn-outline-light" href="/katalog/yaghane-katalog.pdf" download>Katalog İndir (PDF)</a>
+    <a class="btn btn-primary" href="{{ISLETME_MAILTO}}">Bize yaz</a>
    </div>
   </div>
-  <p class="cta-note">"Bize Ulaşın" e-posta uygulamanızı hazır bir mesajla açar; göndermek sizin elinizdedir. Üreticiyseniz <a href="/">ana sayfadan</a> uygulamayı inceleyebilirsiniz.</p>
+  <p class="cta-note">E-posta uygulaman açılır. Mesajı kontrol edip sen gönderirsin.</p>
  </div>
 </section>
 </main>

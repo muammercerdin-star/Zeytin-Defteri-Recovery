@@ -1,6 +1,6 @@
 /* Zeytin Defteri ana sayfa: demo formu.
  * Form hiçbir sunucuya veri göndermez. Mesajı tarayıcıda hazırlar; ziyaretçi WhatsApp'ta ya da e-postada
- * "Gönder"e basınca bize ulaşır. Alan adları, doğrulama ve mesajlar eski vitrin.js ile aynıdır.
+ * "Gönder"e basınca bize ulaşır.
  * CSP (script-src 'self') nedeniyle satır içi kod yoktur; DOM yalnız textContent ile yazılır. */
 (function () {
   'use strict';
@@ -11,7 +11,7 @@
 
   function buildDemoMessage(fields) {
     var lines = [
-      'Merhaba, Zeytin Defteri 15 dk canlı demo talep ediyorum.',
+      'Merhaba, Zeytin Defteri için canlı demo istiyorum.',
       'Ad Soyad: ' + fields.ad,
       'Fabrika / İlçe: ' + fields.fabrika,
       'Cep Telefonu: ' + fields.telefon
@@ -32,36 +32,31 @@
     if (!addr) {
       return '';
     }
-    var subject = 'Zeytin Defteri 15 Dk Canlı Demo Talebi';
+    var subject = 'Zeytin Defteri demo talebi';
     return 'mailto:' + addr + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(message);
   }
 
   function validateDemoFields(fields) {
     if (!fields.ad) {
-      return { field: 'ad', message: 'Lütfen adınızı ve soyadınızı yazın.' };
+      return { field: 'ad', message: 'Adını ve soyadını yaz.' };
     }
     if (!fields.fabrika) {
-      return { field: 'fabrika', message: 'Lütfen fabrika adını ve ilçeyi yazın.' };
+      return { field: 'fabrika', message: 'Fabrikanın adını ve ilçesini yaz.' };
     }
     var digits = cleanDigits(fields.telefon);
     if (digits.length < 10) {
-      return { field: 'telefon', message: 'Lütfen geçerli bir cep telefonu numarası yazın (en az 10 hane).' };
+      return { field: 'telefon', message: 'Cep telefonunu en az 10 rakamla yaz.' };
     }
     return null;
   }
 
-  function renderFeedback(box, isError, titleText, actionLinks, copyText) {
+  function renderFeedback(box, titleText, actionLinks, copyText, email) {
     box.hidden = false;
-    box.className = 'form-geri' + (isError ? ' hata' : '');
     box.textContent = '';
 
     var msg = document.createElement('p');
     msg.textContent = titleText;
     box.appendChild(msg);
-
-    if ((!actionLinks || !actionLinks.length) && !copyText) {
-      return;
-    }
 
     var row = document.createElement('div');
     row.className = 'eylem';
@@ -77,22 +72,21 @@
       row.appendChild(anchor);
     });
 
-    if (copyText) {
-      var copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.textContent = 'Mesajı Kopyala';
-      copyBtn.addEventListener('click', function () {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(copyText).then(function () {
-            copyBtn.textContent = 'Kopyalandı';
-          }).catch(function () {
-            copyBtn.textContent = 'Kopyalanamadı';
-          });
-        }
-      });
-      row.appendChild(copyBtn);
-    }
-
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.textContent = 'Mesajı kopyala';
+    copyBtn.addEventListener('click', async function () {
+      try {
+        await navigator.clipboard.writeText(copyText);
+        msg.textContent = 'Mesajı kopyaladın. ' + email + ' adresine gönder.';
+      } catch {
+        msg.textContent = 'Aşağıdaki mesajı seçip kopyala ve ' + email + ' adresine gönder.';
+        var preview = box.querySelector('pre') || document.createElement('pre');
+        preview.textContent = copyText;
+        box.appendChild(preview);
+      }
+    });
+    row.appendChild(copyBtn);
     box.appendChild(row);
   }
 
@@ -116,6 +110,9 @@
       }
       input.addEventListener('input', function () {
         input.removeAttribute('aria-invalid');
+        document.getElementById(input.id + '-hata').textContent = '';
+        feedback.hidden = true;
+        feedback.textContent = '';
       });
     });
 
@@ -131,6 +128,7 @@
       Object.keys(inputs).forEach(function (key) {
         if (inputs[key]) {
           inputs[key].removeAttribute('aria-invalid');
+          document.getElementById(inputs[key].id + '-hata').textContent = '';
         }
       });
 
@@ -139,9 +137,10 @@
         var badInput = inputs[error.field];
         if (badInput) {
           badInput.setAttribute('aria-invalid', 'true');
+          document.getElementById(badInput.id + '-hata').textContent = error.message;
           badInput.focus();
         }
-        renderFeedback(feedback, true, error.message, [], '');
+        feedback.hidden = true;
         return;
       }
 
@@ -150,27 +149,13 @@
       var contactEmail = form.getAttribute('data-contact-email') || '';
       var waUrl = buildWhatsappUrl(waPhone, message);
 
-      if (waUrl) {
-        renderFeedback(
-          feedback,
-          false,
-          'Demo talebiniz WhatsApp mesajı olarak hazırlandı. Pencere otomatik açılmazsa aşağıdaki düğmeye dokunun.',
-          [{ href: waUrl, label: 'WhatsApp ile Gönder', external: true }],
-          message
-        );
-        window.open(waUrl, '_blank', 'noopener');
-        return;
-      }
-
       var mailUrl = buildMailtoUrl(contactEmail, message);
-      var actions = mailUrl ? [{ href: mailUrl, label: 'E-posta ile Gönder', external: false }] : [];
-      renderFeedback(
-        feedback,
-        false,
-        'Demo talebiniz hazırlandı. Şu an doğrudan e-posta hattımız aktiftir; tek dokunuşla gönderebilir veya mesajı kopyalayabilirsiniz.',
-        actions,
-        message
-      );
+      var actions = [{ href: mailUrl, label: 'E-posta ile gönder', external: false }];
+      if (waUrl) {
+        actions.unshift({ href: waUrl, label: 'WhatsApp ile gönder', external: true });
+      }
+      renderFeedback(feedback, 'Mesajın hazır. E-posta adresimiz ' + contactEmail,
+                     actions, message, contactEmail);
     });
   }
 

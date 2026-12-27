@@ -1,3 +1,5 @@
 # W3 tamamlandı: /tezgah artık bağımsız sayfa (/tezgah/index.html).
 # Eski CSS yolunu isteyen önbellekler ortak stil dosyasına yönlenir.
 /style.css /site.css 301
+/katalog/yaghane-katalog.pdf /yaghane/ 302
+/katalog/* /yaghane/ 302

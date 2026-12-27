@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0F1F2A">
-<title>Yağ Fabrikası Yönetim Sistemi · Zeytin Defteri</title>
-<meta name="description" content="Fabrikanızın sırası, kantarı, kasası, yağ deposu, otomatik SMS ve makine bakımı tek sistemde. Kurulumsuz web paneli ve Patron Android kokpiti.">
-<meta property="og:title" content="Yağ Fabrikası Yönetim Sistemi · Zeytin Defteri">
-<meta property="og:description" content="01–04 adım adım fabrika akışı: canlı sıra, TV panosu, Web Serial kantar, 58 mm fiş, kasa, depo, SMS ve Patron kokpiti.">
+<meta name="theme-color" content="#11212E">
+<title>Yağ fabrikası · Zeytin Defteri</title>
+<meta name="description" content="Sırayı televizyonda göster. Kantarı, kasayı ve yağ deposunu aynı yerden takip et.">
+<meta property="og:title" content="Yağ fabrikası · Zeytin Defteri">
+<meta property="og:description" content="Sırayı televizyonda göster. Kantarı, kasayı ve yağ deposunu aynı yerden takip et.">
 <meta property="og:url" content="https://zeytindefteri.tr/yaghane/">
 <link rel="canonical" href="https://zeytindefteri.tr/yaghane/">
 <meta property="og:type" content="website">
@@ -17,66 +17,67 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/site.css?v=13de96d0">
+<link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/ana.css?v=6aeb5ec9">
+<link rel="stylesheet" href="/site.css?v=fdd51b36">
 </head>
 <body class="yaghane-page">
 <a class="skip" href="#icerik">İçeriğe geç</a>
-<header class="site-nav"><div class="nav-inner"><a class="brand" href="/" aria-label="Zeytin Defteri ana sayfa"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a><nav class="primary-nav" aria-label="Ana menü"><a href="/">Ana Sayfa</a><a href="/yaghane/" aria-current="page">Yağ Fabrikası</a><a href="/tezgah/">Tezgâh</a><a href="/#guvenlik">Güvenlik</a></nav><a class="nav-cta" href="mailto:muammercerdin@gmail.com?subject=Ya%C4%9Fhane%20kurulum%20ve%20deneme%20talebi&amp;body=Merhaba%2C%0AYa%C4%9Fhanem%20i%C3%A7in%20Zeytin%20Defteri%20kurulumu%20ve%20%C3%BCcretsiz%20deneme%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.%0A%0AYa%C4%9Fhane%20ad%C4%B1%3A%0A%C4%B0l%C3%A7e%3A%0AG%C3%BCnl%C3%BCk%20ortalama%20m%C3%BC%C5%9Fteri%3A%0ATelefonum%3A%0A">Kurulum İste</a><details class="mobile-menu"><summary>Menü</summary><nav aria-label="Mobil menü"><a href="/">Ana Sayfa</a><a href="/yaghane/" aria-current="page">Yağ Fabrikası</a><a href="/tezgah/">Tezgâh</a><a href="/#guvenlik">Güvenlik</a><a class="mobile-cta" href="mailto:muammercerdin@gmail.com?subject=Ya%C4%9Fhane%20kurulum%20ve%20deneme%20talebi&amp;body=Merhaba%2C%0AYa%C4%9Fhanem%20i%C3%A7in%20Zeytin%20Defteri%20kurulumu%20ve%20%C3%BCcretsiz%20deneme%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.%0A%0AYa%C4%9Fhane%20ad%C4%B1%3A%0A%C4%B0l%C3%A7e%3A%0AG%C3%BCnl%C3%BCk%20ortalama%20m%C3%BC%C5%9Fteri%3A%0ATelefonum%3A%0A">Kurulum İste</a></nav></details></div></header>
+<header class="ust"><div class="ic bar"><a class="marka" href="/"><span aria-hidden="true">Z</span>Zeytin Defteri</a><nav aria-label="Ana menü"><a href="/yaghane/" aria-current="page">Yağ fabrikası</a><a href="/tezgah/">Tezgâh</a><a href="https://sira.zeytindefteri.tr/yaghane/ofis">Fabrika girişi</a><a href="https://sira.zeytindefteri.tr/bul/">Sıranı bul</a></nav><details><summary>Menü</summary><nav aria-label="Mobil menü"><a href="/yaghane/" aria-current="page">Yağ fabrikası</a><a href="/tezgah/">Tezgâh</a><a href="https://sira.zeytindefteri.tr/yaghane/ofis">Fabrika girişi</a><a href="https://sira.zeytindefteri.tr/bul/">Sıranı bul</a></nav></details></div></header>
 
 <main id="icerik">
 <section class="hero-gate" aria-labelledby="yaghane-hero-title">
  <div class="container">
-  <p class="hero-pill">Yağhane Yönetim Sistemi · Ofis + TV + Tablet + Patron</p>
-  <h1 id="yaghane-hero-title">Fabrikanızın sırası, kantarı, kasası ve deposu tek sistemde.</h1>
-  <p class="hero-lead">Ağır muhasebe karmaşası yok. İster sadece Sıra + TV ile başlayın; kasa, cari, depo, SMS ve makine bakımını hazır oldukça tek ayarla açın.</p>
+  <p class="hero-pill">Yağ fabrikası</p>
+  <h1 id="yaghane-hero-title">Sırayı, kantarı ve kasayı tek yerden yönet.</h1>
+  <p class="hero-lead">Önce sırayı televizyonda göster. Hazır olduğunda kasa, depo ve bakım kayıtlarını da aç.</p>
   <ul class="badge-row" aria-label="Öne çıkan modüller">
-   <li class="mini-badge">Duvar TV Sıra Panosu</li>
-   <li class="mini-badge">Kantar (Web Serial)</li>
-   <li class="mini-badge">58 mm Fiş &amp; Kasa</li>
-   <li class="mini-badge">Otomatik SMS</li>
-   <li class="mini-badge">Tank &amp; Pirina</li>
-   <li class="mini-badge">Patron Kokpiti</li>
+   <li class="mini-badge">Sıra panosu</li>
+   <li class="mini-badge">Kantar</li>
+   <li class="mini-badge">Fiş ve kasa</li>
+   <li class="mini-badge">SMS (isteğe bağlı)</li>
+   <li class="mini-badge">Yağ ve pirina</li>
+   <li class="mini-badge">Patron ekranı</li>
   </ul>
   <div class="hero-actions">
-   <a class="btn btn-primary" href="mailto:muammercerdin@gmail.com?subject=Ya%C4%9Fhane%20kurulum%20ve%20deneme%20talebi&amp;body=Merhaba%2C%0AYa%C4%9Fhanem%20i%C3%A7in%20Zeytin%20Defteri%20kurulumu%20ve%20%C3%BCcretsiz%20deneme%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.%0A%0AYa%C4%9Fhane%20ad%C4%B1%3A%0A%C4%B0l%C3%A7e%3A%0AG%C3%BCnl%C3%BCk%20ortalama%20m%C3%BC%C5%9Fteri%3A%0ATelefonum%3A%0A">E-posta ile Kurulum İste</a>
-   <a class="btn btn-outline-light" href="/katalog/yaghane-katalog.pdf" download>Tanıtım Kataloğu İndir (PDF)</a>
-   <a class="btn btn-ghost-light" href="https://sira.zeytindefteri.tr/yaghane/ofis">Ofis Girişi (sira.zeytindefteri.tr)</a>
+   <a class="btn btn-primary" href="mailto:muammercerdin@gmail.com?subject=Ya%C4%9F%20fabrikas%C4%B1%20kurulum%20ve%20deneme%20talebi&amp;body=Merhaba%2C%0AYa%C4%9F%20fabrikam%20i%C3%A7in%20Zeytin%20Defteri%20kurulumu%20ve%20%C3%BCcretsiz%20deneme%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.%0A%0AFabrika%20ad%C4%B1%3A%0A%C4%B0l%C3%A7e%3A%0AG%C3%BCnl%C3%BCk%20ortalama%20m%C3%BC%C5%9Fteri%3A%0ATelefonum%3A%0A">E-posta ile kurulum iste</a>
+   <a class="btn btn-ghost-light" href="https://sira.zeytindefteri.tr/yaghane/ofis">Fabrika girişi</a>
   </div>
  </div>
 </section>
 
 <section class="flow-section" aria-labelledby="akis-baslik">
  <div class="container">
-  <h2 id="akis-baslik" class="section-title">Fabrikada Adım Adım Akış (01 → 04)</h2>
-  <p class="section-sub">Zeytinin kantara girdiği andan yağ teslimine, depo stoğundan patronun cebindeki canlı özete kadar kesintisiz günlük akış.</p>
+  <h2 id="akis-baslik" class="section-title">Tartımdan teslime</h2>
+  <p class="section-sub">Çiftçi sırasını telefonundan izler. Sen de hangi zeytinin sıkımda olduğunu görürsün.</p>
   <div class="flow-grid">
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">01</span>
-     <h3>Sıra &amp; Kantar</h3>
+     <h3>Tart ve sıraya al</h3>
     </div>
-    <p>Havuzcu veya ofis müşteriyi kasa, çuval ya da dökme olarak saniyeler içinde kaydeder. Kantar USB/RS-232 ile bağlıysa Web Serial üzerinden brüt/dara otomatik okunur; parçalı araç net kilosu hesaplanır ve araç plakası şifreli saklanır.</p>
+    <p>Zeytini kasa, çuval ya da dökme olarak kaydet. Kantarın bilgisayara bağlıysa kiloyu kendisi okur.</p>
    </article>
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">02</span>
-     <h3>Duvar TV &amp; Hat Başı Tablet</h3>
+     <h3>Sıkımı başlat</h3>
     </div>
-    <p>Bekleme salonundaki TV'de canlı sıra, tahmini bitiş saati ve kısa adla sesli anons çalışır. Hat başında büyük tuşlu, kaydırmasız Tablet Saha Modu ile tek dokunuşta başlatılır; internet kesilse de çevrimdışı kuyruk ve yedek kodlarla akış durmaz.</p>
+    <p>Tablette Başlat’a dokun. Sıra televizyonda görünür. İnternet kesilirse kayıt tablette bekler.</p>
    </article>
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">03</span>
-     <h3>Teslim, Kasa &amp; Depo</h3>
+     <h3>Yağı teslim et</h3>
     </div>
-    <p>Kilo başı para, hak yağı veya karışık ödeme; nakit, kart (POS), havale ya da veresiye tahsilat ve 58 mm termal fiş tek ekranda. Cari ekstre, hak yağı/emanet tankları, 16 lt teneke / 5 lt bidon stoğu, günlük pirina ve gün sonu kapanışı otomatik işlenir.</p>
+    <p>Sıkım ücretini para ya da hak yağı olarak kaydet. Fişi ver. Depodaki yağı ve pirinayı takip et.</p>
    </article>
    <article class="flow-card">
     <div class="flow-head">
      <span class="flow-num">04</span>
-     <h3>Otomatik SMS, Bakım &amp; Patron</h3>
+     <h3>SMS (isteğe bağlı)</h3>
     </div>
-    <p>Açık onaylı üreticiye "sıra yaklaştı / yağ çıktı" SMS'i (Netgsm, Mutlucell, Webhook) gider. Dekantör ve makine çalışma saatleri ile bakım/arıza günlüğü izlenir; fabrika sahibi salt okunur Patron Android kokpitinden kasa, depo ve 14 kritik uyarıyı canlı takip eder.</p>
+    <p>SMS firmasıyla anlaşman olunca açılır. İzin veren çiftçiye sırası yaklaşınca veya yağı çıkınca mesaj gider.</p>
    </article>
   </div>
  </div>
@@ -84,40 +85,40 @@
 
 <section class="diff-section" aria-labelledby="fark-baslik">
  <div class="container">
-  <h2 id="fark-baslik" class="section-title">4 Temel Farkımız</h2>
-  <p class="section-sub">Ağır masaüstü muhasebe ERP'leri yerine yağhanenin hasat hızına ve gizlilik ihtiyacına göre tasarlandı.</p>
+  <h2 id="fark-baslik" class="section-title">Fabrikana göre ayarla</h2>
+  <p class="section-sub">İhtiyacın olan bölümleri seç. Sonradan da açabilirsin.</p>
   <div class="diff-grid">
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">01</span>
-     <p class="diff-kicker">Sıfır-Bilgi Güvenlik</p>
+     <p class="diff-kicker">Gizlilik</p>
     </div>
-    <h3>Sıfır-Bilgi Şifreleme</h3>
-    <p>İsimler, tutarlar, kasa, cari, araç plakaları, ambalaj fiyatları ve bakım giderleri tarayıcıda fabrika anahtarıyla (AES-GCM-256) şifrelenir; bulut sunucusu düz metin görmez.</p>
+    <h3>Kayıtlarını koru</h3>
+    <p>Kayıtlar senin anahtarınla şifrelenir, biz okuyamayız.</p>
    </article>
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">02</span>
-     <p class="diff-kicker">Sıfır Telefon Trafiği</p>
+     <p class="diff-kicker">Sıra</p>
     </div>
-    <h3>Üreticinin Cebine Ulaşım</h3>
-    <p>58 mm fişteki QR takip linki, isteğe bağlı otomatik SMS ve ücretsiz Zeytin Defteri uygulamasında kilit ekranda sesli sıra takibi ile "Sıram ne zaman?" telefonları biter.</p>
+    <h3>Çiftçiye fiş ver</h3>
+    <p>Çiftçi fişteki kodla önünde kaç kişi kaldığını ve tahmini sıkım saatini görür.</p>
    </article>
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">03</span>
-     <p class="diff-kicker">Kademeli Geçiş</p>
+     <p class="diff-kicker">Bakım</p>
     </div>
-    <h3>Hasat Kuralı (Modüler Açılış)</h3>
-    <p>Sezon ortasında ekibi yormadan ilk gün yalnız Sıra + TV ile başlayın. Kantar, kasa, cari, yağ deposu, SMS ve makine bakımını hazır oldukça tek ayarla açın.</p>
+    <h3>Makinenin saatini izle</h3>
+    <p>Çalışma saatlerini takip et. Bakım ve arızaları not al.</p>
    </article>
    <article class="diff-card">
     <div class="diff-head">
      <span class="diff-num">04</span>
-     <p class="diff-kicker">Sıfır Kurulum Yükü</p>
+     <p class="diff-kicker">Patron ekranı</p>
     </div>
-    <h3>Kurulumsuz Web + Aynı Gün Hazır</h3>
-    <p>Ofis PC'si, kantar bilgisayarı, duvar TV'si ve havuz başı tableti için kurulum programı yoktur; tarayıcıdan hemen açılır, patron telefonundan canlı izlenir.</p>
+    <h3>Telefonundan bak</h3>
+    <p>Fabrikada değilken de günün sıkımını, depoyu ve kasayı görebilirsin.</p>
    </article>
   </div>
  </div>
@@ -126,13 +127,12 @@
 <section class="trust-section" aria-labelledby="kurulum-baslik">
  <div class="container">
   <div class="trust-strip">
-   <p id="kurulum-baslik" class="trust-copy"><strong>Fabrikanıza özel kurulum ve ücretsiz deneme:</strong> Aynı gün içinde TV panosu ve ofis ekranınız hazır.</p>
-   <a class="btn btn-primary" href="mailto:muammercerdin@gmail.com?subject=Ya%C4%9Fhane%20kurulum%20ve%20deneme%20talebi&amp;body=Merhaba%2C%0AYa%C4%9Fhanem%20i%C3%A7in%20Zeytin%20Defteri%20kurulumu%20ve%20%C3%BCcretsiz%20deneme%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.%0A%0AYa%C4%9Fhane%20ad%C4%B1%3A%0A%C4%B0l%C3%A7e%3A%0AG%C3%BCnl%C3%BCk%20ortalama%20m%C3%BC%C5%9Fteri%3A%0ATelefonum%3A%0A">Kurulum Talebi Yaz →</a>
+   <p id="kurulum-baslik" class="trust-copy">Fiyat fabrikana göre değişir, yaz konuşalım.</p>
+   <a class="btn btn-primary" href="mailto:muammercerdin@gmail.com?subject=Ya%C4%9F%20fabrikas%C4%B1%20kurulum%20ve%20deneme%20talebi&amp;body=Merhaba%2C%0AYa%C4%9F%20fabrikam%20i%C3%A7in%20Zeytin%20Defteri%20kurulumu%20ve%20%C3%BCcretsiz%20deneme%20hakk%C4%B1nda%20bilgi%20almak%20istiyorum.%0A%0AFabrika%20ad%C4%B1%3A%0A%C4%B0l%C3%A7e%3A%0AG%C3%BCnl%C3%BCk%20ortalama%20m%C3%BC%C5%9Fteri%3A%0ATelefonum%3A%0A">Kurulum için yaz</a>
   </div>
-  <p class="cta-note">Kurulum talebi hazır mesajla açılır; ortağına veya ailene göstermek için <a href="/katalog/yaghane-katalog.pdf" download>6 sayfalık Tanıtım Kataloğunu (PDF)</a> indirebilirsin.</p>
  </div>
 </section>
 </main>
-<footer class="site-footer"><div class="footer-inner"><div class="footer-top"><a class="brand" href="/"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a><nav class="footer-nav" aria-label="Site bölümleri"><a href="/">Ana Sayfa</a><a href="/yaghane/">Yağ Fabrikası</a><a href="/tezgah/">Tezgâh</a><a href="/isletmeler">İşletmeler</a><a href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF)</a></nav></div><nav aria-label="Yasal bilgiler"><a href="/gizlilik">Gizlilik</a><a href="/kvkk">KVKK</a><a href="/kosullar">Kullanım Koşulları</a><a href="/hesap-silme">Hesap silme</a><a href="/iletisim">İletişim</a></nav><p class="footer-copy">© 2026 Zeytin Defteri</p></div></footer>
+<footer class="ic"><b>Zeytin Defteri, Alaşehir / Manisa</b><nav class="bag" aria-label="Site bölümleri"><a href="/yaghane/">Yağ fabrikası</a><a href="/tezgah/">Tezgâh</a><a href="/isletmeler">İşletmeler</a><a href="/isletmeler#guvenlik">Güvenlik</a><a href="https://sira.zeytindefteri.tr/yaghane/ofis">Fabrika girişi</a><a href="https://web.zeytindefteri.tr">Tezgâh web</a><a href="https://sira.zeytindefteri.tr/bul/">Sıranı bul</a></nav><nav class="bag" aria-label="Yasal bilgiler"><a href="/gizlilik">Gizlilik</a><a href="/kvkk">KVKK</a><a href="/kosullar">Kullanım koşulları</a><a href="/hesap-silme">Hesap silme</a><a href="/iletisim">İletişim</a></nav></footer>
 </body>
 </html>

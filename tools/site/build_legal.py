@@ -98,7 +98,7 @@ def format_phone_display(digits):
 
 
 # Ana sayfa "Fabrikam için yaz" / "WhatsApp'tan yaz" düğmelerinin hazır mesajı (yeni vitrin metni).
-ANA_MESAJ = 'Merhaba, yağhanem için Zeytin Defteri hakkında bilgi almak istiyorum.\n\nYağhane adı:\nİlçe:\n'
+ANA_MESAJ = 'Merhaba, yağ fabrikam için Zeytin Defteri hakkında bilgi almak istiyorum.\n\nFabrika adı:\nİlçe:\n'
 
 
 def render(config_override=None):
@@ -113,7 +113,7 @@ def render(config_override=None):
     parsed = urlsplit(base)
     if parsed.scheme != 'https' or not parsed.netloc or parsed.query or parsed.fragment:
         raise ValueError('SITE_URL geçerli bir HTTPS site adresi olmalı')
-    # Zeytin Defteri Web (Tezgâh) ayrı bir sitedir; sitenin izin verdiği tek dış adres budur.
+    # Zeytin Defteri Web (Tezgâh) ayrı bir sitedir; alt bilgide de yer alır.
     web = config['WEB_URL'].rstrip('/')
     parsed_web = urlsplit(web)
     if parsed_web.scheme != 'https' or not parsed_web.netloc or parsed_web.path or parsed_web.query or parsed_web.fragment:
@@ -122,26 +122,36 @@ def render(config_override=None):
     play = config['PLAY_URL']
     if play != 'https://play.google.com/store/apps/details?id=com.zeytindefteri.app':
         raise ValueError('PLAY_URL yalnız Zeytin Defteri Play sayfası olabilir')
-    # Yağhane sırası (sira.zeytindefteri.tr) ayrı bir web hizmetidir; yalnız işletmeler sayfası bağlantı verir.
+    # Yağhane sırası (sira.zeytindefteri.tr) ayrı bir web hizmetidir; ortak menüden ulaşılır.
     sira = config['SIRA_URL'].rstrip('/')
     parsed_sira = urlsplit(sira)
     if parsed_sira.scheme != 'https' or not parsed_sira.netloc or parsed_sira.path or parsed_sira.query or parsed_sira.fragment:
         raise ValueError('SIRA_URL yalnız https://alan-adi biçiminde olmalı')
     esc = html.escape
     email = esc(config['CONTACT_EMAIL'])
-    links = [('/gizlilik', 'Gizlilik'), ('/kvkk', 'KVKK'), ('/kosullar', 'Kullanım Koşulları'),
-             ('/hesap-silme', 'Hesap silme'), ('/iletisim', 'İletişim')]
-    footer = ('<footer class="site-footer"><div class="footer-inner"><div class="footer-top">'
-              '<a class="brand" href="/"><span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>'
-              '<nav class="footer-nav" aria-label="Site bölümleri">'
-              '<a href="/">Ana Sayfa</a>'
-              '<a href="/yaghane/">Yağ Fabrikası</a>'
-              '<a href="/tezgah/">Tezgâh</a>'
-              '<a href="/isletmeler">İşletmeler</a>'
-              '<a href="/katalog/yaghane-katalog.pdf" download>Katalog (PDF)</a>'
-              '</nav></div><nav aria-label="Yasal bilgiler">' + ''.join(
-                  f'<a href="{href}">{label}</a>' for href, label in links) +
-              '</nav><p class="footer-copy">© 2026 Zeytin Defteri</p></div></footer>')
+    factory = (esc(sira) + '/yaghane/ofis', 'Fabrika girişi')
+    queue = (esc(sira) + '/bul/', 'Sıranı bul')
+    products = [('/yaghane/', 'Yağ fabrikası'), ('/tezgah/', 'Tezgâh')]
+    sections = products + [('/isletmeler', 'İşletmeler'), ('/isletmeler#guvenlik', 'Güvenlik'),
+                           factory, (esc(web), 'Tezgâh web'), queue]
+    legal_links = [('/gizlilik', 'Gizlilik'), ('/kvkk', 'KVKK'), ('/kosullar', 'Kullanım koşulları'),
+                   ('/hesap-silme', 'Hesap silme'), ('/iletisim', 'İletişim')]
+
+    def anchors(items, active=None):
+        return ''.join(f'<a href="{href}"' + (' aria-current="page"' if href == active else '') +
+                       f'>{label}</a>' for href, label in items)
+
+    def build_nav(active=None):
+        links = anchors(products + [factory, queue], active)
+        return ('<header class="ust"><div class="ic bar">'
+                '<a class="marka" href="/"><span aria-hidden="true">Z</span>Zeytin Defteri</a>'
+                f'<nav aria-label="Ana menü">{links}</nav>'
+                '<details><summary>Menü</summary>'
+                f'<nav aria-label="Mobil menü">{links}</nav></details></div></header>')
+
+    footer = ('<footer class="ic"><b>Zeytin Defteri, Alaşehir / Manisa</b>'
+              f'<nav class="bag" aria-label="Site bölümleri">{anchors(sections)}</nav>'
+              f'<nav class="bag" aria-label="Yasal bilgiler">{anchors(legal_links)}</nav></footer>')
 
     def mailto(subject, body):
         return esc('mailto:' + config['CONTACT_EMAIL'] + '?subject=' + quote(subject, safe='') +
@@ -150,12 +160,12 @@ def render(config_override=None):
     if wa_phone:
         if not re.fullmatch(r'[0-9]{10,15}', wa_phone):
             raise ValueError('WHATSAPP_PHONE yalnız 10-15 rakamdan oluşmalı (örn. 905XXXXXXXXX)')
-        wa_msg = quote('Merhaba, yağhanem için Zeytin Defteri kurulumu ve deneme hakkında bilgi almak istiyorum.', safe='')
+        wa_msg = quote('Merhaba, yağ fabrikam için Zeytin Defteri kurulumu ve deneme hakkında bilgi almak istiyorum.', safe='')
         kurulum_url = esc(f'https://wa.me/{wa_phone}?text={wa_msg}')
         kurulum_nav = 'WhatsApp Kurulum'
-        kurulum_hero = 'WhatsApp ile Kurulum İste'
+        kurulum_hero = 'WhatsApp ile kurulum iste'
         kurulum_alt = "WhatsApp'tan Yaz →"
-        vitrin_wa_msg = quote('Merhaba, Zeytin Defteri yağhane yönetim sistemi için 15 dk canlı demo talep ediyorum.', safe='')
+        vitrin_wa_msg = quote('Merhaba, Zeytin Defteri yağ fabrikası için 15 dk canlı demo talep ediyorum.', safe='')
         vitrin_wa_url = esc(f'https://wa.me/{wa_phone}?text={vitrin_wa_msg}')
         vitrin_wa_attrs = ' target="_blank" rel="noopener"'
         vitrin_form_cta = 'WhatsApp ile Canlı Demo Başlat'
@@ -169,14 +179,14 @@ def render(config_override=None):
         iletisim_etiket = "WhatsApp'tan yaz"
         form_not = "Mesaj, sen WhatsApp'ta ya da e-postada Gönder'e basınca bize ulaşır."
     else:
-        kurulum_url = mailto('Yağhane kurulum ve deneme talebi',
-                             'Merhaba,\nYağhanem için Zeytin Defteri kurulumu ve ücretsiz deneme hakkında bilgi almak istiyorum.\n\n'
-                             'Yağhane adı:\nİlçe:\nGünlük ortalama müşteri:\nTelefonum:\n')
+        kurulum_url = mailto('Yağ fabrikası kurulum ve deneme talebi',
+                             'Merhaba,\nYağ fabrikam için Zeytin Defteri kurulumu ve ücretsiz deneme hakkında bilgi almak istiyorum.\n\n'
+                             'Fabrika adı:\nİlçe:\nGünlük ortalama müşteri:\nTelefonum:\n')
         kurulum_nav = 'Kurulum İste'
-        kurulum_hero = 'E-posta ile Kurulum İste'
-        kurulum_alt = 'Kurulum Talebi Yaz →'
+        kurulum_hero = 'E-posta ile kurulum iste'
+        kurulum_alt = 'Kurulum için yaz'
         vitrin_wa_url = mailto('Zeytin Defteri 15 Dk Canlı Demo Talebi',
-                               'Merhaba,\nZeytin Defteri yağhane yönetim sistemi için 15 dk canlı demo talep ediyorum.\n\n'
+                               'Merhaba,\nZeytin Defteri yağ fabrikası için 15 dk canlı demo talep ediyorum.\n\n'
                                'Ad Soyad:\nFabrika Adı / İlçe:\nCep Telefonu:\n')
         vitrin_wa_attrs = ''
         vitrin_form_cta = 'Canlı Demo Talebi Gönder'
@@ -184,7 +194,7 @@ def render(config_override=None):
             f'<a href="mailto:{email}">{email}</a>'
             '<a href="#demo-form">15 Dk Canlı Demo Talep Et</a>'
         )
-        iletisim_url = mailto('Yağhane kurulum ve deneme talebi', ANA_MESAJ)
+        iletisim_url = mailto('Yağ fabrikası kurulum ve deneme talebi', ANA_MESAJ)
         iletisim_etiket = 'Fabrikam için yaz'
         form_not = "Mesaj, sen e-postada Gönder'e basınca bize ulaşır."
     css_hash = hashlib.sha256((SITE / 'site.css').read_bytes()).hexdigest()[:8]
@@ -208,44 +218,17 @@ def render(config_override=None):
     head_ana = (head_meta +
                 '<link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>\n'
                 f'<link rel="stylesheet" href="/ana.css?v={ana_css_hash}">')
-    head_shared = head_meta + f'<link rel="stylesheet" href="{site_css_href}">'
+    head_shared = head_ana + "\n" + f'<link rel="stylesheet" href="{site_css_href}">'
     head_vitrin = head_meta + f'<link rel="stylesheet" href="{vitrin_css_href}">'
-
-    def build_nav(active_href, security_href, cta_href=None, cta_label=None, mobile_cta_label=None):
-        items = [
-            ('/', 'Ana Sayfa'),
-            ('/yaghane/', 'Yağ Fabrikası'),
-            ('/tezgah/', 'Tezgâh'),
-            (security_href, 'Güvenlik'),
-        ]
-        nav_links = ''.join(
-            f'<a href="{href}"' + (' aria-current="page"' if href == active_href else '') + f'>{label}</a>'
-            for href, label in items
-        )
-        cta_html = f'<a class="nav-cta" href="{cta_href}">{esc(cta_label)}</a>' if cta_href else ''
-        mobile_extra = ''
-        if cta_href:
-            m_label = mobile_cta_label or cta_label
-            mobile_extra = f'<a class="mobile-cta" href="{cta_href}">{esc(m_label)}</a>'
-        return (
-            '<header class="site-nav"><div class="nav-inner">'
-            '<a class="brand" href="/" aria-label="Zeytin Defteri ana sayfa">'
-            '<span class="mark" aria-hidden="true">Z</span>Zeytin Defteri</a>'
-            f'<nav class="primary-nav" aria-label="Ana menü">{nav_links}</nav>'
-            f'{cta_html}'
-            '<details class="mobile-menu"><summary>Menü</summary>'
-            f'<nav aria-label="Mobil menü">{nav_links}{mobile_extra}</nav>'
-            '</details></div></header>'
-        )
 
     tezgah_steps = (
         '<ol class="steps-grid">'
-        '<li class="step-card"><div class="flow-head"><span class="step-num">01</span><h3>Tezgâh\'ı Açın</h3></div>'
-        '<p>Telefondaki Zeytin Defteri uygulamasında <strong>Tezgâh → Bilgisayara bağlan</strong> yoluna girin.</p></li>'
-        '<li class="step-card"><div class="flow-head"><span class="step-num">02</span><h3>QR Kodu Okutun</h3></div>'
-        '<p>Bilgisayarda <strong>web.zeytindefteri.tr</strong> adresini açın ve ekrandaki tek kullanımlık QR kodu telefonunuzla okutun.</p></li>'
-        '<li class="step-card"><div class="flow-head"><span class="step-num">03</span><h3>Telefondan Onaylayın</h3></div>'
-        '<p>Bilgisayara bir ad verip telefondan yetki verin. Alımlar, ödemeler ve kalan borçlar canlı ekrana gelsin.</p></li>'
+        '<li class="step-card"><div class="flow-head"><span class="step-num">01</span><h3>Tezgâhı aç</h3></div>'
+        '<p>Telefondaki Zeytin Defteri uygulamasında <strong>Tezgâh → Bilgisayara bağlan</strong> yoluna gir.</p></li>'
+        '<li class="step-card"><div class="flow-head"><span class="step-num">02</span><h3>QR kodu okut</h3></div>'
+        '<p>Bilgisayarda <strong>web.zeytindefteri.tr</strong> adresini aç ve ekrandaki tek kullanımlık QR kodu telefonunla okut.</p></li>'
+        '<li class="step-card"><div class="flow-head"><span class="step-num">03</span><h3>Telefondan onayla</h3></div>'
+        '<p>Bilgisayara bir ad ver ve telefonundan onayla. Alımları, ödemeleri ve kalan borçları ekranda gör.</p></li>'
         '</ol>'
     )
     shared = {
@@ -274,17 +257,17 @@ def render(config_override=None):
         '{{KURULUM_HERO_ETIKET}}': esc(kurulum_hero),
         '{{KURULUM_ALT_ETIKET}}': esc(kurulum_alt),
         '{{YAGHANE_MAILTO}}': mailto('Yağhane sırası başvurusu',
-                                     'Merhaba,\nYağhanem için Yağhane sırası hizmetini kullanmak istiyorum.\n\n'
-                                     'Yağhane adı:\nİlçe:\nGünlük ortalama müşteri:\nTelefonum:\n'),
+                                     'Merhaba,\nYağ fabrikam için Yağhane sırası hizmetini kullanmak istiyorum.\n\n'
+                                     'Fabrika adı:\nİlçe:\nGünlük ortalama müşteri:\nTelefonum:\n'),
         '{{HABER_MAILTO}}': mailto('Zeytin Defteri erken erişim',
                                    'Merhaba,\nZeytin Defteri erken erişimine katılmak istiyorum.\n\n'
                                    'Adım:\nİlçem:\nGoogle Play e-postam:\n'),
         '{{ISLETME_MAILTO}}': mailto('Zeytin Defteri işletme ön kaydı',
                                      'Merhaba,\nİşletmem için Zeytin Defteri hakkında bilgi almak istiyorum.\n\n'
-                                     'İşletme türü (tüccar / yağhane):\nAdım:\nİlçem:\nTelefonum:\n'),
-        '{{NAV_YAGHANE}}': build_nav('/yaghane/', '/#guvenlik', kurulum_url, kurulum_nav),
-        '{{NAV_TEZGAH}}': build_nav('/tezgah/', '/#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
-        '{{NAV_ISLETMELER}}': build_nav('#guvenlik', '#guvenlik', esc(web), "Web'i Aç", 'Zeytin Defteri Web ›'),
+                                     'İşletme türü (tüccar / yağ fabrikası):\nAdım:\nİlçem:\nTelefonum:\n'),
+        '{{NAV}}': build_nav(),
+        '{{NAV_YAGHANE}}': build_nav('/yaghane/'),
+        '{{NAV_TEZGAH}}': build_nav('/tezgah/'),
         '{{FOOTER}}': footer,
     }
 
@@ -298,7 +281,7 @@ def render(config_override=None):
         if '{{' in text:
             raise ValueError(f'{template_name}: doldurulmamış alan kaldı')
         return text
-    doc_nav = build_nav(None, '/#guvenlik')
+    doc_nav = build_nav()
 
     def page(filename, title, description, body):
         is_404 = filename == '404.html'
@@ -309,7 +292,7 @@ def render(config_override=None):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0F1F2A">
+<meta name="theme-color" content="#11212E">
 <title>{esc(title)} · Zeytin Defteri</title>
 <meta name="description" content="{esc(description)}">
 <meta property="og:title" content="{esc(title)} · Zeytin Defteri">
@@ -357,7 +340,7 @@ def render(config_override=None):
 <h3>Konu</h3><p class="mail-subject">{esc(subject)}</p><h3>Mesaj</h3><pre class="mail-body">{esc(body)}</pre>
 <h2>Hangi veriler silinir, hangileri saklanabilir?</h2><p>Aşağıdaki metin, <a href="/gizlilik#bolum-{retention_no}">Gizlilik Politikası — {retention_no}. Saklama ve silme</a> bölümünden aynen alınmıştır. Sürüm {esc(values['VERSION'])} · {esc(values['DATE'])}</p><div class="retention">{blocks(retention)}</div></article>''')
     output['iletisim.html'] = page('iletisim.html', 'İletişim', 'Zeytin Defteri destek, öneri, hata bildirimi, hesap silme ve kişisel veri başvuruları için iletişim adresi.', f'''<article class="document"><p class="eyebrow">BİZE YAZ</p><h1>İletişim</h1><p>Uygulamayla ilgili soruların, önerilerin ve hata bildirimlerin için yazabilirsin. Hesap silme ve kişisel verilerine ilişkin başvurularını da bu adrese iletebilirsin.</p><p><a class="contact-email" href="mailto:{email}">{email}</a></p><p>Hesap silme başvurusu için <a href="/hesap-silme">hesap silme adımlarını</a> inceleyebilirsin.</p></article>''')
-    output['404.html'] = page('404.html', 'Sayfa bulunamadı', 'Aradığın sayfa bulunamadı. Zeytin Defteri ana sayfasına dönebilirsin.', '<section class="document"><p class="eyebrow">404</p><h1>Bu sayfayı bulamadık.</h1><p>Bağlantı değişmiş olabilir. Ana sayfadan veya ürün sayfalarından devam edebilirsin.</p><div class="doc-actions"><a class="btn btn-primary" href="/">Ana sayfaya dön</a><a class="btn btn-outline" href="/yaghane/">Yağ Fabrikası</a><a class="btn btn-outline" href="/tezgah/">Tezgâh</a></div></section>')
+    output['404.html'] = page('404.html', 'Sayfa bulunamadı', 'Aradığın sayfa bulunamadı. Zeytin Defteri ana sayfasına dönebilirsin.', '<section class="document"><p class="eyebrow">404</p><h1>Bu sayfayı bulamadık.</h1><p>Bağlantı değişmiş olabilir. Ana sayfadan veya ürün sayfalarından devam edebilirsin.</p><div class="doc-actions"><a class="btn btn-primary" href="/">Ana sayfaya dön</a><a class="btn btn-outline" href="/yaghane/">Yağ fabrikası</a><a class="btn btn-outline" href="/tezgah/">Tezgâh</a></div></section>')
     output['robots.txt'] = f'User-agent: *\nAllow: /\nSitemap: {base}/sitemap.xml\n'
     pages = [x for x in output if x.endswith('.html') and x != '404.html']
     output['sitemap.xml'] = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'  <url><loc>{esc(base)}{clean_url(name)}</loc></url>\n' for name in pages) + '</urlset>\n'
