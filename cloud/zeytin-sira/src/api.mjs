@@ -60,6 +60,7 @@ import { aracAyari, aracIstegi } from "./arac.mjs";
 import { YEDEK_GECERLILIK_MS, cevrimdisiOku, paraZamani, yedekGecerliMi, yedekKalanHak, yedekSahibi } from "./cevrimdisi.mjs";
 import { smsBekleyenIptal, smsGonderildiMi, smsGunAlani, smsHazirBilgisiEkle, smsIstegi, smsNetKesinlesti, smsSiraDegistiGuvenli } from "./sms.mjs";
 import { baslatYeriOku, baslatYeriSil, istasyonAyari, istasyonAyariYaz, istasyonSutunlari } from "./istasyon.mjs";
+import { gozGunAlani, gozIstegi } from "./goz.mjs";
 // YD1: yönetim yetkisi (yaghane.yonetim_patron; goc-yetki.sql). Yeni davranış yetki.mjs içinde.
 import { ayarYetkisiDenetle, yetkiDurumu, yonetimAyariYaz, yonetimGerekli } from "./yetki.mjs";
 import { hataBildirimBagla, hataBildirimi } from "./hata.mjs";
@@ -554,6 +555,7 @@ async function gunListesi(request, env, ctx, simdi) {
     destekGun,
     bakimAyar,
     stokAyar,
+    gozGun,
   ] = await Promise.all([
     kantarBilgisiEkle(env.DB, h.sira, ekHarita),
     kabulBilgisiEkle(env.DB, h.sira, ekHarita),
@@ -582,6 +584,7 @@ async function gunListesi(request, env, ctx, simdi) {
       hazir ? { gecmisOzet: sezonVeyaGecmis, bugunSatirlar: satirlar, ozetSurum: o.ozet_surum } : null
     ),
     stokGunAlani(env.DB, o.yaghane_id, kasaAyar.kasa_acik, ySatir, gun, o.gun_baslangic),
+    gozGunAlani(env.DB, o.yaghane_id),
   ]);
   const govde = {
     gun,
@@ -625,6 +628,7 @@ async function gunListesi(request, env, ctx, simdi) {
     ...smsGun,
     ...destekGun,
     ...cihazGun.ek,
+    ...gozGun,
     // YD41: açık ekranlar başka ekranda kayıt yazıldığını bununla anlar (kasa, cari, depo arkada tazelenir).
     ...(hazir ? { veri_surum: Number(o.veri_surum) || 1 } : {}),
   };
@@ -5400,6 +5404,16 @@ async function apiYonlendir(request, env, ctx, simdi, rawDb = null) {
     });
     if (izCevap) {
       return izCevap;
+    }
+    const gozCevap = await gozIstegi(yol, yontem, request, env, simdi, {
+      Hata,
+      json,
+      govdeOku,
+      oturumGerekli,
+      patronGerekli,
+    });
+    if (gozCevap) {
+      return gozCevap;
     }
     if (yol === "/api/yaghane/kokpit" && yontem === "GET") {
       return await kokpit(request, env, simdi);

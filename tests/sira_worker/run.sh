@@ -96,3 +96,5 @@ node --no-warnings tests/sira_worker/yd41.mjs
 node --no-warnings tests/sira_worker/yd49_bidon.mjs
 node --no-warnings tests/sira_worker/sifirla.mjs
 node --no-warnings tests/sira_worker/iptal_cihaz.mjs
+# YD65: makine göz ayarı ve aktif sıra-göz ataması (göç yok/var, kapalı/açık, çakışma, op_id, başka fabrika, geri al).
+node --no-warnings tests/sira_worker/goz.mjs

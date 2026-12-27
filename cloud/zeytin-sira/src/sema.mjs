@@ -556,3 +556,27 @@ export async function gocBidonVar(db) {
   if (zaman) return sutunVar(db,"ambalaj_hareket","tur_id");
   return false;
 }
+
+/** goc-goz-panel.sql'in eklediği tablolar (YD65: makine göz ayarı ve sıra-göz ataması). */
+export const GOC_GOZ_SUTUNLARI = [
+  ["goz_ayar", "yaghane_id"],
+  ["goz_ayar", "acik"],
+  ["goz_ayar", "adet"],
+  ["goz_ayar", "hedef_kg"],
+  ["goz_ayar", "en_cok_kg"],
+  ["goz_ayar", "sure_dk"],
+  ["sira_goz", "yaghane_id"],
+  ["sira_goz", "goz_no"],
+  ["sira_goz", "sira_id"],
+  ["sira_goz", "baslama"],
+];
+
+/** goc-goz-panel.sql tamamen uygulanmış mı. Yoksa /gun aynı kalır, göz uçları 503 GOC_GEREKLI döner. */
+export async function gocGozVar(db) {
+  for (const [tablo, sutun] of GOC_GOZ_SUTUNLARI) {
+    if (!(await sutunVar(db, tablo, sutun))) {
+      return false;
+    }
+  }
+  return true;
+}

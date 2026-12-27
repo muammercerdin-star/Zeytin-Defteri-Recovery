@@ -1,0 +1,531 @@
+// YD65 — Makine göz ayarı ve aktif sıkım gözü ataması sunucu testleri.
+// Sınananlar: göç yok/yarım/var, kapalı/açık, yetkiler (patron, ofis, havuzcu, destek), iki işin aynı gözü istemesi,
+// üç gözden biri doluyken hiçbirinin yazılmaması ve eski atamanın korunması, op_id tekrarı, başka fabrika yalıtımı,
+// açıkken adedin dolu göz altına düşürülememesi, bitince ve iptalde silme yazılmadan boşalma, bitirmeyi geri alınca
+// gözün dönmesi ve o göz bu arada başkasına verildiyse karışmaması.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { D1 } from "./d1.mjs";
+import { gocsuzGoz } from "./gocsuz.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const dir = join(root, "cloud/zeytin-sira");
+const { handle } = await import(join(dir, "worker.js"));
+const tohum = await import(join(dir, "tohum.mjs"));
+const { gocGozVar, sutunOnbellegiSifirla } = await import(join(dir, "src/sema.mjs"));
+
+let n = 0;
+let bad = 0;
+function check(ok, m) {
+  n++;
+  if (!ok) {
+    bad++;
+    console.log("FAIL " + m);
+  }
+}
+function esit(a, b, m) {
+  const sa = JSON.stringify(a);
+  const sb = JSON.stringify(b);
+  check(sa === sb, m + (sa === sb ? "" : ": " + sa + " beklenen " + sb));
+}
+
+const SITE = "https://sira.zeytindefteri.tr";
+const TUZ = "test-gizli-tuz-yd65-0123456789abcdef012345";
+const DESTEK_ANAHTAR = "destek-konsol-anahtari-yd65-en-az-32-karakter";
+const T0 = Date.parse("2026-12-27T07:00:00Z");
+const DK = 60 * 1000;
+const AD_SIFRELI = "1." + "A".repeat(44);
+
+let opNo = 1;
+function yeniOp() {
+  opNo++;
+  return "op-yd65-" + String(opNo).padStart(5, "0");
+}
+
+async function ortamKur({ goc = true } = {}) {
+  sutunOnbellegiSifirla();
+  const db = new D1();
+  db.exec(readFileSync(join(dir, "schema.sql"), "utf8"));
+  for (const ek of [
+    "goc-sms.sql",
+    "goc-istasyon.sql",
+    "goc-yetki.sql",
+    "goc-stok.sql",
+    "goc-destek.sql",
+    "goc-cihaz.sql",
+    "goc-kabul.sql",
+    "goc-arac.sql",
+    "goc-iz.sql",
+    "goc-dolum.sql",
+    "goc-dolum-2.sql",
+    "goc-duzeltme-sebep.sql",
+    "goc-durakla-2.sql",
+    "goc-kasa-acilis.sql",
+    "goc-stok-2.sql",
+    "goc-hak-tank.sql",
+    "goc-iz-para.sql",
+    "goc-destek-talep.sql",
+    "goc-sorgu-yuku.sql",
+  ]) {
+    db.exec(readFileSync(join(dir, ek), "utf8"));
+  }
+  if (!goc) {
+    gocsuzGoz(db);
+  }
+  const a1 = tohum.argumanlar(["--fabrika", "Birinci Yağhane", "--kisa", "birinci", "--ofis", "ofis1", "--havuzcu", "havuz1", "--tekrar", "2000"]);
+  db.exec(await tohum.tohumSql(a1, { ofis: "ofis-sifresi-1", havuzcu: "havuz-sifresi-1" }, T0));
+  const a2 = tohum.argumanlar(["--fabrika", "İkinci Yağhane", "--kisa", "ikinci", "--ofis", "ofis2", "--havuzcu", "havuz2", "--tekrar", "2000"]);
+  db.exec(await tohum.tohumSql(a2, { ofis: "ofis-sifresi-2", havuzcu: "havuz-sifresi-2" }, T0));
+
+  const env = { DB: db, GIZLI_TUZ: TUZ, SITE_ORIGIN: SITE, DESTEK_ANAHTARI: DESTEK_ANAHTAR };
+  let simdi = T0;
+
+  async function istek(yontem, yol, govde, cerez = "", ekBaslik = {}) {
+    const headers = { "CF-Connecting-IP": "203.0.113.65", Origin: SITE, ...ekBaslik };
+    if (cerez) {
+      headers.Cookie = cerez;
+    }
+    const init = { method: yontem, headers };
+    if (govde !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(govde);
+    }
+    const isler = [];
+    const ctx = { waitUntil: (p) => isler.push(p) };
+    const r = await handle(new Request(SITE + yol, init), env, ctx, simdi);
+    await Promise.allSettled(isler);
+    const metin = await r.text();
+    const setCookie = r.headers.get("Set-Cookie") || "";
+    const body = metin ? JSON.parse(metin) : null;
+    const cookie = setCookie ? setCookie.split(";")[0] : "";
+    return { status: r.status, body, cookie, headers: r.headers };
+  }
+
+  async function giris(ad, sifre) {
+    const r = await istek("POST", "/api/yaghane/giris", { kullanici_adi: ad, sifre });
+    check(r.status === 200 && Boolean(r.cookie), "giriş başarılı: " + ad);
+    return r.cookie;
+  }
+
+  const O1 = await giris("ofis1", "ofis-sifresi-1");
+  const H1 = await giris("havuz1", "havuz-sifresi-1");
+  await istek("POST", "/api/yaghane/kullanicilar", { kullanici_adi: "patron1", sifre: "patron-sifresi-1", rol: "patron" }, O1);
+  const P1 = await giris("patron1", "patron-sifresi-1");
+
+  const O2 = await giris("ofis2", "ofis-sifresi-2");
+  await istek("POST", "/api/yaghane/kullanicilar", { kullanici_adi: "patron2", sifre: "patron-sifresi-2", rol: "patron" }, O2);
+  const P2 = await giris("patron2", "patron-sifresi-2");
+
+  return {
+    db,
+    env,
+    istek,
+    O1,
+    H1,
+    P1,
+    O2,
+    P2,
+    zaman: () => simdi,
+    ilerle: (ms) => {
+      simdi += ms;
+    },
+  };
+}
+
+// ================================================================ 1) Göç yok, yarım göç ve goc-goz-panel.sql uygulaması
+{
+  const e = await ortamKur({ goc: false });
+  esit(await gocGozVar(e.db), false, "göç yokken gocGozVar false");
+
+  const g0 = await e.istek("GET", "/api/yaghane/gun", undefined, e.O1);
+  esit(g0.status, 200, "göç yokken /gun 200");
+  check(!("goz" in g0.body), "göç yokken /gun cevabında goz alanı yok");
+
+  const ayarGet503 = await e.istek("GET", "/api/yaghane/goz/ayar", undefined, e.P1);
+  esit([ayarGet503.status, ayarGet503.body.hata], [503, "GOC_GEREKLI"], "göç yokken GET göz ayarı 503 GOC_GEREKLI");
+
+  const ayarPut503 = await e.istek("PUT", "/api/yaghane/goz/ayar", { acik: 1 }, e.P1);
+  esit([ayarPut503.status, ayarPut503.body.hata], [503, "GOC_GEREKLI"], "göç yokken PUT göz ayarı 503 GOC_GEREKLI");
+
+  const s1 = await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 5, kg: 600 }, e.O1);
+  esit(s1.status, 201, "göç yokken müşteri ekleme normal çalışır");
+  const bas1 = await e.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/baslat", { op_id: yeniOp() }, e.O1);
+  esit(bas1.status, 200, "göç yokken başlatma normal çalışır");
+
+  const ata503 = await e.istek("PUT", "/api/yaghane/sira/" + s1.body.id + "/goz", {
+    op_id: yeniOp(),
+    baslama: e.zaman(),
+    gozler: [1],
+  }, e.O1);
+  esit([ata503.status, ata503.body.hata], [503, "GOC_GEREKLI"], "göç yokken PUT sıra göz 503 GOC_GEREKLI");
+
+  const bit1 = await e.istek("POST", "/api/yaghane/sira/" + s1.body.id + "/bitti", { op_id: yeniOp() }, e.O1);
+  esit(bit1.status, 200, "göç yokken bitirme normal çalışır");
+
+  // Yarım göç: yalnız goz_ayar var, sira_goz yok → yine 503 GOC_GEREKLI
+  const gocSql = readFileSync(join(dir, "goc-goz-panel.sql"), "utf8");
+  const kesim = gocSql.indexOf("CREATE TABLE IF NOT EXISTS sira_goz");
+  e.db.exec(gocSql.slice(0, kesim));
+  sutunOnbellegiSifirla();
+  esit(await gocGozVar(e.db), false, "yarım göçte gocGozVar false");
+  esit((await e.istek("GET", "/api/yaghane/goz/ayar", undefined, e.P1)).status, 503, "yarım göçte göz ayarı 503");
+
+  // Tam göç uygula (ikinci kez çalıştırma da zararsız)
+  e.db.exec(gocSql);
+  e.db.exec(gocSql);
+  sutunOnbellegiSifirla();
+  esit(await gocGozVar(e.db), true, "goc-goz-panel.sql sonrası gocGozVar true");
+
+  // SQL CHECK kısıtları veritabanı düzeyinde doğrulanır
+  for (const kotuSql of [
+    "INSERT INTO goz_ayar (yaghane_id, acik) VALUES (1, 2)",
+    "INSERT INTO goz_ayar (yaghane_id, adet) VALUES (1, 0)",
+    "INSERT INTO goz_ayar (yaghane_id, adet) VALUES (1, 13)",
+    "INSERT INTO goz_ayar (yaghane_id, hedef_kg, en_cok_kg) VALUES (1, 1200, 1000)",
+    "INSERT INTO goz_ayar (yaghane_id, sure_dk) VALUES (1, 0)",
+    "INSERT INTO sira_goz (yaghane_id, goz_no, sira_id, baslama) VALUES (1, 0, 1, 100)",
+    "INSERT INTO sira_goz (yaghane_id, goz_no, sira_id, baslama) VALUES (1, 13, 1, 100)",
+  ]) {
+    let hata = false;
+    try {
+      e.db.exec(kotuSql);
+    } catch {
+      hata = true;
+    }
+    check(hata, "SQL CHECK sınır dışı veriyi reddeder: " + kotuSql);
+  }
+}
+
+// ================================================================ 2) Kapalı/açık, yetkiler, destek modu ve ayar sınırları
+{
+  const e = await ortamKur({ goc: true });
+
+  // Varsayılan kapalı: /gun cevabında goz yok
+  const gKapali = await e.istek("GET", "/api/yaghane/gun", undefined, e.O1);
+  esit(gKapali.status, 200, "ayar kapalıyken /gun 200");
+  check(!("goz" in gKapali.body), "ayar kapalıyken /gun cevabında goz alanı yok");
+
+  // Göz ayarı yalnız patron
+  esit((await e.istek("GET", "/api/yaghane/goz/ayar", undefined, e.O1)).status, 403, "ofis göz ayarını okuyamaz (403)");
+  esit((await e.istek("PUT", "/api/yaghane/goz/ayar", { acik: 1 }, e.O1)).status, 403, "ofis göz ayarını yazamaz (403)");
+  esit((await e.istek("GET", "/api/yaghane/goz/ayar", undefined, e.H1)).status, 403, "havuzcu göz ayarını okuyamaz (403)");
+  esit((await e.istek("PUT", "/api/yaghane/goz/ayar", { acik: 1 }, e.H1)).status, 403, "havuzcu göz ayarını yazamaz (403)");
+
+  // Patron varsayılan ayarı okur
+  const varsayilan = await e.istek("GET", "/api/yaghane/goz/ayar", undefined, e.P1);
+  esit(varsayilan.status, 200, "patron GET göz ayarı 200");
+  esit(varsayilan.body, { acik: 0, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75 }, "varsayılan göz ayarı değerleri");
+
+  // Ayar kapalıyken göz ataması yapılamaz
+  const sKapali = await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 4, kg: 500 }, e.O1);
+  await e.istek("POST", "/api/yaghane/sira/" + sKapali.body.id + "/baslat", { op_id: yeniOp() }, e.O1);
+  const kapaliAta = await e.istek("PUT", "/api/yaghane/sira/" + sKapali.body.id + "/goz", {
+    op_id: yeniOp(),
+    baslama: e.zaman(),
+    gozler: [1],
+  }, e.O1);
+  esit([kapaliAta.status, kapaliAta.body.hata], [409, "CAKISMA"], "ayar kapalıyken göz ataması 409 CAKISMA");
+  await e.istek("POST", "/api/yaghane/sira/" + sKapali.body.id + "/bitti", { op_id: yeniOp() }, e.O1);
+
+  // Geçersiz ayar değerleri 400
+  esit((await e.istek("PUT", "/api/yaghane/goz/ayar", { adet: 13 }, e.P1)).status, 400, "adet 13 -> 400");
+  esit((await e.istek("PUT", "/api/yaghane/goz/ayar", { hedef_kg: 1100, en_cok_kg: 1000 }, e.P1)).status, 400, "hedef > en_cok -> 400");
+
+  // Patron ayarı açar; ETag yenilenir ve /gun goz nesnesi taşır
+  const etagOnce = gKapali.headers.get("etag");
+  const acRes = await e.istek("PUT", "/api/yaghane/goz/ayar", {
+    acik: 1,
+    adet: 8,
+    hedef_kg: 700,
+    en_cok_kg: 1000,
+    sure_dk: 75,
+  }, e.P1);
+  esit(acRes.status, 200, "patron PUT göz ayarı 200");
+  const gAcik = await e.istek("GET", "/api/yaghane/gun", undefined, e.O1, { "If-None-Match": etagOnce });
+  esit(gAcik.status, 200, "göz ayarı değişince eski ETag 304 değil 200 döner");
+  esit(gAcik.body.goz, { adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75, atama: [] }, "ayar açıkken /gun goz nesnesi döner");
+
+  // Uzaktan destek oturumunda göz ayarı ve göz ataması kapalı (403 DESTEK_YASAK)
+  await e.istek("PUT", "/api/yaghane/ayar", { destek_izni: 1 }, e.P1);
+  const kg = await e.istek("POST", "/api/destek/giris", { anahtar: DESTEK_ANAHTAR });
+  const doRes = await e.istek("POST", "/api/destek/yaghane/1/oturum", {}, kg.cookie);
+  const destekCerez = doRes.cookie;
+  const sDestek = await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 5, kg: 650 }, e.O1);
+  await e.istek("POST", "/api/yaghane/sira/" + sDestek.body.id + "/baslat", { op_id: yeniOp() }, e.O1);
+
+  const dAyar = await e.istek("GET", "/api/yaghane/goz/ayar", undefined, destekCerez);
+  esit([dAyar.status, dAyar.body.hata], [403, "DESTEK_YASAK"], "destek oturumu GET göz ayarı 403 DESTEK_YASAK");
+  const dAta = await e.istek("PUT", "/api/yaghane/sira/" + sDestek.body.id + "/goz", {
+    op_id: yeniOp(),
+    baslama: e.zaman(),
+    gozler: [1],
+  }, destekCerez);
+  esit([dAta.status, dAta.body.hata], [403, "DESTEK_YASAK"], "destek oturumu PUT sıra göz 403 DESTEK_YASAK");
+}
+
+// ================================================================ 3) Çakışma, kısmi çakışma (hiçbiri yazılmaz), op_id, başka fabrika
+{
+  const e = await ortamKur({ goc: true });
+  await e.istek("PUT", "/api/yaghane/goz/ayar", { acik: 1, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75 }, e.P1);
+  await e.istek("PUT", "/api/yaghane/goz/ayar", { acik: 1, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75 }, e.P2);
+
+  const s1 = (await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 10, kg: 1400, ad_sifreli: AD_SIFRELI }, e.O1)).body.id;
+  const s2 = (await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 12, kg: 1800, ad_sifreli: AD_SIFRELI }, e.O1)).body.id;
+  const s3 = (await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 6, kg: 600 }, e.O1)).body.id;
+
+  // Henüz 'sirada' olan işe göz atanamaz
+  const siradaAta = await e.istek("PUT", "/api/yaghane/sira/" + s1 + "/goz", {
+    op_id: yeniOp(),
+    baslama: e.zaman(),
+    gozler: [1, 2],
+  }, e.O1);
+  esit([siradaAta.status, siradaAta.body.hata], [409, "CAKISMA"], "sırada bekleyen işe göz atanamaz (409 CAKISMA)");
+
+  // İş 1 ve İş 2 başlar
+  const tBas1 = e.zaman();
+  esit((await e.istek("POST", "/api/yaghane/sira/" + s1 + "/baslat", { op_id: yeniOp() }, e.O1)).status, 200, "iş 1 başladı");
+  e.ilerle(2 * DK);
+  const tBas2 = e.zaman();
+  esit((await e.istek("POST", "/api/yaghane/sira/" + s2 + "/baslat", { op_id: yeniOp() }, e.H1)).status, 200, "iş 2 havuzcudan başladı");
+
+  // Yanlış baslama zamanı ile göz ataması reddedilir
+  const yanlisBas = await e.istek("PUT", "/api/yaghane/sira/" + s1 + "/goz", {
+    op_id: yeniOp(),
+    baslama: tBas1 + 999,
+    gozler: [1, 2],
+  }, e.O1);
+  esit([yanlisBas.status, yanlisBas.body.hata], [409, "CAKISMA"], "yanlış baslama zamanı -> 409 CAKISMA");
+
+  // İş 1 Göz [1, 2] alır + op_id tekrarı
+  const op1 = yeniOp();
+  const ata1 = await e.istek("PUT", "/api/yaghane/sira/" + s1 + "/goz", {
+    op_id: op1,
+    baslama: tBas1,
+    gozler: [2, 1],
+  }, e.O1);
+  esit(ata1.status, 200, "iş 1 göz [1, 2] atandı");
+  esit(ata1.body, { id: s1, baslama: tBas1, gozler: [1, 2] }, "göz numaraları sıralı döner");
+
+  const ata1Tekrar = await e.istek("PUT", "/api/yaghane/sira/" + s1 + "/goz", {
+    op_id: op1,
+    baslama: tBas1,
+    gozler: [2, 1],
+  }, e.O1);
+  esit(ata1Tekrar.status, 200, "aynı op_id tekrarı 200");
+  esit(ata1Tekrar.body, { id: s1, baslama: tBas1, gozler: [1, 2], tekrar: true }, "op_id tekrarı aynı sonucu döner");
+
+  // Havuzcu da göz atayabilir (yetki başlat ile aynı): İş 2 önce Göz [6] alır
+  const ata2Ilk = await e.istek("PUT", "/api/yaghane/sira/" + s2 + "/goz", {
+    op_id: yeniOp(),
+    baslama: tBas2,
+    gozler: [6],
+  }, e.H1);
+  esit(ata2Ilk.status, 200, "havuzcu iş 2'ye göz [6] atadı");
+
+  // İki iş aynı gözü ister: İş 2 Göz [2] ister -> 409 GOZ_DOLU ve eski ataması [6] korunur
+  const ayniGoz = await e.istek("PUT", "/api/yaghane/sira/" + s2 + "/goz", {
+    op_id: yeniOp(),
+    baslama: tBas2,
+    gozler: [2],
+  }, e.O1);
+  esit([ayniGoz.status, ayniGoz.body.hata, ayniGoz.body.dolu_gozler], [409, "GOZ_DOLU", [2]], "iki iş aynı gözü isteyince 409 GOZ_DOLU");
+
+  // Üç gözden biri dolu: İş 2 Göz [3, 2, 4] ister (3 ve 4 boş, 2 dolu!) -> HİÇBİRİ yazılmaz ve eski ataması [6] AYNEN DURUR
+  const opKismi = yeniOp();
+  const ucGozBiriDolu = await e.istek("PUT", "/api/yaghane/sira/" + s2 + "/goz", {
+    op_id: opKismi,
+    baslama: tBas2,
+    gozler: [3, 2, 4],
+  }, e.O1);
+  esit([ucGozBiriDolu.status, ucGozBiriDolu.body.hata, ucGozBiriDolu.body.dolu_gozler], [409, "GOZ_DOLU", [2]], "üç gözden biri doluysa 409 GOZ_DOLU");
+  const ucGozTekrar = await e.istek("PUT", "/api/yaghane/sira/" + s2 + "/goz", {
+    op_id: opKismi,
+    baslama: tBas2,
+    gozler: [3, 2, 4],
+  }, e.O1);
+  esit([ucGozTekrar.status, ucGozTekrar.body.tekrar], [409, true], "başarısız op_id tekrarı da kayıtlı cevabı döner");
+
+  const gunKontrol = await e.istek("GET", "/api/yaghane/gun", undefined, e.O1);
+  esit(
+    gunKontrol.body.goz.atama,
+    [
+      { goz_no: 1, sira_id: s1 },
+      { goz_no: 2, sira_id: s1 },
+      { goz_no: 6, sira_id: s2 },
+    ],
+    "kısmi çakışmada 3 ve 4 hiç yazılmadı, iş 2'nin eski gözü [6] aynen korundu"
+  );
+  // /gun goz cevabında ad ya da şifreli ad alanı bulunmaz
+  for (const a of gunKontrol.body.goz.atama) {
+    esit(Object.keys(a).sort(), ["goz_no", "sira_id"], "goz.atama yalnız goz_no ve sira_id taşır (ad yok)");
+  }
+
+  // Açıkken adet, dolu gözün altına düşürülemez (en büyük dolu göz 6)
+  const dusurHata = await e.istek("PUT", "/api/yaghane/goz/ayar", { adet: 5 }, e.P1);
+  esit([dusurHata.status, dusurHata.body.hata], [409, "GOZ_DOLU"], "6. göz doluyken adet 5'e düşürülemez");
+  const dusurTam = await e.istek("PUT", "/api/yaghane/goz/ayar", { adet: 6 }, e.P1);
+  esit([dusurTam.status, dusurTam.body.adet], [200, 6], "adet 6'ya düşürülebilir");
+  // Artık 7. göz adet sınırının üstünde -> 409 CAKISMA ve eski atama [6] korunur
+  const ustSinir = await e.istek("PUT", "/api/yaghane/sira/" + s2 + "/goz", {
+    op_id: yeniOp(),
+    baslama: tBas2,
+    gozler: [7],
+  }, e.O1);
+  esit([ustSinir.status, ustSinir.body.hata], [409, "CAKISMA"], "adet üstündeki göz reddedilir");
+  await e.istek("PUT", "/api/yaghane/goz/ayar", { adet: 8 }, e.P1);
+
+  // Boş liste atamayı kaldırır
+  const kaldir = await e.istek("PUT", "/api/yaghane/sira/" + s2 + "/goz", {
+    op_id: yeniOp(),
+    baslama: tBas2,
+    gozler: [],
+  }, e.O1);
+  esit([kaldir.status, kaldir.body.gozler], [200, []], "boş liste göz atamasını kaldırır");
+  esit(
+    (await e.istek("GET", "/api/yaghane/gun", undefined, e.O1)).body.goz.atama,
+    [
+      { goz_no: 1, sira_id: s1 },
+      { goz_no: 2, sira_id: s1 },
+    ],
+    "iş 2'nin gözü kalktı, iş 1'in gözleri yerinde"
+  );
+
+  // Başka fabrika: Fabrika 2, Fabrika 1'in sırasına göz atayamaz; kendi 1. gözünü bağımsız kullanır
+  const baskaFab = await e.istek("PUT", "/api/yaghane/sira/" + s1 + "/goz", {
+    op_id: yeniOp(),
+    baslama: tBas1,
+    gozler: [3],
+  }, e.O2);
+  esit([baskaFab.status, baskaFab.body.hata], [409, "CAKISMA"], "başka fabrikanın sırasına göz ataması reddedilir");
+
+  const f2Sira = (await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 5, kg: 700 }, e.O2)).body.id;
+  const f2Bas = e.zaman();
+  await e.istek("POST", "/api/yaghane/sira/" + f2Sira + "/baslat", { op_id: yeniOp() }, e.O2);
+  const f2Ata = await e.istek("PUT", "/api/yaghane/sira/" + f2Sira + "/goz", {
+    op_id: yeniOp(),
+    baslama: f2Bas,
+    gozler: [1],
+  }, e.O2);
+  esit(f2Ata.status, 200, "ikinci fabrika kendi 1. gözünü bağımsız doldurur");
+  esit((await e.istek("GET", "/api/yaghane/gun", undefined, e.O2)).body.goz.atama, [{ goz_no: 1, sira_id: f2Sira }], "ikinci fabrikanın /gun göz ataması yalıtılmış");
+  void s3;
+}
+
+// ================================================================ 4) Bitir, iptal, geri al ve arada başkasına verilme
+{
+  const e = await ortamKur({ goc: true });
+  await e.istek("PUT", "/api/yaghane/goz/ayar", { acik: 1, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75 }, e.P1);
+
+  const sA = (await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 10, kg: 1400 }, e.O1)).body.id;
+  const sB = (await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 8, kg: 800 }, e.O1)).body.id;
+  const sC = (await e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 6, kg: 600 }, e.O1)).body.id;
+
+  // İş A ve İş B başlar; İş A [1, 2], İş B [3], İş C [4] alır
+  const basA = e.zaman();
+  await e.istek("POST", "/api/yaghane/sira/" + sA + "/baslat", { op_id: yeniOp() }, e.O1);
+  await e.istek("PUT", "/api/yaghane/sira/" + sA + "/goz", { op_id: yeniOp(), baslama: basA, gozler: [1, 2] }, e.O1);
+
+  e.ilerle(DK);
+  const basB = e.zaman();
+  await e.istek("POST", "/api/yaghane/sira/" + sB + "/baslat", { op_id: yeniOp() }, e.H1);
+  await e.istek("PUT", "/api/yaghane/sira/" + sB + "/goz", { op_id: yeniOp(), baslama: basB, gozler: [3] }, e.H1);
+
+  e.ilerle(DK);
+  const basC = e.zaman();
+  await e.istek("POST", "/api/yaghane/sira/" + sC + "/baslat", { op_id: yeniOp() }, e.H1);
+  await e.istek("PUT", "/api/yaghane/sira/" + sC + "/goz", { op_id: yeniOp(), baslama: basC, gozler: [4] }, e.H1);
+
+  // İptalde silme yazılmadan boşalma: İş C iptal edilir
+  e.ilerle(DK);
+  esit((await e.istek("POST", "/api/yaghane/sira/" + sC + "/iptal", { op_id: yeniOp(), beklenen: "isleniyor" }, e.O1)).status, 200, "iş C iptal edildi");
+  const hamGoz4 = await e.db.prepare("SELECT sira_id, baslama FROM sira_goz WHERE yaghane_id = 1 AND goz_no = 4").first();
+  esit(hamGoz4, { sira_id: sC, baslama: basC }, "iptalde sira_goz satırı silinmedi");
+  esit(
+    (await e.istek("GET", "/api/yaghane/gun", undefined, e.O1)).body.goz.atama,
+    [
+      { goz_no: 1, sira_id: sA },
+      { goz_no: 2, sira_id: sA },
+      { goz_no: 3, sira_id: sB },
+    ],
+    "iptal edilen iş C'nin 4. gözü boş sayılır"
+  );
+
+  // Bitince silme yazılmadan boşalma: İş A bitirilir
+  e.ilerle(5 * DK);
+  const bitA1 = await e.istek("POST", "/api/yaghane/sira/" + sA + "/bitti", { op_id: yeniOp() }, e.O1);
+  esit(bitA1.status, 200, "iş A bitirildi");
+  const hamA = (await e.db.prepare("SELECT goz_no, sira_id FROM sira_goz WHERE yaghane_id = 1 AND goz_no IN (1, 2) ORDER BY goz_no").all()).results;
+  esit(hamA, [{ goz_no: 1, sira_id: sA }, { goz_no: 2, sira_id: sA }], "bitirde sira_goz satırları silinmedi");
+  esit(
+    (await e.istek("GET", "/api/yaghane/gun", undefined, e.O1)).body.goz.atama,
+    [{ goz_no: 3, sira_id: sB }],
+    "biten iş A'nın gözleri 1 ve 2 boşaldı"
+  );
+
+  // Bitirmeyi geri alınca (arada başkasına verilmediyse) gözlerin dönmesi
+  e.ilerle(DK);
+  const geriA1 = await e.istek("POST", "/api/yaghane/sira/" + sA + "/geri", {
+    op_id: yeniOp(),
+    beklenen: "bitti",
+    bitis: bitA1.body.bitis,
+    hizli: true,
+  }, e.O1);
+  esit(geriA1.status, 200, "iş A bitirmesi geri alındı");
+  esit(
+    (await e.istek("GET", "/api/yaghane/gun", undefined, e.O1)).body.goz.atama,
+    [
+      { goz_no: 1, sira_id: sA },
+      { goz_no: 2, sira_id: sA },
+      { goz_no: 3, sira_id: sB },
+    ],
+    "bitirme geri alınınca iş A'nın 1 ve 2 numaralı gözleri geri döndü"
+  );
+
+  // O göz bu arada başkasına verildiyse karışmaması:
+  // İş A tekrar bitirilir → Göz 2 bu sırada zaten sürmekte olan İş B'ye verilir → İş A geri alınınca yalnız Göz 1'e döner, Göz 2 İş B'de kalır!
+  e.ilerle(2 * DK);
+  const bitA2 = await e.istek("POST", "/api/yaghane/sira/" + sA + "/bitti", { op_id: yeniOp() }, e.O1);
+  esit(bitA2.status, 200, "iş A ikinci kez bitirildi");
+  const degisB = await e.istek("PUT", "/api/yaghane/sira/" + sB + "/goz", {
+    op_id: yeniOp(),
+    baslama: basB,
+    gozler: [2, 3],
+  }, e.O1);
+  esit(degisB.status, 200, "boşalan Göz 2 aktif olan İş B'ye verildi");
+
+  e.ilerle(DK);
+  const geriA2 = await e.istek("POST", "/api/yaghane/sira/" + sA + "/geri", {
+    op_id: yeniOp(),
+    beklenen: "bitti",
+    bitis: bitA2.body.bitis,
+    hizli: true,
+  }, e.O1);
+  esit(geriA2.status, 200, "iş A ikinci kez geri alındı");
+  esit(
+    (await e.istek("GET", "/api/yaghane/gun", undefined, e.O1)).body.goz.atama,
+    [
+      { goz_no: 1, sira_id: sA },
+      { goz_no: 2, sira_id: sB },
+      { goz_no: 3, sira_id: sB },
+    ],
+    "Göz 2 başkasına verildiği için İş B'de kaldı, İş A yalnız Göz 1'e döndü (karışmadı)"
+  );
+
+  // Başlatma geri alınıp yeniden başlatılırsa baslama değiştiği için eski göz kendiliğinden dönmez (boş kalır)
+  e.ilerle(DK);
+  esit((await e.istek("POST", "/api/yaghane/sira/" + sA + "/geri", { op_id: yeniOp(), beklenen: "isleniyor" }, e.O1)).status, 200, "iş A başlatması geri alındı (sıraya döndü)");
+  e.ilerle(DK);
+  esit((await e.istek("POST", "/api/yaghane/sira/" + sA + "/baslat", { op_id: yeniOp() }, e.H1)).status, 200, "iş A yeni başlama zamanıyla yeniden başlatıldı");
+  esit(
+    (await e.istek("GET", "/api/yaghane/gun", undefined, e.O1)).body.goz.atama,
+    [
+      { goz_no: 2, sira_id: sB },
+      { goz_no: 3, sira_id: sB },
+    ],
+    "yeni başlama zamanı eski sira_goz.baslama ile eşleşmediği için Göz 1 boş kalır"
+  );
+}
+
+console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD65 makine göz ataması (sunucu)");
+process.exit(bad ? 1 : 0);

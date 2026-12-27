@@ -10,6 +10,7 @@ export const GOC_PATRON_SUTUNLARI = [
 
 export function gocsuzYap(db) {
   // Faz 1 göçleri yoksa T3a göçü (goc-cari.sql) ve T4a göçü (goc-kasa.sql) de yoktur.
+  gocsuzGoz(db);
   gocsuzCari(db);
   gocsuzKantar(db);
   db.exec("DROP INDEX IF EXISTS olay_yaghane");
@@ -59,4 +60,11 @@ export function gocsuzBakim(db) {
   db.exec("DROP TABLE IF EXISTS bakim_kayit");
   db.exec("DROP TABLE IF EXISTS makine");
   db.exec("ALTER TABLE yaghane DROP COLUMN bakim_acik");
+}
+
+/** goc-goz-panel.sql (YD65) uygulanmamış veritabanı: göz ayarı ve sıra-göz tabloları düşürülür. */
+export function gocsuzGoz(db) {
+  db.exec("DROP INDEX IF EXISTS sira_goz_sira");
+  db.exec("DROP TABLE IF EXISTS sira_goz");
+  db.exec("DROP TABLE IF EXISTS goz_ayar");
 }

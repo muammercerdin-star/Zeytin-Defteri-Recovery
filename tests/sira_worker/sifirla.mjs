@@ -10,7 +10,7 @@ db.exec("PRAGMA foreign_keys = ON");
 db.exec(oku("schema.sql"));
 // Canlıda uygulanan göçler, uygulama sırasıyla (goc-bildirim canlıda yok).
 for (const g of ["sms", "istasyon", "yetki", "stok", "destek", "cihaz", "kabul", "arac", "iz", "dolum", "dolum-2", "duzeltme-sebep",
-  "durakla-2", "kasa-acilis", "stok-2", "hak-tank", "iz-para", "destek-talep", "sorgu-yuku", "yedek-sahip", "ad-gizli", "iz-2", "bidon"]) {
+  "durakla-2", "kasa-acilis", "stok-2", "hak-tank", "iz-para", "destek-talep", "sorgu-yuku", "yedek-sahip", "ad-gizli", "iz-2", "bidon", "goz-panel"]) {
   db.exec(oku("goc-" + g + ".sql"));
 }
 db.exec("DROP TABLE IF EXISTS bildirim_abone");
@@ -52,7 +52,7 @@ for (const y of [1, 2]) {
 }
 db.exec("PRAGMA ignore_check_constraints = OFF; PRAGMA foreign_keys = ON");
 
-const kalir = ["bidon_foto", "bidon_tur", "cihaz", "davet", "ekran_surum", "fcm_abone", "kullanici", "makine", "personel", "personel_kart", "tank", "yaghane"];
+const kalir = ["bidon_foto", "bidon_tur", "cihaz", "davet", "ekran_surum", "fcm_abone", "goz_ayar", "kullanici", "makine", "personel", "personel_kart", "tank", "yaghane"];
 const fabrikali = tablolar.filter((t) => t !== "yaghane" && satirlar("PRAGMA table_info(" + t + ")").some((k) => k.name === "yaghane_id"));
 const baskaOnce = JSON.stringify(fabrikali.map((t) => satirlar("SELECT * FROM " + t + " WHERE yaghane_id = 2")));
 const kimlikOnce = JSON.stringify(["kullanici", "cihaz", "personel", "personel_kart"].map((t) => satirlar("SELECT * FROM " + t + " WHERE yaghane_id = 1").map((x) => ({ ...x, olay_son_okunan: 0 }))));
