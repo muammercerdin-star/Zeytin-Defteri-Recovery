@@ -150,6 +150,15 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
       }
       this.dinleyiciler.get(olay).push(fn);
     }
+    focus() {
+      document.activeElement = this;
+    }
+    tetikle(olay, veri = {}) {
+      const liste = [...(this.dinleyiciler.get(olay) || [])];
+      for (const fn of liste) {
+        fn(veri);
+      }
+    }
     closest(secici) {
       if (secici === "button" && this.tagName === "BUTTON") {
         return this;
@@ -414,7 +423,8 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(kap.hidden, true, "ayar kapatılınca panel tekrar gizlenir");
 
   // YD69 · Bitirme yalnız açık atamalar için sorulur.
-  const { bitirOnayi } = await import(join(jsDir, "ortak.js"));
+  const { bitirOnayi, ONAY_KORUMA_MS } = await import(join(jsDir, "ortak.js"));
+  const korumaBekle = () => new Promise(resolve => setTimeout(resolve, ONAY_KORUMA_MS + 40));
   const adOf = async () => "Ali";
   const goz = { atama: [
     { goz_no: 1, sira_id: a.id },
@@ -429,9 +439,69 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
     const pencere = pencereler()[0];
     check(pencere.open, "soru görünür");
     esit(pencere.children[0].textContent, "Göz 1 ve 5 hâlâ dolu. Ali'nin sıkımı bitsin mi?", "yalnız müşterinin gözleri");
+    const vazgec = pencere.querySelectorAll("button").find(x => x.textContent === "Vazgeç");
+    const evet = pencere.querySelectorAll("button").find(x => x.textContent === "Evet, bitir");
+    check(!vazgec.disabled, "Vazgeç hemen açık");
+    check(document.activeElement === vazgec, "odak Vazgeç düğmesinde");
+    check(evet.disabled, "Evet, bitir ilk 700 ms kapalı");
+    if (cevap === "Evet, bitir") {
+      evet.click();
+      await bekle();
+      esit(pencereler().length, 1, "ilk 700 ms içinde Evet, bitir kapatmaz");
+      await korumaBekle();
+      check(!evet.disabled, "700 ms sonra Evet, bitir açılır");
+    }
     pencere.querySelectorAll("button").find(x => x.textContent === cevap).click();
     esit(await sonuc, cevap === "Evet, bitir", cevap);
     esit(pencereler().length, 0, "soru kapandı");
+  }
+  // YD69 · Soru açıkken ikinci soru açılmaz; cevap close olayını beklemez; Escape Vazgeç gibidir.
+  {
+    const ilk = bitirOnayi(a, goz, adOf);
+    const eszamanli = bitirOnayi(a, goz, adOf);
+    await bekle();
+    esit(await Promise.race([eszamanli, bekle().then(() => "bekledi")]), false, "açılırken ikinci bitirme sorusu reddedilir");
+    const ikinci = bitirOnayi(a, goz, adOf);
+    await bekle();
+    esit(await Promise.race([ikinci, bekle().then(() => "bekledi")]), false, "açıkken ikinci bitirme sorusu reddedilir");
+    esit(pencereler().length, 1, "soru açıkken ikinci pencere açılmaz");
+    const pencere = pencereler()[0];
+    const eskiClose = pencere.close.bind(pencere);
+    pencere.close = () => {
+      pencere.open = false;
+    };
+    pencere.querySelectorAll("button").find(x => x.textContent === "Vazgeç").click();
+    const hemen = await Promise.race([ilk, bekle().then(() => "bekledi")]);
+    esit(hemen, false, "bitirOnayi close olayını beklemeden cevap verir");
+    pencere.tetikle("close");
+    if (pencereler().length > 0) {
+      for (const p of [...pencereler()]) {
+        if (p === pencere) {
+          eskiClose();
+        } else {
+          p.close();
+        }
+      }
+      await ilk;
+    }
+    esit(pencereler().length, 0, "kapanış sonrası pencere kalmaz");
+  }
+  for (const olay of ["keydown", "cancel"]) {
+    const sonuc = bitirOnayi(a, goz, adOf);
+    await bekle();
+    const pencere = pencereler()[0];
+    if (olay === "keydown") {
+      pencere.tetikle("keydown", { key: "Escape", preventDefault() {}, stopPropagation() {} });
+    } else {
+      pencere.tetikle("cancel", { preventDefault() {} });
+    }
+    const yanit = await Promise.race([sonuc, bekle().then(() => "bekledi")]);
+    esit(yanit, false, "bitirOnayi " + olay + " ile Vazgeç döner");
+    esit(pencereler().length, 0, "bitirOnayi " + olay + " ile kapanır");
+    if (pencereler().length > 0) {
+      pencere.close();
+      await sonuc;
+    }
   }
   for (const ayar of [null, { atama: [goz.atama[1]] }]) {
     const sonuc = bitirOnayi(a, ayar, adOf);
@@ -466,13 +536,25 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   });
   const kartlar = () => ekran.querySelectorAll(".usta-kart");
   const secili = () => kartlar()[4];
-  const dokun = metin => secili().querySelectorAll("button").find(x => x.textContent === metin).click();
+  const tusBul = metin => secili().querySelectorAll("button").find(x => x.textContent === metin);
+  const dokun = metin => tusBul(metin)?.click();
   ac();
   await bekle();
   esit(kartlar().length, 8, "usta sekiz göz");
   check(secili().classList.contains("usta-sure") && secili().textContent.includes("SÜRESİ DOLDU"), "süresi dolan kart");
   esit(ses, 1, "bir ses");
+  // YD69 · Boş usta kartında müşteri adı yok, DOLDUR aria-label ad içerir, dolu kartta ad var.
+  await usta.gozPanelVerisi({ ...veri, sira: [{ ...a, goz_dolum: 1, goz_plan: 2 }] });
+  const bosKart = kartlar()[2];
+  const bosDoldur = bosKart.querySelectorAll("button").find(x => x.textContent === "DOLDUR");
+  check(!bosKart.textContent.includes("Ali"), "boş usta kartında müşteri adı yazmaz");
+  esit(bosKart.querySelectorAll("b")[0].textContent, "", "boş usta kartı ad satırı boş");
+  check(bosKart.textContent.includes("3") && bosKart.textContent.includes("Boş"), "boş usta kartında numara ve Boş yazar");
+  esit(bosDoldur.getAttribute("aria-label"), "Göz 3, Ali, doldur", "boş usta DOLDUR aria-label biçimi");
+  check(ekran.querySelectorAll(".usta-baslik")[0].textContent.includes("Ali"), "Göze giden satırında müşteri adı yazar");
+  esit(secili().querySelectorAll("b")[0].textContent, "Ali", "dolu usta kartında müşteri adı var");
   await usta.gozPanelVerisi(veri);
+  esit(kartlar()[2].querySelectorAll("b")[0].textContent, "", "giden yokken boş usta kartında tire yok");
   usta.ustaKapat();
   ekran.textContent = "";
   ac();
@@ -485,12 +567,19 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const soru = secili().querySelectorAll(".goz-soru")[0];
   esit(soru.children[0].textContent, "Ali'nin malı bitti mi?", "dokunulan gözde soru");
   esit(soru.querySelectorAll("button").map(x => x.textContent), ["EVET, BİTTİ", "HAYIR, GÖZ BEKLİYOR", "Vazgeç"], "üç yanıt");
+  check(tusBul("EVET, BİTTİ").disabled && tusBul("HAYIR, GÖZ BEKLİYOR").disabled, "son göz sorusunda EVET ve HAYIR ilk 700 ms kapalı");
+  check(!tusBul("Vazgeç").disabled, "son göz sorusunda Vazgeç açık");
   dokun("Vazgeç");
   await bekle();
   esit(gidenIstekler.length, once, "usta vazgeçte istek yok");
   dokun("BOŞALDI");
   await bekle();
   siradakiYanit = tamam("bosalt");
+  dokun("HAYIR, GÖZ BEKLİYOR");
+  await bekle();
+  esit(gidenIstekler.length, once, "ilk 700 ms içinde HAYIR gözü boşaltmaz");
+  await korumaBekle();
+  check(Boolean(tusBul("HAYIR, GÖZ BEKLİYOR")) && !tusBul("HAYIR, GÖZ BEKLİYOR").disabled, "700 ms sonra HAYIR kendiliğinden açılır");
   dokun("HAYIR, GÖZ BEKLİYOR");
   await bekle();
   esit(gidenIstekler.length, once + 1, "hayır tek istek");
@@ -501,6 +590,11 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   dokun("BOŞALDI");
   await bekle();
   siradakiYanit = { status: 200, json: async () => ({ durum: "bitti" }) };
+  dokun("EVET, BİTTİ");
+  await bekle();
+  esit(gidenIstekler.length, once + 1, "ilk 700 ms içinde EVET kimseyi bitirmez");
+  await korumaBekle();
+  check(Boolean(tusBul("EVET, BİTTİ")) && !tusBul("EVET, BİTTİ").disabled, "700 ms sonra EVET kendiliğinden açılır");
   dokun("EVET, BİTTİ");
   await bekle();
   esit(gidenIstekler.length, once + 2, "evet ikinci soru olmadan bir kez bitirir");
@@ -538,6 +632,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const gozHesapKaynak = readFileSync(join(jsDir, "gozHesap.js"), "utf8");
   const gozPanelKaynak = readFileSync(join(jsDir, "gozPanel.js"), "utf8");
   const panelCssKaynak = readFileSync(join(yagDir, "panel.css"), "utf8");
+  const stilCssKaynak = readFileSync(join(root, "web/sira/stil.css"), "utf8");
   const swKaynak = readFileSync(join(yagDir, "sw.js"), "utf8");
 
   check(!/\.style\b|style=|innerHTML|outerHTML|insertAdjacentHTML/.test(gozHesapKaynak + gozPanelKaynak), "yeni JS dosyalarında satır içi stil ve innerHTML yok");
@@ -547,6 +642,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   check(swKaynak.includes('const SURUM = "zs-105";'), "sw.js sürüm numarası zs-105 değişmedi");
   check(swKaynak.includes('"/yaghane/js/gozHesap.js"') && swKaynak.includes('"/yaghane/js/gozPanel.js"'), "yeni JS dosyaları sw.js listesinde");
   check(panelCssKaynak.includes("html.yeni-panel .goz-izgara"), "panel.css göz kuralları html.yeni-panel ile başlar");
+  check(/\.usta-kart b\s*\{[^}]*min-height:\s*1\.1em/.test(stilCssKaynak), "boş ve dolu usta kartlarının boyu aynı");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD68 makine göz paneli (web)");

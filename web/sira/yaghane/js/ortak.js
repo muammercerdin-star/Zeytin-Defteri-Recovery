@@ -1157,25 +1157,63 @@ export async function cikisYap(d, kisaAd) {
 }
 
 
+let bitirAcik = false;
+
 export async function bitirOnayi(s, goz, adOf) {
+  if (bitirAcik) {
+    return false;
+  }
   const gozler = goz?.atama?.filter(a => a.sira_id === s.id).map(a => a.goz_no) || [];
   if (!gozler.length) {
     return true;
   }
-  const ad = await adOf(s).catch(() => "");
+  bitirAcik = true;
+  const ad = await Promise.resolve().then(() => adOf(s)).catch(() => "");
   const kimin = ad ? iyelikliAd(ad) : "Sıra " + s.sira_no + " için";
   const son = gozler.pop();
   const yer = gozler.length ? gozler.join(", ") + " ve " + son : son;
-  const pencere = el("dialog", "ofis-onay bitir-onay");
-  pencere.append(el("p", "", "Göz " + yer + " hâlâ dolu. " + kimin + " sıkımı bitsin mi?"));
-  pencere.append(dugme("Vazgeç", "", () => pencere.close()));
-  pencere.append(dugme("Evet, bitir", "ana", () => pencere.close("evet")));
-  document.body.append(pencere);
   return new Promise(coz => {
-    pencere.addEventListener("close", () => {
+    const pencere = el("dialog", "ofis-onay bitir-onay");
+    let bitti = false;
+    let ac;
+    const cevapla = sonuc => {
+      if (bitti) {
+        return;
+      }
+      bitti = true;
+      bitirAcik = false;
+      clearTimeout(ac);
+      pencere.close();
       pencere.remove();
-      coz(pencere.returnValue === "evet");
+      coz(sonuc);
+    };
+    const vazgec = dugme("Vazgeç", "", () => cevapla(false));
+    const kabul = dugme("Evet, bitir", "ana", () => {
+      if (!kabul.disabled) {
+        cevapla(true);
+      }
+    });
+    kabul.disabled = true;
+    ac = setTimeout(() => {
+      kabul.disabled = false;
+    }, ONAY_KORUMA_MS);
+    pencere.append(el("p", "", "Göz " + yer + " hâlâ dolu. " + kimin + " sıkımı bitsin mi?"));
+    pencere.append(vazgec);
+    pencere.append(kabul);
+    pencere.addEventListener("cancel", e => {
+      e?.preventDefault?.();
+      cevapla(false);
     }, { once: true });
+    pencere.addEventListener("keydown", e => {
+      if (e?.key === "Escape") {
+        e.preventDefault?.();
+        e.stopPropagation?.();
+        cevapla(false);
+      }
+    });
+    pencere.addEventListener("close", () => cevapla(false), { once: true });
+    document.body.append(pencere);
     pencere.showModal();
+    vazgec.focus?.();
   });
 }

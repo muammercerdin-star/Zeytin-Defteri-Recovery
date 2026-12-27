@@ -891,6 +891,9 @@ dialog.bitir-onay button {
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.usta-kart b {
+  min-height: 1.1em;
+}
 .usta-izgara {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

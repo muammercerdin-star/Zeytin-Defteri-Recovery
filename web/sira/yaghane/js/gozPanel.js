@@ -1,4 +1,4 @@
-import { api, ayarDoldur, ayarTemizle, dugme, el, kg } from "./ortak.js";
+import { ONAY_KORUMA_MS, api, ayarDoldur, ayarTemizle, dugme, el, kg } from "./ortak.js";
 import { hatDugmesi, gozIslemKilidi } from "./tazelik.js";
 import { islemKimligi } from "./kuyruk.js";
 import { destekModu } from "./destekGorunum.js";
@@ -228,12 +228,20 @@ function tekGoz(d, no, goz, isler, giden, salt, simdi) {
 
 function anaTusKur(tuslar, s, no, a, son) {
   if (!a) {
-    tuslar.append(gozDugmesi(s, no, "doldur", durum.usta ? "DOLDUR" : "", "ana"));
+    const b = gozDugmesi(s, no, "doldur", durum.usta ? "DOLDUR" : "", "ana");
+    if (durum.usta) {
+      b.setAttribute("aria-label", "Göz " + no + ", " + ad(s) + ", doldur");
+    }
+    tuslar.append(b);
     return;
   }
   tuslar.append(gozDugmesi(s, no, "bosalt", durum.usta ? "BOŞALDI" : "Boşaldı", "", son ? () => {
     durum.soru = a;
     durum.degistir = false;
+    if (durum.usta) {
+      durum.kilit.set(no, Date.now() + ONAY_KORUMA_MS);
+      setTimeout(ciz, ONAY_KORUMA_MS + 10);
+    }
     void ciz().then(() => {
       durum.kap?.querySelector?.(".goz-soru")?.scrollIntoView({ block: "nearest" });
     });
@@ -253,6 +261,9 @@ function sonSoru(kart, s, no) {
   soru.append(gozDugmesi(s, no, "bosalt", hayir, eksik && !durum.usta ? "ana" : ""));
   soru.append(dugme("Vazgeç", "", () => {
     durum.soru = null;
+    if (durum.usta) {
+      durum.kilit.delete(no);
+    }
     void ciz();
   }));
   kart.append(soru);
@@ -766,7 +777,7 @@ function ustaKart(no, goz, isler, giden, simdi) {
     return kart;
   }
   kart.append(el("strong", "usta-no", String(no)));
-  kart.append(el("b", "", s ? ad(s) : "–"));
+  kart.append(el("b", "", a && s ? ad(s) : ""));
   const kalan = dk == null ? "Arada" : doldu ? "SÜRESİ DOLDU" : dk + " dk kaldı";
   kart.append(el("span", "", a ? kalan : "Boş"));
   if (!s) {
