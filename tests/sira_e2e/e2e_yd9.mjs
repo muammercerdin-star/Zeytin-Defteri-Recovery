@@ -122,7 +122,7 @@ try {
     window.__yenilenmedi = true;
   });
 
-  yayindakiSurum("zs-99");
+  yayindakiSurum("zs-9999");
   // Yenilenene kadar 5'er sn ilerlet; yenilenince dur (5 sn'lik not, saat ileri sarılırsa kapanır).
   for (let t = 0; t < 90 * 1000; t += 5000) {
     await hav.clock.fastForward(5000);

@@ -156,12 +156,12 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
   check(!cagrilar.some((c) => c.yol === "/api/yaghane/hata"), "api: 4xx bildirilmez");
 
   cagrilar.length = 0;
-  siradaki = { status: 200, ok: true, json: async () => ({ simdi: 1000, web_surum: "zs-99", yenile_zaman: null, destek: true, destek_bitis: 2000 }) };
+  siradaki = { status: 200, ok: true, json: async () => ({ simdi: 1000, web_surum: "zs-9999", yenile_zaman: null, destek: true, destek_bitis: 2000 }) };
   await O.api("/api/yaghane/gun");
   const gun = cagrilar.find((c) => c.yol === "/api/yaghane/gun");
   esit([gun.init.headers["X-ZS-Surum"], gun.init.headers["X-ZS-Sayfa"]], [SURUM, "ofis"], "/gun: sürüm ve sayfa başlıkları");
   const durum = G.guncelleDurumu();
-  esit([durum.acilis, durum.webSurum, durum.hedef], [1000, "zs-99", "surum:zs-99"], "/gun: web_surum farklı → yeni sürüm hazır");
+  esit([durum.acilis, durum.webSurum, durum.hedef], [1000, "zs-9999", "surum:zs-9999"], "/gun: web_surum farklı → yeni sürüm hazır");
   check(D.destekModu() === true, "/gun destek: true → destek modu");
   esit(durum.gonderiliyor, 0, "istek sayacı sıfıra döner");
 
