@@ -62,6 +62,27 @@ def extract_css_classes(css_text):
     return set(re.findall(r'\.([a-zA-Z_-][a-zA-Z0-9_-]*)', selectors))
 
 
+def check_screens(doc, question_count):
+    images = [a for t, a in doc.tags if t == 'img']
+    sources = [a for t, a in doc.tags if t == 'source']
+    names = ['televizyon', 'ciftci', 'sira', 'teslim', 'kasa', 'patron']
+    assert [a['src'] for a in images] == [f'/assets/fabrika/{name}.webp' for name in names]
+    assert [a['srcset'] for a in sources] == [f'/assets/fabrika/{name}-dar.webp' for name in names[2:5]]
+    for i, attrs in enumerate(images):
+        assert attrs['alt'].strip()
+        assert attrs.get('loading', 'eager') == ('eager' if i < 2 else 'lazy')
+    for attrs in images + sources:
+        file = SITE / (attrs.get('src') or attrs['srcset']).lstrip('/')
+        assert file.stat().st_size <= 150_000
+        assert file.read_bytes()[8:12] == b'WEBP'
+        assert int(attrs['width']) > 0 and int(attrs['height']) > 0
+    visible = ''.join(doc.text)
+    assert visible.count('Programdan gerçek görüntü, bilgiler örnek') == len(names)
+    assert 'Telefonun kilitliyken' not in visible
+    assert sum(t == 'details' for t, _ in doc.tags) == question_count + 1  # Mobil menü
+    assert sum(t == 'summary' for t, _ in doc.tags) == question_count + 1
+
+
 def check_ana_home(home_doc, home_html, config, expected_ana_css, expected_ana_js):
     """VİTRİN-1 ana sayfası: yeni vitrin metni, CSP uyumu, taşınan demo formu ve WHATSAPP_PHONE."""
     assert any(t == 'link' and a.get('rel') == 'stylesheet' and a.get('href') == expected_ana_css for t, a in home_doc.tags), 'güncel /ana.css bağlı olmalı'
@@ -101,13 +122,8 @@ def check_ana_home(home_doc, home_html, config, expected_ana_css, expected_ana_j
     i_ciftci = home_html.index('class="ciftci"')
     assert i_iletisim < i_dugme < i_form < i_ciftci, 'form #iletisim içinde, düğmenin altında olmalı'
 
-    def count(tag, cls):
-        return sum(1 for t, a in home_doc.tags if t == tag and cls in a.get('class', '').split())
-
-    assert count('section', 'bol') == 4
-    assert count('div', 'sr') == 3
-    assert count('ol', 'adim') == 1
-    assert count('div', 'tel') == 1
+    assert sum(t == 'section' and 'bol' in a.get('class', '').split() for t, a in home_doc.tags) == 5
+    check_screens(home_doc, 4)
 
     # Demo formu: alan adları ve sıra aynen; her alanın görünür etiketi var.
     forms = [a for t, a in home_doc.tags if t == 'form']
@@ -134,13 +150,10 @@ def check_ana_home(home_doc, home_html, config, expected_ana_css, expected_ana_j
     required_phrases = [
         '“Sıram ne zaman?” telefonları bitsin.',
         'Yağ fabrikasının sırası duvardaki televizyonda ve çiftçinin cebinde.',
-        'Örnek yağ fabrikası',
-        'Hasan, sıran yaklaştı',
-        'Kantardan teslime kadar sıra karışmaz.',
-        'Tart, fişi ver', 'Sıradakini tek tuşla başlat', 'Yağı teslim et, hesabı kapat',
-        'Fabrikada değilken de bilirsin.',
-        'Kayıtlı müşteri adları ve kasa, yalnız sende olan fabrika anahtarıyla şifrelenir.',
-        'Örnek rakamlar',
+        'Fabrikada bir gün', 'Tart ve sık', 'Yağı teslim et', 'Kasaya bak',
+        'Patronun telefonunda günün özeti',
+        'Müşteri adları, plakalar ve kasa fabrika anahtarıyla şifrelenir.',
+        'Kilolar sunucuda şifresiz durur.',
         'İlk gün yalnız sıra ve televizyon.',
         'Yaz, fabrikanda gösterelim.',
         'Bilgilerini yaz, mesajını hazırlayalım',
@@ -467,11 +480,8 @@ public class SiteLegalOracle {
     for req_href in ('/isletmeler#guvenlik', config['SIRA_URL'] + '/yaghane/ofis'):
         assert req_href in yag_hrefs, ('yaghane/index.html eksik bağlantı', req_href)
     assert any(t == 'a' and a.get('href') == '/yaghane/' and a.get('aria-current') == 'page' for t, a in yag_doc.tags)
-    assert sum(1 for t, a in yag_doc.tags if t == 'li' and 'mini-badge' in a.get('class', '').split()) == 6
-    assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'flow-card' in a.get('class', '').split()) == 4
-    assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'flow-num' in a.get('class', '').split()) == 4
-    assert sum(1 for t, a in yag_doc.tags if t == 'article' and 'diff-card' in a.get('class', '').split()) == 4
-    assert sum(1 for t, a in yag_doc.tags if t == 'span' and 'diff-num' in a.get('class', '').split()) == 4
+    check_screens(yag_doc, 8)
+    assert 'şu an e-Fatura ya da müstahsil makbuzu kesmiyor' in ''.join(yag_doc.text)
 
     # W3: /tezgah Tüccar & Alım alt sayfası doğrulaması
     tez_doc = docs['tezgah/index.html']
@@ -530,12 +540,23 @@ public class SiteLegalOracle {
     for policy in required_headers:
         assert policy in headers, policy
 
+    # Mevcut kod bütçesinden yalnız sayfada denetlenen ekran dosyalarını ayır.
+    screens = {
+        SITE / (a.get('src') or a['srcset']).lstrip('/')
+        for t, a in home_doc.tags if t in ('img', 'source')
+    }
     size = sum(
         p.stat().st_size
         for p in SITE.rglob('*')
         if p.is_file() and '__pycache__' not in p.parts and 'katalog' not in p.parts and 'fonts' not in p.parts
+        and p not in screens
     )
     assert size < 320_000, size
+    home_files = [SITE / name for name in ('index.html', 'ana.css', 'ana.js', 'favicon.svg')]
+    home_files.extend((SITE / 'fonts').iterdir())
+    home_files.extend(screens)
+    home_size = sum(p.stat().st_size for p in home_files)
+    assert home_size <= 900_000, home_size
 
     sitemap = ET.parse(SITE / 'sitemap.xml')
     sitemap_locs = [loc.text for loc in sitemap.findall('.//{*}loc')]
@@ -561,7 +582,7 @@ public class SiteLegalOracle {
     svg = ET.parse(SITE / 'favicon.svg').getroot()
     ns = '{http://schemas.android.com/apk/res/android}'
     assert [(p.get(ns + 'pathData'), p.get(ns + 'fillColor')) for p in vector] == [(p.get('d'), p.get('fill')) for p in svg]
-    print(f'PASS: {len(docs)} HTML, VİTRİN-1 ana sayfa + demo formu + dinamik WHATSAPP_PHONE + yerel woff2, Java fill/mailto, CSP, SVG, katalog kaldırma, 302; site {size:,} bayt')
+    print(f'PASS: {len(docs)} HTML, VİTRİN-1 ana sayfa + demo formu + dinamik WHATSAPP_PHONE + yerel woff2, Java fill/mailto, CSP, SVG, katalog kaldırma, 302; ekran ve font hariç {size:,} bayt, ana sayfa {home_size:,} bayt')
 
 
 if __name__ == '__main__':

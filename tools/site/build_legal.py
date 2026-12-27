@@ -231,7 +231,50 @@ def render(config_override=None):
         '<p>Bilgisayara bir ad ver ve telefonundan onayla. Alımları, ödemeleri ve kalan borçları ekranda gör.</p></li>'
         '</ol>'
     )
+    questions = [
+        ('Programı görebilir miyim?',
+         'Evet, bu sayfadaki görüntüleri örnek fabrikada çalışan programdan aldık. Canlı görmek için bize yaz.'),
+        ('Çiftçi uygulama indirmek zorunda mı?',
+         'Hayır. Fişteki karekodu okutunca sırası telefonun tarayıcısında açılır.'),
+        ('İnternet kesilirse ne olur?',
+         'Havuz başında başlattığın ve bitirdiğin sıkımlar tablette bekler. İnternet gelince tablet kayıtları göndermeyi yeniden dener.'),
+        ('Kantarım bağlanır mı?',
+         'Kantarın seri bağlantıdan kilo gönderiyorsa ve tarayıcın bunu destekliyorsa bağlayabilirsin. Kiloyu elle de girebilirsin.'),
+        ('Hak yağıyla çalışıyorum, olur mu?',
+         'Evet. Oranını girince program çıkan yağdan hakkını düşer ve çiftçiye kaç litre vereceğini gösterir.'),
+        ('Verim nerede duruyor, kim okuyabilir?',
+         'Sunucuda kilolar şifresiz, müşteri adları, plakalar ve kasa tutarları şifreli durur. Şifreli kayıtları fabrika anahtarı olan yetkili cihazlarda görebilirsin.'),
+        ('e-Fatura ya da müstahsil makbuzu kesiyor mu?',
+         'Hayır, şu an e-Fatura ya da müstahsil makbuzu kesmiyor. Teslim fişi yazdırabilirsin.'),
+        ('Ne kadar?', 'Fiyat fabrikana göre değişir, yaz konuşalım.'),
+    ]
+
+    def faq(items):
+        return '\n'.join(
+            f'<details><summary>{esc(question)}</summary><p>{esc(answer)}</p></details>'
+            for question, answer in items
+        )
+
+    def screen(name, width, height, alt, narrow=None, lazy=True):
+        path = '/assets/fabrika/' + name
+        loading = ' loading="lazy"' if lazy else ''
+        img = f'<img src="{path}.webp" width="{width}" height="{height}" alt="{esc(alt)}"{loading}>'
+        if narrow:
+            source = (f'<source media="(max-width:700px)" srcset="{path}-dar.webp" '
+                      f'width="{narrow[0]}" height="{narrow[1]}">')
+            img = f'<picture>{source}{img}</picture>'
+        return (f'<figure class="ekran">{img}'
+                '<figcaption>Programdan gerçek görüntü, bilgiler örnek</figcaption></figure>')
+
     shared = {
+        '{{TV}}': screen('televizyon', 1366, 376, 'Salon televizyonunda sıradaki İlyas ve ondan sonra gelecek Narin', lazy=False),
+        '{{CIFTCI}}': screen('ciftci', 330, 302, 'Çiftçinin telefonunda beşinci sıra, önünde bir kişi ve tahmini sıkım saati', lazy=False),
+        '{{SIRA}}': screen('sira', 1016, 396, 'Canlı sırada çiftçilerin sıra numaraları, kasa sayıları ve kiloları', (432, 396)),
+        '{{TESLIM}}': screen('teslim', 1016, 238, 'Teslimde çıkan 110 litre yağ, 11 litre hak yağı ve getirilen iki bidon', (586, 248)),
+        '{{KASA}}': screen('kasa', 1016, 168, 'Kasaya bugün giren 1.600 TL nakit', (512, 168)),
+        '{{PATRON}}': screen('patron', 393, 526, 'Patronun telefonunda günlük zeytin, yağ, randıman ve kasa özeti'),
+        '{{ANA_SORULAR}}': faq(questions[:3] + [questions[-1]]),
+        '{{TUM_SORULAR}}': faq(questions),
         '{{SITE_BASE}}': esc(base),
         '{{SITE_CSS}}': site_css_href,
         '{{HEAD_SHARED}}': head_shared,

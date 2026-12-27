@@ -20,56 +20,53 @@
 <div class="ic ilk" id="icerik">
 <div class="yazi">
 <h1>“Sıram ne zaman?” telefonları bitsin.</h1>
-<p>Yağ fabrikasının sırası duvardaki televizyonda ve çiftçinin cebinde. Herkes saatini görür, sen işine bakarsın.</p>
+<p>Yağ fabrikasının sırası duvardaki televizyonda ve çiftçinin cebinde.</p>
 <a class="dugme" href="{{ILETISIM_URL}}">{{ILETISIM_ETIKET}}</a>
 </div>
-<div class="sahne" role="img" aria-label="Duvardaki televizyonda sıra listesi, önünde çiftçinin telefonunda aynı sıra saati">
-<div class="tv">
-<div class="bas"><span>Örnek yağ fabrikası</span><span>14:10</span></div>
-<div class="sr simdi"><b>23</b><span>Ayşe D.</span><i>Sıkılıyor</i></div>
-<div class="sr"><b>24</b><span>Hasan K.</span><span>14:40</span></div>
-<div class="sr"><b>25</b><span>Veli T.</span><span>15:25</span></div>
-</div>
-<div class="tel">Hasan, sıran yaklaştı<strong>14:40</strong><b>Önünde 1 kişi var</b><p>Telefonun kilitliyken de sesle haber verir</p></div>
+<div class="salon">
+{{TV}}
+<div class="cep"><p>Çiftçi fişteki karekodu okutur. Sırasını ve tahmini sıkım saatini görür.</p>
+{{CIFTCI}}</div>
 </div>
 </div>
 </div>
-
 <main>
 <section class="ic bol">
-<h2>Kantardan teslime kadar sıra karışmaz.</h2>
-<ol class="adim">
-<li><h3>Tart, fişi ver</h3><p class="soluk">Kiloyu gir, sıra numarası ve kodu fişle çıksın.</p>
-<div class="res"><div class="fis"><b>Örnek yağ fabrikası</b><strong>24</strong>Kod 4817<br>890 kg, 15 çuval
-<svg aria-hidden="true" width="84" height="84" viewBox="0 0 21 21" fill="#11212E" shape-rendering="crispEdges"><path d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2z" fill-rule="evenodd"/><path d="M9 0h1v2H9zM11 1h2v1h-2zM9 4h3v1H9zM12 6h1v2h-1zM8 8h2v1H8zM0 9h2v1H0zM4 9h3v2H4zM11 9h3v1h-3zM16 9h2v2h-2zM19 8h2v1h-2zM9 11h2v2H9zM13 12h2v1h-2zM18 12h3v1h-3zM8 15h2v2H8zM11 14h2v1h-2zM14 15h2v3h-2zM18 15h2v2h-2zM10 18h3v1h-3zM8 20h2v1H8zM15 19h2v2h-2zM19 19h2v1h-2z"/></svg>
-Sıranı telefonundan izle</div></div></li>
-<li><h3>Sıradakini tek tuşla başlat</h3><p class="soluk">Havuz başında iki büyük düğme. İnternet kesilirse kayıt tablette bekler.</p>
-<div class="res"><div class="ek"><div class="sat"><span class="no">24</span><b>890 kg</b></div><div class="tus"><span class="sec">Başlat</span><span>Bitti</span></div></div></div></li>
-<li><h3>Yağı teslim et, hesabı kapat</h3><p class="soluk">Sıkım ücreti ya da hak yağı. Nakit, kart veya veresiye, hepsi aynı ekranda.</p>
-<div class="res"><div class="ek"><div class="sat"><span class="no">24</span><b>Yağ hazır</b></div><div class="sat ara16"><span>Çıkan yağ</span><b>178 lt</b></div><div class="sat"><span>Sıkım ücreti</span><b>3.560 TL</b></div><div class="tus uc"><span class="sec">Nakit</span><span>Kart</span><span>Veresiye</span></div></div></div></li>
-</ol>
+<h2>Fabrikada bir gün</h2>
+<div class="akis">
+<div><h3>Tart ve sık</h3><p>Kiloyu yaz, fişi ver. Havuz başında sıradakini seçip sıkımı başlat.</p></div>
+{{SIRA}}
+</div>
+<div class="akis">
+<div><h3>Yağı teslim et</h3><p>Çiftçinin getirdiği bidonları kontrol et. Hak yağını düşünce kaç litre vereceğini gör.</p></div>
+{{TESLIM}}
+</div>
+<div class="akis">
+<div><h3>Kasaya bak</h3><p>Ücretle sıktığın zeytinin parasını alınca tahsilat kasaya geçer.</p></div>
+{{KASA}}
+</div>
 </section>
-
 <section class="patron bol" id="guvenlik">
 <div class="ic">
-<div><h2>Fabrikada değilken de bilirsin.</h2><p class="acik">Bugün ne sıkıldı, ne kadar yağ çıktı, kasada ne var. Patron telefonundan bakar, kayıtlara dokunmaz.</p>
-<p class="guven">Kayıtlı müşteri adları ve kasa, yalnız sende olan fabrika anahtarıyla şifrelenir.</p></div>
-<div><ul class="duz"><li><span>Sıkılan zeytin</span><b>12.400 kg</b></li><li><span>Çıkan yağ</span><b>2.480 lt</b></li><li><span>Kasa</span><b>48.200 TL</b></li></ul><p class="not">Örnek rakamlar</p></div>
+<div><h2>Patronun telefonunda günün özeti</h2>
+<p>Fabrikadan çıkınca da ne kadar zeytin sıkıldığını, çıkan yağı ve çekmecedeki parayı gör.</p>
+<p>Müşteri adları, plakalar ve kasa fabrika anahtarıyla şifrelenir. Kilolar sunucuda şifresiz durur.</p></div>
+{{PATRON}}
 </div>
 </section>
-
-<!-- FABRİKA SÖZÜ: gerçek fotoğraf ve sahibinin izinli sözü gelince buraya eklenecek -->
-
 <section class="ic bol basla">
-<div><h2>İlk gün yalnız sıra ve televizyon.</h2><p class="soluk ara14">Sezon ortasında düzenin bozulmasın. Elindeki tablet, telefon ve televizyon yeter. Gerisini hazır olunca açarsın.</p></div>
-<div class="pk">
-<div class="once"><h3>Önce: sıra ve TV</h3><p class="soluk">Sıra, QR kodlu fiş, duvar panosu ve çiftçinin telefonundan takip.</p></div>
-<div><h3>Sonra: tüm fabrika</h3><p class="soluk">Kantar, kasa, cari, yağ deposu ve patron ekranı.</p></div>
-</div>
+<h2>İlk gün yalnız sıra ve televizyon.</h2>
+<div><p>Önce salonda sırayı göster. Hazır olduğunda teslim ve kasayı da kullan.</p>
+<a href="/yaghane/">Yağ fabrikasında işleyişi gör →</a></div>
+</section>
+<section class="ic sorular bol">
+<h2>Fabrikacının soruları</h2>
+{{ANA_SORULAR}}
+<a href="/yaghane/#sorular">Tüm sorulara bak →</a>
 </section>
 
 <section class="son bol" id="iletisim">
-<div class="ic"><div><h2>Yaz, fabrikanda gösterelim.</h2><p>Kurulum ve ücretsiz deneme için fabrikanın adını ve ilçeni yazman yeterli.</p><p class="kucuk">E-posta: <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></p></div>
+<div class="ic"><div><h2>Yaz, fabrikanda gösterelim.</h2><p>Programı birlikte açıp senin fabrikanın işleyişine bakalım.</p><p class="kucuk">E-posta: <a href="mailto:{{CONTACT_EMAIL}}">{{CONTACT_EMAIL}}</a></p></div>
 <a class="dugme" href="{{ILETISIM_URL}}">{{ILETISIM_ETIKET}}</a></div>
 <div class="ic form-ic"><div id="demo-form" class="form-kutu">
 <h3>Bilgilerini yaz, mesajını hazırlayalım</h3>
@@ -91,7 +88,7 @@ Sıranı telefonundan izle</div></div></li>
 </div></div>
 </section>
 
-<section class="ciftci"><div class="ic"><div><h3>Çiftçi misin?</h3><p class="soluk">Fişindeki kodla sıranı gör. Uygulama sana ücretsiz.</p></div>
+<section class="ciftci"><div class="ic"><div><h3>Çiftçi misin?</h3><p class="soluk">Fişindeki kodla sıranı gör.</p></div>
 <div><a href="https://sira.zeytindefteri.tr/bul/">Sıranı bul</a><a href="https://play.google.com/store/apps/details?id=com.zeytindefteri.app">Google Play'den indir</a></div></div></section>
 </main>
 

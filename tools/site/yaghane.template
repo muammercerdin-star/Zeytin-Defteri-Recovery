@@ -18,107 +18,59 @@
 
 <main id="icerik">
 <section class="hero-gate" aria-labelledby="yaghane-hero-title">
- <div class="container">
+ <div class="ic ilk">
+ <div>
   <p class="hero-pill">Yağ fabrikası</p>
   <h1 id="yaghane-hero-title">Sırayı, kantarı ve kasayı tek yerden yönet.</h1>
-  <p class="hero-lead">Önce sırayı televizyonda göster. Hazır olduğunda kasa, depo ve bakım kayıtlarını da aç.</p>
-  <ul class="badge-row" aria-label="Öne çıkan modüller">
-   <li class="mini-badge">Sıra panosu</li>
-   <li class="mini-badge">Kantar</li>
-   <li class="mini-badge">Fiş ve kasa</li>
-   <li class="mini-badge">SMS (isteğe bağlı)</li>
-   <li class="mini-badge">Yağ ve pirina</li>
-   <li class="mini-badge">Patron ekranı</li>
-  </ul>
+  <p class="hero-lead">Zeytini tart, sırayı fişe bas. Salondaki televizyonda kimin sırası geldiği görünsün.</p>
   <div class="hero-actions">
    <a class="btn btn-primary" href="{{KURULUM_URL}}">{{KURULUM_HERO_ETIKET}}</a>
    <a class="btn btn-ghost-light" href="{{SIRA_URL}}/yaghane/ofis">Fabrika girişi</a>
   </div>
  </div>
+<div class="salon">
+{{TV}}
+<div class="cep"><p>Çiftçi fişteki karekodu okutur. Sırasını ve tahmini sıkım saatini görür.</p>
+{{CIFTCI}}</div>
+</div>
+</div>
 </section>
-
-<section class="flow-section" aria-labelledby="akis-baslik">
- <div class="container">
-  <h2 id="akis-baslik" class="section-title">Tartımdan teslime</h2>
-  <p class="section-sub">Çiftçi sırasını telefonundan izler. Sen de hangi zeytinin sıkımda olduğunu görürsün.</p>
-  <div class="flow-grid">
-   <article class="flow-card">
-    <div class="flow-head">
-     <span class="flow-num">01</span>
-     <h3>Tart ve sıraya al</h3>
-    </div>
-    <p>Zeytini kasa, çuval ya da dökme olarak kaydet. Kantarın bilgisayara bağlıysa kiloyu kendisi okur.</p>
-   </article>
-   <article class="flow-card">
-    <div class="flow-head">
-     <span class="flow-num">02</span>
-     <h3>Sıkımı başlat</h3>
-    </div>
-    <p>Tablette Başlat’a dokun. Sıra televizyonda görünür. İnternet kesilirse kayıt tablette bekler.</p>
-   </article>
-   <article class="flow-card">
-    <div class="flow-head">
-     <span class="flow-num">03</span>
-     <h3>Yağı teslim et</h3>
-    </div>
-    <p>Sıkım ücretini para ya da hak yağı olarak kaydet. Fişi ver. Depodaki yağı ve pirinayı takip et.</p>
-   </article>
-   <article class="flow-card">
-    <div class="flow-head">
-     <span class="flow-num">04</span>
-     <h3>SMS (isteğe bağlı)</h3>
-    </div>
-    <p>SMS firmasıyla anlaşman olunca açılır. İzin veren çiftçiye sırası yaklaşınca veya yağı çıkınca mesaj gider.</p>
-   </article>
-  </div>
- </div>
+<section class="ic bol">
+<h2>Tartımdan teslime</h2>
+<div class="akis">
+<div><h3>Havuz başında</h3>
+<p>Fişteki numarayı canlı sırada bul. Zeytini hatta alınca Başlat’a, sıkım bitince Bitti’ye dokun.</p></div>
+{{SIRA}}
+</div>
+<div class="akis">
+<div><h3>Dolumda</h3>
+<p>Çıkan yağı yaz. Hak yağı alıyorsan burada 110 litreden 11 litre sana, 99 litre çiftçiye kalır.</p>
+<p>Bidon ve teneke sayısını gir. Çiftçinin sonra alacağı yağı depoya emanet yaz.</p></div>
+{{TESLIM}}
+</div>
+<div class="akis">
+<div><h3>Kasada</h3>
+<p>Ücretle sıkımda kilo başına fiyatı sen belirlersin. Burada 400 kilo zeytini kilosu 4 TL’den sıktın. Kasaya 1.600 TL girdi.</p>
+<p>Paranın bir kısmını aldıysan kalanı veresiye yaz.</p></div>
+{{KASA}}
+</div>
 </section>
-
-<section class="diff-section" aria-labelledby="fark-baslik">
- <div class="container">
-  <h2 id="fark-baslik" class="section-title">Fabrikana göre ayarla</h2>
-  <p class="section-sub">İhtiyacın olan bölümleri seç. Sonradan da açabilirsin.</p>
-  <div class="diff-grid">
-   <article class="diff-card">
-    <div class="diff-head">
-     <span class="diff-num">01</span>
-     <p class="diff-kicker">Gizlilik</p>
-    </div>
-    <h3>Kayıtlarını koru</h3>
-    <p>Müşteri adları, plakalar ve kasa, yalnız sende olan fabrika anahtarıyla şifrelenir.</p>
-   </article>
-   <article class="diff-card">
-    <div class="diff-head">
-     <span class="diff-num">02</span>
-     <p class="diff-kicker">Sıra</p>
-    </div>
-    <h3>Çiftçiye fiş ver</h3>
-    <p>Çiftçi fişteki kodla önünde kaç kişi kaldığını ve tahmini sıkım saatini görür.</p>
-   </article>
-   <article class="diff-card">
-    <div class="diff-head">
-     <span class="diff-num">03</span>
-     <p class="diff-kicker">Bakım</p>
-    </div>
-    <h3>Makinenin saatini izle</h3>
-    <p>Çalışma saatlerini takip et. Bakım ve arızaları not al.</p>
-   </article>
-   <article class="diff-card">
-    <div class="diff-head">
-     <span class="diff-num">04</span>
-     <p class="diff-kicker">Patron ekranı</p>
-    </div>
-    <h3>Telefonundan bak</h3>
-    <p>Fabrikada değilken de günün sıkımını, depoyu ve kasayı görebilirsin.</p>
-   </article>
-  </div>
- </div>
+<section class="patron bol">
+<div class="ic">
+<div><h2>Gün biterken</h2>
+<p>Telefonundan günün randımanına, kasadaki nakde ve veresiye toplamına bak.</p>
+<a href="/isletmeler#guvenlik">Kayıtların nasıl korunuyor?</a></div>
+{{PATRON}}
+</div>
 </section>
-
+<section class="ic sorular bol" id="sorular">
+<h2>Fabrikacının soruları</h2>
+{{TUM_SORULAR}}
+</section>
 <section class="trust-section" aria-labelledby="kurulum-baslik">
  <div class="container">
   <div class="trust-strip">
-   <p id="kurulum-baslik" class="trust-copy">Fiyat fabrikana göre değişir, yaz konuşalım.</p>
+   <p id="kurulum-baslik" class="trust-copy">Kantarının modelini ve nasıl sıkım yaptığını yaz.</p>
    <a class="btn btn-primary" href="{{KURULUM_URL}}">{{KURULUM_ALT_ETIKET}}</a>
   </div>
  </div>
