@@ -139,7 +139,7 @@ def check_ana_home(home_doc, home_html, config, expected_ana_css, expected_ana_j
         'Kantardan teslime kadar sıra karışmaz.',
         'Tart, fişi ver', 'Sıradakini tek tuşla başlat', 'Yağı teslim et, hesabı kapat',
         'Fabrikada değilken de bilirsin.',
-        'Kayıtlar senin anahtarınla şifrelenir, biz okuyamayız.',
+        'Kayıtlı müşteri adları ve kasa, yalnız sende olan fabrika anahtarıyla şifrelenir.',
         'Örnek rakamlar',
         'İlk gün yalnız sıra ve televizyon.',
         'Yaz, fabrikanda gösterelim.',
@@ -263,6 +263,7 @@ public class SiteLegalOracle {
 
     for filename, doc in docs.items():
         raw_html = (SITE / filename).read_text(encoding='utf-8')
+        assert not re.search(r'biz\s+okuyamayız', raw_html, re.I), (filename, 'eski şifreleme ifadesi')
         assert any(t == 'html' and a.get('lang') == 'tr' for t, a in doc.tags), filename
         assert any(t == 'title' for t, a in doc.tags), filename
         assert any(

@@ -93,8 +93,8 @@
      <span class="diff-num">01</span>
      <p class="diff-kicker">Gizlilik</p>
     </div>
-    <h3>Kayıtların şifreli</h3>
-    <p>Kayıtlar senin anahtarınla şifrelenir, biz okuyamayız.</p>
+    <h3>Bağlantı şifreli</h3>
+    <p>Telefonunla bilgisayarın arasındaki bağlantı uçtan uca şifrelidir. Aradaki sunucu alımlarını okuyamaz.</p>
    </article>
    <article class="diff-card">
     <div class="diff-head">
