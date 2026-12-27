@@ -1,4 +1,4 @@
-// YD65 — Makine gözleri için saf hesap işlevleri (öneri, süre, duraklatma, pay, doluluk, özet ve gözsüz işler).
+// YD65 — Malaksör için saf hesap işlevleri (öneri, süre, duraklatma, pay, doluluk, özet ve gözsüz işler).
 // DOM, ağ ve tarayıcı yan etkisi içermez; hem ekran hem birim testleri doğrudan kullanır.
 
 export const VARSAYILAN_GOZ = {
@@ -221,14 +221,9 @@ export function gozSureHesabi(satir, sureDk, duraklama, simdiMs) {
   };
 }
 
-/** Gözsüz iş uyarı satırı metni: "Sıra 17 · Nihat Sezer · gözü seçilmedi" (ad yoksa adsız). */
 export function gozsuzIsMetni(satir, ad) {
-  const no = satir && satir.sira_no ? "Sıra " + satir.sira_no : "Sıra";
-  const temizAd = typeof ad === "string" ? ad.trim() : "";
-  if (temizAd) {
-    return no + " · " + temizAd + " · gözü seçilmedi";
-  }
-  return no + " · gözü seçilmedi";
+  const kim = ad?.trim() || "Sıra " + satir.sira_no;
+  return kim + " · gözü belli değil";
 }
 
 /**

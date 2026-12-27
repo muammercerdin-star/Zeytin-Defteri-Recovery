@@ -404,6 +404,9 @@ export function sabahKartlari(veri, adlar, yardim, destek) {
   const sira = sabahKarti("siradaki", "Sıradaki", siradaki, "Sırada bekleyen yok");
   const ilk = teslim.ilk;
   const bekleyen = sabahKarti("teslim", "Teslim bekleyen · " + teslim.toplam, ilk, "Teslim bekleyen yok");
+  if (hatta?.ayricaIslenen) {
+    hat.append(el("p", "panel-saha-alt", "+" + hatta.ayricaIslenen + " kişi daha işleniyor"));
+  }
   if (hatta && !destek) {
     const bitir = dugme("Sıkımı bitir", "ana destek-yasak", () => yardim.bittiYapBildir(hatta.ham, bitir));
     hat.append(hatDugmesi(bitir));

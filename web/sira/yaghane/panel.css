@@ -1803,7 +1803,7 @@ html.yeni-panel .goz-panel [hidden] {
 }
 html.yeni-panel .goz-panel {
   margin: 0 0 18px;
-  padding: 18px 20px;
+  padding: 12px;
   border-radius: var(--p-kose);
   background: #FFFFFF;
   border: 1px solid var(--p-cizgi);
@@ -1828,15 +1828,6 @@ html.yeni-panel .goz-panel-ozet {
   color: var(--p-soluk);
   font-variant-numeric: tabular-nums;
 }
-html.yeni-panel .goz-uyarilar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-html.yeni-panel .goz-uyarilar:empty {
-  display: none;
-}
 html.yeni-panel .goz-uyari-satir {
   display: flex;
   align-items: center;
@@ -1849,28 +1840,6 @@ html.yeni-panel .goz-uyari-satir {
   border: 1px solid #E8C77A;
   color: #5C3B00;
   font-weight: 600;
-}
-html.yeni-panel .goz-uyari-metin {
-  overflow-wrap: anywhere;
-}
-html.yeni-panel .goz-duzen-cubuk {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
-  border-radius: 10px;
-  background: #EAF6E4;
-  border: 1px solid #88C973;
-}
-html.yeni-panel .goz-duzen-bilgi {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 html.yeni-panel .goz-aktif-isler {
   display: flex;
@@ -1900,7 +1869,12 @@ html.yeni-panel .goz-satir-dugmeler {
   gap: 8px;
 }
 html.yeni-panel .goz-oneri-satir {
-  margin: 0 0 12px;
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: #eff8eb;
+  border: 1px solid #a3cb96;
+  border-radius: 10px;
   font-size: 14px;
   font-weight: 600;
   color: var(--p-soluk);
@@ -1921,7 +1895,7 @@ html.yeni-panel .goz-kart {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 12px;
+  padding: 7px;
   border-radius: 12px;
   border: 2px solid #D5DDD3;
   background: #FAFCFA;
@@ -1966,11 +1940,11 @@ html.yeni-panel .goz-no {
 html.yeni-panel .goz-durum {
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   background: #E9EFE7;
   color: #3C4B41;
-  white-space: nowrap;
+  text-align: center;
 }
 html.yeni-panel .goz-kart.goz-dolu .goz-durum {
   background: #EAF6E4;
@@ -1990,9 +1964,9 @@ html.yeni-panel .goz-kart.goz-suresi-doldu .goz-durum {
 }
 html.yeni-panel .goz-svg {
   width: 100%;
-  height: auto;
   display: block;
-  margin: 2px 0 8px;
+  margin: 2px 0 4px;
+  height: 44px;
 }
 html.yeni-panel .goz-svg-dis {
   fill: #E3EAE1;
@@ -2159,7 +2133,7 @@ html.yeni-panel .goz-ilerleme-yazi {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 800;
   color: #1A2B1F;
   font-variant-numeric: tabular-nums;
@@ -2232,6 +2206,146 @@ html.yeni-panel .hesap-eylemler .panel-hesap-engel:empty {
   }
   html.yeni-panel .hesap-eylemler #teslim-yalniz-kaydet {
     margin-top: 0;
+  }
+}
+
+/* YD66 — Malaksör */
+html.yeni-panel #ozet-goz-panel {
+  max-width: none;
+  width: 100%;
+}
+html.yeni-panel .goz-yerlesim {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+html.yeni-panel .goz-oneri-satir strong {
+  font-size: 16px;
+  color: #234b21;
+}
+html.yeni-panel .goz-panel button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 6px 12px;
+}
+html.yeni-panel .goz-panel .goz-uyari-satir,
+html.yeni-panel .goz-aktif-is {
+  font-size: 14px;
+  gap: 6px;
+  padding: 7px 10px;
+}
+html.yeni-panel .goz-aktif-is > span,
+html.yeni-panel .goz-satir-dugmeler {
+  width: 100%;
+}
+html.yeni-panel .goz-satir-dugmeler button {
+  flex: 1 1 auto;
+}
+@media (min-width: 1200px) {
+  html.yeni-panel .goz-yerlesim {
+    grid-template-columns: minmax(0, 1.85fr) minmax(330px, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  html.yeni-panel .goz-izgara {
+    grid-area: 1 / 1 / 3 / 2;
+    gap: 8px;
+  }
+  html.yeni-panel .goz-aktif-isler {
+    grid-column: 2;
+    margin: 0;
+  }
+  html.yeni-panel #ozet-sabah:has(~ #ozet-goz-panel:not([hidden])) {
+    margin-bottom: 10px;
+  }
+  html.yeni-panel #ozet-sabah:has(~ #ozet-goz-panel:not([hidden])) .panel-saha-kart {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 2px 6px;
+    padding: 9px 12px;
+    min-height: 108px;
+  }
+  html.yeni-panel #ozet-sabah:has(~ #ozet-goz-panel:not([hidden])) .panel-saha-kart p {
+    grid-column: 1;
+  }
+  html.yeni-panel #ozet-sabah:has(~ #ozet-goz-panel:not([hidden])) .panel-saha-kart button,
+  html.yeni-panel #ozet-sabah:has(~ #ozet-goz-panel:not([hidden])) .panel-saha-kart a {
+    grid-area: 1 / 2 / 5 / 3;
+    align-self: center;
+    padding-inline: 10px;
+    font-size: 14px;
+    max-width: 128px;
+  }
+  html.yeni-panel #ozet-sabah:has(~ #ozet-goz-panel:not([hidden])) .panel-saha-baslik {
+    font-size: 18px;
+  }
+  html.yeni-panel #ozet-sabah:has(~ #ozet-goz-panel:not([hidden])) .panel-saha-etiket {
+    font-size: 13px;
+  }
+  html.yeni-panel .goz-panel-baslik {
+    margin-bottom: 6px;
+  }
+  html.yeni-panel .goz-kart-ust {
+    margin-bottom: 0;
+  }
+  html.yeni-panel .goz-kart-govde {
+    gap: 1px;
+    line-height: 1.2;
+  }
+  html.yeni-panel .goz-svg {
+    height: 30px;
+    margin: 1px 0;
+  }
+}
+@media (max-width: 760px) {
+  html.yeni-panel #ozet-goz-panel {
+    padding: 7px;
+    line-height: 1.15;
+  }
+  html.yeni-panel .goz-panel-baslik,
+  html.yeni-panel .goz-kart-ust {
+    margin-bottom: 0;
+  }
+  html.yeni-panel .goz-panel-baslik {
+    padding-bottom: 5px;
+  }
+  html.yeni-panel .goz-yerlesim,
+  html.yeni-panel .goz-izgara,
+  html.yeni-panel .goz-aktif-isler {
+    gap: 5px;
+    margin: 0;
+  }
+  html.yeni-panel .goz-kart {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    padding: 4px 6px;
+    align-items: center;
+  }
+  html.yeni-panel .goz-kart-govde {
+    display: contents;
+  }
+  html.yeni-panel .goz-kart-ust,
+  html.yeni-panel .goz-musteri,
+  html.yeni-panel .goz-sure,
+  html.yeni-panel .goz-ilerleme,
+  html.yeni-panel .goz-sec-dugme {
+    grid-column: 1 / -1;
+  }
+  html.yeni-panel .goz-svg {
+    height: 20px;
+    margin: 0;
+  }
+  html.yeni-panel .goz-pay {
+    grid-area: 2 / 2;
+  }
+  html.yeni-panel .goz-musteri {
+    line-height: 1.15;
+  }
+  html.yeni-panel .goz-oneri-satir,
+  html.yeni-panel .goz-aktif-is {
+    padding: 4px 8px;
+    gap: 3px;
   }
 }
 

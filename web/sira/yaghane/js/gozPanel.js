@@ -1,7 +1,7 @@
-// YD65 — Ana sayfada makine gözleri paneli ve Ayarlar'daki patron "Makine gözleri" kartı.
+// YD65 — Ana sayfada Malaksör paneli ve Ayarlar'daki patron "Malaksör" kartı.
 // Göz düğümleri korunur; hareket yalnız CSS transform ve opacity ile yapılır.
 import { api, ayarDoldur, ayarTemizle, dugme, el, kg } from "./ortak.js";
-import { hatDugmesi } from "./tazelik.js";
+import { hatDugmesi, gozDuzenlemeKilidi } from "./tazelik.js";
 import { islemKimligi } from "./kuyruk.js";
 import { destekModu } from "./destekGorunum.js";
 import {
@@ -26,8 +26,6 @@ const durum = {
   kap: null,
   ayarKap: null,
   ustOzet: null,
-  uyariAlani: null,
-  duzenAlani: null,
   isAlani: null,
   oneriSatiri: null,
   izgara: null,
@@ -46,7 +44,6 @@ const durum = {
   elleSecildi: false,
   seciliGozler: new Set(),
   duzenleme: null,
-  baslatUyariSiraId: null,
   gonderiliyor: false,
   cizimNo: 0,
   ayarVeri: null,
@@ -357,6 +354,7 @@ function duzenlemeAc(satir, cozum) {
     const oneri = gozOnerisi(satir.kg, durum.veri.goz, cozum.bosGozler);
     baslangicSecim = oneri.gozler;
   }
+  gozDuzenlemeKilidi(true);
   durum.duzenleme = {
     siraId: satir.id,
     siraNo: satir.sira_no,
@@ -390,15 +388,17 @@ async function duzenlemeKaydet() {
   const r = await gozAtamasiGonder(hedef.siraId, hedef.baslama, [...hedef.secili]);
   durum.gonderiliyor = false;
   if (r && r.status === 200) {
-    if (durum.baslatUyariSiraId === hedef.siraId) {
-      durum.baslatUyariSiraId = null;
-    }
-    durum.duzenleme = null;
+    duzenlemeKapat();
+    await ciz();
     if (durum.yardim.yenile) {
       await durum.yardim.yenile();
     }
     return;
   }
+  if (!durum.ozetGorunur) {
+    duzenlemeKapat();
+  }
+  await ciz();
   const mesaj = (r && r.body && r.body.mesaj) || "Göz seçimi kaydedilemedi.";
   if (durum.yardim.mesaj) {
     durum.yardim.mesaj(mesaj, "uyari");
@@ -416,155 +416,114 @@ function adGetir(siraId) {
   return durum.adlar.get(siraId) || "";
 }
 
-function ustUyarilariCiz(cozum) {
-  durum.uyariAlani.textContent = "";
-  const destek = destekModu() || Boolean(durum.veri && durum.veri.destek);
-
-  if (durum.baslatUyariSiraId !== null) {
-    const bagli = cozum.islenenler.find((s) => s.id === durum.baslatUyariSiraId);
-    if (!bagli || cozum.siradanGozlere.has(bagli.id)) {
-      durum.baslatUyariSiraId = null;
-    } else {
-      const kutu = el("div", "goz-uyari-satir goz-baslat-uyari");
-      kutu.setAttribute("role", "status");
-      kutu.append(el("span", "goz-uyari-metin", "Sıkım başladı, göz seçilemedi"));
-      if (!destek && !cevrimdisiIsMi(bagli, durum.veri)) {
-        const sec = dugme("Göz seç", "kucuk ana", () => duzenlemeAc(bagli, cozum));
-        kutu.append(sec);
-      }
-      durum.uyariAlani.append(kutu);
-    }
-  }
-
-  for (const s of cozum.gozsuzler) {
-    const satir = el("div", "goz-uyari-satir goz-gozsuz-satir");
-    satir.dataset.siraId = String(s.id);
-    const metin = gozsuzIsMetni(s, adGetir(s.id));
-    satir.append(el("span", "goz-uyari-metin", metin));
-    if (!destek) {
-      const eylemler = el("div", "goz-satir-dugmeler");
-      const cevrimdisi = cevrimdisiIsMi(s, durum.veri);
-      const sec = dugme("Göz seç", "kucuk", () => duzenlemeAc(s, cozum));
-      sec.disabled = cevrimdisi || durum.gonderiliyor;
-      eylemler.append(sec);
-      if (durum.yardim.bittiYapBildir && !cevrimdisi) {
-        const bitir = dugme("Sıkımı bitir", "kucuk", () => durum.yardim.bittiYapBildir(s, bitir));
-        eylemler.append(hatDugmesi(bitir));
-      }
-      satir.append(eylemler);
-    }
-    durum.uyariAlani.append(satir);
-  }
+function duzenlemeKapat() {
+  durum.duzenleme = null;
+  gozDuzenlemeKilidi(false);
 }
 
-function duzenlemeCubuguCiz(cozum) {
-  durum.duzenAlani.textContent = "";
-  if (!durum.duzenleme) {
-    durum.duzenAlani.hidden = true;
-    return;
+function secimBilgisi(kutu, s, secim, cozum, bosMetin) {
+  const liste = [...secim].sort((a, b) => a - b);
+  if (!liste.length) {
+    kutu.append(el("span", "goz-uyari-satir", bosMetin));
+    return false;
   }
-  const bagli = cozum.islenenler.find((s) => s.id === durum.duzenleme.siraId);
-  if (!bagli || bagli.baslama !== durum.duzenleme.baslama) {
-    durum.duzenleme = null;
-    durum.duzenAlani.hidden = true;
-    return;
+  const pay = gozPayHesabi(s.kg, liste.length, cozum.enCokKg);
+  const son = liste.pop();
+  const numaralar = liste.length ? liste.join(", ") + " ve " + son : son;
+  kutu.append(el("span", null, "Zeytin şu gözlere: " + numaralar + ". Her birine " + pay.metin));
+  if (pay.payKg <= cozum.enCokKg) {
+    return false;
   }
-  for (const no of [...durum.duzenleme.secili]) {
+  const uyari = "Göz başına " + pay.metin + ". Sınır " + kg(cozum.enCokKg) + ".";
+  kutu.append(el("span", "goz-uyari-satir", uyari));
+  return true;
+}
+
+function duzenlemeCiz(satir, s, cozum) {
+  const secim = durum.duzenleme.secili;
+  for (const no of secim) {
     const sahip = cozum.gozdenSiraya.get(no);
-    if (no > cozum.adet || (sahip && sahip.id !== bagli.id)) {
-      durum.duzenleme.secili.delete(no);
+    if (no > cozum.adet || (sahip && sahip.id !== s.id)) {
+      secim.delete(no);
     }
   }
-  durum.duzenAlani.hidden = false;
-  const ad = adGetir(bagli.id);
-  const kim = "Sıra " + bagli.sira_no + (ad ? " · " + ad : "") + " · " + kg(bagli.kg);
-  const seciliListe = [...durum.duzenleme.secili].sort((a, b) => a - b);
-  let aciklama = "Boş gözlere dokunarak seçin (boş bırakılırsa atama kalkar).";
-  if (seciliListe.length > 0) {
-    const pay = gozPayHesabi(bagli.kg, seciliListe.length, cozum.enCokKg);
-    aciklama = "Göz " + seciliListe.join(", ") + " seçildi · göz başına " + pay.metin;
-  }
-
-  const metinKutu = el("div", "goz-duzen-bilgi");
-  metinKutu.append(el("strong", null, kim), el("span", null, aciklama));
-
-  const dugmeler = el("div", "goz-satir-dugmeler");
-  const kaydet = dugme(durum.gonderiliyor ? "Kaydediliyor…" : "Gözleri kaydet", "kucuk ana", () => {
-    void duzenlemeKaydet();
-  });
-  kaydet.disabled = durum.gonderiliyor;
+  const bosMetin = cozum.siradanGozlere.has(s.id)
+    ? "Boş gözlere dokunun. Boş kaydederseniz atama kalkar."
+    : gozOnerisi(s.kg, durum.veri.goz, cozum.bosGozler).neden || "Boş gözlere dokunun.";
+  const fazla = secimBilgisi(satir, s, secim, cozum, bosMetin);
+  const etiket = fazla ? "Yine de kaydet" : "Gözleri kaydet";
+  const kaydet = dugme(durum.gonderiliyor ? "Kaydediliyor…" : etiket, "kucuk ana", duzenlemeKaydet);
   const vazgec = dugme("Vazgeç", "kucuk", () => {
-    durum.duzenleme = null;
+    duzenlemeKapat();
     paneliGuncelle(cozum, false);
   });
+  kaydet.disabled = durum.gonderiliyor;
   vazgec.disabled = durum.gonderiliyor;
+  const dugmeler = el("div", "goz-satir-dugmeler");
   dugmeler.append(kaydet, vazgec);
-  durum.duzenAlani.append(metinKutu, dugmeler);
+  satir.append(dugmeler);
 }
 
 function aktifIslerSeridiCiz(cozum) {
   durum.isAlani.textContent = "";
-  if (cozum.gozluler.length === 0) {
-    durum.isAlani.hidden = true;
-    return;
+  durum.isAlani.hidden = !cozum.islenenler.length;
+  const destek = destekModu() || durum.veri.destek;
+  const hedef = durum.duzenleme;
+  if (hedef && (destek || !cozum.islenenler.some(s => s.id === hedef.siraId && s.baslama === hedef.baslama))) {
+    duzenlemeKapat();
   }
-  durum.isAlani.hidden = false;
-  const destek = destekModu() || Boolean(durum.veri && durum.veri.destek);
-
-  for (const s of cozum.gozluler) {
-    const gozler = cozum.siradanGozlere.get(s.id) || [];
-    const renk = gozRenkNo(s.sira_no);
-    const satir = el("div", "goz-aktif-is goz-renk-" + renk);
-    satir.dataset.siraId = String(s.id);
+  for (const s of cozum.islenenler) {
+    const gozler = cozum.siradanGozlere.get(s.id);
     const ad = adGetir(s.id);
-    const baslik = "Sıra " + s.sira_no + (ad ? " · " + ad : "") + " · " + kg(s.kg) + " · Göz " + gozler.join(", ");
+    const kim = "Sıra " + s.sira_no + (ad ? " · " + ad : "");
+    const baslik = gozler ? kim + " · " + kg(s.kg) + " · Göz " + gozler.join(", ") : gozsuzIsMetni(s, ad);
+    const sinif = gozler ? "goz-aktif-is goz-renk-" + gozRenkNo(s.sira_no) : "goz-uyari-satir goz-gozsuz-satir";
+    const satir = el("div", sinif);
+    satir.dataset.siraId = String(s.id);
     satir.append(el("span", "goz-aktif-metin", baslik));
-    if (!destek) {
-      const eylemler = el("div", "goz-satir-dugmeler");
-      const cevrimdisi = cevrimdisiIsMi(s, durum.veri);
-      const degistir = dugme("Gözleri değiştir", "kucuk", () => duzenlemeAc(s, cozum));
-      degistir.disabled = cevrimdisi || durum.gonderiliyor;
-      eylemler.append(degistir);
-      if (durum.yardim.bittiYapBildir && !cevrimdisi) {
-        const bitir = dugme("Sıkımı bitir", "kucuk ana", () => durum.yardim.bittiYapBildir(s, bitir));
-        eylemler.append(hatDugmesi(bitir));
-      }
-      satir.append(eylemler);
-    }
     durum.isAlani.append(satir);
+    if (destek) {
+      continue;
+    }
+    if (durum.duzenleme?.siraId === s.id) {
+      duzenlemeCiz(satir, s, cozum);
+      continue;
+    }
+    const eylemler = el("div", "goz-satir-dugmeler");
+    const cevrimdisi = cevrimdisiIsMi(s, durum.veri);
+    const sec = dugme(gozler ? "Gözleri değiştir" : "Göz seç", "kucuk", () => duzenlemeAc(s, cozum));
+    sec.disabled = cevrimdisi || Boolean(durum.duzenleme) || durum.gonderiliyor;
+    eylemler.append(sec);
+    if (durum.yardim.bittiYapBildir && !cevrimdisi) {
+      const bitir = dugme("Sıkımı bitir", "kucuk ana", () => durum.yardim.bittiYapBildir(s, bitir));
+      eylemler.append(hatDugmesi(bitir));
+    }
+    satir.append(eylemler);
   }
 }
 
 function oneriBilgisiCiz(cozum, oneri) {
-  if (durum.duzenleme) {
-    durum.oneriSatiri.hidden = true;
-    metinGuncelle(durum.oneriSatiri, "");
-    return;
-  }
+  const kutu = durum.oneriSatiri;
+  kutu.textContent = "";
   const s = cozum.siradaki;
+  kutu.hidden = !s;
   if (!s) {
-    durum.oneriSatiri.hidden = true;
-    metinGuncelle(durum.oneriSatiri, "");
-    return;
-  }
-  durum.oneriSatiri.hidden = false;
-  if (cevrimdisiIsMi(s, durum.veri)) {
-    metinGuncelle(durum.oneriSatiri, "Bekleyen çevrimdışı işte göz seçimi kapalı.");
     return;
   }
   const ad = adGetir(s.id);
-  const kim = "Sıradaki: Sıra " + (s.sira_no || "–") + (ad ? " · " + ad : "") + " (" + kg(s.kg) + ")";
-  if (oneri && oneri.neden && durum.seciliGozler.size === 0) {
-    metinGuncelle(durum.oneriSatiri, kim + " — " + oneri.neden);
+  const kim = "Sıradaki · " + (ad || "Sıra " + s.sira_no) + " · " + kg(s.kg);
+  kutu.append(el("strong", null, kim));
+  if (cevrimdisiIsMi(s, durum.veri)) {
+    kutu.append(el("span", null, "Bekleyen çevrimdışı işte göz seçimi kapalı."));
     return;
   }
-  const seciliListe = [...durum.seciliGozler].sort((a, b) => a - b);
-  if (seciliListe.length === 0) {
-    metinGuncelle(durum.oneriSatiri, kim + " — Göz seçilmedi; boş göze dokunarak seçebilirsiniz.");
-    return;
+  if (!durum.duzenleme) {
+    secimBilgisi(kutu, s, durum.seciliGozler, cozum, oneri?.neden || "Göz seçilmedi. Boş göze dokunun.");
   }
-  const pay = gozPayHesabi(s.kg, seciliListe.length, cozum.enCokKg);
-  metinGuncelle(durum.oneriSatiri, kim + " — Önerilen/seçili: Göz " + seciliListe.join(", ") + " (" + pay.metin + "/göz)");
+  if (!destekModu() && !durum.veri.destek && durum.yardim.baslatYap) {
+    const baslat = dugme("Sıkımı başlat", "ana destek-yasak", () => durum.yardim.baslatYap(s, baslat));
+    kutu.append(hatDugmesi(baslat));
+  }
 }
 
 function tekGozGuncelle(dugum, cozum, simdiMs, zorlaSure) {
@@ -597,7 +556,7 @@ function tekGozGuncelle(dugum, cozum, simdiMs, zorlaSure) {
 
     const ad = adGetir(s.id);
     const musteriYazi = "Sıra " + s.sira_no + (ad ? " · " + ad : "");
-    metinGuncelle(dugum.durumEtiketi, kendiDuzenleniyor ? (duzendeSecili ? "Seçildi" : "Bırakıldı") : sure.durumMetni);
+    metinGuncelle(dugum.durumEtiketi, kendiDuzenleniyor ? (duzendeSecili ? "Seçildi" : "Boşalacak") : sure.durumMetni);
     metinGuncelle(dugum.musteriSatiri, musteriYazi);
     metinGuncelle(dugum.paySatiri, pay.metin);
 
@@ -618,7 +577,7 @@ function tekGozGuncelle(dugum, cozum, simdiMs, zorlaSure) {
       dugum.secDugme.hidden = false;
       dugum.secDugme.disabled = durum.gonderiliyor;
       dugum.secDugme.setAttribute("aria-pressed", duzendeSecili ? "true" : "false");
-      metinGuncelle(dugum.secDugme, duzendeSecili ? "Seçildi" : "Bu gözü seç");
+      metinGuncelle(dugum.secDugme, duzendeSecili ? "Çıkar" : "Seç");
     } else {
       dugum.kart.classList.remove("goz-tiklanir");
       dugum.secDugme.hidden = true;
@@ -650,7 +609,7 @@ function tekGozGuncelle(dugum, cozum, simdiMs, zorlaSure) {
     metinGuncelle(dugum.musteriSatiri, "Sıra " + hedefSiraNo + " için");
     metinGuncelle(dugum.paySatiri, pay.metin);
   } else {
-    metinGuncelle(dugum.musteriSatiri, "Hazır");
+    metinGuncelle(dugum.musteriSatiri, "");
     metinGuncelle(dugum.paySatiri, "");
   }
   metinGuncelle(dugum.sureSatiri, "");
@@ -663,7 +622,7 @@ function tekGozGuncelle(dugum, cozum, simdiMs, zorlaSure) {
     dugum.secDugme.hidden = false;
     dugum.secDugme.disabled = durum.gonderiliyor;
     dugum.secDugme.setAttribute("aria-pressed", seciliMi ? "true" : "false");
-    metinGuncelle(dugum.secDugme, seciliMi ? "Seçildi" : "Seç");
+    metinGuncelle(dugum.secDugme, seciliMi ? "Çıkar" : "Seç");
   } else {
     dugum.kart.classList.remove("goz-tiklanir");
     dugum.secDugme.hidden = true;
@@ -700,12 +659,11 @@ function paneliSifirlaVeGizle() {
   }
   durum.dugumler.clear();
   durum.ilkCizimTamam = false;
-  durum.duzenleme = null;
+  duzenlemeKapat();
   durum.seciliGozler = new Set();
   durum.elleSecildi = false;
   durum.siradakiId = null;
   durum.siradakiKg = null;
-  durum.baslatUyariSiraId = null;
   if (durum.kap) {
     durum.kap.hidden = true;
     durum.kap.classList.remove("gecis-acik");
@@ -719,21 +677,20 @@ function panelIskeletiKur() {
     return;
   }
   const baslikSatir = el("div", "goz-panel-baslik");
-  const baslik = el("h2", "goz-panel-ad", "Makine gözleri");
+  const baslik = el("h2", "goz-panel-ad", "Malaksör");
   baslik.id = "ozet-goz-baslik";
   durum.ustOzet = el("p", "goz-panel-ozet", "");
   baslikSatir.append(baslik, durum.ustOzet);
 
-  durum.uyariAlani = el("div", "goz-uyarilar");
-  durum.duzenAlani = el("div", "goz-duzen-cubuk");
-  durum.duzenAlani.hidden = true;
   durum.isAlani = el("div", "goz-aktif-isler");
   durum.isAlani.hidden = true;
-  durum.oneriSatiri = el("p", "goz-oneri-satir", "");
+  durum.oneriSatiri = el("div", "goz-oneri-satir", "");
   durum.izgara = el("div", "goz-izgara");
 
   durum.kap.setAttribute("aria-labelledby", "ozet-goz-baslik");
-  durum.kap.append(baslikSatir, durum.uyariAlani, durum.duzenAlani, durum.isAlani, durum.oneriSatiri, durum.izgara);
+  const govde = el("div", "goz-yerlesim");
+  govde.append(durum.oneriSatiri, durum.izgara, durum.isAlani);
+  durum.kap.append(baslikSatir, govde);
 }
 
 function paneliGuncelle(cozum, zorlaSure) {
@@ -746,8 +703,6 @@ function paneliGuncelle(cozum, zorlaSure) {
 
   const { oneri } = siradakiSeciminiSenkronla(cozum);
   metinGuncelle(durum.ustOzet, gozUstOzetMetni(cozum.adet, cozum.doluSayi));
-  ustUyarilariCiz(cozum);
-  duzenlemeCubuguCiz(cozum);
   aktifIslerSeridiCiz(cozum);
   oneriBilgisiCiz(cozum, oneri);
 
@@ -835,7 +790,7 @@ async function ciz() {
   paneliGuncelle(cozum, false);
 }
 
-// ---------------------------------------------------------------- Ayarlar: yalnız patronun gördüğü "Makine gözleri" kartı
+// ---------------------------------------------------------------- Ayarlar: yalnız patronun gördüğü "Malaksör" kartı
 
 async function patronAyarYukle() {
   if (!patronGozYetkiliMi(durum.veri, destekModu())) {
@@ -862,7 +817,7 @@ async function patronAyarYukle() {
 async function patronAyarKaydet(kismiGovde, basariMetni) {
   const r = await api("/api/yaghane/goz/ayar", "PUT", kismiGovde).catch(() => null);
   if (!r || r.status !== 200 || !r.body) {
-    const hataMetni = (r && r.body && r.body.mesaj) || "Makine gözleri ayarı kaydedilemedi.";
+    const hataMetni = (r && r.body && r.body.mesaj) || "Malaksör ayarı kaydedilemedi.";
     durum.ayarMesaj = hataMetni;
     if (durum.yardim.mesaj) {
       durum.yardim.mesaj(hataMetni, "uyari");
@@ -898,7 +853,7 @@ function ayarAlanSatiri(etiketMetni, id, min, max) {
 }
 
 function ayarKartiIskeletiKur(kap) {
-  const h = el("h2", null, "Makine gözleri");
+  const h = el("h2", null, "Malaksör");
   h.id = "goz-ayar-baslik";
   const not = el("p", "not", "Ana sayfada malaksör gözlerinin doluluğunu, sıra payını ve kalan süresini gösterir. Sıkım akışını değiştirmez.");
 
@@ -909,7 +864,7 @@ function ayarKartiIskeletiKur(kap) {
   acKapat.addEventListener("click", () => {
     const mevcut = durum.ayarVeri || VARSAYILAN_GOZ;
     const yeniAcik = Number(mevcut.acik) === 1 ? 0 : 1;
-    const ileti = yeniAcik === 1 ? "Makine gözleri açıldı." : "Makine gözleri kapatıldı.";
+    const ileti = yeniAcik === 1 ? "Malaksör açıldı." : "Malaksör kapatıldı.";
     void patronAyarKaydet({ acik: yeniAcik }, ileti);
   });
   acKapatSatir.append(acKapat);
@@ -940,7 +895,7 @@ function ayarKartiIskeletiKur(kap) {
       en_cok_kg: Number(enCokAlan.girdi.value),
       sure_dk: Number(sureAlan.girdi.value),
     };
-    void patronAyarKaydet(govde, "Makine gözleri ayarı kaydedildi.");
+    void patronAyarKaydet(govde, "Malaksör ayarı kaydedildi.");
   });
 
   const bilgi = el("p", "not goz-ayar-bilgi", "");
@@ -993,7 +948,7 @@ function ayarKartiCiz() {
   const acik = Number(a.acik) === 1;
   f.acKapat.className = acik ? "" : "ana";
   f.acKapat.setAttribute("aria-pressed", acik ? "true" : "false");
-  metinGuncelle(f.acKapat, acik ? "Makine gözleri: açık (kapat)" : "Makine gözleri: kapalı (aç)");
+  metinGuncelle(f.acKapat, acik ? "Malaksör: açık (kapat)" : "Malaksör: kapalı (aç)");
 
   ayarDoldur(f.adet, a.adet);
   ayarDoldur(f.hedef, a.hedef_kg);
@@ -1030,6 +985,9 @@ export function gozPanelYardimi(yardim) {
 
 export function gozPanelGorunur(ozetAcik, ayarlarAcik = false) {
   durum.ozetGorunur = Boolean(ozetAcik);
+  if (!ozetAcik && durum.duzenleme && !durum.gonderiliyor) {
+    duzenlemeKapat();
+  }
   durum.ayarGorunur = Boolean(ayarlarAcik);
   if (durum.ayarGorunur && patronGozYetkiliMi(durum.veri, destekModu())) {
     void patronAyarYukle();
@@ -1062,7 +1020,7 @@ export function gozPanelVerisi(veri) {
 /**
  * Ofisteki Başlat sunucuda 200 döndükten hemen sonra çağrılır.
  * Seçili gözleri ayrı PUT isteğiyle yazar; başarısız olursa sıkım aynen sürer,
- * panelde "Sıkım başladı, göz seçilemedi" uyarısı ve "Göz seç" düğmesi açılır.
+ * panelde gözsüz iş satırı ve "Göz seç" düğmesi açılır.
  */
 export function gozSecimi(siraId) {
   if (durum.siradakiId !== siraId) {
@@ -1094,24 +1052,18 @@ export async function gozBaslatSonrasi(siraId, guncelVeri, secim) {
     istenenGozler = gozOnerisi(satir.kg, veri.goz, cozum.bosGozler).gozler;
   }
   if (!istenenGozler.length) {
-    durum.baslatUyariSiraId = siraId;
     await ciz();
     return;
   }
 
   const r = await gozAtamasiGonder(siraId, satir.baslama, istenenGozler);
   if (r && r.status === 200) {
-    durum.baslatUyariSiraId = null;
     if (durum.yardim.yenile) {
       await durum.yardim.yenile();
     }
     return;
   }
 
-  durum.baslatUyariSiraId = siraId;
-  if (durum.yardim.mesaj) {
-    durum.yardim.mesaj("Sıkım başladı, göz seçilemedi", "uyari");
-  }
   await ciz();
   if (durum.yardim.yenile) {
     await durum.yardim.yenile();

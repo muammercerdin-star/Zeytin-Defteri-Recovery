@@ -42,6 +42,7 @@ const d = {
   sonAnahtar: null,
   onbellek: new Map(),
   gunler: new Map(),
+  acikRozetGunu: null,
   kiyas: new Map(),
   kiyasYukleniyor: false,
   // YD19.4 (B4): okuma gerçekten başarısız olan kıyas günleri ("Okunamadı" yalnız bunlarda).
@@ -279,6 +280,9 @@ async function gunBilgisi(gun) {
   const bilgi = await gunOku(gun);
   if (bilgi) {
     d.gunler.set(gun, bilgi);
+    if (gun === d.acikRozetGunu) {
+      d.acikRozetGunu = null;
+    }
   }
   return bilgi;
 }
@@ -453,6 +457,9 @@ function tazeCiz(sayfa) {
 }
 
 function gunUnut(gun) {
+  if (d.acikRozetGunu === gun) {
+    d.acikRozetGunu = null;
+  }
   d.yazimNo += 1;
   d.gunler.delete(gun);
   d.kiyas.delete(gun);
@@ -464,7 +471,11 @@ function gunUnut(gun) {
 }
 
 export function kasaOnbellekTemizle() {
-  gunUnut(bugun());
+  // Teslim kasa hareketlerini değiştirir, kapanışı değiştirmez.
+  const gun = bugun();
+  const acik = gunSonuAcikMi();
+  gunUnut(gun);
+  d.acikRozetGunu = acik ? gun : null;
 }
 
 async function sonKapanislar() {
@@ -490,7 +501,7 @@ export function gunSonuAcikMi() {
     return false;
   }
   const b = d.gunler.get(bugun());
-  return Boolean(b) && !b.kapanis;
+  return b ? !b.kapanis : d.acikRozetGunu === bugun();
 }
 
 /** Salt okunur: bugünün geçerli devri (kasa_acilis veya önceki kapanış); yüklenmediyse null. */
@@ -685,6 +696,7 @@ export function kasaDefteriVerisi(veri, anahtarDurumu) {
     d.sonAnahtar = anahtar;
     d.onbellek.clear();
     d.gunler.clear();
+    d.acikRozetGunu = null;
     d.sonKapanislar = null;
     d.tumSatirlar = null;
     d.gostergeZamani = 0;

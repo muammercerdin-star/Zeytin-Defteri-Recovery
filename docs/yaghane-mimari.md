@@ -1453,3 +1453,9 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - Tahsilat formu açıldıktan sonraki 700 ms boyunca tıklama ve Enter kayıt yapmaz. Hat kilidi 700 ms sürer, düğmeleri yenileyen zamanlayıcıya 50 ms pay eklenir.
 - Teslimde uyarı için yer ayrılır. Geniş ekranda ödeme seçenekleri ve eski borç satırı için hesap özeti düzenlendi. Raporlardaki “Gelen iş” iş sayısını, yer tablosundaki “Müşteri” kişi sayısını gösterir. Hesaplar değişmedi.
+
+## YD66 · Malaksör (zs-102)
+
+- Açık ayarda geçerli gözün bitişini sunucu etkin başlangıca sıkım süresini ekleyerek bulur. Göz ve Canlı sıra aynı yuvarlanmış saati gösterir. 304 yenilemesinde ham bitiş korunur. Arada saat gizlenir.
+- Panel bitişi son işten önce olamaz. Bekleyenler ve yeni müşteri için kapasiteye dayalı kuyruk hesabı sürer.
+- Göz seçimi müşterinin satırında yapılır. Sınır aşımı uyarı verir. Düzenleme boyunca hat düğmeleri kapalıdır. Kaydet cevabından veya Vazgeç’ten sonra 700 ms kilit uygulanır.

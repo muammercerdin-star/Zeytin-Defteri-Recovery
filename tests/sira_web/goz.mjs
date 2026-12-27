@@ -95,8 +95,8 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
 // ================================================================ 3) Üst özet, pay, renk ve gözsüz iş metni
 {
   esit(GH.gozUstOzetMetni(8, 5), "8 göz · 5 dolu · 3 boş", "üst özet metni");
-  esit(GH.gozsuzIsMetni({ sira_no: 17 }, "Nihat Sezer"), "Sıra 17 · Nihat Sezer · gözü seçilmedi", "isimli gözsüz iş metni");
-  esit(GH.gozsuzIsMetni({ sira_no: 17 }, ""), "Sıra 17 · gözü seçilmedi", "isimsiz gözsüz iş metni");
+  esit(GH.gozsuzIsMetni({ sira_no: 17 }, "Nihat Sezer"), "Nihat Sezer · gözü belli değil", "isimli gözsüz iş metni");
+  esit(GH.gozsuzIsMetni({ sira_no: 17 }, ""), "Sıra 17 · gözü belli değil", "isimsiz gözsüz iş metni");
 
   const payTam = GH.gozPayHesabi(1400, 2, 1000);
   esit([payTam.metin, payTam.seviye], ["700 kg", 70], "1.400 / 2 göz = 700 kg, seviye 70");
@@ -224,6 +224,9 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
       return this.parentElement ? this.parentElement.closest(secici) : null;
     }
     click() {
+      if (this.disabled) {
+        return;
+      }
       const liste = this.dinleyiciler.get("click") || [];
       for (const fn of liste) {
         fn({ target: this, preventDefault() {} });
@@ -284,7 +287,9 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
     [3, "Mehmet Kaya"],
   ]);
   const bitenCagrilar = [];
+  const baslatilan = [];
   GP.gozPanelYardimi({
+    baslatYap: (s, b) => baslatilan.push([s.id, b.dataset.hatDugme]),
     adOf: async (s) => adHaritasi.get(s.id) || "",
     bittiYapBildir: async (s) => {
       bitenCagrilar.push(s.id);
@@ -302,7 +307,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
     sira: [{ id: 1, sira_no: 5, durum: "isleniyor", kg: 700, baslama: T0 - 10 * DAKIKA }],
   });
   esit([kap.hidden, kap.children.length], [true, 0], "ayar kapalıyken göz paneli gizli ve DOM boş");
-  esit(ayarKap.hidden, true, "ofis kullanıcısında Makine gözleri ayar kartı gizli");
+  esit(ayarKap.hidden, true, "ofis kullanıcısında Malaksör ayar kartı gizli");
 
   // 4b) Patron oturumunda Ayarlar kartı görünür
   await GP.gozPanelVerisi({
@@ -312,8 +317,8 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
     sira: [],
   });
   await new Promise((r) => setTimeout(r, 10));
-  esit(ayarKap.hidden, false, "patron oturumunda Makine gözleri ayar kartı açılır");
-  check(ayarKap.textContent.includes("Makine gözleri"), "patron ayar kartı başlığı");
+  esit(ayarKap.hidden, false, "patron oturumunda Malaksör ayar kartı açılır");
+  check(ayarKap.textContent.includes("Malaksör"), "patron ayar kartı başlığı");
 
   // 4c) Ayar açıkken: 8 göz, 2 dolu (İş 1), 1 gözsüz aktif iş (Sıra 17 · Nihat Sezer), 1 sıradaki (1.400 kg -> 2 göz Seçildi)
   const acikVeri = {
@@ -340,7 +345,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
 
   esit(kap.hidden, false, "ayar açıkken panel görünür");
   check(kap.textContent.includes("8 göz · 2 dolu · 6 boş"), "üstte 8 göz · 2 dolu · 6 boş yazar");
-  check(kap.textContent.includes("Sıra 17 · Nihat Sezer · gözü seçilmedi"), "gözsüz iş uyarısı panelin üstünde görünür");
+  check(kap.textContent.includes("Nihat Sezer · gözü belli değil"), "gözsüz iş uyarısı panelin üstünde görünür");
 
   const kartlarOnce = kap.querySelectorAll(".goz-kart");
   esit(kartlarOnce.length, 8, "8 göz kartı çizildi");
@@ -408,10 +413,53 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   await GP.gozPanelVerisi(acikVeri);
 
 
-  // Başlat sonrası göz isteği başarısız olursa sıkım sürer ve "Sıkım başladı, göz seçilemedi" uyarısı çıkar
+  const bul = ad => kap.querySelectorAll("button").find(b => b.textContent === ad);
+  bul("Sıkımı başlat").click();
+  esit(baslatilan, [[3, "1"]], "Sıradaki ortak hat düğmesi doğru işi başlatır");
+  const { sabahKartlari } = await import(join(jsDir, "gosterge.js"));
+  const { v6UstKartlar, siraOnizleme } = await import(join(jsDir, "v6Hesap.js"));
+  const ozet = { biter: "17:50", kuyruk_sonu: "16:50" };
+  esit(siraOnizleme({ ozet }).sonTahmini, "~16:50", "yeni müşteriye kuyruk sonu verilir");
+  const uc = { ...acikVeri, ozet: {}, sira: [...acikVeri.sira, { ...acikVeri.sira[1], id: 4 }] };
+  check(sabahKartlari(uc, adHaritasi, {}, false)[0].textContent.includes("+2 kişi daha işleniyor"), "Hatta ek sayı");
+  const hat = adlar => v6UstKartlar(uc, null, false, null, null, null, adlar)[0].satir;
+  esit(hat(adHaritasi), "Hatta: Ahmet Yılmaz +2", "hatta ad ve ek sayı");
+  esit(hat(null), "Hatta: Sıra 14 · Kod 1111 +2", "adsız hat kimliği");
+  kartlarOnce[2].click();
+  check(kap.querySelectorAll(".goz-oneri-satir")[0].textContent.includes("Göz başına 1.400 kg. Sınır 1.000 kg."), "elle seçimde sınır");
+  kartlarOnce[2].click();
+  bul("Gözleri değiştir").click();
+  check(bitirler().every(b => b.disabled), "düzenlemede bütün bitir düğmeleri kapalı");
+  bul("Vazgeç").click();
+  bitirler()[0].click();
+  esit(bitenCagrilar, [1], "Vazgeç'e hızlı iki basış müşteriyi bitirmez");
+
+  check(bul("Sıkımı başlat").disabled, "Vazgeç sonrası Başlat kilidi");
+  tz.tazelikSifirla();
+  await GP.gozPanelVerisi(acikVeri);
+  bul("Göz seç").click();
+  check(kap.querySelectorAll(".goz-gozsuz-satir")[0].textContent.includes("Vazgeç"), "yerinde göz seç");
+  bul("Vazgeç").click();
+  tz.tazelikSifirla();
+  bul("Gözleri değiştir").click();
+  kartlarOnce[0].click();
+  const satir = kap.querySelectorAll(".goz-aktif-is")[0];
+  check(satir.textContent.includes("Göz başına 1.400 kg. Sınır 1.000 kg."), "yerinde fazla kilo");
+  let cevapla;
+  siradakiYanit = new Promise(resolve => {
+    cevapla = resolve;
+  });
+  bul("Yine de kaydet").click();
+  await new Promise(resolve => setTimeout(resolve, 760));
+  check(tz.hatDurumuSimdi().pasif, "uzun istekte kilit açık kalmaz");
+  cevapla({ status: 200, ok: true, json: async () => ({}) });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  check(tz.hatDurumuSimdi(Date.now() + 500).pasif && bitirler().every(b => b.disabled), "kilit cevaptan sonra başlar");
+  tz.tazelikSifirla();
+
   siradakiYanit = { status: 409, ok: false, json: async () => ({ hata: "GOZ_DOLU", mesaj: "Dolu" }) };
   await GP.gozBaslatSonrasi(2, acikVeri);
-  check(kap.textContent.includes("Sıkım başladı, göz seçilemedi"), "göz yazılamazsa Sıkım başladı, göz seçilemedi uyarısı görünür");
+  esit(kap.querySelectorAll("button").filter(b => b.textContent === "Göz seç").length, 1, "atama hatasında tek Göz seç");
 
   // Bekleyen çevrimdışı işte göz seçimi kapalı
   await GP.gozPanelVerisi({
@@ -427,7 +475,28 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(kap.hidden, true, "ayar kapatılınca panel tekrar gizlenir");
 }
 
-// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-101, bir satıra bir ifade)
+// Teslim sonrası önbellek iki kez boşaltılsa bile açık günün rozeti korunur.
+{
+  const kaynak = readFileSync(join(jsDir, "kasaDefteri.js"), "utf8");
+  const kod = ["gunUnut", "kasaOnbellekTemizle", "gunSonuAcikMi"].map(ad => {
+    const bas = kaynak.indexOf("function " + ad + "(");
+    return kaynak.slice(bas, kaynak.indexOf("\n}", bas) + 2);
+  });
+  const kur = new Function("d", "bugun", "defterHazir", kod.join("\n") + "\nreturn { kasaOnbellekTemizle, gunSonuAcikMi };");
+  let gun = "2026-12-27";
+  const d = { gunler: new Map(), kiyas: new Map(), yazimNo: 0 };
+  const kasa = kur(d, () => gun, () => true);
+  d.gunler.set(gun, { kapanis: null });
+  kasa.kasaOnbellekTemizle();
+  kasa.kasaOnbellekTemizle();
+  esit([d.gunler.size, kasa.gunSonuAcikMi()], [0, true], "teslimde kasa temizlenir, rozet kalır");
+  d.gunler.set(gun, { kapanis: {} });
+  esit(kasa.gunSonuAcikMi(), false, "okunan kapanış öncelikli");
+  gun = "2026-12-28";
+  esit(kasa.gunSonuAcikMi(), false, "rozet yeni güne taşınmaz");
+}
+
+// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-102, bir satıra bir ifade)
 {
   const gozHesapKaynak = readFileSync(join(jsDir, "gozHesap.js"), "utf8");
   const gozPanelKaynak = readFileSync(join(jsDir, "gozPanel.js"), "utf8");
@@ -438,7 +507,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const yasakSozler = /sıcaklık|sicaklik|\brpm\b|sensör|sensor|canlı veri|canli veri|dekantör|dekantor/i;
   check(!yasakSozler.test(gozHesapKaynak + gozPanelKaynak), "yasaklı terimler (sıcaklık, RPM, sensör, canlı veri, dekantör) yazılmadı");
 
-  check(swKaynak.includes('const SURUM = "zs-101";'), "sw.js sürüm numarası zs-101 değişmedi");
+  check(swKaynak.includes('const SURUM = "zs-102";'), "sw.js sürüm numarası zs-102 değişmedi");
   check(swKaynak.includes('"/yaghane/js/gozHesap.js"') && swKaynak.includes('"/yaghane/js/gozPanel.js"'), "yeni JS dosyaları sw.js listesinde");
   check(panelCssKaynak.includes("html.yeni-panel .goz-izgara"), "panel.css göz kuralları html.yeni-panel ile başlar");
 }

@@ -109,7 +109,9 @@ function siraKarti(veri, adlar = null) {
   }
   if (islenenler.length) {
     const s = islenenler[0];
-    hat = "Hatta: " + siraKimligi(s);
+    const ad = adlar?.get(s.id);
+    const ek = islenenler.length > 1 ? " +" + (islenenler.length - 1) : "";
+    hat = "Hatta: " + (ad || siraKimligi(s)) + ek;
     hatEk = s.tahmini ? "biter ~" + s.tahmini : "";
   }
   return {
