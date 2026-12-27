@@ -464,7 +464,9 @@ function sirala(satirlar) {
  */
 async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
   const duraklama = await duraklamaOku(db, o.yaghane_id, ySatir);
-  const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi);
+  const aktif = satirlar.some(s => s.durum === "isleniyor");
+  const gozGun = ySatir || (aktif && !duraklama) ? await gozGunAlani(db, o.yaghane_id) : {};
+  const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi, gozGun.goz);
   let islenenKg = 0;
   let yagKg = 0;
   // YD19.3: işlenen kilo ve yağ bitiş gününe yazılır (geliş gününe değil).
@@ -483,14 +485,16 @@ async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
     if (tah && s.durum === "isleniyor") {
       tahmini = gosterilenGun(tah.bitis, simdi);
     }
+    if (tah?.gozBitis) {
+      return { ...s, tahmini, goz_bitis_ms: tah.gozBitis };
+    }
     return { ...s, tahmini };
   });
-  const isleniyorVar = satirlar.some((s) => s.durum === "isleniyor");
   let biter = null;
-  if (!duraklama && (t.bekleyen > 0 || isleniyorVar)) {
-    biter = gosterilenGun(t.kuyrukSonu, simdi);
+  if (!duraklama && (t.bekleyen > 0 || aktif)) {
+    biter = gosterilenGun(t.panelSonu, simdi);
   }
-  return { duraklama, t, islenenKg, yagKg, sira, biter };
+  return { gozGun, duraklama, t, islenenKg, yagKg, sira, biter };
 }
 
 /**
@@ -555,7 +559,6 @@ async function gunListesi(request, env, ctx, simdi) {
     destekGun,
     bakimAyar,
     stokAyar,
-    gozGun,
   ] = await Promise.all([
     kantarBilgisiEkle(env.DB, h.sira, ekHarita),
     kabulBilgisiEkle(env.DB, h.sira, ekHarita),
@@ -584,7 +587,6 @@ async function gunListesi(request, env, ctx, simdi) {
       hazir ? { gecmisOzet: sezonVeyaGecmis, bugunSatirlar: satirlar, ozetSurum: o.ozet_surum } : null
     ),
     stokGunAlani(env.DB, o.yaghane_id, kasaAyar.kasa_acik, ySatir, gun, o.gun_baslangic),
-    gozGunAlani(env.DB, o.yaghane_id),
   ]);
   const govde = {
     gun,
@@ -617,6 +619,7 @@ async function gunListesi(request, env, ctx, simdi) {
       islenen_kg: h.islenenKg,
       yag_kg: h.yagKg,
       biter: h.biter,
+      ...(h.gozGun.goz?.atama.length && !h.duraklama ? { kuyruk_sonu: gosterilenGun(h.t.kuyrukSonu, simdi) } : {}),
       sezon_randiman: sezonOzet.randiman,
       sezon_yagsiz: sezonOzet.yagsiz,
     },
@@ -628,7 +631,7 @@ async function gunListesi(request, env, ctx, simdi) {
     ...smsGun,
     ...destekGun,
     ...cihazGun.ek,
-    ...gozGun,
+    ...h.gozGun,
     // YD41: açık ekranlar başka ekranda kayıt yazıldığını bununla anlar (kasa, cari, depo arkada tazelenir).
     ...(hazir ? { veri_surum: Number(o.veri_surum) || 1 } : {}),
   };
@@ -4721,7 +4724,9 @@ async function ciftciDurumu(env, token, simdi) {
     .bind(s.yaghane_id)
     .all();
   const satirlar = aktif.results || [];
-  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi);
+  const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
+  const { goz } = !duraklama && s.durum === "isleniyor" ? await gozGunAlani(env.DB, s.yaghane_id) : {};
+  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi, goz);
   const tah = t.byId[s.id];
   const body = {
     fabrika: s.fabrika,
@@ -4751,7 +4756,6 @@ async function ciftciDurumu(env, token, simdi) {
   body.ucret_kg = fiyat;
   body.ucret = fiyat !== null ? yuvarla2(Number(s.kg) * fiyat) : null;
   // Duraklama (arıza/mola): saat verilmez, "kısa ara" denir. Ne zaman başladığı söylenir (kişisel veri değil).
-  const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
   body.duraklama = duraklama ? saatDakika(duraklama) : null;
   if (tah && s.durum === "sirada" && !duraklama) {
     body.tahmini = gosterilenGun(tah.baslangic, simdi);
@@ -4789,7 +4793,9 @@ async function ciftciListesi(env, token, simdi) {
   }
   const satirlar = r.results || [];
   const duraklama = await duraklamaOku(env.DB, s.yaghane_id);
-  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi);
+  const aktif = satirlar.some(x => x.durum === "isleniyor");
+  const { goz } = !duraklama && aktif ? await gozGunAlani(env.DB, s.yaghane_id) : {};
+  const t = tahminEt(satirlar, s.kapasite_kg_saat, simdi, goz);
   const liste = sirala(satirlar).map((x) => {
     const tah = duraklama ? null : t.byId[x.id];
     let saat = null;

@@ -1,5 +1,5 @@
 // YD65 — Makine göz ayarı ve aktif sıkım gözü ataması (goc-goz-panel.sql).
-// Ana kural: Başlat, bitir, iptal, geri al, tahmin, bakım, SMS, rapor, TV ve çiftçi sayfası değişmez.
+// Ana kural: Başlat, bitir, iptal, geri al, bakım, SMS ve rapor değişmez.
 // Göz, yalnız bağlı sıra hâlâ 'isleniyor' VE sira.baslama = sira_goz.baslama ise doludur; bitir/iptalde silme yazılmaz.
 import { gocGozVar } from "./sema.mjs";
 import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
@@ -12,8 +12,8 @@ export const VARSAYILAN_GOZ_AYAR = {
   sure_dk: 75,
 };
 
-export const GOC_GOZ_MESAJ = "Makine göz paneli için veritabanı güncellemesi (goc-goz-panel.sql) henüz uygulanmadı.";
-const DESTEK_GOZ_MESAJ = "Uzaktan destek oturumu makine gözü işlemini yapamaz.";
+export const GOC_GOZ_MESAJ = "Malaksör için veritabanı güncellemesi (goc-goz-panel.sql) henüz uygulanmadı.";
+const DESTEK_GOZ_MESAJ = "Uzaktan destek oturumu Malaksör işlemini yapamaz.";
 const OP_DESENI = /^[A-Za-z0-9_-]{8,40}$/;
 const AYAR_ALANLARI = new Set(["acik", "adet", "hedef_kg", "en_cok_kg", "sure_dk"]);
 

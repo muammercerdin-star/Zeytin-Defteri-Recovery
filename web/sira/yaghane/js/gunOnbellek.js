@@ -68,7 +68,7 @@ function tahminEtYerel(satirlar, kapasite, simdi) {
   let kalan = 0;
   for (const s of isleniyor) {
     kalan += kalanKg(s, k, simdi);
-    const bitis = etkinBaslama(s, simdi) + (Number(s.kg) / k) * SAAT;
+    const bitis = s.goz_bitis_ms ?? (etkinBaslama(s, simdi) + (Number(s.kg) / k) * SAAT);
     byId[s.id] = { baslangic: Number(s.baslama || simdi), bitis: Math.max(simdi, bitis) };
   }
   let imlec = simdi + (kalan / k) * SAAT;
@@ -83,7 +83,7 @@ function tahminEtYerel(satirlar, kapasite, simdi) {
 function gosterilenGunYerel(ms, simdi) {
   const yuvar = Math.ceil(ms / YUVARLAMA_MS) * YUVARLAMA_MS;
   const saat = trSaatDakika(yuvar);
-  const a = new Date(ms + TR_OFFSET_MS).toISOString().slice(0, 10);
+  const a = new Date(yuvar + TR_OFFSET_MS).toISOString().slice(0, 10);
   const b = new Date(simdi + TR_OFFSET_MS).toISOString().slice(0, 10);
   const fark = Math.round((Date.parse(a + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / GUN_MS);
   if (fark <= 0) {
@@ -92,7 +92,7 @@ function gosterilenGunYerel(ms, simdi) {
   if (fark === 1) {
     return "yarın " + saat;
   }
-  const tr = new Date(ms + TR_OFFSET_MS);
+  const tr = new Date(yuvar + TR_OFFSET_MS);
   if (fark < 7) {
     return GUNLER[tr.getUTCDay()] + " " + saat;
   }
@@ -128,15 +128,24 @@ export function gunZamanGuncelle(veri, simdi) {
     return { ...s, tahmini };
   });
   const isleniyorVar = satirlar.some((s) => s.durum === "isleniyor");
-  let biter = null;
+  const ozet = { ...veri.ozet, biter: null };
   if (!duraklama && (t.bekleyen > 0 || isleniyorVar)) {
-    biter = gosterilenGunYerel(t.kuyrukSonu, an);
+    let son = t.kuyrukSonu;
+    if (satirlar.some(s => s.goz_bitis_ms)) {
+      ozet.kuyruk_sonu = gosterilenGunYerel(son, an);
+      for (const s of satirlar) {
+        if (s.durum === "isleniyor") {
+          son = Math.max(son, t.byId[s.id].bitis);
+        }
+      }
+    }
+    ozet.biter = gosterilenGunYerel(son, an);
   }
   return {
     ...veri,
     simdi: an,
     saat: trSaatDakika(an),
-    ozet: { ...(veri.ozet || {}), biter },
+    ozet,
     sira: yeniSira,
   };
 }

@@ -80,7 +80,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
 
   // Açık ara (duraklatma): T0+20 dk'da duraklatıldı, şimdi T0+50 dk (30 dk açık ara + 5 dk önceki durak_ms -> net 15 dk geçti, kalan 60 dk)
   const hAra = GH.gozSureHesabi(s2, 75, T0 + 20 * DAKIKA, T0 + 50 * DAKIKA);
-  esit([hAra.arada, hAra.durumMetni, hAra.kalanDk, hAra.sureMetni], [true, "Duraklatıldı", 60, "Duraklatıldı · Kalan ~60 dk"], "açık arada Duraklatıldı yazar ve açık ara süresi düşülür");
+  esit([hAra.arada, hAra.durumMetni, hAra.kalanDk, hAra.sureMetni], [true, "Duraklatıldı", 60, "Duraklatıldı"], "açık arada Duraklatıldı yazar ve açık ara süresi düşülür");
 
   // Ara sırasında başlayan iş sıfırda bekler
   const sAradaBasladi = { id: 12, baslama: T0 + 25 * DAKIKA, durak_ms: 0 };
@@ -331,7 +331,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
       ],
     },
     sira: [
-      { id: 1, sira_no: 14, kod: "1111", durum: "isleniyor", kg: 1400, baslama: T0 - 43 * DAKIKA, durak_ms: 0 },
+      { id: 1, sira_no: 14, kod: "1111", durum: "isleniyor", kg: 1400, tahmini: "17:50", baslama: T0 - 43 * DAKIKA, durak_ms: 0 },
       { id: 2, sira_no: 17, kod: "2222", durum: "isleniyor", kg: 600, baslama: T0 - 10 * DAKIKA, durak_ms: 0 },
       { id: 3, sira_no: 18, kod: "3333", durum: "sirada", konum: 1, kg: 1400 },
     ],
@@ -344,7 +344,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
 
   const kartlarOnce = kap.querySelectorAll(".goz-kart");
   esit(kartlarOnce.length, 8, "8 göz kartı çizildi");
-  check(kartlarOnce[0].textContent.includes("Göz 1") && kartlarOnce[0].textContent.includes("700 kg") && kartlarOnce[0].textContent.includes("Kalan ~32 dk"), "Göz 1 pay ve kalan süre");
+  check(kartlarOnce[0].textContent.includes("Göz 1") && kartlarOnce[0].textContent.includes("700 kg") && kartlarOnce[0].textContent.includes("Bitiş ~17:50 · 32 dk"), "Göz 1 pay ve kalan süre");
   // Sıradaki 1.400 kg müşteri için boş olan Göz 3 ve Göz 4 "Seçildi" görünür
   check(kartlarOnce[2].classList.contains("goz-secili") && kartlarOnce[3].classList.contains("goz-secili"), "sıradaki 1.400 kg için Göz 3 ve 4 Seçildi");
 

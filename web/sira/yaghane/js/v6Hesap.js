@@ -956,7 +956,7 @@ export function siraOnizleme(veri) {
   const o = (veri && veri.ozet) || {};
   return {
     no: enBuyuk + 1,
-    sonTahmini: !ayar.duraklama && o.biter ? "~" + o.biter : "",
+    sonTahmini: !ayar.duraklama && o.biter ? "~" + (o.kuyruk_sonu || o.biter) : "",
   };
 }
 

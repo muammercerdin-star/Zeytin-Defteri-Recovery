@@ -601,7 +601,7 @@ function tekGozGuncelle(dugum, cozum, simdiMs, zorlaSure) {
     metinGuncelle(dugum.musteriSatiri, musteriYazi);
     metinGuncelle(dugum.paySatiri, pay.metin);
 
-    const sureImza = [s.id, s.baslama, Boolean(cozum.duraklama), cozum.sureDk].join(":");
+    const sureImza = [s.id, s.baslama, s.tahmini, s.goz_bitis_ms, sure.suresiDoldu, Boolean(cozum.duraklama), cozum.sureDk].join(":");
     const sureZamanGeldi = zorlaSure || dugum.sonSureImza !== sureImza || Date.now() - dugum.sonSureMs >= SURE_ARALIK_MS;
     if (sureZamanGeldi) {
       dugum.sonSureImza = sureImza;

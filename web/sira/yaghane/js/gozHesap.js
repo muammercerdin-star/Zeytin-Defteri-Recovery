@@ -193,17 +193,17 @@ export function gozSureHesabi(satir, sureDk, duraklama, simdiMs) {
   }
   const hamGecen = baslama > 0 ? Math.max(0, simdi - baslama) : 0;
   const gecenMs = Math.max(0, hamGecen - birikmisDurak - acikAraMs);
-  const kalanMs = toplamMs - gecenMs;
+  const kalanMs = !arada && satir?.goz_bitis_ms ? satir.goz_bitis_ms - simdi : toplamMs - gecenMs;
   const suresiDoldu = kalanMs <= 0;
   const hamYuzde = toplamMs > 0 ? Math.round((gecenMs / toplamMs) * 100) : 0;
   const ilerleme = Math.max(0, Math.min(100, hamYuzde));
   const kalanDk = suresiDoldu ? 0 : Math.max(1, Math.ceil(kalanMs / DAKIKA_MS));
 
   let durumMetni = "İşleniyor";
-  let sureMetni = "Kalan ~" + kalanDk + " dk";
+  let sureMetni = (satir?.tahmini ? "Bitiş ~" + satir.tahmini + " · " : "Kalan ~") + kalanDk + " dk";
   if (arada) {
     durumMetni = "Duraklatıldı";
-    sureMetni = suresiDoldu ? "Duraklatıldı · Süresi doldu" : "Duraklatıldı · Kalan ~" + kalanDk + " dk";
+    sureMetni = "Duraklatıldı";
   } else if (suresiDoldu) {
     durumMetni = "Süresi doldu";
     sureMetni = "Süresi doldu";

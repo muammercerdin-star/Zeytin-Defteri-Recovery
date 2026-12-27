@@ -42,17 +42,25 @@ export function kalanKg(satir, kapasite, simdi) {
  * satirlar: {id, durum, konum, kg, baslama} (bitti/iptal yok sayılır).
  * Dönen: { byId: {id: {baslangic, bitis}}, kuyrukSonu, bekleyen, bekleyenKg }
  */
-export function tahminEt(satirlar, kapasite, simdi) {
+export function tahminEt(satirlar, kapasite, simdi, goz = null) {
   const k = kapasiteOf(kapasite);
   const isleniyor = satirlar.filter((s) => s.durum === "isleniyor");
   const sirada = satirlar.filter((s) => s.durum === "sirada");
   sirada.sort((a, b) => Number(a.konum) - Number(b.konum));
   const byId = {};
+  // Atamalar gozGunAlani içinde durum ve başlama zamanıyla doğrulanır.
+  const gozlu = new Set(goz?.atama.map(a => a.sira_id));
+  let sonBitis = simdi;
   let kalan = 0;
   for (const s of isleniyor) {
     kalan += kalanKg(s, k, simdi);
-    const bitis = etkinBaslama(s, simdi) + (Number(s.kg) / k) * SAAT;
+    const sure = gozlu.has(s.id) ? goz.sure_dk * DAKIKA : (Number(s.kg) / k) * SAAT;
+    const bitis = etkinBaslama(s, simdi) + sure;
+    sonBitis = Math.max(sonBitis, bitis);
     byId[s.id] = { baslangic: Number(s.baslama || simdi), bitis: Math.max(simdi, bitis) };
+    if (gozlu.has(s.id)) {
+      byId[s.id].gozBitis = bitis;
+    }
   }
   let imlec = simdi + (kalan / k) * SAAT;
   let bekleyenKg = 0;
@@ -62,7 +70,8 @@ export function tahminEt(satirlar, kapasite, simdi) {
     imlec += sure;
     bekleyenKg += Number(s.kg);
   }
-  return { byId, kuyrukSonu: imlec, bekleyen: sirada.length, bekleyenKg };
+  const panelSonu = gozlu.size ? Math.max(imlec, sonBitis) : imlec;
+  return { byId, panelSonu, kuyrukSonu: imlec, bekleyen: sirada.length, bekleyenKg };
 }
 
 /** Bir satırın önünde sırada bekleyen kişi sayısı (işlenen sayılmaz; taslaktaki "önünüzde 2 kişi"). */

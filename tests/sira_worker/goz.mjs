@@ -527,5 +527,60 @@ async function ortamKur({ goc = true } = {}) {
   );
 }
 
+// YD66 — aynı sıkımın dört cevabı, önbellek ve değişmeyen kuyruk.
+for (const goc of [false, true]) {
+  const e = await ortamKur({ goc });
+  const ekle = () => e.istek("POST", "/api/yaghane/sira", { op_id: yeniOp(), kasa: 5, kg: 300 }, e.O1);
+  const { id, token } = (await ekle()).body;
+  const yol = "/api/yaghane/sira/" + id;
+  await e.istek("POST", yol + "/baslat", { op_id: yeniOp() }, e.O1);
+  await ekle();
+  const gun = (etiket = "") => e.istek("GET", "/api/yaghane/gun", undefined, e.O1, { "If-None-Match": etiket });
+  const ilk = (await gun()).body;
+  const kapasite = ilk.ayar.kapasite_kg_saat;
+  const { gosterilenGun } = await import(join(dir, "src/tahmin.mjs"));
+  const eski = gosterilenGun(T0 + 300 / kapasite * 3600000, T0);
+  const ayarla = veri => e.istek("PUT", "/api/yaghane/goz/ayar", veri, e.P1);
+  async function saatler(saat, ad) {
+    const v = (await gun()).body;
+    const patron = (await e.istek("GET", "/api/yaghane/kokpit", undefined, e.P1)).body;
+    const kendi = "/api/sira/" + token;
+    const durum = (await e.istek("GET", kendi)).body;
+    const liste = (await e.istek("GET", kendi + "/liste")).body;
+    esit([v.sira[0].tahmini, patron.sira[0].tahmini, durum.biter, liste.liste[0].saat], Array(4).fill(saat), ad);
+    esit(patron.ozet.biter, v.ozet.biter, ad + " patron özeti");
+    return v;
+  }
+  await saatler(eski, goc ? "kapalı" : "göç yok");
+  if (!goc) {
+    continue;
+  }
+  await ayarla({ acik: 1, sure_dk: 75 });
+  const bos = await saatler(eski, "gözsüz");
+  esit(bos.ozet, ilk.ozet, "gözsüz özet aynı");
+  const etag = (await gun()).headers.get("etag");
+  await e.istek("PUT", yol + "/goz", { op_id: yeniOp(), baslama: T0, gozler: [1] }, e.O1);
+  const dolu = await gun(etag);
+  esit(dolu.status, 200, "atama ETag değiştirir");
+  const v = await saatler("11:20", "75 dk");
+  esit([v.ozet.biter, v.ozet.kuyruk_sonu, v.sira[1].tahmini], ["11:20", ilk.ozet.biter, eski], "panel ve kuyruk ayrı");
+  const { gunZamanGuncelle } = await import(join(root, "web/sira/yaghane/js/gunOnbellek.js"));
+  const taze = gunZamanGuncelle(v, T0 + DK);
+  esit([taze.sira[0].tahmini, taze.ozet.biter], ["11:20", "11:20"], "304 tek saat");
+  const etag2 = dolu.headers.get("etag");
+  esit((await gun(etag2)).status, 304, "değişmeyen ETag");
+  await ayarla({ sure_dk: 90 });
+  esit((await gun(etag2)).status, 200, "süre ETag değiştirir");
+  await saatler("11:30", "90 dk");
+  const ara = durakla => e.istek("POST", "/api/yaghane/durakla", { durakla }, e.O1);
+  await ara(true);
+  e.ilerle(10 * DK);
+  await saatler(null, "açık ara");
+  await ara(false);
+  await saatler("11:40", "birikmiş ara");
+  await ayarla({ acik: 0 });
+  await saatler(gosterilenGun(T0 + 10 * DK + 300 / kapasite * 3600000, e.zaman()), "atama varken kapalı");
+}
+
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD65 makine göz ataması (sunucu)");
 process.exit(bad ? 1 : 0);
