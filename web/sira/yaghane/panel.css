@@ -2077,6 +2077,8 @@ html.yeni-panel .goz-sure:empty {
 }
 html.yeni-panel .goz-sure {
   margin: 0;
+  white-space: normal;
+  text-wrap: balance;
   font-size: 13px;
   font-weight: 700;
   color: #2D3B32;

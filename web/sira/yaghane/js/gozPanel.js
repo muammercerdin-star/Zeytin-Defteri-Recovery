@@ -429,8 +429,10 @@ function secimBilgisi(kutu, s, secim, cozum, bosMetin) {
   }
   const pay = gozPayHesabi(s.kg, liste.length, cozum.enCokKg);
   const son = liste.pop();
-  const numaralar = liste.length ? liste.join(", ") + " ve " + son : son;
-  kutu.append(el("span", null, "Zeytin şu gözlere: " + numaralar + ". Her birine " + pay.metin));
+  const metin = liste.length
+    ? "Zeytin şu gözlere: " + liste.join(", ") + " ve " + son + ". Her birine " + pay.metin
+    : "Zeytin şu göze: " + son + ". Toplam " + pay.metin;
+  kutu.append(el("span", null, metin));
   if (pay.payKg <= cozum.enCokKg) {
     return false;
   }

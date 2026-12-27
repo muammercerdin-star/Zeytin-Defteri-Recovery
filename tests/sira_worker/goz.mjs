@@ -541,6 +541,7 @@ for (const goc of [false, true]) {
   const { gosterilenGun } = await import(join(dir, "src/tahmin.mjs"));
   const eski = gosterilenGun(T0 + 300 / kapasite * 3600000, T0);
   const ayarla = veri => e.istek("PUT", "/api/yaghane/goz/ayar", veri, e.P1);
+  const cache = await import(join(root, "web/sira/yaghane/js/gunOnbellek.js"));
   async function saatler(saat, ad) {
     const v = (await gun()).body;
     const patron = (await e.istek("GET", "/api/yaghane/kokpit", undefined, e.P1)).body;
@@ -549,6 +550,11 @@ for (const goc of [false, true]) {
     const liste = (await e.istek("GET", kendi + "/liste")).body;
     esit([v.sira[0].tahmini, patron.sira[0].tahmini, durum.biter, liste.liste[0].saat], Array(4).fill(saat), ad);
     esit(patron.ozet.biter, v.ozet.biter, ad + " patron özeti");
+    cache.gunOnbellekKaydet("test", v, e.zaman());
+    const taze = cache.gunOtuzDortUygula("test", e.zaman() + DK);
+    esit(taze.sira[0].tahmini, saat, ad + " 304 bitiş");
+    esit(taze.sira[1].tahmini, v.sira[1].tahmini, ad + " 304 bekleyen");
+    esit(taze.ozet, v.ozet, ad + " 304 özet");
     return v;
   }
   await saatler(eski, goc ? "kapalı" : "göç yok");
@@ -556,17 +562,18 @@ for (const goc of [false, true]) {
     continue;
   }
   await ayarla({ acik: 1, sure_dk: 75 });
-  const bos = await saatler(eski, "gözsüz");
-  esit(bos.ozet, ilk.ozet, "gözsüz özet aynı");
+  const bos = await saatler("11:20", "gözsüz");
+  esit(bos.sira[0].goz_bitis_ms, T0 + 75 * DK, "gözsüz ham bitiş");
+  esit([bos.ozet.biter, bos.ozet.kuyruk_sonu, bos.sira[1].tahmini], ["11:20", ilk.ozet.biter, eski], "gözsüz panel ve kuyruk");
+  const bosEtiketi = (await gun()).headers.get("etag");
+  esit((await gun(bosEtiketi)).status, 304, "gözsüz 304");
   const etag = (await gun()).headers.get("etag");
   await e.istek("PUT", yol + "/goz", { op_id: yeniOp(), baslama: T0, gozler: [1] }, e.O1);
   const dolu = await gun(etag);
   esit(dolu.status, 200, "atama ETag değiştirir");
   const v = await saatler("11:20", "75 dk");
   esit([v.ozet.biter, v.ozet.kuyruk_sonu, v.sira[1].tahmini], ["11:20", ilk.ozet.biter, eski], "panel ve kuyruk ayrı");
-  const { gunZamanGuncelle } = await import(join(root, "web/sira/yaghane/js/gunOnbellek.js"));
-  const taze = gunZamanGuncelle(v, T0 + DK);
-  esit([taze.sira[0].tahmini, taze.ozet.biter], ["11:20", "11:20"], "304 tek saat");
+  esit(v.sira[0].goz_bitis_ms, bos.sira[0].goz_bitis_ms, "sonradan göz seçimi bitişi korur");
   const etag2 = dolu.headers.get("etag");
   esit((await gun(etag2)).status, 304, "değişmeyen ETag");
   await ayarla({ sure_dk: 90 });
@@ -578,8 +585,17 @@ for (const goc of [false, true]) {
   await saatler(null, "açık ara");
   await ara(false);
   await saatler("11:40", "birikmiş ara");
+  await e.istek("PUT", yol + "/goz", { op_id: yeniOp(), baslama: T0, gozler: [] }, e.O1);
+  await ara(true);
+  e.ilerle(10 * DK);
+  await saatler(null, "gözsüz açık ara");
+  await ara(false);
+  const devam = await saatler("11:50", "gözsüz birikmiş ara");
+  esit(devam.goz.atama, [], "göz kaldırıldı");
+  await e.istek("PUT", yol + "/goz", { op_id: yeniOp(), baslama: T0, gozler: [1] }, e.O1);
+  await saatler("11:50", "aradan sonra göz atama");
   await ayarla({ acik: 0 });
-  await saatler(gosterilenGun(T0 + 10 * DK + 300 / kapasite * 3600000, e.zaman()), "atama varken kapalı");
+  await saatler(gosterilenGun(T0 + 20 * DK + 300 / kapasite * 3600000, e.zaman()), "atama varken kapalı");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD65 makine göz ataması (sunucu)");

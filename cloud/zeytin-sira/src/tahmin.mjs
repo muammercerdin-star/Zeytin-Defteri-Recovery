@@ -48,17 +48,16 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null) {
   const sirada = satirlar.filter((s) => s.durum === "sirada");
   sirada.sort((a, b) => Number(a.konum) - Number(b.konum));
   const byId = {};
-  // Atamalar gozGunAlani içinde durum ve başlama zamanıyla doğrulanır.
-  const gozlu = new Set(goz?.atama.map(a => a.sira_id));
+  // Açık ayarda süre tüm sıkımlara uygulanır. Kuyruk yine kalan kiloya göre ilerler.
   let sonBitis = simdi;
   let kalan = 0;
   for (const s of isleniyor) {
     kalan += kalanKg(s, k, simdi);
-    const sure = gozlu.has(s.id) ? goz.sure_dk * DAKIKA : (Number(s.kg) / k) * SAAT;
+    const sure = goz ? goz.sure_dk * DAKIKA : (Number(s.kg) / k) * SAAT;
     const bitis = etkinBaslama(s, simdi) + sure;
     sonBitis = Math.max(sonBitis, bitis);
     byId[s.id] = { baslangic: Number(s.baslama || simdi), bitis: Math.max(simdi, bitis) };
-    if (gozlu.has(s.id)) {
+    if (goz) {
       byId[s.id].gozBitis = bitis;
     }
   }
@@ -70,7 +69,7 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null) {
     imlec += sure;
     bekleyenKg += Number(s.kg);
   }
-  const panelSonu = gozlu.size ? Math.max(imlec, sonBitis) : imlec;
+  const panelSonu = goz ? Math.max(imlec, sonBitis) : imlec;
   return { byId, panelSonu, kuyrukSonu: imlec, bekleyen: sirada.length, bekleyenKg };
 }
 

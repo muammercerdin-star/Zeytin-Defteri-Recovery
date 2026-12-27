@@ -619,7 +619,7 @@ async function gunListesi(request, env, ctx, simdi) {
       islenen_kg: h.islenenKg,
       yag_kg: h.yagKg,
       biter: h.biter,
-      ...(h.gozGun.goz?.atama.length && !h.duraklama ? { kuyruk_sonu: gosterilenGun(h.t.kuyrukSonu, simdi) } : {}),
+      ...(h.gozGun.goz && !h.duraklama && h.sira.some(s => s.durum === "isleniyor") ? { kuyruk_sonu: gosterilenGun(h.t.kuyrukSonu, simdi) } : {}),
       sezon_randiman: sezonOzet.randiman,
       sezon_yagsiz: sezonOzet.yagsiz,
     },

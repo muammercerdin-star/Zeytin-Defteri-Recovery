@@ -1459,3 +1459,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Açık ayarda geçerli gözün bitişini sunucu etkin başlangıca sıkım süresini ekleyerek bulur. Göz ve Canlı sıra aynı yuvarlanmış saati gösterir. 304 yenilemesinde ham bitiş korunur. Arada saat gizlenir.
 - Panel bitişi son işten önce olamaz. Bekleyenler ve yeni müşteri için kapasiteye dayalı kuyruk hesabı sürer.
 - Göz seçimi müşterinin satırında yapılır. Sınır aşımı uyarı verir. Düzenleme boyunca hat düğmeleri kapalıdır. Kaydet cevabından veya Vazgeç’ten sonra 700 ms kilit uygulanır.
+
+## YD67 · Gözsüz işin bitiş saati (zs-103)
+
+- Malaksör açıkken işlenen her işin ham bitişi etkin başlama + sıkım süresidir. Sonradan göz seçmek saati değiştirmez. 304 yenilemesi aynı ham bitişi kullanır.
+- Arada tahmin gizlenir. Bekleyenlerin başlangıcı ve yeni müşteri saati kapasiteye göre hesaplanır. Ayar kapalıysa veya göç yoksa iş bitişinde de kapasite kullanılır.

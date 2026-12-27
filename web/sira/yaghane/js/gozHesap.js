@@ -200,7 +200,9 @@ export function gozSureHesabi(satir, sureDk, duraklama, simdiMs) {
   const kalanDk = suresiDoldu ? 0 : Math.max(1, Math.ceil(kalanMs / DAKIKA_MS));
 
   let durumMetni = "İşleniyor";
-  let sureMetni = (satir?.tahmini ? "Bitiş ~" + satir.tahmini + " · " : "Kalan ~") + kalanDk + " dk";
+  let sureMetni = satir?.tahmini
+    ? "Bitiş ~" + satir.tahmini + " · " + kalanDk + " dk kaldı"
+    : "Kalan ~" + kalanDk + " dk";
   if (arada) {
     durumMetni = "Duraklatıldı";
     sureMetni = "Duraklatıldı";

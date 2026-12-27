@@ -349,7 +349,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
 
   const kartlarOnce = kap.querySelectorAll(".goz-kart");
   esit(kartlarOnce.length, 8, "8 göz kartı çizildi");
-  check(kartlarOnce[0].textContent.includes("Göz 1") && kartlarOnce[0].textContent.includes("700 kg") && kartlarOnce[0].textContent.includes("Bitiş ~17:50 · 32 dk"), "Göz 1 pay ve kalan süre");
+  check(kartlarOnce[0].textContent.includes("Göz 1") && kartlarOnce[0].textContent.includes("700 kg") && kartlarOnce[0].textContent.includes("Bitiş ~17:50 · 32 dk kaldı"), "Göz 1 pay ve kalan süre");
   // Sıradaki 1.400 kg müşteri için boş olan Göz 3 ve Göz 4 "Seçildi" görünür
   check(kartlarOnce[2].classList.contains("goz-secili") && kartlarOnce[3].classList.contains("goz-secili"), "sıradaki 1.400 kg için Göz 3 ve 4 Seçildi");
 
@@ -426,8 +426,10 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(hat(adHaritasi), "Hatta: Ahmet Yılmaz +2", "hatta ad ve ek sayı");
   esit(hat(null), "Hatta: Sıra 14 · Kod 1111 +2", "adsız hat kimliği");
   kartlarOnce[2].click();
+  check(kap.textContent.includes("Zeytin şu göze: 4. Toplam 1.400 kg"), "tek göz toplamı");
   check(kap.querySelectorAll(".goz-oneri-satir")[0].textContent.includes("Göz başına 1.400 kg. Sınır 1.000 kg."), "elle seçimde sınır");
   kartlarOnce[2].click();
+  check(kap.textContent.includes("Zeytin şu gözlere: 3 ve 4. Her birine 700 kg"), "çoklu göz payı");
   bul("Gözleri değiştir").click();
   check(bitirler().every(b => b.disabled), "düzenlemede bütün bitir düğmeleri kapalı");
   bul("Vazgeç").click();
@@ -496,7 +498,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(kasa.gunSonuAcikMi(), false, "rozet yeni güne taşınmaz");
 }
 
-// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-102, bir satıra bir ifade)
+// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-103, bir satıra bir ifade)
 {
   const gozHesapKaynak = readFileSync(join(jsDir, "gozHesap.js"), "utf8");
   const gozPanelKaynak = readFileSync(join(jsDir, "gozPanel.js"), "utf8");
@@ -507,7 +509,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const yasakSozler = /sıcaklık|sicaklik|\brpm\b|sensör|sensor|canlı veri|canli veri|dekantör|dekantor/i;
   check(!yasakSozler.test(gozHesapKaynak + gozPanelKaynak), "yasaklı terimler (sıcaklık, RPM, sensör, canlı veri, dekantör) yazılmadı");
 
-  check(swKaynak.includes('const SURUM = "zs-102";'), "sw.js sürüm numarası zs-102 değişmedi");
+  check(swKaynak.includes('const SURUM = "zs-103";'), "sw.js sürüm numarası zs-103 değişmedi");
   check(swKaynak.includes('"/yaghane/js/gozHesap.js"') && swKaynak.includes('"/yaghane/js/gozPanel.js"'), "yeni JS dosyaları sw.js listesinde");
   check(panelCssKaynak.includes("html.yeni-panel .goz-izgara"), "panel.css göz kuralları html.yeni-panel ile başlar");
 }
