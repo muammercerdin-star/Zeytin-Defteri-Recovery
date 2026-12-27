@@ -1443,3 +1443,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Masraf ve diğer girişte Kaydet’in yerine Vazgeç gelir. Tahsilat uyarısı için yer ayrılır. Hat düğmeleri işlemden sonra 700 ms korunur.
 - Yeni müşteride Kapat formu temizler, kart seçimi özeti yeniler. Aynı adlı müşterilerin köyü yalnız tarayıcıda çözülen karttan gösterilir.
 - Teslim özetinde eski borç ayrılır. Bitenler’de borcu kapanan işin rozeti güncellenir. Yer raporunda kart başına bir müşteri, kartsız her iş ayrı sayılır. Hesaplar değişmedi.
+
+## YD65 · Makine gözleri
+
+- Önce `goc-goz-panel.sql`, ardından `goc-sifirla-ortahan.sql` çalıştırılır. `goz_ayar` fabrika ayarını, `sira_goz` gözün sıra ve başlangıç zamanını tutar.
+- Göz yalnız bağlı sıra `isleniyor` durumundaysa ve `baslama` eşleşiyorsa doludur. Başlat öncesinde sıra kimliğiyle alınan seçim, liste yenilendikten sonra kullanılır. Boş bırakılan elle seçime öneri yazılmaz.

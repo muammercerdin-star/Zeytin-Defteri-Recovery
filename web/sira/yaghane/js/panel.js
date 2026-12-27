@@ -5,7 +5,7 @@
 // T2: açılış sayfası Gösterge paneli (#ozet); çizimi gosterge.js yapar (haftalık grafik isteği de orada).
 import { kirliAyarVarMi } from "./ortak.js";
 import { sabahKabi, gostergeGorunur, gostergeKabi, gostergeVerisi, gostergeYardimi } from "./gosterge.js";
-import { gozAyarKabi, gozBaslatSonrasi, gozPanelGorunur, gozPanelKabi, gozPanelVerisi, gozPanelYardimi } from "./gozPanel.js";
+import { gozAyarKabi, gozBaslatSonrasi, gozSecimi, gozPanelGorunur, gozPanelKabi, gozPanelVerisi, gozPanelYardimi } from "./gozPanel.js";
 import { cariOnbellekTemizle, cariV6Hareketleri, kasaAyarKabi, kasaBorcluSayisi, kasaKabi, kasaSayfa, kasaVerisi, kasaYardimi, siraKoyleri, ureticiListesiAl } from "./kasa.js";
 import { eskiMusteriOneriOzeti } from "./cari.js";
 import { cevrimdisiSayfaNotu } from "./cevrimdisiEkran.js";
@@ -1437,9 +1437,8 @@ function tamYardimBagla(yardim) {
     yeniMusteriAc(secim) {
       yeniMusteri(secim);
     },
-    gozBaslatSonrasi(siraId, guncelVeri) {
-      return gozBaslatSonrasi(siraId, guncelVeri);
-    },
+    gozSecimi,
+    gozBaslatSonrasi,
   };
 }
 
@@ -1459,9 +1458,12 @@ export function panelBagla(yardim) {
           panel.arayuz.yeniMusteriAc(secim);
         }
       },
-      gozBaslatSonrasi(siraId, guncelVeri) {
+      gozSecimi(siraId) {
+        return panel.arayuz?.gozSecimi(siraId);
+      },
+      gozBaslatSonrasi(siraId, guncelVeri, secim) {
         if (panel.arayuz && panel.arayuz.gozBaslatSonrasi) {
-          return panel.arayuz.gozBaslatSonrasi(siraId, guncelVeri);
+          return panel.arayuz.gozBaslatSonrasi(siraId, guncelVeri, secim);
         }
         return undefined;
       },

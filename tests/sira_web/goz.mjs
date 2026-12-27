@@ -205,6 +205,9 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
     setAttribute(ad, deger) {
       this.oznitelikler.set(ad, String(deger));
     }
+    removeAttribute(ad) {
+      this.oznitelikler.delete(ad);
+    }
     getAttribute(ad) {
       return this.oznitelikler.has(ad) ? this.oznitelikler.get(ad) : null;
     }
@@ -359,6 +362,51 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const bitirDugme = aktifBitirDugmeleri.find((b) => b.textContent === "Sıkımı bitir");
   bitirDugme.click();
   esit(bitenCagrilar, [1], "panelden bitirme mevcut bittiYapBildir'i sıra kimliği 1 ile çağırdı");
+  const ofis = readFileSync(join(jsDir, "ofis.js"), "utf8");
+  const kaynak = ofis.match(/async function baslatYap\([\s\S]*?\n}/)[0];
+  const durum = { veri: acikVeri, panelArayuz: GP };
+  const baslayan = acikVeri.sira[2];
+  const yenisi = { ...baslayan, id: 4, konum: 2 };
+  let basarili = false;
+  async function islem(yol) {
+    esit(yol, "/api/yaghane/sira/3/baslat", "doğru sıra başlatıldı");
+    if (basarili) {
+      const aktif = { ...baslayan, durum: "isleniyor", baslama: T0 };
+      durum.veri = { ...acikVeri, sira: [...acikVeri.sira.slice(0, 2), aktif, yenisi] };
+    }
+    await GP.gozPanelVerisi(durum.veri);
+    return { status: basarili ? 200 : 409 };
+  }
+  const kur = new Function("durum", "islem", "bayatsaMetin", "mesajGoster", "return " + kaynak);
+  const baslat = kur(durum, islem, () => null, () => {});
+  const secim = () => kartlarOnce.flatMap((k, i) => k.classList.contains("goz-secili") ? [i + 1] : []);
+  kartlarOnce[2].click();
+  kartlarOnce[3].click();
+  kartlarOnce[5].click();
+  await baslat(baslayan);
+  esit(secim(), [5, 6], "başarısız başlat seçimi korur");
+  basarili = true;
+  await baslat(baslayan);
+  const atamalar = () => gidenIstekler.filter(i => i.yol === "/api/yaghane/sira/3/goz");
+  esit(atamalar().map(i => i.govde.gozler), [[5, 6]], "başlat ve liste yenilemesi sonrası elle seçilen gözler");
+  durum.veri = acikVeri;
+  await GP.gozPanelVerisi(acikVeri);
+  kartlarOnce[2].click();
+  kartlarOnce[3].click();
+  esit(secim(), [], "tüm seçim kaldırıldı");
+  await baslat(baslayan);
+  esit(atamalar().length, 1, "boş seçimde öneri gönderilmez");
+  await GP.gozPanelVerisi(acikVeri);
+  const tz = await import(join(jsDir, "tazelik.js"));
+  tz.okumaBasarili();
+  tz.hatKilitle();
+  await GP.gozPanelVerisi({ ...acikVeri, sira: acikVeri.sira.slice(1) });
+  const bitirler = () => kap.querySelectorAll("button").filter(b => b.textContent === "Sıkımı bitir");
+  check(bitirler().length > 0 && bitirler().every(b => b.disabled), "yerine gelen müşterinin bitir düğmesi kilitli");
+  tz.tazelikSifirla();
+  tz.okumaBasarili();
+  await GP.gozPanelVerisi(acikVeri);
+
 
   // Başlat sonrası göz isteği başarısız olursa sıkım sürer ve "Sıkım başladı, göz seçilemedi" uyarısı çıkar
   siradakiYanit = { status: 409, ok: false, json: async () => ({ hata: "GOZ_DOLU", mesaj: "Dolu" }) };

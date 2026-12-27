@@ -1,6 +1,7 @@
 // YD65 — Ana sayfada makine gözleri paneli ve Ayarlar'daki patron "Makine gözleri" kartı.
 // Göz düğümleri korunur; hareket yalnız CSS transform ve opacity ile yapılır.
 import { api, ayarDoldur, ayarTemizle, dugme, el, kg } from "./ortak.js";
+import { hatDugmesi } from "./tazelik.js";
 import { islemKimligi } from "./kuyruk.js";
 import { destekModu } from "./destekGorunum.js";
 import {
@@ -448,7 +449,7 @@ function ustUyarilariCiz(cozum) {
       eylemler.append(sec);
       if (durum.yardim.bittiYapBildir && !cevrimdisi) {
         const bitir = dugme("Sıkımı bitir", "kucuk", () => durum.yardim.bittiYapBildir(s, bitir));
-        eylemler.append(bitir);
+        eylemler.append(hatDugmesi(bitir));
       }
       satir.append(eylemler);
     }
@@ -526,7 +527,7 @@ function aktifIslerSeridiCiz(cozum) {
       eylemler.append(degistir);
       if (durum.yardim.bittiYapBildir && !cevrimdisi) {
         const bitir = dugme("Sıkımı bitir", "kucuk ana", () => durum.yardim.bittiYapBildir(s, bitir));
-        eylemler.append(bitir);
+        eylemler.append(hatDugmesi(bitir));
       }
       satir.append(eylemler);
     }
@@ -1063,7 +1064,14 @@ export function gozPanelVerisi(veri) {
  * Seçili gözleri ayrı PUT isteğiyle yazar; başarısız olursa sıkım aynen sürer,
  * panelde "Sıkım başladı, göz seçilemedi" uyarısı ve "Göz seç" düğmesi açılır.
  */
-export async function gozBaslatSonrasi(siraId, guncelVeri) {
+export function gozSecimi(siraId) {
+  if (durum.siradakiId !== siraId) {
+    return null;
+  }
+  return { siraId, gozler: [...durum.seciliGozler], elle: durum.elleSecildi };
+}
+
+export async function gozBaslatSonrasi(siraId, guncelVeri, secim) {
   const veri = guncelVeri || durum.veri;
   if (!gozPaneliAcikMi(veri) || destekModu() || veri.destek) {
     return;
@@ -1077,23 +1085,15 @@ export async function gozBaslatSonrasi(siraId, guncelVeri) {
     return;
   }
 
-  let istenenGozler = [];
-  if (durum.siradakiId === siraId) {
-    const bosKume = new Set(cozum.bosGozler);
-    istenenGozler = [...durum.seciliGozler].filter((no) => bosKume.has(no)).sort((a, b) => a - b);
-    if (!durum.elleSecildi && istenenGozler.length === 0) {
-      const oneri = gozOnerisi(satir.kg, veri.goz, cozum.bosGozler);
-      istenenGozler = oneri.gozler;
-    }
-  } else {
-    const oneri = gozOnerisi(satir.kg, veri.goz, cozum.bosGozler);
-    istenenGozler = oneri.gozler;
+  const eslesir = secim?.siraId === siraId;
+  if (eslesir && secim.elle && !secim.gozler.length) {
+    return;
   }
-
-  if (istenenGozler.length === 0) {
-    if (durum.siradakiId === siraId && durum.elleSecildi) {
-      return;
-    }
+  let istenenGozler = eslesir ? secim.gozler.filter(no => cozum.bosGozler.includes(no)) : [];
+  if (!istenenGozler.length && !(eslesir && secim.elle)) {
+    istenenGozler = gozOnerisi(satir.kg, veri.goz, cozum.bosGozler).gozler;
+  }
+  if (!istenenGozler.length) {
     durum.baslatUyariSiraId = siraId;
     await ciz();
     return;

@@ -768,11 +768,12 @@ async function baslatYap(s, dugmeEl = null, liste = () => durum.veri.sira, kuyru
   }
   const hatBos = !liste().some(x => x.durum === "isleniyor");
   const govde = hatBos ? { hat_bos: true } : {};
+  const secim = durum.panelArayuz?.gozSecimi?.(s.id);
   const r = await islem(yol, { ...govde, ...kontrol }, "Başlat · kod " + s.kod, dugmeEl);
   if (r?.status === 200) {
     mesajGoster("Sıra " + s.sira_no + " · Sıkım başladı.");
     if (durum.panelArayuz && durum.panelArayuz.gozBaslatSonrasi) {
-      await durum.panelArayuz.gozBaslatSonrasi(s.id, durum.veri);
+      await durum.panelArayuz.gozBaslatSonrasi(s.id, durum.veri, secim);
     }
   }
   return r;
