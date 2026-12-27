@@ -334,7 +334,7 @@ async function donemVerisiniGetir(donem) {
         }
         const yer = s.yer_sifreli ? await yerCoz(yk, ka, s.yer_sifreli) : koyler.get(Number(s.uretici_id));
         if (yer) {
-          cozulmus.push({ yer, kg: Number(s.kg || 0) });
+          cozulmus.push({ yer, uretici_id: s.uretici_id, kg: Number(s.kg || 0) });
         }
       }
       yerSatirlari = yerRaporuHesapla(cozulmus);

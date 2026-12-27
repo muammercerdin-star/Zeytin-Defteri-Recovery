@@ -1437,3 +1437,9 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Teslim: eski borç varsa "Yalnız bugünkü / Eski borçla birlikte" seçilir; başlangıç birlikte. "Tamamı havale" eklendi.
 - Yeni müşteri: sıra İsim → Köy → Kasa. İsim önerileri ok tuşları ve Enter ile seçilir, Tab sırasına girmez.
 - Geldiği yere göre raporda yer yazılmamışsa bağlı kartın köyü tarayıcıda çözülüp kullanılır.
+
+## YD63 (zs-100)
+
+- Masraf ve diğer girişte Kaydet’in yerine Vazgeç gelir. Tahsilat uyarısı için yer ayrılır. Hat düğmeleri işlemden sonra 700 ms korunur.
+- Yeni müşteride Kapat formu temizler, kart seçimi özeti yeniler. Aynı adlı müşterilerin köyü yalnız tarayıcıda çözülen karttan gösterilir.
+- Teslim özetinde eski borç ayrılır. Bitenler’de borcu kapanan işin rozeti güncellenir. Yer raporunda kart başına bir müşteri, kartsız her iş ayrı sayılır. Hesaplar değişmedi.

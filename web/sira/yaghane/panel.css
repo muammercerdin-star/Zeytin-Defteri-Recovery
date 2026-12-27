@@ -1817,6 +1817,10 @@ html.yeni-panel .panel-bidonlar .teslim-kap > .teslim-kap-ad, html.yeni-panel .p
 html.yeni-panel .panel-bidonlar .teslim-kap-ad strong { margin-right: 10px; }
 html.yeni-panel .panel-bidonlar summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 
+html.yeni-panel .panel-hesap-govde {
+  scrollbar-gutter: stable;
+  padding-inline-end: 12px;
+}
 /* YD62 */
 html.yeni-panel .tutar-soruluyor > button:not([data-tutar-vazgec]):not([data-tutar-evet]),
 html.yeni-panel .tutar-soruluyor > .tahsilat-fazla {
@@ -1832,11 +1836,18 @@ html.yeni-panel .tutar-soruluyor > button[data-tutar-vazgec] {
   color: #253726;
   background: white;
 }
-html.yeni-panel .panel-islemler-kart .tahsilat-fazla:not(.gizli) ~ #tahsilat-kaydet {
+html.yeni-panel .panel-islemler-kart .tahsilat-fazla ~ #tahsilat-kaydet {
   grid-row: 3;
 }
-html.yeni-panel .tutar-soruluyor > .panel-kasa-alan:has(#kasa-masraf-not),
-html.yeni-panel .tutar-soruluyor > .panel-kasa-alan:has(#kasa-giris-aciklama),
+html.yeni-panel .kasa-tutar-form > button[type="submit"],
+html.yeni-panel .kasa-tutar-form > button[data-tutar-vazgec] {
+  flex: 1 1 100%;
+  min-height: 48px;
+  margin: 0;
+}
+html.yeni-panel .panel-islemler-kart .tahsilat-fazla:empty {
+  visibility: hidden;
+}
 html.yeni-panel .tutar-soruluyor > .panel-kasa-alan:has(#tahsilat-not) {
   order: 1;
 }

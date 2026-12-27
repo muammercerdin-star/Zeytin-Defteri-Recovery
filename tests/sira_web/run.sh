@@ -109,3 +109,4 @@ node --no-warnings tests/sira_web/yd53_hatalar.mjs
 node --no-warnings tests/sira_web/yd54_teslim.mjs
 node --no-warnings tests/sira_web/yd55_akis.mjs
 node --no-warnings tests/sira_web/yd56_menu.mjs
+node --no-warnings tests/sira_web/yd63.mjs

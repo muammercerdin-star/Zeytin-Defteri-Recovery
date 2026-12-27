@@ -396,15 +396,18 @@ export function koyKaydiAcik() {
 }
 
 /** Aynı isimli sıraların köyleri yalnız çözülmüş kartlardan gelir. */
-export function siraKoyleri(sira, adlar) {
+export function siraKoyleri(sira, adlar, ortakAdlar) {
   const sayilar = new Map();
   const koyler = new Map();
-  if (!kasaHazir()) {
-    return koyler;
-  }
   const adlarTemiz = adlar.map(aramaAnahtari);
   for (const ad of adlarTemiz) {
     sayilar.set(ad, (sayilar.get(ad) || 0) + 1);
+    if (ad && sayilar.get(ad) === 2) {
+      ortakAdlar?.add(ad);
+    }
+  }
+  if (!kasaHazir()) {
+    return koyler;
   }
   const kartlar = new Map(k.ureticiler.map(u => [Number(u.id), u]));
   const baglar = new Map();
@@ -646,9 +649,15 @@ export async function kiloDuzeltmeSatiri(g) {
 }
 
 /** Kasa defteri (T4a) için: üreticinin bu bilgisayarda çözülmüş adı (yoksa null). */
-export function ureticiAdi(id) {
+export function ureticiAdi(id, ortakAdlar) {
   const u = ureticiBul(id);
-  return u && !u.cozulemedi ? u.ad : null;
+  if (!u || u.cozulemedi) {
+    return null;
+  }
+  if (u.koy && ortakAdlar?.has(aramaAnahtari(u.ad))) {
+    return u.ad + " (" + u.koy + ")";
+  }
+  return u.ad;
 }
 
 /**
@@ -1181,10 +1190,24 @@ export function siraOdemeRozetleri(s) {
     return odemeRozetleri(teslim, null);
   }
   const hareketler = siraHareketleri(s.id);
-  const rozetler = odemeRozetleri(teslim, hareketler);
+  let rozetler = odemeRozetleri(teslim, hareketler);
+  if (teslim && rozetler.includes("Veresiye") && !k.cariSakli && !k.yukHatasi && !k.veri?.destek) {
+    const id = s.uretici_id || hareketler[0]?.uretici_id;
+    const tumu = ureticininHareketleri(k.hareketler, id);
+    if (id && tumu.length && hareketler.every(h => Number(h.uretici_id) === Number(id))) {
+      rozetler = bitenRozetleri(rozetler, bakiye(tumu));
+    }
+  }
   if (rozetler.includes("Veresiye") && ekstre(hareketler).some(x =>
     x.h.tur === "TAHSILAT" && !x.ters && !x.duzeltildi && x.alacak > 0)) {
     rozetler.push("Kısmi ödeme");
+  }
+  return rozetler;
+}
+
+export function bitenRozetleri(rozetler, borc) {
+  if (borc?.eksik === 0 && borc.kurus <= 0) {
+    return rozetler.map(r => r === "Veresiye" ? "Veresiyeydi, ödendi" : r);
   }
   return rozetler;
 }
@@ -1536,7 +1559,7 @@ async function teslimCiz(kap, siraId) {
   sol.addEventListener("focusin", (olay) => {
     const hedef = olay.target;
     if (hedef && (hedef.tagName === "INPUT" || hedef.tagName === "TEXTAREA" || hedef.tagName === "SELECT") && window.innerWidth <= 900 && hedef.scrollIntoView) {
-      hedef.scrollIntoView({ block: "center", behavior: "nearest" });
+      hedef.scrollIntoView({ block: "center", inline: "nearest" });
     }
   });
   const sag = el("aside", "panel-teslim-sag");
@@ -2510,6 +2533,20 @@ function dagitimYaz(dag, dagitim) {
   t.el.dagitim.classList.toggle("tamam", dagitim.tamam);
 }
 
+export function veresiyeSatirlari({ once, onceEksik, ozet }) {
+  const etiket = ozet.veresiye < 0 ? "Hesapta kalan alacak" : "Veresiye yazılacak";
+  if (onceEksik || !(once > 0)) {
+    return [[etiket, onceEksik ? "Bilinmiyor" : tlYaz(Math.abs(ozet.veresiye))]];
+  }
+  const yeni = Math.max(0, ozet.toplam - once - ozet.alinan);
+  const eski = ozet.veresiye - yeni;
+  const satirlar = [[etiket, tlYaz(yeni)]];
+  if (eski > 0) {
+    satirlar.push(["Eski borç kalıyor", tlYaz(eski)]);
+  }
+  return satirlar;
+}
+
 function hesapSatiri(liste, ad, deger, sinif) {
   const satir = el("div", "panel-hesap-satir" + (sinif ? " " + sinif : ""));
   satir.append(el("span", null, ad), el("strong", null, deger));
@@ -2601,7 +2638,9 @@ function hesapCiz(s, h) {
   if (!h.ozet.alinan) {
     hesapSatiri(liste, "Alınan", "0 TL", "alinan");
   }
-  hesapSatiri(liste, h.ozet.veresiye < 0 ? "Hesapta kalan alacak" : "Veresiye yazılacak", h.onceEksik > 0 ? "Bilinmiyor" : tlYaz(Math.abs(h.ozet.veresiye)), "cari");
+  for (const [etiket, tutar] of veresiyeSatirlari(h)) {
+    hesapSatiri(liste, etiket, tutar, "cari");
+  }
   hesapSatiri(liste, "Teslim edilecek yağ", teslimYagSatirMetni(h.ucret.teslimYag, sayiOku(h.dag.emanet), ayar().yag_birimi), "yag");
   const alt = el("div", "panel-hesap-alt");
   const altOzet = el("div", "panel-hesap-alt-ozet");
@@ -3655,7 +3694,11 @@ export function tutarOnayla(form, kaydet, tutarKurus, soru, gonderen) {
   kutu.kapat = kapat;
   form.addEventListener("input", kapat, true);
   form.classList.add("tutar-soruluyor");
-  kaydet.after(kutu, vazgec, evet);
+  if (form.classList.contains("kasa-tutar-form")) {
+    kaydet.after(vazgec, kutu, evet);
+  } else {
+    kaydet.after(kutu, vazgec, evet);
+  }
   return false;
 }
 
@@ -3678,13 +3721,12 @@ function tahsilatFormu(c, u, oz, kap) {
   const kaydet = el("button", "ana panel-tahsilat-kaydet", "Tahsilatı kaydet");
   kaydet.id = "tahsilat-kaydet";
   kaydet.type = "submit";
-  const fazla = el("div", "uyari tahsilat-fazla gizli");
+  const fazla = el("div", "uyari tahsilat-fazla");
   fazla.setAttribute("role", "status");
   const kaydetGuncelle = () => {
     const durum = tahsilatDugmeDurumu(tutar.giris.value);
     const borc = Math.max(0, oz.bakiye);
     const asim = durum.kurus - borc;
-    fazla.classList.toggle("gizli", !(asim > 0));
     fazla.textContent = asim > 0 ? "Borcu " + tlYaz(borc) + ". " + tlYaz(asim) + " fazla yazdınız." : "";
     kaydet.disabled = !durum.gecerli;
     if (!form.querySelector("[data-tutar-onay]")) {

@@ -6,7 +6,7 @@
 // Saf hesaplar (listeBayatMi, bayatMetni, hatDugmeDurumu) DOM'suz test edilir; durum bu modülde tek yerde tutulur.
 
 export const BAYAT_ESIK_MS = 30 * 1000;
-export const HAT_KILIT_MS = 1500;
+export const HAT_KILIT_MS = 700;
 export const BAYAT_NEDEN = "Liste sunucudan yenilenemiyor; Başlat ve Bitti, liste yenilenene kadar kapalı.";
 export const KILIT_NEDEN = "Az önce işlem yapıldı; çift dokunuş olmasın diye düğmeler kısa süre kapalı.";
 
@@ -72,7 +72,7 @@ export function bayatsaMetin(simdi = Date.now()) {
 export function hatKilitle(simdi = Date.now()) {
   tz.kilitBitis = Number(simdi) + HAT_KILIT_MS;
   if (typeof setTimeout === "function") {
-    setTimeout(() => hatDugmeleriniGuncelle(), HAT_KILIT_MS + 50);
+    setTimeout(() => hatDugmeleriniGuncelle(), HAT_KILIT_MS);
   }
 }
 

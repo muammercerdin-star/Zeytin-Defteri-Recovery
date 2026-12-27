@@ -799,7 +799,7 @@ function satirMetni(s) {
   if (s.cozulemedi) {
     return { ana: "(bu bilgisayarın anahtarıyla okunamadı)", alt: s.kullanici_adi || "" };
   }
-  const bulunan = s.kaynak === "CARI" ? ureticiAdi(s.uretici_id) : "";
+  const bulunan = s.kaynak === "CARI" ? ureticiAdi(s.uretici_id, d.yardim.ortakAdlar?.()) : "";
   if (s.kaynak === "CARI" && s.uretici_id && !bulunan) {
     d.adsizlar.add(s.uretici_id);
   }
@@ -1325,6 +1325,7 @@ export function hizliMasraf(gun) {
   const kaydet = el("button", "ana genis", "Masrafı kaydet");
   kaydet.type = "submit";
   kaydet.id = "kasa-masraf-kaydet";
+  form.classList.add("kasa-tutar-form");
   form.append(kategoriler, tutar.kutu, sekiller, not.kutu, kaydet);
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
@@ -1401,6 +1402,7 @@ function girisFormu(gun) {
   const kaydet = el("button", "ana", "Girişi kaydet");
   kaydet.type = "submit";
   kaydet.id = "kasa-giris-kaydet";
+  form.classList.add("kasa-tutar-form");
   form.append(tutar.kutu, sekiller, aciklama.kutu, kaydet, dugme("Vazgeç", "", () => {
     f.acik = false;
     kasaDefteriSayfa("kasa");

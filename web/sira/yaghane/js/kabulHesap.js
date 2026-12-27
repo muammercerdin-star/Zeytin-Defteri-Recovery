@@ -273,9 +273,10 @@ export function smsSayfaSayisi(metin) {
 
 /**
  * "Geldiği yere göre" rapor gruplaması (tarayıcıda çözülmüş veriden; sunucuya gitmez).
- * satirlar: [{ yer, kg }]. Dönen: [{ yer, musteriSayisi, netKg }] (netKg azalan, yer artan).
+ * satirlar: [{ yer, kg, uretici_id }]. Dönen: [{ yer, musteriSayisi, netKg }] (netKg azalan, yer artan).
  */
 export function yerRaporuHesapla(satirlar) {
+  const kartlar = new Map();
   const harita = new Map();
   for (const s of Array.isArray(satirlar) ? satirlar : []) {
     if (!s) {
@@ -290,14 +291,20 @@ export function yerRaporuHesapla(satirlar) {
     const gecerliKg = Number.isFinite(kg) && kg > 0 ? kg : 0;
     const mevcut = harita.get(anahtar);
     if (mevcut) {
-      mevcut.musteriSayisi += 1;
+      if (!s.uretici_id || !kartlar.get(anahtar).has(Number(s.uretici_id))) {
+        mevcut.musteriSayisi += 1;
+      }
       mevcut.netKg = yuvarla2(mevcut.netKg + gecerliKg);
     } else {
+      kartlar.set(anahtar, new Set());
       harita.set(anahtar, {
         yer: temiz,
         musteriSayisi: 1,
         netKg: yuvarla2(gecerliKg),
       });
+    }
+    if (s.uretici_id) {
+      kartlar.get(anahtar).add(Number(s.uretici_id));
     }
   }
   return [...harita.values()].sort((a, b) => b.netKg - a.netKg || a.yer.localeCompare(b.yer, "tr"));

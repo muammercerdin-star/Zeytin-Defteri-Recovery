@@ -5,7 +5,7 @@ import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { geciciNumara, kuyrukGonder, yedekAl, yedekGeriKoy, yedekHavuzuTamamla } from "./cevrimdisiKuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
 import { api, dugme, el, tartimYazi } from "./ortak.js";
-import { bayatsaMetin, hatDugmeleriniGuncelle, hatDugmesi, hatDurumuSimdi } from "./tazelik.js";
+import { bayatsaMetin, hatDugmeleriniGuncelle, hatDugmesi, hatKilitle, hatDurumuSimdi } from "./tazelik.js";
 import {
   GERI_CEVRIMDISI_MESAJI,
   SAHA_ANAHTARI,
@@ -38,6 +38,7 @@ const s = {
   rozetKap: null,
   gorunur: false,
   cizim: 0,
+  hatId: undefined,
   yeniOp: null,
   yeniIz: null,
   yeniKilit: false,
@@ -876,6 +877,12 @@ async function ciz() {
   }
   s.adlar = adlar;
   const veri = sahaKartVerisi(v, adlar);
+  // Adların çözülmesi ağ yanıtından sonra bitebilir. İlk açılışı ve aynı kartın yenilenmesini kilitleme.
+  const hatId = veri.hatta?.id ?? null;
+  if (s.hatId !== undefined && s.hatId !== hatId) {
+    hatKilitle();
+  }
+  s.hatId = hatId;
   s.kap.textContent = "";
   const kartlar = el("div", "panel-saha-kartlar" + (veri.depoAcik ? " dortlu" : ""));
   kartlar.append(hattaKarti(veri.hatta), siradakiKarti(veri.siradaki), teslimKarti(veri.teslim));
