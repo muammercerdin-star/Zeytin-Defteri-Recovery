@@ -338,7 +338,7 @@ try {
   await ofis.click("#rapor-aralik button[data-tur=hafta]");
   await ofis.waitForFunction(() => document.querySelector("#rapor-aralik button[data-tur=hafta]").getAttribute("aria-pressed") === "true" && document.querySelectorAll("#rapor-tablo tr").length >= 1, null, { timeout: 8000 });
   const ozet = await ofis.textContent("#rapor-ozet");
-  check(ozet.includes("Gelen müşteri") && ozet.includes("64 lt") && ozet.includes("Randıman"), "kayıtlar: gelen, yağ, randıman: " + ozet);
+  check(ozet.includes("Gelen iş") && ozet.includes("64 lt") && ozet.includes("Randıman"), "kayıtlar: gelen, yağ, randıman: " + ozet);
   const raporMetni = await ofis.textContent("#rapor-tablo");
   check(!raporMetni.includes("Örnek Üretici"), "kayıtlarda isim yok");
   const [indirme] = await Promise.all([ofis.waitForEvent("download"), ofis.click("#rapor-indir")]);

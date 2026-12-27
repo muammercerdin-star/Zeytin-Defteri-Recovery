@@ -1,4 +1,4 @@
-// Ofis "Kayıtlar" bölümü: gün gün gelen müşteri, zeytin, işlenen, yağ, randıman, bekleme.
+// Ofis "Kayıtlar" bölümü: gün gün gelen iş, zeytin, işlenen, yağ, randıman, bekleme.
 // Kayıtlarda isim, kod ya da link yoktur. Saf yardımcılar (aralık, süre, CSV) testte DOM'suz çalışır.
 import { api, darasizNotuSayi, dugme, el, kg, litre, randimanGunlerden, yagsizNotu } from "./ortak.js";
 
@@ -57,7 +57,7 @@ function sayiCsv(n) {
 
 /** Excel'in Türkçe ayarıyla açılan CSV: noktalı virgül, ondalık virgül, UTF-8 BOM. */
 export function csvOlustur(veri) {
-  const baslik = ["Gün", "Gelen müşteri", "Gelen zeytin kg", "İşlenen müşteri", "İşlenen zeytin kg", "Çıkan yağ lt", "Randıman (kg zeytin / 1 lt yağ)", "Ort. bekleme dk", "İptal"];
+  const baslik = ["Gün", "Gelen iş", "Gelen zeytin kg", "İşlenen müşteri", "İşlenen zeytin kg", "Çıkan yağ lt", "Randıman (kg zeytin / 1 lt yağ)", "Ort. bekleme dk", "İptal"];
   const satirlar = [baslik];
   const ekle = (g, ad) => {
     const rand = randimanGunlerden([g], { ondalik: 1 }).deger;
@@ -101,6 +101,10 @@ function ciz() {
   const ust = $("rapor-ozet");
   ust.textContent = "";
   const tablo = $("rapor-tablo");
+  const gelen = tablo.closest?.("table")?.tHead?.rows[0]?.cells[1];
+  if (gelen) {
+    gelen.textContent = "Gelen iş";
+  }
   tablo.textContent = "";
   if (!v) {
     return;
@@ -111,7 +115,7 @@ function ciz() {
   const tYagsiz = yagsizNotu(t.yagsiz);
   const tRandMetin = tRand.metin ? tRand.metin + " kg / 1 lt yağ" : "–";
   ust.append(
-    kutu("Gelen müşteri", eskiVar ? String(t.gelen) + "+" : String(t.gelen)),
+    kutu("Gelen iş", eskiVar ? String(t.gelen) + "+" : String(t.gelen)),
     kutu("Gelen zeytin", kg(t.gelen_kg)),
     kutu("İşlenen zeytin", kg(t.islenen_kg), darasizNotuSayi(v.darasiz_sayi)),
     kutu("Çıkan yağ", litre(t.yag_kg)),
@@ -146,7 +150,7 @@ function ciz() {
     tablo.append(tr);
   }
   $("rapor-not").textContent = eskiVar
-    ? "90 günden eski günler yalnız toplam olarak saklanır; o günlerin gelen müşteri, bekleme ve iptal sayısı yoktur."
+    ? "90 günden eski günler yalnız toplam olarak saklanır; o günlerin gelen iş, bekleme ve iptal sayısı yoktur."
     : "Kayıtlarda isim ve kod yoktur; yalnız gün toplamları.";
 }
 

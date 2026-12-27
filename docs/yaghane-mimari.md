@@ -1448,3 +1448,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - Önce `goc-goz-panel.sql`, ardından `goc-sifirla-ortahan.sql` çalıştırılır. `goz_ayar` fabrika ayarını, `sira_goz` gözün sıra ve başlangıç zamanını tutar.
 - Göz yalnız bağlı sıra `isleniyor` durumundaysa ve `baslama` eşleşiyorsa doludur. Başlat öncesinde sıra kimliğiyle alınan seçim, liste yenilendikten sonra kullanılır. Boş bırakılan elle seçime öneri yazılmaz.
+
+## YD64 · Kısa kontrol (zs-101)
+
+- Tahsilat formu açıldıktan sonraki 700 ms boyunca tıklama ve Enter kayıt yapmaz. Hat kilidi 700 ms sürer, düğmeleri yenileyen zamanlayıcıya 50 ms pay eklenir.
+- Teslimde uyarı için yer ayrılır. Geniş ekranda ödeme seçenekleri ve eski borç satırı için hesap özeti düzenlendi. Raporlardaki “Gelen iş” iş sayısını, yer tablosundaki “Müşteri” kişi sayısını gösterir. Hesaplar değişmedi.

@@ -72,7 +72,7 @@ export function bayatsaMetin(simdi = Date.now()) {
 export function hatKilitle(simdi = Date.now()) {
   tz.kilitBitis = Number(simdi) + HAT_KILIT_MS;
   if (typeof setTimeout === "function") {
-    setTimeout(() => hatDugmeleriniGuncelle(), HAT_KILIT_MS);
+    setTimeout(() => hatDugmeleriniGuncelle(), HAT_KILIT_MS + 50);
   }
 }
 

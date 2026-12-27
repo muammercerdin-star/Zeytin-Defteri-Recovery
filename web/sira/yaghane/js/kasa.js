@@ -2650,9 +2650,7 @@ function hesapCiz(s, h) {
   for (const e of h.teslimEngel) {
     engel.append(el("li", null, e));
   }
-  if (h.teslimEngel.length) {
-    alt.append(engel);
-  }
+  alt.append(engel);
   const teslim = dugme(t.gonderiliyor ? "Yazılıyor…" : "Teslim et ve fiş yazdır", "ana", () => teslimGonder(false));
   teslim.id = "teslim-et-yazdir";
   teslim.disabled = t.gonderiliyor || h.teslimEngel.length > 0;
@@ -3723,12 +3721,13 @@ function tahsilatFormu(c, u, oz, kap) {
   kaydet.type = "submit";
   const fazla = el("div", "uyari tahsilat-fazla");
   fazla.setAttribute("role", "status");
+  let acilisKilidi = true;
   const kaydetGuncelle = () => {
     const durum = tahsilatDugmeDurumu(tutar.giris.value);
     const borc = Math.max(0, oz.bakiye);
     const asim = durum.kurus - borc;
     fazla.textContent = asim > 0 ? "Borcu " + tlYaz(borc) + ". " + tlYaz(asim) + " fazla yazdınız." : "";
-    kaydet.disabled = !durum.gecerli;
+    kaydet.disabled = acilisKilidi || !durum.gecerli;
     if (!form.querySelector("[data-tutar-onay]")) {
       kaydet.textContent = durum.metin;
     }
@@ -3744,8 +3743,15 @@ function tahsilatFormu(c, u, oz, kap) {
   });
   form.append(tutar.kutu, sekilKutu, fazla, not.kutu, kaydet, vazgec);
   kaydetGuncelle();
+  setTimeout(() => {
+    acilisKilidi = false;
+    kaydetGuncelle();
+  }, 700);
   form.addEventListener("submit", async (olay) => {
     olay.preventDefault();
+    if (acilisKilidi) {
+      return;
+    }
     const kurus = kurusOku(tutar.giris.value);
     const kayit = tahsilatKaydi(kurus || 0, sec.value, not.giris.value);
     if (kurus === null || kayit.hata) {

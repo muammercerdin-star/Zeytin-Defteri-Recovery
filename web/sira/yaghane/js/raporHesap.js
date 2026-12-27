@@ -981,7 +981,7 @@ export function raporCsvOlustur(ozet, bilgi) {
   satirlar.push([]);
   satirlar.push([
     "Gün",
-    "Gelen müşteri",
+    "Gelen iş",
     "Gelen zeytin kg",
     "İşlenen müşteri",
     "İşlenen zeytin kg",

@@ -427,7 +427,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(kap.hidden, true, "ayar kapatılınca panel tekrar gizlenir");
 }
 
-// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-100, bir satıra bir ifade)
+// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-101, bir satıra bir ifade)
 {
   const gozHesapKaynak = readFileSync(join(jsDir, "gozHesap.js"), "utf8");
   const gozPanelKaynak = readFileSync(join(jsDir, "gozPanel.js"), "utf8");
@@ -438,7 +438,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const yasakSozler = /sıcaklık|sicaklik|\brpm\b|sensör|sensor|canlı veri|canli veri|dekantör|dekantor/i;
   check(!yasakSozler.test(gozHesapKaynak + gozPanelKaynak), "yasaklı terimler (sıcaklık, RPM, sensör, canlı veri, dekantör) yazılmadı");
 
-  check(swKaynak.includes('const SURUM = "zs-100";'), "sw.js sürüm numarası zs-100 değişmedi");
+  check(swKaynak.includes('const SURUM = "zs-101";'), "sw.js sürüm numarası zs-101 değişmedi");
   check(swKaynak.includes('"/yaghane/js/gozHesap.js"') && swKaynak.includes('"/yaghane/js/gozPanel.js"'), "yeni JS dosyaları sw.js listesinde");
   check(panelCssKaynak.includes("html.yeni-panel .goz-izgara"), "panel.css göz kuralları html.yeni-panel ile başlar");
 }

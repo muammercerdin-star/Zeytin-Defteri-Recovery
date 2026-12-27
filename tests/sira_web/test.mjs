@@ -498,7 +498,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     toplam: { gun_sayisi: 2, gelen: 2, iptal: 1, gelen_kg: 550, islenen: 2, islenen_kg: 920, yag_kg: 152.5, yagli_kg: 920, baslayan: 1, bekleme_ms: 1800000 },
   };
   const csv = R.csvOlustur(veri);
-  check(csv.startsWith("\ufeffGün;Gelen müşteri;"), "CSV Excel için BOM ve noktalı virgül");
+  check(csv.startsWith("\ufeffGün;Gelen iş;"), "CSV Excel için BOM ve noktalı virgül");
   const satirlar = csv.trim().split("\r\n");
   esit(satirlar.length, 4, "başlık + 2 gün + toplam");
   esit(satirlar[1], "2026-11-23;2;550;1;300;50;6;30;1", "gün satırı");

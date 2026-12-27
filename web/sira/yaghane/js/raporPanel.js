@@ -588,7 +588,7 @@ function isletmeBolumu(oz, sonuc = null) {
     kartKutusu("Çıkan yağ", yagYaz(iz.yag, oz.yagBirimi), "Birim: " + birimEtiketi(oz.yagBirimi)),
     kartKutusu("Ortalama randıman", randimanYaz(iz.ortalamaRandiman), randAlt),
     kartKutusu(
-      "Gelen müşteri",
+      "Gelen iş",
       String(iz.musteriSayisi),
       String(iz.islenenSayisi) + " iş bitti" + (iz.iptalSayisi > 0 ? " · " + iz.iptalSayisi + " iptal" : "")
     ),
@@ -779,7 +779,7 @@ function gunlukTabloBolumu(oz) {
   const bas = el("tr");
   const basliklar = [
     "Gün",
-    "Gelen müşteri",
+    "Gelen iş",
     "İşlenen zeytin",
     "Çıkan yağ (" + birimEtiketi(oz.yagBirimi) + ")",
     "Randıman",
@@ -811,7 +811,7 @@ function gunlukTabloBolumu(oz) {
   kutu.append(tablo);
   bolum.append(kutu);
   if (oz.isletme.eskiOzetVar) {
-    bolum.append(el("p", "not panel-rapor-dip", "* 90 günden eski günler özet tablosundan gelir; gelen müşteri, bekleme ve iptal ayrı tutulmaz."));
+    bolum.append(el("p", "not panel-rapor-dip", "* 90 günden eski günler özet tablosundan gelir; gelen iş, bekleme ve iptal ayrı tutulmaz."));
   }
   return bolum;
 }
