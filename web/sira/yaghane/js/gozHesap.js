@@ -56,6 +56,12 @@ export function hatOzeti(isler) {
 }
 
 export function ilerleme(s) {
+  if (!s.goz_dolum) {
+    return s.goz_plan + " göz bekliyor";
+  }
+  if (s.goz_dolum === s.goz_plan) {
+    return s.goz_plan + " göz doldu";
+  }
   if (s.goz_dolum > s.goz_plan) {
     return s.goz_dolum + " dolum · plan " + s.goz_plan;
   }

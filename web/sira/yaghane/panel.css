@@ -1877,6 +1877,7 @@ html.yeni-panel #ozet-goz-panel {
   width: 100%;
   order: -2;
   margin-bottom: 10px;
+  padding: 6px;
 }
 @media (min-width: 1200px) {
   html.yeni-panel #ozet-goz-panel:not([hidden]) ~ #ozet-sabah {
@@ -1909,7 +1910,7 @@ html.yeni-panel #ozet-goz-panel {
   }
 
 }
-/* YD68-B */
+/* YD68-C */
 html.yeni-panel .goz-yerlesim,
 html.yeni-panel .goz-izgara,
 html.yeni-panel .goz-isler {
@@ -1921,7 +1922,7 @@ html.yeni-panel .goz-isler {
 }
 html.yeni-panel .goz-yerlesim {
   grid-template-columns: minmax(0, 1.8fr) minmax(325px, 1fr);
-  gap: 14px;
+  gap: 10px;
 }
 html.yeni-panel .goz-izgara {
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1930,7 +1931,7 @@ html.yeni-panel .goz-kart,
 html.yeni-panel .goz-is {
   display: flex;
   gap: 4px;
-  border: 1px solid #cad7cd;
+  border: 2px solid #cad7cd;
   border-radius: 12px;
   padding: 7px;
   font-size: 14px;
@@ -1938,30 +1939,65 @@ html.yeni-panel .goz-is {
   background: #f6f9f6;
   min-width: 0;
 }
+
 html.yeni-panel .goz-kart {
-  flex-direction: column;
-  min-height: 126px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 22px 44px 19px 17px 5px 90px;
+  align-items: center;
+  gap: 1px;
+  padding: 4px;
+  background: white;
 }
-html.yeni-panel .goz-kart strong {
-  color: #4a6652;
+html.yeni-panel .goz-kart b,
+html.yeni-panel .goz-sure {
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 html.yeni-panel .goz-kart b {
   font-size: 16px;
 }
-html.yeni-panel .goz-dolu {
-  background: #fff5db;
-  border-color: #d8bc73;
+html.yeni-panel .goz-sure {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+html.yeni-panel .goz-kart progress {
+  width: 100%;
+  height: 5px;
+  accent-color: #2E7D32;
+}
+html.yeni-panel .goz-kart:not(.goz-dolu) progress,
+html.yeni-panel .goz-duraklatildi progress {
+  visibility: hidden;
+}
+html.yeni-panel .goz-tuslar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: stretch;
+  align-content: start;
+  gap: 2px;
 }
 html.yeni-panel .goz-is {
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  padding: 4px 8px;
+  padding: 5px;
+}
+html.yeni-panel .goz-bilgi {
+  flex: 1 1 120px;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  min-width: 0;
 }
 html.yeni-panel .goz-secili {
   background: #e6f5e4;
-  border-color: #237438;
-  box-shadow: inset 3px 0 #237438;
+  box-shadow: inset 4px 0 #237438;
+  padding-left: 10px;
+}
+html.yeni-panel .goz-secim {
+  color: #21572c;
 }
 html.yeni-panel .goz-baslik,
 html.yeni-panel .goz-soru,
@@ -1973,8 +2009,8 @@ html.yeni-panel .goz-bant {
 }
 html.yeni-panel .goz-baslik {
   justify-content: space-between;
-  min-height: 44px;
-  margin-bottom: 5px;
+  min-height: 32px;
+  margin-bottom: 4px;
 }
 html.yeni-panel .goz-soru strong {
   width: 100%;
@@ -1987,28 +2023,144 @@ html.yeni-panel #ozet-goz-panel button {
   margin: 0;
   font-size: 14px;
 }
-html.yeni-panel #ozet-goz-panel .goz-kart button:first-of-type {
-  margin-top: auto;
+
+html.yeni-panel #ozet-goz-panel .goz-tuslar button {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px;
 }
-html.yeni-panel #ozet-goz-panel .goz-sec {
-  flex: 1;
-  display: grid;
-  text-align: left;
-  justify-items: start;
-  line-height: 1.25;
+html.yeni-panel #ozet-goz-panel .goz-geri {
   background: transparent;
-  color: inherit;
+  border: none;
   box-shadow: none;
-  border: none;
-  font-weight: 400;
-}
-html.yeni-panel #ozet-goz-panel .goz-geri,
-html.yeni-panel #ozet-goz-panel .goz-secim {
-  background: transparent;
-  border: none;
   color: #21572c;
   font-size: 13px;
   text-decoration: underline;
+}
+html.yeni-panel #ozet-goz-panel .goz-soru .ana,
+html.yeni-panel #ozet-goz-panel .goz-sec {
+  background: #fff;
+  color: #21572c;
+  border: 2px solid #53845e;
+}
+html.yeni-panel .goz-renk-1 {
+  border-color: #2E7D32;
+}
+html.yeni-panel .goz-renk-2 {
+  border-color: #1565C0;
+}
+html.yeni-panel .goz-renk-3 {
+  border-color: #AD5700;
+}
+html.yeni-panel .goz-renk-4 {
+  border-color: #6A1B9A;
+}
+html.yeni-panel .goz-renk-5 {
+  border-color: #00796B;
+}
+html.yeni-panel .goz-renk-6 {
+  border-color: #AD1457;
+}
+html.yeni-panel .goz-kart-ust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+}
+html.yeni-panel .goz-no {
+  font-size: 16px;
+  font-weight: 800;
+}
+html.yeni-panel .goz-durum {
+  padding: 2px 5px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #E9EFE7;
+  color: #3C4B41;
+  text-align: center;
+}
+html.yeni-panel .goz-kart.goz-dolu .goz-durum {
+  background: #EAF6E4;
+  color: #1E5E12;
+}
+html.yeni-panel .goz-kart.goz-duraklatildi .goz-durum {
+  background: #FFF4DC;
+  color: #6E4700;
+}
+html.yeni-panel .goz-kart.goz-suresi-doldu .goz-durum {
+  background: #FFE48B;
+  color: #624400;
+}
+html.yeni-panel .goz-svg {
+  width: 100%;
+  display: block;
+  margin: 0;
+  height: 44px;
+}
+html.yeni-panel .goz-svg-dis {
+  fill: #E3EAE1;
+  stroke: #95A598;
+  stroke-width: 2;
+}
+html.yeni-panel .goz-svg-ic {
+  fill: #F5F7F4;
+  stroke: #B7C4B9;
+  stroke-width: 1.5;
+}
+html.yeni-panel .goz-svg-yatak {
+  fill: #7B8B7E;
+}
+html.yeni-panel .goz-svg-mil {
+  stroke: #5A695E;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+html.yeni-panel .goz-svg-kol {
+  stroke: #66776B;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+html.yeni-panel .goz-svg-bicak {
+  fill: #4A594E;
+}
+html.yeni-panel .goz-svg-hamur {
+  fill: #6E5D2C;
+  transform-box: fill-box;
+  transform-origin: center center;
+  transform: scale(0.05, 0.15);
+  opacity: 0;
+}
+
+html.yeni-panel .goz-svg-hamur[data-seviye="100"] {
+  transform: scale(1, 1);
+  opacity: 1;
+}
+html.yeni-panel .goz-svg-kurek {
+  transform-box: fill-box;
+  transform-origin: center center;
+  transform: scaleY(1);
+}
+html.yeni-panel .goz-svg-kurek-ters {
+  transform: scaleY(-0.88);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.yeni-panel .goz-svg-hamur {
+    transition: transform 450ms ease-in-out, opacity 450ms ease-in-out;
+  }
+  html.yeni-panel .goz-dolu:not(.goz-duraklatildi):not(.goz-suresi-doldu) .goz-svg-kurek {
+    transition: transform 4.5s ease-in-out;
+  }
+  html.yeni-panel .goz-kurek-evir .goz-dolu:not(.goz-duraklatildi):not(.goz-suresi-doldu) .goz-svg-kurek {
+    transform: scaleY(-0.88);
+  }
+  html.yeni-panel .goz-kurek-evir .goz-dolu:not(.goz-duraklatildi):not(.goz-suresi-doldu) .goz-svg-kurek-ters {
+    transform: scaleY(1);
+  }
 }
 @media (max-width: 1080px) {
   html.yeni-panel .goz-yerlesim {
@@ -2018,9 +2170,6 @@ html.yeni-panel #ozet-goz-panel .goz-secim {
 @media (max-width: 700px) {
   html.yeni-panel .goz-izgara {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  html.yeni-panel #ozet-goz-panel {
-    padding: 6px;
   }
 }
 

@@ -88,36 +88,152 @@ function gozDugmesi(s, no, tur, metin, sinif, eylem) {
   return b;
 }
 
-function tekGoz(no, goz, isler, giden, salt, simdi) {
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function svgOge(etiket, sinif, oznitelikler = {}) {
+  const oge = document.createElementNS(SVG_NS, etiket);
+  if (sinif) {
+    oge.setAttribute("class", sinif);
+  }
+  for (const [ad, deger] of Object.entries(oznitelikler)) {
+    oge.setAttribute(ad, String(deger));
+  }
+  return oge;
+}
+
+function tekneSvgKur(gozNo) {
+  const kirpId = "goz-hazne-kirp-" + gozNo;
+  const svg = svgOge("svg", "goz-svg", {
+    viewBox: "0 0 200 92",
+    "aria-hidden": "true",
+    focusable: "false",
+  });
+  const defs = svgOge("defs");
+  const clip = svgOge("clipPath", "", { id: kirpId });
+  clip.append(svgOge("rect", "", { x: 18, y: 16, width: 164, height: 60, rx: 30, ry: 30 }));
+  defs.append(clip);
+
+  const disTekne = svgOge("rect", "goz-svg-dis", { x: 10, y: 8, width: 180, height: 76, rx: 38, ry: 38 });
+  const icTekne = svgOge("rect", "goz-svg-ic", { x: 18, y: 16, width: 164, height: 60, rx: 30, ry: 30 });
+
+  const hazneGrup = svgOge("g", "", { "clip-path": "url(#" + kirpId + ")" });
+  const hamur = svgOge("rect", "goz-svg-hamur", { x: 18, y: 16, width: 164, height: 60, rx: 30, ry: 30 });
+  hamur.dataset.seviye = "0";
+  hazneGrup.append(hamur);
+
+  const solYatak = svgOge("rect", "goz-svg-yatak", { x: 4, y: 41, width: 10, height: 10, rx: 3, ry: 3 });
+  const sagYatak = svgOge("rect", "goz-svg-yatak", { x: 186, y: 41, width: 10, height: 10, rx: 3, ry: 3 });
+  const mil = svgOge("line", "goz-svg-mil", { x1: 14, y1: 46, x2: 186, y2: 46 });
+
+  const kurekGrup = svgOge("g", "goz-svg-kurekler");
+  const konumlar = [48, 82, 118, 152];
+  for (let i = 0; i < konumlar.length; i++) {
+    const x = konumlar[i];
+    const ters = i % 2 === 1;
+    const kanat = svgOge("g", ters ? "goz-svg-kurek goz-svg-kurek-ters" : "goz-svg-kurek");
+    kanat.append(
+      svgOge("line", "goz-svg-kol", { x1: x, y1: 24, x2: x, y2: 68 }),
+      svgOge("rect", "goz-svg-bicak", { x: x - 6, y: 22, width: 12, height: 6, rx: 2, ry: 2 }),
+      svgOge("rect", "goz-svg-bicak", { x: x - 6, y: 64, width: 12, height: 6, rx: 2, ry: 2 })
+    );
+    kurekGrup.append(kanat);
+  }
+
+  svg.append(defs, disTekne, icTekne, hazneGrup, solYatak, sagYatak, kurekGrup, mil);
+  return { svg, hamur };
+}
+
+function gozRenkNo(siraNo) {
+  return Math.abs(Math.trunc(Number(siraNo) || 0)) % 6 + 1;
+}
+
+function kartKur(no) {
+  const kart = el("article", "goz-kart");
+  const ust = el("div", "goz-kart-ust");
+  const rozet = el("span", "goz-durum");
+  ust.append(el("strong", "goz-no", "Göz " + no), rozet);
+  const { svg, hamur } = tekneSvgKur(no);
+  const isim = el("b");
+  const saat = el("span", "goz-sure");
+  const cubuk = el("progress");
+  cubuk.setAttribute("aria-label", "Göz " + no + " yoğurma süresi");
+  const tuslar = el("div", "goz-tuslar");
+  kart.append(ust, svg, isim, saat, cubuk, tuslar);
+  return { kart, rozet, hamur, isim, saat, cubuk, tuslar };
+}
+
+function tekGoz(d, no, goz, isler, giden, salt, simdi) {
   const a = goz.atama.find(x => x.goz_no === no);
   const s = a ? isler.find(x => x.id === a.sira_id) : giden;
-  const kart = el("article", "goz-kart" + (a ? " goz-dolu" : ""));
-  kart.append(el("strong", "", "Göz " + no + (a ? "" : " · Boş")));
-  if (!s) {
-    return kart;
+  const ara = a && (durum.veri.ayar?.duraklama || a.bitis_ms == null);
+  const bitti = a && !ara && a.bitis_ms <= simdi;
+  const renk = a && s ? " goz-renk-" + gozRenkNo(s.sira_no) : "";
+  const hal = ara ? " goz-duraklatildi" : bitti ? " goz-suresi-doldu" : "";
+  const sinif = "goz-kart" + (a ? " goz-dolu" : "") + renk + hal;
+  if (d.kart.className !== sinif) {
+    d.kart.className = sinif;
+    d.hamur.dataset.seviye = a ? "100" : "0";
   }
-  kart.append(el("b", "", ad(s)));
-  if (a) {
-    kart.append(el("span", "goz-sure", bitisYazisi(a, simdi)));
+  metinGuncelle(d.rozet, !a ? "Boş" : ara ? "Arada" : bitti ? "Süresi doldu" : "Dolu");
+  metinGuncelle(d.isim, a && s ? ad(s) : "");
+  const saat = a && !ara ? bitisYazisi(a, simdi) : "";
+  metinGuncelle(d.saat, bitti ? saat.slice(0, 5) : saat);
+  if (saat) {
+    // Ham bitiş dolumdan sonraki araları da içerir.
+    const oran = 1 - (a.bitis_ms - simdi) / (goz.sure_dk * 60000);
+    const deger = Math.max(0, Math.min(1, oran));
+    if (d.cubuk.value !== deger) {
+      d.cubuk.value = deger;
+    }
   }
-  if (salt) {
-    return kart;
+  const son = a && goz.atama.filter(x => x.sira_id === a.sira_id).length === 1;
+  const geri = Boolean(a?.dolum_ms && simdi - a.dolum_ms <= 1800000);
+  const imza = JSON.stringify([salt, s?.id, s?.baslama, !!a, a?.dolum_ms, son]);
+  if (d.imza !== imza) {
+    d.imza = imza;
+    d.tuslar.textContent = "";
+    d.geri = null;
+    if (s && !salt) {
+      anaTusKur(d.tuslar, s, no, a, son);
+    }
+  }
+  if (!s || salt) {
+    return;
   }
   if (!a) {
-    kart.append(gozDugmesi(s, no, "doldur", "Doldur", "ana"));
-    return kart;
+    const b = d.tuslar.children[0];
+    const metin = "Doldur: " + ad(s);
+    if (b.textContent !== metin) {
+      metinGuncelle(b, metin);
+      b.setAttribute("aria-label", metin);
+    }
   }
-  const son = goz.atama.filter(x => x.sira_id === s.id).length === 1;
-  kart.append(gozDugmesi(s, no, "bosalt", "Boşaldı", "", son ? () => {
+  if (geri && !d.geri) {
+    d.geri = gozDugmesi(s, no, "geri", "Yanlış göz, geri al", "goz-geri");
+    d.tuslar.append(d.geri);
+  } else if (!geri && d.geri) {
+    d.geri.remove();
+    d.geri = null;
+  }
+  const pasif = Boolean(kilitli(no) || durum.belirsiz || cevrimdisiIsMi(s));
+  for (const b of d.tuslar.children) {
+    if (b.disabled !== pasif) {
+      b.disabled = pasif;
+    }
+  }
+}
+
+function anaTusKur(tuslar, s, no, a, son) {
+  if (!a) {
+    tuslar.append(gozDugmesi(s, no, "doldur", "", "ana"));
+    return;
+  }
+  tuslar.append(gozDugmesi(s, no, "bosalt", "Boşaldı", "", son ? () => {
     durum.soru = a;
     void ciz().then(() => {
       durum.kap.querySelector?.(".goz-soru")?.scrollIntoView({ block: "nearest" });
     });
   } : null));
-  if (a.dolum_ms && simdi - a.dolum_ms <= 1800000) {
-    kart.append(gozDugmesi(s, no, "geri", "Yanlış göz, geri al", "goz-geri"));
-  }
-  return kart;
 }
 
 function sonSoru(kart, s, no) {
@@ -145,18 +261,23 @@ function isSatiri(s, giden, goz, salt) {
   const aktif = s.durum === "isleniyor";
   const secili = giden === s;
   const kart = el("div", "goz-is" + (secili ? " goz-secili" : ""));
+  kart.classList.add("goz-renk-" + gozRenkNo(s.sira_no));
   const secilebilir = aktif && !salt;
   const sec = () => {
     durum.secim = s;
     void ciz();
   };
-  const bilgi = secilebilir ? dugme("", "goz-sec", sec) : el("div");
+  const bilgi = el("div", "goz-bilgi");
   bilgi.append(el("strong", "", ad(s) + " · " + kg(s.kg)));
+  kart.append(bilgi);
   if (aktif) {
     bilgi.append(el("span", "", [ilerleme(s), gozYeri(s, goz)].filter(Boolean).join(" · ")));
     if (secilebilir) {
-      bilgi.setAttribute("aria-pressed", String(secili));
-      bilgi.append(el("span", "goz-secim", secili ? "✓ Göze giden" : "Göze seç"));
+      if (secili) {
+        bilgi.append(el("strong", "goz-secim", "Göze giden mal"));
+      } else {
+        kart.append(dugme("Bunu seç", "goz-sec", sec));
+      }
       kart.addEventListener("click", e => {
         if (!e.target.closest("button")) {
           sec();
@@ -164,7 +285,6 @@ function isSatiri(s, giden, goz, salt) {
       });
     }
   }
-  kart.append(bilgi);
   if (salt || s.gecici) {
     return kart;
   }
@@ -199,6 +319,21 @@ function bantCiz(kap) {
   }
 }
 
+function kurekHareketi() {
+  const { kap, veri } = durum;
+  const simdi = Date.now() + durum.sunucuFarkMs;
+  const donmeli = durum.panel && !document.hidden && !durum.hareket?.matches
+    && !veri.ayar?.duraklama && veri.goz.atama.some(a => a.bitis_ms > simdi);
+  if (!donmeli) {
+    clearInterval(durum.kurekZamanlayici);
+    durum.kurekZamanlayici = null;
+  } else if (!durum.kurekZamanlayici) {
+    const evir = () => kap.classList.toggle("goz-kurek-evir");
+    globalThis.requestAnimationFrame?.(evir);
+    durum.kurekZamanlayici = setInterval(evir, 4500);
+  }
+}
+
 async function ciz() {
   const { kap, veri } = durum;
   const no = ++durum.cizimNo;
@@ -208,6 +343,8 @@ async function ciz() {
   }
   kap.hidden = !gozPaneliAcikMi(veri);
   if (kap.hidden || !durum.ozetGorunur || !veri.goz.akis) {
+    durum.panel = null;
+    kurekHareketi();
     kap.textContent = !kap.hidden && !veri.goz.akis ? "Malaksör güncellemesi bekleniyor" : "";
     durum.soru = null;
     return;
@@ -231,20 +368,58 @@ async function ciz() {
       durum.soru = null;
     }
   }
-  kap.textContent = "";
-  const baslik = el("div", "goz-baslik");
-  baslik.append(el("strong", "", "Malaksör · " + goz.adet + " göz · " + goz.atama.length + " dolu"));
-  if (!salt) {
-    bantCiz(baslik);
+  if (!durum.panel) {
+    kap.textContent = "";
+    const baslik = el("div", "goz-baslik");
+    const alan = el("div", "goz-yerlesim");
+    const izgara = el("div", "goz-izgara");
+    const liste = el("div", "goz-isler");
+    alan.append(izgara, liste);
+    kap.append(baslik, alan);
+    durum.panel = { baslik, izgara, liste, kartlar: [] };
   }
-  const alan = el("div", "goz-yerlesim");
-  const izgara = el("div", "goz-izgara");
+  const panel = durum.panel;
+  const { baslik, izgara, kartlar } = panel;
   const simdi = Date.now() + durum.sunucuFarkMs;
-  for (let i = 1; i <= goz.adet; i++) {
-    izgara.append(tekGoz(i, goz, isler, giden, salt, simdi));
+  while (kartlar.length > goz.adet) {
+    kartlar.pop().kart.remove();
   }
-  const liste = el("div", "goz-isler");
+  for (let i = 1; i <= goz.adet; i++) {
+    if (!kartlar[i - 1]) {
+      const d = kartKur(i);
+      kartlar.push(d);
+      izgara.append(d.kart);
+    }
+    tekGoz(kartlar[i - 1], i, goz, isler, giden, salt, simdi);
+  }
+  const bant = durum.bant?.son > Date.now() ? durum.bant : null;
+  const is = durum.belirsiz || bant;
+  const ustImza = JSON.stringify([salt, goz.adet, goz.atama.length, !!baglantiYok(),
+    is, is && ad(is.s), is && !!kilitli(is.no)]);
+  if (panel.ustImza !== ustImza) {
+    panel.ustImza = ustImza;
+    baslik.textContent = "";
+    baslik.append(el("strong", "", "Malaksör · " + goz.adet + " göz · " + goz.atama.length + " dolu"));
+    if (!salt) {
+      bantCiz(baslik);
+    }
+  }
   const ilk = sira.find(s => s.durum === "sirada");
+  const soru = durum.soru;
+  const listeImza = JSON.stringify([salt, giden?.id, soru, soru && !!(kilitli(soru.goz_no) || durum.belirsiz),
+    ilk && [ilk.id, ilk.sira_no, ilk.kod, ad(ilk), ilk.kg, ilk.gecici],
+    isler.map(s => [s.id, s.baslama, s.sira_no, s.kod, ad(s), s.kg, s.asama, s.gecici, s.bekliyor,
+      s.goz_dolum, s.goz_plan, gozYeri(s, goz)])]);
+  if (panel.listeImza !== listeImza) {
+    panel.listeImza = listeImza;
+    listeCiz(panel.liste, ilk, isler, giden, goz, salt);
+  }
+  kurekHareketi();
+  durum.saat = setTimeout(ciz, 15000);
+}
+
+function listeCiz(liste, ilk, isler, giden, goz, salt) {
+  liste.textContent = "";
   for (const grup of ["Sıradaki", "Havuzda", "Malaksörde"]) {
     const satirlar = grup === "Sıradaki" ? [ilk].filter(Boolean) : isler.filter(s => asama(s) === grup);
     if (satirlar.length) {
@@ -254,9 +429,6 @@ async function ciz() {
       }
     }
   }
-  alan.append(izgara, liste);
-  kap.append(baslik, alan);
-  durum.saat = setTimeout(ciz, 15000);
 }
 
 function metinGuncelle(oge, yeniMetin) {
@@ -454,11 +626,15 @@ function ayarKartiCiz() {
 // ---------------------------------------------------------------- panel.js ve ofis.js dış arayüzü
 
 export function gozPanelKabi() {
+  durum.hareket = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  durum.hareket?.addEventListener?.("change", kurekHareketi);
+  document.addEventListener("visibilitychange", kurekHareketi);
   window.addEventListener?.("online", ciz);
   window.addEventListener?.("offline", ciz);
   const kap = el("section", "kart goz-panel");
   kap.id = "ozet-goz-panel";
   kap.hidden = true;
+  durum.panel = null;
   durum.kap = kap;
   return kap;
 }
