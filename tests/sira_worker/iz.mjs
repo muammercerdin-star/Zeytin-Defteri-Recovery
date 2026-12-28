@@ -343,6 +343,8 @@ async function ortamKur(gocIz = true) {
   const izBaslik = { "X-Anahtar-Izi": anahtarlar.parmakIzi };
   const ortakKantar = await cihazEsle("Ortak kantar tableti", "kantar");
   const ortakHavuz = await cihazEsle("Ortak havuz tableti", "havuz");
+  // YD70 öncesi kurulu anahtarsız havuz cihazı.
+  db.db.prepare("UPDATE cihaz SET anahtarli = 0 WHERE id = ?").run(ortakHavuz.cihazId);
   const ortakDolum = await cihazEsle("Ortak dolum tableti", "dolum");
   await istek("PUT", "/api/yaghane/cihazlar/" + ortakKantar.cihazId + "/ortak", { ortak: 1 }, P);
   await istek("PUT", "/api/yaghane/cihazlar/" + ortakHavuz.cihazId + "/ortak", { ortak: 1 }, P);

@@ -3,6 +3,7 @@
 // Göz, yalnız bağlı sıra hâlâ 'isleniyor' VE sira.baslama = sira_goz.baslama ise doludur; bitir/iptalde silme yazılmaz.
 import { akisYazilari } from "./gozAkis.mjs";
 import { gocGozAkisVar, gocGozVar } from "./sema.mjs";
+import { havuzSonucu } from "./havuz.mjs";
 import { veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 
 export const VARSAYILAN_GOZ_AYAR = {
@@ -312,7 +313,7 @@ async function siraGozAta(request, env, simdi, siraId, yardim, tur = null) {
     )) {
       throw new Hata(409, "CAKISMA", "Bu işlem kimliği başka bir istekte kullanıldı.");
     }
-    return json({ ...kayitli, tekrar: true }, Number(kayit.durum));
+    return json(havuzSonucu(o, { ...kayitli, tekrar: true }), Number(kayit.durum));
   }
   const once = await islemKaydiOku(env.DB, o.yaghane_id, op);
   if (once) {
@@ -391,7 +392,7 @@ async function siraGozAta(request, env, simdi, siraId, yardim, tur = null) {
   );
   try {
     await env.DB.batch(sorgular);
-    return json(sonuc, 200);
+    return json(havuzSonucu(o, sonuc), 200);
   } catch (err) {
     const ileti = String((err && err.message) || "");
     if (tur || /UNIQUE constraint failed:\s*islem_kaydi/i.test(ileti)) {

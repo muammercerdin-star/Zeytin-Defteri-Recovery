@@ -543,6 +543,18 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(kartlar().length, 8, "usta sekiz göz");
   check(secili().classList.contains("usta-sure") && secili().textContent.includes("SÜRESİ DOLDU"), "süresi dolan kart");
   esit(ses, 1, "bir ses");
+  check(kartlar()[2].textContent.includes("Planı doldu"), "dolu plan açıklaması");
+  check(secili().textContent.includes("Sıra " + a.sira_no), "isim altında sıra no");
+  for (const [ek, neden] of [
+    [{ sira: [] }, "İş seçilmedi"],
+    [{ cevrimdisi: true }, "Bağlantı yok"],
+    [{ destek: true }, "Yetki yok"],
+    [{ sira: [{ ...a, goz_dolum: 1, goz_plan: 2, bekliyor: true }] }, "İşlem sürüyor"],
+  ]) {
+    await usta.gozPanelVerisi({ ...veri, ...ek });
+    const bos = kartlar()[2];
+    check(bos.textContent.includes(neden) && bos.querySelectorAll("button")[0].disabled, "pasif doldur " + neden);
+  }
   // YD69 · Boş usta kartında müşteri adı yok, DOLDUR aria-label ad içerir, dolu kartta ad var.
   await usta.gozPanelVerisi({ ...veri, sira: [{ ...a, goz_dolum: 1, goz_plan: 2 }] });
   const bosKart = kartlar()[2];
@@ -627,7 +639,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(kasa.gunSonuAcikMi(), false, "rozet yeni güne taşınmaz");
 }
 
-// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-105, bir satıra bir ifade)
+// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-106, bir satıra bir ifade)
 {
   const gozHesapKaynak = readFileSync(join(jsDir, "gozHesap.js"), "utf8");
   const gozPanelKaynak = readFileSync(join(jsDir, "gozPanel.js"), "utf8");
@@ -639,7 +651,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const yasakSozler = /sıcaklık|sicaklik|\brpm\b|sensör|sensor|canlı veri|canli veri|dekantör|dekantor/i;
   check(!yasakSozler.test(gozHesapKaynak + gozPanelKaynak), "yasaklı terimler (sıcaklık, RPM, sensör, canlı veri, dekantör) yazılmadı");
 
-  check(swKaynak.includes('const SURUM = "zs-105";'), "sw.js sürüm numarası zs-105 değişmedi");
+  check(swKaynak.includes('const SURUM = "zs-106";'), "sw.js sürüm numarası zs-106 değişmedi");
   check(swKaynak.includes('"/yaghane/js/gozHesap.js"') && swKaynak.includes('"/yaghane/js/gozPanel.js"'), "yeni JS dosyaları sw.js listesinde");
   check(panelCssKaynak.includes("html.yeni-panel .goz-izgara"), "panel.css göz kuralları html.yeni-panel ile başlar");
   check(/\.usta-kart b\s*\{[^}]*min-height:\s*1\.1em/.test(stilCssKaynak), "boş ve dolu usta kartlarının boyu aynı");

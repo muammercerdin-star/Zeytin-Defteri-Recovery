@@ -32,7 +32,7 @@ import { DAKIKA, GUN_MS } from "./zaman.mjs";
 export const CIHAZ_KULLANICI_ONEKI = "~cihaz-";
 export const GIZLI_KULLANICI_LIKE = "~%";
 export const CIHAZ_ROLLER = ["ofis", "kantar", "havuz", "dolum", "tv"];
-export const ANAHTARLI_ROLLER = new Set(["ofis", "kantar", "dolum"]);
+export const ANAHTARLI_ROLLER = new Set(["ofis", "kantar", "dolum", "havuz"]);
 export const DAVET_OMRU_MS = 10 * DAKIKA;
 export const DAVET_TEMIZLIK_OMRU_MS = GUN_MS;
 export const IPTAL_OTURUM_OMRU_MS = 30 * GUN_MS;
@@ -529,7 +529,7 @@ async function davetOnayla(request, env, simdi, id, y) {
   let sifreliAnahtar = null;
   if (anahtarli) {
     if (typeof veri.sifreli_anahtar !== "string" || !SIFRELI_ANAHTAR_DESENI.test(veri.sifreli_anahtar)) {
-      throw new y.Hata(400, "GECERSIZ_ISTEK", "Anahtarlı cihaz için şifreli fabrika anahtarı gerekli.");
+      throw new y.Hata(400, "GECERSIZ_ISTEK", d.rol === "havuz" ? "Yeni davet açın." : "Anahtarlı cihaz için şifreli fabrika anahtarı gerekli.");
     }
     sifreliAnahtar = veri.sifreli_anahtar;
   } else if (veri.sifreli_anahtar !== undefined && veri.sifreli_anahtar !== null && veri.sifreli_anahtar !== "") {
@@ -758,15 +758,19 @@ async function kurDurum(request, env, simdi, y) {
     });
   }
   if (d.durum === "onaylandi") {
+    let anahtarli = ANAHTARLI_ROLLER.has(d.rol);
     if (d.cihaz_id) {
-      const c = await env.DB.prepare("SELECT iptal_zaman FROM cihaz WHERE id = ?").bind(d.cihaz_id).first();
+      const c = await env.DB.prepare("SELECT iptal_zaman, anahtarli FROM cihaz WHERE id = ?").bind(d.cihaz_id).first();
       if (!c || c.iptal_zaman !== null) {
         throw new y.Hata(410, "DAVET_GECERSIZ", "Cihaz iptal edildi.");
       }
+      if (d.rol === "havuz") {
+        anahtarli = Number(c.anahtarli) === 1;
+      }
     }
-    const anahtarli = ANAHTARLI_ROLLER.has(d.rol);
     return y.json({
       durum: "onaylandi",
+      ...(d.rol === "havuz" ? { anahtarli } : {}),
       patron_acik_anahtar: d.patron_acik_anahtar,
       anahtar_izi: d.anahtar_izi || null,
       sifreli_anahtar: anahtarli ? d.sifreli_anahtar : null,

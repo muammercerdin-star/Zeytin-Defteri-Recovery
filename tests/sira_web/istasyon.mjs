@@ -313,7 +313,7 @@ function satir(id, durum, ek = {}) {
 }
 
 // ---------------------------------------------------------------- 5) Havuzcu istasyon ekranı (sahte DOM)
-const { istasyonKur } = await yukle("istasyon.js");
+const { istasyonKur, eskiHavuzListesiniSil } = await yukle("istasyon.js");
 function havuzcuDom() {
   const { html, body } = domKur();
   const main = new Oge("main");
@@ -327,7 +327,7 @@ function havuzcuDom() {
   body.append(main, fisAlan);
   return { html, body, main };
 }
-function kurulum(ayar, depo, liste, yenile) {
+function kurulum(ayar, depo, liste, yenile, ek = {}) {
   const dom = havuzcuDom();
   const islemler = [];
   const veri = { gun: GUN, ayar, sira: liste, yaghane: { kisa_ad: "ortahan" } };
@@ -337,6 +337,7 @@ function kurulum(ayar, depo, liste, yenile) {
     veri: () => veri,
     liste: () => liste,
     adOf: async () => "",
+    ...ek,
     islem: (tur, id, yol, govde) => islemler.push({ tur, id, yol, govde }),
     yagBirimi: () => "litre",
     mesaj: () => {},
@@ -350,6 +351,48 @@ function okut(metin) {
 }
 function dugmeBul(metin) {
   return document.getElementById("istasyon").tumu().find((o) => o.tagName === "BUTTON" && o.textContent.startsWith(metin)) || null;
+}
+{
+  const eski = bellekDepo({ zs_son_liste: JSON.stringify({ cihaz: { rol: "havuz" }, ayar: { ucret_kg: 9 } }) });
+  eskiHavuzListesiniSil(eski, "havuz");
+  esit(eski.getItem("zs_son_liste"), null, "geniş liste çevrimdışı açılmaz");
+  const dar = JSON.stringify({ havuz_bicim: 1, cihaz: { rol: "havuz" } });
+  eski.setItem("zs_son_liste", dar);
+  eskiHavuzListesiniSil(eski, "havuz");
+  esit(eski.getItem("zs_son_liste"), dar, "dar liste çevrimdışı korunur");
+  for (const rol of ["ofis", "kantar", "dolum", "tv", null]) {
+    eski.setItem("zs_son_liste", "dokunma");
+    eskiHavuzListesiniSil(eski, rol);
+    esit(eski.getItem("zs_son_liste"), "dokunma", "diğer önbellekler korunur");
+  }
+  const liste = [satir(11, "sirada"), satir(12, "sirada", { kap: "cuval", kasa: 15 })];
+  for (const anahtarli of [false, true]) {
+    const k = kurulum({}, bellekDepo(), liste, null, {
+      adOf: async () => anahtarli ? "Örnek" : "",
+      yerOf: async () => "Deneme",
+      plakaOf: async () => "00 XX 000",
+    });
+    k.veri.cihaz = { rol: "havuz", anahtarli };
+    k.ist.ciz();
+    okut("https://sira.zeytindefteri.tr/s/" + liste[1].token);
+    const ekran = document.getElementById("istasyon");
+    const dogrula = async () => {
+      await new Promise(coz => setImmediate(coz));
+      const metin = ekran.textContent;
+      if (anahtarli) {
+        check(["Örnek", "15 çuval", "400 kg", "Deneme", "00 XX 000", "Sıra 12"].every(x => metin.includes(x)), "isimli havuz özeti");
+      } else {
+        check(metin.includes("Sıra 12") && metin.includes("İsimler için patrondan yeni davet isteyin."), "eski cihaz yönlendirmesi");
+      }
+    };
+    await dogrula();
+    dugmeBul("Evet, başlat").tikla();
+    await dogrula();
+    dugmeBul("Geri al").tikla();
+    await dogrula();
+    esit(k.islemler.map(i => i.tur), ["baslat", "geri"], "fişle başlat ve geri al");
+    dugmeBul("Tamam").tikla();
+  }
 }
 {
   // Ayar kapalıyken (ve göç yokken) DOM'a hiçbir şey eklenmez: bugünkü ekran.

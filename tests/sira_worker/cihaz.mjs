@@ -83,7 +83,7 @@ async function ortamKur(goclu = true) {
     }
     const setCookie = res.headers.get("Set-Cookie") || "";
     const cookie = setCookie ? setCookie.split(";")[0] : "";
-    return { status: res.status, body, cookie, setCookie };
+    return { status: res.status, body, cookie, setCookie, etag: res.headers.get("ETag") };
   }
   async function giris(ad, sifre) {
     const r = await cagir("/api/yaghane/giris", "POST", { kullanici_adi: ad, sifre });
@@ -113,7 +113,7 @@ function dbDokumu(db) {
 }
 
 /** Tam uçtan uca cihaz eşleme yardımcısı (gerçek WebCrypto ECDH + HKDF(salt=gizliParca) + AES-GCM). */
-async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kalici = true, surum = "zs-40" }) {
+async function cihazEsle(o, patronCerez, { ad, rol, sir, eski = false, kisaAd = "ortahan", kalici = true, surum = "zs-40" }) {
   const pCift = await ecdhAnahtarUret();
   const gizliParca = yeniGizliParca();
   const d1 = await o.cagir("/api/yaghane/cihazlar/davet", "POST", { ad, rol, patron_acik_anahtar: pCift.acik }, patronCerez);
@@ -137,10 +137,25 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   const on1 = await o.cagir("/api/yaghane/cihazlar/davet/" + d1.body.id + "/onayla", "POST", onayGovde, patronCerez);
   check(on1.status === 200 && on1.body.durum === "onaylandi", "patron onayladı: " + rol);
 
+  if (eski) {
+    // Eski sürümün onayladığı fakat henüz tamamlanmamış davet.
+    o.db.db.prepare("UPDATE cihaz SET anahtarli=0 WHERE id=(SELECT cihaz_id FROM davet WHERE id=?)").run(d1.body.id);
+    o.db.db.prepare("UPDATE davet SET sifreli_anahtar=NULL WHERE id=?").run(d1.body.id);
+  }
   const dur = await o.cagir("/api/kur/durum", "POST", { belirtec: d1.body.belirtec, eslesme_jetonu: e1.body.eslesme_jetonu });
   check(dur.status === 200 && dur.body.durum === "onaylandi", "cihaz onayı gördü: " + rol);
   let cozulenSir = null;
-  if (d1.body.anahtarli) {
+  if (rol === "havuz") {
+    esit(d1.body.anahtarli, true, "yeni havuz daveti anahtarlı");
+    esit(dur.body.anahtarli, !eski, "onayda kayıtlı cihaz bayrağı");
+  }
+  if (d1.body.anahtarli && !eski) {
+    if (rol === "havuz") {
+      const yanlis = await anahtarPaketiAc(cCift.gizli, dur.body.patron_acik_anahtar, dur.body.sifreli_anahtar, {
+        gizliParca, kisaAd, davetId: d1.body.id, cihazAcik: cCift.acik, beklenenIz: await iz(yeniSir(), kisaAd),
+      });
+      check(!yanlis, "yanlış izle havuz anahtarı açılamaz");
+    }
     cozulenSir = await anahtarPaketiAc(cCift.gizli, dur.body.patron_acik_anahtar, dur.body.sifreli_anahtar, {
       gizliParca,
       kisaAd,
@@ -243,12 +258,15 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   const haz = await o.cagir("/api/yaghane/cihazlar/davet/1/hazirla", "POST", { patron_acik_anahtar: "A".repeat(87) }, patron);
   esit(haz.status, 404, "S1: /davet/:id/hazirla ucu yok (404)");
 
-  // Anahtarsız fabrikada dolum daveti 409 ANAHTAR_YOK, havuz daveti 201
+  // Anahtarsız fabrikada dolum daveti 409 ANAHTAR_YOK, havuz daveti de aynı kuralda
   const pCift0 = await ecdhAnahtarUret();
   const dAnahtarsiz = await o.cagir("/api/yaghane/cihazlar/davet", "POST", { ad: "Dolum 1", rol: "dolum", patron_acik_anahtar: pCift0.acik }, patron);
   esit(dAnahtarsiz.status, 409, "anahtar olmadan dolum daveti 409");
   esit(dAnahtarsiz.body.hata, "ANAHTAR_YOK", "hata ANAHTAR_YOK");
 
+  const havuzYok = await o.cagir("/api/yaghane/cihazlar/davet", "POST",
+    { ad: "Havuz", rol: "havuz", patron_acik_anahtar: pCift0.acik }, patron);
+  esit(havuzYok.status, 409, "anahtar olmadan havuz daveti reddedildi");
   // Fabrika anahtarı oluştur
   const sir = yeniSir();
   const parola = parolaYaz(sir);
@@ -295,7 +313,7 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   esit([dRedRow.patron_acik_anahtar, dRedRow.cihaz_acik_anahtar, dRedRow.sifreli_anahtar, dRedRow.eslesme_ozet], [null, null, null, null], "reddedilen davette anahtarlar NULL");
   esit((await o.cagir("/api/kur/esles", "POST", { belirtec: dLock.body.belirtec, cihaz_acik_anahtar: c2.acik })).status, 410, "reddedilen davet tekrar kullanılamaz");
 
-  // Havuz davetine şifreli anahtar gönderilemez (400)
+  // Havuz daveti şifreli anahtar gerektirir (400)
   const pHav = await ecdhAnahtarUret();
   const dHav = await o.cagir("/api/yaghane/cihazlar/davet", "POST", { ad: "Havuz 0", rol: "havuz", patron_acik_anahtar: pHav.acik }, patron);
   const cHav = await ecdhAnahtarUret();
@@ -303,10 +321,11 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   const hYanlis = await o.cagir(
     "/api/yaghane/cihazlar/davet/" + dHav.body.id + "/onayla",
     "POST",
-    { patron_acik_anahtar: pHav.acik, sifreli_anahtar: "1." + "A".repeat(64) },
+    { patron_acik_anahtar: pHav.acik },
     patron
   );
-  esit(hYanlis.status, 400, "havuz rolü şifreli anahtar kabul etmez (400)");
+  esit(hYanlis.status, 400, "havuz zarf olmadan onaylanmaz");
+  esit(hYanlis.body.mesaj, "Yeni davet açın.", "yeniden davet uyarısı");
   await o.cagir("/api/yaghane/cihazlar/davet/" + dHav.body.id + "/reddet", "POST", {}, patron);
 
   // Tam uçtan uca dolum cihazı kurulumu + D1 gizlilik dökümü
@@ -510,6 +529,83 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   esit(Number(kalanOturum.n), 0, "iptalden 30 gün sonra ölü cihaz oturumları silindi");
 }
 
+// YD70-A · Aynı fabrika, aynı veri, gerçek HTTP cevapları.
+{
+  const o = await ortamKur();
+  for (const g of [
+    "kabul", "arac", "iz", "dolum", "dolum-2", "duzeltme-sebep", "durakla-2",
+    "kasa-acilis", "stok-2", "hak-tank", "iz-para", "destek-talep", "sorgu-yuku",
+  ]) {
+    o.db.exec(readFileSync(join(root, "cloud/zeytin-sira/goc-" + g + ".sql"), "utf8"));
+  }
+  const db = o.db.db;
+  db.exec("UPDATE kullanici SET patron=1 WHERE kullanici_adi='ofis1'");
+  const patron = await o.giris("ofis1", "ofis-sifresi-1");
+  const hesap = await o.giris("havuz1", "havuz-sifresi-1");
+  const sir = yeniSir();
+  await o.cagir("/api/yaghane/anahtar", "PUT", { iz: await iz(sir, "ortahan") }, patron);
+  const cihaz = {};
+  for (const rol of ["ofis", "kantar", "dolum", "tv", "havuz"]) {
+    cihaz[rol] = (await cihazEsle(o, patron, { ad: rol, rol, sir })).cerez;
+  }
+  const eski = await cihazEsle(o, patron, { ad: "Eski", rol: "havuz", sir, eski: true });
+  const gun = (cerez, etag) => o.cagir("/api/yaghane/gun", "GET", undefined, cerez, etag ? { "If-None-Match": etag } : {});
+  const yeni = await o.cagir("/api/yaghane/sira", "POST", { op_id: "yd70-ekle", kg: 500, kasa: 4 }, patron);
+  esit(yeni.status, 201, "örnek sıra");
+  const id = yeni.body.id;
+  const key = await veriAnahtari(sir, "ortahan");
+  const kart = await kayitSifrele(key, "ortahan", "uretici", "yd70-u", { tel: "5".repeat(10), tel_onay: true });
+  const cari = await kayitSifrele(key, "ortahan", "cari_hareket", "yd70-c", { tur: "veresiye", borc: 99173 });
+  db.prepare("INSERT INTO uretici(yaghane_id,veri_sifreli,olusturma,op_id) VALUES(1,?,?,?)").run(kart, T0, "yd70-u");
+  db.prepare("INSERT INTO cari_hareket(yaghane_id,uretici_id,sira_id,zaman,veri_sifreli,op_id) VALUES(1,1,?,?,?,?)")
+    .run(id, T0, cari, "yd70-c");
+  db.exec("UPDATE yaghane SET ucret_kg=37, bidon5_kurus=8217, bidon_yesil_kurus=9921, kasa_acik=1");
+  db.prepare("UPDATE sira SET ucret_kg=37, uretici_id=1, brut_kg=600, dara_kg=100, ad_sifreli=? WHERE id=?")
+    .run(await adSifrele(await adAnahtari(sir, "ortahan"), "ortahan", "Deneme"), id);
+  const yasak = /ucret|kurus|fiyat|hak_|tutar|cari|borc|veresiye|tel|sms|stok|uretici|not|destek|sezon|kasa_|veri_sifreli/;
+  function tara(x) {
+    if (!x || typeof x !== "object") {
+      return x !== kart && x !== cari;
+    }
+    return Object.entries(x).every(([k, v]) => !yasak.test(k) && tara(v));
+  }
+  for (const cerez of [cihaz.ofis, cihaz.kantar, hesap, cihaz.tv, cihaz.dolum]) {
+    const r = await gun(cerez);
+    esit(r.status, 200, "diğer roller günlük yanıtı");
+    check(!r.body.havuz_bicim && r.body.ben && r.body.ozet && r.body.ayar.kasa_acik, "geniş sözleşme korunur");
+    if (cerez !== cihaz.dolum) {
+      check(r.body.ayar.ucret_kg === 37 && r.body.sira[0].ucret_kg === 37, "önceki ücret alanları korunur");
+    } else {
+      check(!r.body.ayar.ucret_kg && !r.body.sira[0].ucret_kg, "dolum fiyat sınırı korunur");
+    }
+  }
+  const ilk = await gun(cihaz.havuz);
+  esit(ilk.status, 200, "havuz tam liste");
+  check(tara(ilk.body) && ilk.body.havuz_bicim === 1, "havuzda mali ve kişisel ek yok");
+  const satir = ilk.body.sira[0];
+  check(satir.ad_sifreli && satir.token && satir.kod && satir.kasa === 4, "ad, fiş ve adet var");
+  check(["kap", "brut_kg", "dara_kg", "ara_kg", "plaka_sifreli", "yer_sifreli"].every(k => k in satir), "tartım ve yer alanları");
+  const eskiGun = await gun(eski.cerez);
+  check(tara(eskiGun.body) && !eskiGun.body.cihaz.anahtarli && !eskiGun.body.sira[0].ad_sifreli, "eski cihaz isimsiz açılır");
+  check(ilk.etag?.includes(".h1a"), "havuz biçim etiketi");
+  esit((await gun(cihaz.havuz, ilk.etag.replace(".h1a", ""))).status, 200, "eski etiket yenilenir");
+  esit((await gun(cihaz.havuz, ilk.etag)).status, 304, "güncel etiket");
+  const yol = "/api/yaghane/sira/" + id;
+  const baslat = op_id => o.cagir(yol + "/baslat", "POST", { op_id }, cihaz.havuz);
+  for (const [op, kod] of [["yd70-bas", 200], ["yd70-bas", 200], ["yd70-iki", 409], ["yd70-iki", 409]]) {
+    const r = await baslat(op);
+    check(r.status === kod && tara(r.body), "başlat, tekrar ve çakışma güvenli");
+  }
+  const son = await gun(cihaz.havuz, ilk.etag);
+  check(son.status === 200 && son.etag !== ilk.etag && tara(son.body), "değişince yeniden tam liste");
+  const kirli = JSON.stringify({ id, ucret_kg: 37, cari: { veri_sifreli: cari } });
+  db.prepare("INSERT INTO islem_kaydi(yaghane_id,op_id,durum,sonuc,zaman) VALUES(1,?,200,?,?)").run("yd70-baska", kirli, T0);
+  const tekrar = await baslat("yd70-baska");
+  check(tekrar.body.tekrar && tara(tekrar.body), "başka işlem sonucundan ücret taşınmaz");
+  const goz = await o.cagir(yol + "/goz", "PUT", { op_id: "yd70-baska" }, cihaz.havuz);
+  check(goz.body.tekrar && tara(goz.body), "göz tekrarında ücret taşınmaz");
+}
+
 // YD69 · Eşleştirilmiş havuz cihazıyla gerçek Worker yolunu dene.
 {
   const o = await ortamKur(true);
@@ -519,6 +615,8 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   esit(pk.status, 201, "patron1 açıldı");
   const patron = await o.giris("patron1", "patron-sifresi-1");
   const sir = yeniSir();
+  const anahtar = await o.cagir("/api/yaghane/anahtar", "PUT", { iz: await iz(sir, "ortahan") }, patron);
+  esit(anahtar.status, 200, "havuz için anahtar hazır");
   const cHavuz = await cihazEsle(o, patron, { ad: "Havuz 1", rol: "havuz", sir });
   let sayac = 0;
   const op = () => "yd69-deneme-" + ++sayac;
@@ -558,6 +656,12 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, kisaAd = "ortahan", kal
   esit((await bitir()).status, 403, "yalnız kimlikle de iki göz bitirilemez");
   const bosalt = await post(id + "/goz/bosalt", { baslama: o.zaman(), goz_no: 2 });
   esit(bosalt.status, 200, "ikinci göz boşaldı");
+  const geri = await post(id + "/goz/geri", { baslama: o.zaman(), goz_no: 2 });
+  esit(geri.status, 200, "havuz cihazı boşaltmayı geri alır");
+  const gun = await o.cagir("/api/yaghane/gun", "GET", undefined, cHavuz.cerez);
+  esit(gun.body.goz.atama.length, 2, "dar yanıtta açık gözler");
+  const yeniden = await post(id + "/goz/bosalt", { baslama: o.zaman(), goz_no: 2 });
+  esit(yeniden.status, 200, "geri alınan göz tekrar boşalır");
   esit((await bitir({ ...kontrol, kg: 501 })).status, 409, "eski kilo ile bitmez");
   const op_id = op();
   esit((await bitir({ ...kontrol, op_id })).status, 200, "tek göz");

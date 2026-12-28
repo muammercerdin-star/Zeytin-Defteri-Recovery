@@ -3,10 +3,10 @@ import { asama, gozYeri } from "./gozHesap.js";
 import { yeniKap, yeniBilgi } from "./bidon.js";
 // Havuzcu ekranı (telefon): yeni müşteri, Başlat, tek dokunuş Bitti, sonradan yağ kg, ↑↓, iptal. İnternet giderse işlemler
 // kuyruğa girer, ekranda hemen görünür, bağlantı gelince sırayla gönderilir.
-import { adCoz } from "./anahtar.js";
+import { adCoz, plakaCoz, yerCoz } from "./anahtar.js";
 import { etiketYazdir, fisYazdir, sonucFisiYazdir } from "./fis.js";
 import { bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
-import { istasyonKur } from "./istasyon.js";
+import { eskiHavuzListesiniSil, istasyonKur } from "./istasyon.js";
 import { yagciIstasyonKur } from "./yagciIstasyon.js";
 import { Kuyruk, YedekKodlar, islemKimligi, yerelGorunum } from "./kuyruk.js";
 import { yeniMusteriGovdesi } from "./musteri.js";
@@ -128,13 +128,15 @@ async function yukle() {
       yardimVerisi(r.body);
     }
     // YD18.2 güvenlik: destek: true bilgisi localStorage'a yazılmaz.
-    if (r.body.destek !== true) {
+    if (r.body.destek !== true && (cihaz?.rol !== "havuz" || r.body.havuz_bicim === 1)) {
       d.setItem("zs_son_liste", JSON.stringify(onbellekDestekTemizle(r.body)));
     }
     defter().temizle();
     if (durum.anahtarDurumu === null || durum.anahtarIzi !== r.body.ayar.anahtar_izi) {
       durum.anahtarIzi = r.body.ayar.anahtar_izi;
       const a = await cihazAnahtari(d, r.body.yaghane.kisa_ad, r.body.ayar.anahtar_izi);
+      durum.plaka = a.plaka;
+      durum.yer = a.yer;
       durum.anahtar = a.anahtar;
       durum.listeHam = a.liste || null;
       durum.personelAnahtar = a.personel || null;
@@ -144,7 +146,9 @@ async function yukle() {
     yedekTamamla();
     // Maske özelliğinden önce eklenmiş aktif müşterilerin liste maskesini arka planda tamamla.
     durum.maskeDenenen = durum.maskeDenenen || new Set();
-    maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
+    if (cihaz?.rol !== "havuz") {
+      maskeleriTamamla(r.body.sira, adOf, durum.listeHam, durum.maskeDenenen).catch(() => {});
+    }
     if (durum.nobetEkran) {
       await durum.nobetEkran.verisi(r.body, durum.anahtarDurumu);
     }
@@ -175,6 +179,8 @@ async function yukle() {
       const a = await cihazAnahtari(d, durum.veri.yaghane.kisa_ad, durum.veri.ayar.anahtar_izi).catch(() => null);
       if (a) {
         durum.anahtarIzi = durum.veri.ayar.anahtar_izi;
+        durum.plaka = a.plaka;
+        durum.yer = a.yer;
         durum.anahtar = a.anahtar;
         durum.listeHam = a.liste || null;
         durum.personelAnahtar = a.personel || null;
@@ -225,6 +231,9 @@ function anahtarUyarisi() {
 }
 
 async function adOf(s) {
+  if (durum.veri?.cihaz?.rol === "havuz" && !durum.veri.cihaz.anahtarli) {
+    return "";
+  }
   if (!s.ad_sifreli || !durum.anahtar) {
     return "";
   }
@@ -855,6 +864,7 @@ function cikisOnaySifirla() {
 function basla() {
   qrAnahtariniAl();
   const kilitli = kilitliCihazRoluOku(d);
+  eskiHavuzListesiniSil(d, kilitli);
   if (kilitli === "havuz" || kilitli === "dolum") {
     document.documentElement.classList.add("cihaz-oturumu", "cihaz-rol-" + kilitli);
   }
@@ -863,6 +873,8 @@ function basla() {
     veri: () => durum.veri,
     liste: () => (durum.veri ? yerelGorunum(durum.veri.sira, kuyruk.liste(), Date.now()) : []),
     adOf,
+    plakaOf: s => plakaCoz(durum.plaka, durum.veri.yaghane.kisa_ad, s.plaka_sifreli),
+    yerOf: s => yerCoz(durum.yer, durum.veri.yaghane.kisa_ad, s.yer_sifreli),
     yenile: yukle,
     agYok: () => !durum.cevrimici,
     islem,

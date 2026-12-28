@@ -504,11 +504,11 @@ Bu sözleşme hem web paneli hem de ilerideki Android patron uygulaması (**YD11
   2. Yeni cihaz geçici `(C_priv, C_pub)` üretip `POST /api/kur/esles` ile `C_pub`'ı gönderir (ilk açık anahtar kilitlenir).
   3. İki taraf da 4 haneli eşleşme kodunu (SAS) gösterir:
      `SHA-256("zeytin-sira-eslesme|" + P_pub + "|" + C_pub)` ilk 4 bayt big-endian `% 10000` → `"XX · YY"`.
-  4. `ofis`, `kantar`, `dolum` (`anahtarli = 1`) için ortak sır `Z = ECDH(P_priv, C_pub)` (256 bit),
+  4. `ofis`, `kantar`, `dolum` ve YD70-A’dan itibaren yeni `havuz` (`anahtarli = 1`) için ortak sır `Z = ECDH(P_priv, C_pub)` (256 bit),
      aktarım anahtarı `K = HKDF-SHA256(IKM = Z, salt = raw32(gizli), info = "zeytin-sira/eslesme/" + kisa_ad + "/" + davet_id + "|" + P_pub + "|" + C_pub)` → AES-GCM-256.
      `AAD = "zeytin-sira-anahtar|" + kisa_ad + "|" + davet_id + "|" + P_pub + "|" + C_pub`.
      `sifreli_anahtar = "1." + b64u(iv(12) || ct(20) || tag(16))`.
-  5. `havuz` ve `tv` (`anahtarli = 0`) anahtar almaz; `sifreli_anahtar` üretilmez ve sunucu tarafından kabul edilmez.
+  5. `tv` (`anahtarli = 0`) anahtar almaz. `sifreli_anahtar` üretilmez ve sunucu tarafından kabul edilmez.
   6. Sekme yenilenirse veya `P_priv`/`gizli` RAM'de yoksa davet onaylanamaz; reddedilip yeni davet açılır.
   7. Tamamlanınca (`/api/kur/tamamla`), reddedilince veya 10 dakika dolunca `patron_acik_anahtar`, `cihaz_acik_anahtar`,
      `sifreli_anahtar` ve `eslesme_ozet` sütunları `NULL` yapılır.
@@ -525,7 +525,7 @@ Bu sözleşme hem web paneli hem de ilerideki Android patron uygulaması (**YD11
   - Cevap `200`: `{ "davetler": [{ "id": 12, "ad": "Dolum tableti 1", "rol": "dolum", "anahtarli": true, "durum": "bekliyor", "olusturma": 1700000000000, "bitis": 1700000600000, "patron_acik_anahtar": "…", "cihaz_acik_anahtar": "…" }] }` (yalnız süresi dolmamış etkin davetler).
   - Not: Açık panel aynı bekleyen listeyi 15 sn `/api/yaghane/gun` cevabındaki `bekleyen_davetler` alanında da alır.
 - **`POST /api/yaghane/cihazlar/davet/:id/onayla`**
-  - İstek: `{ "patron_acik_anahtar": "<87 krk b64u>", "sifreli_anahtar": "1.<b64u>" }` (`havuz`/`tv` için `sifreli_anahtar` gönderilmez).
+  - İstek: `{ "patron_acik_anahtar": "<87 krk b64u>", "sifreli_anahtar": "1.<b64u>" }` (`tv` için `sifreli_anahtar` gönderilmez).
   - Cevap `200`: `{ "ok": true, "id": 12, "cihaz_id": 5, "durum": "onaylandi" }`. `olay` tablosuna `CIHAZ_EKLENDI` yazılır.
   - Hatalar: `400 GECERSIZ_ISTEK`, `404 YOK`, `409 DAVET_GECERSIZ`, `409 ANAHTAR_UYUSMAZ`.
 - **`POST /api/yaghane/cihazlar/davet/:id/reddet`**
@@ -558,7 +558,7 @@ Tüm cihaz oturumları kullanıcı yönetimi, anahtar, kurtarma kartı, destek i
 
 - **`ofis`:** ofis günlük iş, rapor, ayar (`yonetim_patron` geçerli), üretici, cari, kasa, gün sonu, stok, bakım, SMS.
 - **`kantar`:** `GET /gun`, `POST /hata`, `POST /sira`, `POST /yedek`, `PUT /sira/:id/maske`, `POST /sira/:id/{tartim,parca,duzelt,iptal,tasi,geri}`, `GET/POST/PUT /uretici`, `POST /sms/kayit`.
-- **`havuz` (en az yetki):** yalnız `GET /gun`, `POST /hata`, `POST /sira/:id/baslat`, `POST /sira/:id/geri` (`beklenen = 'isleniyor'`).
+- **`havuz`** cihazı günlük listeyi okur, hata bildirir, başlatır ve başlatmayı geri alır. Nöbet, göz ve sınırlı bitirme izinleri YD15, YD68 ve YD69 bölümlerinde açıklanır.
 - **`dolum` (en az yetki):** yalnız `GET /gun`, `POST /hata`, `PUT /sira/:id/maske`, `POST /sira/:id/bitti`, `POST /sira/:id/yag`, `POST /sira/:id/duzelt` (yalnız `yag_kg`/`asit`), `POST /sira/:id/geri` (`teslim`/`iptal` hariç).
 - **`tv`:** yalnız `GET /gun`, `POST /hata`.
 
@@ -1498,3 +1498,10 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 - Malaksör istasyonu açık ayarda seçilir. Kilitli havuz cihazında yalnız Havuz ve Malaksör arasında geçilir. Tablet, seçimi ve göz başına son ses verilen dolumu yerel tutar.
 - Ofis ve usta aynı göz isteklerini, kilidi, işlem kimliğiyle tekrarı ve 12 saniyelik geri alma bandını kullanır. Usta ekranında bağlantı yokken işlem yapılmaz.
 - YD68-A’daki havuz cihazı bitirme kısıtı daraltıldı. Sunucu yalnız açık ayarda, en çok bir açık gözü olan iş için işlem kimliğini ve varsa sayısal başlama ile kilo kontrolünü kabul eder. Yeni rol veya şema değişikliği yoktur.
+
+## YD70-A · Havuz cihazında isim ve veri sınırı (zs-106)
+
+- Yalnız havuz cihazının günlük yanıtı iç içe izin listesiyle kurulur. Sıra satırındaki `kasa` kap adedidir. Mali bilgiler, üretici bağlantısı ve iletişim ayrıntıları gönderilmez. Kod ve token yerel fiş eşleşmesi için kalır. Sıra ve göz işlemlerinin kayıtlı yanıtları da süzülür.
+- Havuz ETag’inde `h1` veya anahtarlı cihazda `h1a` vardır. İlk açılışta eski geniş havuz listesi silinir. `havuz_bicim: 1` taşıyan yeni liste çevrimdışı okunur. Geçişten sonraki ilk tam okuma bağlantı ister. Göç ve ek günlük sorgu yoktur.
+- Yeni davet kantar gibi şifreli zarf ve doğrulanmış iz ister. Zarfsız onay 400 döner. Onaylanmış havuz davetinde cihazın kayıtlı bayrağı kullanılır. Anahtarsız cihaz sıra numarasıyla çalışır ve yeni davet yönlendirmesi gösterir.
+- Ad, plaka ve yer tarayıcıda çözülür. Usta ekranında boş göz kartı pasifse nedeni görünür. Telefonda gözler başlıktan bağımsız kayar. Başlatma, geri alma, göz ve bitirme uçları değişmedi.

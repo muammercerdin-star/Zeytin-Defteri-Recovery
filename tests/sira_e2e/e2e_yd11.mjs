@@ -7,8 +7,7 @@
 //      patron "Onayla" der; yeni cihaz kurulumu tamamlayıp havuzcu/dolum ekranına açılır.
 //   3) Yeni dolum cihazı fabrika anahtarını uçtan uca alır, yerel depoda saklar ve müşteri adını çözer;
 //      ekranda giriş, çıkış ve istasyon seçici görünmez.
-//   4) İkinci yeni cihaz bağlamı "Havuz tableti 1" (havuz) olarak eşleşir: fabrika anahtarı almaz ve isimler
-//      gizli kalır.
+//   4) İkinci yeni cihaz bağlamı "Havuz tableti 1" (havuz) olarak eşleşir: anahtarı alır ve okutulan adı çözer.
 //   5) Patron Cihazlar listesinden dolum cihazını iptal eder: cihaz sonraki istekte 401 CIHAZ_IPTAL alır,
 //      yerel anahtarı (zs_anahtar_*) siler ve /kur/?iptal=1 hoş geldin ekranına döner.
 import { createRequire } from "node:module";
@@ -160,15 +159,29 @@ try {
   await dolum.fill("#istasyon .okutma-giris", mBody.kod);
   await dolum.waitForSelector("#istasyon .istasyon-ad");
   await dolum.waitForFunction(() => (document.querySelector("#istasyon .istasyon-ad")?.textContent || "").includes("Ayşe Demir"));
-  check(true, "dolum cihazı müşteri adını (Ayşe Demir) çözdü");
+  check(true, "dolum cihazı müşteri adını çözdü");
 
-  // ------------------------------------------------ 3) Havuz cihazı eşleşme: anahtar yok, isim gizli
+  // ------------------------------------------------ 3) Havuz cihazı eşleşme: anahtar ve isim çözümü
   const havuzCtx = await tarayici.newContext({ viewport: { width: 412, height: 915 }, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
   const havuz = await davetVeEsle(patron, havuzCtx, "Havuz tableti 1", "havuz");
   const havuzAnahtar = await havuz.evaluate(() => window.localStorage.getItem("zs_anahtar_ornekyaghane"));
-  check(havuzAnahtar === null, "havuz cihazı anahtar almaz");
-  const havuzMetin = await havuz.evaluate(() => document.body.textContent || "");
-  check(!havuzMetin.includes("Ayşe Demir"), "havuz cihazında müşteri adı görünmez");
+  check(havuzAnahtar === parola, "havuz cihazı anahtarı aldı");
+  await havuz.waitForSelector("#istasyon input");
+  await havuz.fill("#istasyon input", mBody.kod);
+  await havuz.press("#istasyon input", "Enter");
+  await havuz.waitForSelector(".havuz-kimlik .istasyon-ad");
+  await havuz.waitForFunction(() => document.querySelector(".havuz-kimlik .istasyon-ad")?.textContent === "Ayşe Demir");
+  check(await havuz.isVisible(".havuz-kimlik"), "okutulan müşteri adı görünür");
+
+  // Uygulama dosyaları yerel sunucudan, günlük liste yalnız cihaz deposundan.
+  await havuz.route("**/api/yaghane/gun", route => route.abort());
+  await havuz.reload();
+  await havuz.waitForSelector("#istasyon .okutma-giris");
+  await havuz.fill("#istasyon .okutma-giris", mBody.token);
+  await havuz.press("#istasyon .okutma-giris", "Enter");
+  await havuz.waitForFunction(() => document.querySelector(".havuz-kimlik small")?.textContent.startsWith("Sıra "));
+  check(await havuz.isVisible(".havuz-kimlik"), "saklı dar listeyle fişten ad çözülür");
+  await havuz.unroute("**/api/yaghane/gun");
 
   // ------------------------------------------------ 4) İptal ve yeniden hoş geldin ekranı (/kur/?iptal=1)
   const iptalDugme = patron.locator('#cihaz-liste .cihaz-satir:has-text("Dolum tableti 1") [data-cihaz-iptal]');

@@ -60,6 +60,9 @@ function oturumEtagAnahtari(o) {
     o.cihaz_id ? "c" + o.cihaz_id + (o.cihaz_rol || "") + (o.cihaz_ortak ? "o1" : "o0") : "c0",
     o.nobet && o.nobet.id ? "n" + o.nobet.id : "n0",
   ];
+  if (o.cihaz_rol === "havuz") {
+    parcalar.push(o.cihaz_anahtarli ? "h1a" : "h1");
+  }
   return parcalar.join(".");
 }
 

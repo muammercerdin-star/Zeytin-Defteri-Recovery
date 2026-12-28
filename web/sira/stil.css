@@ -989,3 +989,65 @@ dialog.bitir-onay button {
     padding: 6px;
   }
 }
+
+.havuz-davet {
+  font-size: 14px;
+  text-align: center;
+  background: #fff3da;
+  padding: 6px;
+  order: -1;
+  margin-bottom: 6px;
+}
+.havuz-kimlik {
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+.havuz-kimlik .istasyon-ad {
+  display: block;
+  font-size: clamp(34px, 9vw, 54px);
+  font-weight: 900;
+  line-height: 1.15;
+}
+.havuz-kimlik small, .usta-kart small, .usta-secimler small {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+.usta-kart b, .usta-secimler b {
+  font-size: clamp(22px, 3.5vw, 34px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.usta-kart .usta-neden {
+  color: #59400e;
+  padding-top: 4px;
+}
+@media (max-width: 760px) {
+  .istasyon.usta {
+    overflow: hidden;
+  }
+  .usta-icerik {
+    min-height: 0;
+  }
+  .usta-izgara, .usta-secimler {
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .usta-secimler {
+    max-height: 32vh;
+  }
+  .usta-baslik strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .usta-kart {
+    min-height: 190px;
+    row-gap: 4px;
+  }
+  .usta-kart b:empty {
+    display: none;
+  }
+  .usta-izgara {
+    grid-auto-rows: minmax(min-content, 1fr);
+  }
+}

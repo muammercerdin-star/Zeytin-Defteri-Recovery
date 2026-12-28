@@ -4,7 +4,7 @@ import { asama } from "./gozHesap.js";
 // Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 10 sn "Geri al" = mevcut "geri".
 // Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
 // kuyruğundan geçer (islem). Okutulan link ya da kod sunucuya gönderilmez; eşleştirme /gun listesinde yapılır.
-import { dugme, el, onaylandiMi, yagSinirMetni, yagUyarisi } from "./ortak.js";
+import { KAP_ADI, kg, dugme, el, onaylandiMi, yagSinirMetni, yagUyarisi } from "./ortak.js";
 import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import {
@@ -12,6 +12,21 @@ import {
   okutulanCoz, onundeUyarisi, satirBul, tusEkle, yagOku, yerAdimlari, yerYazisi,
 } from "./okutmaHesap.js";
 import { yagciIstasyonAcikMi } from "./yagciHesap.js";
+
+export function eskiHavuzListesiniSil(depo, rol) {
+  if (rol !== "havuz") {
+    return;
+  }
+  try {
+    const v = JSON.parse(depo.getItem("zs_son_liste"));
+    if (v?.cihaz?.rol === "havuz" && v.havuz_bicim === 1) {
+      return;
+    }
+  } catch {
+    // Bozuk kayıt da çevrimdışı kullanılamaz.
+  }
+  depo.removeItem("zs_son_liste");
+}
 
 const GERI_AL_SN = 10;
 const BILGI_MS = 4000;
@@ -88,6 +103,11 @@ export function istasyonKur(b) {
     d.zaman = setTimeout(okutmaya, BILGI_MS);
   }
 
+  function havuzBilgisi(s, metin) {
+    const onEk = isimliHavuz() ? "" : siraAdi(s) + " ";
+    bilgi(onEk + metin, "uyari");
+  }
+
   function siraAdi(s) {
     return "Sıra " + (s.sira_no || "–");
   }
@@ -133,8 +153,9 @@ export function istasyonKur(b) {
       bilgi("Bu etiket bugünkü sırada yok.", "uyari");
       return;
     }
+    d.satir = satir;
     if (karar.tur === "iptal") {
-      bilgi(siraAdi(satir) + " iptal edilmiş; hiçbir şey değişmedi.", "uyari");
+      havuzBilgisi(satir, "iptal edilmiş; hiçbir şey değişmedi.");
       return;
     }
     if (karar.tur === "zaten_islemde") {
@@ -147,14 +168,13 @@ export function istasyonKur(b) {
         return;
       }
       const yer = yerYazisi(satir);
-      bilgi(siraAdi(satir) + " — bu mal zaten işlemde" + (yer ? " (" + yer + ")" : "") + ". Hiçbir şey değişmedi.", "uyari");
+      havuzBilgisi(satir, "bu mal zaten işlemde" + (yer ? " (" + yer + ")" : "") + ". Hiçbir şey değişmedi.");
       return;
     }
     if (karar.tur === "zaten_bitti") {
-      bilgi(siraAdi(satir) + " — bu mal zaten bitti. Hiçbir şey değişmedi.", "uyari");
+      havuzBilgisi(satir, "bu mal zaten bitti. Hiçbir şey değişmedi.");
       return;
     }
-    d.satir = satir;
     if (karar.onunde.length > 0) {
       d.onundeMetni = onundeUyarisi(satir, karar.onunde);
       haberVer("uyari");
@@ -214,7 +234,7 @@ export function istasyonKur(b) {
   function geriAl() {
     const s = d.satir;
     b.islem("geri", s.id, "/api/yaghane/sira/" + s.id + "/geri", { beklenen: "isleniyor" }, "Başlatma geri alındı · kod " + s.kod);
-    bilgi(siraAdi(s) + " geri alındı; yeniden sırada.", "uyari");
+    havuzBilgisi(s, "geri alındı; yeniden sırada.");
   }
 
   function kilitliRolBul() {
@@ -285,7 +305,38 @@ export function istasyonKur(b) {
     return kap;
   }
 
+  function isimliHavuz() {
+    return kilitliRolBul() === "havuz" && b.veri().cihaz.anahtarli;
+  }
+
+  function havuzBaslik(s) {
+    const kart = el("div", "istasyon-kart havuz-kimlik");
+    const isim = el("strong", "istasyon-ad", siraAdi(s));
+    const ayrinti = el("div");
+    const no = el("small");
+    const tur = Object.hasOwn(KAP_ADI, s.kap) ? KAP_ADI[s.kap] : "";
+    const kap = tur && s.kap !== "dokme" && s.kasa > 0 ? s.kasa + " " + tur : tur;
+    const brut = s.brut_kg != null && s.dara_kg == null;
+    const kilo = brut ? kg(s.brut_kg) + " brüt" : kg(s.kg);
+    kart.append(isim, el("div", "", [kap, kilo].filter(Boolean).join(" · ")), ayrinti, no);
+    Promise.all([
+      b.adOf(s).catch(() => ""),
+      b.plakaOf(s).catch(() => ""),
+      b.yerOf(s).catch(() => ""),
+    ]).then(([ad, plaka, yer]) => {
+      if (ad) {
+        isim.textContent = ad;
+        no.textContent = siraAdi(s);
+      }
+      ayrinti.textContent = [plaka, yer].filter(Boolean).join(" · ");
+    });
+    return kart;
+  }
+
   function kartBaslik(s) {
+    if (isimliHavuz()) {
+      return havuzBaslik(s);
+    }
     const k = el("div", "istasyon-kart");
     k.append(el("div", "istasyon-no", siraAdi(s)), el("div", "istasyon-kod", "Kod " + s.kod));
     const ad = el("div", "istasyon-ad");
@@ -365,6 +416,9 @@ export function istasyonKur(b) {
       return;
     }
     kap.textContent = "";
+    if (kilitliRolBul() === "havuz" && !b.veri().cihaz.anahtarli) {
+      kap.append(el("div", "havuz-davet", "İsimler için patrondan yeni davet isteyin."));
+    }
     if (d.mod === "malaksor") {
       const sec = el("nav", "usta-sec");
       seciciCiz(sec);
@@ -416,6 +470,9 @@ export function istasyonKur(b) {
     if (d.adim === "bilgi") {
       const k = el("div", "istasyon-bilgi " + (d.bilgi.tur === "tamam" ? "tamam" : "uyari"), d.bilgi.metin);
       k.setAttribute("role", d.bilgi.tur === "tamam" ? "status" : "alert");
+      if (isimliHavuz() && d.satir) {
+        ic.append(havuzBaslik(d.satir));
+      }
       ic.append(k, dugme("Tamam", "istasyon-buyuk", okutmaya));
       return;
     }
@@ -444,7 +501,12 @@ export function istasyonKur(b) {
     if (d.adim === "basladi") {
       const k = el("div", "istasyon-bilgi tamam");
       k.setAttribute("role", "status");
-      k.append(el("div", "istasyon-no", siraAdi(d.satir) + (b.veri()?.goz ? " · Havuzda" : " — işleme alındı")));
+      if (isimliHavuz()) {
+        ic.append(havuzBaslik(d.satir));
+        k.append(el("div", "", b.veri()?.goz ? "Havuzda" : "İşleme alındı"));
+      } else {
+        k.append(el("div", "istasyon-no", siraAdi(d.satir) + (b.veri()?.goz ? " · Havuzda" : " — işleme alındı")));
+      }
       if (d.yer) {
         k.append(el("div", "istasyon-yer", d.yer));
       }
@@ -534,7 +596,9 @@ export function istasyonKur(b) {
     if (mod !== "malaksor") {
       ustaKapat();
     }
-    const degisti = d.goz !== Boolean(goz) || d.rol !== kilitliRol;
+    const anahtarli = b.veri()?.cihaz?.anahtarli;
+    const degisti = d.goz !== Boolean(goz) || d.rol !== kilitliRol || d.anahtarli !== anahtarli;
+    d.anahtarli = anahtarli;
     d.rol = kilitliRol;
     d.goz = Boolean(goz);
     if (kilitliRol && seciciKap) {

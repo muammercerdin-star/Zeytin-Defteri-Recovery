@@ -435,6 +435,9 @@ function kartCiz() {
         "eklenme: " + tarihSaat(c.olusturma),
         "son görülme: " + tarihSaat(c.son_gorulme),
       ];
+      if (c.rol === "havuz" && !c.anahtarli && !c.iptal_zaman) {
+        parcalar.push("İsimler için patrondan yeni davet isteyin.");
+      }
       if (c.ortak) {
         parcalar.push("ortak cihaz (nöbetli)");
       }

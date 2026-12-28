@@ -242,7 +242,8 @@ async function eslesmeyiBaslat(hamMetin) {
       return;
     }
     // Patron onayladı: anahtarlı rol ise şifreli fabrika anahtarını çöz ve iziyle doğrula.
-    if (bilgi.anahtarli) {
+    const anahtarli = bilgi.rol === "havuz" ? dRes.body.anahtarli ?? bilgi.anahtarli : bilgi.anahtarli;
+    if (anahtarli) {
       if (!dRes.body.sifreli_anahtar || dRes.body.patron_acik_anahtar !== bilgi.patron_acik_anahtar) {
         k.suruyor = false;
         hataGoster("Anahtar doğrulanamadı. Patrondan yeni davet isteyin.");

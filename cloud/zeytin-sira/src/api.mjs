@@ -68,6 +68,7 @@ import { sunucuHataKodu } from "./hataKodlari.mjs";
 import { d1SinirYakala, kotaBildirimBagla, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir, sayacBekleyen, sayacIstekArtir } from "./kota.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi, webSurum } from "./destek.mjs";
+import { havuzGunu, havuzSonucu } from "./havuz.mjs";
 import { etagEslesirMi, gunEtagHesapla, veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { gecmisGunOzetleriOku, sezonRandimanHesaplaBellek, siraGunOzetGuncelle } from "./ozet.mjs";
 import { talepBildirimBagla, talepIstegi } from "./talep.mjs";
@@ -651,7 +652,7 @@ async function gunListesi(request, env, ctx, simdi) {
     basliklar.Vary = "Cookie";
     basliklar["X-Sunucu-Zaman"] = String(simdi);
   }
-  return json(govde, 200, basliklar);
+  return json(o.cihaz_rol === "havuz" ? havuzGunu(govde) : govde, 200, basliklar);
 }
 
 // ===================================================================== PATRON KOKPİTİ (yalnız patron)
@@ -1055,7 +1056,7 @@ async function tekSefer(env, o, veri, simdi, is) {
     .bind(o.yaghane_id, op)
     .first();
   if (once) {
-    return json({ ...JSON.parse(once.sonuc), tekrar: true }, Number(once.durum));
+    return json(havuzSonucu(o, { ...JSON.parse(once.sonuc), tekrar: true }), Number(once.durum));
   }
   let durum = 200;
   let sonuc;
@@ -1073,7 +1074,7 @@ async function tekSefer(env, o, veri, simdi, is) {
   await env.DB.prepare("INSERT OR IGNORE INTO islem_kaydi (yaghane_id, op_id, durum, sonuc, zaman) VALUES (?, ?, ?, ?, ?)")
     .bind(o.yaghane_id, op, durum, JSON.stringify(sonuc), simdi)
     .run();
-  return json(sonuc, durum);
+  return json(havuzSonucu(o, sonuc), durum);
 }
 
 async function kodKullanildi(db, yaghaneId, gun, kod) {
