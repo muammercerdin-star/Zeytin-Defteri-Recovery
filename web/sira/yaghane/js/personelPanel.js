@@ -21,7 +21,6 @@ const pp = {
   yuklendiAnahtar: "",
   yukleniyor: false,
   ayarKap: null,
-  eskiKap: null,
   duzenleId: null,
   silOnayId: null,
   yenileOnayId: null,
@@ -484,24 +483,6 @@ function kartIcerigiCiz(kart, sonek) {
   kart.append(liste);
 }
 
-function eskiKapKur() {
-  if (typeof document === "undefined" || document.documentElement.classList.contains("yeni-panel")) {
-    return null;
-  }
-  if (pp.eskiKap && pp.eskiKap.isConnected) {
-    return pp.eskiKap;
-  }
-  const hedef = document.getElementById("cihazlar-kart") || document.getElementById("ayar-form");
-  if (!hedef) {
-    return null;
-  }
-  const kart = el("section", "kart");
-  kart.id = "personel-kart-eski";
-  hedef.after(kart);
-  pp.eskiKap = kart;
-  return kart;
-}
-
 function kartlariCiz() {
   const goster = gorunurMu();
   if (pp.ayarKap) {
@@ -510,15 +491,6 @@ function kartlariCiz() {
       kartIcerigiCiz(pp.ayarKap, "");
     } else {
       pp.ayarKap.textContent = "";
-    }
-  }
-  const eski = eskiKapKur();
-  if (eski) {
-    eski.classList.toggle("gizli", !goster);
-    if (goster) {
-      kartIcerigiCiz(eski, "-eski");
-    } else {
-      eski.textContent = "";
     }
   }
 }

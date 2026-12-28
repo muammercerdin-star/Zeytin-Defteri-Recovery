@@ -90,6 +90,7 @@ try {
   await ofis.fill("#sifre", "ofis-sifresi-1");
   await ofis.click("#gir");
   await ofis.waitForURL("**/yaghane/ofis.html");
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#anahtar");
   await ofis.waitForSelector("button:has-text(\"Fabrika anahtarı oluştur\")");
   await ofis.click("button:has-text(\"Fabrika anahtarı oluştur\")");
   await ofis.waitForSelector("canvas.qr");
@@ -195,7 +196,7 @@ try {
   check(true, "kod tek başına sırayı açmaz");
 
   // ------------------------------------------------ ofis ve TV
-  await ofis.reload();
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#sira");
   await ofis.waitForSelector("text=Örnek Üretici");
   check((await ofis.textContent("#tablo")).includes("Deneme Kişi"), "ofis isimleri çözer");
   await ofis.evaluate(() => {
@@ -335,6 +336,7 @@ try {
   );
 
   // ------------------------------------------------ ofis kayıtları
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#kayitlar");
   await ofis.click("#rapor-aralik button[data-tur=hafta]");
   await ofis.waitForFunction(() => document.querySelector("#rapor-aralik button[data-tur=hafta]").getAttribute("aria-pressed") === "true" && document.querySelectorAll("#rapor-tablo tr").length >= 1, null, { timeout: 8000 });
   const ozet = await ofis.textContent("#rapor-ozet");
@@ -346,6 +348,7 @@ try {
   await ofis.locator(".rapor-kart").screenshot({ path: cikti + "/9-kayitlar.png" });
 
   // ------------------------------------------------ ofiste kayıt sonrası büyük QR
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#sira");
   await ofis.click("#yeni-ac");
   await ofis.fill("#y-kasa", "3");
   await ofis.fill("#y-kg", "150");
@@ -359,7 +362,7 @@ try {
   check(true, "QR paneli kapanır");
 
   // ------------------------------------------------ tahmin isabeti ofis panelinde
-  await ofis.reload();
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#kullanim");
   await ofis.waitForSelector("#isabet-deger");
   const isabetMetni = await ofis.textContent("#isabet-deger");
   check(/\d+ işlemde ort\. ±\d+ dk/.test(isabetMetni), "başlatılan işlemlerden sonra ofis tahmin isabetini ölçer: " + isabetMetni);
@@ -572,12 +575,12 @@ try {
     check(serit.ayniSatir && serit.ara >= 180 && serit.araAltta, genislik + " px: düğmeler aynı satırda, arama altta ve ≥ 180 px: " + JSON.stringify(serit));
   }
   await ofis.setViewportSize({ width: 1366, height: 900 });
-  // Çıkış + giriş: görünüm seçimi korunur (kişisel veri değil), kişisel kayıtlar silinir
+  // Çıkış + giriş: kişisel kayıtlar (zs_) silinir, yeniden girişte tek panel görünümü açılır
   await ofis.click("#cikis");
   await ofis.click("#cikis"); // çıkış onayı (e532f79): ikinci tık
   await ofis.waitForURL("**/yaghane/");
-  const cikisSonrasi = await ofis.evaluate(() => ({ gorunum: localStorage.getItem("zd_gorunum"), zs: Object.keys(localStorage).filter((k) => k.startsWith("zs_")) }));
-  check(cikisSonrasi.gorunum === "yeni" && cikisSonrasi.zs.length === 0, "çıkışta görünüm seçimi kalır, zs_ kayıtları silinir: " + JSON.stringify(cikisSonrasi));
+  const cikisSonrasi = await ofis.evaluate(() => ({ gorunum: localStorage.getItem("zd_gorunum"), saha: localStorage.getItem("zd_saha_modu"), zs: Object.keys(localStorage).filter((k) => k.startsWith("zs_")) }));
+  check(cikisSonrasi.gorunum === null && cikisSonrasi.saha === "0" && cikisSonrasi.zs.length === 0, "çıkışta saha tercihi kalır, zs_ kayıtları silinir: " + JSON.stringify(cikisSonrasi));
   await ofis.fill("#ad", "ofis1");
   await ofis.fill("#sifre", "ofis-sifresi-1");
   await ofis.click("#gir");
@@ -866,22 +869,18 @@ try {
   await ofis.locator('.panel-kasa-tablo a[href^="#uretici/"]').first().click();
   await ofis.waitForSelector("#tahsilat-tutar");
   check(await ofis.locator("#tahsilat-tutar").isVisible(), "₺ Tahsilat al: üretici seçilince tahsilat formu açık gelir");
-  // YD36: eski görünümde kasa açıkken "Teslim et" parasız teslim etmez, yeni görünümün tahsilat ekranını açar.
+  // YD36 + YD71: kasa açıkken havuzcuda "Teslim ofiste" yazar; ofiste "Teslim et" tahsilat ekranını açar.
   const tk3 = await musteriBitir("", "300", "60");
   await hav.goto(SITE + "/yaghane/havuzcu.html");
   const havSatir = hav.locator("#biten .satir").filter({ hasText: tk3.kod });
   await havSatir.waitFor();
   check((await havSatir.innerText()).includes("Teslim ofiste") && (await havSatir.locator("button", { hasText: "Teslim et" }).count()) === 0, "kasa açık: havuzcuda Teslim et yok, 'Teslim ofiste' yazar");
-  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#bitenler");
   await ofis.waitForSelector("#biten-tablo tr", { state: "attached" });
-  await ofis.evaluate(() => {
-    document.getElementById("bitenler").open = true;
-  });
-  check(await ofis.locator("#ust-masraf-gir, #ust-tahsilat-al, #ozet-kasa").count() === 0, "eski görünümde kasa kısayolları ve kartı yok");
   await ofis.locator("#biten-tablo tr").filter({ hasText: tk3.kod }).locator("button", { hasText: "Teslim et" }).click();
   await ofis.waitForSelector("#teslim-et-yazdir");
   const ts3 = await db.prepare("SELECT id, teslim FROM sira WHERE kod = ?").bind(tk3.kod).first();
-  check(!ts3.teslim && (await ofis.evaluate(() => location.hash)) === "#teslim/" + ts3.id, "eski görünümde kasa açıkken teslim tahsilat ekranına gider");
+  check(!ts3.teslim && (await ofis.evaluate(() => location.hash)) === "#teslim/" + ts3.id, "kasa açıkken teslim tahsilat ekranına gider");
   // Kasa kapalı: yeni görünümde de teslim bugünkü gibi.
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=yeni#ayarlar");
   await ofis.waitForSelector("#kasa-anahtar[aria-pressed=true]");
@@ -898,13 +897,12 @@ try {
   }, tk4.kod);
   check(await ofis.evaluate(() => location.hash) === "#teslim", "kasa kapalı: Teslim et tahsilat ekranı açmadan teslim eder");
 
-  // Eski görünüme dönüş
+  // YD71: ?gorunum=eski yok sayılır, tek panel görünümü kalır ve #gorunum-dugme yoktur
   await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
-  await ofis.waitForSelector("#tablo tr");
-  check(await ofis.locator("#panel-nav").count() === 0 && await ofis.locator(".marka-cubuk").isVisible(), "?gorunum=eski eski görünüme döndürür");
-  check(await ofis.evaluate(() => localStorage.getItem("zd_gorunum")) === "eski", "seçim tarayıcıda saklanır (zd_gorunum)");
-  check((await ofis.textContent("#gorunum-dugme")).includes("kapalı"), "Kullanım kartında görünüm düğmesi kapalı görünür");
-  check(await ofis.locator("#saha-ekran, #saha-oneri, #saha-ust-dugme").count() === 0, "eski görünümde saha modu öğeleri yok");
+  await ofis.waitForSelector("html.yeni-panel.panel-hazir #panel-nav a");
+  check(await ofis.locator("#panel-nav").count() === 1, "?gorunum=eski yok sayılır, yeni panel kalır");
+  check(await ofis.evaluate(() => localStorage.getItem("zd_gorunum")) === null, "eski görünüm kaydı saklanmaz");
+  check(await ofis.locator("#gorunum-dugme").count() === 0, "Kullanım kartından görünüm düğmesi kaldırıldı");
 
   // ------------------------------------------------ T15: tablet saha modu (1024×768, 768×1024, 390×844 ve çevrimdışı kuyruk)
   const sahaCtx = await tarayici.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
@@ -1259,11 +1257,9 @@ try {
     console.log("SKIP v6 bakım: bakım kapalı");
   }
   check(await ofis.evaluate(() => [...document.querySelectorAll("[style]")].filter((e) => e.getAttribute("style").trim() !== "").length) === 0, "v6 yönetim sayfalarında satır içi stil yok");
-  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
-  await ofis.waitForSelector("#tablo");
-  check(await ofis.evaluate(() => !document.documentElement.classList.contains("v6") && !document.getElementById("v6-ust-kartlar") && !document.getElementById("v6-ara-satir")), "eski görünümde v6 hiç kurulmaz");
-  check(await ofis.evaluate(() => !document.querySelector("[data-v6]") && !document.querySelector(".v6-sayfa-gunsonu, .v6-stok, .v6-rapor")), "eski görünümde YD6 gözcüsü kurulmaz (data-v6 yok)");
-  check(await ofis.evaluate(() => !document.querySelector(".v6-ayarlar, .v6-anahtar, .v6-kullanicilar, .v6-sistem, .v6-kayitlar-kart") && document.getElementById("rapor-tablo").closest("section").previousElementSibling.textContent === "Kayıtlar"), "eski görünümde YD7 kurulmaz; Kayıtlar kartı yerinde");
+  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski#sira");
+  await ofis.waitForSelector("html.yeni-panel.panel-hazir #tablo");
+  check(await ofis.evaluate(() => document.documentElement.classList.contains("yeni-panel")), "YD71: ?gorunum=eski tek paneli değiştirmez");
   const tv6 = await ofisCtx.newPage();
   izle(tv6, "tv-v6");
   await tv6.goto(SITE + "/yaghane/tv.html");
@@ -1293,12 +1289,13 @@ try {
   await hav.waitForSelector("#yeni-ac");
   await hav.waitForTimeout(500);
   check(await hav.evaluate(() => !document.getElementById("istasyon-sec") && !document.getElementById("istasyon")), "YD3 ayar kapalıyken havuzcuda istasyon seçicisi yok");
-  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await ofis.waitForSelector("#istasyon-kart");
   check(await ofis.evaluate(() => !document.getElementById("ofis-okutma")), "YD3 ayar kapalıyken ofiste okutma bölümü yok");
   await ofis.check("#ist-acik");
   await ofis.selectOption("#ist-fis", "etiket58");
   await ofis.click("#istasyon-kart button[type=submit]");
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#sira");
   await ofis.waitForSelector("#ofis-okutma:not(.gizli)");
   // Kayıt
   const e1 = await musteriEkle("Etiket Deneme", "", "5", "300");
@@ -1372,13 +1369,14 @@ try {
   // YD36: kasa açık; okutma parasız teslim etmez, tahsilat ekranını açar.
   await ofis.waitForSelector("#teslim-et-yazdir");
   check(!(await siraSatiri(e1.kod)).teslim, "ofiste etiket okutma tahsilatlı teslim ekranını açar");
-  await ofis.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#sira");
   await ofis.waitForSelector("#ofis-okutma:not(.gizli)");
   const yd3Dokum = JSON.stringify((await db.prepare("SELECT * FROM sira").all()).results);
   check(!yd3Dokum.includes("Etiket Deneme") && !yd3Dokum.includes("#l="), "YD3 sunucuda ad ve # parçası düz yok");
   // Bugünkü ekrana dön: tablet Liste, akış kapalı
   await hav.click("#istasyon .istasyon-sec button:has-text(\"Liste\")");
   await hav.waitForSelector("#istasyon.gizli", { state: "attached" });
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await ofis.uncheck("#ist-acik");
   await ofis.click("#istasyon-kart button[type=submit]");
   await ofis.waitForSelector("#ofis-okutma.gizli", { state: "attached" });

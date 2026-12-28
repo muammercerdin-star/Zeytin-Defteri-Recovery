@@ -181,9 +181,8 @@ function esit(a, b, m) {
 // ---------------------------------------------------------------- K6: Varsayılan Büyük düğmeli ekran, Bitti sonrası yağ kutusu ve 1280 px Bitenler
 {
   const bosDepo = { getItem: () => null, setItem() {} };
-  esit(SH.sahaModuSec(true, "", bosDepo), true, "K6 tercihi kaydedilmemiş cihazda Saha modu varsayılan açık");
-  esit(SH.sahaModuSec(false, "", bosDepo), false, "K6 eski görünümde Saha modu açılmaz");
-  esit(SH.sahaModuSec(true, "", { getItem: () => "0", setItem() {} }), false, "K6 kullanıcı kapatırsa (0) kapalı kalır");
+  esit(SH.sahaModuSec("", bosDepo), true, "K6 tercihi kaydedilmemiş cihazda Saha modu varsayılan açık");
+  esit(SH.sahaModuSec("", { getItem: () => "0", setItem() {} }), false, "K6 kullanıcı kapatırsa (0) kapalı kalır");
 
   const sahaJs = oku(js, "saha.js");
   check(sahaJs.includes('"Büyük düğmeli ekran: açık"') && sahaJs.includes('"Büyük düğmeli ekran"'), "K6 düğmenin adı Büyük düğmeli ekran");
@@ -419,8 +418,8 @@ function esit(a, b, m) {
   const ofE4 = oku(js, "ofis.js");
   check(ofE4.includes('$("yeni-form").classList.remove("gizli");\n      if (!kantarFormOdakla() && $("y-ad")) {\n        $("y-ad").focus();'), "E4 + Yeni müşteri / F2 formu açınca isim kutusuna odaklanır");
   const bos = { getItem: () => null, setItem() {} };
-  esit(SH.oneriGosterilsinMi(true, false, 1024, bos), false, "E4 saha kapalı tablette (1024 px) öneri şeridi gösterilmez");
-  esit(SH.oneriGosterilsinMi(true, false, 390, bos), false, "E4 saha kapalı telefonda öneri şeridi gösterilmez");
+  esit(SH.oneriGosterilsinMi(false, 1024, bos), false, "E4 saha kapalı tablette (1024 px) öneri şeridi gösterilmez");
+  esit(SH.oneriGosterilsinMi(false, 390, bos), false, "E4 saha kapalı telefonda öneri şeridi gösterilmez");
   esit(SH.SAHA_ONERI_ACIK, false, "E4 öneri şeridi kapalı (YD17.1 kararı)");
 }
 

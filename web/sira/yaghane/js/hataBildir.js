@@ -154,8 +154,8 @@ export function yigindanYer(yigin) {
 
 /**
  * Sayfa adı ve görünüm. yol: location.pathname; kok / govde: <html> ve <body> sınıf listesi (contains olan nesne).
- * ofis.html eski görünüm → ofis/eski; yeni görünüm → panel/yeni (saha modu: panel/saha); havuzcu.html → havuzcu
- * (istasyon ekranı açıkken istasyon); tv.html → tv.
+ * ofis.html → panel/yeni (saha modu: panel/saha); havuzcu.html → havuzcu (istasyon ekranı açıkken istasyon);
+ * tv.html → tv.
  */
 export function sayfaBilgisi(yol, kok, govde) {
   const p = String(yol || "");
@@ -165,16 +165,13 @@ export function sayfaBilgisi(yol, kok, govde) {
   if (p.endsWith("/havuzcu.html")) {
     return { sayfa: govde && govde.contains("istasyon-acik") ? "istasyon" : "havuzcu", gorunum: null };
   }
-  if (kok && kok.contains("yeni-panel")) {
-    return { sayfa: "panel", gorunum: kok.contains("saha-modu") ? "saha" : "yeni" };
-  }
-  return { sayfa: "ofis", gorunum: "eski" };
+  return { sayfa: "panel", gorunum: kok && kok.contains("saha-modu") ? "saha" : "yeni" };
 }
 
-/** Bu tarayıcıdaki sayfa bilgisi (Node'da ofis/eski). */
+/** Bu tarayıcıdaki sayfa bilgisi (Node'da panel/yeni). */
 export function buSayfa() {
   if (typeof document === "undefined" || typeof location === "undefined") {
-    return { sayfa: "ofis", gorunum: "eski" };
+    return { sayfa: "panel", gorunum: "yeni" };
   }
   return sayfaBilgisi(location.pathname, document.documentElement.classList, document.body ? document.body.classList : null);
 }

@@ -52,13 +52,10 @@ export function adresSahaModu(arama) {
 }
 
 /**
- * Saha modu (Büyük düğmeli ekran) açık mı? Yalnız yeni görünümde (yeniPanel=true) çalışır; eski görünümde her zaman false.
+ * Saha modu (Büyük düğmeli ekran) açık mı?
  * YD17.1 (K6): Adres parametresi (?saha=1|0) varsa depoya kaydedilir; tercihi kaydedilmemiş her cihazda varsayılan AÇIK ("0" değilse true).
  */
-export function sahaModuSec(yeniPanel, arama, depo) {
-  if (!yeniPanel) {
-    return false;
-  }
+export function sahaModuSec(arama, depo) {
   const adres = adresSahaModu(arama);
   if (adres !== null) {
     if (depo) {
@@ -81,14 +78,14 @@ export function sahaModuSec(yeniPanel, arama, depo) {
 }
 
 /**
- * Eskiden: ekran ≤ 1024 px iken, yeni görünümde, saha modu kapalıysa ve daha önce kapatılmadıysa tek seferlik öneri.
+ * Eskiden: ekran ≤ 1024 px iken, saha modu kapalıysa ve daha önce kapatılmadıysa tek seferlik öneri.
  * YD17.1: Büyük düğmeli ekran artık varsayılan açık; öneri şeridi gereksiz ve hiç gösterilmez (kâtip ekranı
  * bilerek kapattıysa yeniden sorulmaz). Aşağıdaki eski kurallar ileride açılırsa diye yerinde duruyor.
  */
 export const SAHA_ONERI_ACIK = false;
 
-export function oneriGosterilsinMi(yeniPanel, sahaAcik, genislik, depo) {
-  if (!SAHA_ONERI_ACIK || !yeniPanel || sahaAcik) {
+export function oneriGosterilsinMi(sahaAcik, genislik, depo) {
+  if (!SAHA_ONERI_ACIK || sahaAcik) {
     return false;
   }
   const g = Number(genislik);

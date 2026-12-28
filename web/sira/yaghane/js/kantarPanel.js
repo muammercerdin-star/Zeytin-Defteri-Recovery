@@ -84,7 +84,6 @@ const kp = {
   sesBaglam: null,
   sayfaKap: null,
   ayarKap: null,
-  eskiAyarKap: null,
   yeniKutu: null,
   yeniEleman: null,
   yeniFormSecim: bosYeniFormSecimi(),
@@ -696,14 +695,7 @@ function yeniFormEslesmeGuncelle() {
       if ($("yeni-form")) {
         $("yeni-form").classList.add("gizli");
       }
-      if (document.documentElement.classList.contains("yeni-panel")) {
-        window.location.hash = "#kantar";
-      } else {
-        kp.satirFormId = a.id;
-        if (kp.yardim && kp.yardim.ciz) {
-          kp.yardim.ciz(true);
-        }
-      }
+      window.location.hash = "#kantar";
     });
     kutu.append(git);
     return;
@@ -1285,7 +1277,7 @@ function ayarKartiIcerigi(kap) {
       await kp.yardim.yukle();
     }
   });
-  anahtar.id = kap === kp.eskiAyarKap ? "kantar-ayar-dugme-eski" : "kantar-ayar-dugme";
+  anahtar.id = "kantar-ayar-dugme";
   anahtar.setAttribute("aria-pressed", acik ? "true" : "false");
   const kutu = el("div", "dugmeler");
   kutu.append(anahtar);
@@ -2993,12 +2985,6 @@ export function kantarBagla(yardim) {
   kp.yardim = yardim;
   okuyucuyuHazirla();
   yeniFormKantarKur();
-  if (!document.documentElement.classList.contains("yeni-panel") && $("ayar-form") && !kp.eskiAyarKap) {
-    const kap = el("section", "kart");
-    kap.id = "kantar-ayar-kart-eski";
-    $("ayar-form").parentElement.append(kap);
-    kp.eskiAyarKap = kap;
-  }
 }
 
 export function kantarUreticilerYenilendi() {
@@ -3046,7 +3032,6 @@ export async function kantarVerisi(veri, anahtarDurumu) {
   }
   indeksiYenile();
   ayarKartiIcerigi(kp.ayarKap);
-  ayarKartiIcerigi(kp.eskiAyarKap);
   yeniFormEslesmeGuncelle();
   const uyaridanDondu = Boolean(
     kp.sayfaKap && typeof kp.sayfaKap.querySelector === "function" && kp.sayfaKap.querySelector("#kantar-cevrimdisi-uyari")

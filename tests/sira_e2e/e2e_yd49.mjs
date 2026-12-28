@@ -99,7 +99,7 @@ async function girisYap(sayfa, ad, sifre) {
 }
 
 async function dolumEsle(patron, ctx, ad) {
-  await patron.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await patron.waitForSelector("#cihazlar-kart");
   await patron.fill("#cihaz-ad", ad);
   await patron.selectOption("#cihaz-rol", "dolum");

@@ -25,6 +25,8 @@ export async function deneme(calistir) {
     await p.fill("#ad", "ofis1");
     await p.fill("#sifre", "ofis-sifresi-1");
     await p.click("#gir");
+    await p.waitForURL("**/yaghane/ofis.html*");
+    await p.goto(adres + "/yaghane/ofis.html?saha=0#anahtar");
     await p.click('button:has-text("Fabrika anahtarı oluştur")');
     await p.waitForSelector("canvas.qr");
     const ornekAd = await p.evaluate(async () => {

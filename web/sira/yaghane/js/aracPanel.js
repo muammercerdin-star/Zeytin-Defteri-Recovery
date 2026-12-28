@@ -29,7 +29,6 @@ const ap = {
   yuklendiAnahtar: "",
   yukleniyor: false,
   ayarKap: null,
-  eskiAyarKap: null,
   duzenleId: null,
   silOnayId: null,
   formDurum: null,
@@ -342,9 +341,6 @@ function aracKapKilitle(kilitli) {
   if (ap.ayarKap) {
     formuKilitle(ap.ayarKap, kilitli);
   }
-  if (ap.eskiAyarKap) {
-    formuKilitle(ap.eskiAyarKap, kilitli);
-  }
 }
 
 function duzenlemeyeAl(arac) {
@@ -518,7 +514,7 @@ function aracKartiCiz(kap, zorla = false) {
       return;
     }
   }
-  const onek = kap === ap.eskiAyarKap ? "arac-eski-" : "arac-";
+  const onek = "arac-";
   kap.textContent = "";
   const baslik = el("h2", null, "Kayıtlı araçlar");
   baslik.id = onek + "ayar-baslik";
@@ -773,7 +769,6 @@ function aracKartiCiz(kap, zorla = false) {
 
 function kartlariCiz(zorla = false) {
   aracKartiCiz(ap.ayarKap, zorla);
-  aracKartiCiz(ap.eskiAyarKap, zorla);
 }
 
 /** panel.js Ayarlar sayfası için "Kayıtlı araçlar" kartı (#arac-ayar-kart). */
@@ -786,24 +781,9 @@ export function aracAyarKabi() {
   return kap;
 }
 
-/** ofis.js açılışta bir kez bağlar (eski görünümde #arac-ayar-kart-eski ekler). */
+/** ofis.js açılışta bir kez bağlar. */
 export function aracBagla(yardim) {
   ap.yardim = yardim || {};
-  if (
-    typeof document !== "undefined" &&
-    !document.documentElement.classList.contains("yeni-panel") &&
-    !kantarCihaziMi() &&
-    !ap.eskiAyarKap
-  ) {
-    const ref = $("kabul-ayar-kart-eski") || $("ayar-form");
-    if (ref) {
-      const kap = el("section", "kart arac-ayar-kart gizli");
-      kap.id = "arac-ayar-kart-eski";
-      kap.setAttribute("aria-labelledby", "arac-eski-ayar-baslik");
-      ref.after(kap);
-      ap.eskiAyarKap = kap;
-    }
-  }
 }
 
 /** ofis.js her /api/yaghane/gun cevabında çağırır. */

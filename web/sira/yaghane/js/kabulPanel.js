@@ -52,7 +52,6 @@ const kb = {
   sonEklenen: null,
   ayrintiAcik: new Set(),
   ayarKap: null,
-  eskiAyarKap: null,
   bolumKap: null,
   kantarSlot: null,
   ureticiYuklendiIzi: "",
@@ -300,7 +299,7 @@ function ayarKartiCiz(kap) {
   form.noValidate = true;
   const acikKutu = el("input");
   acikKutu.type = "checkbox";
-  acikKutu.id = kap === kb.eskiAyarKap ? "kabul-acik-eski" : "kabul-acik";
+  acikKutu.id = "kabul-acik";
   acikKutu.checked = Boolean(ayar.acik);
   acikKutu.disabled = kisitli;
   const acikEtiket = el("label", "secim-satir");
@@ -312,7 +311,7 @@ function ayarKartiCiz(kap) {
   const daraGiris = el("input");
   daraGiris.type = "text";
   daraGiris.inputMode = "decimal";
-  daraGiris.id = kap === kb.eskiAyarKap ? "kabul-box-dara-eski" : "kabul-box-dara";
+  daraGiris.id = "kabul-box-dara";
   daraEtiket.htmlFor = daraGiris.id;
   daraGiris.placeholder = "örn. 35";
   daraGiris.value = ayar.box_dara_kg === null || ayar.box_dara_kg === undefined ? "" : girisMetni(ayar.box_dara_kg);
@@ -2022,12 +2021,6 @@ function bolumKur() {
 export function kabulBagla(yardim) {
   kb.yardim = yardim || {};
   bolumKur();
-  if (typeof document !== "undefined" && !document.documentElement.classList.contains("yeni-panel") && $("ayar-form") && !kb.eskiAyarKap) {
-    const kap = el("section", "kart kabul-ayar-kart gizli");
-    kap.id = "kabul-ayar-kart-eski";
-    $("ayar-form").after(kap);
-    kb.eskiAyarKap = kap;
-  }
   kantarKabulSlotBagla(
     (slot) => {
       kb.kantarSlot = slot;
@@ -2062,7 +2055,6 @@ export async function kabulVerisi(veri, anahtarDurumu) {
     }
   }
   ayarKartiCiz(kb.ayarKap);
-  ayarKartiCiz(kb.eskiAyarKap);
   bolumleriCiz(false);
   if (degisti && kb.yardim && kb.yardim.ciz) {
     kb.yardim.ciz(false);

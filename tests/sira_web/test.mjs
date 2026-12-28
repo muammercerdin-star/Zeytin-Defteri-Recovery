@@ -868,7 +868,6 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(gorunumCalistir("?gorunum=yeni", null), { yeni: true, kayit: null, eski: null }, "?gorunum=yeni çalışır");
   esit(gorunumCalistir("?gorunum=eski", "eski"), { yeni: true, kayit: null, eski: null }, "?gorunum=eski yok sayılır, yeni görünüm açılır");
   esit(gorunumCalistir("?gorunum=baska", "eski"), { yeni: true, kayit: null, eski: null }, "geçersiz adres değeri yok sayılır");
-  esit([P.adresGorunumu("?gorunum=yeni"), P.adresGorunumu("?gorunum=eski"), P.adresGorunumu("?x=1")], ["yeni", "eski", null], "adres kuralı modülde de aynı");
   check(!gor.includes("YEDEK_MS"), "3 sn yedeği kaldırıldı (eski düzen gösterilmez)");
 
   // Eski görünüm: ofis.js'in kullandığı bütün id'ler sayfada aynen duruyor.
@@ -1119,16 +1118,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(yakin.length === 1 && !yakin[0].baglanti && yakin[0].metin.includes("≈ 3.000 kg/saat, ayar 5.000 kg/saat"), "hız %50 içinde → hız yazılır, bağlantı yok");
   check(!readFileSync(join(js, "ozet.js"), "utf8").includes("api("), "ozet.js istek atmaz (saf)");
 
-  // Görünüm anahtarı: çıkıştan sağ çıkar, eski ad bir kez aktarılır
-  const d1 = new Depo();
-  d1.setItem("zs_gorunum", "yeni");
-  esit(P.gorunumAktar(d1), "yeni", "eski zs_gorunum değeri okunur");
-  esit([d1.getItem("zd_gorunum"), d1.getItem("zs_gorunum")], ["yeni", null], "eski ad yeni ada aktarılır, eskisi silinir");
-  const d2 = new Depo();
-  d2.setItem("zd_gorunum", "eski");
-  d2.setItem("zs_gorunum", "yeni");
-  esit([P.gorunumAktar(d2), d2.getItem("zd_gorunum"), d2.getItem("zs_gorunum")], ["eski", "eski", null], "yeni adda değer varsa eski değer üstüne yazmaz");
-  esit(P.gorunumAktar(new Depo()), null, "kayıt yoksa null");
+  // YD71: eski görünüm anahtarları (zs_gorunum / zd_gorunum) gorunum.js tarafından sessizce silinir.
   const vm2 = await import("node:vm");
   const gor2 = readFileSync(join(js, "gorunum.js"), "utf8");
   const gorunumCalistir = (arama, kayitli, eskiKayit, depoVer) => {
@@ -1433,7 +1423,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   check(!/localStorage|sessionStorage/.test(kj), "çözülmüş cari tarayıcı deposuna yazılmaz");
   check(kj.includes("Kasa ve cari için fabrika parolası gerekli") && kj.includes('"#anahtar"'), "anahtar yoksa kilit ve #anahtar bağlantısı");
   check(kj.includes("Basılı yedeğiniz var mı?"), "kasayı açmadan önce onay metni");
-  check(/function kasaliTeslimMi\(\) \{\n  return document\.documentElement\.classList\.contains\("yeni-panel"\) && Boolean\(durum\.veri && durum\.veri\.ayar\.kasa_acik\);/.test(oj3), "teslim ekranı yalnız yeni görünüm + kasa açıkken; yoksa bugünkü teslim");
+  check(/function kasaliTeslimMi\(\) \{\n  return Boolean\(durum\.veri && durum\.veri\.ayar\.kasa_acik\);/.test(oj3), "teslim ekranı kasa açıkken; yoksa bugünkü teslim");
   check(oj3.includes('const kontrol = { bitis: s.bitis, kg: s.kg, yag_kg: s.yag_kg };') &&
     oj3.includes('islem(yol + "teslim", kontrol, "Teslim · kod " + s.kod, b);'), "kasasız teslim para alanı taşımadan görülen sonucu doğrular");
   check(pj3.includes('sayfaKabi("ayarlar", p.ayarForm, kasaAyarKabi())'), "Ayarlar sayfasında Kasa ve cari kartı");
@@ -1582,21 +1572,18 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const vm = await import("node:vm");
   const gor = readFileSync(join(js, "gorunum.js"), "utf8");
 
-  // 1) Anahtarlar ve seçim kuralları (?saha=1|0, zd_saha_modu, eski görünümde kapalı).
+  // 1) Anahtarlar ve seçim kuralları (?saha=1|0, zd_saha_modu).
   esit([SH.SAHA_ANAHTARI, SH.SAHA_ONERI_ANAHTARI, SH.SAHA_ONERI_GENISLIK], ["zd_saha_modu", "zd_saha_oneri_kapali", 1024], "saha modu sabit anahtarları (zd_ önekli)");
   esit([SH.adresSahaModu("?saha=1"), SH.adresSahaModu("?saha=0"), SH.adresSahaModu("?saha=evet"), SH.adresSahaModu("")], [true, false, null, null], "?saha=1|0 ayrıştırma");
-  const dEski = new Depo();
-  esit(SH.sahaModuSec(false, "?saha=1", dEski), false, "eski görünümde ?saha=1 bile saha modunu açmaz");
-  esit(dEski.getItem("zd_saha_modu"), null, "eski görünümde zd_saha_modu yazılmaz");
   const dYeni = new Depo();
-  // YD17.1 (K6): tercihi kaydedilmemiş her cihazda yeni görünümde Saha modu (Büyük düğmeli ekran) varsayılan AÇIK.
-  esit(SH.sahaModuSec(true, "", dYeni), true, "yeni görünümde saha modu varsayılan AÇIK");
-  esit(SH.sahaModuSec(true, "?saha=1", dYeni), true, "?saha=1 açar");
+  // YD17.1 (K6): tercihi kaydedilmemiş her cihazda Saha modu (Büyük düğmeli ekran) varsayılan AÇIK.
+  esit(SH.sahaModuSec("", dYeni), true, "saha modu varsayılan AÇIK");
+  esit(SH.sahaModuSec("?saha=1", dYeni), true, "?saha=1 açar");
   esit(dYeni.getItem("zd_saha_modu"), "1", "zd_saha_modu=1 kaydedilir");
-  esit(SH.sahaModuSec(true, "", dYeni), true, "kayıtlı zd_saha_modu=1 açar");
-  esit(SH.sahaModuSec(true, "?saha=0", dYeni), false, "?saha=0 kapatır");
+  esit(SH.sahaModuSec("", dYeni), true, "kayıtlı zd_saha_modu=1 açar");
+  esit(SH.sahaModuSec("?saha=0", dYeni), false, "?saha=0 kapatır");
   esit(dYeni.getItem("zd_saha_modu"), "0", "zd_saha_modu=0 kaydedilir");
-  esit(SH.sahaModuSec(true, "", dYeni), false, "kayıtlı zd_saha_modu=0 kapalı kalır");
+  esit(SH.sahaModuSec("", dYeni), false, "kayıtlı zd_saha_modu=0 kapalı kalır");
 
   // gorunum.js erken sınıf denetimi
   const gorSaha = (arama, kayitGorunum, kayitSaha) => {
@@ -1653,16 +1640,15 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
 
   // 2) Öneri şeridi: ekran ≤ 1024 px'te bir kez, kapatılırsa bir daha sorulmaz.
   const dOneri = new Depo();
-  esit(SH.oneriGosterilsinMi(false, false, 768, dOneri), false, "öneri: eski görünümde yok");
-  esit(SH.oneriGosterilsinMi(true, false, 1366, dOneri), false, "öneri: masaüstünde (>1024 px) yok");
-  esit(SH.oneriGosterilsinMi(true, false, 1025, dOneri), false, "öneri: 1025 px'te yok");
-  esit(SH.oneriGosterilsinMi(true, true, 1024, dOneri), false, "öneri: saha modu zaten açıkken yok");
+  esit(SH.oneriGosterilsinMi(false, 1366, dOneri), false, "öneri: masaüstünde (>1024 px) yok");
+  esit(SH.oneriGosterilsinMi(false, 1025, dOneri), false, "öneri: 1025 px'te yok");
+  esit(SH.oneriGosterilsinMi(true, 1024, dOneri), false, "öneri: saha modu zaten açıkken yok");
   // YD17.1: Büyük düğmeli ekran varsayılan açık; öneri şeridi hiç gösterilmez (saha kapatılmış tablette de).
-  esit(SH.oneriGosterilsinMi(true, false, 1024, dOneri), false, "öneri: 1024 px'te de gösterilmez (YD17.1)");
-  esit(SH.oneriGosterilsinMi(true, false, 390, dOneri), false, "öneri: 390 px'te de gösterilmez (YD17.1)");
+  esit(SH.oneriGosterilsinMi(false, 1024, dOneri), false, "öneri: 1024 px'te de gösterilmez (YD17.1)");
+  esit(SH.oneriGosterilsinMi(false, 390, dOneri), false, "öneri: 390 px'te de gösterilmez (YD17.1)");
   SH.oneriyiKapat(dOneri);
   esit(dOneri.getItem("zd_saha_oneri_kapali"), "1", "öneri kapatma kaydedilir");
-  esit(SH.oneriGosterilsinMi(true, false, 768, dOneri), false, "öneri kapatılınca bir daha sorulmaz");
+  esit(SH.oneriGosterilsinMi(false, 768, dOneri), false, "öneri kapatılınca bir daha sorulmaz");
 
   // 3) Hızlı kartlar ve bekleyenler listesi (sabit örnek veri)
   const T15 = Date.parse("2026-12-06T08:30:00Z");

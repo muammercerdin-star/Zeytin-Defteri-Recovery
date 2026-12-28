@@ -78,6 +78,7 @@ try {
   await ofis.fill("#sifre", "ofis-sifresi-1");
   await ofis.click("#gir");
   await ofis.waitForURL("**/yaghane/ofis.html");
+  await ofis.goto(SITE + "/yaghane/ofis.html?saha=0#anahtar");
   await ofis.waitForSelector("button:has-text(\"Fabrika anahtarı oluştur\")");
   await ofis.click("button:has-text(\"Fabrika anahtarı oluştur\")");
   await ofis.waitForSelector("canvas.qr");

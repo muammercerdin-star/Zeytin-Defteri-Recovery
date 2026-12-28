@@ -18,7 +18,6 @@ const iz = {
   anahtarDurumu: null,
   aktif: false,
   kap: null,
-  eskiKap: null,
   gun: "",
   bugun: "",
   dun: "",
@@ -331,37 +330,9 @@ function icerikCiz(kap, sonek) {
   kap.append(kart);
 }
 
-function eskiKapKur() {
-  if (typeof document === "undefined" || document.documentElement.classList.contains("yeni-panel")) {
-    return null;
-  }
-  if (iz.eskiKap && iz.eskiKap.isConnected) {
-    return iz.eskiKap;
-  }
-  const rapor = document.querySelector(".rapor-kart");
-  if (!rapor) {
-    return null;
-  }
-  const kap = el("div", "iz-eski-kap");
-  kap.id = "iz-kart-eski";
-  rapor.after(kap);
-  iz.eskiKap = kap;
-  return kap;
-}
-
 function ciz() {
   if (iz.kap) {
     icerikCiz(iz.kap, "");
-  }
-  const eski = eskiKapKur();
-  if (eski) {
-    const goster = gorunurMu();
-    eski.classList.toggle("gizli", !goster);
-    if (goster) {
-      icerikCiz(eski, "-eski");
-    } else {
-      eski.textContent = "";
-    }
   }
 }
 
@@ -381,13 +352,6 @@ export function izPanelYardimi(yardim) {
   iz.yardim = yardim || null;
 }
 
-/** ofis.js eski görünüm için bağlar. */
-export function izPanelBaglaEski(yardim) {
-  if (!iz.yardim) {
-    iz.yardim = yardim || null;
-  }
-}
-
 /** panel.js sayfa değişince çağırır. */
 export function izPanelSayfa(sayfa) {
   iz.aktif = sayfa === "iz";
@@ -396,7 +360,7 @@ export function izPanelSayfa(sayfa) {
   }
 }
 
-/** panel.js ve ofis.js her /gun yüklemesinden sonra çağırır. */
+/** panel.js her /gun yüklemesinden sonra çağırır. */
 export function izPanelVerisi(veri, anahtarDurumu) {
   const anahtarDegisti = iz.anahtarDurumu !== (anahtarDurumu || null);
   iz.veri = veri || null;
@@ -404,7 +368,7 @@ export function izPanelVerisi(veri, anahtarDurumu) {
   if (anahtarDegisti) {
     iz.personelAdlari.clear();
   }
-  if (iz.aktif || (iz.eskiKap && !iz.yuklendi && gorunurMu())) {
+  if (iz.aktif) {
     izYukle();
   } else {
     ciz();

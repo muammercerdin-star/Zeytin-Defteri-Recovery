@@ -53,10 +53,6 @@ function yeni(etiket, sinif, metin) {
   return e;
 }
 
-function yeniGorunumMu() {
-  return document.documentElement.classList.contains("yeni-panel");
-}
-
 function panelHazirIsaretle() {
   const kok = document.documentElement;
   kok.classList.add("panel-hazir");
@@ -402,9 +398,6 @@ export function panelKantarYeniKurulduMu() {
 export function panelCihazKilidiniUygula() {
   const bekliyordu = panel.cihazBekliyor;
   panel.cihazBekliyor = false;
-  if (!yeniGorunumMu() && !panel.kuruldu) {
-    return;
-  }
   // Kabuk hiç kurulmadıysa (ör. /gun'a ulaşılamadı) açılıştaki gibi yalnız kantar kabuğu kurulur.
   if (bekliyordu && !panel.kuruldu) {
     const main = document.querySelector("main.genis");

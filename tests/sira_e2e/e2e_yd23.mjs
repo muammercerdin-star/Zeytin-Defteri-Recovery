@@ -19,7 +19,11 @@ let i=0;
 const cek=async(ad,s=p)=>{await s.waitForTimeout(1500);await s.screenshot({path:E+ad+".png",fullPage:true});};
 try{
 await p.goto(S+"/yaghane/");await p.fill("#ad","ofis1");await p.fill("#sifre","ofis-sifresi-1");await p.click("#gir");
-await p.waitForURL("**/ofis.html");await p.waitForSelector("#anahtar-icerik button");await p.waitForTimeout(600);await sihirbaz();
+await p.waitForURL("**/ofis.html");
+await p.goto(S + "/yaghane/ofis.html?saha=0#anahtar");
+await p.waitForSelector("#anahtar-icerik button");
+await p.waitForTimeout(600);
+await sihirbaz();
 await p.click("#anahtar-icerik button");await p.waitForFunction(()=>localStorage.getItem("zs_anahtar_ornekyaghane"));
 const ay=await ctx.request.put(S+"/api/yaghane/ayar",{data:{kasa_acik:1,ucret_kg:5,hak_orani:8,kapasite_kg_saat:1500,yag_birimi:"litre"},headers:{Origin:S}});
 console.log("ayar",ay.status(),(await ay.text()).slice(0,150));

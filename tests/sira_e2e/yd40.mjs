@@ -87,7 +87,7 @@ await deneme(async (p, adres, listeKur, baslatma, dizin) => {
     await p.locator("#saha-ekran .panel-saha-satir-dugme").nth(1).click();
     await p.waitForSelector("dialog");
     await p.keyboard.press("Escape");
-    await p.goto(adres + "/yaghane/ofis.html?gorunum=eski");
+    await p.goto(adres + "/yaghane/ofis.html?saha=0#sira");
     await p.click("#tablo tr:nth-child(3) .baslat");
     assert.match(await p.innerText("dialog"), /Önünde 2 kişi/);
     await p.keyboard.press("Escape");
@@ -99,6 +99,6 @@ await deneme(async (p, adres, listeKur, baslatma, dizin) => {
     await p.waitForSelector("#mesajlar .uyari");
     assert.equal(baslatma(), 1);
     assert.doesNotMatch(await p.innerText("#mesajlar"), /Sıkım başladı/);
-    console.log("PASS Saha ve eski panel sıra atlama, çift tıklama ve hata");
+    console.log("PASS Saha ve sıra ekranı sıra atlama, çift tıklama ve hata");
   }
 });

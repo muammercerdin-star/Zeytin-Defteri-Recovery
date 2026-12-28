@@ -113,7 +113,7 @@ async function girisYap(sayfa, ad, sifre) {
 }
 
 async function kantarEsle(patron, ctx, ad) {
-  await patron.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await patron.waitForSelector("#cihazlar-kart");
   await patron.fill("#cihaz-ad", ad);
   await patron.selectOption("#cihaz-rol", "kantar");
@@ -234,7 +234,7 @@ try {
   const k2 = await kantarEsle(patron, k2Ctx, "Ortak kantar tableti");
 
   // Cihazı ortak işaretle
-  await patron.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await patron.waitForSelector('#cihaz-liste .cihaz-satir:has-text("Ortak kantar tableti") [data-cihaz-ortak]');
   await patron.check('#cihaz-liste .cihaz-satir:has-text("Ortak kantar tableti") [data-cihaz-ortak]');
 

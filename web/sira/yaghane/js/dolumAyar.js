@@ -14,7 +14,6 @@ const da = {
   veri: null,
   yardim: null,
   ayarKap: null,
-  eskiAyarKap: null,
 };
 
 function $(id) {
@@ -61,11 +60,10 @@ function kartCiz(kap) {
   }
   const ayar = dolumAyari() || {};
   const kisitli = yetkiKisitliMi(da.veri);
-  const eski = kap === da.eskiAyarKap;
   kap.textContent = "";
 
   const baslik = el("h2", null, "Dolum ve yağ etiketi");
-  baslik.id = eski ? "dolum-ayar-baslik-eski" : "dolum-ayar-baslik";
+  baslik.id = "dolum-ayar-baslik";
   kap.append(baslik);
   kap.append(
     el(
@@ -83,7 +81,7 @@ function kartCiz(kap) {
   form.noValidate = true;
 
   const bidonKutu = el("div", "panel-kasa-alan");
-  const bidonId = eski ? "dolum-yesil-bidon-lt-eski" : "dolum-yesil-bidon-lt";
+  const bidonId = "dolum-yesil-bidon-lt";
   const bidonEtiket = el("label", null, "Yeşil bidon hacmi (lt, 1–250)");
   bidonEtiket.htmlFor = bidonId;
   const bidonGiris = el("input");
@@ -97,7 +95,7 @@ function kartCiz(kap) {
   bidonKutu.append(bidonEtiket, bidonGiris);
 
   const sktKutu = el("div", "panel-kasa-alan");
-  const sktId = eski ? "dolum-skt-ay-eski" : "dolum-skt-ay";
+  const sktId = "dolum-skt-ay";
   const sktEtiket = el("label", null, "Yağ etiketi SKT süresi (ay, 1–36)");
   sktEtiket.htmlFor = sktId;
   const sktGiris = el("input");
@@ -117,7 +115,7 @@ function kartCiz(kap) {
   let yesilFiyatGiris = null;
   if (goc2) {
     yesilFiyatKutu = el("div", "panel-kasa-alan");
-    const fiyatId = eski ? "dolum-bidon-yesil-fiyat-eski" : "dolum-bidon-yesil-fiyat";
+    const fiyatId = "dolum-bidon-yesil-fiyat";
     const fiyatEtiket = el("label", null, "Yeşil bidon fiyatı (TL; boş = verilmiyor)");
     fiyatEtiket.htmlFor = fiyatId;
     yesilFiyatGiris = el("input");
@@ -135,7 +133,7 @@ function kartCiz(kap) {
 
   const kaydet = el("button", "", "Dolum ayarlarını kaydet");
   kaydet.type = "submit";
-  kaydet.id = eski ? "dolum-ayar-kaydet-eski" : "dolum-ayar-kaydet";
+  kaydet.id = "dolum-ayar-kaydet";
   kaydet.disabled = kisitli;
   const dugmeler = el("div", "dugmeler");
   dugmeler.append(kaydet);
@@ -205,26 +203,13 @@ export function dolumAyarKabi() {
   return kap;
 }
 
-/** ofis.js açılışında bağlar; eski görünümde #ayar-form'un ardına kartı koyar. */
+/** ofis.js açılışında bağlar. */
 export function dolumAyarBagla(yardim) {
   da.yardim = yardim || {};
-  if (
-    typeof document !== "undefined" &&
-    !document.documentElement.classList.contains("yeni-panel") &&
-    $("ayar-form") &&
-    !da.eskiAyarKap
-  ) {
-    const kap = el("section", "kart gizli");
-    kap.id = "dolum-ayar-kart-eski";
-    kap.setAttribute("aria-labelledby", "dolum-ayar-baslik-eski");
-    $("ayar-form").after(kap);
-    da.eskiAyarKap = kap;
-  }
 }
 
 /** Her /gun yüklemesinden sonra çağrılır. */
 export function dolumAyarVerisi(veri) {
   da.veri = veri || null;
   kartCiz(da.ayarKap);
-  kartCiz(da.eskiAyarKap);
 }

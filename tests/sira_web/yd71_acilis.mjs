@@ -1,5 +1,5 @@
 // YD71 — Açılış ekranı, tek ofis paneli, Malaksör tek satır ve eski/yeni geçiş testleri (zs-108).
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -400,7 +400,7 @@ function miniDomKur({ ekranVar = true, metinBaslangic = "" } = {}) {
 
 // ===================================================================== 4) Gerçek havuzcu.js ve ofis.js uçtan uca DOM senaryoları
 const altBetik = `
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const cfg = JSON.parse(process.env.TEST_CFG);
@@ -1030,6 +1030,44 @@ function gunVeri({ rol = "havuzcu", cihaz = null, destek = false, goz = null, ka
   check(rKantar.ilkBoyama.yeniPanel && !rKantar.ilkBoyama.panelHazir && rKantar.ilkBoyama.acilisMetin === "Panel açılıyor…", "kantar ilk boyama Panel açılıyor…");
   check(!rKantar.gunOncesi.panelHazir && rKantar.onSnSonra.acilisHata && rKantar.onSnSonra.yenileVar, "kantar 10 sn sonrası hata + Yeniden dene");
   check(rKantar.sonuc.panelHazir && !rKantar.sonuc.acilisHata && !rKantar.sonuc.yenileVar && rKantar.sonuc.sayfa === "kantar", "kantar geç cevap gelince hata kalkar ve kantar ekranı açılır");
+}
+
+// ===================================================================== 5) Commit 2: eski ofis görünümü temizlik denetimi
+{
+  const oku = (dizin, ad) => readFileSync(join(dizin, ad), "utf8");
+  const ofJs = oku(js, "ofis.js");
+  const panelJs = oku(js, "panel.js");
+  const menuJs = oku(js, "panel-menu.js");
+  const sahaJs = oku(js, "saha.js");
+  const sahaHesapJs = oku(js, "sahaHesap.js");
+  const smsJs = oku(js, "sms.js");
+  const yetkiJs = oku(js, "yetki.js");
+  const aracJs = oku(js, "aracPanel.js");
+  const dolumJs = oku(js, "dolumAyar.js");
+  const kabulJs = oku(js, "kabulPanel.js");
+  const kantarJs = oku(js, "kantarPanel.js");
+  const personelJs = oku(js, "personelPanel.js");
+  const izJs = oku(js, "izPanel.js");
+  const yardimCss = oku(yag, "yardim.css");
+  const cihazCss = oku(yag, "cihaz.css");
+  const cihazEkranJs = oku(js, "cihazEkran.js");
+  const swJs = oku(yag, "sw.js");
+
+  check(!ofJs.includes("izPanelBaglaEski") && !ofJs.includes("eski-gorunum") && !ofJs.includes("?gorunum=yeni#teslim/"), "ofis.js eski görünüm dalları ve yönlendirmeleri kalktı");
+  check(!ofJs.includes("yeni panel görünümünde yapın"), "ofis.js anlamsız yeni panel yönlendirme yazısı kalktı");
+  check(ofJs.includes("function eskiKantarHazirla()"), "kantar güvenliği için eskiKantarHazirla korundu");
+  check(!aracJs.includes("eskiAyarKap") && !dolumJs.includes("eskiAyarKap") && !kabulJs.includes("eskiAyarKap") && !kantarJs.includes("eskiAyarKap"), "ayar modüllerinde eskiAyarKap kalmadı");
+  check(!kantarJs.includes("kantar-ayar-dugme-eski"), "kantarPanel.js eski görünüm düğme kimliği kalktı");
+  check(!personelJs.includes("eskiKap") && !izJs.includes("eskiKap") && !izJs.includes("izPanelBaglaEski"), "personelPanel ve izPanel eski görünüm kapları kalktı");
+  check(!smsJs.includes("yeniGorunumMu") && !panelJs.includes("yeniGorunumMu") && !sahaJs.includes("yeniGorunumMu"), "gereksiz yeniGorunumMu kontrolleri kalktı");
+  check(!menuJs.includes("adresGorunumu") && !menuJs.includes("gorunumAktar") && !menuJs.includes("GORUNUM_ANAHTARI"), "panel-menu.js eski görünüm dışa aktarımları kalktı");
+  check(!yetkiJs.includes("kartGorunurMu") && !yetkiJs.includes("kantar-ayar-dugme-eski"), "yetki.js eski görünüm görünürlük dalları kalktı");
+  check(!sahaHesapJs.includes("yeniPanel"), "sahaHesap.js yeniPanel parametresi kalktı");
+  check(!yardimCss.includes(".yardim-menu-dugme.eski-gorunum") && !cihazCss.includes(".iz-eski-kap") && !cihazCss.includes("#gorunum-dugme"), "CSS yalnız eski görünüme ait kesin kurallar kalktı");
+  check(cihazEkranJs.includes("KANTAR_YASAK_SECICILER"), "kantar savunma amaçlı seçici listesi korundu");
+  const swYollar = [...swJs.matchAll(/"(\/[^"]+)"/g)].map((m) => m[1]).filter((y) => !y.endsWith("/"));
+  const eksikSw = swYollar.filter((y) => !existsSync(join(web, y.slice(1))));
+  esit(eksikSw, [], "sw.js önbellek listesindeki tüm dosyalar diskte mevcut");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD71 açılış ve tek panel (web)");

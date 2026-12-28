@@ -65,14 +65,10 @@ function fabrikaAdi() {
   return s.veri && s.veri.yaghane ? s.veri.yaghane.ad : "Yağhane";
 }
 
-function yeniGorunumMu() {
-  return typeof document !== "undefined" && document.documentElement.classList.contains("yeni-panel");
-}
-
 // ---------------------------------------------------------------- Yeni müşteri formu izin kutusu
 
 function izinKutusunuGuncelle() {
-  if (typeof document === "undefined" || !yeniGorunumMu()) {
+  if (typeof document === "undefined") {
     return;
   }
   const telGiris = $("y-tel");
@@ -107,7 +103,7 @@ function izinKutusunuGuncelle() {
 
 /** ofis.js yeniEkle başarılı olduktan hemen sonra çağırır. Kapalıyken/izinsizken hiçbir şey yapmaz. */
 export async function smsKayitGonder(siraYanit, tel) {
-  if (!yeniGorunumMu() || !smsAcikMi(s.veri) || !s.izinGiris || !s.izinGiris.checked || !siraYanit || !siraYanit.id) {
+  if (!smsAcikMi(s.veri) || !s.izinGiris || !s.izinGiris.checked || !siraYanit || !siraYanit.id) {
     if (s.izinGiris) {
       s.izinGiris.checked = false;
     }
@@ -197,7 +193,7 @@ export async function smsKayitGonderKabul(siraYanit, tel, izinVerildi, secenek =
 // ---------------------------------------------------------------- Ofis tarayıcı köprüsü (K1-A)
 
 async function kopruCalistir() {
-  if (typeof document === "undefined" || kantarCihaziMi(s.veri) || (!yeniGorunumMu() && !kabulAcikMi(s.veri))) {
+  if (typeof document === "undefined" || kantarCihaziMi(s.veri)) {
     return;
   }
   if (!kopruCalismaliMi(s.veri, document.hidden, s.kopruMesgul)) {

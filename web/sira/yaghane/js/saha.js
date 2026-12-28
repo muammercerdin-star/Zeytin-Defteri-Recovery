@@ -58,12 +58,8 @@ function depoOku() {
   }
 }
 
-export function yeniGorunumMu() {
-  return document.documentElement.classList.contains("yeni-panel");
-}
-
 export function sahaModuAcikMi() {
-  return yeniGorunumMu() && document.documentElement.classList.contains("saha-modu");
+  return document.documentElement.classList.contains("saha-modu");
 }
 
 function yolBilgisi(yol) {
@@ -106,7 +102,7 @@ function sahaDegistir(ac) {
     }
   }
   const adres = new URL(window.location.href);
-  adres.searchParams.set("gorunum", "yeni");
+  adres.searchParams.delete("gorunum");
   adres.searchParams.set("saha", ac ? "1" : "0");
   if (ac) {
     adres.hash = "#ozet";
@@ -124,9 +120,9 @@ export function sahaAnahtariDugmesi(id, etiket, sinif) {
   return b;
 }
 
-/** Kullanım kartına büyük düğmeli ekran anahtarını ve kısa açıklamasını ekler (yalnız yeni görünümde). */
+/** Kullanım kartına büyük düğmeli ekran anahtarını ve kısa açıklamasını ekler. */
 export function sahaKullanimKartiBagla(kullanimKart) {
-  if (!kullanimKart || !yeniGorunumMu() || $("saha-kullanim-dugme")) {
+  if (!kullanimKart || $("saha-kullanim-dugme")) {
     return;
   }
   const acik = sahaModuAcikMi();
@@ -142,8 +138,7 @@ export function sahaKullanimKartiBagla(kullanimKart) {
     "not",
     "Büyük düğmeli ekran tablet ve dokunmatik ekranlar için büyük düğmeli, kaydırmasız hızlı kartlar ve çevrimdışı kuyruk açar. Yalnız bu tarayıcıda saklanır."
   );
-  const gorunumDugme = $("gorunum-dugme");
-  const hedef = gorunumDugme ? gorunumDugme.parentElement : kullanimKart.querySelector("details.teknik");
+  const hedef = kullanimKart.querySelector("details.teknik");
   if (hedef && hedef.parentElement === kullanimKart) {
     hedef.after(kutu, not);
     return;
@@ -155,7 +150,7 @@ export function sahaKullanimKartiBagla(kullanimKart) {
 export function sahaOneriSeridi() {
   const d = depoOku();
   const genislik = typeof window === "undefined" ? 0 : window.innerWidth;
-  if (!oneriGosterilsinMi(yeniGorunumMu(), sahaModuAcikMi(), genislik, d)) {
+  if (!oneriGosterilsinMi(sahaModuAcikMi(), genislik, d)) {
     return null;
   }
   const serit = el("div", "uyari panel-saha-oneri");

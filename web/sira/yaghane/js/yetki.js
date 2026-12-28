@@ -24,9 +24,6 @@ export const KISITLI_KAPLAR = [
   { kap: "#bakim-kap", denetim: "#bakim-makine-ekle, button.panel-bakim-mini" },
 ];
 
-/** Eski görünümdeki kantar aç/kapa düğmesi (ayrı kartta değil). */
-const TEK_DUGMELER = ["#kantar-ayar-dugme-eski"];
-
 const y = {
   veri: null,
   yenile: null,
@@ -134,13 +131,6 @@ function kisitla() {
     }
     if (liste.length > 0) {
       notEkle(notKabi(kap));
-    }
-  }
-  for (const secici of TEK_DUGMELER) {
-    const b = document.querySelector(secici);
-    if (b) {
-      pasifYap(b);
-      notEkle(b.parentElement);
     }
   }
 }
@@ -253,31 +243,12 @@ function kartIcerigi(kart, yetki) {
   }
 }
 
-/** Kart eski görünümde yalnız patrona ya da kısıt açıkken görünür; varsayılan ofis ekranı aynı kalır. */
-export function kartGorunurMu(veri, yeniGorunum) {
-  if (yeniGorunum) {
-    return true;
-  }
-  const yetki = veri && veri.yetki;
-  if (!yetki || !yetki.goc) {
-    return false;
-  }
-  return yetki.ben_patron === true || Number(yetki.yonetim_patron) === 1;
-}
-
 function kartCiz() {
   const form = document.getElementById("ayar-form");
   if (!form) {
     return;
   }
   let kart = document.getElementById("yetki-kart");
-  const gorunur = kartGorunurMu(y.veri, kok().classList.contains("yeni-panel"));
-  if (!gorunur) {
-    if (kart) {
-      kart.remove();
-    }
-    return;
-  }
   if (!kart) {
     kart = el("section", "kart yetki-kart");
     kart.id = "yetki-kart";

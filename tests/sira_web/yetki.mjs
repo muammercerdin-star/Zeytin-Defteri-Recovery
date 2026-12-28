@@ -43,11 +43,6 @@ const oku = (yol) => readFileSync(join(root, yol), "utf8");
   const ofis1 = Y.kartMetni({ goc: true, yonetim_patron: 1, ben_patron: false });
   esit([ofis1.durum, ofis1.duzenlenir], ["Şu an: yönetim işleri yalnız patronda.", false], "ofiste salt okunur (1)");
   esit(Y.kartMetni({ goc: true, yonetim_patron: 0, ben_patron: true }).duzenlenir, true, "patron düzenler");
-  esit(Y.kartGorunurMu({ yetki: { goc: true, yonetim_patron: 0, ben_patron: false } }, true), true, "yeni görünümde kart hep görünür");
-  esit(Y.kartGorunurMu({ yetki: { goc: true, yonetim_patron: 0, ben_patron: false } }, false), false, "eski görünüm + ofis + 0: kart yok (ekran bugünkü gibi)");
-  esit(Y.kartGorunurMu({ yetki: { goc: false, yonetim_patron: 0, ben_patron: true } }, false), false, "eski görünüm + göç yok: kart yok");
-  esit(Y.kartGorunurMu({ yetki: { goc: true, yonetim_patron: 0, ben_patron: true } }, false), true, "eski görünüm + patron: kart var");
-  esit(Y.kartGorunurMu({ yetki: { goc: true, yonetim_patron: 1, ben_patron: false } }, false), true, "eski görünüm + kısıt açık: kart (salt okunur) var");
 }
 
 // ---------------------------------------------------------------- 3) pasif olan / açık kalan denetimler
@@ -60,7 +55,7 @@ const oku = (yol) => readFileSync(join(root, yol), "utf8");
     const id = k.slice(1);
     check(html.includes('id="' + id + '"') || js.includes('.id = "' + id + '"'), "kap gerçekten var: " + k);
   }
-  check(js.includes('anahtar.id = kap === kp.eskiAyarKap ? "kantar-ayar-dugme-eski" : "kantar-ayar-dugme";'), "eski görünüm kantar düğmesi kimliği");
+  check(js.includes('anahtar.id = "kantar-ayar-dugme";'), "kantar ayar düğmesi kimliği");
   check(js.includes('ekle.id = "bakim-makine-ekle";') && js.includes('dugme("Düzenle", "panel-bakim-mini"'), "makine ekle ve Düzenle düğmeleri");
   const listeHedef = Y.KISITLI_KAPLAR.find((h) => h.kap === "#kullanici-liste");
   esit(listeHedef.denetim, '.kullanici-satir:not([data-ben="1"]) button', "kendi satırı (Şifre değiştir) açık kalır");

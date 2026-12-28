@@ -117,7 +117,7 @@ try {
   check(ayRes.status() === 200, "başlangıç ayarları yazıldı");
 
   // ===================================================================== 1) Kantar cihazı eşle
-  await patron.goto(SITE + "/yaghane/ofis.html?gorunum=eski");
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await patron.waitForSelector("#cihazlar-kart");
   await patron.fill("#cihaz-ad", "Kantar YD44");
   await patron.selectOption("#cihaz-rol", "kantar");

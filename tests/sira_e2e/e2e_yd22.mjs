@@ -155,6 +155,7 @@ try {
   const patron = await patCtx.newPage();
   izle(patron, "patron");
   await girisYap(patron, "ofis1", "ofis-sifresi-1");
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#anahtar");
   await patron.waitForSelector("#anahtar-icerik button");
   await patron.click("#anahtar-icerik button");
   await patron.waitForFunction(() => Boolean(window.localStorage.getItem("zs_anahtar_ornekyaghane")));
@@ -171,7 +172,7 @@ try {
   });
   check(smsRes.status() === 200, "sms_acik=1, sms_kayit_acik=1, webhook açıldı");
 
-  await patron.reload();
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await patron.waitForSelector("#cihazlar-kart");
 
   // ------------------------------------------------ 2) Kantar, Havuz ve Dolum tabletlerini eşle

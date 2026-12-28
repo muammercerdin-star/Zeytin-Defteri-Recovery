@@ -82,7 +82,7 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
   esit(H.sayfaBilgisi("/yaghane/tv.html", sinif(), sinif()), { sayfa: "tv", gorunum: null }, "sayfa: tv");
   esit(H.sayfaBilgisi("/yaghane/havuzcu.html", sinif(), sinif()), { sayfa: "havuzcu", gorunum: null }, "sayfa: havuzcu");
   esit(H.sayfaBilgisi("/yaghane/havuzcu.html", sinif(), sinif("istasyon-acik")), { sayfa: "istasyon", gorunum: null }, "sayfa: istasyon ekranı");
-  esit(H.sayfaBilgisi("/yaghane/ofis.html", sinif(), sinif()), { sayfa: "ofis", gorunum: "eski" }, "sayfa: ofis eski görünüm");
+  esit(H.sayfaBilgisi("/yaghane/ofis.html", sinif(), sinif()), { sayfa: "panel", gorunum: "yeni" }, "sayfa: ofis her zaman yeni panel");
   esit(H.sayfaBilgisi("/yaghane/ofis.html", sinif("yeni-panel"), sinif()), { sayfa: "panel", gorunum: "yeni" }, "sayfa: yeni panel");
   esit(H.sayfaBilgisi("/yaghane/ofis.html", sinif("yeni-panel", "saha-modu"), sinif()), { sayfa: "panel", gorunum: "saha" }, "sayfa: saha modu");
 }
@@ -159,7 +159,7 @@ const vektorler = JSON.parse(oku(root, "tests/sira_web/hata-vektorleri.json"));
   siradaki = { status: 200, ok: true, json: async () => ({ simdi: 1000, web_surum: "zs-9999", yenile_zaman: null, destek: true, destek_bitis: 2000 }) };
   await O.api("/api/yaghane/gun");
   const gun = cagrilar.find((c) => c.yol === "/api/yaghane/gun");
-  esit([gun.init.headers["X-ZS-Surum"], gun.init.headers["X-ZS-Sayfa"]], [SURUM, "ofis"], "/gun: sürüm ve sayfa başlıkları");
+  esit([gun.init.headers["X-ZS-Surum"], gun.init.headers["X-ZS-Sayfa"]], [SURUM, "panel"], "/gun: sürüm ve sayfa başlıkları");
   const durum = G.guncelleDurumu();
   esit([durum.acilis, durum.webSurum, durum.hedef], [1000, "zs-9999", "surum:zs-9999"], "/gun: web_surum farklı → yeni sürüm hazır");
   check(D.destekModu() === true, "/gun destek: true → destek modu");

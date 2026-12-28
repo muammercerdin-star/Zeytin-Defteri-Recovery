@@ -14,7 +14,7 @@ import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVe
 import { raporKur } from "./rapor.js";
 import { sahaAgHatasi, sahaBaslat, sahaTazelikCiz } from "./saha.js";
 import { TelefonDefteri } from "./telefon.js";
-import { smsKayitGonder, smsVerisi, smsYardimi } from "./sms.js";
+import { smsKayitGonder } from "./sms.js";
 import { qrcode } from "./vendor/qrcode.js";
 import { adGosterimi, destekModu, destekOturumunuSonlandir, destekSuresiDolduMu } from "./destekGorunum.js";
 import { bildirimMetniKodla, kesintiKoduMu } from "./hataKodlari.js";
@@ -27,15 +27,14 @@ import { destekIzniCiz } from "./destekIzni.js";
 import { ofisIstasyonBagla } from "./ofisIstasyon.js";
 import { istasyonAcikMi, yerYazisi } from "./okutmaHesap.js";
 import { kantarBagla, kantarFisEkBilgi, kantarFormOdakla, kantarHataAlani, kantarSeciminiBirak, kantarFormOku, kantarFormSifirla, kantarPlakaHafizaKaydet, kantarPlakasi, kantarSatirBilgisi, kantarSatirDugmesi, kantarSatirFormuAcikMi, kantarSatirFormuGetir, kantarSatirFormuKapat, kantarSatirFormuVarMi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi, kantarVerisi, kiloOku as kantarKiloOku } from "./kantarPanel.js";
-import { yardimBagla, yardimDugmesiOlustur, yardimVerisi } from "./yardimPanel.js";
-import { cariV6Durumu, cariOnbellekTemizle, kasaVerisi, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeDurumu, siraOdemeRozetleri, siraUreticiAdi, siraKoyleri, koyKaydiAcik, ureticiHizliEkle, ureticilerYukle, ureticiListesiAl } from "./kasa.js";
+import { yardimBagla, yardimVerisi } from "./yardimPanel.js";
+import { cariV6Durumu, cariOnbellekTemizle, kasaYardimi, kiloDuzeltmeCarisi, kiloDuzeltmeSatiri, siraOdemeDurumu, siraOdemeRozetleri, siraUreticiAdi, siraKoyleri, koyKaydiAcik, ureticiHizliEkle, ureticilerYukle, ureticiListesiAl } from "./kasa.js";
 // YD12: mal kabul akışı (araç → mal sahipleri, box darası, geldiği yer, getirilen bidon).
 import { kabulAyrintiDugmesi, kabulAyrintiSatiri, kabulBagla, kabulBidonEksikLt, kabulKapat, kabulSatirBilgisi, kabulVerisi } from "./kabulPanel.js";
 // YD14: kayıtlı araçlar deposu ve ofis ayar kartı.
 import { aracBagla, aracVerisi } from "./aracPanel.js";
 // YD15: personel yönetimi, ortak cihaz nöbeti ve Patron İz kaydı ekranı.
 import { personelBagla, personelVerisi } from "./personelPanel.js";
-import { izPanelBaglaEski, izPanelVerisi } from "./izPanel.js";
 import { nobetEkranKur } from "./nobetEkran.js";
 // YD12.1: kantar rolünde kabul açıkken açılan tek işe odaklı tablet istasyon ekranı (K1–K5).
 import { kantarIstasyonKur } from "./kantarIstasyon.js";
@@ -249,12 +248,6 @@ function ofisEklentileriniKur(veri) {
       });
     }
     yardimBagla({ kantarOku: kantarKiloOku, mesajGoster });
-    if (!document.documentElement.classList.contains("yeni-panel")) {
-      const ustDugmeler = document.querySelector(".ust .dugmeler");
-      if (ustDugmeler && !document.getElementById("yardim-destek-dugme")) {
-        ustDugmeler.append(yardimDugmesiOlustur("eski-gorunum"));
-      }
-    }
   }
   if (!durum.kullanicilarYuklendi && (!veri || !veri.destek)) {
     durum.kullanicilarYuklendi = true;
@@ -538,26 +531,6 @@ async function veriUygula(govdeHam, cevrimdisi) {
   if (!durum.kantarCihazi) {
     yardimVerisi(govde);
   }
-  if (!document.documentElement.classList.contains("yeni-panel")) {
-    if (!durum.eskiKasaBagli) {
-      durum.eskiKasaBagli = true;
-      kasaYardimi({
-        anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar }),
-        yenile: yukle,
-        yerelYenile,
-        mesaj: mesajGoster,
-        ureticilerHazir: () => kantarUreticilerYenilendi(),
-        // YD41: cari okununca ödeme rozetleri ve "Ödeme bekliyor" listesi burada da yenilenir ("Yükleniyor…" kalmaz).
-        listeCiz: () => {
-          ciz(false, true);
-          if (durum.istasyon) {
-            durum.istasyon.ciz();
-          }
-        },
-      });
-    }
-    kasaVerisi(govde, durum.anahtarDurumu);
-  }
   await kantarVerisi(govde, durum.anahtarDurumu);
   yetkiCiz(govde, yukle);
   if (panelKantarYeniKurulduMu() && durum.kantarCihazi) {
@@ -568,9 +541,6 @@ async function veriUygula(govdeHam, cevrimdisi) {
     destekIzniCiz(govde, yukle);
     cihazPanelCiz(govde, durum.anahtarDurumu, durum.parola, yukle, mesajGoster);
     await personelVerisi(govde, durum.anahtarDurumu);
-    if (!document.documentElement.classList.contains("yeni-panel")) {
-      izPanelVerisi(govde, durum.anahtarDurumu);
-    }
     sihirbazDenetle(govde, d, yukle);
     if (durum.istasyon) {
       await durum.istasyon.ciz();
@@ -581,9 +551,6 @@ async function veriUygula(govdeHam, cevrimdisi) {
   dolumAyarVerisi(govde);
   if (durum.etiketKuyrugu && !durum.kantarCihazi) {
     await durum.etiketKuyrugu.ciz(govde);
-  }
-  if (!document.documentElement.classList.contains("yeni-panel")) {
-    smsVerisi(govde, durum.anahtarDurumu);
   }
   if (durum.kantarIstasyon && !cevrimdisi) {
     await durum.kantarIstasyon.verisi(govde, durum.anahtarDurumu);
@@ -950,9 +917,7 @@ async function bittiYagYaz(id, dugmeEl = null) {
   if ($("bitenler")) {
     $("bitenler").open = true;
   }
-  if (document.documentElement.classList.contains("yeni-panel")) {
-    window.location.hash = "#bitenler";
-  }
+  window.location.hash = "#bitenler";
   await ciz(true);
 }
 
@@ -1077,17 +1042,12 @@ function sonucFisBas(s, ad) {
   });
 }
 
-/** Yeni görünümde kasa açıksa teslim ve tahsilat ekranı açılır (T3a); yoksa teslim bugünkü gibi tek dokunuş. */
+/** Kasa açıksa teslim ve tahsilat ekranı açılır (T3a); kapalıysa teslim tek dokunuştur. */
 function kasaliTeslimMi() {
-  return document.documentElement.classList.contains("yeni-panel") && Boolean(durum.veri && durum.veri.ayar.kasa_acik);
+  return Boolean(durum.veri && durum.veri.ayar.kasa_acik);
 }
 
 async function teslimEt(s, yol, b = null) {
-  if (durum.veri && durum.veri.ayar.kasa_acik && !kasaliTeslimMi()) {
-    // YD36: eski görünümde tahsilat ekranı yok; kasa açıkken teslim yeni görünümde parasıyla yapılır.
-    window.location.href = "/yaghane/ofis.html?gorunum=yeni#teslim/" + s.id;
-    return;
-  }
   if (kasaliTeslimMi()) {
     window.location.hash = "#teslim/" + s.id;
     return;
@@ -1170,9 +1130,6 @@ function qrGoster(bilgi) {
  * (ofis.html gövdesi, yani eski görünüm değişmez).
  */
 function yd24EkleriKur() {
-  if (!document.documentElement.classList.contains("yeni-panel")) {
-    return;
-  }
   const kapat = $("qr-kapat");
   if (kapat && kapat.parentElement && !$("qr-sonraki")) {
     const sonraki = dugme("+ Sonraki müşteri", "ana", () => {
@@ -1533,8 +1490,6 @@ async function duzeltGonder(s, ad, yol, f) {
     await cariOnbellekTemizle();
   } else if (r && r.status === 200) {
     mesajGoster("Kayıt güncellendi · Sıra " + s.sira_no + " · kod " + s.kod + ".", "bilgilendirme");
-  } else if (r && r.status === 409 && r.body && r.body.hata === "CARI_DUZELTME_GEREKLI" && !document.documentElement.classList.contains("yeni-panel")) {
-    mesajGoster("Bu kaydın ödemesi alınmış: kilo düzeltmesini \"Yeni panel görünümü\"nde (kasa açıkken) yap; fark orada cariye yazılır.", "uyari");
   }
   return true;
 }
@@ -1918,7 +1873,6 @@ async function ciz(zorla = false, cariDegisti = false) {
   }
   if (aramaDolu) {
     sonuc.textContent = "";
-    const yeniPanel = document.documentElement.classList.contains("yeni-panel");
     const aktifSayfa = document.documentElement.dataset.sayfa;
     const yeniAcik = document.documentElement.classList.contains("v6-yeni-acik");
     const ureticiOzet = eskiMusteriOneriOzeti(ureticiListesiAl(), durum.ara, 4);
@@ -1936,16 +1890,14 @@ async function ciz(zorla = false, cariDegisti = false) {
           detay.push(bitenler.length + " biten");
         }
         sonuc.append(el("span", null, gorunen.length + " eşleşme (" + detay.join(", ") + ")"));
-        if (yeniPanel) {
-          if (aktifSayfa === "sira" && !eslesenAktif.length && bitenler.length) {
-            const git = el("a", "mesaj-eylem", "Bitenler'e git →");
-            git.href = "#bitenler";
-            sonuc.append(" ", git);
-          } else if ((aktifSayfa === "bitenler" || aktifSayfa === "teslim") && !bitenler.length && eslesenAktif.length) {
-            const git = el("a", "mesaj-eylem", "Canlı sıraya git →");
-            git.href = "#sira";
-            sonuc.append(" ", git);
-          }
+        if (aktifSayfa === "sira" && !eslesenAktif.length && bitenler.length) {
+          const git = el("a", "mesaj-eylem", "Bitenler'e git →");
+          git.href = "#bitenler";
+          sonuc.append(" ", git);
+        } else if ((aktifSayfa === "bitenler" || aktifSayfa === "teslim") && !bitenler.length && eslesenAktif.length) {
+          const git = el("a", "mesaj-eylem", "Canlı sıraya git →");
+          git.href = "#sira";
+          sonuc.append(" ", git);
         }
       }
       if (bulunanUreticiler.length) {
@@ -2123,7 +2075,7 @@ function siraAraclari() {
       mesajGoster("Görünüm yalnız bu oturumda değişti.", "uyari");
     }
   };
-  yardim.onclick = () => ofisSor("Yeni panel · F2 Yeni müşteri · / Ara\nAlt + Shift ile birlikte\n3 Canlı sıra · 4 Kantar · 6 Teslim · 7 Üreticiler · 8 Veresiye\nEsc Açık pencereyi kapatır.", "Anladım");
+  yardim.onclick = () => ofisSor("Kısayollar · F2 Yeni müşteri · / Ara\nAlt + Shift ile birlikte\n3 Canlı sıra · 4 Kantar · 6 Teslim · 7 Üreticiler · 8 Veresiye\nEsc Açık pencereyi kapatır.", "Anladım");
 }
 
 function teslimBaglantisi(s) {
@@ -2438,7 +2390,7 @@ function anahtarCiz() {
     uyari.append(el("span", null, "Müşteri isimleri bu cihazda kapalı. Açmak için fabrika parolasını girin → "));
     const git = el("a", "mesaj-eylem", "Fabrika anahtarı");
     git.id = "anahtar-uyari-git";
-    git.href = document.documentElement.classList.contains("yeni-panel") ? "#anahtar" : "#anahtar-kart";
+    git.href = "#anahtar";
     uyari.append(git);
     uyari.classList.remove("gizli");
     const form = el("form");
@@ -3746,21 +3698,12 @@ function basla() {
   };
   yenilemePlanla();
   setInterval(tazelikDenetle, TAZELIK_DENETIM_MS);
-  // Yeni görünüm (T2) veya kantar istasyonu: sekme yeniden görünür olunca beklemeden yenilenir.
-  if (document.documentElement.classList.contains("yeni-panel") || durum.kantarCihazi) {
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        yukle();
-      }
-    });
-  }
-  if (!document.documentElement.classList.contains("yeni-panel")) {
-    document.addEventListener("keydown", (olay) => {
-      if (olay.key === "Escape" && !olay.ctrlKey && !olay.altKey && !olay.metaKey && acikOlanlariKapat()) {
-        olay.preventDefault();
-      }
-    });
-  }
+  // Sekme yeniden görünür olunca beklemeden yenilenir.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      yukle();
+    }
+  });
   durum.panelArayuz = panelBagla({
     adOf: gorunenAd,
     ortakAdlar: () => destekModu() ? null : durum.ortakAdlar,
@@ -3797,19 +3740,11 @@ function basla() {
       }
     },
   });
-  if (!document.documentElement.classList.contains("yeni-panel")) {
-    smsYardimi({
-      anahtarlar: () => ({ veri: durum.veriAnahtar, ad: durum.anahtar, yer: durum.yerAnahtar }),
-      yenile: yukle,
-      mesaj: mesajGoster,
-    });
-  }
   kantarBagla({ d, durum, yeniUreticiSec, yeniUreticiTemizle, yukle, yerelYenile, mesajGoster, islem, adOf, ciz, qrGoster, defter });
   kabulBagla({ d, durum, yukle, mesajGoster, adOf, ciz, fisBas, defter });
   aracBagla({ d, durum, yukle, mesajGoster });
   dolumAyarBagla({ yukle, mesajGoster });
   personelBagla({ d, durum, yukle, mesajGoster });
-  izPanelBaglaEski({ durum });
   durum.nobetEkran = nobetEkranKur({ durum, yukle, mesajGoster });
   durum.kantarIstasyon = kantarIstasyonKur({ durum, yukle, mesajGoster, adOf, defter });
   if (!kayitliKilitli) {

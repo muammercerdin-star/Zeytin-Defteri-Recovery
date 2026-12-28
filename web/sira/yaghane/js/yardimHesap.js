@@ -409,8 +409,8 @@ export function seciliArizaKodu(kategori, kartlar) {
  */
 export function teshisPaketiKur({
   surum = "",
-  sayfa = "ofis",
-  gorunum = "eski",
+  sayfa = "panel",
+  gorunum = "yeni",
   rol = "ofis",
   bayat = false,
   kesinti = null,

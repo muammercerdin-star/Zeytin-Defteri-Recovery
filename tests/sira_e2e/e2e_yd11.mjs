@@ -124,7 +124,8 @@ try {
   });
   check(pr.status() === 201, "patron1 açıldı");
 
-  // Fabrika anahtarı oluştur (eski görünümde #anahtar-icerik)
+  // Fabrika anahtarı oluştur (#anahtar sayfasında #anahtar-icerik)
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#anahtar");
   await patron.waitForSelector("#anahtar-icerik button");
   await patron.click("#anahtar-icerik button");
   await patron.waitForFunction(() => Boolean(window.localStorage.getItem("zs_anahtar_ornekyaghane")));
@@ -147,6 +148,7 @@ try {
   });
 
   // ------------------------------------------------ 2) Dolum cihazı eşleşme ve isim çözümü
+  await patron.goto(SITE + "/yaghane/ofis.html?saha=0#ayarlar");
   await patron.waitForSelector("#cihazlar-kart");
   const dolumCtx = await tarayici.newContext({ viewport: { width: 412, height: 915 }, locale: "tr-TR", timezoneId: "Europe/Istanbul" });
   const dolum = await davetVeEsle(patron, dolumCtx, "Dolum tableti 1", "dolum");
