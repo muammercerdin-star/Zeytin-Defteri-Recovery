@@ -3,6 +3,7 @@
 // Sıfır fiyat ilkesi: dolum cihazı teneke/bidon fiyatı ya da sıkım ücreti görmez ve değiştiremez.
 // CSP uyumlu: satır içi stil ve HTML yok; dinamik CSS bağlantısı yalnız aktivasyonda eklenir.
 import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
+import { yagaGidenGoz } from "./gozHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import { dolumIslemleri, dolumKarari, okutulanCoz, satirBul, tusEkle, yagOku } from "./okutmaHesap.js";
 import { dugme, el, onaylandiMi, tartimYazi, yagSinirMetni, yagUyarisi, gercekDokunus, ONAY_KORUMA_MS } from "./ortak.js";
@@ -1394,6 +1395,19 @@ export function yagciIstasyonKur(b) {
     altCubuk.append(altIc);
   }
 
+  function yagSeridiCiz(v) {
+    const gelen = yagaGidenGoz(v && v.goz, liste());
+    if (!gelen) {
+      return null;
+    }
+    adlariCozVeGuncelle([gelen.satir]);
+    const isim = adYazisi(gelen.satir) || ("Sıra " + (gelen.satir.sira_no || "–"));
+    const serit = el("div", "yi-yag-serit", "Şu an yağı gelen: " + isim + " · göz " + gelen.atama.goz_no);
+    serit.id = "yi-yag-serit";
+    serit.setAttribute("role", "status");
+    return serit;
+  }
+
   function cizEkran() {
     if (!d.aktif || !d.ekran || typeof document === "undefined") {
       return;
@@ -1401,6 +1415,10 @@ export function yagciIstasyonKur(b) {
     const v = veri();
     d.ekran.textContent = "";
     d.ekran.append(ustCiz(v));
+    const serit = yagSeridiCiz(v);
+    if (serit) {
+      d.ekran.append(serit);
+    }
 
     const govde = el("div", "yi-govde");
     kuyrukHatalariniCiz(govde);

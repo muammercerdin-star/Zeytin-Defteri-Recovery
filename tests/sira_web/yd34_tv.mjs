@@ -211,6 +211,13 @@ await goster(veri([satir(9, { durum: "bitti", bitis: SIMDI - 1000, yag_kg: 80, g
 esit($("tv-cagri").cocuk.map((c) => c.textContent), ["YAĞINIZ HAZIR", "9önceki günden", "Kod 1009", "OFİSE GELİN"], "çağrıda numaranın yanında önceki günden");
 check($("tv-cagri").sec("tv2-gelis").length === 1 && !$("tv-cagri").classList.contains("gizli"), "çağrı açık, not numaranın içinde");
 
+// YD70-B1: yeni goz.yag ve yag_ms alanları TV ekranını bozmaz
+await goster({
+  ...veri([satir(11), satir(12)]),
+  goz: { akis: true, yag: true, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75, atama: [{ goz_no: 3, sira_id: 99, dolum_ms: SIMDI - 10000, bitis_ms: SIMDI + 10000, yag_ms: SIMDI - 5000 }] },
+});
+esit(satirlar().map((s) => s.sec("tv2-onunde")[0].textContent), ["1 kişi"], "YD70-B1 goz.yag ve yag_ms TV çizimini bozmaz");
+
 // ---------------------------------------------------------------- 4) duyuru taşıma
 {
   const oku = (duyuru) => TV.tvAyarOku(JSON.stringify({ duyuru })).duyuru;

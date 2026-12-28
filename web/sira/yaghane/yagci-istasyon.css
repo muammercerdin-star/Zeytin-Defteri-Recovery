@@ -666,3 +666,20 @@ html.nobet-cubuk-acik .yi-ekran {
 .yi-kap { padding: 6px 0; border-bottom: 1px solid #DDE5DC; }
 .yi-kap .yi-satir-sayac { border-bottom: 0; }
 .yi-kap .yi-yesil-soru { margin: 6px 0 8px; }
+
+/* YD70-B1: yağa giden göz şeridi */
+.yi-yag-serit {
+  background: #f6f7d6;
+  color: #33380a;
+  border-bottom: 1px solid #8f9a12;
+  padding: 9px 18px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .yi-yag-serit {
+    padding: 8px 12px;
+    font-size: 15px;
+  }
+}

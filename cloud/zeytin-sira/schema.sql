@@ -114,6 +114,9 @@ CREATE TABLE IF NOT EXISTS sira (
   dara_kg REAL CHECK (dara_kg IS NULL OR (dara_kg >= 0 AND dara_kg <= 200000)),
   plaka_sifreli TEXT CHECK (plaka_sifreli IS NULL OR length(plaka_sifreli) <= 120),
   tartim_kaynak TEXT CHECK (tartim_kaynak IS NULL OR tartim_kaynak IN ('ELLE', 'KANTAR')),
+  -- YD70-B2 için hazır sütunlar (goc-havuz.sql).
+  dokuldu_ms INTEGER,
+  havuz_rev INTEGER NOT NULL DEFAULT 0,
   -- "TV'de adı görünmesin" (ad_gizli) sütununu goc-ad-gizli.sql ekler.
   UNIQUE (yaghane_id, gun, kod),
   UNIQUE (yaghane_id, gun, sira_no)
@@ -321,6 +324,7 @@ CREATE TABLE IF NOT EXISTS sira_goz (
   baslama INTEGER NOT NULL CHECK (baslama > 0),
   dolum_ms INTEGER,
   durak_baz_ms INTEGER NOT NULL DEFAULT 0,
+  yag_ms INTEGER,
   PRIMARY KEY (yaghane_id, goz_no)
 );
 CREATE INDEX IF NOT EXISTS sira_goz_sira ON sira_goz (yaghane_id, sira_id);
@@ -335,7 +339,8 @@ CREATE TABLE IF NOT EXISTS goz_gecmis (
   durak_baz_ms INTEGER NOT NULL,
   kapanis_ms INTEGER NOT NULL,
   bosaltma_geri_ms INTEGER,
-  neden TEXT NOT NULL CHECK (neden IN ('bosaldi','bitir','iptal','geri'))
+  neden TEXT NOT NULL CHECK (neden IN ('bosaldi','bitir','iptal','geri')),
+  yag_ms INTEGER
 );
 CREATE INDEX IF NOT EXISTS goz_gecmis_is ON goz_gecmis(sira_id, yaghane_id, baslama);
 CREATE INDEX IF NOT EXISTS goz_gecmis_son ON goz_gecmis(yaghane_id, goz_no, id);

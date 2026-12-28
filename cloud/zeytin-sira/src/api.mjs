@@ -4771,6 +4771,9 @@ async function ciftciDurumu(env, token, simdi) {
   if (tah?.akis) {
     body.asama = tah.akis.asama;
   }
+  if (goz?.yag) {
+    body.yag_akiyor = goz.atama.some(a => a.sira_id === s.id && a.yag_ms != null);
+  }
   body.duraklama = duraklama ? saatDakika(duraklama) : null;
   if (tah && s.durum === "sirada" && !duraklama) {
     body.tahmini = gosterilenGun(tah.baslangic, simdi);

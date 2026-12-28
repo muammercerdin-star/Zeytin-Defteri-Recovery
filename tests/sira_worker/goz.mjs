@@ -13,7 +13,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const dir = join(root, "cloud/zeytin-sira");
 const { handle } = await import(join(dir, "worker.js"));
 const tohum = await import(join(dir, "tohum.mjs"));
-const { gocGozVar, sutunOnbellegiSifirla } = await import(join(dir, "src/sema.mjs"));
+const { gocGozVar, gocGozYagVar, sutunOnbellegiSifirla } = await import(join(dir, "src/sema.mjs"));
 
 let n = 0;
 let bad = 0;
@@ -767,5 +767,260 @@ for (const goc of [false, true]) {
   esit(await e.db.prepare("SELECT id FROM goz_gecmis WHERE sira_id=?").bind(a.id).first(), null, "geçmiş temizliği");
 }
 
-console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD65–68 makine göz ataması (sunucu)");
+// ================================================================ 5) YD70-B1 — Malaksörde "Yağa ver" adımı
+{
+  const e = await ortamKur();
+  e.db.exec(readFileSync(join(dir, "goc-goz-akis.sql"), "utf8"));
+  sutunOnbellegiSifirla();
+  const { cihazIzinli } = await import(join(dir, "src/cihaz.mjs"));
+  const cache = await import(join(root, "web/sira/yaghane/js/gunOnbellek.js"));
+  const yol = "/api/yaghane/";
+  const gun = (etiket = "", kim = e.O1) => e.istek("GET", yol + "gun", undefined, kim, etiket ? { "If-None-Match": etiket } : {});
+  const ayar = (veri, kim = e.P1) => e.istek("PUT", yol + "goz/ayar", veri, kim);
+  const is = (id, tur, veri = {}, kim = e.O1) => e.istek("POST", yol + "sira/" + id + "/" + tur, { op_id: yeniOp(), ...veri }, kim);
+  const goz = (id, tur, goz_no, baslama, op_id = yeniOp(), kim = e.O1) =>
+    e.istek("POST", yol + "sira/" + id + "/goz/" + tur, { op_id, goz_no, baslama }, kim);
+  const ata = (id, baslama, gozler, kim = e.O1) =>
+    e.istek("PUT", yol + "sira/" + id + "/goz", { op_id: yeniOp(), baslama, gozler }, kim);
+  const ciftci = async (token) => (await e.istek("GET", "/api/sira/" + token)).body;
+
+  async function sorguSay(cerez = e.O1) {
+    const sql = [];
+    const db = e.db.db;
+    const hazirla = db.prepare;
+    db.prepare = function (metin) {
+      sql.push(metin);
+      return hazirla.call(this, metin);
+    };
+    try {
+      const r = await gun("", cerez);
+      return { r, sayi: sql.length, sql };
+    } finally {
+      db.prepare = hazirla;
+    }
+  }
+
+  await ayar({ acik: 1, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75 });
+  await ayar({ acik: 1, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75 }, e.P2);
+
+  const a = (await e.istek("POST", yol + "sira", { op_id: yeniOp(), kasa: 10, kg: 1400 }, e.O1)).body;
+  const basA = e.zaman();
+  await is(a.id, "baslat");
+  await goz(a.id, "doldur", 1, basA);
+
+  // 5a) Göç yok (goc-havuz.sql uygulanmamış)
+  esit(await gocGozYagVar(e.db), false, "YD70-B1 göç yokken gocGozYagVar false");
+  const yag503 = await goz(a.id, "yag", 1, basA);
+  esit([yag503.status, yag503.body.hata], [503, "GOC_GEREKLI"], "göç yokken goz/yag 503 GOC_GEREKLI");
+  const gunGocsuz = await sorguSay();
+  check(!("yag" in gunGocsuz.r.body.goz), "göç yokken goz.yag alanı yok");
+  check(!("yag_ms" in gunGocsuz.r.body.goz.atama[0]), "göç yokken goz.atama[].yag_ms yok");
+  check(!gunGocsuz.sql.some(q => q.includes("yag_ms")), "göç yokken hiçbir sorgu yag_ms sütununa değinmez");
+  check(!("yag_akiyor" in (await ciftci(a.token))), "göç yokken çiftçi cevabında yag_akiyor yok");
+  esit((await goz(a.id, "bosalt", 1, basA)).status, 200, "göç yokken eski boşalt çalışır");
+  esit((await goz(a.id, "geri", 1, basA)).status, 200, "göç yokken eski geri çalışır");
+
+  // 5b) Yarım göç (yalnız sira_goz.yag_ms var; goz_gecmis.yag_ms yok)
+  e.db.exec("ALTER TABLE sira_goz ADD COLUMN yag_ms INTEGER");
+  sutunOnbellegiSifirla();
+  esit(await gocGozYagVar(e.db), false, "yarım göçte (goz_gecmis.yag_ms eksik) gocGozYagVar false");
+  esit((await goz(a.id, "yag", 1, basA)).status, 503, "yarım göçte goz/yag 503");
+  const gunYarim = await sorguSay();
+  check(!("yag" in gunYarim.r.body.goz), "yarım göçte goz.yag yok");
+  check(!gunYarim.sql.some(q => q.includes("yag_ms")), "yarım göçte hiçbir sorgu yag_ms kullanmaz");
+  esit((await goz(a.id, "bosalt", 1, basA)).status, 200, "yarım göçte eski boşalt bozulmaz");
+  esit((await goz(a.id, "geri", 1, basA)).status, 200, "yarım göçte eski geri bozulmaz");
+
+  // 5c) Yarım göç tersi (yalnız goz_gecmis.yag_ms var, sira_goz.yag_ms yok) + goc-havuz.sql doğrudan uygulaması
+  {
+    const eY = await ortamKur();
+    eY.db.exec("ALTER TABLE sira DROP COLUMN dokuldu_ms");
+    eY.db.exec("ALTER TABLE sira DROP COLUMN havuz_rev");
+    eY.db.exec(readFileSync(join(dir, "goc-goz-akis.sql"), "utf8"));
+    eY.db.exec("ALTER TABLE goz_gecmis ADD COLUMN yag_ms INTEGER");
+    sutunOnbellegiSifirla();
+    esit(await gocGozYagVar(eY.db), false, "yarım göçte (sira_goz.yag_ms eksik) gocGozYagVar false");
+
+    const eTam = await ortamKur();
+    eTam.db.exec("ALTER TABLE sira DROP COLUMN dokuldu_ms");
+    eTam.db.exec("ALTER TABLE sira DROP COLUMN havuz_rev");
+    eTam.db.exec(readFileSync(join(dir, "goc-goz-akis.sql"), "utf8"));
+    eTam.db.exec(readFileSync(join(dir, "goc-havuz.sql"), "utf8"));
+    sutunOnbellegiSifirla();
+    esit(await gocGozYagVar(eTam.db), true, "goc-havuz.sql doğrudan uygulanınca gocGozYagVar true");
+  }
+
+  // 5d) Tam göç (goc-havuz.sql kalan satır)
+  e.db.exec("ALTER TABLE goz_gecmis ADD COLUMN yag_ms INTEGER");
+  sutunOnbellegiSifirla();
+  esit(await gocGozYagVar(e.db), true, "tam göçte gocGozYagVar true");
+  const gunTam = await sorguSay();
+  esit(gunTam.r.body.goz.yag, true, "tam göçte goz.yag true");
+  esit(gunTam.r.body.goz.atama[0].yag_ms, null, "dolum sonrası yag_ms null");
+  esit(gunTam.sayi, gunGocsuz.sayi, "günlük okumada D1 sorgu sayısı artmaz (" + gunTam.sayi + " === " + gunGocsuz.sayi + ")");
+
+  // 5e) Cihaz rol izinleri ve destek yasağı
+  const yagYol = "/api/yaghane/sira/" + a.id + "/goz/yag";
+  for (const rol of ["ofis", "havuz", "dolum", "kantar", "tv"]) {
+    esit(cihazIzinli(rol, yagYol, "POST"), rol === "ofis" || rol === "havuz", "cihazIzinli " + rol + " goz/yag");
+  }
+  await e.istek("PUT", yol + "ayar", { destek_izni: 1 }, e.P1);
+  const kg = await e.istek("POST", "/api/destek/giris", { anahtar: DESTEK_ANAHTAR });
+  const destekCerez = (await e.istek("POST", "/api/destek/yaghane/1/oturum", {}, kg.cookie)).cookie;
+  const dYag = await goz(a.id, "yag", 1, basA, yeniOp(), destekCerez);
+  esit([dYag.status, dYag.body.hata], [403, "DESTEK_YASAK"], "destek oturumu goz/yag 403 DESTEK_YASAK");
+  esit((await goz(a.id, "yag", 1, basA, yeniOp(), e.O2)).status, 409, "başka fabrika goz/yag 409");
+  esit((await goz(a.id, "yag", 5, basA)).status, 409, "boş göze goz/yag 409");
+
+  // 5f) İki cihaz aynı anda yağa ver, op_id tekrarı, farklı içerikle aynı op_id, yanıt kaybı
+  const b = (await e.istek("POST", yol + "sira", { op_id: yeniOp(), kasa: 6, kg: 600 }, e.O1)).body;
+  const basB = e.zaman();
+  await is(b.id, "baslat");
+  await goz(a.id, "doldur", 3, basA);
+  await goz(b.id, "doldur", 2, basB);
+
+  const oncekiGun = (await gun()).body;
+  const oncekiA = oncekiGun.sira.find(x => x.id === a.id);
+  const oncekiCiftciA = await ciftci(a.token);
+  const oncekiCiftciB = await ciftci(b.token);
+  esit([oncekiCiftciA.yag_akiyor, oncekiCiftciB.yag_akiyor], [false, false], "yağa vermeden önce iki çiftçi de yag_akiyor false");
+
+  e.ilerle(2 * DK);
+  const yagOpA = yeniOp();
+  const yagOpB = yeniOp();
+  const [r1, r2] = await Promise.all([
+    goz(a.id, "yag", 1, basA, yagOpA, e.O1),
+    goz(b.id, "yag", 2, basB, yagOpB, e.H1),
+  ]);
+  const kazanan = r1.status === 200 ? { r: r1, gozNo: 1, sira: a, bas: basA, op: yagOpA } : { r: r2, gozNo: 2, sira: b, bas: basB, op: yagOpB };
+  const kaybeden = r1.status === 200 ? { r: r2, gozNo: 2, sira: b, bas: basB, op: yagOpB } : { r: r1, gozNo: 1, sira: a, bas: basA, op: yagOpA };
+  esit([kazanan.r.status, kaybeden.r.status], [200, 409], "eşzamanlı iki yağa ver: biri 200 biri 409");
+  esit(kaybeden.r.body.hata, "YAG_DOLU", "kaybeden 409 YAG_DOLU alır");
+  esit(kaybeden.r.body.dolu_goz_no, kazanan.gozNo, "kaybeden dolu göz numarasını alır");
+
+  // Aynı op_id tekrarı (yanıt kaybı) ve farklı içerikle aynı op_id
+  const tekrarKazanan = await goz(kazanan.sira.id, "yag", kazanan.gozNo, kazanan.bas, kazanan.op, e.O1);
+  esit([tekrarKazanan.status, tekrarKazanan.body.tekrar, tekrarKazanan.body.islem], [200, true, "yag"], "aynı op_id tekrarı 200 tekrar:true");
+  const tekrarKaybeden = await goz(kaybeden.sira.id, "yag", kaybeden.gozNo, kaybeden.bas, kaybeden.op, e.H1);
+  esit([tekrarKaybeden.status, tekrarKaybeden.body.hata, tekrarKaybeden.body.dolu_goz_no, tekrarKaybeden.body.tekrar], [409, "YAG_DOLU", kazanan.gozNo, true], "409 YAG_DOLU op_id tekrarı aynı cevabı döner");
+  esit((await goz(kazanan.sira.id, "yag", 3, kazanan.bas, kazanan.op)).status, 409, "farklı gözle aynı op_id 409");
+  esit((await goz(kazanan.sira.id, "bosalt", kazanan.gozNo, kazanan.bas, kazanan.op)).status, 409, "farklı işlemle aynı op_id 409");
+  esit((await goz(kaybeden.sira.id, "yag", kazanan.gozNo, kazanan.bas, kazanan.op)).status, 409, "farklı sırayla aynı op_id 409");
+  // Aynı gözde farklı op_id ile ikinci yağa ver de 409 YAG_DOLU
+  const ayniGozTekrar = await goz(kazanan.sira.id, "yag", kazanan.gozNo, kazanan.bas);
+  esit([ayniGozTekrar.status, ayniGozTekrar.body.hata, ayniGozTekrar.body.dolu_goz_no], [409, "YAG_DOLU", kazanan.gozNo], "aynı göze ikinci yağa ver 409 YAG_DOLU");
+
+  // 5g) Göz sayımı, plan ve bitiş saati yağa verme öncesi ve sonrası AYNI kalır
+  const sonrakiGun = (await gun()).body;
+  const sonrakiA = sonrakiGun.sira.find(x => x.id === a.id);
+  esit(
+    [sonrakiA.goz_plan, sonrakiA.goz_dolum, sonrakiA.goz_bitis_ms, sonrakiA.tahmini, sonrakiGun.ozet.biter, sonrakiGun.ozet.kuyruk_sonu],
+    [oncekiA.goz_plan, oncekiA.goz_dolum, oncekiA.goz_bitis_ms, oncekiA.tahmini, oncekiGun.ozet.biter, oncekiGun.ozet.kuyruk_sonu],
+    "yağa verme göz sayımı, plan ve bitiş saatini değiştirmez"
+  );
+
+  // Çiftçi takip: yalnız kendi gözü yağa gidende true; göz no yok
+  const cA = await ciftci(a.token);
+  const cB = await ciftci(b.token);
+  esit([cA.yag_akiyor, cB.yag_akiyor], [kazanan.sira.id === a.id, kazanan.sira.id === b.id], "çiftçi yag_akiyor yalnız kendi gözünde true");
+  esit(cA.biter, oncekiCiftciA.biter, "çiftçi bitiş saati yağa verme sonrası değişmez");
+  check(!JSON.stringify(cA).includes("goz") && !JSON.stringify(cB).includes("goz"), "çiftçi yanıtında göz no yok");
+
+  // 5h) yağa ver -> geri -> geri (yalnız yag_ms temizlenir, ikinci geri dolumu silmez)
+  const kazananAtama = sonrakiGun.goz.atama.find(x => x.goz_no === kazanan.gozNo);
+  check(Number.isFinite(kazananAtama.yag_ms), "yağa verilen gözde yag_ms sayısal");
+  const geri1 = await goz(kazanan.sira.id, "geri", kazanan.gozNo, kazanan.bas);
+  esit(geri1.status, 200, "yağa ver -> 1. geri 200");
+  const geri1Atama = (await gun()).body.goz.atama.find(x => x.goz_no === kazanan.gozNo);
+  esit([geri1Atama.dolum_ms, geri1Atama.yag_ms], [kazananAtama.dolum_ms, null], "1. geri yalnız yag_ms temizler, dolum_ms kalır");
+  const geri2 = await goz(kazanan.sira.id, "geri", kazanan.gozNo, kazanan.bas);
+  esit(geri2.status, 409, "yağa ver -> geri -> 2. geri 409 (çift dokunuş dolumu silmez)");
+  check((await gun()).body.goz.atama.some(x => x.goz_no === kazanan.gozNo), "2. geri sonrası dolum hâlâ durur");
+
+  // 5i) 30 dakika sınırı: dolum 75 dk önce olsa bile yeni yag 1 dk önceyse geri alınabilir; yag 31 dk önceyse alınamaz
+  e.ilerle(75 * DK);
+  esit((await goz(a.id, "yag", 1, basA)).status, 200, "75 dk sonra Göz 1 yağa verildi");
+  e.ilerle(DK);
+  esit((await goz(a.id, "geri", 1, basA)).status, 200, "dolum 76 dk önce ama yag 1 dk önce -> geri alınabilir");
+  esit((await goz(a.id, "yag", 1, basA)).status, 200, "Göz 1 yeniden yağa verildi");
+  e.ilerle(31 * DK);
+  esit((await goz(a.id, "geri", 1, basA)).status, 409, "yag 31 dk önce -> 30 dk sınırı 409");
+
+  // 5j) PUT goz: dokunulmayan gözün yag_ms'si korunur, yeni göz yag_ms boş başlar
+  const yagMs1 = (await gun()).body.goz.atama.find(x => x.goz_no === 1).yag_ms;
+  esit((await ata(a.id, basA, [1, 3, 4])).status, 200, "PUT goz yeni göz 4 ekledi");
+  const putSonra = (await gun()).body.goz.atama;
+  esit(putSonra.find(x => x.goz_no === 1).yag_ms, yagMs1, "PUT goz dokunulmayan göz 1 yag_ms korur");
+  esit(putSonra.find(x => x.goz_no === 4).yag_ms, null, "PUT goz yeni göz 4 yag_ms boş başlar");
+
+  // 5k) yağa ver -> boşalt -> geri (arada kimse yokken yag_ms dahil döner; başka göz yağa gitmişken yag_ms'siz döner)
+  esit((await goz(a.id, "bosalt", 1, basA)).status, 200, "yağa giden göz boşaltılır");
+  const gecmis1 = await e.db.prepare("SELECT neden, yag_ms FROM goz_gecmis WHERE yaghane_id=1 AND goz_no=1 ORDER BY id DESC LIMIT 1").first();
+  esit(gecmis1, { neden: "bosaldi", yag_ms: yagMs1 }, "boşaltma geçmişe yag_ms de yazar");
+  esit((await goz(a.id, "geri", 1, basA)).status, 200, "boşaltma geri alındı (başka yağ yok)");
+  esit((await gun()).body.goz.atama.find(x => x.goz_no === 1).yag_ms, yagMs1, "boşaltma geri alınınca yag_ms dahil döner");
+
+  // Aynı müşterinin iki gözü art arda gidebilir (Göz 1 boşalt -> Göz 3 yağa ver)
+  esit((await goz(a.id, "bosalt", 1, basA)).status, 200, "Göz 1 yeniden boşaldı");
+  esit((await goz(a.id, "yag", 3, basA)).status, 200, "aynı müşterinin 3. gözü art arda yağa gider");
+  // Göz 3 yağa giderken Göz 1'in boşaltması geri alınırsa Göz 1 yag_ms'siz döner!
+  esit((await goz(a.id, "geri", 1, basA)).status, 200, "arada başka göz yağa gitmişken boşaltma geri alınır");
+  const donusAtama = (await gun()).body.goz.atama;
+  esit(donusAtama.find(x => x.goz_no === 1).yag_ms, null, "arada başka göz yağa gidiyorsa Göz 1 yag_ms'siz döner");
+  check(donusAtama.find(x => x.goz_no === 3).yag_ms != null, "Göz 3 yağa gitmeye devam eder");
+
+  // 5l) 304 zinciri ve duraklama
+  const gEtag1 = await gun();
+  const etag1 = gEtag1.headers.get("etag");
+  esit((await gun(etag1)).status, 304, "yağ akarken değişmeyen ETag 304");
+  cache.gunOnbellekKaydet(etag1, gEtag1.body, e.zaman());
+  const taze304 = cache.gunOtuzDortUygula(etag1, e.zaman() + 2 * DK);
+  esit(taze304.goz.yag, true, "304 sonrası goz.yag korunur");
+  esit(taze304.goz.atama.find(x => x.goz_no === 3).yag_ms, donusAtama.find(x => x.goz_no === 3).yag_ms, "304 sonrası yag_ms korunur");
+  await e.istek("POST", yol + "durakla", { durakla: true }, e.O1);
+  const gDurak = await gun(etag1);
+  esit(gDurak.status, 200, "duraklama ETag yeniler");
+  esit(gDurak.body.goz.atama.find(x => x.goz_no === 3).bitis_ms, null, "duraklamada bitis_ms null");
+  check(gDurak.body.goz.atama.find(x => x.goz_no === 3).yag_ms != null, "duraklamada yag_ms korunur");
+  await e.istek("POST", yol + "durakla", { durakla: false }, e.O1);
+
+  // 5m) Yağa giderken bitirme, iptal ve başlatmayı geri alma: dekantör boş sayılmalı
+  const tYag3 = (await gun()).body.goz.atama.find(x => x.goz_no === 3).yag_ms;
+  esit((await is(a.id, "bitti")).status, 200, "yağa giderken iş A bitirilir");
+  esit((await goz(b.id, "yag", 2, basB)).status, 200, "bitmiş işin eski satırı yeni yağa vermeyi engellemez");
+  // Bitmiş işin göz 3'ü yeni dolumla dolunca yag_ms geçmişe arşivlenir ve yeni dolum yag_ms=null başlar
+  esit((await goz(b.id, "doldur", 3, basB)).status, 200, "biten işin eski gözü yeniden dolar");
+  const arsiv3 = await e.db.prepare("SELECT neden, yag_ms FROM goz_gecmis WHERE yaghane_id=1 AND goz_no=3 ORDER BY id DESC LIMIT 1").first();
+  esit(arsiv3, { neden: "bitir", yag_ms: tYag3 }, "gecikmeli bitir arşivinde yag_ms korunur");
+  esit((await gun()).body.goz.atama.find(x => x.goz_no === 3).yag_ms, null, "yeni dolumda yag_ms boş başlar");
+
+  // İptal: Göz 2 (iş B) yağa giderken iş B iptal edilir -> yeni iş C yağa verebilir
+  const c = (await e.istek("POST", yol + "sira", { op_id: yeniOp(), kasa: 5, kg: 500 }, e.O1)).body;
+  const basC = e.zaman();
+  await is(c.id, "baslat");
+  await goz(c.id, "doldur", 5, basC);
+  esit((await is(b.id, "iptal", { beklenen: "isleniyor" })).status, 200, "yağa giderken iş B iptal edilir");
+  esit((await goz(c.id, "yag", 5, basC)).status, 200, "iptal edilen işin eski satırı yeni yağa vermeyi engellemez");
+
+  // Başlatmayı geri alma: Göz 5 (iş C) yağa giderken iş C başlatması geri alınır -> iş D yağa verebilir
+  const dIs = (await e.istek("POST", yol + "sira", { op_id: yeniOp(), kasa: 5, kg: 500 }, e.O1)).body;
+  const basD = e.zaman();
+  await is(dIs.id, "baslat");
+  await goz(dIs.id, "doldur", 6, basD);
+  esit((await is(c.id, "geri", { beklenen: "isleniyor" })).status, 200, "yağa giderken iş C başlatması geri alınır");
+  esit((await goz(dIs.id, "yag", 6, basD)).status, 200, "başlatması geri alınan işin eski satırı yeni yağa vermeyi engellemez");
+
+  // 5n) Gün devri: 05:00 TR sınırı geçilince ETag yenilenir, yeni günde aktif yağa giden göz yag_ms ile sürer
+  const devirOnce = await gun();
+  const devirGun = devirOnce.body.gun;
+  const devirEtag = devirOnce.headers.get("etag");
+  const yagMs6 = devirOnce.body.goz.atama.find(x => x.goz_no === 6).yag_ms;
+  e.ilerle(24 * 60 * DK);
+  const devirSonra = await gun(devirEtag);
+  esit(devirSonra.status, 200, "gün devrinde eski ETag 304 değil 200 döner");
+  check(devirSonra.body.gun !== devirGun, "gün devri yeni güne geçti");
+  esit(devirSonra.body.goz.atama.find(x => x.goz_no === 6).yag_ms, yagMs6, "gün devrinde yağa giden göz yag_ms ile sürer");
+}
+
+console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD65–70B1 makine göz ataması (sunucu)");
 process.exit(bad ? 1 : 0);

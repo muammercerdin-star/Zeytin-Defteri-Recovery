@@ -674,6 +674,44 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, eski = false, kisaAd = 
   const dolum = await post(son + "/goz/doldur", { baslama: o.zaman(), goz_no: 3 });
   esit(dolum.status, 200, "son işe tek göz");
   esit((await post(son + "/bitti")).status, 200, "tek göz yalnız işlem kimliğiyle");
+
+  // YD70-B1: havuz, dolum ve tv cihazlarında yag_ms, YAG_DOLU ve yasak alan taraması
+  const cDolum = await cihazEsle(o, patron, { ad: "Dolum 1", rol: "dolum", sir });
+  const cTv = await cihazEsle(o, patron, { ad: "TV 1", rol: "tv", sir });
+  const is1 = await baslat();
+  const bas1 = o.zaman();
+  const is2 = await baslat();
+  const bas2 = o.zaman();
+  esit((await post(is1 + "/goz/doldur", { baslama: bas1, goz_no: 1 })).status, 200, "YD70-B1 havuz doldur 1");
+  esit((await post(is2 + "/goz/doldur", { baslama: bas2, goz_no: 2 })).status, 200, "YD70-B1 havuz doldur 2");
+  const yagOp = op();
+  const yag1 = await post(is1 + "/goz/yag", { baslama: bas1, goz_no: 1, op_id: yagOp });
+  esit([yag1.status, yag1.body.islem, yag1.body.goz_no], [200, "yag", 1], "YD70-B1 havuz cihazı goz/yag 200");
+  const yagTekrar = await post(is1 + "/goz/yag", { baslama: bas1, goz_no: 1, op_id: yagOp });
+  esit([yagTekrar.status, yagTekrar.body.tekrar], [200, true], "YD70-B1 havuz cihazı goz/yag op_id tekrarı");
+  const yagDoluOp = op();
+  const yag2 = await post(is2 + "/goz/yag", { baslama: bas2, goz_no: 2, op_id: yagDoluOp });
+  esit([yag2.status, yag2.body.hata, yag2.body.dolu_goz_no], [409, "YAG_DOLU", 1], "YD70-B1 havuz cihazı 409 YAG_DOLU ve dolu_goz_no");
+  const yag2Tekrar = await post(is2 + "/goz/yag", { baslama: bas2, goz_no: 2, op_id: yagDoluOp });
+  esit([yag2Tekrar.status, yag2Tekrar.body.dolu_goz_no, yag2Tekrar.body.tekrar], [409, 1, true], "YD70-B1 havuz 409 YAG_DOLU tekrarı dolu_goz_no korur");
+  const dolumYagRet = await o.cagir("/api/yaghane/sira/" + is2 + "/goz/yag", "POST", { op_id: op(), baslama: bas2, goz_no: 2 }, cDolum.cerez);
+  esit(dolumYagRet.status, 403, "dolum cihazı goz/yag 403");
+  const yasakAlan = /ucret|kurus|fiyat|hak_|tutar|cari|borc|veresiye|tel|sms|stok|uretici|not|destek|sezon|kasa_|veri_sifreli/;
+  const temizMi = (x) => !x || typeof x !== "object"
+    ? true
+    : Object.entries(x).every(([k, v]) => !yasakAlan.test(k) && temizMi(v));
+  const havuzGun = await o.cagir("/api/yaghane/gun", "GET", undefined, cHavuz.cerez);
+  esit(havuzGun.status, 200, "YD70-B1 havuz /gun 200");
+  check(temizMi(havuzGun.body) && havuzGun.body.goz.yag === true, "YD70-B1 havuz /gun yasak alan yok ve goz.yag true");
+  check(havuzGun.body.goz.atama.find(x => x.goz_no === 1)?.yag_ms > 0, "YD70-B1 havuz /gun yag_ms taşır");
+  check(temizMi(yag1.body) && temizMi(yag2.body), "YD70-B1 havuz goz/yag yanıtları yasak alan taşımaz");
+  const dolumGun = await o.cagir("/api/yaghane/gun", "GET", undefined, cDolum.cerez);
+  esit(dolumGun.status, 200, "YD70-B1 dolum /gun 200");
+  check(dolumGun.body.goz.atama.find(x => x.goz_no === 1)?.yag_ms > 0, "YD70-B1 dolum /gun yag_ms alır");
+  check(!("ucret_kg" in dolumGun.body.ayar) && !("teneke16_kurus" in dolumGun.body.ayar), "YD70-B1 dolum /gun fiyat içermez");
+  const tvGun = await o.cagir("/api/yaghane/gun", "GET", undefined, cTv.cerez);
+  esit(tvGun.status, 200, "YD70-B1 TV /gun 200");
+  check(Array.isArray(tvGun.body.sira) && tvGun.body.goz.yag === true, "YD70-B1 TV /gun bozulmaz");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD11 cihaz kurulumu, eşleşme, yetki ve K7 (sunucu)");

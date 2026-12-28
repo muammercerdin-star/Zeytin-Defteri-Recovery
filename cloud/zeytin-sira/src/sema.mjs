@@ -593,3 +593,12 @@ export async function gocGozAkisVar(db) {
   const sutunlar = sutunKumesi(db);
   return alanlar.every(alan => sutunlar.has(alan));
 }
+
+/** YD70-B1: yağa verme yalnız göz akışı ve iki yag_ms sütunu da hazırken açılır. */
+export async function gocGozYagVar(db) {
+  if (!(await gocGozAkisVar(db))) {
+    return false;
+  }
+  const sutunlar = sutunKumesi(db);
+  return sutunlar.has("sira_goz.yag_ms") && sutunlar.has("goz_gecmis.yag_ms");
+}

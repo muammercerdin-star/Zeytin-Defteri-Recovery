@@ -797,6 +797,23 @@ function esit(a, b, m) {
         Boolean(soru3) && !soru3.classList.contains("gizli"),
         "denetim: Y2 açıkken arka planda gelen bidon_adet #yi-yarim input olayında soru kutusunu açar"
       );
+      globalThis.document.querySelector("#yi-y2-geri").click();
+
+      // YD70-B1: Yağcı istasyonunda üstte sakin şerit (yalnız yağa giden göz varken)
+      veri.sira = [
+        { id: 41, sira_no: 30, kod: "8811", durum: "isleniyor", baslama: T0, kg: 900, kap: "kasa", kasa: 18, ad_sifreli: "1.sifre41" },
+      ];
+      veri.goz = { akis: true, yag: true, adet: 8, hedef_kg: 700, en_cok_kg: 1000, sure_dk: 75, atama: [{ goz_no: 3, sira_id: 41, dolum_ms: T0, bitis_ms: T0 + 75 * 60000, yag_ms: null }] };
+      yi.ciz();
+      esit(globalThis.document.querySelector("#yi-yag-serit"), null, "YD70-B1 yağa giden yoksa şerit yok");
+      veri.goz.atama[0].yag_ms = T0 + 1000;
+      yi.ciz();
+      await new Promise((r) => setTimeout(r, 10));
+      const serit = globalThis.document.querySelector("#yi-yag-serit");
+      check(Boolean(serit) && serit.textContent === "Şu an yağı gelen: Fatma Demir · göz 3", "YD70-B1 yağcı üst şeridi doğru: " + (serit && serit.textContent));
+      delete veri.goz;
+      yi.ciz();
+      esit(globalThis.document.querySelector("#yi-yag-serit"), null, "YD70-B1 eski sunucuda (goz yok) şerit yok");
     }
   } finally {
     globalThis.document = eskiDoc;
@@ -808,8 +825,8 @@ function esit(a, b, m) {
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(SURUM, "zs-106", "surum.js SURUM = zs-106");
-  esit(swSurum, "zs-106", "sw.js SURUM = zs-106");
+  esit(SURUM, "zs-107", "surum.js SURUM = zs-107");
+  esit(swSurum, "zs-107", "sw.js SURUM = zs-107");
   for (const dosya of [
     "/yaghane/yagci-istasyon.css",
     "/yaghane/js/yagciHesap.js",

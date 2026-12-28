@@ -1969,7 +1969,8 @@ html.yeni-panel .goz-kart progress {
   accent-color: #2E7D32;
 }
 html.yeni-panel .goz-kart:not(.goz-dolu) progress,
-html.yeni-panel .goz-duraklatildi progress {
+html.yeni-panel .goz-duraklatildi progress,
+html.yeni-panel .goz-yag progress {
   visibility: hidden;
 }
 html.yeni-panel .goz-tuslar {
@@ -2095,6 +2096,35 @@ html.yeni-panel .goz-kart.goz-duraklatildi .goz-durum {
 html.yeni-panel .goz-kart.goz-suresi-doldu .goz-durum {
   background: #FFE48B;
   color: #624400;
+}
+html.yeni-panel .goz-kart.goz-yag {
+  background: #f6f7d6;
+  border-color: #8f9a12;
+  color: #33380a;
+}
+html.yeni-panel .goz-kart.goz-yag .goz-durum {
+  background: #e6e7a8;
+  color: #33380a;
+}
+html.yeni-panel #ozet-goz-panel .goz-kart.goz-yag .goz-tuslar button.ana {
+  background: #33380a;
+  color: #f6f7d6;
+  border-color: #33380a;
+}
+html.yeni-panel #ozet-goz-panel .goz-tuslar .goz-ikincil {
+  background: #ffffff;
+  color: #21572c;
+  border: 1px solid #689579;
+  font-size: 13px;
+}
+html.yeni-panel .goz-cizim {
+  height: 44px;
+}
+html.yeni-panel .goz-cizim .yag-svg {
+  width: 100%;
+  height: 44px;
+  display: block;
+  margin: 0;
 }
 html.yeni-panel .goz-svg {
   width: 100%;

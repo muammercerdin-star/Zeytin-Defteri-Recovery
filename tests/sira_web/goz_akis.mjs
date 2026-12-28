@@ -30,9 +30,13 @@ ciz({ ...is, asama: "malaksorde", biter: "12:30" });
 assert.equal(alan.baslik.textContent, "Zeytininiz malaksörde yoğruluyor");
 assert.equal(alan["saat-kutu"].gizli, false);
 assert.equal(alan.saat.textContent, "bugün 12:30 civarı");
+ciz({ ...is, asama: "malaksorde", yag_akiyor: true, biter: "12:30" });
+assert.equal(alan.baslik.textContent, "Yağınız akıyor");
+ciz({ ...is, asama: "malaksorde", yag_akiyor: false, biter: "12:30" });
+assert.equal(alan.baslik.textContent, "Zeytininiz malaksörde yoğruluyor");
 ciz({ ...is, biter: "12:40" });
 assert.equal(alan.baslik.textContent, "Zeytininiz şu an işleniyor");
-console.log("PASS YD68 çiftçi saati");
+console.log("PASS YD68–70B1 çiftçi saati");
 
 import { gunZamanGuncelle } from "../../web/sira/yaghane/js/gunOnbellek.js";
 import { tahminEt } from "../../cloud/zeytin-sira/src/tahmin.mjs";

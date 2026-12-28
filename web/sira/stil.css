@@ -1051,3 +1051,223 @@ dialog.bitir-onay button {
     grid-auto-rows: minmax(min-content, 1fr);
   }
 }
+
+/* YD70-B1 — Malaksörde "Yağa ver" akışı ve akan yağ çizimi */
+.usta-bantlar:empty,
+.usta-cizim:empty,
+.usta-soru-slot:empty,
+.usta-kart small:empty {
+  display: none;
+}
+.usta-ust {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.usta-yag-satir {
+  background: #e8eee9;
+  color: #2f4338;
+  border: 1px solid #c3d1c8;
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 19px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.usta-yag-satir.aktif {
+  background: #f6f7d6;
+  color: #33380a;
+  border-color: #8f9a12;
+}
+.usta-tus {
+  display: grid;
+  gap: 6px;
+}
+.usta-kart.usta-sorulu > :not(.usta-soru-slot) {
+  display: none;
+}
+.usta-kart.usta-yag {
+  background: #f6f7d6;
+  border-color: #8f9a12;
+  color: #33380a;
+}
+.usta-kart.usta-yag .usta-tus button {
+  background: #33380a;
+  color: #f6f7d6;
+  border-color: #33380a;
+}
+.usta-kart.usta-sure .usta-tus button.ana {
+  background: #33380a;
+  color: #f6f7d6;
+  border-color: #33380a;
+}
+.usta-kart .usta-tus .usta-ikincil {
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+  background: #ffffff;
+  color: #152d24;
+  border: 2px solid #689579;
+}
+.usta-kart.usta-sure .usta-tus .usta-ikincil {
+  background: #fff8d6;
+  color: #382700;
+  border-color: #bf8400;
+}
+.usta-cizim .yag-svg {
+  width: 100%;
+  max-width: 152px;
+  height: 52px;
+  margin: 0 auto;
+  display: block;
+}
+.yag-svg {
+  display: block;
+}
+.yag-tekne-dis {
+  fill: #e7e8ba;
+  stroke: #8f9a12;
+  stroke-width: 2;
+}
+.yag-havuz {
+  fill: #c9c21a;
+}
+.yag-havuz-koyu {
+  fill: #a9a50f;
+}
+.yag-dalga {
+  fill: none;
+  stroke: #f0ec7a;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transform: translateX(0);
+}
+.yag-dalga-alt {
+  fill: none;
+  stroke: #a9a50f;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform: translateX(0);
+}
+.yag-akis {
+  fill: #c9c21a;
+  stroke: #a9a50f;
+  stroke-width: 1.5;
+}
+.yag-akis-koyu {
+  fill: none;
+  stroke: #a9a50f;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.yag-parlak {
+  fill: none;
+  stroke: #f0ec7a;
+  stroke-linecap: round;
+  stroke-dasharray: 9 13;
+  stroke-dashoffset: 0;
+}
+.yag-parlak-1 {
+  stroke-width: 2;
+}
+.yag-parlak-2 {
+  stroke-width: 2.6;
+  stroke-dasharray: 11 13;
+  stroke-dashoffset: 6;
+}
+.yag-parlak-3 {
+  stroke-width: 1.6;
+  stroke-dasharray: 7 15;
+  stroke-dashoffset: 12;
+}
+.yag-dalga-ust {
+  fill: none;
+  stroke: #f0ec7a;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center center;
+  transform: scaleX(1);
+}
+.yag-agiz {
+  fill: #8f9a12;
+  stroke: #33380a;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.yag-agiz-ic {
+  fill: #33380a;
+}
+@keyframes yag-ak {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes yag-dalga-oyna {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-16px);
+  }
+}
+@keyframes yag-parilti-oyna {
+  0%, 100% {
+    transform: scaleX(0.9);
+  }
+  50% {
+    transform: scaleX(1.1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yag-parlak-1 {
+    animation: yag-ak 1.1s linear infinite;
+  }
+  .yag-parlak-2 {
+    animation: yag-ak 1.4s linear infinite;
+  }
+  .yag-parlak-3 {
+    animation: yag-ak 1.7s linear infinite;
+  }
+  .yag-dalga {
+    animation: yag-dalga-oyna 2.6s ease-in-out infinite;
+  }
+  .yag-dalga-alt {
+    animation: yag-dalga-oyna 3.2s ease-in-out infinite reverse;
+  }
+  .yag-dalga-ust {
+    animation: yag-parilti-oyna 1.8s ease-in-out infinite;
+  }
+}
+.usta-duraklatildi .yag-svg *,
+.goz-duraklatildi .yag-svg * {
+  animation-play-state: paused;
+}
+.istasyon-yag-serit {
+  background: #f6f7d6;
+  color: #33380a;
+  border-bottom: 1px solid #8f9a12;
+  padding: 8px 14px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .usta-ust {
+    gap: 4px;
+  }
+  .usta-yag-satir {
+    font-size: 15px;
+    padding: 4px 8px;
+  }
+  .usta-cizim .yag-svg {
+    height: 44px;
+  }
+  .usta-kart .usta-tus .usta-ikincil {
+    font-size: 15px;
+    min-height: 44px;
+  }
+}

@@ -126,7 +126,9 @@ function ciz(v) {
     $("saat").textContent = gunluSaat(v.tahmini) + " civarı";
   } else if (v.durum === "isleniyor") {
     let baslik = "Zeytininiz şu an işleniyor";
-    if (v.asama === "havuzda") {
+    if (v.yag_akiyor === true) {
+      baslik = "Yağınız akıyor";
+    } else if (v.asama === "havuzda") {
       baslik = "Zeytininiz havuzda";
     } else if (v.asama === "malaksorde") {
       baslik = "Zeytininiz malaksörde yoğruluyor";

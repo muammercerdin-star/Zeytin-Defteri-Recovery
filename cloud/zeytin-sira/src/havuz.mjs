@@ -32,8 +32,8 @@ export function havuzGunu(g) {
   const alanlar = v.cihaz.anahtarli ? [...SATIR, "ad_sifreli"] : SATIR;
   v.sira = g.sira.map(s => sec(s, alanlar));
   if (g.goz) {
-    v.goz = sec(g.goz, ["akis", "adet", "hedef_kg", "en_cok_kg", "sure_dk"]);
-    v.goz.atama = g.goz.atama.map(a => sec(a, ["goz_no", "sira_id", "dolum_ms", "bitis_ms"]));
+    v.goz = sec(g.goz, ["akis", "yag", "adet", "hedef_kg", "en_cok_kg", "sure_dk"]);
+    v.goz.atama = g.goz.atama.map(a => sec(a, ["goz_no", "sira_id", "dolum_ms", "bitis_ms", "yag_ms"]));
   }
   return v;
 }
@@ -44,7 +44,7 @@ export function havuzSonucu(o, veri) {
     return veri;
   }
   const v = sec(veri, [
-    "id", "durum", "baslama", "bitis", "havuz_no", "goz_no", "islem", "tekrar", "hata", "mesaj",
+    "id", "durum", "baslama", "bitis", "havuz_no", "goz_no", "dolu_goz_no", "islem", "tekrar", "hata", "mesaj",
   ]);
   if (veri.simdiki) {
     v.simdiki = sec(veri.simdiki, ["durum"]);

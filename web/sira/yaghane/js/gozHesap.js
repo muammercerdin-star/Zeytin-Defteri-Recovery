@@ -93,9 +93,48 @@ export function bitisYazisi(a, simdi) {
   return saat + " · " + (dk > 0 ? dk + " dk kaldı" : "Süresi doldu · boşaltılmayı bekliyor");
 }
 
+export function yagAkisiAcikMi(goz) {
+  return Boolean(goz && goz.yag === true);
+}
+
+export function yagaGidenAtama(goz) {
+  if (!goz || !Array.isArray(goz.atama)) {
+    return null;
+  }
+  return goz.atama.find(a => a && a.yag_ms != null) || null;
+}
+
+export function yagaGidenGoz(goz, sira) {
+  const atama = yagaGidenAtama(goz);
+  if (!atama) {
+    return null;
+  }
+  const liste = Array.isArray(sira) ? sira : [];
+  const satir = liste.find(s => s && s.id === atama.sira_id && s.durum === "isleniyor");
+  if (!satir) {
+    return null;
+  }
+  return { atama, satir };
+}
+
+export function yagSureDakika(a, simdi) {
+  if (!a || a.yag_ms == null) {
+    return null;
+  }
+  return Math.max(0, Math.floor((simdi - a.yag_ms) / 60000));
+}
+
+export function yagSureYazisi(a, simdi) {
+  const dk = yagSureDakika(a, simdi);
+  if (dk == null) {
+    return "";
+  }
+  return "Yağa gidiyor · " + dk + " dk";
+}
+
 // Her gözün son uyarılan dolumunu tutar. Sayfa yenilenince de aynı dolum sessiz kalır.
 export function sureUyarisi(depo, fabrika, a, simdi) {
-  if (a.bitis_ms == null || a.bitis_ms > simdi) {
+  if (a.yag_ms != null || a.bitis_ms == null || a.bitis_ms > simdi) {
     return false;
   }
   const anahtar = "zs_goz_ses_" + fabrika + "_" + a.goz_no;

@@ -1,5 +1,5 @@
 import { ustaAc, ustaKapat, gozPanelVerisi } from "./gozPanel.js";
-import { asama } from "./gozHesap.js";
+import { asama, yagaGidenGoz } from "./gozHesap.js";
 // İstasyon ve Malaksör birlikte kapalıysa serbest tablette yalnız liste görünür.
 // Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 10 sn "Geri al" = mevcut "geri".
 // Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
@@ -446,6 +446,22 @@ export function istasyonKur(b) {
       ust.append(satir);
     }
     kap.append(ust);
+    if (d.mod === "dolum") {
+      const gelen = yagaGidenGoz(b.veri()?.goz, b.liste());
+      if (gelen) {
+        const serit = el("div", "istasyon-yag-serit", "Şu an yağı gelen: " + siraAdi(gelen.satir) + " · göz " + gelen.atama.goz_no);
+        serit.id = "istasyon-yag-serit";
+        serit.setAttribute("role", "status");
+        kap.append(serit);
+        Promise.resolve(b.adOf(gelen.satir))
+          .then((coz) => {
+            if (coz) {
+              serit.textContent = "Şu an yağı gelen: " + coz + " · göz " + gelen.atama.goz_no;
+            }
+          })
+          .catch(() => {});
+      }
+    }
     const ic = el("div", "istasyon-ic");
     kap.append(ic);
     if (d.mod === "havuz" && Number(ist.havuz_sayisi) > 1 && havuzOku(b.depo, ist.havuz_sayisi) === null && d.adim === "okut") {

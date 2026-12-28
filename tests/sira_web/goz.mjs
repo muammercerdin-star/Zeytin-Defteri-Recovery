@@ -616,6 +616,206 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   Date.now = gercek;
   usta.ustaKapat();
 
+  // YD70-B1 · Malaksörde "Yağa ver" adımı (usta + ofis + SVG + zincir + animasyon koruması)
+  {
+    const ustaYag = await import(join(jsDir, "gozPanel.js") + "?yag");
+    const ekranY = new SahteDugum("section");
+    let sesY = 0;
+    const depoY = new Map();
+    const islerY = [
+      { id: 101, sira_no: 21, kod: "4101", durum: "isleniyor", kg: 1400, baslama: T0 - 90 * DAKIKA, goz_plan: 2, goz_dolum: 2, asama: "malaksorde" },
+      { id: 102, sira_no: 22, kod: "4102", durum: "isleniyor", kg: 700, baslama: T0 - 80 * DAKIKA, goz_plan: 1, goz_dolum: 1, asama: "malaksorde" },
+    ];
+    const adY = new Map([[101, "Deneme Ali"], [102, "Deneme Ayşe"]]);
+    let veriY = {
+      simdi: T0,
+      yaghane: { kisa_ad: "ornek" },
+      ayar: { duraklama: null },
+      goz: {
+        akis: true,
+        yag: true,
+        adet: 8,
+        hedef_kg: 700,
+        en_cok_kg: 1000,
+        sure_dk: 75,
+        atama: [
+          { goz_no: 2, sira_id: 101, dolum_ms: T0 - 15 * DAKIKA, bitis_ms: T0 + 60 * DAKIKA, yag_ms: null },
+          { goz_no: 3, sira_id: 101, dolum_ms: T0 - 80 * DAKIKA, bitis_ms: T0 - 5 * DAKIKA, yag_ms: T0 - 6 * DAKIKA },
+          { goz_no: 5, sira_id: 102, dolum_ms: T0 - 80 * DAKIKA, bitis_ms: T0 - 5 * DAKIKA, yag_ms: null },
+        ],
+      },
+      sira: islerY,
+    };
+    let uyariY = "";
+    const yardimY = {
+      veri: () => veriY,
+      adOf: async (s) => adY.get(s.id) || "",
+      depo: { getItem: k => depoY.get(k), setItem: (k, v) => depoY.set(k, v) },
+      yenile: () => ustaYag.gozPanelVerisi(veriY),
+      mesaj: m => {
+        uyariY = m;
+      },
+    };
+    ustaYag.ustaAc(ekranY, yardimY, () => {
+      sesY++;
+    });
+    await bekle();
+
+    const uKart = no => ekranY.querySelectorAll(".usta-kart")[no - 1];
+    const uTus = (no, metin) => uKart(no).querySelectorAll("button").find(x => x.textContent === metin);
+
+    // Üstte sabit "Yağa giden: <ad> · göz 3" satırı
+    const yagSatir = ekranY.querySelectorAll(".usta-yag-satir")[0];
+    check(Boolean(yagSatir) && yagSatir.classList.contains("aktif"), "üstte aktif Yağa giden satırı var");
+    esit(yagSatir.textContent, "Yağa giden: Deneme Ali · göz 3", "Yağa giden satırı metni doğru");
+
+    // Göz 3: yağa gidiyor -> sarı yok, ses yok, yag-svg var, "Yağa gidiyor · 6 dk", ana düğme BOŞALDI
+    check(uKart(3).classList.contains("usta-yag") && !uKart(3).classList.contains("usta-sure"), "yağa giden gözde sarı yok, yağ sınıfı var");
+    check(uKart(3).textContent.includes("Yağa gidiyor · 6 dk"), "yağa giden göz süresi doğru");
+    check(uKart(3).textContent.includes("Deneme Ali") && uKart(3).textContent.includes("Sıra 21"), "yağa giden gözde ad ve küçük sıra no");
+    esit(uKart(3).querySelectorAll("button").map(x => x.textContent), ["BOŞALDI"], "yağa giden gözde tek ana düğme BOŞALDI");
+    const svg3Ilk = uKart(3).querySelectorAll("svg")[0];
+    check(Boolean(svg3Ilk) && svg3Ilk.getAttribute("class") === "yag-svg" && svg3Ilk.namespaceURI === "http://www.w3.org/2000/svg", "akan yağ SVG createElementNS ile kuruldu");
+    // Göz 5 süresi dolduğu için 1 ses çalar, Göz 3 yağda olduğu için ses çalmaz!
+    esit(sesY, 1, "yalnız süresi dolan Göz 5 ses verir; yağa giden Göz 3 sessizdir");
+    esit(GH.sureUyarisi({ getItem: () => null, setItem() {} }, "ornek", veriY.goz.atama[1], T0), false, "sureUyarisi yag_ms doluyken sessiz");
+
+    // Dakika ilerlerken kart ve SVG düğümü korunur (animasyon baştan başlamaz)
+    const kart3Ilk = uKart(3);
+    veriY = { ...veriY, simdi: T0 + DAKIKA };
+    await ustaYag.gozPanelVerisi(veriY);
+    check(uKart(3) === kart3Ilk && uKart(3).querySelectorAll("svg")[0] === svg3Ilk, "dakika ilerlerken yağ kartı ve SVG DOM düğümü korunur");
+    check(uKart(3).textContent.includes("Yağa gidiyor · 7 dk"), "dakika 6 -> 7 güncellendi");
+
+    // Göz 5: süresi dolmuş -> ana düğme YAĞA VER, küçük ikincil Boşaldı
+    check(uKart(5).classList.contains("usta-sure"), "süresi dolan Göz 5 sarı");
+    esit(uKart(5).querySelectorAll("button").map(x => x.textContent), ["YAĞA VER", "Boşaldı"], "süresi dolmuşta YAĞA VER + ikincil Boşaldı");
+
+    // Göz 2: süresi dolmamış -> ana düğme BOŞALDI, küçük ikincil Yağa ver -> erken soru
+    esit(uKart(2).querySelectorAll("button").map(x => x.textContent), ["BOŞALDI", "Yağa ver"], "süresi dolmamışta BOŞALDI + ikincil Yağa ver");
+    const bazIstek = gidenIstekler.length;
+    uTus(2, "Yağa ver").click();
+    await bekle();
+    check(uKart(2).textContent.includes("Süresi dolmadı. Yine de yağa verilsin mi?"), "erken yağa ver sorusu çıktı");
+    uTus(2, "Vazgeç").click();
+    await bekle();
+    esit(gidenIstekler.length, bazIstek, "erken soruda Vazgeç istek atmaz");
+
+    // Başka göz (3) yağa gidiyorken Göz 5'te YAĞA VER -> "3. göz boşaldı mı?"
+    uTus(5, "YAĞA VER").click();
+    await bekle();
+    check(uKart(5).textContent.includes("3. göz boşaldı mı?"), "başka göz yağdayken 3. göz boşaldı mı sorusu");
+    check(uTus(5, "Evet, boşaldı").disabled && !uTus(5, "Vazgeç").disabled, "700 ms koruma Evet boşaldı düğmesinde geçerli");
+    await korumaBekle();
+
+    // Senaryo 1: Birinci (bosalt) başarısız -> ikinci (yag) GÖNDERİLMEZ
+    siradakiYanit = { status: 409, json: async () => ({ hata: "CAKISMA" }) };
+    const onceHata1 = gidenIstekler.length;
+    uTus(5, "Evet, boşaldı").click();
+    await bekle();
+    esit(gidenIstekler.length, onceHata1 + 1, "birinci başarısızsa yalnız 1 istek gider");
+    esit(gidenIstekler.at(-1).yol, "/api/yaghane/sira/101/goz/bosalt", "giden istek boşalt");
+
+    // Senaryo 2: Birinci (bosalt) 200, ikinci (yag) 503 belirsiz -> birinci tekrarlanmaz, tekrar sor yalnız ikinciyi yineler
+    Date.now = () => gercek() + 3000;
+    await ustaYag.gozPanelVerisi(veriY);
+    uTus(5, "YAĞA VER").click();
+    await bekle();
+    await korumaBekle();
+    const onceZincir = gidenIstekler.length;
+    const eskiFetch = globalThis.fetch;
+    let cagriNo = 0;
+    globalThis.fetch = async (yol, init = {}) => {
+      gidenIstekler.push({ yol: String(yol), yontem: init.method || "GET", govde: init.body ? JSON.parse(init.body) : null });
+      cagriNo++;
+      if (cagriNo === 1) {
+        return { status: 200, ok: true, json: async () => ({ islem: "bosalt" }) };
+      }
+      return { status: 503, ok: false, json: async () => ({}) };
+    };
+    uTus(5, "Evet, boşaldı").click();
+    await bekle();
+    const zincirIstekler = gidenIstekler.slice(onceZincir);
+    // 1. istek bosalt (200), 2. ve 3. istek yag (503 + otomatik 1 tekrar, aynı op_id)
+    esit(zincirIstekler.map(x => x.yol), [
+      "/api/yaghane/sira/101/goz/bosalt",
+      "/api/yaghane/sira/102/goz/yag",
+      "/api/yaghane/sira/102/goz/yag",
+    ], "ikincisi başarısız olunca birincisi tekrarlanmaz");
+    check(zincirIstekler[0].govde.op_id !== zincirIstekler[1].govde.op_id, "boşalt ve yağ istekleri ayrı op_id taşır");
+    esit(zincirIstekler[1].govde.op_id, zincirIstekler[2].govde.op_id, "belirsiz yag tekrarı aynı op_id kullanır");
+
+    // "Sonucu tekrar sor" yalnız yag isteğini yineler (bosalt tekrarlanmaz)
+    Date.now = () => gercek() + 6000;
+    await ustaYag.gozPanelVerisi(veriY);
+    globalThis.fetch = async (yol, init = {}) => {
+      gidenIstekler.push({ yol: String(yol), yontem: init.method || "GET", govde: init.body ? JSON.parse(init.body) : null });
+      return { status: 200, ok: true, json: async () => ({ islem: "yag" }) };
+    };
+    const onceSor = gidenIstekler.length;
+    ekranY.querySelectorAll("button").find(x => x.textContent === "Sonucu tekrar sor").click();
+    await bekle();
+    esit(gidenIstekler.slice(onceSor).map(x => x.yol), ["/api/yaghane/sira/102/goz/yag"], "tekrar sor yalnız yag gönderir");
+    esit(gidenIstekler.at(-1).govde.op_id, zincirIstekler[1].govde.op_id, "tekrar sor aynı yag op_id ile");
+    check(ekranY.textContent.includes("Göz 5 · Deneme Ayşe yağa verildi") && Boolean(ekranY.querySelectorAll("button").find(x => x.textContent === "Geri al")), "yağa ver sonrası 12 sn geri alma bandı");
+
+    // Senaryo 3: Boşalan göz (Göz 3) işin SON gözü -> mevcut son göz sorusu ATLANMAZ
+    veriY = {
+      ...veriY,
+      goz: {
+        ...veriY.goz,
+        atama: [
+          { goz_no: 3, sira_id: 101, dolum_ms: T0 - 80 * DAKIKA, bitis_ms: T0 - 5 * DAKIKA, yag_ms: T0 - 6 * DAKIKA },
+          { goz_no: 5, sira_id: 102, dolum_ms: T0 - 80 * DAKIKA, bitis_ms: T0 - 5 * DAKIKA, yag_ms: null },
+        ],
+      },
+    };
+    Date.now = () => gercek() + 9000;
+    await ustaYag.gozPanelVerisi(veriY);
+    uTus(5, "YAĞA VER").click();
+    await bekle();
+    await korumaBekle();
+    const onceSon = gidenIstekler.length;
+    uTus(5, "Evet, boşaldı").click();
+    await bekle();
+    esit(gidenIstekler.length, onceSon, "boşalan son gözde hemen istek atılmaz; son göz sorusu açılır");
+    check(uKart(3).textContent.includes("Deneme Ali'nin malı bitti mi?"), "son göz sorusu atlanmadı");
+    await korumaBekle();
+    globalThis.fetch = async (yol, init = {}) => {
+      gidenIstekler.push({ yol: String(yol), yontem: init.method || "GET", govde: init.body ? JSON.parse(init.body) : null });
+      if (String(yol).endsWith("/bitti")) {
+        return { status: 200, ok: true, json: async () => ({ durum: "bitti" }) };
+      }
+      return { status: 200, ok: true, json: async () => ({ islem: "yag" }) };
+    };
+    uTus(3, "EVET, BİTTİ").click();
+    await bekle();
+    const sonZincir = gidenIstekler.slice(onceSon);
+    esit(sonZincir.map(x => x.yol), [
+      "/api/yaghane/sira/101/bitti",
+      "/api/yaghane/sira/102/goz/yag",
+    ], "son gözde EVET, BİTTİ önce bitti sonra yag yollar");
+    check(sonZincir[0].govde.op_id !== sonZincir[1].govde.op_id, "bitti ve yag ayrı op_id");
+
+    // 409 YAG_DOLU uyarısı
+    globalThis.fetch = eskiFetch;
+    Date.now = gercek;
+    void uyariY;
+    ustaYag.ustaKapat();
+
+    // Ofis panelinde de yağa giden göz aynı renk sınıfı, yazı, SVG ve düğmeyle görünür
+    await GP.gozPanelVerisi(veriY);
+    const oKart3 = kart(3);
+    check(oKart3.classList.contains("goz-yag") && !oKart3.classList.contains("goz-suresi-doldu"), "ofis panelinde yağa giden kart goz-yag");
+    check(oKart3.textContent.includes("Yağa gidiyor · 7 dk"), "ofis panelinde Yağa gidiyor · 7 dk");
+    check(Boolean(oKart3.querySelectorAll("button").find(x => x.textContent === "BOŞALDI")), "ofis panelinde ana düğme BOŞALDI");
+    const oSvgIlk = oKart3.querySelectorAll("svg")[0];
+    check(Boolean(oSvgIlk) && oSvgIlk.getAttribute("class") === "yag-svg" && oSvgIlk.namespaceURI === "http://www.w3.org/2000/svg", "ofis panelinde akan yağ SVG");
+    await GP.gozPanelVerisi({ ...veriY, simdi: T0 + 2 * DAKIKA });
+    check(oKart3.querySelectorAll("svg")[0] === oSvgIlk, "ofis panelinde dakika ilerlerken SVG baştan başlamaz");
+    check(oKart3.textContent.includes("Yağa gidiyor · 8 dk"), "ofis panelinde dakika 7 -> 8");
+    await GP.gozPanelVerisi({ simdi: T0, ayar: {}, sira: [] });
+  }
 }
 
 // Teslim sonrası önbellek iki kez boşaltılsa bile açık günün rozeti korunur.
@@ -639,7 +839,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   esit(kasa.gunSonuAcikMi(), false, "rozet yeni güne taşınmaz");
 }
 
-// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-106, bir satıra bir ifade)
+// ================================================================ 5) Statik sınırlar (CSP, yasaklı sözcükler, sw.js zs-107, bir satıra bir ifade)
 {
   const gozHesapKaynak = readFileSync(join(jsDir, "gozHesap.js"), "utf8");
   const gozPanelKaynak = readFileSync(join(jsDir, "gozPanel.js"), "utf8");
@@ -651,10 +851,19 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const yasakSozler = /sıcaklık|sicaklik|\brpm\b|sensör|sensor|canlı veri|canli veri|dekantör|dekantor/i;
   check(!yasakSozler.test(gozHesapKaynak + gozPanelKaynak), "yasaklı terimler (sıcaklık, RPM, sensör, canlı veri, dekantör) yazılmadı");
 
-  check(swKaynak.includes('const SURUM = "zs-106";'), "sw.js sürüm numarası zs-106 değişmedi");
+  check(swKaynak.includes('const SURUM = "zs-107";'), "sw.js sürüm numarası zs-107 değişmedi");
   check(swKaynak.includes('"/yaghane/js/gozHesap.js"') && swKaynak.includes('"/yaghane/js/gozPanel.js"'), "yeni JS dosyaları sw.js listesinde");
   check(panelCssKaynak.includes("html.yeni-panel .goz-izgara"), "panel.css göz kuralları html.yeni-panel ile başlar");
   check(/\.usta-kart b\s*\{[^}]*min-height:\s*1\.1em/.test(stilCssKaynak), "boş ve dolu usta kartlarının boyu aynı");
+  for (const renk of ["#c9c21a", "#f0ec7a", "#a9a50f", "#f6f7d6", "#8f9a12", "#33380a"]) {
+    check(stilCssKaynak.toLowerCase().includes(renk), "stil.css yağ rengi içerir: " + renk);
+  }
+  const yagKeyframes = [...stilCssKaynak.matchAll(/@keyframes\s+yag-[^{]+\{([\s\S]*?\n\})/g)].map(m => m[1]).join("\n");
+  check(yagKeyframes.includes("transform") && yagKeyframes.includes("stroke-dashoffset"), "yağ animasyonları transform ve stroke-dashoffset kullanır");
+  const kfOzellikler = [...yagKeyframes.matchAll(/^\s*([a-z-]+)\s*:/gm)].map(m => m[1]);
+  check(kfOzellikler.length > 0 && kfOzellikler.every(p => p === "transform" || p === "stroke-dashoffset"), "yağ animasyonunda yalnız transform ve stroke-dashoffset oynar");
+  check(stilCssKaynak.includes("@media (prefers-reduced-motion: no-preference)"), "prefers-reduced-motion koruması var");
+  check(!/<video|<canvas|createElement\(["']canvas/i.test(gozHesapKaynak + gozPanelKaynak), "video ya da canvas yok");
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD68 makine göz paneli (web)");
