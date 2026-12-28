@@ -7,9 +7,12 @@
 <meta name="theme-color" content="#0B1D28">
 <title>Yağhane sırası · havuzcu</title>
 <link rel="stylesheet" href="/stil.css">
+<link rel="stylesheet" href="/yaghane/cihaz.css">
+<script src="/yaghane/js/havuzcuAcilis.js"></script>
 <script type="module" src="/yaghane/js/havuzcu.js"></script>
 </head>
 <body>
+<div id="acilis-ekran" class="acilis-ekran" role="status" aria-live="polite"><p id="acilis-metin" class="acilis-metin"></p></div>
 <header class="marka-cubuk"><div class="marka-ic"><a class="marka" href="https://zeytindefteri.tr/" rel="noopener"><span class="isaret" aria-hidden="true">Z</span>Zeytin Defteri</a><span class="marka-alt">Yağhane sırası</span></div></header>
 <main>
   <div class="ust">
@@ -30,9 +33,9 @@
     </form>
   </div>
   <div class="kutular">
-    <div class="kutu"><div class="etiket">Bekleyen</div><div class="deger" id="bekleyen">–</div></div>
-    <div class="kutu"><div class="etiket">Bekleyen zeytin</div><div class="deger" id="bekleyen-kg">–</div></div>
-    <div class="kutu"><div class="etiket">Biter</div><div class="deger" id="biter">–</div></div>
+    <div class="kutu"><div class="etiket">Bekleyen</div><div class="deger yukleniyor" id="bekleyen">Yükleniyor…</div></div>
+    <div class="kutu"><div class="etiket">Bekleyen zeytin</div><div class="deger yukleniyor" id="bekleyen-kg">Yükleniyor…</div></div>
+    <div class="kutu"><div class="etiket">Biter</div><div class="deger yukleniyor" id="biter">Yükleniyor…</div></div>
   </div>
   <div class="dugmeler"><button class="ana genis-dugme" type="button" id="yeni-ac">+ Yeni müşteri</button></div>
   <div class="dugmeler" id="durakla-yer"></div>

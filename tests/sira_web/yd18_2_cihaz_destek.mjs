@@ -44,11 +44,11 @@ function esit(a, b, m) {
   check(ok, ok ? m : m + " (beklenen " + JSON.stringify(b) + ", gelen " + JSON.stringify(a) + ")");
 }
 
-// ===================================================================== 1) Saf yardımcılar ve sürüm zs-107
+// ===================================================================== 1) Saf yardımcılar ve sürüm zs-108
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
-  esit(SURUM, "zs-107", "surum.js = zs-107");
-  check(sw.includes('const SURUM = "zs-107";'), "sw.js = zs-107");
+  esit(SURUM, "zs-108", "surum.js = zs-108");
+  check(sw.includes('const SURUM = "zs-108";'), "sw.js = zs-108");
 
   for (const rol of ["kantar", "havuz", "dolum"]) {
     esit(CE.etkinCihaz({ destek: true, cihaz: { id: 1, rol } }), null, "etkinCihaz destek=true iken " + rol + " kilidini atlar");
@@ -608,8 +608,8 @@ const ilkSonra = anlikDurum();
 
 let ikinciSonra = null;
 if (cfg.ikinciYenile) {
-  // visibilitychange ile ikinci /gun isteğini tetikle (veya 15 sn zamanlayıcı)
-  const z = zamanlayicilar.find((x) => x.ms >= 10000);
+  // visibilitychange ile ikinci /gun isteğini tetikle (veya 15 sn yenileme zamanlayıcısı; gorunum.js 10 sn zaman aşımını atla)
+  const z = zamanlayicilar.find((x) => x.ms >= 15000);
   if (z) {
     await z.fn();
   } else {

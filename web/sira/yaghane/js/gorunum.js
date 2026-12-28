@@ -1,15 +1,14 @@
-// Ofis paneli görünüm seçimi (T1). Varsayılan ESKİ görünümdür (hasat sezonu); yeni sol menülü panel isteğe bağlı.
-// Sayfa çizilmeden önce <head> içinde (modül değil) çalışır: yeni görünüm seçiliyse <html>'e "yeni-panel" sınıfı
-// konur; panel.js düzeni kurunca "panel-hazir" ekler (o ana dek içerik gizli kalır, eski düzen bir an görünmez).
-// Seçim sırası: ?gorunum=yeni|eski (bu tarayıcıya kaydedilir) > localStorage "zd_gorunum" > eski.
-// "zd_" önekli anahtar çıkışta silinmez (kişisel veri değil). T1'deki "zs_gorunum" bir kez okunup aktarılır.
-// Aynı kurallar panel-menu.js → adresGorunumu ve gorunumAktar ile sınanır. Sunucuya hiçbir şey gitmez.
+// Ofis paneli açılış ve tek görünüm ayarı (YD71). Yeni panel tek görünümdür; eski görünüm seçimi yoktur.
+// Sayfa çizilmeden önce <head> içinde (modül değil) çalışır: <html>'e her zaman "yeni-panel" koyar;
+// eski zd_gorunum / zs_gorunum kayıtları sessizce silinir, ?gorunum=eski yok sayılır.
+// Kantar kilidi, kilitli cihaz (zs_cihaz_rol) ve saha modu (?saha=1|0, zd_saha_modu) kuralları aynen korunur.
+// panel.js düzeni kurunca "panel-hazir" ekler; 10 sn'de hazır olmazsa hata ve "Yeniden dene" gösterilir.
+// CSP 'self' uyumlu: satır içi betik ve stil yoktur.
 (function () {
   "use strict";
-  var ANAHTAR = "zd_gorunum";
-  var ESKI_ANAHTAR = "zs_gorunum";
+  var ESKI_GORUNUM_ANAHTARLARI = ["zd_gorunum", "zs_gorunum"];
   var SAHA_ANAHTAR = "zd_saha_modu";
-  var YEDEK_MS = 3000;
+  var ZAMAN_ASIMI_MS = 10000;
 
   function depo() {
     try {
@@ -19,35 +18,16 @@
     }
   }
 
-  function adrestenSecim() {
-    var deger = null;
-    try {
-      deger = new URLSearchParams(window.location.search).get("gorunum");
-    } catch (e) {
-      deger = null;
-    }
-    if (deger === "yeni" || deger === "eski") {
-      return deger;
-    }
-    return null;
-  }
-
-  // T1 adından bir kez aktarım (panel-menu.js → gorunumAktar ile aynı kural).
-  function eskiAdiAktar(d) {
-    if (!d) {
+  function eskiGorunumSil(d) {
+    if (!d || typeof d.removeItem !== "function") {
       return;
     }
-    try {
-      var eski = d.getItem(ESKI_ANAHTAR);
-      if (eski === null) {
-        return;
+    for (var i = 0; i < ESKI_GORUNUM_ANAHTARLARI.length; i++) {
+      try {
+        d.removeItem(ESKI_GORUNUM_ANAHTARLARI[i]);
+      } catch (e) {
+        // depolama kapalıysa sessiz devam edilir
       }
-      if (d.getItem(ANAHTAR) === null && (eski === "yeni" || eski === "eski")) {
-        d.setItem(ANAHTAR, eski);
-      }
-      d.removeItem(ESKI_ANAHTAR);
-    } catch (e) {
-      // depolama kapalıysa aktarılacak bir şey yok
     }
   }
 
@@ -100,18 +80,11 @@
     kok.classList.add("cihaz-oturumu");
     kok.classList.add("cihaz-rol-" + cihazRol);
   }
-  eskiAdiAktar(d);
-  var secim = adrestenSecim();
-  if (secim) {
-    anahtarKaydet(d, ANAHTAR, secim);
-  } else {
-    secim = kayitliAnahtar(d, ANAHTAR) === "yeni" ? "yeni" : "eski";
-  }
-  if (secim !== "yeni") {
-    return;
-  }
+
+  eskiGorunumSil(d);
   kok.classList.add("yeni-panel");
-  // Saha modu (T15 + YD17.1 K6): yalnız yeni görünümde geçerlidir; ?saha=1|0 > localStorage "zd_saha_modu" > AÇIK.
+
+  // Saha modu (T15 + YD17.1 K6): ?saha=1|0 > localStorage "zd_saha_modu" > AÇIK.
   // YD12.1 (S7) + YD18.2: kilitli cihazda Saha modu ilk boyamada açılmaz.
   var sahaSecim = adrestenSaha();
   if (sahaSecim !== null) {
@@ -122,8 +95,67 @@
   if (sahaSecim !== "0" && !kilitliCihaz) {
     kok.classList.add("saha-modu");
   }
-  // panel.js yüklenemezse içerik sonsuza dek gizli kalmasın.
-  window.setTimeout(function () {
-    kok.classList.add("panel-hazir");
-  }, YEDEK_MS);
+
+  function acilisEkraniBulVeyaKur() {
+    if (!document || typeof document.getElementById !== "function") {
+      return null;
+    }
+    var ekran = document.getElementById("acilis-ekran");
+    if (!ekran && document.body && typeof document.createElement === "function") {
+      ekran = document.createElement("div");
+      ekran.id = "acilis-ekran";
+      ekran.className = "acilis-ekran";
+      ekran.setAttribute("role", "status");
+      ekran.setAttribute("aria-live", "polite");
+      var p = document.createElement("p");
+      p.id = "acilis-metin";
+      p.className = "acilis-metin";
+      p.textContent = "Panel açılıyor…";
+      ekran.appendChild(p);
+      document.body.insertBefore(ekran, document.body.firstChild);
+    }
+    return ekran;
+  }
+
+  function hazirDegilseKur() {
+    if (typeof kok.classList.contains === "function" && kok.classList.contains("panel-hazir")) {
+      return;
+    }
+    acilisEkraniBulVeyaKur();
+  }
+
+  if (document && document.body) {
+    hazirDegilseKur();
+  } else if (document && typeof document.addEventListener === "function") {
+    document.addEventListener("DOMContentLoaded", hazirDegilseKur, { once: true });
+  }
+
+  if (typeof window.setTimeout === "function") {
+    window.setTimeout(function () {
+      if (typeof kok.classList.contains === "function" && kok.classList.contains("panel-hazir")) {
+        return;
+      }
+      kok.classList.add("acilis-hata");
+      var ekran = acilisEkraniBulVeyaKur();
+      if (!ekran) {
+        return;
+      }
+      ekran.setAttribute("role", "alert");
+      var p = document.getElementById("acilis-metin");
+      if (p) {
+        p.textContent = "Açılamadı. İnterneti kontrol edin.";
+      }
+      if (!document.getElementById("acilis-yenile") && typeof document.createElement === "function") {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "acilis-yenile";
+        btn.className = "ana acilis-yenile";
+        btn.textContent = "Yeniden dene";
+        btn.addEventListener("click", function () {
+          window.location.reload();
+        });
+        ekran.appendChild(btn);
+      }
+    }, ZAMAN_ASIMI_MS);
+  }
 })();

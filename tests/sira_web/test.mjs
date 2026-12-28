@@ -844,7 +844,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   const gor = readFileSync(join(js, "gorunum.js"), "utf8");
   const vm = await import("node:vm");
 
-  // Görünüm seçimi: gorunum.js'i sahte tarayıcıda çalıştır. T2'den beri anahtar zd_gorunum (çıkışta silinmez).
+  // Görünüm seçimi (YD71): ofis artık tek görünüm (yeni-panel); zd_gorunum, zs_gorunum ve ?gorunum=eski yok sayılır, eski kayıt silinir.
   const gorunumCalistir = (arama, kayitli, eskiKayit, depoVer) => {
     const depo = depoVer || new Depo();
     if (kayitli) {
@@ -857,18 +857,19 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     const ctx = {
       URLSearchParams,
       window: { location: { search: arama }, localStorage: depo, setTimeout: () => 0 },
-      document: { documentElement: { classList: { add: (c) => siniflar.add(c) } } },
+      document: { documentElement: { classList: { add: (c) => siniflar.add(c), contains: (c) => siniflar.has(c) } } },
     };
     vm.runInNewContext(gor, ctx);
-    return { yeni: siniflar.has("yeni-panel"), kayit: depo.getItem("zd_gorunum") };
+    return { yeni: siniflar.has("yeni-panel"), kayit: depo.getItem("zd_gorunum"), eski: depo.getItem("zs_gorunum") };
   };
-  esit(gorunumCalistir("", null), { yeni: false, kayit: null }, "varsayılan ESKİ görünüm (hiçbir şey yazılmaz)");
-  esit(gorunumCalistir("", "yeni"), { yeni: true, kayit: "yeni" }, "localStorage zd_gorunum=yeni yeni görünümü açar");
-  esit(gorunumCalistir("?gorunum=yeni", null), { yeni: true, kayit: "yeni" }, "?gorunum=yeni seçer ve saklar");
-  esit(gorunumCalistir("?gorunum=eski", "yeni"), { yeni: false, kayit: "eski" }, "?gorunum=eski eski görünüme döndürür");
-  esit(gorunumCalistir("?gorunum=baska", "eski"), { yeni: false, kayit: "eski" }, "geçersiz adres değeri yok sayılır");
+  esit(gorunumCalistir("", null), { yeni: true, kayit: null, eski: null }, "hiç kayıt yok → yeni görünüm");
+  esit(gorunumCalistir("", "eski"), { yeni: true, kayit: null, eski: null }, "localStorage zd_gorunum=eski yok sayılır ve silinir");
+  esit(gorunumCalistir("", "yeni"), { yeni: true, kayit: null, eski: null }, "localStorage zd_gorunum=yeni yeni görünümü açar ve eski anahtarı siler");
+  esit(gorunumCalistir("?gorunum=yeni", null), { yeni: true, kayit: null, eski: null }, "?gorunum=yeni çalışır");
+  esit(gorunumCalistir("?gorunum=eski", "eski"), { yeni: true, kayit: null, eski: null }, "?gorunum=eski yok sayılır, yeni görünüm açılır");
+  esit(gorunumCalistir("?gorunum=baska", "eski"), { yeni: true, kayit: null, eski: null }, "geçersiz adres değeri yok sayılır");
   esit([P.adresGorunumu("?gorunum=yeni"), P.adresGorunumu("?gorunum=eski"), P.adresGorunumu("?x=1")], ["yeni", "eski", null], "adres kuralı modülde de aynı");
-  check(P.GORUNUM_ANAHTARI === "zd_gorunum" && gor.includes('var ANAHTAR = "zd_gorunum";'), "seçim anahtarı zd_gorunum");
+  check(!gor.includes("YEDEK_MS"), "3 sn yedeği kaldırıldı (eski düzen gösterilmez)");
 
   // Eski görünüm: ofis.js'in kullandığı bütün id'ler sayfada aynen duruyor.
   const idler = [...new Set([...of.matchAll(/\$\("([a-z0-9-]+)"\)/g)].map((m) => m[1]))];
@@ -878,17 +879,16 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   for (const id of ["yeni-form", "qr-panel", "tablo", "biten-tablo", "bitenler", "rapor-tablo", "ayar-form", "anahtar-kart", "kullanici-kart", "isabet", "ara", "durakla-yer", "yeni-ac", "cikis", "mesajlar"]) {
     check(ofHtml.includes('id="' + id + '"'), "eski id duruyor: " + id);
   }
-  check(ofHtml.includes('<button type="button" id="gorunum-dugme" aria-pressed="false">Yeni panel görünümü (deneme)</button>'), "Kullanım kartında görünüm düğmesi");
-  check(ofHtml.indexOf('id="gorunum-dugme"') > ofHtml.indexOf('id="isabet"'), "düğme Kullanım kartında");
+  check(!ofHtml.includes('id="gorunum-dugme"') && !ofHtml.includes("Yeni görünüm solda menülü"), "YD71: Kullanım kartından görünüm düğmesi ve açıklaması kalktı");
   check(ofHtml.includes('<link rel="stylesheet" href="/yaghane/panel.css">') && ofHtml.includes('<script src="/yaghane/js/gorunum.js"></script>'), "panel stili ayrı dosyada, seçim head içinde");
   // ofis.js mantığı değişmedi: yalnız panel bildirimi eklendi.
   // YD18.2: panel.js içe aktarımına panelCihazKilidiniUygula eklendi (destek oturumu kapanınca kantar kilidini geri koyar).
   // YD19 (Ç1): veri r.body yerine veriUygula'nın govde parametresinden verilir (çevrimdışı açılışta saklı veri).
   check(of.includes('import { panelBagla, panelCihazKilidiniUygula, panelKantarYeniKurulduMu, panelVerisi } from "./panel.js";') && of.includes("  await ciz();\n  panelVerisi(govde, durum.anahtarDurumu);\n"), "ofis.js yalnız yüklemeden sonra panele veriyi verir");
-  // YD18.2: kayıtlı kilitli cihazda /gun beklenirken yardım saklanır; ardından eski görünüm denetimi aynı kalır.
-  check(/export function panelBagla\(yardim\) \{\s+if \(panel\.cihazBekliyor\) \{[\s\S]*?\n  \}\n  if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelBagla hiçbir şey yapmaz");
-  check(/if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "eski görünümde panelVerisi hiçbir şey yapmaz");
-  check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "panel yalnız yeni görünümde kurulur");
+  // YD18.2: kayıtlı kilitli cihazda /gun beklenirken yardım saklanır; ardından panel kurulu değilse erken döner.
+  check(/export function panelBagla\(yardim\) \{\s+if \(panel\.cihazBekliyor\) \{[\s\S]*?\n  \}\n  if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "kurulmadan panelBagla hiçbir şey yapmaz");
+  check(/if \(!panel\.kuruldu\) \{\s+return;/.test(pj), "kurulmadan panelVerisi hiçbir şey yapmaz");
+  check(/if \(typeof document !== "undefined"\) \{\s+document\.documentElement\.classList\.add\("yeni-panel"\);\s+kur\(\);/.test(pj), "YD71: panel her zaman yeni-panel ile kurulur");
   // Eski görünümde panel.css hiçbir şeyi değiştirmez: her kural yeni görünüme ya da panelin kendi sınıflarına bağlı.
   const kurallar = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@media[^{]*\{/g, "").split("}").map((k) => k.split("{")[0].trim()).filter(Boolean);
   const kapsamsiz = kurallar.flatMap((k) => k.split(",").map((x) => x.trim())).filter((x) => !/^(html\.yeni-panel|\.panel-|body\.panel-menu-acik)/.test(x));
@@ -1145,10 +1145,10 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     vm2.runInNewContext(gor2, ctx);
     return { yeni: siniflar.has("yeni-panel"), kayit: depo.getItem("zd_gorunum") };
   };
-  esit(gorunumCalistir("", null, "yeni"), { yeni: true, kayit: "yeni" }, "gorunum.js de eski adı aktarır ve yeni görünümü açar");
+  esit(gorunumCalistir("", null, "yeni"), { yeni: true, kayit: null }, "YD71: gorunum.js zs_gorunum=yeni ile yeni görünümü açar ve eski anahtarı siler");
   const d3 = new Depo();
   gorunumCalistir("", null, "eski", d3);
-  esit([d3.getItem("zd_gorunum"), d3.getItem("zs_gorunum")], ["eski", null], "gorunum.js aktarımdan sonra eski adı siler");
+  esit([d3.getItem("zd_gorunum"), d3.getItem("zs_gorunum")], [null, null], "YD71: gorunum.js eski görünüm anahtarlarını sessizce siler");
   // cikisYap: zs_ önekli kişisel kayıtlar silinir, zd_gorunum kalır.
   const cikisDepo = new Depo();
   cikisDepo.setItem("zd_gorunum", "yeni");
@@ -1616,7 +1616,7 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
     vm.runInNewContext(gor, ctx);
     return { yeni: siniflar.has("yeni-panel"), saha: siniflar.has("saha-modu"), kayit: dp.getItem("zd_saha_modu") };
   };
-  esit(gorSaha("?saha=1", "eski", "1"), { yeni: false, saha: false, kayit: "1" }, "gorunum.js: eski görünümde saha-modu sınıfı eklenmez");
+  esit(gorSaha("?saha=1", "eski", "1"), { yeni: true, saha: true, kayit: "1" }, "YD71: zd_gorunum=eski yok sayılır, ?saha=1 saha-modu ekler");
   esit(gorSaha("", "yeni", null), { yeni: true, saha: true, kayit: null }, "gorunum.js: yeni görünümde saha modu varsayılan açık (K6)");
   esit(gorSaha("", "yeni", "0"), { yeni: true, saha: false, kayit: "0" }, "gorunum.js: kayıtlı zd_saha_modu=0 kapalı kalır");
   esit(gorSaha("?saha=1", "yeni", null), { yeni: true, saha: true, kayit: "1" }, "gorunum.js: yeni görünümde ?saha=1 html.saha-modu ekler");

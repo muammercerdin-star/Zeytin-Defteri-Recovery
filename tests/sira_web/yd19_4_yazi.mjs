@@ -114,8 +114,8 @@ const tr = (metin) => Date.parse(metin + "+03:00");
   esit(SI.surumKarti(null).deger, SURUM, "önbellek yokken de gerçek sürüm (— değil)");
   esit(SI.surumKarti("—").deger, SURUM, "önbellek okunamadıysa da gerçek sürüm");
   esit(SI.surumKarti(SURUM).alt, "Bu tarayıcının önbelleği güncel", "önbellek aynıysa güncel");
-  esit(SURUM, "zs-107", "surum.js zs-107");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-107";'), "sw.js zs-107");
+  esit(SURUM, "zs-108", "surum.js zs-108");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-108";'), "sw.js zs-108");
 }
 
 if (bad) {

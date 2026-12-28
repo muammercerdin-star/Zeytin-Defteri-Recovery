@@ -82,14 +82,15 @@ function ornek() {
   esit(PM.ogeAdi(PM.MENU.find((o) => o.id === "teslim"), { kasa_acik: 1 }), "Teslim ve tahsilat", "kosulAd korunur");
 }
 
-// ---------------------------------------------------------------- 2) Eski görünüm ve havuzcu değişmez
+// ---------------------------------------------------------------- 2) HTML yapısı ve v6 kapsamı
 {
   const ofis = oku(yag, "ofis.html");
-  const govde = ofis.slice(ofis.indexOf("<body>"));
-  // Bu özetler origin/main cbc1de3'ten alındı; eski görünümün DOM'u (body) ve havuzcu ekranı birebir aynı kalmalı.
-  esit(sha(govde), "3a5daec4bb674e3e0c7204f5053fa5d8d2c861b99c5c28050bd0825348eb0de6", "ofis.html <body> (eski görünüm DOM) değişmedi (YD17.2-C4/D ve YD19.4: yalnız gizlilik notundaki saklama süresi güncellendi)");
-  esit(sha(oku(yag, "havuzcu.html")), "686a9535aebf250aa2b194711b0b40b2f7314ff339ed74683cfe109e197b7efe", "havuzcu.html değişmedi");
-  check(!oku(yag, "havuzcu.html").includes("v6"), "havuzcu v6 dosyalarını yüklemez");
+  check(ofis.includes('<div id="acilis-ekran" class="acilis-ekran"'), "YD71: ofis.html açılış ekranını taşır");
+  check(!ofis.includes('id="gorunum-dugme"') && !ofis.includes("Yeni görünüm solda menülü"), "YD71: ofis.html görünüm düğmesi kalktı");
+  check(ofis.includes("Şifreli isimler teslimden 24 saat sonra (yağını almamış müşteride gelişten en çok 7 gün), maskeler 24 saat, sıra ve numarasız SMS durum satırları 90 gün sonra silinir."), "YD71: gizlilik ve saklama süresi paragrafı korundu");
+  const havuzcu = oku(yag, "havuzcu.html");
+  check(havuzcu.includes('<link rel="stylesheet" href="/yaghane/cihaz.css">') && havuzcu.includes('<script src="/yaghane/js/havuzcuAcilis.js"></script>'), "YD71: havuzcu.html cihaz.css ve havuzcuAcilis.js'i baştan yükler");
+  check(!havuzcu.includes("v6"), "havuzcu v6 dosyalarını yüklemez");
   const bas = ofis.slice(0, ofis.indexOf("<body>"));
   check(bas.indexOf('href="/yaghane/panel.css"') < bas.indexOf('href="/yaghane/v6.css"') && bas.includes('<link rel="stylesheet" href="/yaghane/v6.css">'), "v6.css panel.css'ten sonra yüklenir");
   const css = oku(yag, "v6.css");
@@ -104,7 +105,7 @@ function ornek() {
   check(pj.includes('import { v6Kur, v6Sayfa, v6Verisi } from "./v6Kabuk.js";'), "panel.js v6Kabuk'u içe aktarır");
   // YD18.2: tam kabuk tamKabuguKur() içinde; destek oturumundan dönüşte kantarKilitli sıfırlanır.
   check(pj.includes("  panel.kuruldu = true;\n  panel.kantarKilitli = false;\n  v6Kur(panel.kaplar);\n"), "v6Kur yalnız kur() içinde (eski görünümde kur çalışmaz)");
-  check(/if \(yeniGorunumMu\(\)\) \{\s+kur\(\);/.test(pj), "kur yalnız yeni görünümde");
+  check(/if \(typeof document !== "undefined"\) \{\s+document\.documentElement\.classList\.add\("yeni-panel"\);\s+kur\(\);/.test(pj), "YD71: kur her zaman yeni-panel ile çalışır");
   check(pj.includes("  raporPanelSayfa(panel.sayfa);\n  v6Sayfa(panel.sayfa);\n"), "v6Sayfa sayfaGoster sonunda");
   check(pj.includes("  raporPanelVerisi(veri, anahtarDurumu);\n  v6Verisi(veri, anahtarDurumu, cariV6Hareketleri());\n"), "v6Verisi panelVerisi içinde (kuruldu korumasının ardında)");
   const kb = oku(js, "v6Kabuk.js");

@@ -143,7 +143,7 @@ export function sahaKullanimKartiBagla(kullanimKart) {
     "Büyük düğmeli ekran tablet ve dokunmatik ekranlar için büyük düğmeli, kaydırmasız hızlı kartlar ve çevrimdışı kuyruk açar. Yalnız bu tarayıcıda saklanır."
   );
   const gorunumDugme = $("gorunum-dugme");
-  const hedef = gorunumDugme ? gorunumDugme.parentElement : null;
+  const hedef = gorunumDugme ? gorunumDugme.parentElement : kullanimKart.querySelector("details.teknik");
   if (hedef && hedef.parentElement === kullanimKart) {
     hedef.after(kutu, not);
     return;

@@ -15,8 +15,36 @@ html.yeni-panel {
   background: var(--p-zemin);
 }
 
-/* panel.js düzeni kurana dek içerik görünmez (eski düzen bir an görünmesin; gorunum.js 3 sn sonra yine açar). */
+/* panel.js düzeni kurana dek içerik görünmez; yalnız açılış ekranı (visibility: visible) görünür (YD71). */
 html.yeni-panel:not(.panel-hazir) body { visibility: hidden; }
+html.yeni-panel:not(.panel-hazir) #acilis-ekran {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: var(--p-zemin);
+  color: var(--yazi);
+  text-align: center;
+  visibility: visible;
+  pointer-events: auto;
+}
+html.yeni-panel #acilis-ekran .acilis-metin {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  max-width: 22rem;
+}
+html.yeni-panel #acilis-ekran .acilis-yenile {
+  min-height: 52px;
+  min-width: 180px;
+  font-size: 18px;
+}
 
 html.yeni-panel body { background: var(--p-zemin); }
 html.yeni-panel .marka-cubuk { display: none; }

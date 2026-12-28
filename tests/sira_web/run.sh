@@ -115,3 +115,5 @@ node --no-warnings tests/sira_web/yd64.mjs
 node --no-warnings tests/sira_web/goz.mjs
 node --no-warnings tests/sira_web/goz_akis.mjs
 node --no-warnings tests/sira_web/yd69.mjs
+# YD71 — Açılış ekranı, tek ofis paneli, Malaksör tek satır ve eski/yeni geçişler (zs-108).
+node --no-warnings tests/sira_web/yd71_acilis.mjs

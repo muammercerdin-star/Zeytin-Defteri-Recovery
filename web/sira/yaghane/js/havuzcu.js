@@ -45,6 +45,17 @@ const durum = {
 
 const $ = (id) => document.getElementById(id);
 
+function acilisKapat() {
+  if (typeof document === "undefined" || !document.documentElement) {
+    return;
+  }
+  document.documentElement.classList.remove("acilis-bekliyor", "acilis-hata", "acilis-malaksor");
+  const yenile = $("acilis-yenile");
+  if (yenile) {
+    yenile.remove();
+  }
+}
+
 function mesajGoster(metin, tur = "bilgilendirme", ek = null) {
   const hedef = $("mesajlar");
   if (!hedef) {
@@ -106,6 +117,7 @@ async function yukle() {
   if (r && r.status === 200) {
     if (r.body.destek === true && r.degismedi !== true) {
       cihazOturumuUygula(r.body, "havuzcu", d);
+      acilisKapat();
       if (typeof window !== "undefined" && window.location) {
         window.location.replace("/yaghane/ofis.html");
       }
@@ -771,14 +783,17 @@ async function ciz(zorla = false) {
     $("fabrika").textContent = v.yaghane.ad;
   }
   if ($("bekleyen")) {
+    $("bekleyen").classList.remove("yukleniyor");
     $("bekleyen").textContent = v.ozet.bekleyen + " kişi";
   }
   if ($("bekleyen-kg")) {
     const agirlik = $("bekleyen-kg");
+    agirlik.classList.remove("yukleniyor");
     agirlik.textContent = kg(v.ozet.bekleyen_kg);
     agirlik.classList.toggle("uzun", Boolean(v.goz));
   }
   if ($("biter")) {
+    $("biter").classList.remove("yukleniyor");
     $("biter").classList.toggle("uzun", String(v.ozet.biter || "").length > 5);
     $("biter").textContent = v.ozet.biter ? "~" + v.ozet.biter : (v.ayar.duraklama ? "ara" : "–");
   }
@@ -798,6 +813,7 @@ async function ciz(zorla = false) {
   if (durum.yagciIstasyon) {
     durum.yagciIstasyon.ciz();
   }
+  acilisKapat();
   const isleniyor = $("isleniyor");
   const sirada = $("sirada");
   const biten = $("biten");

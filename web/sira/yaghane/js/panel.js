@@ -13,7 +13,7 @@ import { gunSonuAcikMi, kasaDefteriKabi, kasaDefteriSayfa, kasaDefteriVerisi, ka
 import { bakimAyarKabi, bakimKabi, bakimSayfa, bakimUyariSayisi, bakimVerisi, bakimYardimi } from "./bakim.js";
 import { stokAyarKabi, stokGorunur, stokGostergeKabi, stokKabi, stokOnbellekTemizle, stokSayfa, stokUyariSayilari, stokVerisi, stokYardimi } from "./stok.js";
 import { raporPanelKabi, raporPanelSayfa, raporPanelVerisi, raporPanelYardimi } from "./raporPanel.js";
-import { grupRozeti, GORUNUM_ANAHTARI, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, teslimBosMetni, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
+import { grupRozeti, MENU, SIRA_SAYFASI, VARSAYILAN_SAYFA, anaSayfa, gorunurOgeler, teslimBosMetni, kisayolEylemi, menuGruplari, ogeAdi, rozetSayilari, sayfaBasligi, baslikOdaklanir, menuFormuKapatir, sayfaCoz, sayfaDegisinceAramaTemizlenirMi, yeniAcHedefSayfa } from "./panel-menu.js";
 import { sahaAnahtariDugmesi, sahaGorunur, sahaKabi, sahaKullanimKartiBagla, sahaModuAcikMi, sahaOneriSeridi, sahaParaBeklet, sahaParaKabi, sahaRozetKabi, sahaVerisi } from "./saha.js";
 import { kantarAyarKabi, kantarKaydinaGit, kantarPlakasi, kantarSayfa, kantarSayfaKabi, kantarUreticilerYenilendi } from "./kantarPanel.js";
 // YD19.5 (1): üst aramanın sonuç listesi (sayfa değişmez; eldeki /gun listesinden, yeni istek yok).
@@ -57,28 +57,14 @@ function yeniGorunumMu() {
   return document.documentElement.classList.contains("yeni-panel");
 }
 
-// ---------------------------------------------------------------- görünüm düğmesi (her iki görünümde)
-
-function gorunumDugmesiBagla() {
-  const b = $("gorunum-dugme");
-  if (!b) {
-    return;
+function panelHazirIsaretle() {
+  const kok = document.documentElement;
+  kok.classList.add("panel-hazir");
+  kok.classList.remove("acilis-hata");
+  const yenile = $("acilis-yenile");
+  if (yenile) {
+    yenile.remove();
   }
-  const acik = yeniGorunumMu();
-  b.setAttribute("aria-pressed", acik ? "true" : "false");
-  b.textContent = acik ? "Yeni panel görünümü (deneme): açık" : "Yeni panel görünümü (deneme): kapalı";
-  b.addEventListener("click", () => {
-    const deger = acik ? "eski" : "yeni";
-    try {
-      window.localStorage.setItem(GORUNUM_ANAHTARI, deger);
-    } catch {
-      // depolama kapalı: adresle seçilir
-    }
-    const adres = new URL(window.location.href);
-    adres.searchParams.set("gorunum", deger);
-    adres.hash = deger === "yeni" ? "#kullanim" : "";
-    window.location.replace(adres.toString());
-  });
 }
 
 // ---------------------------------------------------------------- iskelet
@@ -315,7 +301,7 @@ function kantarKabuguKur(main) {
   panel.sayfa = "kantar";
   document.documentElement.dataset.sayfa = "kantar";
   kantarSayfa("kantar");
-  document.documentElement.classList.add("panel-hazir");
+  panelHazirIsaretle();
 }
 
 /** YD12.1 (S7): Kantar rolü /gun cevabında sonradan öğrenilirse kurulmuş tüm menü ve ofis öğelerini DOM'dan söker. */
@@ -385,7 +371,7 @@ function tamKabuguKur(main) {
     }, true);
   }
   yonlendir(false);
-  document.documentElement.classList.add("panel-hazir");
+  panelHazirIsaretle();
 }
 
 function kur() {
@@ -432,7 +418,7 @@ export function panelCihazKilidiniUygula() {
     return;
   }
   panelCihazKilitle();
-  document.documentElement.classList.add("panel-hazir");
+  panelHazirIsaretle();
 }
 
 // ---------------------------------------------------------------- menü
@@ -1466,8 +1452,6 @@ export function panelBagla(yardim) {
 }
 
 if (typeof document !== "undefined") {
-  gorunumDugmesiBagla();
-  if (yeniGorunumMu()) {
-    kur();
-  }
+  document.documentElement.classList.add("yeni-panel");
+  kur();
 }

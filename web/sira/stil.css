@@ -68,6 +68,7 @@ a { color: var(--yesil); }
 .kutu .etiket { font-size: 13px; color: var(--soluk); font-weight: 600; padding-left: 8px; }
 .kutu .deger { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; padding-left: 8px; margin-top: 3px; }
 .kutu .deger.uzun { font-size: 19px; line-height: 1.2; white-space: normal; }
+.kutu .deger.yukleniyor { font-size: 14px; font-weight: 600; color: var(--soluk); white-space: normal; }
 button, .dugme {
   font: inherit; font-size: 16px; font-weight: 600; min-height: 48px; padding: 10px 20px; border-radius: 999px;
   border: 1.5px solid var(--cizgi); background: var(--kart); color: var(--yazi); cursor: pointer; text-decoration: none;
@@ -1092,6 +1093,11 @@ dialog.bitir-onay button {
   border-color: #8f9a12;
   color: #33380a;
 }
+.usta-kart.usta-yag > span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(16px, 1.9vw, 22px);
+}
 .usta-kart.usta-yag .usta-tus button {
   background: #33380a;
   color: #f6f7d6;
@@ -1269,5 +1275,9 @@ dialog.bitir-onay button {
   .usta-kart .usta-tus .usta-ikincil {
     font-size: 15px;
     min-height: 44px;
+  }
+  .usta-kart.usta-yag > span {
+    font-size: 14px;
+    letter-spacing: -0.01em;
   }
 }
