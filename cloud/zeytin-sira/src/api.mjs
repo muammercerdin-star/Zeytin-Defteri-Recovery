@@ -37,7 +37,7 @@ import {
 import { mesajGovdesi, webPushGonder } from "./bildirim.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
 import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
-import { gosterilenGun, gosterilenSaat, onundekiler, tahminEt } from "./tahmin.mjs";
+import { gosterilenGun, gosterilenSaat, netBekliyor, onundekiler, tahminEt } from "./tahmin.mjs";
 import { durakSutunu, gocCariVar, gocDolum2Var, gocDolumVar, gocDurakla2Var, gocDuzeltmeSebepVar, gocIz2Var, gocIzVar, gocKabulVar, gocKantarVar, gocKasaAcilisVar, gocKasaVar, gocOlayVar, gocPatronVar, gocSorguYukuHazir, gocStokVar, patronCihazVar, semaHazirla, sutunOnbellegiSifirla, sutunVar } from "./sema.mjs";
 import {
   bidonYesilKurusOku,
@@ -467,11 +467,11 @@ function sirala(satirlar) {
  * Panelin (/gun) ve patron kokpitinin ortak gün hesabı: duraklama, tahmin, o günün işlenen kilosu ve yağı,
  * tahmini saatleriyle sıralı satırlar ve kuyruğun tahmini bitişi. Hesap tek yerde durur; iki uç kopyalamaz.
  */
-async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null) {
+async function gunHesabi(db, o, gun, satirlar, simdi, ySatir = null, tartim = null) {
   const duraklama = await duraklamaOku(db, o.yaghane_id, ySatir);
   const aktif = satirlar.some(s => s.durum === "isleniyor");
   const { bosalan, ...gozGun } = ySatir || aktif || satirlar.some(s => s.durum === "sirada") ? await gozGunAlani(db, o.yaghane_id, aktif, duraklama) : {};
-  const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi, gozGun.goz, bosalan);
+  const t = tahminEt(satirlar, o.kapasite_kg_saat, simdi, gozGun.goz, bosalan, tartim);
   let islenenKg = 0;
   let yagKg = 0;
   // YD19.3: işlenen kilo ve yağ bitiş gününe yazılır (geliş gününe değil).
@@ -541,7 +541,7 @@ async function gunListesi(request, env, ctx, simdi) {
       : sezonRandimanOzeti(env.DB, o.yaghane_id, gun),
   ]);
   const sezonOzet = hazir ? sezonRandimanHesaplaBellek(sezonVeyaGecmis, gun, satirlar) : sezonVeyaGecmis;
-  const h = await gunHesabi(env.DB, o, gun, satirlar, simdi, ySatir);
+  const h = await gunHesabi(env.DB, o, gun, satirlar, simdi, ySatir, ekHarita);
   const [kasaAyar, bidonYesilKurus] = await Promise.all([
     kasaAyari(env.DB, o.yaghane_id, ySatir),
     bidonYesilKurusOku(env.DB, o.yaghane_id, ySatir),
@@ -894,8 +894,8 @@ async function kokpit(request, env, simdi) {
     // Geçmiş gün: o gün gelenler ve (YD19.3) o gün bitenler.
     satirlar = satirlar.filter((s) => s.gun === gun || gununBiteni(s, gun, o.gun_baslangic));
   }
+  await kantarBilgisiEkle(env.DB, satirlar);
   const h = await gunHesabi(env.DB, o, gun, satirlar, simdi);
-  await kantarBilgisiEkle(env.DB, h.sira);
   const teslimVar = await sutunVar(env.DB, "sira", "teslim");
   const sonuc = await sonucAyari(env.DB, o.yaghane_id);
   const patron = await patronAyari(env.DB, o.yaghane_id);
@@ -4758,6 +4758,10 @@ async function rapor(request, env, simdi) {
 
 // ===================================================================== ÇİFTÇİ (yalnız token; başkasının hiçbir bilgisi yok)
 
+async function tartimSutunlari(db, onek = "") {
+  return await gocKantarVar(db) ? ", " + onek + "brut_kg, " + onek + "dara_kg" : "";
+}
+
 async function tokenSatiri(db, token, simdi) {
   if (!tokenBicimi(token)) {
     return null;
@@ -4765,7 +4769,7 @@ async function tokenSatiri(db, token, simdi) {
   const kapTuruVar = await sutunVar(db, "sira", "kap_turu");
   const kapAlani = kapTuruVar ? "COALESCE(s.kap_turu, s.kap) AS kap, " : ((await kapVarMi(db)) ? "s.kap, " : "");
   const sql =
-    "SELECT s.id, s.yaghane_id, s.sira_no, s.konum, s.kod, s.kasa, s.kg, s.durum, s.gelis, s.baslama, s.bitis, s.yag_kg" + (await sonucSutunlari(db, "s.")) + ", " + kapAlani +
+    "SELECT s.id, s.yaghane_id, s.sira_no, s.konum, s.kod, s.kasa, s.kg, s.durum, s.gelis, s.baslama, s.bitis, s.yag_kg" + (await tartimSutunlari(db, "s.")) + (await sonucSutunlari(db, "s.")) + ", " + kapAlani +
     "y.ad AS fabrika, y.kapasite_kg_saat FROM sira s JOIN yaghane y ON y.id = s.yaghane_id WHERE s.token = ?";
   const s = await db.prepare(sql).bind(token).first();
   if (!s) {
@@ -4799,7 +4803,7 @@ async function ciftciDurumu(env, token, simdi) {
     throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
   }
   // Tahmin için yalnız sayılar okunur: başka satırların adı, kodu ya da kilosu cevaba girmez.
-  const aktif = await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
+  const aktif = await env.DB.prepare("SELECT id, durum, konum, kg, baslama" + (await tartimSutunlari(env.DB)) + (await durakSutunu(env.DB)) + " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF)
     .bind(s.yaghane_id)
     .all();
   const satirlar = aktif.results || [];
@@ -4820,6 +4824,7 @@ async function ciftciDurumu(env, token, simdi) {
     kasa: s.kasa,
     kap: s.kap || "kasa",
     kg: s.kg,
+    ...(netBekliyor(s) ? { brut_kg: s.brut_kg } : {}),
     gelis: saatDakika(Number(s.gelis)),
     yag_kg: s.durum === "bitti" ? s.yag_kg : null,
     guncel: saatDakika(simdi),
@@ -4867,7 +4872,8 @@ async function ciftciListesi(env, token, simdi) {
   if (!s) {
     throw new Hata(404, "YOK", "Bu sıra bulunamadı ya da süresi doldu.");
   }
-  const temel = "SELECT id, durum, konum, kg, baslama, sira_no" + (await durakSutunu(env.DB));
+  const temel = "SELECT id, durum, konum, kg, baslama, sira_no" +
+    (await tartimSutunlari(env.DB)) + (await durakSutunu(env.DB));
   const kosul = " FROM sira WHERE yaghane_id = ? AND durum IN " + AKTIF;
   let r;
   try {

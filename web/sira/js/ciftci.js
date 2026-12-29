@@ -106,7 +106,8 @@ function ciz(v) {
   $("fabrika").textContent = v.fabrika;
   $("kod").textContent = "Kod " + v.kod;
   $("no").textContent = v.sira_no;
-  const kg = Number(v.kg).toLocaleString("tr-TR");
+  const kg = Number(v.brut_kg ?? v.kg).toLocaleString("tr-TR");
+  const tartim = kg + (v.brut_kg != null ? " kg brüt · net bekleniyor" : " kg");
   // Kap: kasa, çuval ya da dökme (eski sunucu "kap" göndermez: kasa sayılır).
   let kapYazi = "";
   if (v.kap === "dokme") {
@@ -114,7 +115,7 @@ function ciz(v) {
   } else if (Number(v.kasa) > 0) {
     kapYazi = " · " + v.kasa + (v.kap === "cuval" ? " çuval" : " kasa");
   }
-  $("teslim").textContent = kg + " kg" + kapYazi + " · getirildi " + v.gelis;
+  $("teslim").textContent = tartim + kapYazi + " · getirildi " + v.gelis;
   olculuyor = v.durum === "bitti" && !v.yag_kg && !v.teslim;
   gelisNotu(v.durum === "sirada" && !v.duraklama && Boolean(v.tahmini));
   goster("sira-kutu", v.durum === "sirada");
@@ -146,7 +147,8 @@ function ciz(v) {
     if (v.yag_kg) {
       const birim = v.yag_birimi === "kg" ? " kg" : " litre";
       const sayi = (x) => Number(x).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
-      let metin = kg + " kg zeytinden " + sayi(v.yag_kg) + birim + " yağ çıktı.";
+      const giris = v.brut_kg != null ? "" : kg + " kg zeytinden ";
+      let metin = giris + sayi(v.yag_kg) + birim + " yağ çıktı.";
       if (v.asit !== null && v.asit !== undefined) {
         metin += " Asit " + sayi(v.asit) + ".";
       }
@@ -173,7 +175,7 @@ function ciz(v) {
   adimlar(v.durum);
   bildirimKur(token(), v.bildirim, v.durum);
   $("guncel").textContent = "Son güncelleme " + v.guncel + (v.durum === "sirada" || v.durum === "isleniyor" || olculuyor ? " · sayfa kendiliğinden yenilenir" : "");
-  bitti = (v.durum === "bitti" && Boolean(v.yag_kg)) || v.durum === "iptal";
+  bitti = (v.durum === "bitti" && Boolean(v.yag_kg) && (v.brut_kg == null || v.teslim)) || v.durum === "iptal";
 }
 
 async function yukle() {

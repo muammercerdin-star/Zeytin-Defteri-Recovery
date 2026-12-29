@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 // Tablet saha modu (T15) saf hesap ve kural modülü: tarayıcı arayüzü ve ağ çağrısı yoktur.
 // Tarayıcıda saha.js ve ofis.js kullanır; Node'da tests/sira_web doğrudan sınar.
 import { teslimBekliyor } from "./panel-menu.js";
@@ -164,8 +165,8 @@ export function sahaKartVerisi(veri, adlar) {
       siraNo: s.sira_no,
       kod: s.kod,
       ad: kimlik(s, adlar),
-      tartim: tartimYazi(s.kap, s.kasa, s.kg),
-      kg: kg(s.kg),
+      tartim: tartimYazi(s.kap, s.kasa, s.kg, s),
+      kg: satirKg(s),
       baslama: saat(s.baslama),
       tahmini: s.tahmini ? String(s.tahmini) : "",
       ayricaIslenen: Math.max(0, islenenler.length - 1),
@@ -179,8 +180,8 @@ export function sahaKartVerisi(veri, adlar) {
     siraNo: s.sira_no,
     kod: s.kod,
     ad: kimlik(s, adlar),
-    tartim: tartimYazi(s.kap, s.kasa, s.kg),
-    kg: kg(s.kg),
+    tartim: tartimYazi(s.kap, s.kasa, s.kg, s),
+    kg: satirKg(s),
     tahmini: s.tahmini ? "~" + s.tahmini : "",
     gecici: Boolean(s.gecici),
     bekliyor: Boolean(s.bekliyor),
@@ -203,8 +204,8 @@ export function sahaKartVerisi(veri, adlar) {
       eskiGun,
       eskiTarih: eskiGun ? kisaGunTarih(bGun) : "",
       ad: kimlik(s, adlar),
-      tartim: tartimYazi(s.kap, s.kasa, s.kg),
-      kg: kg(s.kg),
+      tartim: tartimYazi(s.kap, s.kasa, s.kg, s),
+      kg: satirKg(s),
       hazir: Boolean(s.yag_kg),
       yagKg: s.yag_kg || null,
       ham: s,

@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 import { bitirOnayi } from "./ortak.js";
 import { asama, gozYeri } from "./gozHesap.js";
 import { yeniKap, yeniBilgi, kapDuzelt } from "./bidon.js";
@@ -235,7 +236,11 @@ function ofisEklentileriniKur(veri) {
         fisBas,
         yagEtiketi58Yazdir,
         yagEtiketiA4Yazdir,
-        satirBilgisi: (s, ad) => ({ siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg, zaman: s.gelis, ad, token: s.token, bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0) }),
+        satirBilgisi: (s, ad) => ({
+          siraNo: s.sira_no, kod: s.kod, kap: s.kap, kasa: s.kasa, kg: s.kg,
+          brut_kg: s.brut_kg, dara_kg: s.dara_kg, zaman: s.gelis, ad, token: s.token,
+          bidon_adet: s.bidon_adet, bidon_lt: s.bidon_lt, duzeltme_no: Number(s.duzeltme_no || 0),
+        }),
       });
     }
     if (!durum.istasyon) {
@@ -716,7 +721,7 @@ async function baslatYap(s, dugmeEl = null, liste = () => durum.veri.sira, kuyru
   const imza = satirlar.slice(0, onunde + 1).map(kimlik).join("|");
   if (onunde > 0) {
     const ad = siradakiAd(s.id);
-    const metin = "Sıra " + s.sira_no + " · " + ad + " · Kod " + s.kod + " · " + kg(s.kg)
+    const metin = "Sıra " + s.sira_no + " · " + ad + " · Kod " + s.kod + " · " + satirKg(s)
       + "\nÖnünde " + onunde + " kişi bekliyor.";
     if (!await ofisSor(metin, durum.veri.goz ? "Yine de havuza al" : "Yine de başlat")) {
       return;
@@ -2169,7 +2174,7 @@ function aktifTablo(aktifler, adMap, v) {
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
-      hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
+      hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg, s), "Tartım"),
       hucre("bilgi-h", saat(s.gelis), "Geliş"),
       hucre("bilgi-h tahmin-h", tahmini, s.durum === "isleniyor" ? "Tahmini bitiş" : "Tahmini"),
       durumHucresi(s),
@@ -2259,7 +2264,7 @@ function bitenTablo(bitenler, adMap) {
       hucre("no", s.sira_no),
       adHucresi(s, ad),
       hucre("bilgi-h", s.kod, "Kod"),
-      hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg), "Tartım"),
+      hucre("bilgi-h tartim-h", tartimYazi(s.kap, s.kasa, s.kg, s), "Tartım"),
       ortakHucre("bilgi-h", gelisYazi, t.gelis.replace(" · ", " "), t.gelisTarih ? "Tarih / Geliş" : "Geliş"),
       ortakHucre("bilgi-h", bitisYazi, t.bitis.replace(" · ", " "), "Bitiş"),
       ortakHucre(sinif, sonuc, teslimKisaSonuc(s, durum.veri.ayar.yag_birimi, destekModu()), "Sonuç"),
@@ -2856,7 +2861,7 @@ function ayniIsimNotuCiz() {
   }
   const yer = koy ? koy + ", " : "";
   not.textContent = "Bu isim zaten " + konum + ": " + yer + "sıra " + satir.sira_no +
-    " · kod " + satir.kod + " · " + kg(satir.kg) + ". İkinci kez zeytin getirdiyse devam et.";
+    " · kod " + satir.kod + " · " + satirKg(satir) + ". İkinci kez zeytin getirdiyse devam et.";
 }
 
 function yeniUreticiRozetCiz() {
@@ -3023,7 +3028,7 @@ function cevrimdisiYeniKaydet(g, form) {
   if (yedek) {
     g.govde.yedek = { kod: yedek.kod, token: yedek.token };
   }
-  const ozet = "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg);
+  const ozet = "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg, g.govde);
   let islem = null;
   try {
     islem = yeniKayitKuyruga(d, v, g.govde, ozet);
@@ -3421,7 +3426,7 @@ async function yeniEkle(olay) {
     }
     const r = await api("/api/yaghane/sira", "POST", g.govde).catch(() => null);
     if (!r && document.documentElement.classList.contains("saha-modu")) {
-      return sahaAgHatasi("/api/yaghane/sira", g.govde, "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg), { tur: "yeni", form, tel: g.tel });
+      return sahaAgHatasi("/api/yaghane/sira", g.govde, "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg, g.govde), { tur: "yeni", form, tel: g.tel });
     }
     if (!r) {
       // YD19 (Ç2): internet yok → kayıt bu cihazda kuyruğa girer; geçici numara verilir, yedek kod varsa kod ve QR geçerlidir.

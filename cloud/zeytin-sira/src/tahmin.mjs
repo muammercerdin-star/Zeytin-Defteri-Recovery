@@ -42,7 +42,11 @@ export function kalanKg(satir, kapasite, simdi) {
  * satirlar: {id, durum, konum, kg, baslama} (bitti/iptal yok sayılır).
  * Dönen: { byId: {id: {baslangic, bitis}}, kuyrukSonu, bekleyen, bekleyenKg }
  */
-export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null) {
+export function netBekliyor(s) {
+  return s.brut_kg != null && s.dara_kg == null;
+}
+
+export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null, tartim = null) {
   const k = kapasiteOf(kapasite);
   const isleniyor = satirlar.filter((s) => s.durum === "isleniyor");
   const sirada = satirlar.filter((s) => s.durum === "sirada");
@@ -55,9 +59,11 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null) 
     kalan += kalanKg(s, k, simdi);
     if (bosalan) {
       const acik = goz.atama.filter(a => a.sira_id === s.id);
-      const plan = Math.max(1, Math.round(s.kg / goz.hedef_kg), Math.ceil(s.kg / goz.en_cok_kg));
+      const plan = netBekliyor(tartim?.get(Number(s.id)) || s)
+        ? null
+        : Math.max(1, Math.round(s.kg / goz.hedef_kg), Math.ceil(s.kg / goz.en_cok_kg));
       const dolum = (bosalan.get(s.id) || 0) + acik.length;
-      const belli = dolum >= plan && acik.length > 0 && acik.every(a => a.bitis_ms != null);
+      const belli = plan != null && dolum >= plan && acik.length > 0 && acik.every(a => a.bitis_ms != null);
       const bitis = belli ? Math.max(...acik.map(a => a.bitis_ms)) : null;
       byId[s.id] = {
         baslangic: s.baslama,
@@ -94,7 +100,8 @@ export function tahminEt(satirlar, kapasite, simdi, goz = null, bosalan = null) 
     imlec += sure;
     bekleyenKg += Number(s.kg);
   }
-  const panelSonu = bosalan && !sirada.length ? sonBitis : goz ? Math.max(imlec, sonBitis ?? imlec) : imlec;
+  const belirsiz = bosalan && isleniyor.some(s => byId[s.id].akis.goz_plan === null);
+  const panelSonu = belirsiz ? null : bosalan && !sirada.length ? sonBitis : goz ? Math.max(imlec, sonBitis ?? imlec) : imlec;
   return { byId, panelSonu, kuyrukSonu: imlec, bekleyen: sirada.length, bekleyenKg };
 }
 

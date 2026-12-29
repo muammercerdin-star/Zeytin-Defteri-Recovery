@@ -1,3 +1,4 @@
+import { satirDaraBekliyorMu } from "./kantar.js";
 /**
  * Ofiste basılacak etiketler (YD12.1 + YD15 + YD16).
  *
@@ -64,7 +65,7 @@ export function basildiIsaretle(depo, gun, kodlar) {
 
 /** Dökmede dara alınmadan net kilo belli değil; etiket dara sonrası listeye girer. */
 function daraBekliyor(s) {
-  return s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined);
+  return satirDaraBekliyorMu(s);
 }
 
 /** Saf: kabul akışından gelen, sırada bekleyen, darası tamam ve bu bilgisayarda basılmamış satırlar (sıra no artan).

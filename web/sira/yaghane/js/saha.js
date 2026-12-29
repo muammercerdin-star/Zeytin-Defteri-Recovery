@@ -565,7 +565,7 @@ async function cevrimdisiYeniMusteri(olay) {
       $("y-hata").classList.remove("gizli");
       return;
     }
-    const ozet = "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg);
+    const ozet = "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg, g.govde);
     sahaAgHatasi("/api/yaghane/sira", g.govde, ozet, { tur: "yeni", form, tel: g.tel });
   } finally {
     s.yeniKilit = false;

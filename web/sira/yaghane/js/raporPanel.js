@@ -836,7 +836,7 @@ function yerBolumu(sonuc) {
   const tablo = el("table", "panel-ekstre-tablo");
   const thead = el("thead");
   const bas = el("tr");
-  for (const ad of ["Köy / Mevki", "Müşteri", "Net zeytin"]) {
+  for (const ad of ["Köy / Mevki", "Müşteri", "Zeytin"]) {
     bas.append(el("th", null, ad));
   }
   thead.append(bas);

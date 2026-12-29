@@ -1,3 +1,4 @@
+import { satirDaraBekliyorMu } from "./kantar.js";
 import { iyelikliAd } from "./gozHesap.js";
 // Panel sayfalarının ortak parçaları: API çağrısı, güvenli depolama, fabrika anahtarı, küçük DOM yardımcıları.
 // Veri ekrana yalnız textContent ile yazılır (HTML olarak hiçbir zaman).
@@ -672,15 +673,20 @@ export function geriAlMetni(s) {
 export const KAP_ADI = { kasa: "kasa", cuval: "çuval", dokme: "dökme", box: "box" };
 
 /** Tartım yazısı: "80 kasa · 800 kg", "12 çuval · 600 kg", "dökme · 2.400 kg"; adet yoksa yalnız kilo. */
-export function tartimYazi(kap, adet, kgDeger) {
+export function satirKg(s) {
+  return satirDaraBekliyorMu(s) ? kg(s.brut_kg) + " brüt" : kg(s.kg);
+}
+
+export function tartimYazi(kap, adet, kgDeger, satir = null) {
+  const kilo = satir ? satirKg(satir) : kg(kgDeger);
   if (kap === "dokme") {
-    return "dökme · " + kg(kgDeger);
+    return "dökme · " + kilo;
   }
   const n = Number(adet);
   if (!(n > 0)) {
-    return kg(kgDeger);
+    return kilo;
   }
-  return n + " " + (KAP_ADI[kap] || "kasa") + " · " + kg(kgDeger);
+  return n + " " + (KAP_ADI[kap] || "kasa") + " · " + kilo;
 }
 
 /**

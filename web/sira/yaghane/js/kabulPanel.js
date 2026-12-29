@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 import { secici, getirilen } from "./bidon.js";
 // YD12 — Mal kabul akışı arayüzü: araç kabulü → isim bekleyen araçlar → mal sahibi (parça) formu,
 // box darası, geldiği yer (şifreli), getirilen bidon ve tahmini yağ uyarısı, satır/teslim ayrıntısı.
@@ -1582,7 +1583,7 @@ function parcaFormuKarti(kabul, onek) {
     const son = kb.sonEklenen;
     const bant = el("div", "kabul-sonuc-bant");
     bant.append(
-      el("span", null, "✓ Sıra " + son.siraNo + " · Kod " + son.kod + " · " + son.ad + " · " + tartimYazi(son.kap, son.kasa, son.kg)),
+      el("span", null, "✓ Sıra " + son.siraNo + " · Kod " + son.kod + " · " + son.ad + " · " + tartimYazi(son.kap, son.kasa, son.kg, son)),
       dugme("Etiket / Fiş yazdır", "ana kucuk", () => {
         if (kb.yardim && kb.yardim.fisBas) {
           kb.yardim.fisBas(son);
@@ -1718,6 +1719,8 @@ function parcaFormuKarti(kabul, onek) {
       kap: yanit.kap,
       kasa: yanit.kasa,
       kg: yanit.kg,
+      brut_kg: yanit.brut_kg,
+      dara_kg: yanit.dara_kg,
       zaman: yanit.gelis || Date.now(),
       ad: baglam.ad || "",
       token: yanit.token,
@@ -1745,7 +1748,7 @@ function parcaFormuKarti(kabul, onek) {
       if (smsOnay) {
         smsOnay.checked = false;
       }
-      mesaj("Parça eklendi: Sıra " + yanit.sira_no + " · Kod " + yanit.kod + " · " + kg(yanit.kg));
+      mesaj("Parça eklendi: Sıra " + yanit.sira_no + " · Kod " + yanit.kod + " · " + satirKg(yanit));
     }
     if (kb.yardim && kb.yardim.yukle) {
       await kbKilitliYukle();
@@ -1907,12 +1910,12 @@ function ayrintiIzgarasiKur(s) {
   const kapYazi = s.kap === "dokme" ? "Dökme" : (s.kasa || 0) + " × " + (KABUL_KAP_ETIKET[s.kap] || s.kap || "Kasa");
   const tartimParca = [];
   if (s.brut_kg !== null && s.brut_kg !== undefined) {
-    tartimParca.push("Tartılan " + kg(s.brut_kg));
+    tartimParca.push("Brüt " + kg(s.brut_kg));
   }
   if (s.dara_kg !== null && s.dara_kg !== undefined) {
     tartimParca.push("Dara " + kg(s.dara_kg));
   }
-  tartimParca.push("Net " + kg(s.kg));
+  tartimParca.push(satirDaraBekliyorMu(s) ? "Net bekleniyor" : "Net " + kg(s.kg));
   const yer = kabulYeri(s) || (s.yer_sifreli ? "(kilitli)" : "–");
   const bidon = bidonOzeti(s.bidon_adet, s.bidon_lt) || "–";
   const digerParca = s.kabul_id ? String(Math.max(0, Number(s.kabul_parca_sayisi || 1) - 1)) : "0";

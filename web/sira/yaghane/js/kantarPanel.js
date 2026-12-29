@@ -16,7 +16,7 @@ import {
 } from "./kantarBekleyen.js";
 import {
   AYRAC_SECENEKLERI, BAUD_SECENEKLERI, DUR_BIT_SECENEKLERI, ESLIK_SECENEKLERI,
-  KantarOkuyucu, VERI_BIT_SECENEKLERI, acikTartimlar, baskaUreticiSecimi, daraFarkUyarisi,
+  satirDaraBekliyorMu, KantarOkuyucu, VERI_BIT_SECENEKLERI, acikTartimlar, baskaUreticiSecimi, daraFarkUyarisi,
   kantarAyarKaydet, kantarAyarOku, kantarOtoFisKaydet, kantarOtoFisOku, kantarSesAcikKaydet,
   kantarSesAcikOku, netKiloHesapla, plakaAnahtar, plakaBicimle, plakaEslesmeBul,
   plakaIndeksiKur, sayiOku, serialSupported,
@@ -1149,7 +1149,7 @@ export function kantarSatirDugmesi(s) {
   if (!tartimAcikMi() || !s || s.durum === "iptal" || s.teslim) {
     return null;
   }
-  if (s.brut_kg === null || s.brut_kg === undefined || (s.dara_kg !== null && s.dara_kg !== undefined)) {
+  if (!satirDaraBekliyorMu(s)) {
     return null;
   }
   return dugme("Dara gir", "ana kucuk", () => {

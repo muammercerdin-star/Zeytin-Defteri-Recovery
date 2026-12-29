@@ -5,6 +5,7 @@
 // Sesli okuma ekranda yazan adı söyler: tam ad açıksa ad soyad, kapalıysa kısa ad, gizliyse kod. Ses için bir kez "Sesi aç"a basılır.
 // Karşılama ve duyuru yazısı "zd_tv_ayar" anahtarında, yalnız bu tarayıcıda durur.
 import { adCoz, kisalt } from "./anahtar.js";
+import { satirDaraBekliyorMu } from "./kantar.js";
 import { api, cihazAnahtari, depo, el, kesintiBeklemedeMi, kg } from "./ortak.js";
 import { tvV6Ciz } from "./tvV6.js";
 import { cihazIptalCevabiMi, cihazOturumuUygula } from "./cihazEkran.js";
@@ -217,8 +218,7 @@ export function kiloParcalari(s) {
   if (!Number.isFinite(brut) || brut <= 0) {
     return { brut: "", net: netVar ? kg(net) : "", bekliyor: false };
   }
-  const daraVar = s.dara_kg !== null && s.dara_kg !== undefined;
-  if (!netVar || (!daraVar && net >= brut)) {
+  if (!netVar || satirDaraBekliyorMu(s)) {
     return { brut: "Brüt " + kg(brut), net: "Boş tartım bekleniyor", bekliyor: true };
   }
   return { brut: "Brüt " + kg(brut), net: "Net " + kg(net), bekliyor: false };

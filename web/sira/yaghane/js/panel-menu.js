@@ -1,3 +1,4 @@
+import { satirDaraBekliyorMu } from "./kantar.js";
 // Yeni ofis paneli (T1, T2): menü verisi, sayfa yönlendirmesi, rozet sayıları ve klavye kısayolları.
 // DOM'a dokunmaz; tarayıcıda panel.js kullanır, Node'da tests/sira_web aynısını sınar.
 import { DESTEK_YASAK_SAYFALAR } from "./destekGorunum.js";
@@ -305,7 +306,7 @@ export function rozetSayilari(veri, ek) {
   sayilar.teslim = sira.filter(teslimBekliyor).length;
   sayilar.bitenler = sira.filter((s) => s.durum === "bitti" || s.durum === "iptal").length;
   if (veri.ayar && (veri.ayar.kantar_acik || (veri.ayar.kabul && veri.ayar.kabul.acik))) {
-    const siraAcik = sira.filter((s) => s.durum !== "iptal" && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)).length;
+    const siraAcik = sira.filter((s) => s.durum !== "iptal" && satirDaraBekliyorMu(s)).length;
     sayilar.kantar = siraAcik + daraBekleyenKabuller(veri.kabuller).length;
   }
   return sayilar;

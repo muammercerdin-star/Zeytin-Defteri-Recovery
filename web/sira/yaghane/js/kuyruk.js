@@ -1,3 +1,4 @@
+import { satirDaraBekliyorMu } from "./kantar.js";
 // Çevrimdışı kuyruk: internet gidince havuzcunun işlemleri tarayıcıda sıraya girer, gelince sırayla gönderilir.
 // Her işlemin tekil kimliği (op_id) vardır; sunucu aynı kimliği ikinci kez uygulamaz. Çakışmada sunucu kazanır,
 // işlem kuyruktan "Çakışan kayıtlar" listesine geçer ve Türkçe söylenir.
@@ -445,7 +446,7 @@ export function yerelGorunum(sira, islemler, simdi) {
         s.durum = "sirada";
         s.baslama = null;
       }
-    } else if (is.tur === "tartim" && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined) && is.govde.dara_kg !== undefined) {
+    } else if (is.tur === "tartim" && satirDaraBekliyorMu(s) && is.govde.dara_kg !== undefined) {
       // YD19 (Ç2): çevrimdışı dara: açık tartımdan çıkar, net yaklaşık gösterilir (kesin neti sunucu yazar).
       s.dara_kg = Number(is.govde.dara_kg);
       s.kg = Math.max(0, Number(s.brut_kg) - Number(s.ara_kg ?? 0) - s.dara_kg);

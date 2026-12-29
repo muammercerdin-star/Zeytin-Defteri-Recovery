@@ -1,3 +1,5 @@
+import { satirKg } from "./ortak.js";
+import { satirDaraBekliyorMu } from "./kantar.js";
 import { turAmbalaj } from "./cari.js";
 // Teslim ve tahsilat, Üreticiler, Cari hesaplar, üretici kartı ve Ayarlar'daki "Kasa ve cari" kartı (T3a).
 // Yalnız yeni görünümde; sayfalar yalnız kasa_acik = 1 iken açılır (panel.js kapları kurar, bu dosya çizer).
@@ -1297,7 +1299,7 @@ function teslimDurumu(s, ad) {
 
 /** YD19.4 (B3): satırın darası alınmamış mı (brüt var, dara yok): ücret brüt kiloyla hesaplanır. */
 export function teslimDarasiEksik(s) {
-  return Boolean(s && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined));
+  return satirDaraBekliyorMu(s);
 }
 
 /** YD19.4 (B3): teslim engeli metni; dara eksik ve onay kutusu işaretsizse dolu. */
@@ -1535,7 +1537,7 @@ async function teslimCiz(kap, siraId) {
   const ust = el("span");
   ust.append(
     baglanti("#teslim", "‹ Teslim ve tahsilat (" + teslimBekleyenSayisi() + " bekleyen)"),
-    " · kod " + s.kod + " · " + kg(s.kg) + " · bitti " + saat(s.bitis)
+    " · kod " + s.kod + " · " + satirKg(s) + " · bitti " + saat(s.bitis)
   );
   baslik("Sıra " + s.sira_no + (ad ? " · " + ad : ""), ust);
   kap.textContent = "";
@@ -1622,7 +1624,7 @@ function sonucKarti(s) {
   const kap = s.kap === "dokme" ? "dökme" : s.kasa + (s.kap === "cuval" ? " çuval" : s.kap === "box" ? " box" : " kasa");
   const ort = gununRandimani();
   izgara.append(
-    sayiKutusu("Zeytin", kg(s.kg), kap),
+    sayiKutusu("Zeytin", satirKg(s), kap),
     sayiKutusu("Çıkan yağ", yagMiktar(s.yag_kg, birim), s.hak_yag ? "hak yağı " + litreYaz(s.hak_yag) : null),
     sayiKutusu("Randıman", randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt"), ort ? "bugün ort. " + ort : null),
     sayiKutusu("Asit", s.asit === null || s.asit === undefined ? "–" : asitYazi(s.asit), null)

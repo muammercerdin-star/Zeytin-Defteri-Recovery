@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 import { bitirOnayi } from "./ortak.js";
 import { asama, gozYeri } from "./gozHesap.js";
 import { yeniKap, yeniBilgi } from "./bidon.js";
@@ -372,7 +373,7 @@ async function yeniEkle(olay) {
       $("y-hata").classList.remove("gizli");
       return;
     }
-    kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg) });
+    kuyruk.ekle({ tur: "yeni", id: null, yol: "/api/yaghane/sira", govde: g.govde, ozet: "Yeni müşteri · " + tartimYazi(g.govde.kap, g.govde.kasa, g.govde.kg, g.govde) });
     durum.sonEklenen = {
       kapOzet,
       opId,
@@ -452,7 +453,7 @@ function eklendiGoster() {
 function satirBilgisi(s, ad) {
   const b = el("div", "bilgi");
   b.append(el("div", "ad", ad || "Kod " + s.kod));
-  let alt = tartimYazi(s.kap, s.kasa, s.kg);
+  let alt = tartimYazi(s.kap, s.kasa, s.kg, s);
   if (ad) {
     alt += " · kod " + s.kod;
   }
@@ -542,6 +543,8 @@ function fisBas(bilgi) {
     kap: bilgi.kap,
     kasa: bilgi.kasa,
     kg: bilgi.kg,
+    brutKg: bilgi.brut_kg,
+    daraKg: bilgi.dara_kg,
     zaman: bilgi.zaman,
     ad: bilgi.ad,
     link: listeliLink(bilgi.token ? window.location.origin + "/" + bilgi.token : bilgi.link, durum.listeHam),
@@ -594,7 +597,7 @@ function isleniyorKarti(s, ad) {
   k.append(el("div", "ad", (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod)));
   const goz = durum.veri?.goz;
   const yer = goz ? [asama(s), gozYeri(s, goz)].filter(Boolean).join(" · ") : yerYazisi(s);
-  k.append(el("div", "alt", tartimYazi(s.kap, s.kasa, s.kg) + " · başladı " + saat(s.baslama) + (yer ? " · " + yer : "") + (s.tahmini || goz ? " · tahmini bitiş " + (s.tahmini || "–") : "")));
+  k.append(el("div", "alt", tartimYazi(s.kap, s.kasa, s.kg, s) + " · başladı " + saat(s.baslama) + (yer ? " · " + yer : "") + (s.tahmini || goz ? " · tahmini bitiş " + (s.tahmini || "–") : "")));
   if (takili) {
     // Unutulan "Bitti" sıradakilerin saatini kaydırır.
     k.append(el("div", "takili-not", "⚠ " + takili + " dk'dır işleniyor. Bittiyse “Bitti”ye bas."));
@@ -648,6 +651,8 @@ function sonucFisBas(s, ad) {
     kap: s.kap,
     kasa: s.kasa,
     kg: s.kg,
+    brutKg: s.brut_kg,
+    daraKg: s.dara_kg,
     yag: s.yag_kg,
     birim: v.ayar.yag_birimi,
     asit: s.asit,
@@ -718,7 +723,7 @@ function bitenSatiri(s, ad) {
   const satir = el("div", "satir");
   let alt = "iptal";
   if (s.durum === "bitti") {
-    alt = s.yag_kg ? kg(s.kg) + " → " + sonucOzeti(s, yagBirimi()) : kg(s.kg) + " · yağ yazılmadı";
+    alt = s.yag_kg ? satirKg(s) + " → " + sonucOzeti(s, yagBirimi()) : satirKg(s) + " · yağ yazılmadı";
     if (s.teslim) {
       alt += " · ✓ teslim edildi";
     }

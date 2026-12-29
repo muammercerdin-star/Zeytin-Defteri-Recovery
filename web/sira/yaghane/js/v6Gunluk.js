@@ -182,7 +182,8 @@ function onizlemeCiz() {
     alanlar.tahminiDara = deger("yk-tahmini-dara");
   }
   const net = netOnizleme(alanlar);
-  netEl.textContent = net.kg === null ? YOK : kg(net.kg) + (net.gecici ? " · dara bekleniyor" : "");
+  netEl.textContent = net.kg === null ? YOK :
+    net.gecici ? kg(net.brut) + " brüt · dara bekleniyor" : kg(net.kg);
   // YD24: kap başına kilo ya da toplam olağan dışıysa yazarken görünür (kaydederken yine bir kez sorulur).
   const kap = { kasa: "Kasa", cuval: "Çuval", dokme: "Dökme", box: "Box" }[seciliKap] || "Geliş şekli eksik";
   const adet = kap === "Dökme" ? "" : " · " + (deger("y-kasa") || "Adet eksik");

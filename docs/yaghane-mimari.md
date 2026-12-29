@@ -1524,3 +1524,8 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 
 - Sabit başlangıç ve iki havuz sütunu hazırsa gün sorgusu aynı okumada işaret zamanını ve sayacı taşır. Ofis ve havuz görevlisi için POST `sira/:id/dokuldu` ve `dokuldu/geri` aynı işlemde koşullu işlem kaydı, satır ve veri sürümünü yazar. Başlatma ve başlatmayı geri alma sayacı artırır. İşaret işi bitirmez. Geri alma teslim veya iptale kadar en çok 30 dakika sürer.
 - Okutma ekranı birden çok adayda seçim ister. Bağlantı yoksa yalnız mevcut başlatma kuyruğu çalışır. K1 ve ofis kantarı işaretli darasız satırları çağırır. K4 yalnız tek eşleşmede onaylı kayıtlı boşu ELLE kaydeder. Dara yazımı görülen brüt ve boş dara koşulunu korur.
+
+### Brüt gösterimi ve göz planı
+
+- Brüt mevcut ve dara boşsa satır gerçek brütle gösterilir. Sıfır dara geçerlidir. Web tarafında tek ölçüt `satirDaraBekliyorMu` olup `kabulHesap.js` üzerinden de kullanılabilir. Çiftçi takibinde yalnız kendi bekleyen brütü eklenir. Maskeli liste bu bilgiyi döndürmez.
+- Göz akışı açıkken net bekleyen işte plan ve bitiş saati yoktur. Fiilî dolum ve göz saatleri korunur. Dara gelince yeni plan güncel netten hesaplanır. İşaretli iş ancak elle seçilince yeni göze yönelir. Kuyruk tahmini ve ücretin hesaplandığı kayıt kilosu değişmez.

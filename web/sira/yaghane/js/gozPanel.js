@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 import { ONAY_KORUMA_MS, api, ayarDoldur, ayarTemizle, dugme, el, kg } from "./ortak.js";
 import { hatDugmesi, gozIslemKilidi } from "./tazelik.js";
 import { islemKimligi } from "./kuyruk.js";
@@ -384,7 +385,7 @@ function soruKapat(no) {
 function sonSoru(kart, s, no, sonra = null) {
   const soru = el("div", "goz-soru");
   soru.append(el("strong", "", iyelikliAd(ad(s)) + " malı bitti mi?"));
-  const eksik = s.goz_dolum < s.goz_plan;
+  const eksik = s.goz_plan == null || s.goz_dolum < s.goz_plan;
   if (durum.usta) {
     soru.append(ustaBitir(s, no, sonra));
   } else {
@@ -462,7 +463,7 @@ function ofisBitir(s, eksik, sonra = null) {
 }
 
 function secimYap(s) {
-  const ekDolum = s.goz_dolum >= s.goz_plan ? s.goz_dolum : null;
+  const ekDolum = s.goz_plan != null && s.goz_dolum >= s.goz_plan ? s.goz_dolum : null;
   durum.secim = { id: s.id, baslama: s.baslama, ekDolum };
   durum.degistir = false;
   void ciz();
@@ -476,7 +477,7 @@ function isSatiri(s, giden, goz, salt, isler) {
   const secilebilir = aktif && !salt;
   const sec = () => secimYap(s);
   const bilgi = el("div", "goz-bilgi");
-  bilgi.append(el("strong", "", ad(s) + " · " + kg(s.kg)));
+  bilgi.append(el("strong", "", ad(s) + " · " + satirKg(s)));
   kart.append(bilgi);
   if (aktif) {
     bilgi.append(el("span", "", ilerleme(s, goz)));
@@ -656,9 +657,9 @@ async function ciz() {
   const soru = durum.soru;
   const listeImza = JSON.stringify([salt, giden?.id, soru, soru && !!(kilitli(soru.goz_no) || durum.belirsiz),
     soru?.baska && kilitli(soru.baska.goz_no),
-    ilk && [ilk.id, ilk.sira_no, ilk.kod, ad(ilk), ilk.kg, ilk.gecici],
+    ilk && [ilk.id, ilk.sira_no, ilk.kod, ad(ilk), satirKg(ilk), ilk.gecici],
     isler.map(s => [s.id, s.baslama, s.sira_no, s.kod, ad(s), s.kg, s.asama, s.gecici, s.bekliyor,
-      s.goz_dolum, s.goz_plan, gozYeri(s, goz)])]);
+      s.goz_dolum, s.goz_plan, s.dokuldu_ms, satirKg(s), gozYeri(s, goz)])]);
   if (panel.listeImza !== listeImza) {
     panel.listeImza = listeImza;
     listeCiz(panel.liste, ilk, isler, giden, goz, salt);
@@ -955,7 +956,7 @@ export function ustaKapat() {
 
 function ustaBaslik(kap, isler, giden, goz) {
   const ust = el("div", "usta-baslik");
-  const isim = giden ? ad(giden) + " · " + kg(giden.kg) : "–";
+  const isim = giden ? ad(giden) + " · " + satirKg(giden) : "–";
   ust.append(el("strong", "", "Göze giden: " + isim));
   const degistir = dugme(durum.degistir ? "Vazgeç" : "Değiştir", "", () => {
     durum.degistir = !durum.degistir;
@@ -965,6 +966,9 @@ function ustaBaslik(kap, isler, giden, goz) {
   degistir.disabled = !isler.length;
   ust.append(degistir);
   kap.append(ust);
+  for (const s of isler.filter(s => s.goz_plan === null)) {
+    kap.append(el("div", "usta-net", ad(s) + " · " + ilerleme(s, goz)));
+  }
   if (yagAkisiAcikMi(goz)) {
     const yagA = yagaGidenAtama(goz);
     const yagS = yagA ? isler.find(s => s.id === yagA.sira_id) : null;
@@ -977,12 +981,12 @@ function ustaBaslik(kap, isler, giden, goz) {
   if (durum.degistir) {
     const liste = el("div", "usta-secimler");
     for (const s of isler) {
-      const metin = ad(s) + " · " + kg(s.kg) + " · " + ilerleme(s, goz);
+      const metin = ad(s) + " · " + satirKg(s) + " · " + ilerleme(s, goz);
       const sec = dugme(metin, "", () => secimYap(s));
       if (durum.adlar.get(s.id)) {
         sec.textContent = "";
         sec.append(el("b", "", ad(s)), el("small", "", "Sıra " + s.sira_no));
-        sec.append(el("div", "", kg(s.kg) + " · " + ilerleme(s, goz)));
+        sec.append(el("div", "", satirKg(s) + " · " + ilerleme(s, goz)));
       }
       liste.append(sec);
     }
@@ -1182,7 +1186,7 @@ function ustaCiz(kap, goz, isler, giden, salt) {
     !!yok,
     durum.gonderiliyor,
     salt,
-    isler.map(s => [s.id, ad(s), s.sira_no, s.kg, s.goz_dolum, s.goz_plan, gozYeri(s, goz)]),
+    isler.map(s => [s.id, ad(s), s.sira_no, s.kg, s.goz_dolum, s.goz_plan, s.dokuldu_ms, satirKg(s), gozYeri(s, goz)]),
   ]);
   if (panel.baslikImza !== baslikImza) {
     panel.baslikImza = baslikImza;

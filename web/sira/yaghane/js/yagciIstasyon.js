@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 // YD16 — Yağcı istasyonu ekranı (Y1–Y5): yalnız cihaz rolü "dolum" ve kabul akışı açıkken çalışır.
 // Kabul kapalıyken (Hasat kuralı) DOM'a hiçbir şey eklemez; mevcut istasyon.js Dolum ekranı olduğu gibi çalışır.
 // Sıfır fiyat ilkesi: dolum cihazı teneke/bidon fiyatı ya da sıkım ücreti görmez ve değiştiremez.
@@ -669,7 +670,7 @@ export function yagciIstasyonKur(b) {
     const ad = adYazisi(s);
     sol.append(
       el("div", "yi-musteri-ad", "Sıra " + (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod)),
-      el("div", "yi-musteri-detay", tartimYazi(s.kap, s.kasa, s.kg) + " · Kod " + s.kod)
+      el("div", "yi-musteri-detay", tartimYazi(s.kap, s.kasa, s.kg, s) + " · Kod " + s.kod)
     );
     kart.append(sol);
     if (d.duzenleme) {
@@ -736,7 +737,7 @@ export function yagciIstasyonKur(b) {
         const bilgi = el("div", "yi-satir-bilgi");
         bilgi.append(
           el("div", "yi-satir-ad", ad || "Kod " + s.kod),
-          el("div", "yi-satir-alt", gunNotu(s, v) + tartimYazi(s.kap, s.kasa, s.kg) + (ad ? " · Kod " + s.kod : ""))
+          el("div", "yi-satir-alt", gunNotu(s, v) + tartimYazi(s.kap, s.kasa, s.kg, s) + (ad ? " · Kod " + s.kod : ""))
         );
         sol.append(bilgi);
         btn.append(sol, el("span", "yi-rozet " + item.rozetSinif, item.rozet));
@@ -1243,7 +1244,7 @@ export function yagciIstasyonKur(b) {
       ul.append(li);
     };
     ekle("Müşteri", "Sıra " + (s.sira_no || "–") + " · " + (ad || "Kod " + s.kod));
-    ekle("Zeytin", sayiYaz(s.kg, 1) + " kg");
+    ekle("Zeytin", satirKg(s));
     ekle("Çıkan yağ (tank)", sayiYaz(hesap.tankLt, 2) + " lt" + (hesap.randimanMetni ? " (" + hesap.randimanMetni + ")" : ""));
     ekle("Kırılım", hesap.detay || kirilimOzetSatiri(hesap, d.yesilFabrikaAdet));
     if (hesap.esikAsildi && d.farkOnay) {

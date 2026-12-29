@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 // Gösterge paneli (T2): günün tek bakışlık özeti. SAF hesaplar; DOM yok, istek yok.
 // Bütün sayılar ofis.js'in zaten çektiği /api/yaghane/gun cevabından (ve haftalık grafik için Kayıtlar'ın
 // /api/yaghane/rapor cevabından) gelir. Biçimler ortak.js'teki yardımcılarla yazılır: Canlı sıra ve Kayıtlar
@@ -441,7 +442,7 @@ export function hatDurumu(veri, adlar, simdi) {
       siraNo: s.sira_no,
       kod: s.kod,
       ad: kimlik(s, adlar),
-      kg: kg(s.kg),
+      kg: satirKg(s),
       baslama: saat(s.baslama),
       bitis: s.tahmini ? String(s.tahmini) : "",
       yuzde: ilerlemeYuzdesi(s, kapasite, simdi),
@@ -451,7 +452,7 @@ export function hatDurumu(veri, adlar, simdi) {
     id: s.id,
     siraNo: s.sira_no,
     ad: kimlik(s, adlar),
-    kg: kg(s.kg),
+    kg: satirKg(s),
     tahmini: s.tahmini ? "~" + s.tahmini : "",
   }));
   return {
@@ -597,7 +598,7 @@ export function sonIslemler(veri, adlar, enCok = SON_ISLEM_EN_COK) {
       ekle(s.teslim, "teslim", s, no + " teslim edildi");
     }
     if (s.durum === "iptal") {
-      ekle(s.bitis, "iptal", s, no + " iptal edildi · " + kg(s.kg));
+      ekle(s.bitis, "iptal", s, no + " iptal edildi · " + satirKg(s));
     }
   }
   olaylar.sort((a, b) => {

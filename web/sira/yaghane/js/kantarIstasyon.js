@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 import { secici } from "./bidon.js";
 // YD12.1 + YD14 — Kantar istasyon ekranı (K1 → K_PLAKA → K2 → K3 → K5 ve K1 → K4 → K5).
 // Yalnız cihaz rolü "kantar" ve kabul akışı açıkken (ayar.kabul.acik === true) açılır.
@@ -562,7 +563,7 @@ export function kantarIstasyonKur(yardim = {}) {
     return false;
   }
 
-  function etiketBilgisiKur({ siraNo, kod, ad, kap, kasa, kgDeger, zaman, token, bidonAdet, bidonLt, daraBekliyor, yagKg }) {
+  function etiketBilgisiKur({ siraNo, kod, ad, kap, kasa, kgDeger, brutKg, zaman, token, bidonAdet, bidonLt, daraBekliyor, yagKg }) {
     const ayar = kabulAyari();
     const uy = bidonUyarisi({
       netKg: kgDeger,
@@ -583,6 +584,7 @@ export function kantarIstasyonKur(yardim = {}) {
       kap,
       kasa,
       kg: kgDeger,
+      brutKg: daraBekliyor ? brutKg : null,
       zaman: zaman || Date.now(),
       link,
       kapOzet:bidonAdet ? bidonAdet+" bidon · "+(bidonAdet*bidonLt).toLocaleString("tr-TR")+" lt" : "",
@@ -1235,7 +1237,7 @@ export function kantarIstasyonKur(yardim = {}) {
             elKg(
               "p",
               "ki-bekleyen-meta",
-              kg(oge.kg) + " · " + gelisYazisi(oge.olusturma, simdi) + " · " + oge.kalanDk + " dk kaldı"
+              satirKg(oge.satir) + " · " + gelisYazisi(oge.olusturma, simdi) + " · " + oge.kalanDk + " dk kaldı"
             )
           );
           const aksiyon = el("div", "ki-bekleyen-aksiyonlar");
@@ -2219,6 +2221,7 @@ export function kantarIstasyonKur(yardim = {}) {
       kap: yanit.kap,
       kasa: yanit.kasa,
       kgDeger: yanit.kg,
+      brutKg: yanit.brut_kg ?? sonuc.govde?.tartilan_kg,
       zaman: yanit.gelis || Date.now(),
       token: yanit.token,
       bidonAdet: yanit.bidon_adet,
@@ -2431,6 +2434,8 @@ export function kantarIstasyonKur(yardim = {}) {
             kap: s.kap,
             kasa: s.kasa,
             kg: s.kg,
+            brutKg: s.brutKg,
+            daraBekliyor: s.daraBekliyor,
             token: s.token,
             zaman: s.zaman,
             bidon_adet: s.bidon_adet,
@@ -2450,6 +2455,8 @@ export function kantarIstasyonKur(yardim = {}) {
             kap: sonOge.kap,
             kasa: sonOge.kasa,
             kgDeger: sonOge.kg,
+            brutKg: sonOge.brutKg,
+            daraBekliyor: sonOge.daraBekliyor,
             zaman: sonOge.zaman,
             token: sonOge.token,
             bidonAdet: sonOge.bidon_adet,
@@ -2672,7 +2679,7 @@ export function kantarIstasyonKur(yardim = {}) {
           o.kap === "dokme"
             ? "dökme"
             : (o.kasa || 0) + " " + String(KABUL_KAP_ETIKET[o.kap] || o.kap || "kasa").toLocaleLowerCase("tr-TR");
-        kayitCipler.append(elKg("span", "ki-cip kaydedilen", "✓ " + o.ad + " · " + kapYazi + " · " + kgSayi(o.kg) + " kg"));
+        kayitCipler.append(elKg("span", "ki-cip kaydedilen", "✓ " + o.ad + " · " + kapYazi + " · " + (o.daraBekliyor ? kg(o.brutKg) + " brüt" : kg(o.kg))));
       }
       govde.append(kayitCipler);
     }
@@ -3663,10 +3670,11 @@ export function kantarIstasyonKur(yardim = {}) {
         elKg("div", "ki-k5-alt", "Brüt " + kg(k5.brutKg) + " · Dara " + kg(k5.daraKg) + " · İsim bekliyor")
       );
     } else if (liste.length > 1) {
-      const toplamNet = liste.reduce((t, x) => t + Number(x.kg || 0), 0);
+      const toplamNet = liste.reduce((t, x) => t + Number(x.daraBekliyor ? x.brutKg : x.kg || 0), 0);
+      const toplamEtiket = liste.some(x => x.daraBekliyor) ? "Toplam " : "Toplam net ";
       kart.append(
         el("div", "ki-k5-etiket", "ARAÇ TAMAMLANDI · " + liste.length + " MAL SAHİBİ"),
-        elKg("div", "ki-k5-alt", [k5.aracBaslik || k5.plaka || "Plakasız", "Toplam net " + kg(toplamNet)].join(" · "))
+        elKg("div", "ki-k5-alt", [k5.aracBaslik || k5.plaka || "Plakasız", toplamEtiket + kg(toplamNet)].join(" · "))
       );
       const ul = el("ul", "ki-k5-liste");
       ul.dataset.kiK5Liste = "1";
@@ -3675,7 +3683,7 @@ export function kantarIstasyonKur(yardim = {}) {
         li.append(
           el("span", "ki-k5-liste-no", "Sıra " + (o.siraNo || "–")),
           el("span", null, o.ad || "İsimsiz"),
-          el("span", null, kg(o.kg))
+          el("span", null, o.daraBekliyor ? kg(o.brutKg) + " brüt" : kg(o.kg))
         );
         ul.append(li);
       }
@@ -3690,7 +3698,7 @@ export function kantarIstasyonKur(yardim = {}) {
         altParca.push(tek.yer);
       }
       if (Number(tek.kg) > 0) {
-        altParca.push(tek.daraBekliyor ? "Brüt " + kg(tek.kg) + " (dara bekliyor)" : "Net " + kg(tek.kg));
+        altParca.push(tek.daraBekliyor ? "Brüt " + kg(tek.brutKg ?? tek.kg) + " (dara bekliyor)" : "Net " + kg(tek.kg));
       }
       kart.append(
         el("div", "ki-k5-etiket", "SIRA NO"),
@@ -4031,6 +4039,7 @@ export function kantarIstasyonKur(yardim = {}) {
         siraNo: s.sira_no,
         ad: baglam.yeniAd || "Kod " + s.kod,
         kg: sonuc.govde.kg,
+        brutKg: sonuc.govde.brut_kg ?? s.brut_kg,
         yer: baglam.yeniYer,
         daraBekliyor: baglam.brutVar && (sonuc.govde.dara_kg === null || sonuc.govde.dara_kg === undefined),
       },

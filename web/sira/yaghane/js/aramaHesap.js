@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 // YD19.5 (1) — üst arama kutusunun sonuç listesi: saf hesaplar (DOM yok; testler doğrudan sınar).
 // Kaynak eldeki /api/yaghane/gun listesidir (bugün ve teslim bekleyenler); yeni sunucu isteği yoktur. Arama metni
 // yalnız bu bilgisayarda kullanılır: adrese, günlüğe ya da sunucuya yazılmaz. Eşleşme kuralı ortak.js aramaEslesir.
@@ -230,7 +231,7 @@ export function aramaSatirEki(s, veri) {
     }
   }
   if (sayi(s.kg) > 0) {
-    parca.push(kg(s.kg));
+    parca.push(satirKg(s));
   }
   return parca.join(" · ");
 }

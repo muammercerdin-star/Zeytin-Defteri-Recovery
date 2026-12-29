@@ -56,12 +56,15 @@ export function hatOzeti(isler) {
 }
 
 export function ilerleme(s, goz) {
+  if (s.goz_plan === null) {
+    return (s.goz_dolum || 0) + " göz doldu · net bekleniyor";
+  }
   if (!s.goz_dolum) {
     return s.goz_plan + " göz bekliyor";
   }
   const yer = gozYeri(s, goz);
   if (!yer) {
-    return s.goz_dolum + " göz boşaldı · yeni göz bekliyor";
+    return s.dokuldu_ms != null ? "Sıkım sürüyor" : s.goz_dolum + " göz boşaldı · yeni göz bekliyor";
   }
   const eksik = s.goz_plan - s.goz_dolum;
   const bos = s.goz_dolum - goz.atama.filter(a => a.sira_id === s.id).length;
@@ -72,10 +75,10 @@ export function ilerleme(s, goz) {
 export function gidenIs(isler, secim) {
   const sirali = [...isler].sort((a, b) => a.baslama - b.baslama || a.id - b.id);
   const secili = sirali.find(s => s.id === secim?.id && s.baslama === secim.baslama);
-  if (secili && (secili.goz_dolum < secili.goz_plan || secim.ekDolum === secili.goz_dolum)) {
+  if (secili && (secili.goz_plan === null || secili.goz_dolum < secili.goz_plan || secim.ekDolum === secili.goz_dolum)) {
     return secili;
   }
-  return sirali.find(s => s.goz_dolum < s.goz_plan);
+  return sirali.find(s => s.dokuldu_ms == null && (s.goz_plan === null || s.goz_dolum < s.goz_plan));
 }
 
 export function iyelikliAd(isim) {

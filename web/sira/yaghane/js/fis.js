@@ -1,3 +1,4 @@
+import { satirDaraBekliyorMu } from "./kantar.js";
 // Yazdırılabilir sıra fişi (58 mm termal yazıcı, telefonun ya da bilgisayarın tarayıcısından yazdırılır).
 // İçerik: fabrika adı, sıra no, kod, QR (çiftçi linki), kasa ve kg, tarih ve saat; elle giriş için kısa adres.
 // Çiftçinin adı yalnız bu cihazda çözülmüşse yazılır; fiş sunucuya hiçbir şey göndermez.
@@ -67,6 +68,12 @@ function kgMetni(kg) {
   return Number(kg || 0).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " kg";
 }
 
+function fisKilosu(b) {
+  const brut_kg = b.brutKg ?? b.brut_kg;
+  const dara_kg = b.daraKg ?? b.dara_kg;
+  return satirDaraBekliyorMu({ brut_kg, dara_kg }) ? kgMetni(brut_kg) + " brüt" : kgMetni(b.kg);
+}
+
 function kantarFisSatirlari(b) {
   const out = [];
   if (b.plaka) {
@@ -80,7 +87,7 @@ function kantarFisSatirlari(b) {
     if (b.daraKg !== null && b.daraKg !== undefined) {
       out.push({ tur: "satir", metin: "Dara: " + kgMetni(b.daraKg) + " · Net: " + kgMetni(b.kg) });
     } else {
-      out.push({ tur: "not", metin: "Dara tartımı bekleniyor (geçici " + kgMetni(b.kg) + ")" });
+      out.push({ tur: "not", metin: "Dara tartımı bekleniyor" });
     }
   }
   return out;
@@ -89,13 +96,13 @@ function kantarFisSatirlari(b) {
 /** Fişteki tartım satırı: "80 kasa · 800 kg", "2 box · 530 kg", "12 çuval · 600 kg", "dökme · 2.400 kg". */
 function tartimMetniFis(b) {
   if (b.kap === "dokme") {
-    return "dökme · " + kgMetni(b.kg);
+    return "dökme · " + fisKilosu(b);
   }
   const birim = b.kap === "cuval" ? " çuval" : b.kap === "box" ? " box" : " kasa";
   if (!(Number(b.kasa) > 0)) {
-    return kgMetni(b.kg);
+    return fisKilosu(b);
   }
-  return b.kasa + birim + " · " + kgMetni(b.kg);
+  return b.kasa + birim + " · " + fisKilosu(b);
 }
 
 /**
@@ -218,7 +225,7 @@ export function sonucFisSatirlari(b) {
   } else if (Number(b.kasa) > 0) {
     kap = " (" + b.kasa + (b.kap === "cuval" ? " çuval)" : b.kap === "box" ? " box)" : " kasa)");
   }
-  satirlar.push({ tur: "satir", metin: "Zeytin: " + kgMetni(b.kg) + kap });
+  satirlar.push({ tur: "satir", metin: "Zeytin: " + fisKilosu(b) + kap });
   satirlar.push(...kantarFisSatirlari(b));
   satirlar.push({ tur: "satir", metin: "Çıkan yağ: " + miktarFis(b.yag, b.birim) });
   const oranSayi = Number(b.kg) > 0 && Number(b.yag) > 0

@@ -1793,7 +1793,8 @@ const SUNUCU_AD_DESENI = /^1\.[A-Za-z0-9_-]{24,150}$/;
   esit(renkler, ["turuncu", "mavi", "mor", "pembe", "turkuaz", "amber", "turuncu"], "sıra numarası renk paleti döngüsel ve sabit");
 
   esit(T.kiloParcalari({ kg: 1015, brut_kg: 1240, dara_kg: 225 }), { brut: "Brüt 1.240 kg", net: "Net 1.015 kg", bekliyor: false }, "tartılan malda brüt ve net");
-  esit(T.kiloParcalari({ kg: 1015, brut_kg: 1240, dara_kg: null }).net, "Net 1.015 kg", "tahmini darayla net");
+  esit(T.kiloParcalari({ kg: 1015, brut_kg: 1240, dara_kg: null }),
+    { brut: "Brüt 1.240 kg", net: "Boş tartım bekleniyor", bekliyor: true }, "tahmini dara net sayılmaz");
   esit(T.kiloParcalari({ kg: 1240, brut_kg: 1240, dara_kg: null }), { brut: "Brüt 1.240 kg", net: "Boş tartım bekleniyor", bekliyor: true }, "boş tartım yoksa brüt net diye yazılmaz");
   esit(T.kiloParcalari({ kg: 450 }), { brut: "", net: "450 kg", bekliyor: false }, "elle girilende brüt uydurulmaz");
   esit(T.kiloParcalari({ kg: 0 }).net, "", "kilo yoksa boş");

@@ -57,3 +57,18 @@ satir.goz_bitis_ms = ham;
 const gec = gunZamanGuncelle(veri, an);
 assert.equal(gec.ozet.biter, "12:10");
 assert.equal(gec.sira[0].tahmini, "12:10");
+
+import { gidenIs, ilerleme } from "../../web/sira/yaghane/js/gozHesap.js";
+import { satirKg } from "../../web/sira/yaghane/js/ortak.js";
+const gecici = { ...satir, brut_kg: 3400, ara_kg: 2700, goz_plan: null, goz_dolum: 2 };
+assert.equal(satirKg(gecici), "3.400 kg brüt");
+assert.equal(satirKg({ ...gecici, dara_kg: 0 }), "700 kg");
+assert.equal(ilerleme(gecici, goz), "2 göz doldu · net bekleniyor");
+assert.equal(gidenIs([gecici]), gecici);
+const dokuldu = { ...gecici, dokuldu_ms: an };
+assert.equal(gidenIs([dokuldu]), undefined);
+assert.equal(gidenIs([dokuldu], { id: 1, baslama: satir.baslama }), dokuldu);
+assert.equal(gunZamanGuncelle({ goz, sira: [gecici] }, an).ozet.biter, null);
+ciz(gecici);
+assert.match(alan.teslim.textContent, /3.400 kg brüt · net bekleniyor/);
+console.log("PASS YD70-B2 brüt, plansız dolum ve çiftçi takibi");

@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 import { hatOzeti } from "./gozHesap.js";
 // YD5 — yeni panel düzeni (v6): saf hesaplar. DOM'a dokunmaz; tarayıcıda v6Kabuk/v6Gosterge/v6Gunluk/tvV6,
 // Node'da tests/sira_web/v6.mjs kullanır. Yeni iş kuralı ya da para hesabı yoktur: değerler mevcut yardımcılardan
@@ -88,7 +89,7 @@ export function siradakiMetni(veri, adlar = null) {
   const s = sirada[0];
   const ad = adlar && typeof adlar.get === "function" ? adlar.get(s.id) : "";
   const kimlik = ad ? String(ad) : siraKimligi(s);
-  return "Sıradaki: " + kimlik + " · " + kg(s.kg);
+  return "Sıradaki: " + kimlik + " · " + satirKg(s);
 }
 
 function siraKarti(veri, adlar = null) {

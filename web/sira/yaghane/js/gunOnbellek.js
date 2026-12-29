@@ -148,7 +148,8 @@ export function gunZamanGuncelle(veri, simdi) {
         }
       }
     }
-    ozet.biter = son == null ? null : gosterilenGunYerel(son, an);
+    const belirsiz = satirlar.some(s => s.durum === "isleniyor" && s.goz_plan === null);
+    ozet.biter = belirsiz || son == null ? null : gosterilenGunYerel(son, an);
   }
   return {
     ...veri,

@@ -216,7 +216,7 @@ export function acikTartimlar(sira) {
     return [];
   }
   return sira.filter(
-    (s) => s && s.durum !== "iptal" && s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)
+    (s) => s && s.durum !== "iptal" && satirDaraBekliyorMu(s)
   );
 }
 
@@ -294,7 +294,7 @@ export function plakaIndeksiKur(ureticiler, bugunSira, plakaHarita, adHarita) {
     }
     const kayit = plakaKaydiAl(indeks, anahtar, plaka);
     const zaman = Number(s.bitis || s.gelis || 0);
-    if (s.brut_kg !== null && s.brut_kg !== undefined && (s.dara_kg === null || s.dara_kg === undefined)) {
+    if (satirDaraBekliyorMu(s)) {
       const ad = adHarita && typeof adHarita.get === "function"
         ? (adHarita.get(s.id) || (s.ad_sifreli ? adHarita.get(s.ad_sifreli) : "") || "")
         : "";
@@ -759,4 +759,14 @@ export class KantarOkuyucu {
     this.kararli.sifirla();
     this.onState("kapali");
   }
+}
+
+/** Satır kantarla brüt tartılmış ama dara henüz alınmamış mı (kabul/kantar açık tartım). */
+export function satirDaraBekliyorMu(s) {
+  if (!s) {
+    return false;
+  }
+  const brutVar = s.brut_kg !== null && s.brut_kg !== undefined;
+  const daraYok = s.dara_kg === null || s.dara_kg === undefined;
+  return brutVar && daraYok;
 }

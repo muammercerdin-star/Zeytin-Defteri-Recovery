@@ -94,15 +94,7 @@ export function tahminiYagHesapla(netKg, sezonRandiman) {
   return Math.round(net / rand);
 }
 
-/** Satır kantarla brüt tartılmış ama dara henüz alınmamış mı (kabul/kantar açık tartım). */
-export function satirDaraBekliyorMu(s) {
-  if (!s) {
-    return false;
-  }
-  const brutVar = s.brut_kg !== null && s.brut_kg !== undefined;
-  const daraYok = s.dara_kg === null || s.dara_kg === undefined;
-  return brutVar && daraYok;
-}
+export { satirDaraBekliyorMu } from "./kantar.js";
 
 /**
  * Getirilen bidon uyarısı:

@@ -1,3 +1,4 @@
+import { satirKg } from "./ortak.js";
 import { ustaAc, ustaKapat, gozPanelVerisi } from "./gozPanel.js";
 import { asama, yagaGidenGoz } from "./gozHesap.js";
 // İstasyon ve Malaksör birlikte kapalıysa serbest tablette yalnız liste görünür.
@@ -339,8 +340,7 @@ export function istasyonKur(b) {
     const no = el("small");
     const tur = Object.hasOwn(KAP_ADI, s.kap) ? KAP_ADI[s.kap] : "";
     const kap = tur && s.kap !== "dokme" && s.kasa > 0 ? s.kasa + " " + tur : tur;
-    const brut = s.brut_kg != null && s.dara_kg == null;
-    const kilo = brut ? kg(s.brut_kg) + " brüt" : kg(s.kg);
+    const kilo = satirKg(s);
     kart.append(isim, el("div", "", [kap, kilo].filter(Boolean).join(" · ")), ayrinti, no);
     Promise.all([
       b.adOf(s).catch(() => ""),

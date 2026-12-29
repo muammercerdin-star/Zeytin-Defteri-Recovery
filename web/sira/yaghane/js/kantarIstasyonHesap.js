@@ -357,6 +357,7 @@ export function aracKaydedilenler(sira, kabulId, adCozum) {
       kasa: Number(s.kasa || 0),
       kg: Number(s.kg || 0),
       brutKg: Number(s.brut_kg || s.kg || 0),
+      daraBekliyor: satirDaraBekliyorMu(s),
       token: s.token || "",
       zaman: Number(s.gelis || 0),
       bidon_adet: s.bidon_adet ?? null,
@@ -707,7 +708,7 @@ export function kayitliBosKg(araclar, plaka, brut) {
     return null;
   }
   const uygun = araclar.filter(a => !a.cozulemedi && plakaAnahtar(a.plaka) === anahtar);
-  if (uygun.length !== 1 || !(uygun[0].bos_kg > 0)) {
+  if (uygun.length !== 1 || !(uygun[0].bos_kg >= 1 && uygun[0].bos_kg <= 200000)) {
     return null;
   }
   const kontrol = daraOnayKontrol(brut, uygun[0].bos_kg);
