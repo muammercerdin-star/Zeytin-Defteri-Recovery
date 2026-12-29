@@ -64,7 +64,9 @@ export function ilerleme(s, goz) {
   }
   const yer = gozYeri(s, goz);
   if (!yer) {
-    return s.dokuldu_ms != null ? "Sıkım sürüyor" : s.goz_dolum + " göz boşaldı · yeni göz bekliyor";
+    return s.dokuldu_ms != null && s.goz_dolum >= s.goz_plan
+      ? "Sıkım sürüyor"
+      : s.goz_dolum + " göz boşaldı · yeni göz bekliyor";
   }
   const eksik = s.goz_plan - s.goz_dolum;
   const bos = s.goz_dolum - goz.atama.filter(a => a.sira_id === s.id).length;
@@ -72,13 +74,29 @@ export function ilerleme(s, goz) {
   return yer + " dolu" + (ek ? " · " + ek : "");
 }
 
-export function gidenIs(isler, secim) {
-  const sirali = [...isler].sort((a, b) => a.baslama - b.baslama || a.id - b.id);
-  const secili = sirali.find(s => s.id === secim?.id && s.baslama === secim.baslama);
-  if (secili && (secili.goz_plan === null || secili.goz_dolum < secili.goz_plan || secim.ekDolum === secili.goz_dolum)) {
-    return secili;
+export function gozAdaylari(isler) {
+  return isler.filter(s => s.goz_plan === null || s.goz_dolum < s.goz_plan)
+    .sort((a, b) => a.baslama - b.baslama || a.id - b.id);
+}
+
+// Dolum artışı ve yenileme, aynı işler aday kaldıkça ustanın seçimini bozmaz.
+export function adayImzasi(adaylar) {
+  return JSON.stringify(adaylar.map(s => [s.id, s.baslama]));
+}
+
+export function gidenIs(isler, secim, adaylar = gozAdaylari(isler)) {
+  const ilk = adaylar[0];
+  if (secim) {
+    const secili = isler.find(s => s.id === secim.id && s.baslama === secim.baslama);
+    if (secili && (adaylar.includes(secili) || secim.ekDolum === secili.goz_dolum)) {
+      return secili;
+    }
   }
-  return sirali.find(s => s.dokuldu_ms == null && (s.goz_plan === null || s.goz_dolum < s.goz_plan));
+  // Araç boşalmış olsa da havuzdaki son hamur hâlâ göze girebilir.
+  if (adaylar.length > 1 && ilk.goz_plan === null && ilk.dokuldu_ms != null) {
+    return undefined;
+  }
+  return ilk;
 }
 
 export function iyelikliAd(isim) {

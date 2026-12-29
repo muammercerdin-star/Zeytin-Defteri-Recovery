@@ -4,7 +4,7 @@ import { hatDugmesi, gozIslemKilidi } from "./tazelik.js";
 import { islemKimligi } from "./kuyruk.js";
 import { destekModu } from "./destekGorunum.js";
 import {
-  VARSAYILAN_GOZ, asama, bitisYazisi, cevrimdisiIsMi, gidenIs, iyelikliAd, sureUyarisi,
+  VARSAYILAN_GOZ, asama, bitisYazisi, cevrimdisiIsMi, adayImzasi, gozAdaylari, gidenIs, iyelikliAd, sureUyarisi,
   gozPaneliAcikMi, gozYeri, ilerleme, patronGozYetkiliMi, yagAkisiAcikMi, yagaGidenAtama,
   yagSureYazisi,
 } from "./gozHesap.js";
@@ -58,7 +58,9 @@ async function gonder(is, sonra = null) {
     if (r?.status === 200 && dogru(r)) {
       basarili = true;
       if (tur === "bitti") {
-        durum.secim = null;
+        if (durum.secim?.id === s.id) {
+          durum.secim = null;
+        }
       } else if (tur !== "geri") {
         durum.bant = { s, no, tur, son: Date.now() + 12000 };
         setTimeout(ciz, 12050);
@@ -226,7 +228,7 @@ function kartKur(no) {
   return { kart, rozet, cizimSlot, tekneSvg: svg, yagSvg: null, hamur, isim, saat, cubuk, tuslar };
 }
 
-function tekGoz(d, no, goz, isler, giden, salt, simdi) {
+function tekGoz(d, no, goz, isler, giden, salt, simdi, secenekler) {
   const a = goz.atama.find(x => x.goz_no === no);
   const s = a ? isler.find(x => x.id === a.sira_id) : giden;
   const yagAcik = yagAkisiAcikMi(goz);
@@ -269,13 +271,18 @@ function tekGoz(d, no, goz, isler, giden, salt, simdi) {
       ? a?.yag_ms != null && simdi - a.yag_ms <= 1800000
       : a?.dolum_ms && simdi - a.dolum_ms <= 1800000
   );
-  const imza = JSON.stringify([salt, s?.id, s?.baslama, !!a, a?.dolum_ms, a?.yag_ms ?? null, son, yagAcik, yagda, bitti]);
+  const secimBekliyor = !a && Boolean(secenekler);
+  const imza = JSON.stringify([salt, secimBekliyor, s?.id, s?.baslama, !!a, a?.dolum_ms, a?.yag_ms ?? null, son, yagAcik, yagda, bitti]);
   if (d.imza !== imza) {
     d.imza = imza;
     d.tuslar.textContent = "";
     d.geri = null;
     if (s && !salt) {
       anaTusKur(d.tuslar, s, no, a, son, goz, bitti, yagda);
+    } else if (secimBekliyor && !salt) {
+      const doldur = el("button", "", "Doldur");
+      doldur.disabled = true;
+      d.tuslar.append(doldur, el("small", "", "Önce kimin malı olduğunu seçin"));
     }
   }
   if (!s || salt) {
@@ -464,7 +471,14 @@ function ofisBitir(s, eksik, sonra = null) {
 
 function secimYap(s) {
   const ekDolum = s.goz_plan != null && s.goz_dolum >= s.goz_plan ? s.goz_dolum : null;
-  durum.secim = { id: s.id, baslama: s.baslama, ekDolum };
+  const adaylar = gozAdaylari(durum.veri.sira.filter(x => x.durum === "isleniyor"));
+  durum.secim = {
+    id: s.id,
+    baslama: s.baslama,
+    ekDolum,
+    adaylar: adayImzasi(adaylar),
+    isaretliIlk: adaylar[0]?.goz_plan === null && adaylar[0].dokuldu_ms != null,
+  };
   durum.degistir = false;
   void ciz();
 }
@@ -606,7 +620,16 @@ async function ciz() {
   const { goz, sira } = veri;
   const salt = destekModu() || veri.destek;
   const isler = sira.filter(s => s.durum === "isleniyor");
-  const giden = gidenIs(isler, durum.secim);
+  const adaylar = gozAdaylari(isler);
+  if (durum.secim && (durum.secim.adaylar !== adayImzasi(adaylar) ||
+      (durum.secim.isaretliIlk && adaylar[0]?.dokuldu_ms == null))) {
+    durum.secim = null;
+  }
+  const giden = gidenIs(isler, durum.secim, adaylar);
+  const secenekler = !giden && adaylar.length > 1 ? adaylar : null;
+  if (secenekler) {
+    durum.degistir = false;
+  }
   if (giden?.id !== durum.secim?.id || giden?.baslama !== durum.secim?.baslama) {
     durum.secim = null;
   }
@@ -614,7 +637,7 @@ async function ciz() {
     durum.soru = null;
   }
   if (durum.usta) {
-    ustaCiz(kap, goz, isler, giden, salt);
+    ustaCiz(kap, goz, isler, giden, salt, secenekler);
     return;
   }
   if (!durum.panel) {
@@ -639,7 +662,7 @@ async function ciz() {
       kartlar.push(d);
       izgara.append(d.kart);
     }
-    tekGoz(kartlar[i - 1], i, goz, isler, giden, salt, simdi);
+    tekGoz(kartlar[i - 1], i, goz, isler, giden, salt, simdi, secenekler);
   }
   const bant = durum.bant?.son > Date.now() ? durum.bant : null;
   const is = durum.belirsiz || bant;
@@ -954,7 +977,7 @@ export function ustaKapat() {
   window.removeEventListener("offline", ciz);
 }
 
-function ustaBaslik(kap, isler, giden, goz) {
+function gidenBasligi(kap, isler, giden, goz) {
   const ust = el("div", "usta-baslik");
   const isim = giden ? ad(giden) + " · " + satirKg(giden) : "–";
   ust.append(el("strong", "", "Göze giden: " + isim));
@@ -969,6 +992,14 @@ function ustaBaslik(kap, isler, giden, goz) {
   for (const s of isler.filter(s => s.goz_plan === null)) {
     kap.append(el("div", "usta-net", ad(s) + " · " + ilerleme(s, goz)));
   }
+}
+
+function ustaBaslik(kap, isler, giden, goz, secenekler) {
+  if (secenekler) {
+    kap.append(el("strong", "usta-kimin", "Şimdi göze giren kimin malı?"));
+  } else {
+    gidenBasligi(kap, isler, giden, goz);
+  }
   if (yagAkisiAcikMi(goz)) {
     const yagA = yagaGidenAtama(goz);
     const yagS = yagA ? isler.find(s => s.id === yagA.sira_id) : null;
@@ -978,16 +1009,18 @@ function ustaBaslik(kap, isler, giden, goz) {
     const satir = el("div", "usta-yag-satir" + (yagA && yagS ? " aktif" : ""), metin);
     kap.append(satir);
   }
-  if (durum.degistir) {
+  if (secenekler || durum.degistir) {
     const liste = el("div", "usta-secimler");
-    for (const s of isler) {
-      const metin = ad(s) + " · " + satirKg(s) + " · " + ilerleme(s, goz);
-      const sec = dugme(metin, "", () => secimYap(s));
+    for (const s of secenekler || isler) {
+      const sec = dugme("", "", () => secimYap(s));
+      sec.append(el("b", "", ad(s)));
       if (durum.adlar.get(s.id)) {
-        sec.textContent = "";
-        sec.append(el("b", "", ad(s)), el("small", "", "Sıra " + s.sira_no));
-        sec.append(el("div", "", satirKg(s) + " · " + ilerleme(s, goz)));
+        sec.append(el("small", "", "Sıra " + s.sira_no));
       }
+      const bilgi = secenekler
+        ? (s.goz_dolum || 0) + " göz doldu"
+        : satirKg(s) + " · " + ilerleme(s, goz);
+      sec.append(el("div", "", bilgi));
       liste.append(sec);
     }
     kap.append(liste);
@@ -1003,7 +1036,7 @@ function ustaBitir(s, no, sonra = null) {
   return gozDugmesi(s, no, "bitti", "EVET, BİTTİ", "ana", bitir);
 }
 
-function doldurmaEngeli(s, no, isler, salt) {
+function doldurmaEngeli(s, no, isler, salt, secenekler) {
   if (salt) {
     return "Yetki yok";
   }
@@ -1017,6 +1050,9 @@ function doldurmaEngeli(s, no, isler, salt) {
     return "İşlem sürüyor";
   }
   if (!s) {
+    if (secenekler) {
+      return "Önce kimin malı olduğunu seçin";
+    }
     const dolu = isler.length && isler.every(is => is.goz_plan > 0 && is.goz_dolum >= is.goz_plan);
     return dolu ? "Planı doldu" : "İş seçilmedi";
   }
@@ -1037,7 +1073,7 @@ function ustaKartKur(no) {
   return { kart, noEl, adEl, siraEl, cizimSlot, sureEl, tuslar, nedenEl, soruSlot, yagSvg: null, tusImza: "", soruImza: "" };
 }
 
-function ustaTekGoz(d, no, goz, isler, giden, simdi, salt) {
+function ustaTekGoz(d, no, goz, isler, giden, simdi, salt, secenekler) {
   const a = goz.atama.find(x => x.goz_no === no);
   const s = a ? isler.find(x => x.id === a.sira_id) : giden;
   const yagAcik = yagAkisiAcikMi(goz);
@@ -1074,7 +1110,7 @@ function ustaTekGoz(d, no, goz, isler, giden, simdi, salt) {
           ? "SÜRESİ DOLDU"
           : dk + " dk kaldı";
   metinGuncelle(d.sureEl, sureMetin);
-  metinGuncelle(d.nedenEl, !a ? doldurmaEngeli(s, no, isler, salt) : "");
+  metinGuncelle(d.nedenEl, !a ? doldurmaEngeli(s, no, isler, salt, secenekler) : "");
   if (sorulu) {
     if (d.tusImza !== "") {
       d.tuslar.textContent = "";
@@ -1135,7 +1171,7 @@ function ustaTekGoz(d, no, goz, isler, giden, simdi, salt) {
   }
 }
 
-function ustaCiz(kap, goz, isler, giden, salt) {
+function ustaCiz(kap, goz, isler, giden, salt, secenekler) {
   const { ekran, ses } = durum.usta;
   const simdi = Date.now() + durum.sunucuFarkMs;
   const yok = baglantiYok();
@@ -1186,12 +1222,12 @@ function ustaCiz(kap, goz, isler, giden, salt) {
     !!yok,
     durum.gonderiliyor,
     salt,
-    isler.map(s => [s.id, ad(s), s.sira_no, s.kg, s.goz_dolum, s.goz_plan, s.dokuldu_ms, satirKg(s), gozYeri(s, goz)]),
+    isler.map(s => [s.id, s.baslama, ad(s), s.sira_no, s.kg, s.goz_dolum, s.goz_plan, s.dokuldu_ms, satirKg(s), gozYeri(s, goz)]),
   ]);
   if (panel.baslikImza !== baslikImza) {
     panel.baslikImza = baslikImza;
     panel.baslikKap.textContent = "";
-    ustaBaslik(panel.baslikKap, isler, giden, goz);
+    ustaBaslik(panel.baslikKap, isler, giden, goz, secenekler);
   }
   while (panel.kartlar.length > goz.adet) {
     panel.kartlar.pop().kart.remove();
@@ -1202,7 +1238,7 @@ function ustaCiz(kap, goz, isler, giden, salt) {
       panel.kartlar.push(d);
       panel.izgara.append(d.kart);
     }
-    ustaTekGoz(panel.kartlar[no - 1], no, goz, isler, giden, simdi, salt);
+    ustaTekGoz(panel.kartlar[no - 1], no, goz, isler, giden, simdi, salt, secenekler);
   }
   for (const b of ekran.querySelectorAll("button")) {
     if (!kap.contains(b)) {

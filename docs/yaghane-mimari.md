@@ -1528,4 +1528,4 @@ Amaç: Tablet ya da telefon interneti yokken açıldığında da kâtip çalış
 ### Brüt gösterimi ve göz planı
 
 - Brüt mevcut ve dara boşsa satır gerçek brütle gösterilir. Sıfır dara geçerlidir. Web tarafında tek ölçüt `satirDaraBekliyorMu` olup `kabulHesap.js` üzerinden de kullanılabilir. Çiftçi takibinde yalnız kendi bekleyen brütü eklenir. Maskeli liste bu bilgiyi döndürmez.
-- Göz akışı açıkken net bekleyen işte plan ve bitiş saati yoktur. Fiilî dolum ve göz saatleri korunur. Dara gelince yeni plan güncel netten hesaplanır. İşaretli iş ancak elle seçilince yeni göze yönelir. Kuyruk tahmini ve ücretin hesaplandığı kayıt kilosu değişmez.
+- Göz akışı açıkken net bekleyen işte plan ve bitiş saati yoktur. Fiilî dolum ve göz saatleri korunur. Dara gelince yeni plan güncel netten hesaplanır. Döküldü işareti aracın boşaldığını bildirir. Planı eksik iş başlama sırasını korur. İlk aday hem işaretli hem netsizse ve başka aday varsa usta veya ofis göze girecek işi seçer. Tek aday otomatik seçilir. Elle seçim aynı adaylarla dolum ve liste yenilemelerinde korunur. Kuyruk tahmini ve ücretin hesaplandığı kayıt kilosu değişmez.

@@ -616,6 +616,73 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   Date.now = gercek;
   usta.ustaKapat();
 
+  // YD70-B2 · Araç boş olsa da son hamur hâlâ havuzda olabilir.
+  {
+    const onceki = { ...a, goz_dolum: 2, goz_plan: null, dokuldu_ms: T0 };
+    const sonraki = { ...b, goz_dolum: 0, goz_plan: 3 };
+    const iki = { ...veri, sira: [sonraki, onceki], goz: { ...veri.goz, atama: [] } };
+    const guncelle = (sira = iki.sira) => usta.gozPanelVerisi({ ...iki, sira });
+    const adaylar = () => ekran.querySelectorAll(".usta-secimler")[0]?.querySelectorAll("button") || [];
+    const doldur = () => kartlar()[0].querySelectorAll("button")[0];
+    const hedef = () => doldur().getAttribute("aria-label");
+    ekran.textContent = "";
+    usta.ustaAc(ekran, {
+      ...yardim,
+      veri: () => iki,
+      adOf: async s => s.id === onceki.id ? "Mehmet" : "Ayşe",
+      yenile: () => guncelle(),
+    }, () => {});
+    await bekle();
+    check(ekran.textContent.includes("Şimdi göze giren kimin malı?") && !ekran.textContent.includes("Değiştir"), "doğrudan seçim");
+    esit(adaylar().length, 2, "iki aday");
+    check(adaylar()[0].textContent.includes("2 göz doldu"), "önce başlayan ilk sırada");
+    check(doldur().disabled && kartlar()[0].textContent.includes("Önce kimin malı olduğunu seçin"), "belirsizken kapalı");
+    await guncelle([{ ...onceki, goz_plan: 3 }, sonraki]);
+    check(hedef().includes("Mehmet"), "net gelince önceki iş");
+    await guncelle([{ ...onceki, goz_plan: 2 }, sonraki]);
+    check(hedef().includes("Ayşe"), "plan dolunca sonraki iş");
+    await guncelle([onceki]);
+    check(!doldur().disabled && hedef().includes("Mehmet"), "tek adaya doldur açık");
+    await guncelle();
+    adaylar()[0].click();
+    await bekle();
+    siradakiYanit = tamam("doldur");
+    doldur().click();
+    await bekle();
+    esit(gidenIstekler.at(-1).yol, "/api/yaghane/sira/" + onceki.id + "/goz/doldur", "seçilen ilk işe dolum");
+    await guncelle([{ ...onceki, goz_dolum: 3 }, sonraki]);
+    check(hedef().includes("Mehmet") && !adaylar().length, "dolum seçim bozmaz");
+    ekran.querySelectorAll("button").find(x => x.textContent === "Değiştir").click();
+    await bekle();
+    adaylar().find(x => x.textContent.includes("Ayşe")).click();
+    await bekle();
+    const { gunZamanGuncelle } = await import(join(jsDir, "gunOnbellek.js"));
+    await usta.gozPanelVerisi(gunZamanGuncelle(iki, T0 + DAKIKA));
+    check(hedef().includes("Ayşe"), "304 sonrası elle seçim");
+    await guncelle([{ ...onceki }, { ...sonraki, goz_dolum: 1 }]);
+    check(hedef().includes("Ayşe"), "200 sonrası elle seçim");
+    await guncelle([{ ...onceki, dokuldu_ms: null }, sonraki]);
+    check(hedef().includes("Mehmet"), "işaret geri alınınca eski sıra");
+    await guncelle();
+    adaylar()[1].click();
+    await bekle();
+    await guncelle([onceki, sonraki, { ...sonraki, id: 30, baslama: T0 }]);
+    esit(adaylar().length, 3, "üçüncü aday eklenince önceki seçim bırakılır");
+    adaylar()[1].click();
+    await bekle();
+    await guncelle([onceki, { ...sonraki, durum: "bitti" }]);
+    check(hedef().includes("Mehmet"), "bitmiş seçim bırakıldı");
+    await guncelle();
+    esit(adaylar().length, 2, "adaylar değişince yeniden sorulur");
+    usta.ustaKapat();
+
+    await GP.gozPanelVerisi(iki);
+    check(kart(3).textContent.includes("Önce kimin malı olduğunu seçin"), "ofiste de seçim gerekir");
+    kap.querySelectorAll(".goz-sec")[0].click();
+    await bekle();
+    check(Boolean(tus(3, "Doldur")), "ofis elle seçimden sonra dolum");
+  }
+
   // YD70-B1 · Malaksörde "Yağa ver" adımı (usta + ofis + SVG + zincir + animasyon koruması)
   {
     const ustaYag = await import(join(jsDir, "gozPanel.js") + "?yag");

@@ -1299,3 +1299,28 @@ dialog.bitir-onay button {
   color: #183d27;
   text-align: left;
 }
+
+.usta-kimin {
+  font-size: 22px;
+  text-align: center;
+}
+.usta-kimin ~ .usta-secimler {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 32vh;
+  overflow-y: auto;
+}
+.usta-kimin ~ .usta-secimler button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 14px;
+  font-size: 16px;
+  padding: 8px;
+}
+.istasyon-ic > .havuz-kimlik + .istasyon-yonerge ~ .istasyon-buyuk + .istasyon-buyuk {
+  margin-top: 12px;
+}
