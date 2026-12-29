@@ -11,6 +11,7 @@ export const ISTASYONLAR = ["liste", "havuz", "malaksor", "dolum"];
 export const ISTASYON_ANAHTARI = "zd_istasyon";
 export const HAVUZ_ANAHTARI = "zd_istasyon_havuz";
 export const HER_SEFER = "sor";
+export const TABLET_ESIK_PX = 760;
 
 const TOKEN_DESENI = /^[A-Za-z0-9_-]{22}$/;
 const KOD_DESENI = /^[0-9]{4}$/;
@@ -469,6 +470,30 @@ export function yerYazisi(s) {
     parca.push("Göz " + s.goz_no);
   }
   return parca.join(" · ");
+}
+
+/** Tablet genişliğinde mi (>= 760 px). */
+export function tabletGenisMi(genislik) {
+  return Number(genislik) >= TABLET_ESIK_PX;
+}
+
+/**
+ * Tablet iki sütun (solda havuz, sağda malaksör) açık mı:
+ * genişlik >= 760 px, göz akışı açık ve geçerli göz adedi (1..12) var, ve istasyon havuz/malaksör tarafında.
+ */
+export function tabletCiftSutunMu(genislik, veri, mod, kilitliRol = null) {
+  if (!tabletGenisMi(genislik)) {
+    return false;
+  }
+  const goz = veri && veri.goz;
+  const adet = goz ? Math.trunc(Number(goz.adet)) : 0;
+  if (!goz || goz.akis !== true || !(adet >= 1 && adet <= 12)) {
+    return false;
+  }
+  if (kilitliRol === "dolum") {
+    return false;
+  }
+  return kilitliRol === "havuz" || mod === "havuz" || mod === "malaksor";
 }
 
 /** TV: yalnız havuz numarası ("Havuz 2"); göz ve ad gösterilmez. */

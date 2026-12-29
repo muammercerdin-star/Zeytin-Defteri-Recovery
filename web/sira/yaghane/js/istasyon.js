@@ -29,6 +29,8 @@ import {
   okutulanCoz,
   onundeUyarisi,
   satirBul,
+  tabletCiftSutunMu,
+  tabletGenisMi,
   tusEkle,
   yagOku,
   yerAdimlari,
@@ -100,6 +102,10 @@ export function istasyonKur(b) {
     sonBaslat: null,
     havuzPanel: null,
     soruDom: null,
+    tabletCift: false,
+    sutunlar: null,
+    boyutBagli: false,
+    mql: null,
     tarayici: { tampon: "", zaman: null, bagli: false },
     cozum: {
       iz: null,
@@ -140,6 +146,61 @@ export function istasyonKur(b) {
 
   function anahtarsizHavuz() {
     return kilitliRolBul() === "havuz" && !b.veri()?.cihaz?.anahtarli;
+  }
+
+  function havuzAcikMi() {
+    return d.tabletCift || d.mod === "havuz";
+  }
+
+  function ekranGenisligi() {
+    if (typeof window === "undefined") {
+      return 0;
+    }
+    if (typeof window.matchMedia === "function") {
+      const m = window.matchMedia("(min-width: 760px)");
+      if (m && typeof m.matches === "boolean") {
+        return m.matches
+          ? Math.max(760, Number(window.innerWidth) || 760)
+          : Math.min(759, Number(window.innerWidth) || 393);
+      }
+    }
+    return Number(window.innerWidth) || 0;
+  }
+
+  function boyutDegisti() {
+    if (!d.aktif) {
+      return;
+    }
+    ciz();
+  }
+
+  function boyutDinleyiciBagla(ac) {
+    if (typeof window === "undefined") {
+      return;
+    }
+    if (ac && !d.boyutBagli) {
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("resize", boyutDegisti);
+      }
+      if (typeof window.matchMedia === "function") {
+        d.mql = window.matchMedia("(min-width: 760px)");
+        if (d.mql && typeof d.mql.addEventListener === "function") {
+          d.mql.addEventListener("change", boyutDegisti);
+        }
+      }
+      d.boyutBagli = true;
+      return;
+    }
+    if (!ac && d.boyutBagli) {
+      if (typeof window.removeEventListener === "function") {
+        window.removeEventListener("resize", boyutDegisti);
+      }
+      if (d.mql && typeof d.mql.removeEventListener === "function") {
+        d.mql.removeEventListener("change", boyutDegisti);
+      }
+      d.mql = null;
+      d.boyutBagli = false;
+    }
   }
 
   function baglantiYok() {
@@ -266,7 +327,7 @@ export function istasyonKur(b) {
   }
 
   function tarayiciTusu(olay) {
-    if (d.aktif !== "havuz" || d.adim !== "okut") {
+    if (!havuzAcikMi() || d.adim !== "okut") {
       tarayiciTemizle();
       return;
     }
@@ -395,7 +456,7 @@ export function istasyonKur(b) {
     }
     const v = b.veri();
     const satir = satirBul(b.liste(), okunan, v ? v.gun : "");
-    if (d.mod === "havuz") {
+    if (havuzAcikMi()) {
       void havuzOkut(satir);
       return;
     }
@@ -403,7 +464,7 @@ export function istasyonKur(b) {
   }
 
   function havuzaAlTikla(id) {
-    if (d.mod !== "havuz" || d.adim !== "okut") {
+    if (!havuzAcikMi() || d.adim !== "okut") {
       return;
     }
     if (d.sonBaslat && d.sonBaslat.id === id && Date.now() - d.sonBaslat.zaman < CIFT_BASLAT_MS) {
@@ -430,7 +491,7 @@ export function istasyonKur(b) {
       if (b.veri()?.goz) {
         const okuma = d.okuma;
         const metin = await islemAsamasi(satir, b.yenile);
-        if (okuma === d.okuma && d.aktif === "havuz") {
+        if (okuma === d.okuma && havuzAcikMi()) {
           bilgi(metin, "uyari");
         }
         return;
@@ -654,7 +715,7 @@ export function istasyonKur(b) {
   }
 
   function kartBaslik(s) {
-    if (d.mod === "havuz") {
+    if (havuzAcikMi()) {
       return havuzBaslik(s);
     }
     const k = el("div", "istasyon-kart");
@@ -1124,7 +1185,7 @@ export function istasyonKur(b) {
   }
 
   function havuzAnaYenile() {
-    if (d.mod !== "havuz" || d.adim !== "okut" || !d.havuzPanel) {
+    if (!havuzAcikMi() || d.adim !== "okut" || !d.havuzPanel) {
       return;
     }
     cozumDurumuDenetle();
@@ -1152,7 +1213,7 @@ export function istasyonKur(b) {
   // ---------------------------------------------------------------- okutma ve dolum adımları
 
   function okutCiz(ic, listeyeDon) {
-    const ust = d.mod === "havuz" ? "Havuza giren malın etiketini okut" : "Dolumdaki malın etiketini okut";
+    const ust = havuzAcikMi() ? "Havuza giren malın etiketini okut" : "Dolumdaki malın etiketini okut";
     ic.append(el("p", "istasyon-yonerge", ust));
     const kutu = okutmaKutusu({ etiket: "Etiket (QR) ya da 4 haneli kod", ipucu: "Kod", sayisal: true, okut });
     ic.append(kutu.kutu);
@@ -1218,37 +1279,27 @@ export function istasyonKur(b) {
     ic.append(alt);
   }
 
-  function cizEkran() {
-    const kap = $("istasyon");
-    if (!kap) {
-      return;
-    }
+  function cizHavuzVeyaDolum(kap) {
     kap.textContent = "";
     d.havuzPanel = null;
     d.soruDom = null;
+    const havuzModu = havuzAcikMi();
     if (kilitliRolBul() === "havuz" && !b.veri().cihaz.anahtarli) {
       kap.append(el("div", "havuz-davet", "İsimler için patrondan yeni davet isteyin."));
     }
-    if (d.mod === "malaksor") {
-      const sec = el("nav", "usta-sec");
-      seciciCiz(sec);
-      kap.append(sec);
-      ustaAc(kap, b, () => haberVer("uyari"));
-      return;
-    }
     const ust = el("div", "istasyon-ust");
-    ust.append(el("h1", "istasyon-baslik", d.mod === "havuz" ? "Havuz istasyonu" : "Dolum istasyonu"));
+    ust.append(el("h1", "istasyon-baslik", havuzModu ? "Havuz istasyonu" : "Dolum istasyonu"));
     if (!kilitliRolBul()) {
       const sec = el("div", "istasyon-sec");
       seciciCiz(sec);
       ust.append(sec);
-    } else if (kilitliRolBul() === "havuz" && b.veri()?.goz) {
+    } else if (kilitliRolBul() === "havuz" && b.veri()?.goz && !d.tabletCift) {
       const sec = el("nav", "usta-sec");
       seciciCiz(sec);
       ust.append(sec);
     }
     const ist = istasyonAyari();
-    if (d.mod === "havuz" && Number(ist.havuz_sayisi) > 1) {
+    if (havuzModu && Number(ist.havuz_sayisi) > 1) {
       const tablet = havuzOku(b.depo, ist.havuz_sayisi);
       const yazi = tablet === HER_SEFER ? "her okutmada sorulur" : tablet ? "Havuz " + tablet : "seçilmedi";
       const satir = el("div", "istasyon-tablet-havuz", "Bu tablet: " + yazi + " ");
@@ -1258,7 +1309,7 @@ export function istasyonKur(b) {
       ust.append(satir);
     }
     kap.append(ust);
-    if (d.mod === "dolum") {
+    if (!havuzModu && d.mod === "dolum") {
       const gelen = yagaGidenGoz(b.veri()?.goz, b.liste());
       if (gelen) {
         const serit = el("div", "istasyon-yag-serit", "Şu an yağı gelen: " + siraAdi(gelen.satir) + " · göz " + gelen.atama.goz_no);
@@ -1276,7 +1327,7 @@ export function istasyonKur(b) {
     }
     const ic = el("div", "istasyon-ic");
     kap.append(ic);
-    if (d.mod === "havuz" && Number(ist.havuz_sayisi) > 1 && havuzOku(b.depo, ist.havuz_sayisi) === null && d.adim === "okut") {
+    if (havuzModu && Number(ist.havuz_sayisi) > 1 && havuzOku(b.depo, ist.havuz_sayisi) === null && d.adim === "okut") {
       d.adim = "tablet_havuz";
     }
     if (d.adim === "dokuldu") {
@@ -1296,7 +1347,7 @@ export function istasyonKur(b) {
       return;
     }
     if (d.adim === "okut") {
-      if (d.mod === "havuz") {
+      if (havuzModu) {
         havuzAnaCiz(ic);
       } else {
         okutCiz(ic, false);
@@ -1310,7 +1361,7 @@ export function istasyonKur(b) {
     if (d.adim === "bilgi") {
       const k = el("div", "istasyon-bilgi " + (d.bilgi.tur === "tamam" ? "tamam" : "uyari"), d.bilgi.metin);
       k.setAttribute("role", d.bilgi.tur === "tamam" ? "status" : "alert");
-      if (d.mod === "havuz" && d.satir) {
+      if (havuzModu && d.satir) {
         ic.append(havuzBaslik(d.satir));
       }
       ic.append(k, dugme("Tamam", "istasyon-buyuk", okutmaya));
@@ -1361,7 +1412,7 @@ export function istasyonKur(b) {
         ic.append(havuzBaslik(d.satir));
         k.append(el("div", "", b.veri()?.goz ? "Havuzda" : "İşleme alındı"));
       } else {
-        if (d.mod === "havuz" && d.satir) {
+        if (havuzModu && d.satir) {
           ic.append(havuzBaslik(d.satir));
         }
         k.append(el("div", "istasyon-no", siraAdi(d.satir) + (b.veri()?.goz ? " · Havuzda" : " — işleme alındı")));
@@ -1387,6 +1438,42 @@ export function istasyonKur(b) {
     if (d.adim === "tus") {
       tusCiz(ic);
     }
+  }
+
+  function cizEkran() {
+    const kap = $("istasyon");
+    if (!kap) {
+      return;
+    }
+    if (d.tabletCift) {
+      if (!d.sutunlar) {
+        kap.textContent = "";
+        const sol = el("div", "istasyon-sol");
+        sol.id = "istasyon-sol";
+        const sag = el("div", "istasyon-sag usta");
+        sag.id = "istasyon-sag";
+        kap.append(sol, sag);
+        d.sutunlar = { sol, sag };
+        ustaAc(sag, b, () => haberVer("uyari"));
+      }
+      cizHavuzVeyaDolum(d.sutunlar.sol);
+      return;
+    }
+    d.sutunlar = null;
+    if (d.mod === "malaksor") {
+      kap.textContent = "";
+      d.havuzPanel = null;
+      d.soruDom = null;
+      if (kilitliRolBul() === "havuz" && !b.veri().cihaz.anahtarli) {
+        kap.append(el("div", "havuz-davet", "İsimler için patrondan yeni davet isteyin."));
+      }
+      const sec = el("nav", "usta-sec");
+      seciciCiz(sec);
+      kap.append(sec);
+      ustaAc(kap, b, () => haberVer("uyari"));
+      return;
+    }
+    cizHavuzVeyaDolum(kap);
   }
 
   /**
@@ -1423,6 +1510,9 @@ export function istasyonKur(b) {
     if (yagciIstasyonAcikMi(b.veri())) {
       ustaKapat();
       tarayiciBagla(false);
+      boyutDinleyiciBagla(false);
+      d.tabletCift = false;
+      d.sutunlar = null;
       const ekran = $("istasyon");
       if (ekran) {
         ekran.classList.add("gizli");
@@ -1452,9 +1542,17 @@ export function istasyonKur(b) {
     const seciciKap = $("istasyon-sec");
     const ekran = $("istasyon");
     const mod = istasyonOku(b.depo, ayar(), goz, kilitliRol);
-    ekran.classList.toggle("usta", mod === "malaksor");
-    if (mod !== "malaksor") {
-      ustaKapat();
+    const istasyonModu = acik && mod !== "liste";
+    const genis = ekranGenisligi();
+    const cift = istasyonModu && tabletCiftSutunMu(genis, b.veri(), mod, kilitliRol);
+    const daralmaKoru = Boolean(d.tabletCift && !cift && d.adim !== "okut" && mod === "malaksor");
+    const efektifMod = daralmaKoru ? "havuz" : mod;
+    const havuzGenis = Boolean(istasyonModu && !cift && efektifMod === "havuz" && tabletGenisMi(genis));
+    ekran.classList.toggle("tablet-cift", cift);
+    ekran.classList.toggle("havuz-genis", havuzGenis);
+    ekran.classList.toggle("usta", !cift && efektifMod === "malaksor");
+    if (!cift && efektifMod !== "malaksor") {
+      ustaKapat({ durumuKoru: Boolean(d.tabletCift && goz && efektifMod === "havuz") });
     }
     const anahtarli = b.veri()?.cihaz?.anahtarli;
     const degisti = d.goz !== Boolean(goz) || d.rol !== kilitliRol || d.anahtarli !== anahtarli;
@@ -1466,22 +1564,25 @@ export function istasyonKur(b) {
     } else if (seciciKap) {
       seciciKap.classList.toggle("gizli", !acik);
       if (acik) {
-        d.mod = mod;
+        d.mod = efektifMod;
         seciciCiz(seciciKap);
       } else {
         seciciKap.textContent = "";
       }
     }
-    const akis = Boolean(b.veri()?.goz) && mod === "havuz";
+    const akis = Boolean(goz) && (cift || efektifMod === "havuz");
     ekran.classList.toggle("goz-akis", akis);
     if (akis && d.adim === "goz") {
       okutmaya();
     }
-    const istasyonModu = acik && mod !== "liste";
     ekran.classList.toggle("gizli", !istasyonModu);
     document.body.classList.toggle("istasyon-acik", istasyonModu);
     if (!istasyonModu) {
+      ustaKapat();
       tarayiciBagla(false);
+      boyutDinleyiciBagla(false);
+      d.tabletCift = false;
+      d.sutunlar = null;
       if (d.aktif) {
         d.aktif = null;
         d.havuzPanel = null;
@@ -1496,19 +1597,50 @@ export function istasyonKur(b) {
       }
       return;
     }
-    tarayiciBagla(mod === "havuz");
-    if (d.aktif === "malaksor" && mod === d.aktif && !degisti) {
-      void gozPanelVerisi(b.veri());
-    } else if (d.aktif !== mod || degisti) {
-      d.aktif = mod;
-      d.mod = mod;
-      uyanik.ac();
-      okutmaya();
-    } else if (mod === "havuz" && d.adim === "dokuldu") {
-      soruBaglantiGuncelle();
-    } else if (mod === "havuz" && d.adim === "okut") {
-      havuzAnaYenile();
+    boyutDinleyiciBagla(true);
+    tarayiciBagla(cift || efektifMod === "havuz");
+    const hedefAktif = cift ? "tablet" : efektifMod;
+    const yalnizBoyutDegisti = Boolean(
+      d.aktif &&
+      !degisti &&
+      cift !== d.tabletCift &&
+      d.aktif !== "dolum" &&
+      efektifMod !== "dolum"
+    );
+    if (yalnizBoyutDegisti) {
+      d.tabletCift = cift;
+      d.sutunlar = null;
+      d.mod = efektifMod;
+      d.aktif = hedefAktif;
+      cizEkran();
+      return;
     }
+    if (cift && d.tabletCift && !degisti) {
+      d.mod = efektifMod;
+      void gozPanelVerisi(b.veri());
+      if (d.adim === "dokuldu") {
+        soruBaglantiGuncelle();
+      } else if (d.adim === "okut") {
+        havuzAnaYenile();
+      }
+      return;
+    }
+    if (!cift && !d.tabletCift && d.aktif === hedefAktif && !degisti) {
+      if (efektifMod === "malaksor") {
+        void gozPanelVerisi(b.veri());
+      } else if (efektifMod === "havuz" && d.adim === "dokuldu") {
+        soruBaglantiGuncelle();
+      } else if (efektifMod === "havuz" && d.adim === "okut") {
+        havuzAnaYenile();
+      }
+      return;
+    }
+    d.tabletCift = cift;
+    d.sutunlar = null;
+    d.aktif = hedefAktif;
+    d.mod = efektifMod;
+    uyanik.ac();
+    okutmaya();
   }
 
   return { ciz };

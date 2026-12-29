@@ -267,10 +267,33 @@ function miniDomKur({ ekranVar = true, metinBaslangic = "" } = {}) {
   esit(h.doc.getElementById("acilis-metin").textContent, "Havuz ekranı açılıyor…", "havuz açılış metni");
   esit(h.zamanlayicilar.map((z) => z.ms), [10000], "havuz 10 sn zaman aşımı kurulu");
 
-  // Kilitli havuz + Malaksör seçili
+  // Kilitli havuz + Malaksör seçili (telefon)
   const hm = kos(new Depo({ zs_cihaz_rol: "havuz", zd_istasyon: "malaksor" }));
   check(hm.kok.classList.contains("acilis-malaksor") && hm.kok.classList.contains("acilis-bekliyor"), "malaksör sınıfı");
   esit(hm.doc.getElementById("acilis-metin").textContent, "Malaksör açılıyor…", "malaksör açılış metni");
+
+  // Kilitli havuz tablet (>= 760 px): malaksör kayıtlı olsa da Havuz ekranı açılıyor… ve istasyon-acik ile kapanır
+  {
+    const domT = miniDomKur();
+    const tZaman = [];
+    vm.runInNewContext(kaynak, {
+      window: {
+        innerWidth: 1280,
+        localStorage: new Depo({ zs_cihaz_rol: "havuz", zd_istasyon: "malaksor" }),
+        location: { reload() {} },
+        setTimeout(fn, ms) {
+          tZaman.push({ fn, ms });
+          return tZaman.length;
+        },
+      },
+      document: domT.doc,
+    });
+    check(domT.kok.classList.contains("acilis-bekliyor") && !domT.kok.classList.contains("acilis-malaksor"), "tablette acilis-bekliyor açılır, acilis-malaksor koyulmaz");
+    esit(domT.doc.getElementById("acilis-metin").textContent, "Havuz ekranı açılıyor…", "tablette açılış metni Havuz ekranı açılıyor…");
+    domT.body.classList.add("istasyon-acik");
+    tZaman[0].fn();
+    check(!domT.kok.classList.contains("acilis-bekliyor") && !domT.kok.classList.contains("acilis-hata"), "tablette açılış ekranı doğru kapanır");
+  }
 
   // Kilitli dolum
   const dol = kos(new Depo({ zs_cihaz_rol: "dolum" }));

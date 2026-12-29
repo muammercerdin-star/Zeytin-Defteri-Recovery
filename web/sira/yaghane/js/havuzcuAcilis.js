@@ -31,8 +31,18 @@
     return;
   }
 
+  var genisEkran = false;
+  try {
+    if (typeof window.matchMedia === "function") {
+      genisEkran = Boolean(window.matchMedia("(min-width: 760px)").matches);
+    } else if (typeof window.innerWidth === "number") {
+      genisEkran = window.innerWidth >= 760;
+    }
+  } catch (e) {
+    genisEkran = false;
+  }
   var istasyon = oku(d, "zd_istasyon");
-  var malaksorMu = rol === "havuz" && istasyon === "malaksor";
+  var malaksorMu = rol === "havuz" && istasyon === "malaksor" && !genisEkran;
   var metin = rol === "dolum"
     ? "Yağcı ekranı açılıyor…"
     : malaksorMu

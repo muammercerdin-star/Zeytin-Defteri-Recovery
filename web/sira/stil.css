@@ -1588,3 +1588,214 @@ dialog.bitir-onay button {
   margin-top: 14px;
   min-height: 56px;
 }
+
+/* YD70-C Commit 2 — Tablet yerleşimi (>= 760 px): göz akışı açıkken iki bağımsız sütun, kapalıyken ortalanmış geniş havuz */
+.istasyon.havuz-genis {
+  background: #eff2f5;
+  padding: 16px 24px 40px;
+}
+.istasyon.havuz-genis .istasyon-ust,
+.istasyon.havuz-genis .istasyon-ic,
+.istasyon.havuz-genis .havuz-davet {
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.istasyon.tablet-cift {
+  display: grid;
+  grid-template-columns: minmax(300px, 340px) minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #eff2f5;
+}
+.istasyon.tablet-cift .istasyon-sol {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 12px 14px 28px;
+  background: #ffffff;
+  border-right: 2px solid #c5d0d9;
+}
+.istasyon.tablet-cift .istasyon-sol .istasyon-ic {
+  max-width: none;
+  margin-top: 10px;
+}
+.istasyon.tablet-cift .istasyon-sol .havuz-bolum {
+  margin-bottom: 12px;
+}
+.istasyon.tablet-cift .istasyon-sol .havuz-kimlik {
+  padding: 10px 12px;
+  font-size: 18px;
+}
+.istasyon.tablet-cift .istasyon-sol .havuz-kimlik .istasyon-ad {
+  font-size: 28px;
+  line-height: 1.15;
+}
+.istasyon.tablet-cift .istasyon-sol .havuz-kap-kilo {
+  font-size: 18px;
+}
+.istasyon.tablet-cift .istasyon-sol .havuz-ayrinti {
+  font-size: 15px;
+}
+.istasyon.tablet-cift .istasyon-sol .istasyon-buyuk,
+.istasyon.tablet-cift .istasyon-sol .havuz-al-dugme {
+  min-height: 54px;
+  font-size: 19px;
+  margin-top: 8px;
+}
+.istasyon.tablet-cift .istasyon-sag {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 10px;
+  background: #eff4ef;
+  color: #152d24;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.istasyon.tablet-cift .usta-sec,
+.istasyon.tablet-cift .istasyon-sec-dugme[data-mod="havuz"],
+.istasyon.tablet-cift .istasyon-sec-dugme[data-mod="malaksor"] {
+  display: none;
+}
+.istasyon.tablet-cift .usta-icerik {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.istasyon.tablet-cift .usta-ust {
+  gap: 6px;
+}
+.istasyon.tablet-cift .usta-baslik {
+  font-size: 20px;
+  gap: 8px;
+  padding-left: 2px;
+}
+.istasyon.tablet-cift .usta-baslik strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.istasyon.tablet-cift .usta-baslik button {
+  min-height: 52px;
+  font-size: 16px;
+  padding: 6px 14px;
+  flex: 0 0 auto;
+}
+.istasyon.tablet-cift .usta-yag-satir {
+  font-size: 16px;
+  padding: 5px 10px;
+}
+.istasyon.tablet-cift .usta-bantlar .goz-bant,
+.istasyon.tablet-cift .usta-bantlar .uyari {
+  font-size: 18px;
+  padding: 8px 10px;
+}
+.istasyon.tablet-cift .usta-bantlar .goz-bant button {
+  min-height: 48px;
+  font-size: 16px;
+  padding: 6px 14px;
+}
+.istasyon.tablet-cift .usta-secimler {
+  max-height: 36vh;
+  overflow-y: auto;
+}
+.istasyon.tablet-cift .usta-secimler button {
+  min-height: 56px;
+  font-size: 16px;
+  padding: 8px;
+}
+/* Dikey 800×1280 ve 760–1023 px: sağda 2 sütun (8 gözde 2×4, kaydırmasız) */
+.istasyon.tablet-cift .usta-izgara {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: visible;
+}
+.istasyon.tablet-cift .usta-izgara[data-goz-adet="1"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.istasyon.tablet-cift .usta-kart {
+  min-height: 0;
+  min-width: 0;
+  padding: 8px;
+  font-size: 17px;
+  row-gap: 4px;
+  align-content: space-between;
+  line-height: 1.15;
+}
+.istasyon.tablet-cift .usta-no {
+  font-size: clamp(32px, 4.4vh, 48px);
+  line-height: 1;
+}
+.istasyon.tablet-cift .usta-kart b {
+  font-size: clamp(16px, 1.5vw, 20px);
+  line-height: 1.15;
+  min-height: 1.15em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.istasyon.tablet-cift .usta-kart small {
+  font-size: 13px;
+}
+.istasyon.tablet-cift .usta-kart > span {
+  font-size: 14px;
+  line-height: 1.2;
+}
+.istasyon.tablet-cift .usta-kart.usta-yag > span {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.istasyon.tablet-cift .usta-cizim .yag-svg {
+  max-width: 132px;
+  height: 38px;
+}
+.istasyon.tablet-cift .usta-kart button {
+  min-height: 52px;
+  font-size: 16px;
+  padding: 6px 8px;
+  line-height: 1.15;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.istasyon.tablet-cift .usta-kart .usta-tus .usta-ikincil {
+  min-height: 44px;
+  font-size: 14px;
+}
+.istasyon.tablet-cift .usta-kart.usta-sorulu {
+  align-content: center;
+  font-size: 15px;
+}
+.istasyon.tablet-cift .usta-kart.usta-sorulu .goz-soru button {
+  min-height: 46px;
+  font-size: 14px;
+  padding: 6px;
+}
+/* Yatay 1280×800 (>= 1024 px): sol genişler, sağda 8 göz 4×2 kaydırmasız; ayarlı göz sayısına uyar */
+@media (min-width: 1024px) {
+  .istasyon.tablet-cift {
+    grid-template-columns: minmax(340px, 392px) minmax(0, 1fr);
+  }
+  .istasyon.tablet-cift .usta-izgara {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .istasyon.tablet-cift .usta-izgara[data-goz-adet="1"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .istasyon.tablet-cift .usta-izgara[data-goz-adet="2"],
+  .istasyon.tablet-cift .usta-izgara[data-goz-adet="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .istasyon.tablet-cift .usta-izgara[data-goz-adet="3"],
+  .istasyon.tablet-cift .usta-izgara[data-goz-adet="5"],
+  .istasyon.tablet-cift .usta-izgara[data-goz-adet="6"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

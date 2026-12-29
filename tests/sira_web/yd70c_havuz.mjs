@@ -219,6 +219,7 @@ function domKur(secenek = {}) {
     activeElement: null,
     odakSayisi: 0,
     visibilityState: "visible",
+  createElementNS: (_ns, e) => new Oge(e),
     createElement: (e) => new Oge(e),
     createTextNode: (t) => Object.assign(new Oge("#text"), { metin: t }),
     getElementById: (id) => html.tumu().find((x) => x.id === id) || null,
@@ -264,15 +265,18 @@ function domKur(secenek = {}) {
       if (!winDinleyiciler.has(tur)) {
         winDinleyiciler.set(tur, []);
       }
-      if (!winDinleyiciler.get(tur).includes(f)) {
-        winDinleyiciler.get(tur).push(f);
-      }
+      winDinleyiciler.get(tur).push(f);
     },
     removeEventListener(tur, f) {
       if (!winDinleyiciler.has(tur)) {
         return;
       }
       winDinleyiciler.set(tur, winDinleyiciler.get(tur).filter((x) => x !== f));
+    },
+    tetikle(tur) {
+      for (const f of [...(winDinleyiciler.get(tur) || [])]) {
+        f();
+      }
     },
     dinleyiciSayisi(tur) {
       return (winDinleyiciler.get(tur) || []).length;
@@ -353,8 +357,10 @@ function kurulum({
   agYok = () => false,
   havuzIsareti = async (yol, govde) => ({ status: 200, body: { id: Number(yol.split("/")[4]), dokuldu_ms: T0 } }),
   kamera = null,
+  genislik = 393,
+  yukseklik = 873,
 } = {}) {
-  const dom = domKur({ kamera });
+  const dom = domKur({ kamera, genislik, yukseklik });
   const depo = bellekDepo(depoIlk);
   const kuyruk = new K.Kuyruk(depo);
   for (const is of kuyrukta) {
@@ -845,10 +851,215 @@ function kurulum({
   esit(document.dinleyiciSayisi("keydown"), 0, "Liste modunda tarayıcı keydown dinleyicisi bağlı kalmaz");
 }
 
-// ================================================================ 7) Statik, CSP, sürüm zs-110, >= 52 px dokunma alanı ve >= 4.5:1 karşıtlık
+// ================================================================ 7) Commit 2 — Tablet iki sütun, tek usta örneği, dinleyici sayısı, döndürme, solda soru + sağda DOLDUR/YAĞA VER, göz kapalı
+{
+  // Saf yardımcılar
+  esit([H.tabletGenisMi(759), H.tabletGenisMi(760), H.tabletGenisMi(1280)], [false, true, true], "tablet genişlik eşiği 760 px");
+  esit(H.tabletCiftSutunMu(1280, { goz: { akis: true, adet: 8 } }, "havuz", "havuz"), true, "1280 + göz açık + havuz -> çift sütun");
+  esit(H.tabletCiftSutunMu(800, { goz: { akis: true, adet: 6 } }, "malaksor", null), true, "800 + göz açık + serbest malaksör -> çift sütun");
+  esit(H.tabletCiftSutunMu(759, { goz: { akis: true, adet: 8 } }, "havuz", "havuz"), false, "759 px -> telefon");
+  esit(H.tabletCiftSutunMu(1280, { goz: null }, "havuz", "havuz"), false, "göz kapalı -> çift sütun yok");
+  esit(H.tabletCiftSutunMu(1280, { goz: { akis: true, adet: 8 } }, "dolum", "dolum"), false, "dolum cihazında çift sütun yok");
+  esit(H.tabletCiftSutunMu(1280, { goz: { akis: true, adet: 8 } }, "liste", null), false, "Liste modunda çift sütun yok");
+
+  // İki sütun + tek usta + dinleyici sayısı artmaz + solda soru açıkken sağda DOLDUR ve YAĞA VER çalışır + döndürme
+  const gidenIstekler = [];
+  const eskiFetch = globalThis.fetch;
+  globalThis.fetch = async (yol, init = {}) => {
+    gidenIstekler.push({ yol: String(yol), govde: init.body ? JSON.parse(init.body) : null });
+    const tur = String(yol).split("/").pop();
+    return {
+      status: 200,
+      ok: true,
+      headers: { get: () => null },
+      text: async () => JSON.stringify({ islem: tur }),
+      json: async () => ({ islem: tur }),
+    };
+  };
+  try {
+    const t = kurulum({
+      genislik: 1280,
+      yukseklik: 800,
+      goz: {
+        akis: true,
+        yag: true,
+        adet: 8,
+        hedef_kg: 700,
+        en_cok_kg: 1000,
+        sure_dk: 75,
+        atama: [
+          { goz_no: 5, sira_id: 70, dolum_ms: T0 - 80 * 60000, bitis_ms: T0 - 5 * 60000, yag_ms: null },
+        ],
+      },
+      sira: [
+        satir(70, "isleniyor", { baslama: T0 - 90 * 60000, kg: 2100, goz_plan: 3, goz_dolum: 1, havuz_rev: 1, dokuldu_ms: null }),
+        satir(71, "sirada", { konum: 1 }),
+        satir(72, "sirada", { konum: 2 }),
+      ],
+      adlar: new Map([[70, "Deneme Malaksör"], [71, "Deneme İlk"], [72, "Deneme İkinci"]]),
+    });
+    t.ist.ciz();
+    await bekle();
+    await bekle();
+
+    const ekran = document.getElementById("istasyon");
+    const sol = document.getElementById("istasyon-sol");
+    const sag = document.getElementById("istasyon-sag");
+    check(ekran.classList.contains("tablet-cift"), "tablette iki sütun sınıfı");
+    check(Boolean(sol) && Boolean(sag), "sol (havuz) ve sağ (malaksör) sütunları aynı anda görünür");
+    check(sol.querySelectorAll(".usta-sec").length === 0, "kilitli havuz tablette Havuz/Malaksör geçiş düğmeleri gizli");
+    esit(sag.querySelectorAll(".usta-icerik").length, 1, "tek usta örneği");
+    esit(sag.querySelectorAll(".usta-kart").length, 8, "gerçek ayarlı 8 göz kartı çizilir");
+    esit(sag.querySelector(".usta-izgara").dataset.gozAdet, "8", "göz sayısı data-goz-adet=8");
+    esit(window.dinleyiciSayisi("online"), 1, "online dinleyicisi tek");
+    esit(window.dinleyiciSayisi("offline"), 1, "offline dinleyicisi tek");
+    esit(window.dinleyiciSayisi("resize"), 1, "resize dinleyicisi tek");
+    esit(document.dinleyiciSayisi("keydown"), 1, "tarayıcı keydown dinleyicisi tek");
+
+    // 5 yenileme ve 1280 <-> 800 yön değişiminde dinleyici sayısı ve usta örneği artmaz
+    for (let i = 0; i < 5; i += 1) {
+      t.ist.ciz();
+    }
+    window.innerWidth = 800;
+    window.innerHeight = 1280;
+    window.tetikle("resize");
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+    window.tetikle("resize");
+    await bekle();
+    esit(document.querySelectorAll(".usta-icerik").length, 1, "yenileme ve yön değişiminde tek usta örneği korunur");
+    esit(window.dinleyiciSayisi("online"), 1, "yenileme sonrası online dinleyicisi artmaz");
+    esit(window.dinleyiciSayisi("offline"), 1, "yenileme sonrası offline dinleyicisi artmaz");
+    esit(window.dinleyiciSayisi("resize"), 1, "yenileme sonrası resize dinleyicisi artmaz");
+    esit(document.dinleyiciSayisi("keydown"), 1, "yenileme sonrası keydown dinleyicisi artmaz");
+
+    // Solda soru aç (72'yi seç -> Havuza al -> önünde kişi sorusu yalnız sol sütunda açılır)
+    sol.querySelector("#havuz-bekleyen-liste").children[1].tikla();
+    sol.querySelector("#havuz-al-dugme").tikla();
+    await bekle();
+    check(Boolean(sol.tumu().find((o) => o.tagName === "BUTTON" && o.textContent === "Evet, başlat")), "solda önünde kişi sorusu açıldı");
+    esit(sag.querySelectorAll(".usta-kart").length, 8, "soldaki soru açıkken sağda malaksör durmaz");
+
+    // Soldaki soru açıkken sağda DOLDUR (Göz 1) ve YAĞA VER (Göz 5) çalışır
+    const sagKartlar = sag.querySelectorAll(".usta-kart");
+    const doldur1 = sagKartlar[0].querySelectorAll("button").find((b) => b.textContent === "DOLDUR");
+    check(Boolean(doldur1) && !doldur1.disabled, "solda soru açıkken sağda DOLDUR aktif");
+    doldur1.tikla();
+    await bekle();
+    await bekle();
+    esit(gidenIstekler.at(-1)?.yol, "/api/yaghane/sira/70/goz/doldur", "solda soru açıkken sağda DOLDUR isteği gönderildi");
+    check(Boolean(sol.tumu().find((o) => o.tagName === "BUTTON" && o.textContent === "Evet, başlat")), "sağda DOLDUR sonrası soldaki soru hâlâ açık");
+
+    const yagaVer5 = sag.querySelectorAll(".usta-kart")[4].querySelectorAll("button").find((b) => b.textContent === "YAĞA VER");
+    check(Boolean(yagaVer5) && !yagaVer5.disabled, "solda soru açıkken sağda YAĞA VER aktif");
+    yagaVer5.tikla();
+    await bekle();
+    await bekle();
+    esit(gidenIstekler.at(-1)?.yol, "/api/yaghane/sira/70/goz/yag", "solda soru açıkken sağda YAĞA VER isteği gönderildi");
+    check(Boolean(sol.tumu().find((o) => o.tagName === "BUTTON" && o.textContent === "Evet, başlat")), "sağda YAĞA VER sonrası soldaki soru hâlâ açık");
+
+    // Pencere daralınca (393 px) telefon düzenine geçilir ve açık soru kaybolmaz!
+    window.innerWidth = 393;
+    window.innerHeight = 873;
+    window.tetikle("resize");
+    await bekle();
+    check(!ekran.classList.contains("tablet-cift") && !document.getElementById("istasyon-sag"), "daralınca telefon düzenine geçildi");
+    check(Boolean(dugmeBul("Evet, başlat")), "daralınca açık soru kaybolmadı");
+    esit(window.dinleyiciSayisi("online"), 0, "telefon havuzda usta online dinleyicisi temizlendi");
+
+    // Tekrar genişleyince (1280 px) açık soru yine sol sütunda, usta tek örnekle sağda!
+    window.innerWidth = 1280;
+    window.innerHeight = 800;
+    window.tetikle("resize");
+    await bekle();
+    check(ekran.classList.contains("tablet-cift"), "tekrar genişleyince iki sütun döndü");
+    check(Boolean(document.getElementById("istasyon-sol").tumu().find((o) => o.tagName === "BUTTON" && o.textContent === "Evet, başlat")), "genişleyince açık soru sol sütunda korundu");
+    esit(document.querySelectorAll(".usta-icerik").length, 1, "daralıp genişleyince tek usta örneği");
+    esit(window.dinleyiciSayisi("online"), 1, "daralıp genişleyince online dinleyici sayısı 1");
+
+    // Seçim ve gönderilen 10 sn geri al işlemi daralınca korunur
+    document.getElementById("istasyon-sol").tumu().find((o) => o.tagName === "BUTTON" && o.textContent === "Vazgeç").tikla();
+    await bekle();
+    document.getElementById("havuz-bekleyen-liste").children[1].tikla();
+    check(document.getElementById("havuz-siradaki").textContent.includes("Seçilen"), "tablette 2. kişi seçildi");
+    window.innerWidth = 393;
+    window.tetikle("resize");
+    await bekle();
+    check(document.getElementById("havuz-siradaki").textContent.includes("Seçilen") && document.getElementById("havuz-siradaki").textContent.includes("Deneme İkinci"), "daralınca seçilen kişi korundu");
+
+    // 10 sn geri al işlemi daralma sırasında kaybolmaz
+    window.innerWidth = 1280;
+    window.tetikle("resize");
+    await bekle();
+    document.getElementById("havuz-siradakine-don").tikla();
+    document.getElementById("havuz-al-dugme").tikla();
+    await bekle();
+    dugmeBul("İşaretlemeden devam et").tikla();
+    check(Boolean(document.getElementById("istasyon-geri")), "tablette 10 sn geri al açıldı");
+    window.innerWidth = 393;
+    window.tetikle("resize");
+    await bekle();
+    check(Boolean(document.getElementById("istasyon-geri")), "daralınca gönderilen işlem (10 sn geri al) kaybolmadı");
+    document.getElementById("istasyon-geri").tikla();
+    esit(t.islemler.map((x) => [x.tur, x.id]), [["baslat", 71], ["geri", 71]], "daralma sonrası 10 sn geri al çalışır");
+
+    // Ayarlı farklı göz sayısına uyar (ör. 6 göz)
+    window.innerWidth = 1280;
+    t.veri = { ...t.veri, goz: { ...t.veri.goz, adet: 6 } };
+    t.ist.ciz();
+    await bekle();
+    esit(document.getElementById("istasyon-sag").querySelectorAll(".usta-kart").length, 6, "ayarlı 6 gözde 6 kart");
+    esit(document.getElementById("istasyon-sag").querySelector(".usta-izgara").dataset.gozAdet, "6", "data-goz-adet=6");
+
+    // Göz ayarı kapalıysa tablette yalnız havuz ekranı, ortalanmış geniş düzen
+    t.veri = { ...t.veri, goz: null };
+    t.ist.ciz();
+    await bekle();
+    check(!ekran.classList.contains("tablet-cift") && ekran.classList.contains("havuz-genis"), "göz kapalıyken tablette ortalanmış geniş havuz düzeni");
+    esit(document.getElementById("istasyon-sag"), null, "göz kapalıyken sağ sütun yok");
+    esit(window.dinleyiciSayisi("online"), 0, "göz kapalıyken usta dinleyicisi yok");
+
+    // Malaksör seçiliyken tablet <-> telefon geçişi: aynı .usta-icerik düğümü taşınır, dinleyici artmaz
+    const tm = kurulum({
+      genislik: 1280,
+      yukseklik: 800,
+      depoIlk: { zd_istasyon: "malaksor" },
+      goz: { akis: true, yag: true, adet: 8, sure_dk: 75, atama: [] },
+      sira: [satir(81, "sirada", { konum: 1 }), satir(82, "sirada", { konum: 2 })],
+      adlar: new Map([[81, "Deneme Mal Bir"], [82, "Deneme Mal İki"]]),
+    });
+    tm.ist.ciz();
+    await bekle();
+    const ustaDugum = document.querySelector(".usta-icerik");
+    check(Boolean(ustaDugum) && document.getElementById("istasyon").classList.contains("tablet-cift"), "malaksör kayıtlıyken tablette iki sütun açılır");
+    window.innerWidth = 393;
+    window.tetikle("resize");
+    await bekle();
+    check(document.querySelector(".usta-icerik") === ustaDugum, "tabletten telefon malaksöre geçince aynı usta örneği taşınır");
+    esit(window.dinleyiciSayisi("online"), 1, "malaksör geçişinde online dinleyicisi artmaz");
+    window.innerWidth = 1280;
+    window.tetikle("resize");
+    await bekle();
+    check(document.querySelector(".usta-icerik") === ustaDugum && document.getElementById("istasyon-sag").contains(ustaDugum), "telefondan tablete dönünce aynı usta örneği sağ sütuna taşınır");
+    esit(window.dinleyiciSayisi("online"), 1, "tekrar tablette online dinleyicisi 1 kalır");
+    // Sol sütunda soru açıkken daralma -> malaksör kayıtlı olsa da soldaki açık soru korunur
+    document.getElementById("havuz-bekleyen-liste").children[1].tikla();
+    document.getElementById("havuz-al-dugme").tikla();
+    await bekle();
+    window.innerWidth = 393;
+    window.tetikle("resize");
+    await bekle();
+    check(Boolean(dugmeBul("Evet, başlat")), "malaksör kayıtlıyken bile solda soru açıksa daralmada soru kaybolmaz");
+  } finally {
+    globalThis.fetch = eskiFetch;
+  }
+}
+
+// ================================================================ 8) Statik, CSP, sürüm zs-110, >= 52 px dokunma alanı, >= 4.5:1 karşıtlık ve tablet CSS kuralları
 {
   const istJs = oku(js, "istasyon.js");
   const okHesap = oku(js, "okutmaHesap.js");
+  const gozPanelJs = oku(js, "gozPanel.js");
   const stil = oku(web, "stil.css");
   const sw = oku(yag, "sw.js");
   const mimari = oku(kok, "docs/yaghane-mimari.md");
@@ -856,8 +1067,12 @@ function kurulum({
   esit(SURUM, "zs-110", "surum.js zs-110");
   check(sw.includes('const SURUM = "zs-110";'), "sw.js zs-110");
   check(mimari.includes("## YD70-C"), "docs/yaghane-mimari.md YD70-C bölümü eklendi");
-  check(!/innerHTML|outerHTML|insertAdjacentHTML|\.style\.|setAttribute\("style"/.test(istJs + okHesap), "CSP: satır içi stil ve innerHTML yok");
+  check(!/innerHTML|outerHTML|insertAdjacentHTML|\.style\.|setAttribute\("style"/.test(istJs + okHesap + gozPanelJs), "CSP: satır içi stil ve innerHTML yok");
   check(!/console\.|fetch\(|XMLHttpRequest|sendBeacon/.test(istJs + okHesap), "doğrudan ağ ya da günlük çağrısı yok");
+  check(stil.includes(".istasyon.tablet-cift .istasyon-sol") && stil.includes(".istasyon.tablet-cift .istasyon-sag"), "tablet iki sütun CSS kuralları var");
+  check(stil.includes(".istasyon.tablet-cift .usta-sec") && stil.includes('[data-mod="havuz"]') && stil.includes('[data-mod="malaksor"]'), "tablette Havuz/Malaksör geçiş düğmeleri gizlenir");
+  check(stil.includes(".istasyon.havuz-genis") && stil.includes("max-width: 720px"), "göz kapalıyken ortalanmış geniş düzen CSS kuralı var");
+  check(stil.includes("@media (min-width: 1024px)") && stil.includes("repeat(4, minmax(0, 1fr))") && stil.includes("repeat(2, minmax(0, 1fr))"), "1280×800 4×2 ve 800×1280 2×4 CSS kuralları var");
 
   // Dokunma alanları >= 52 px
   for (const kural of [".havuz-satir", ".havuz-al-dugme", ".havuz-don-dugme", ".havuz-geri-dugme", ".havuz-okut-dugme", ".havuz-aday-sec button"]) {

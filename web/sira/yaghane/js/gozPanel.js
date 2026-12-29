@@ -953,28 +953,50 @@ export function gozPanelVerisi(veri) {
 }
 
 export function ustaAc(ekran, yardim, ses) {
-  durum.usta = { ses, ekran };
   durum.yardim = yardim;
+  durum.ozetGorunur = true;
+  if (durum.usta && durum.kap) {
+    durum.usta.ses = ses;
+    durum.usta.ekran = ekran;
+    const ust = durum.kap.parentElement || durum.kap.parentNode;
+    if (ust !== ekran) {
+      ekran.prepend(durum.kap);
+    }
+    void gozPanelVerisi(yardim.veri());
+    return;
+  }
+  durum.usta = { ses, ekran };
   durum.kap = el("div", "usta-icerik");
   ekran.prepend(durum.kap);
-  durum.ozetGorunur = true;
-  window.addEventListener("online", ciz);
-  window.addEventListener("offline", ciz);
+  if (!durum.ustaDinleyici) {
+    window.addEventListener("online", ciz);
+    window.addEventListener("offline", ciz);
+    durum.ustaDinleyici = true;
+  }
   void gozPanelVerisi(yardim.veri());
 }
 
-export function ustaKapat() {
+export function ustaKapat(secenek = {}) {
   if (!durum.usta) {
     return;
   }
   clearTimeout(durum.saat);
+  durum.saat = null;
   durum.cizimNo++;
+  if (durum.kap && typeof durum.kap.remove === "function") {
+    durum.kap.remove();
+  }
   durum.kap = null;
   durum.usta = null;
-  durum.soru = null;
-  durum.degistir = false;
-  window.removeEventListener("online", ciz);
-  window.removeEventListener("offline", ciz);
+  if (!secenek.durumuKoru) {
+    durum.soru = null;
+    durum.degistir = false;
+  }
+  if (durum.ustaDinleyici) {
+    window.removeEventListener("online", ciz);
+    window.removeEventListener("offline", ciz);
+    durum.ustaDinleyici = false;
+  }
 }
 
 function gidenBasligi(kap, isler, giden, goz) {
@@ -1232,6 +1254,7 @@ function ustaCiz(kap, goz, isler, giden, salt, secenekler) {
   while (panel.kartlar.length > goz.adet) {
     panel.kartlar.pop().kart.remove();
   }
+  panel.izgara.dataset.gozAdet = String(goz.adet);
   for (let no = 1; no <= goz.adet; no++) {
     if (!panel.kartlar[no - 1]) {
       const d = ustaKartKur(no);
