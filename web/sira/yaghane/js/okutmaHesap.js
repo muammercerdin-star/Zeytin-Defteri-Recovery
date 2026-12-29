@@ -5,6 +5,7 @@
 
 import { gununBiteni } from "./gunHesap.js";
 import { sayiOku } from "./kantar.js";
+import { KAP_ADI, satirKg } from "./ortak.js";
 
 export const ISTASYONLAR = ["liste", "havuz", "malaksor", "dolum"];
 export const ISTASYON_ANAHTARI = "zd_istasyon";
@@ -96,12 +97,151 @@ export function havuzKarari(sira, satir) {
   return { tur: "baslat", onunde: onundekiler(sira, satir) };
 }
 
-/** Önünde bekleyen uyarısı: "Önünde 2 kişi var (ilk sıra: 21). Yine de 23 numarayı başlatayım mı?" */
-export function onundeUyarisi(satir, onunde) {
+/** Anahtarsız cihazda veya çözülemeyen adda gösterilen yedek etiket: "Sıra 12 · Kod 1234". */
+export function havuzYedekAd(satir) {
+  const no = satir && satir.sira_no ? satir.sira_no : "–";
+  const kod = satir && satir.kod ? satir.kod : "····";
+  return "Sıra " + no + " · Kod " + kod;
+}
+
+/** Havuz ekranı için kap ve adet yazısı (dört kap türü; adet bilinmiyorsa yalnız kap türü). */
+export function havuzKapYazisi(satir) {
+  if (!satir) {
+    return "";
+  }
+  const tur = Object.hasOwn(KAP_ADI, satir.kap) ? KAP_ADI[satir.kap] : "";
+  if (!tur) {
+    return "";
+  }
+  const adet = Number(satir.kasa);
+  if (satir.kap !== "dokme" && Number.isFinite(adet) && adet > 0) {
+    return adet + " " + tur;
+  }
+  return tur;
+}
+
+/** Havuz ekranı için kap/adet · kilo (brüt/net) yazısı. */
+export function havuzKapKiloYazisi(satir) {
+  if (!satir) {
+    return "";
+  }
+  const kap = havuzKapYazisi(satir);
+  const kilo = satirKg(satir);
+  return [kap, kilo].filter(Boolean).join(" · ");
+}
+
+/** Ad karşılaştırması için normalize edilmiş Türkçe küçük harf. */
+export function normalAd(ad) {
+  return String(ad || "").trim().replace(/\s+/g, " ").toLocaleLowerCase("tr-TR");
+}
+
+/**
+ * Havuz canlı listesindeki bekleyenler (konum sırasıyla):
+ * - yerelListe'de durum === "sirada" olanlar (gonderilecek: false),
+ * - veriSira'da durum === "sirada" olup çevrimdışı kuyrukla yerelListe'de "isleniyor" + bekliyor olanlar (gonderilecek: true).
+ */
+export function havuzBekleyenler(veriSira, yerelListe) {
+  const yerel = Array.isArray(yerelListe) ? yerelListe : [];
+  const ham = Array.isArray(veriSira) ? veriSira : [];
+  const yerelHarita = new Map();
+  for (const s of yerel) {
+    if (s && s.id !== undefined && s.id !== null) {
+      yerelHarita.set(s.id, s);
+    }
+  }
+  const sonuc = [];
+  const eklenen = new Set();
+  for (const s of yerel) {
+    if (s && s.durum === "sirada") {
+      sonuc.push({ satir: s, gonderilecek: false });
+      eklenen.add(s.id);
+    }
+  }
+  for (const s of ham) {
+    if (!s || s.durum !== "sirada" || eklenen.has(s.id)) {
+      continue;
+    }
+    const y = yerelHarita.get(s.id);
+    if (y && y.durum === "isleniyor" && y.bekliyor) {
+      sonuc.push({ satir: s, gonderilecek: true });
+      eklenen.add(s.id);
+    }
+  }
+  sonuc.sort((a, b) => Number(a.satir.konum) - Number(b.satir.konum) || Number(a.satir.id) - Number(b.satir.id));
+  return sonuc;
+}
+
+/** Bekleyenler içinde birden çok geçen normalize adların kümesi (yer ve plaka eklemek için). */
+export function ayniAdKumesi(ogeler, adGetir) {
+  const sayim = new Map();
+  const liste = Array.isArray(ogeler) ? ogeler : [];
+  for (const o of liste) {
+    const s = o && o.satir ? o.satir : o;
+    if (!s) {
+      continue;
+    }
+    const raw = typeof adGetir === "function" ? adGetir(s) : adGetir instanceof Map ? adGetir.get(s.id) : "";
+    const norm = normalAd(raw);
+    if (!norm) {
+      continue;
+    }
+    sayim.set(norm, (sayim.get(norm) || 0) + 1);
+  }
+  const coklu = new Set();
+  for (const [ad, n] of sayim) {
+    if (n > 1) {
+      coklu.add(ad);
+    }
+  }
+  return coklu;
+}
+
+/** Geri alınabilir (30 dk içi, teslim/iptal edilmemiş) döküldü işaretli satırlar. */
+export function havuzGeriDokuldu(veriSira, simdi) {
+  const liste = Array.isArray(veriSira) ? veriSira : [];
+  return liste.filter((s) =>
+    s &&
+    s.dokuldu_ms != null &&
+    !s.teslim &&
+    !s.teslim_edildi &&
+    s.durum !== "iptal" &&
+    simdi - s.dokuldu_ms <= 1800000
+  );
+}
+
+function uyariAdOku(adlar, satir) {
+  if (!adlar || !satir) {
+    return "";
+  }
+  if (adlar instanceof Map) {
+    return String(adlar.get(satir.id) || "").trim();
+  }
+  if (typeof adlar === "function") {
+    return String(adlar(satir) || "").trim();
+  }
+  return String(adlar[satir.id] || "").trim();
+}
+
+/**
+ * Önünde bekleyen uyarısı.
+ * İsim verilmezse: "Önünde 2 kişi var (ilk sıra: 21). Yine de 23 numarayı başlatayım mı?"
+ * İsim varsa isimle gösterir.
+ */
+export function onundeUyarisi(satir, onunde, adlar = null) {
   if (!onunde || onunde.length === 0) {
     return "";
   }
-  return "Önünde " + onunde.length + " kişi var (ilk sıra: " + (onunde[0].sira_no || "–") + "). Yine de " + (satir.sira_no || "–") + " numarayı başlatayım mı?";
+  const ilk = onunde[0];
+  const ilkNo = ilk.sira_no || "–";
+  const satirNo = satir.sira_no || "–";
+  const ilkAd = uyariAdOku(adlar, ilk);
+  const satirAd = uyariAdOku(adlar, satir);
+  if (!ilkAd && !satirAd) {
+    return "Önünde " + onunde.length + " kişi var (ilk sıra: " + ilkNo + "). Yine de " + satirNo + " numarayı başlatayım mı?";
+  }
+  const ilkYazi = ilkAd ? ilkAd + " (Sıra " + ilkNo + ")" : "Sıra " + ilkNo;
+  const satirYazi = satirAd ? satirAd + " için" : satirNo + " numarayı";
+  return "Önünde " + onunde.length + " kişi var (ilk sıra: " + ilkYazi + "). Yine de " + satirYazi + " başlatayım mı?";
 }
 
 /**

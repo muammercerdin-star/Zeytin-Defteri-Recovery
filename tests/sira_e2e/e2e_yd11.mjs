@@ -168,9 +168,11 @@ try {
   const havuz = await davetVeEsle(patron, havuzCtx, "Havuz tableti 1", "havuz");
   const havuzAnahtar = await havuz.evaluate(() => window.localStorage.getItem("zs_anahtar_ornekyaghane"));
   check(havuzAnahtar === parola, "havuz cihazı anahtarı aldı");
-  await havuz.waitForSelector("#istasyon input");
-  await havuz.fill("#istasyon input", mBody.kod);
-  await havuz.press("#istasyon input", "Enter");
+  await havuz.waitForSelector("#havuz-okut-ac");
+  await havuz.click("#havuz-okut-ac");
+  await havuz.waitForSelector("#istasyon .okutma-giris");
+  await havuz.fill("#istasyon .okutma-giris", mBody.kod);
+  await havuz.press("#istasyon .okutma-giris", "Enter");
   await havuz.waitForSelector(".havuz-kimlik .istasyon-ad");
   await havuz.waitForFunction(() => document.querySelector(".havuz-kimlik .istasyon-ad")?.textContent === "Ayşe Demir");
   check(await havuz.isVisible(".havuz-kimlik"), "okutulan müşteri adı görünür");
@@ -178,6 +180,8 @@ try {
   // Uygulama dosyaları yerel sunucudan, günlük liste yalnız cihaz deposundan.
   await havuz.route("**/api/yaghane/gun", route => route.abort());
   await havuz.reload();
+  await havuz.waitForSelector("#havuz-okut-ac");
+  await havuz.click("#havuz-okut-ac");
   await havuz.waitForSelector("#istasyon .okutma-giris");
   await havuz.fill("#istasyon .okutma-giris", mBody.token);
   await havuz.press("#istasyon .okutma-giris", "Enter");

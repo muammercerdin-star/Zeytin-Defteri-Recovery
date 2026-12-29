@@ -345,7 +345,14 @@ function kurulum(ayar, depo, liste, yenile, ek = {}) {
   return { ...dom, ist, islemler, veri };
 }
 function okut(metin) {
-  const giris = document.querySelector(".okutma-giris");
+  let giris = document.querySelector(".okutma-giris");
+  if (!giris) {
+    const ac = dugmeBul("Fiş okut ya da kod yaz");
+    if (ac) {
+      ac.tikla();
+      giris = document.querySelector(".okutma-giris");
+    }
+  }
   giris.value = metin;
   giris.parentNode.tetikle("submit");
 }
@@ -450,9 +457,10 @@ function dugmeBul(metin) {
   esit(basili, ["Liste"], "varsayılan seçim Liste");
   check(document.getElementById("istasyon").classList.contains("gizli"), "Liste'de istasyon ekranı gizli (bugünkü liste)");
   esit(k.main.children[1].id, "istasyon-sec", "seçici başlığın hemen altında");
-  // Havuz moduna geç: okutma kutusu, okut → başlat
+  // Havuz moduna geç: isimli canlı liste (ekran klavyesi açacak input yok), Fiş okut → başlat
   sec.tumu().find((o) => o.textContent === "Havuz").tikla();
   check(!document.getElementById("istasyon").classList.contains("gizli") && k.body.classList.contains("istasyon-acik"), "Havuz: tam ekran açılır");
+  check(Boolean(document.getElementById("havuz-okut-ac")) && !document.querySelector(".okutma-giris"), "Havuz: canlı liste ile açılır, otomatik input yok");
   okut("1021");
   esit(k.islemler.map((x) => [x.tur, x.id, x.govde]), [["baslat", 21, {}]], "havuz: kodla okut → mevcut başlat (tek havuz, göz kapalı: seçim yok)");
   check(document.getElementById("istasyon").textContent.includes("Sıra 21 — işleme alındı"), "büyük yeşil kart");
@@ -512,6 +520,7 @@ function dugmeBul(metin) {
   const k = kurulum(ayar, bellekDepo({ zd_istasyon: "dolum" }), liste);
   k.ist.ciz();
   check(document.getElementById("istasyon").textContent.includes("Dolum istasyonu"), "dolum ekranı");
+  check(Boolean(document.querySelector(".okutma-giris")), "dolum: doğrudan okutma kutusu açılır");
   okut("1051");
   const ekran = document.getElementById("istasyon");
   check(ekran.textContent.includes("Sıra 51") && ekran.textContent.includes("Kod 1051"), "dolum kartı: sıra ve kod");

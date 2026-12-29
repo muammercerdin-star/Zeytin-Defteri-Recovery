@@ -1323,6 +1323,8 @@ try {
   await hav.waitForSelector("#istasyon-sec");
   check(await hav.evaluate(() => document.querySelector("#istasyon-sec [aria-pressed=true]").textContent === "Liste"), "YD3 tablet varsayılanı Liste");
   await hav.click("#istasyon-sec button:has-text(\"Havuz\")");
+  await hav.waitForSelector("#istasyon:not(.gizli) #havuz-okut-ac");
+  await hav.click("#havuz-okut-ac");
   await hav.waitForSelector("#istasyon:not(.gizli) .okutma-giris");
   await hav.fill("#istasyon .okutma-giris", e1.kod);
   await hav.press("#istasyon .okutma-giris", "Enter");
@@ -1336,6 +1338,9 @@ try {
   const baslama = (await siraSatiri(e1.kod)).baslama;
   // Aynı etiket ikinci kez: hiçbir şey değişmez
   await hav.click("#istasyon button:has-text(\"Sonraki\")");
+  await hav.waitForSelector("#havuz-okut-ac");
+  await hav.click("#havuz-okut-ac");
+  await hav.waitForSelector("#istasyon .okutma-giris");
   await hav.fill("#istasyon .okutma-giris", e1.kod);
   await hav.press("#istasyon .okutma-giris", "Enter");
   await hav.waitForFunction(() => document.getElementById("istasyon").textContent.includes("zaten işlemde"));
