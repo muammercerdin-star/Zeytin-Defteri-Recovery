@@ -4,6 +4,7 @@
 // - Tek ekran çift sütun #kantar istasyonu: Sol (1. Tartım · Giriş/Brüt) + Sağ (2. Tartım · Açık Tartımlar)
 // - Ayarlar → kantar_acik=0 iken gizlidir; mevcut elle kilo girişi birebir korunur.
 // CSP: satır içi stil ve HTML yok; plaka bu cihazda fabrika anahtarıyla şifrelenir/çözülür, depoya yazılmaz.
+import { bosCagrilari } from "./kantarIstasyonHesap.js";
 import { adSifrele, maskeSifrele, plakaCoz } from "./anahtar.js";
 import { ureticiAra } from "./cari.js";
 import { cihazModulBayraklariOku } from "./cihazEkran.js";
@@ -1228,6 +1229,7 @@ export function kantarSatirFormuGetir(s) {
     try {
       const r = await api("/api/yaghane/sira/" + s.id + "/tartim", "POST", {
         op_id: islemKimligi(),
+        beklenen_brut_kg: s.brut_kg,
         dara_kg: d,
         tartim_kaynak: daraKaynak,
       }).catch(() => null);
@@ -2414,6 +2416,13 @@ function destekOturumuMu() {
   return Boolean(kp.veri && kp.veri.destek);
 }
 
+function siraDarasiSec(id) {
+  kp.seciliAcikId = id;
+  kp.acikOdakBekliyor = id != null;
+  kabulDarasiniKapat();
+  kantarSayfasiCiz(true);
+}
+
 function bekleyenSatirKarti(s, secili) {
   const kart = el("article", "panel-kantar-acik-kart" + (secili ? " secili" : ""));
   kart.dataset.siraId = String(s.id);
@@ -2428,12 +2437,7 @@ function bekleyenSatirKarti(s, secili) {
     brutKg: s.brut_kg,
     gelis: s.gelis,
     secili,
-    onDara: () => {
-      kp.seciliAcikId = secili ? null : s.id;
-      kp.acikOdakBekliyor = !secili;
-      kabulDarasiniKapat();
-      kantarSayfasiCiz(true);
-    },
+    onDara: () => siraDarasiSec(secili ? null : s.id),
   }));
 
   if (!secili) {
@@ -2481,6 +2485,7 @@ function bekleyenSatirKarti(s, secili) {
     gonder: async (d, daraKaynak) => {
       const govde = {
         op_id: islemKimligi(),
+        beklenen_brut_kg: s.brut_kg,
         dara_kg: d,
         tartim_kaynak: daraKaynak,
       };
@@ -2703,6 +2708,30 @@ function bekleyenFiltreEslesir(x, aranan) {
 }
 
 /** YD21 (B3): tek liste "Boş dönüşü beklenen araçlar (M)" + altta ayrı küçük grup "İsim bekleyenler". */
+const duyurulanlar = new Set();
+
+export function bosCagriEkle(kap, veri, plakaOf, adOf, ac) {
+  if (!veri?.sira || destekOturumuMu()) {
+    return;
+  }
+  let yeni = false;
+  for (const s of bosCagrilari(veri.sira)) {
+    const no = "Sıra " + s.sira_no;
+    const dk = Math.max(0, Math.floor(((veri.simdi || Date.now()) - s.dokuldu_ms) / 60000));
+    const btn = dugme("", "bos-cagri", () => ac(s));
+    btn.append(el("strong", "", (plakaOf(s) || no) + " boş tartıma geliyor"));
+    btn.append(el("small", "", [adOf(s), no, dk + " dk önce"].filter(Boolean).join(" · ")));
+    kap.append(btn);
+    if (!duyurulanlar.has(s.id)) {
+      duyurulanlar.add(s.id);
+      yeni = true;
+    }
+  }
+  if (yeni) {
+    sesCal("kararli");
+  }
+}
+
 function acikTartimlarKarti() {
   const kart = el("section", "kart panel-kantar-kart panel-kantar-aciklar");
   kart.id = "kantar-bekleyenler";
@@ -2926,6 +2955,11 @@ function kantarSayfasiCiz(zorla = false) {
   }
   kap.textContent = "";
   kap.classList.add("kantar-sade");
+  bosCagriEkle(kap, kp.veri, kantarPlakasi, acikSatirAd, s => {
+    kp.acikAra = "";
+    siraDarasiSec(s.id);
+    $("kantar-bekleyenler")?.scrollIntoView();
+  });
   kap.append(gostergeKarti());
   if (kp.veri) {
     kap.append(bugunSeridi());

@@ -68,6 +68,7 @@ import { sunucuHataKodu } from "./hataKodlari.mjs";
 import { d1SinirYakala, kotaBildirimBagla, kotaBosaltPlanla, kotaDbSar, kotaIstekArtir, sayacBekleyen, sayacIstekArtir } from "./kota.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 import { DESTEK_ADI_LIKE, destekCikisKaydi, destekGovdeDenetle, destekGunAlani, destekIslemiKaydet, destekIslemleri, destekIstegi, destekIzniYaz, destekKapisi, destekKullanicisiMi, webSurum } from "./destek.mjs";
+import { gocHavuzVar } from "./sema.mjs";
 import { havuzGunu, havuzSonucu } from "./havuz.mjs";
 import { etagEslesirMi, gunEtagHesapla, veriSurumArtir, veriSurumSorgusu } from "./surum.mjs";
 import { gecmisGunOzetleriOku, sezonRandimanHesaplaBellek, siraGunOzetGuncelle } from "./ozet.mjs";
@@ -352,6 +353,9 @@ async function gorunenSatirlar(db, o, gun, ekHarita = null) {
     (await istasyonSutunlari(db, ""));
   const ekler = [];
   if (ekHarita) {
+    if (await gocHavuzVar(db)) {
+      alanlar += ", dokuldu_ms, havuz_rev";
+    }
     if (await gocKantarVar(db)) {
       ekler.push(...EK_KANTAR_ALANLARI);
     }
@@ -1047,6 +1051,66 @@ function patronIteleGuvenli(env, ctx, yaghaneId, simdi, kod) {
 
 // ===================================================================== İŞLEMLER (çevrimdışı kuyruk: op_id ile tek sefer)
 
+async function havuzSifirla(db) {
+  return await gocHavuzVar(db) ? ", dokuldu_ms=NULL, havuz_rev=havuz_rev+1" : "";
+}
+
+async function havuzIsareti(request, env, simdi, id, geri) {
+  const o = await oturumGerekli(request, env, simdi);
+  if (o.destek || (o.cihaz_rol && !["ofis", "havuz"].includes(o.cihaz_rol))) {
+    throw new Hata(403, "YETKI_YOK", "Bu işlem havuz ve ofise açık.");
+  }
+  const db = env.DB;
+  if (!(await gocHavuzVar(db))) {
+    throw new Hata(503, "GOC_GEREKLI", "Havuz işareti henüz hazır değil.");
+  }
+  const veri = await govdeOku(request);
+  const op = opOku(veri.op_id);
+  const { baslama, havuz_rev, dokuldu_ms } = veri;
+  if (!Number.isSafeInteger(baslama) || !Number.isSafeInteger(havuz_rev) || havuz_rev < 0 ||
+      (geri && !Number.isSafeInteger(dokuldu_ms)) || Object.keys(veri).length !== (geri ? 4 : 3)) {
+    throw new Hata(400, "GECERSIZ_ISTEK", "Havuz bilgilerini yenileyin.");
+  }
+  const y = o.yaghane_id;
+  const sonuc = {
+    id, baslama, havuz_rev: havuz_rev + 1, dokuldu_ms: geri ? null : simdi,
+    islem: geri ? "dokuldu/geri" : "dokuldu",
+  };
+  const kosul = geri
+    ? "durum IN ('isleniyor','bitti') AND dokuldu_ms=? AND dokuldu_ms>=?"
+    : "durum='isleniyor' AND dokuldu_ms IS NULL";
+  const bag = geri ? [dokuldu_ms, simdi - 1800000] : [];
+  // Koşul tutmazsa durum NOT NULL kısıtı tüm batch'i geri alır.
+  const yazilar = [
+    db.prepare(
+      "INSERT INTO islem_kaydi (yaghane_id, op_id, durum, sonuc, zaman) " +
+      "VALUES (?, ?, (SELECT 200 FROM sira WHERE id=? AND yaghane_id=? AND baslama=? " +
+      "AND havuz_rev=? AND teslim IS NULL AND " + kosul + "), ?, ?)"
+    ).bind(y, op, id, y, baslama, havuz_rev, ...bag, JSON.stringify({ ...sonuc, gorulen: dokuldu_ms }), simdi),
+    db.prepare("UPDATE sira SET dokuldu_ms=?, havuz_rev=havuz_rev+1 WHERE id=? AND yaghane_id=?")
+      .bind(sonuc.dokuldu_ms, id, y),
+  ];
+  const surum = await veriSurumSorgusu(db, y);
+  if (surum) {
+    yazilar.push(surum);
+  }
+  try {
+    await db.batch(yazilar);
+  } catch (e) {
+    if (!/constraint failed.*islem_kaydi/i.test(e.message)) {
+      throw e;
+    }
+    const kayit = await db.prepare("SELECT sonuc FROM islem_kaydi WHERE yaghane_id=? AND op_id=?").bind(y, op).first();
+    const { gorulen, ...eski } = JSON.parse(kayit?.sonuc || "{}");
+    if (eski.id === id && eski.baslama === baslama && eski.islem === sonuc.islem &&
+        eski.havuz_rev === sonuc.havuz_rev && gorulen === dokuldu_ms) {
+      return json(havuzSonucu(o, { ...eski, tekrar: true }), 200);
+    }
+    throw new Hata(409, "CAKISMA", "Havuz kaydı değişti veya geri alma süresi doldu. Listeyi yenileyin.");
+  }
+  return json(havuzSonucu(o, sonuc), 200);
+}
+
 async function tekSefer(env, o, veri, simdi, is) {
   const op = veri.op_id;
   if (typeof op !== "string" || !OP_DESENI.test(op)) {
@@ -1056,7 +1120,11 @@ async function tekSefer(env, o, veri, simdi, is) {
     .bind(o.yaghane_id, op)
     .first();
   if (once) {
-    return json(havuzSonucu(o, { ...JSON.parse(once.sonuc), tekrar: true }), Number(once.durum));
+    const onceki = JSON.parse(once.sonuc);
+    if (onceki.islem === "dokuldu" || onceki.islem === "dokuldu/geri") {
+      throw new Hata(409, "CAKISMA", "İşlem kimliği başka bir işte kullanıldı.");
+    }
+    return json(havuzSonucu(o, { ...onceki, tekrar: true }), Number(once.durum));
   }
   let durum = 200;
   let sonuc;
@@ -3028,12 +3096,13 @@ async function durumIslemi(request, env, simdi, id, islem, ctx) {
         hatKosulu += " AND konum = ? AND kg = ? AND (SELECT COUNT(*) FROM sira h WHERE h.yaghane_id = sira.yaghane_id AND h.durum = 'sirada' AND h.konum < sira.konum) = ?";
         hatBag.push(veri.konum, veri.kg, veri.onunde);
       }
+      const temizle = await havuzSifirla(env.DB);
       const r = yer
         ? await env.DB.prepare(
-            "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
+            "UPDATE sira SET durum = 'isleniyor', baslama = ?, havuz_no = ?, goz_no = ?" + temizle + " WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
           ).bind(simdi, yer.havuz_no, yer.goz_no, id, o.yaghane_id, ...hatBag).run()
         : await env.DB.prepare(
-            "UPDATE sira SET durum = 'isleniyor', baslama = ? WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
+            "UPDATE sira SET durum = 'isleniyor', baslama = ?" + temizle + " WHERE id = ? AND yaghane_id = ? AND durum = 'sirada'" + hatKosulu
           ).bind(simdi, id, o.yaghane_id, ...hatBag).run();
       if (r.meta.changes !== 1) {
         const once = await satirGetir(env.DB, o, id);
@@ -4226,7 +4295,7 @@ async function geriAl(env, o, veri, id, simdi) {
     yeni = "sirada";
     // YD17 (M2): yanlış başlatma geri alınınca biriken duraklama süresi de sıfırlanır (yeniden başlatmaya taşınmaz).
     const durakSifir = (await gocDurakla2Var(env.DB)) ? ", durak_ms = 0" : "";
-    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL" + durakSifir + " WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
+    sql = "UPDATE sira SET durum = 'sirada', baslama = NULL" + await havuzSifirla(env.DB) + durakSifir + " WHERE id = ? AND yaghane_id = ? AND durum = 'isleniyor'";
   }
   const bag = [id, o.yaghane_id];
   const yagSil = veri.yag_sil === true && o.rol === "ofis" && veri.hizli !== true;
@@ -5428,6 +5497,10 @@ async function apiYonlendir(request, env, ctx, simdi, rawDb = null) {
     });
     if (izCevap) {
       return izCevap;
+    }
+    const dokuldu = /^\/api\/yaghane\/sira\/([0-9]{1,12})\/dokuldu(\/geri)?$/.exec(yol);
+    if (dokuldu && yontem === "POST") {
+      return await havuzIsareti(request, env, simdi, Number(dokuldu[1]), Boolean(dokuldu[2]));
     }
     const gozCevap = await gozIstegi(yol, yontem, request, env, simdi, {
       Hata,

@@ -436,9 +436,19 @@ export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
     throw new KantarHata(400, "GECERSIZ_ISTEK", "Net zeytin kilosu yazılan yağdan az olamaz.");
   }
   await kiloCariKoru(env.DB, o.yaghane_id, id, s.kg, netKg);
-  await env.DB.prepare(
-    "UPDATE sira SET kg = ?, brut_kg = ?, ara_kg = ?, dara_kg = ?, plaka_sifreli = ?, tartim_kaynak = ? WHERE id = ? AND yaghane_id = ?"
-  ).bind(netKg, brut, ara, dara, plaka, kaynak, id, o.yaghane_id).run();
+  const ilkDara = s.brut_kg != null && veri.dara_kg != null && dara != null;
+  if (ilkDara && (s.dara_kg != null || Number(veri.beklenen_brut_kg ?? brut) !== Number(s.brut_kg))) {
+    throw new KantarHata(409, "CAKISMA", "Dara zaten alındı veya brüt değişti. Listeyi yenileyin.");
+  }
+  const kosul = ilkDara ? " AND dara_kg IS NULL AND brut_kg = ?" : " AND dara_kg IS ? AND brut_kg IS ?";
+  const bag = ilkDara ? [s.brut_kg] : [s.dara_kg, s.brut_kg];
+  const yazim = await env.DB.prepare(
+    "UPDATE sira SET kg = ?, brut_kg = ?, ara_kg = ?, dara_kg = ?, plaka_sifreli = ?, tartim_kaynak = ? " +
+    "WHERE id = ? AND yaghane_id = ? AND teslim IS NULL AND durum <> 'iptal'" + kosul
+  ).bind(netKg, brut, ara, dara, plaka, kaynak, id, o.yaghane_id, ...bag).run();
+  if (yazim.meta.changes !== 1) {
+    throw new KantarHata(409, "CAKISMA", "Dara zaten alındı veya brüt değişti. Listeyi yenileyin.");
+  }
   if (adDegisti) {
     await env.DB.prepare("UPDATE sira SET ad_sifreli = ? WHERE id = ? AND yaghane_id = ?")
       .bind(adSifreli, id, o.yaghane_id)

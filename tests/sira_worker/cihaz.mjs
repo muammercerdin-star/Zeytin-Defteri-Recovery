@@ -684,6 +684,8 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, eski = false, kisaAd = 
   const bas2 = o.zaman();
   esit((await post(is1 + "/goz/doldur", { baslama: bas1, goz_no: 1 })).status, 200, "YD70-B1 havuz doldur 1");
   esit((await post(is2 + "/goz/doldur", { baslama: bas2, goz_no: 2 })).status, 200, "YD70-B1 havuz doldur 2");
+  const dokuldu = await post(is1 + "/dokuldu", { baslama: bas1, havuz_rev: 1 });
+  esit([dokuldu.status, dokuldu.body.havuz_rev, dokuldu.body.dokuldu_ms], [200, 2, bas1], "havuz işaretler");
   const yagOp = op();
   const yag1 = await post(is1 + "/goz/yag", { baslama: bas1, goz_no: 1, op_id: yagOp });
   esit([yag1.status, yag1.body.islem, yag1.body.goz_no], [200, "yag", 1], "YD70-B1 havuz cihazı goz/yag 200");
@@ -702,6 +704,8 @@ async function cihazEsle(o, patronCerez, { ad, rol, sir, eski = false, kisaAd = 
     : Object.entries(x).every(([k, v]) => !yasakAlan.test(k) && temizMi(v));
   const havuzGun = await o.cagir("/api/yaghane/gun", "GET", undefined, cHavuz.cerez);
   esit(havuzGun.status, 200, "YD70-B1 havuz /gun 200");
+  check(temizMi(dokuldu.body), "işaret yanıtında yasak alan yok");
+  esit(havuzGun.body.sira.find(s => s.id === is1)?.dokuldu_ms, bas1, "cihaz gününde işaret");
   check(temizMi(havuzGun.body) && havuzGun.body.goz.yag === true, "YD70-B1 havuz /gun yasak alan yok ve goz.yag true");
   check(havuzGun.body.goz.atama.find(x => x.goz_no === 1)?.yag_ms > 0, "YD70-B1 havuz /gun yag_ms taşır");
   check(temizMi(yag1.body) && temizMi(yag2.body), "YD70-B1 havuz goz/yag yanıtları yasak alan taşımaz");

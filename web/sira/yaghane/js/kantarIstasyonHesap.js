@@ -6,6 +6,7 @@ import {
   boxDaraHesapla,
   sonYerOnerileri,
   tumDaraBekleyenler,
+  satirDaraBekliyorMu,
 } from "./kabulHesap.js";
 import { farkTartimHesapla } from "./aracHesap.js";
 import { bugunOzeti } from "./kantarBekleyen.js";
@@ -693,4 +694,22 @@ export function k2TasinanEslesirMi(yeniK2, tasinan) {
   const eskiAkis = tasinan.akis === "parcali" ? "parcali" : "dokme";
   const yeniAkis = yeniK2.akis === "parcali" ? "parcali" : "dokme";
   return eskiPlaka === yeniPlaka && eskiAkis === yeniAkis;
+}
+
+export function bosCagrilari(sira = []) {
+  return sira.filter(s => s.dokuldu_ms != null && s.durum !== "iptal" &&
+    s.teslim == null && satirDaraBekliyorMu(s)).sort((a, b) => a.dokuldu_ms - b.dokuldu_ms);
+}
+
+export function kayitliBosKg(araclar, plaka, brut) {
+  const anahtar = plakaAnahtar(plaka);
+  if (!anahtar) {
+    return null;
+  }
+  const uygun = araclar.filter(a => !a.cozulemedi && plakaAnahtar(a.plaka) === anahtar);
+  if (uygun.length !== 1 || !(uygun[0].bos_kg > 0)) {
+    return null;
+  }
+  const kontrol = daraOnayKontrol(brut, uygun[0].bos_kg);
+  return kontrol.gecerli ? kontrol.daraKg : null;
 }

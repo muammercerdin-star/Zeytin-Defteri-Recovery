@@ -200,6 +200,10 @@ esit(azNet.status, 400, "2. tartım sonucu yazılan yağdan (500 kg) az olamaz (
 
 const olayOnce = await sayi("SELECT COUNT(*) AS n FROM olay WHERE kod = 'KILO_DEGISTI'");
 const daraOp = op();
+const gecDara = await istek("POST", "/api/yaghane/sira/" + brutTek.body.id + "/tartim", {
+  op_id: op(), dara_kg: 2000, beklenen_brut_kg: 2900,
+}, O);
+esit(gecDara.status, 409, "eski brütle dara yazılmaz");
 const tartim2 = await istek("POST", "/api/yaghane/sira/" + brutTek.body.id + "/tartim", {
   op_id: daraOp,
   dara_kg: 2050,
@@ -207,6 +211,10 @@ const tartim2 = await istek("POST", "/api/yaghane/sira/" + brutTek.body.id + "/t
 }, O);
 esit([tartim2.status, tartim2.body.kg, tartim2.body.brut_kg, tartim2.body.dara_kg, tartim2.body.tartim_kaynak],
   [200, 750, 2800, 2050, "KANTAR"], "2. tartım net kiloyu kesinleştirir");
+const ikinciDara = await istek("POST", "/api/yaghane/sira/" + brutTek.body.id + "/tartim", {
+  op_id: op(), dara_kg: 2000,
+}, O);
+esit(ikinciDara.status, 409, "diğer cihaz darayı ezemez");
 const tartimTekrar = await istek("POST", "/api/yaghane/sira/" + brutTek.body.id + "/tartim", {
   op_id: daraOp,
   dara_kg: 1999,

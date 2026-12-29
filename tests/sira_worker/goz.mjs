@@ -835,6 +835,9 @@ for (const goc of [false, true]) {
   {
     const eY = await ortamKur();
     eY.db.exec("ALTER TABLE sira DROP COLUMN dokuldu_ms");
+    sutunOnbellegiSifirla();
+    const eksik = await eY.istek("POST", yol + "sira/1/dokuldu", {}, eY.O1);
+    esit(eksik.status, 503, "tek havuz sütunu yeterli değil");
     eY.db.exec("ALTER TABLE sira DROP COLUMN havuz_rev");
     eY.db.exec(readFileSync(join(dir, "goc-goz-akis.sql"), "utf8"));
     eY.db.exec("ALTER TABLE goz_gecmis ADD COLUMN yag_ms INTEGER");
@@ -862,6 +865,9 @@ for (const goc of [false, true]) {
   // 5e) Cihaz rol izinleri ve destek yasağı
   const yagYol = "/api/yaghane/sira/" + a.id + "/goz/yag";
   for (const rol of ["ofis", "havuz", "dolum", "kantar", "tv"]) {
+    for (const son of ["dokuldu", "dokuldu/geri"]) {
+      esit(cihazIzinli(rol, yol + "sira/" + a.id + "/" + son, "POST"), ["ofis", "havuz"].includes(rol), rol + son);
+    }
     esit(cihazIzinli(rol, yagYol, "POST"), rol === "ofis" || rol === "havuz", "cihazIzinli " + rol + " goz/yag");
   }
   await e.istek("PUT", yol + "ayar", { destek_izni: 1 }, e.P1);
@@ -871,6 +877,20 @@ for (const goc of [false, true]) {
   esit([dYag.status, dYag.body.hata], [403, "DESTEK_YASAK"], "destek oturumu goz/yag 403 DESTEK_YASAK");
   esit((await goz(a.id, "yag", 1, basA, yeniOp(), e.O2)).status, 409, "başka fabrika goz/yag 409");
   esit((await goz(a.id, "yag", 5, basA)).status, 409, "boş göze goz/yag 409");
+
+  const havuzYol = yol + "sira/" + a.id + "/dokuldu";
+  const isaret = { op_id: yeniOp(), baslama: basA, havuz_rev: 1 };
+  const dok = (v, kim = e.H1) => e.istek("POST", havuzYol, v, kim);
+  esit((await dok(isaret, destekCerez)).status, 403, "destek işaretleyemez");
+  esit((await dok(isaret, e.O2)).status, 409, "başka fabrika işaretleyemez");
+  const rakip = { ...isaret, op_id: yeniOp() };
+  const yaris = await Promise.all([dok(isaret), dok(rakip, e.O1)]);
+  esit(yaris.map(r => r.status).sort(), [200, 409], "iki cihaz tek işaret");
+  const dokKazanan = yaris[0].status === 200 ? isaret : rakip;
+  const tekrarDok = await dok(dokKazanan);
+  esit([tekrarDok.body.tekrar, tekrarDok.body.havuz_rev], [true, 2], "kayıp yanıt tekrar");
+  esit((await dok({ ...dokKazanan, havuz_rev: 2 })).status, 409, "aynı op farklı içerik");
+  esit((await gun()).body.sira.find(s => s.id === a.id).dokuldu_ms, e.zaman(), "işaret gün satırında");
 
   // 5f) İki cihaz aynı anda yağa ver, op_id tekrarı, farklı içerikle aynı op_id, yanıt kaybı
   const b = (await e.istek("POST", yol + "sira", { op_id: yeniOp(), kasa: 6, kg: 600 }, e.O1)).body;
@@ -999,7 +1019,13 @@ for (const goc of [false, true]) {
   const basC = e.zaman();
   await is(c.id, "baslat");
   await goz(c.id, "doldur", 5, basC);
+  const iptalIsaret = await is(b.id, "dokuldu", { baslama: basB, havuz_rev: 1 });
+  esit(iptalIsaret.status, 200, "iptal öncesi işaret");
   esit((await is(b.id, "iptal", { beklenen: "isleniyor" })).status, 200, "yağa giderken iş B iptal edilir");
+  const iptalGeri = await is(b.id, "dokuldu/geri", {
+    baslama: basB, havuz_rev: 2, dokuldu_ms: iptalIsaret.body.dokuldu_ms,
+  });
+  esit(iptalGeri.status, 409, "iptalde işaret geri alınamaz");
   esit((await goz(c.id, "yag", 5, basC)).status, 200, "iptal edilen işin eski satırı yeni yağa vermeyi engellemez");
 
   // Başlatmayı geri alma: Göz 5 (iş C) yağa giderken iş C başlatması geri alınır -> iş D yağa verebilir
@@ -1020,6 +1046,62 @@ for (const goc of [false, true]) {
   esit(devirSonra.status, 200, "gün devrinde eski ETag 304 değil 200 döner");
   check(devirSonra.body.gun !== devirGun, "gün devri yeni güne geçti");
   esit(devirSonra.body.goz.atama.find(x => x.goz_no === 6).yag_ms, yagMs6, "gün devrinde yağa giden göz yag_ms ile sürer");
+}
+
+{
+  const e = await ortamKur();
+  const yol = "/api/yaghane/";
+  const post = (son, veri = {}) => e.istek("POST", yol + son, { op_id: yeniOp(), ...veri }, e.O1);
+  const gun = (etiket = "") => e.istek("GET", yol + "gun", undefined, e.O1, { "If-None-Match": etiket });
+  await e.istek("PUT", yol + "ayar", { kantar_acik: 1 }, e.P1);
+  const a = (await post("sira", { kasa: 10, brut_kg: 1200 })).body;
+  const is = (son, veri) => post("sira/" + a.id + "/" + son, veri);
+  await is("baslat");
+  const baslama = e.zaman();
+  const dok = havuz_rev => is("dokuldu", { baslama, havuz_rev });
+  const geri = r => is("dokuldu/geri", { baslama, havuz_rev: r.havuz_rev, dokuldu_ms: r.dokuldu_ms });
+  const ilk = await gun();
+  const etag = ilk.headers.get("etag");
+  esit((await gun(etag)).status, 304, "işaret öncesi 304");
+  await dok(1);
+  const ikinci = await gun(etag);
+  esit(ikinci.status, 200, "işaret sonrası 200");
+  const yeni = ikinci.headers.get("etag");
+  esit((await gun(yeni)).status, 304, "işaretten sonra 304");
+  const tart = () => is("tartim", { beklenen_brut_kg: 1200, dara_kg: 200 });
+  const tartimlar = await Promise.all([tart(), tart()]);
+  esit(tartimlar.map(r => r.status).sort(), [200, 409], "aynı anda iki dara");
+  esit((await gun(yeni)).status, 200, "dara sonrası 200");
+  await is("geri", { beklenen: "isleniyor" });
+  await is("baslat");
+  const satir = (await gun()).body.sira.find(s => s.id === a.id);
+  esit([satir.havuz_rev, satir.dokuldu_ms], [4, null], "geri ve yeniden başlatma");
+  const isaret = (await dok(4)).body;
+  e.ilerle(30 * DK);
+  esit((await geri(isaret)).status, 200, "tam 30 dakika");
+  const son = (await dok(6)).body;
+  await is("bitti");
+  esit((await geri(son)).status, 200, "bitmiş teslim edilmemiş");
+  esit((await dok(8)).status, 409, "bitmiş işaretlenemez");
+  await is("geri", { beklenen: "bitti" });
+  const gec = (await dok(8)).body;
+  e.ilerle(30 * DK + 1);
+  esit((await geri(gec)).status, 409, "30 dakika sonrası");
+  for (const isaretli of [false, true]) {
+    const x = (await post("sira", { kasa: 10, kg: 500 })).body;
+    const yap = (son, veri) => post("sira/" + x.id + "/" + son, veri);
+    await yap("baslat");
+    const bas = e.zaman();
+    if (isaretli) {
+      esit((await yap("dokuldu", { baslama: bas, havuz_rev: 1 })).status, 200, "teslim öncesi işaret");
+    }
+    await yap("bitti", { yag_kg: 50 });
+    esit((await yap("teslim")).status, 200, "işaret zorunlu olmadan teslim");
+    if (isaretli) {
+      const r = await yap("dokuldu/geri", { baslama: bas, havuz_rev: 2, dokuldu_ms: bas });
+      esit(r.status, 409, "teslimden sonra geri alınamaz");
+    }
+  }
 }
 
 console.log((bad ? "FAIL " + bad + "/" : "PASS ") + (n - bad) + "/" + n + " YD65–70B1 makine göz ataması (sunucu)");

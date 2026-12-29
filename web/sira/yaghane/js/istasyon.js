@@ -4,7 +4,8 @@ import { asama, yagaGidenGoz } from "./gozHesap.js";
 // Havuz: etiket okutulunca mevcut "başlat" işlemi (isteğe bağlı havuz/göz ile), 10 sn "Geri al" = mevcut "geri".
 // Dolum: etiket okutulunca yağ girilir; mevcut "bitti" (yağla) / "yag" işlemleri. Hepsi havuzcunun çevrimdışı
 // kuyruğundan geçer (islem). Okutulan link ya da kod sunucuya gönderilmez; eşleştirme /gun listesinde yapılır.
-import { KAP_ADI, kg, dugme, el, onaylandiMi, yagSinirMetni, yagUyarisi } from "./ortak.js";
+import { islemKimligi } from "./kuyruk.js";
+import { ONAY_KORUMA_MS, KAP_ADI, kg, dugme, el, onaylandiMi, yagSinirMetni, yagUyarisi } from "./ortak.js";
 import { bidonOzeti, bidonUyarisi, satirDaraBekliyorMu } from "./kabulHesap.js";
 import { ekranUyanik, haberVer, kameraDugmesi, okutmaKutusu } from "./okutma.js";
 import {
@@ -125,6 +126,9 @@ export function istasyonKur(b) {
   }
 
   function modSec(m) {
+    if (d.adim === "dokuldu" && d.soru.govde) {
+      return;
+    }
     istasyonYaz(b.depo, m);
     ciz();
   }
@@ -204,7 +208,26 @@ export function istasyonKur(b) {
     baslat(null);
   }
 
+  function adaylar(havuz) {
+    return (b.veri()?.sira || []).filter(s => s.durum === "isleniyor" && s.baslama &&
+      s.havuz_rev != null && s.dokuldu_ms == null && (!havuz || Number(s.havuz_no) === havuz));
+  }
+
+  function baglantiYok() {
+    return b.agYok?.() || navigator.onLine === false;
+  }
+
   function baslat(goz) {
+    const liste = adaylar(d.havuz);
+    if (!baglantiYok() && liste.length) {
+      d.soru = { liste, goz, baslat: true };
+      adimaGec("dokuldu");
+      return;
+    }
+    baslatGonder(goz);
+  }
+
+  function baslatGonder(goz) {
     const s = d.satir;
     const govde = {};
     if (d.havuz) {
@@ -348,7 +371,139 @@ export function istasyonKur(b) {
     return k;
   }
 
+  function havuzKartiniYenile() {
+    const kap = $("simdi-havuzda");
+    if (!kap || d.adim !== "okut") {
+      return;
+    }
+    kap.textContent = "";
+    const sayi = Number(istasyonAyari().havuz_sayisi);
+    const no = sayi > 1 ? Number(havuzOku(b.depo, sayi)) : 0;
+    const liste = adaylar(no > 0 ? no : null);
+    const simdi = b.veri()?.simdi || Date.now();
+    const geri = (b.veri()?.sira || []).filter(s => s.dokuldu_ms != null &&
+      !s.teslim && !s.teslim_edildi && s.durum !== "iptal" && simdi - s.dokuldu_ms <= 1800000);
+    if (!liste.length && !geri.length) {
+      return;
+    }
+    kap.append(el("h2", "", "Şimdi havuzda"));
+    if (baglantiYok()) {
+      kap.append(el("p", "istasyon-uyari", "İnternet yok. İşaretlemek veya geri almak için bağlanın."));
+    }
+    function sor(s, geriAl) {
+      d.soru = { liste: [s], geriAl };
+      adimaGec("dokuldu");
+    }
+    const secili = liste.length === 1 ? liste[0] : liste.find(s => s.id === d.secim);
+    if (liste.length > 1) {
+      for (const s of liste) {
+        const sec = dugme(siraAdi(s), "kucuk", () => {
+          d.secim = s.id;
+          havuzKartiniYenile();
+        });
+        adEkle(sec, s);
+        kap.append(sec);
+      }
+    }
+    if (secili) {
+      const kart = havuzBaslik(secili);
+      const dk = Math.max(0, Math.floor((simdi - secili.baslama) / 60000));
+      const isaret = dugme("Mal tamamen döküldü", "ana istasyon-buyuk", () => sor(secili, false));
+      isaret.disabled = baglantiYok();
+      kart.append(el("div", "", dk + " dk · " + (secili.goz_dolum || 0) + " göz doldu"), isaret);
+      kap.append(kart);
+    }
+    for (const s of geri) {
+      const geriAl = dugme(siraAdi(s) + " · Geri al", "kucuk", () => sor(s, true));
+      geriAl.disabled = baglantiYok();
+      kap.append(geriAl);
+    }
+  }
+
+  function adEkle(btn, s) {
+    b.adOf(s).then(ad => {
+      if (ad) {
+        btn.textContent = ad + " · " + siraAdi(s);
+      }
+    }).catch(() => {});
+  }
+
+  async function isaretGonder(q, s) {
+    if (q !== d.soru || d.adim !== "dokuldu" || q.kilit || baglantiYok() || Date.now() - q.soruldu < ONAY_KORUMA_MS) {
+      return;
+    }
+    q.kilit = true;
+    q.govde ??= {
+      op_id: islemKimligi(), baslama: s.baslama, havuz_rev: s.havuz_rev,
+      ...(q.geriAl ? { dokuldu_ms: s.dokuldu_ms } : {}),
+    };
+    cizEkran();
+    const yol = "/api/yaghane/sira/" + s.id + "/dokuldu" + (q.geriAl ? "/geri" : "");
+    const r = await b.havuzIsareti(yol, q.govde).catch(() => null);
+    if (!r || !r.status || r.status >= 500 || (r.status === 200 && r.body?.id !== s.id)) {
+      q.kilit = false;
+      cizEkran();
+      return;
+    }
+    if (r.status !== 200) {
+      await b.yenile();
+      bilgi(r.body?.mesaj || "İşaret kaydedilemedi.", "uyari");
+      return;
+    }
+    await b.yenile();
+    if (q.baslat && d.satir && d.adim === "dokuldu") {
+      baslatGonder(q.goz);
+    } else {
+      okutmaya();
+    }
+  }
+
+  function soruCiz(ic) {
+    const q = d.soru;
+    const s = q.liste.length === 1 ? q.liste[0] : null;
+    if (!s) {
+      ic.append(el("p", "istasyon-yonerge", "Hangi mal döküldü?"));
+      for (const aday of q.liste) {
+        const sec = dugme(siraAdi(aday), "istasyon-buyuk", () => {
+          q.liste = [aday];
+          cizEkran();
+        });
+        adEkle(sec, aday);
+        ic.append(sec);
+      }
+    } else {
+      q.soruldu ??= Date.now();
+      const metin = q.geriAl ? " döküldü işareti geri alınsın mı?" :
+        q.baslat ? " malı tamamen döküldü mü?" : " malının hepsi döküldü mü?";
+      const soru = el("p", "istasyon-yonerge", siraAdi(s) + metin);
+      b.adOf(s).then(ad => {
+        if (ad) {
+          soru.textContent = ad + metin;
+        }
+      }).catch(() => {});
+      const yazi = q.kilit ? "Kaydediliyor…" : q.govde ? "Sonucu tekrar sor" : q.geriAl ? "Geri al" : "Evet, döküldü";
+      const evet = dugme(yazi, "ana istasyon-buyuk", () => isaretGonder(q, s));
+      evet.disabled = q.kilit || baglantiYok();
+      ic.append(havuzBaslik(s), soru, evet);
+      if (baglantiYok()) {
+        ic.append(el("p", "istasyon-uyari", "İnternet yok. Bağlantıyı bekleyin."));
+      }
+    }
+    if (!q.govde) {
+      if (q.baslat) {
+        ic.append(dugme("İşaretlemeden devam et", "istasyon-buyuk", () => baslatGonder(q.goz)));
+      }
+      ic.append(dugme("Vazgeç", "istasyon-buyuk", okutmaya));
+    }
+  }
+
   function okutCiz(ic) {
+    if (d.mod === "havuz") {
+      const kap = el("section");
+      kap.id = "simdi-havuzda";
+      ic.append(kap);
+      havuzKartiniYenile();
+    }
     const ust = d.mod === "havuz" ? "Havuza giren malın etiketini okut" : "Dolumdaki malın etiketini okut";
     ic.append(el("p", "istasyon-yonerge", ust));
     const kutu = okutmaKutusu({ etiket: "Etiket (QR) ya da 4 haneli kod", ipucu: "Kod", sayisal: true, okut });
@@ -442,7 +597,9 @@ export function istasyonKur(b) {
       const tablet = havuzOku(b.depo, ist.havuz_sayisi);
       const yazi = tablet === HER_SEFER ? "her okutmada sorulur" : tablet ? "Havuz " + tablet : "seçilmedi";
       const satir = el("div", "istasyon-tablet-havuz", "Bu tablet: " + yazi + " ");
-      satir.append(dugme("Değiştir", "kucuk", () => adimaGec("tablet_havuz")));
+      if (d.adim !== "dokuldu") {
+        satir.append(dugme("Değiştir", "kucuk", () => adimaGec("tablet_havuz")));
+      }
       ust.append(satir);
     }
     kap.append(ust);
@@ -466,6 +623,10 @@ export function istasyonKur(b) {
     kap.append(ic);
     if (d.mod === "havuz" && Number(ist.havuz_sayisi) > 1 && havuzOku(b.depo, ist.havuz_sayisi) === null && d.adim === "okut") {
       d.adim = "tablet_havuz";
+    }
+    if (d.adim === "dokuldu") {
+      soruCiz(ic);
+      return;
     }
     if (d.adim === "tablet_havuz") {
       ic.append(el("p", "istasyon-yonerge", "Bu tablet hangi havuzda?"));
@@ -656,6 +817,10 @@ export function istasyonKur(b) {
       d.mod = mod;
       uyanik.ac();
       okutmaya();
+    } else if (mod === "havuz" && d.adim === "dokuldu" && !d.soru.kilit) {
+      cizEkran();
+    } else if (mod === "havuz") {
+      havuzKartiniYenile();
     }
   }
 

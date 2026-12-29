@@ -12,7 +12,7 @@ function sec(kaynak, alanlar) {
 
 const SATIR = [
   "id", "gun", "sira_no", "konum", "kod", "token", "durum", "gelis", "baslama", "bitis",
-  "tahmini", "durak_ms", "havuz_no", "goz_no", "asama", "goz_plan", "goz_dolum", "goz_bitis_ms",
+  "tahmini", "durak_ms", "dokuldu_ms", "havuz_rev", "havuz_no", "goz_no", "asama", "goz_plan", "goz_dolum", "goz_bitis_ms",
   "kap", "kasa", "kg", "brut_kg", "ara_kg", "dara_kg", "plaka_sifreli", "yer_sifreli",
 ];
 
@@ -30,7 +30,13 @@ export function havuzGunu(g) {
   v.ayar.istasyon = sec(g.ayar.istasyon, ["goc", "acik", "havuz_sayisi", "goz_sayisi"]);
   v.ozet = sec(g.ozet, ["bekleyen", "bekleyen_kg", "biter", "kuyruk_sonu"]);
   const alanlar = v.cihaz.anahtarli ? [...SATIR, "ad_sifreli"] : SATIR;
-  v.sira = g.sira.map(s => sec(s, alanlar));
+  v.sira = g.sira.map(s => {
+    const satir = sec(s, alanlar);
+    if (s.teslim != null && s.dokuldu_ms != null) {
+      satir.teslim_edildi = true;
+    }
+    return satir;
+  });
   if (g.goz) {
     v.goz = sec(g.goz, ["akis", "yag", "adet", "hedef_kg", "en_cok_kg", "sure_dk"]);
     v.goz.atama = g.goz.atama.map(a => sec(a, ["goz_no", "sira_id", "dolum_ms", "bitis_ms", "yag_ms"]));
@@ -44,7 +50,7 @@ export function havuzSonucu(o, veri) {
     return veri;
   }
   const v = sec(veri, [
-    "id", "durum", "baslama", "bitis", "havuz_no", "goz_no", "dolu_goz_no", "islem", "tekrar", "hata", "mesaj",
+    "id", "durum", "baslama", "bitis", "dokuldu_ms", "havuz_rev", "havuz_no", "goz_no", "dolu_goz_no", "islem", "tekrar", "hata", "mesaj",
   ]);
   if (veri.simdiki) {
     v.simdiki = sec(veri.simdiki, ["durum"]);

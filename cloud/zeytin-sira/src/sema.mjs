@@ -602,3 +602,9 @@ export async function gocGozYagVar(db) {
   const sutunlar = sutunKumesi(db);
   return sutunlar.has("sira_goz.yag_ms") && sutunlar.has("goz_gecmis.yag_ms");
 }
+
+export async function gocHavuzVar(db) {
+  await semaHazirla(db);
+  const sutunlar = sutunKumesi(db);
+  return ["dokuldu_ms", "havuz_rev", "durak_ms", "teslim"].every(ad => sutunlar.has("sira." + ad));
+}

@@ -24,6 +24,19 @@ function esit(a, b, m) {
 }
 
 const H = await import(mod("kantarIstasyonHesap.js"));
+{
+  const s = { id: 1, brut_kg: 4000, dokuldu_ms: 100, durum: "isleniyor" };
+  const liste = [s, { ...s, id: 2, durum: "bitti" }, { ...s, dara_kg: 0 },
+    { ...s, brut_kg: null }, { ...s, teslim: 120 }, { ...s, durum: "iptal" },
+    { ...s, ara_kg: 3200, dara_kg: 3200 }, { ...s, dokuldu_ms: null }];
+  esit(H.bosCagrilari(liste).map(x => x.id), [1, 2], "dara çağrıları satır bazında");
+  const arac = { plaka: "00 TEST 01", bos_kg: 3200 };
+  const bul = liste => H.kayitliBosKg(liste, arac.plaka, 4000);
+  esit(bul([]), null, "kayıtsız");
+  esit(bul([arac]), 3200, "tek araç");
+  esit(bul([arac, arac]), null, "birden çok araç");
+  esit(bul([{ ...arac, bos_kg: 4000 }]), null, "brüte eşit boş geçersiz");
+}
 const TS = await import(mod("tekSeferGonder.js"));
 const SR = await import(mod("surum.js"));
 
@@ -441,6 +454,15 @@ const $ = (s) => kok.querySelector(s);
   check(kok.querySelectorAll(".ki-kg").length > 0, "K1 kilo metinleri .ki-kg span ile sarılı");
 }
 
+{
+  const cagri = { ...veri.sira[0], durum: "isleniyor", dokuldu_ms: SIMDI - 240000 };
+  await ki.verisi({ ...veri, sira: [cagri] }, "tamam");
+  check($(".bos-cagri")?.textContent.includes("Sıra 5 boş tartıma geliyor"), "plaka yoksa sıra numarası");
+  check($(".bos-cagri")?.textContent.includes("4 dk önce"), "çağrının yaşı");
+  await ki.verisi(veri, "tamam");
+  check(!$(".bos-cagri"), "işaret kalkınca çağrı düşer");
+}
+
 // K4 araç değişimi + liste katlanması + SMS sabit alan dışı + belirsiz yanıt (İş 1, 2, 3)
 {
   await $('[data-ki-eylem="dara"]').click();
@@ -459,6 +481,8 @@ const $ = (s) => kok.querySelector(s);
   const daraInput = $("#ki-k4-dara");
   daraInput.value = "1234";
   await daraInput._ates("input");
+  await ki.verisi({ ...veri, simdi: SIMDI + 60000 }, "tamam");
+  check($("#ki-k4-dara") === daraInput && daraInput.value === "1234", "gün yenilemesi K4 girişini bozmaz");
   esit($('[data-ki-eylem="k4-onayla"]').disabled, false, "A'ya geçerli dara yazılınca onay açılır");
 
   // Listeyi açıp aynı araca (A) tekrar bas → dara korunur
@@ -607,7 +631,7 @@ const $ = (s) => kok.querySelector(s);
   check(!$("[data-ts-belirsiz]") && $('[data-ki-eylem="arac-geldi"]').disabled === false, "kesin yanıttan sonra ekran açılır");
 }
 
-// ===================================================================== 4) CSS, K_DUZELT ve sürüm zs-108 denetimleri
+// ===================================================================== 4) CSS, K_DUZELT ve sürüm zs-109 denetimleri
 {
   const kantarJs = oku(js, "kantarIstasyon.js");
   check(kantarJs.includes('el("button", "ki-alt-btn yesil", "Kaydet")'), "K_DUZELT Kaydet düğmesi yesil sınıflı");
@@ -616,9 +640,9 @@ const $ = (s) => kok.querySelector(s);
   const kiCss = oku(yag, "kantar-istasyon.css");
   check(kiCss.includes("flex: 1 1 auto;") && kiCss.includes("min-height: 0;"), "nöbet çubuğu ana ekranı taşırmaz (flex düzeni)");
   check(kiCss.includes(".ki-kg,"), "kilo ile kg satır kırılması engeli (.ki-kg)");
-  esit(SR.SURUM, "zs-108", "surum.js = zs-108");
+  esit(SR.SURUM, "zs-109", "surum.js = zs-109");
   const sw = oku(yag, "sw.js");
-  check(sw.includes('const SURUM = "zs-108";') && sw.includes('"/yaghane/js/tekSeferGonder.js"'), "sw.js zs-108 ve tekSeferGonder.js listede");
+  check(sw.includes('const SURUM = "zs-109";') && sw.includes('"/yaghane/js/tekSeferGonder.js"'), "sw.js zs-109 ve tekSeferGonder.js listede");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD44 kantar istasyonu (web)");

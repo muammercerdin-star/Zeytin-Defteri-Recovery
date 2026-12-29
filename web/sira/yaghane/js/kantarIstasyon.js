@@ -48,6 +48,7 @@ import {
   k3KayitKontrol,
   k4AracSecimiUygula,
   k4DaraListesi,
+  kayitliBosKg,
   k4OnayEtiketi,
   k4SmsBilgiMetni,
   k5SmsDurumu,
@@ -58,6 +59,7 @@ import {
   sonPlakaOnerileri,
 } from "./kantarIstasyonHesap.js";
 import {
+  bosCagriEkle,
   kantarBaglan,
   kantarIndeksAl,
   kantarKararliOku,
@@ -1035,6 +1037,10 @@ export function kantarIstasyonKur(yardim = {}) {
     bant.append(sayiEl, alt);
 
     const govde = el("div", "ki-govde");
+    bosCagriEkle(govde, veri, plakaBul, adBul, s => {
+      st.k4 = bosK4("sira:" + s.id);
+      ekranaGec("K4");
+    });
     govde.append(mesajKutusuKur());
     if (st.ts.kabulIptal.belirsizMi()) {
       const iptalBekleyen = st.ts.kabulIptal.bekleyenAl();
@@ -3201,7 +3207,7 @@ export function kantarIstasyonKur(yardim = {}) {
 
   // ===================================================================== K4 — BOŞ ARAÇ · DARA AL
 
-  async function k4OnaylaTikla(secili) {
+  async function k4OnaylaTikla(secili, bosKg = null) {
     if (herhangiGonderiliyor()) {
       return;
     }
@@ -3214,7 +3220,8 @@ export function kantarIstasyonKur(yardim = {}) {
     const sonuc = await st.ts.k4.gonder({
       kilitDegisti: kilitDegisimiUygula,
       hazirla: () => {
-        const kontrol = daraOnayKontrol(secili.brut_kg, st.k4.dara);
+        const kayitli = bosKg != null;
+        const kontrol = daraOnayKontrol(secili.brut_kg, bosKg ?? st.k4.dara);
         if (!kontrol.gecerli) {
           bildirimGoster(kontrol.hata || "Dara kilosunu kontrol et.", "hata");
           return { iptal: true };
@@ -3222,7 +3229,7 @@ export function kantarIstasyonKur(yardim = {}) {
         const plaka = plakaBul(secili.kabul || secili.satir);
         const kayitliArac = plaka ? aracBulPlaka(plaka) : null;
         let bosGuncelle = null;
-        if (kayitliArac && Number(kayitliArac.bos_kg) > 0 && kontrol.daraKg > 0) {
+        if (!kayitli && kayitliArac && Number(kayitliArac.bos_kg) > 0 && kontrol.daraKg > 0) {
           const sapma = bosAgirlikSapmaKontrol(kayitliArac.bos_kg, kontrol.daraKg, "fark");
           if (sapma.sorulsun) {
             bosGuncelle = {
@@ -3242,10 +3249,11 @@ export function kantarIstasyonKur(yardim = {}) {
           yontem: "POST",
           govde: {
             op_id: islemKimligi(),
+            beklenen_brut_kg: kontrol.brutKg,
             dara_kg: kontrol.daraKg,
-            tartim_kaynak: st.k4.tartimKaynak,
+            tartim_kaynak: kayitli ? "ELLE" : st.k4.tartimKaynak,
           },
-          baglam: { secili, kontrol, plaka, bosGuncelle },
+          baglam: { secili, kontrol, plaka, bosGuncelle, kayitli },
         };
       },
       cagir: api,
@@ -3278,7 +3286,7 @@ export function kantarIstasyonKur(yardim = {}) {
         ciz();
         return;
       }
-      if (satir.uretici_id && plaka) {
+      if (!baglam.kayitli && satir.uretici_id && plaka) {
         await kilitliBekle(() => kantarPlakaHafizaKaydet(satir.uretici_id, plaka, kontrol.daraKg).catch(() => {}));
       }
       const netKg = Number(r.body.kg);
@@ -3311,6 +3319,7 @@ export function kantarIstasyonKur(yardim = {}) {
       }
       st.k5 = {
         tur: "dara",
+        kayitli: baglam.kayitli,
         plaka,
         tek: {
           id: satir.id,
@@ -3497,6 +3506,20 @@ export function kantarIstasyonKur(yardim = {}) {
     daraGiris.setAttribute("aria-label", "Boş araç darası (kg)");
     daraGiris.value = st.k4.dara;
     kiloKutu.append(daraGiris);
+    if (secili?.kaynak === "sira") {
+      const bos = kayitliBosKg(aracListesiAl(), plakaBul(secili.satir), secili.brut_kg);
+      if (bos != null) {
+        const metin = "Kayıtlı boş ağırlığı kullan (" + kg(bos) + ")";
+        kiloKutu.append(dugme(metin, "ki-onay-dugme", () => {
+          if (!window.confirm("Boş tartım yapılmadan " + kg(bos) + " kayıtlı dara kullanılsın mı?")) {
+            return;
+          }
+          k4OnaylaTikla(secili, bos);
+        }));
+      } else {
+        kiloKutu.append(el("small", "", "Net bekleniyor"));
+      }
+    }
     if (d.bagli) {
       const alBtn = dugme("Kantardan al", "ki-onay-dugme", () => {
         if (st.gonderiliyor) {
@@ -3743,6 +3766,9 @@ export function kantarIstasyonKur(yardim = {}) {
     }
 
     const durumlar = el("div", "ki-k5-durumlar");
+    if (k5.kayitli) {
+      durumlar.append(el("div", "ki-k5-durum", "Kayıtlı boş ağırlık kullanıldı."));
+    }
     if (k5.tur === "dara" && Number(k5.netKg) > 0) {
       durumlar.append(elKg("div", "ki-k5-durum yesil", "✓ Net kilo kesinleşti · " + kg(k5.netKg)));
     } else if (k5.tur === "duzelt") {

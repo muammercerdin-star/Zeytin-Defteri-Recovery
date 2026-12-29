@@ -1,4 +1,4 @@
-// YD71 — Açılış ekranı, tek ofis paneli, Malaksör tek satır ve eski/yeni geçiş testleri (zs-108).
+// YD71 — Açılış ekranı, tek ofis paneli, Malaksör tek satır ve eski/yeni geçiş testleri (zs-109).
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -208,8 +208,8 @@ function miniDomKur({ ekranVar = true, metinBaslangic = "" } = {}) {
   const gorunum = readFileSync(join(js, "gorunum.js"), "utf8");
   const mimari = readFileSync(join(kok, "docs/yaghane-mimari.md"), "utf8");
 
-  esit(SURUM, "zs-108", "surum.js = zs-108");
-  check(sw.includes('const SURUM = "zs-108";'), "sw.js = zs-108");
+  esit(SURUM, "zs-109", "surum.js = zs-109");
+  check(sw.includes('const SURUM = "zs-109";'), "sw.js = zs-109");
   check(sw.includes('"/yaghane/js/havuzcuAcilis.js"'), "sw.js havuzcuAcilis.js içerir");
   check(mimari.includes("## YD71"), "yaghane-mimari.md YD71 güncellendi");
 

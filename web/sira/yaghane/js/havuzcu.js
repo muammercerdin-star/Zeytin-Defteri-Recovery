@@ -893,6 +893,7 @@ function basla() {
     yerOf: s => yerCoz(durum.yer, durum.veri.yaghane.kisa_ad, s.yer_sifreli),
     yenile: yukle,
     agYok: () => !durum.cevrimici,
+    havuzIsareti: (yol, govde) => api(yol, "POST", govde, { zamanAsimiMs: 10000 }),
     islem,
     yagBirimi,
     mesaj: mesajGoster,
