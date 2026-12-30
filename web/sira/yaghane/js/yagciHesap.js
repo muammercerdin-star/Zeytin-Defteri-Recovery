@@ -3,6 +3,7 @@
 // TV 60 sn sıralı çağrı hesabı, 10 dk düzeltme penceresi ve çevrimdışı kuyruk hata kararı.
 // DOM, ağ ve depolama yok; tarayıcı ve Node testleri aynı kodu çalıştırır.
 import { fabrikaKisalt, smsAdTemizle, smsKgBicimi, smsSayfaSayisi } from "./kabulHesap.js";
+import { satirDaraBekliyorMu } from "./kantar.js";
 import { randimanHesapla } from "./ortak.js";
 import { gununBiteni } from "./gunHesap.js";
 
@@ -135,7 +136,7 @@ export function kirilimHesapla(g) {
     terimler.push(sayiYazi(fabrikaLt));
   }
   const ifade = terimler.length > 0 ? terimler.join(" + ") + " = " + sayiYazi(toplamLt) + " lt" : "";
-  const randYazi = randimanYazisi(zeytinKg, tank);
+  const randYazi = satirDaraBekliyorMu(g) ? "Net tartım bekleniyor" : randimanYazisi(zeytinKg, tank);
   let ozetMetni = "";
   if (tasan) {
     ozetMetni = tasan.ad + " " + sayiYazi(tasan.litre) + " lt alır; yarımına " + sayiYazi(tasan.yarim_lt) + " lt yazılamaz.";
@@ -256,6 +257,8 @@ export function sikimBittiSmsMetni({
   fabrika,
   ad = "",
   kg = 0,
+  brut_kg,
+  dara_kg,
   yagLt = 0,
   kod = "",
   kabulAcik = true,
@@ -265,7 +268,7 @@ export function sikimBittiSmsMetni({
   const f = fabrikaKisalt(fabrika);
   const k = kod ? String(kod) : "K7";
   const lt = yagLt !== undefined && yagLt !== null ? Number(yagLt) : null;
-  if (kabulAcik && lt !== null && Number.isFinite(lt) && lt > 0) {
+  if (!satirDaraBekliyorMu({ brut_kg, dara_kg }) && kabulAcik && lt !== null && Number.isFinite(lt) && lt > 0) {
     const kgYazi = smsKgBicimi(kg);
     const ltYazi = smsKgBicimi(lt);
     const govde = kgYazi + " kg zeytininizden " + ltYazi + " lt yağ çıktı. Ofise geçebilirsiniz. Kod " + k + ".";
@@ -434,7 +437,11 @@ export function yagciBekleyenListesi(sira) {
       rozetSinif: "sirada",
       rozet: "Sırada",
     }));
-  return [...isleniyor, ...sirada];
+  const olculecek = sira
+    .filter(s => s?.durum === "bitti" && s.yag_kg == null && !s.teslim)
+    .sort((a, b) => a.bitis - b.bitis || a.id - b.id)
+    .map(satir => ({ satir, acilabilir: true, rozetSinif: "makinede", rozet: "Yağı ölçülecek" }));
+  return [...olculecek, ...isleniyor, ...sirada];
 }
 
 /** Y1 alt özet şeridi: bugünün toplam yağı (lt), ağırlıklı ortalama randımanı (yalnız yağı yazılmışlar) ve teslim sayısı. */

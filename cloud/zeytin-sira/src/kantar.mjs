@@ -9,6 +9,7 @@ import { tahminEt } from "./tahmin.mjs";
 import { yaghaneGunu } from "./zaman.mjs";
 import { anahtarIziDenetle } from "./cihaz.mjs";
 import { kabulAcikMi, kabulDaraGuncelle } from "./kabul.mjs";
+import { patronItele, randimanDenetle } from "./patron_bildirim.mjs";
 import { smsNetKesinlesti } from "./sms.mjs";
 import { CARI_DUZELTME_GEREKLI_MESAJI, kiloFarkli, siraCariSatiriVar } from "./kiloCari.mjs";
 
@@ -312,6 +313,17 @@ async function kiloCariKoru(db, yaghaneId, siraId, eskiKg, yeniKg) {
   }
 }
 
+async function daraRandimani(env, o, s, simdi, ctx) {
+  if (s.dara_kg != null || s.yag_kg == null) {
+    return;
+  }
+  const yazildi = await randimanDenetle(env.DB, o.yaghane_id, s.id, simdi, o).catch(() => false);
+  if (yazildi) {
+    const is = patronItele(env, o.yaghane_id, simdi, "RANDIMAN").catch(() => 0);
+    ctx?.waitUntil?.(is);
+  }
+}
+
 export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
   if (o.rol !== "ofis") {
     throw new KantarHata(403, "YETKI_YOK", "Kantar tartımı yalnız ofisten yapılır.");
@@ -476,6 +488,7 @@ export async function kantarTartimYaz(env, o, id, veri, simdi, ctx) {
       yeni: dara,
       islem: "sira",
     });
+    await daraRandimani(env, o, s, an, ctx);
     await smsNetKesinlesti(env, ctx, o.yaghane_id, id, an).catch(() => 0);
   }
   const sonuc = { id, kg: netKg, brut_kg: brut, ara_kg: ara, dara_kg: dara, tartim_kaynak: kaynak };
@@ -562,6 +575,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
   const sonraki = veri.sonraki;
   if (!sonraki || typeof sonraki !== "object" || Array.isArray(sonraki)) {
     await ilkGuncelle.run();
+    await daraRandimani(env, o, s, simdi, ekYardim.ctx);
     await izOlayiYaz(env.DB, o, {
       simdi,
       kod: "DARA_ALINDI",
@@ -679,6 +693,7 @@ export async function kantarParcaYaz(request, env, o, id, veri, simdi, ekYardim)
       islem: "parca",
     });
   }
+  await daraRandimani(env, o, s, simdi, ekYardim.ctx);
   if (s.durum === "bitti" && kiloFarkli(s.kg, netKg) && s.gun) {
     await siraGunOzetGuncelle(env.DB, o.yaghane_id, s.gun, gun, { veriSurum: true });
   } else {
@@ -710,6 +725,7 @@ export async function kantarIstegi(request, env, simdi, id, tur, baglam) {
           satirEkle: baglam.satirEkle,
           kapYaz: baglam.kapYaz,
           origin: baglam.origin,
+          ctx: baglam.ctx,
         };
         return await kantarParcaYaz(request, env, o, id, veri, simdi, yardim);
       }

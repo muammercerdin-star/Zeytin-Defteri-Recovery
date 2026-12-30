@@ -1626,7 +1626,7 @@ function sonucKarti(s) {
   izgara.append(
     sayiKutusu("Zeytin", satirKg(s), kap),
     sayiKutusu("Çıkan yağ", yagMiktar(s.yag_kg, birim), s.hak_yag ? "hak yağı " + litreYaz(s.hak_yag) : null),
-    sayiKutusu("Randıman", randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt"), ort ? "bugün ort. " + ort : null),
+    sayiKutusu("Randıman", (satirDaraBekliyorMu(s) ? "Net tartım bekleniyor" : randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")), ort ? "bugün ort. " + ort : null),
     sayiKutusu("Asit", s.asit === null || s.asit === undefined ? "–" : asitYazi(s.asit), null)
   );
   kantarTeslimOzeti(izgara, s);

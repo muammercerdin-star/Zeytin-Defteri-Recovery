@@ -1,3 +1,4 @@
+import { satirDaraBekliyorMu } from "./kantar.js";
 import { baslangicDakikasi, DAKIKA_MS, TR_OFFSET_MS } from "./gunHesap.js";
 // Teslim ve tahsilat, üretici kartı ve cari hesabın SAF hesapları (T3a). DOM yok: tarayıcıda kasa ekranları,
 // Node'da tests/sira_web aynı fonksiyonları çalıştırır.
@@ -1560,7 +1561,7 @@ export function bitenTeslimOzeti(s, birim, odemeBilgisi) {
   if (!s || s.yag_kg === null || s.yag_kg === undefined) {
     return "";
   }
-  const parca = [yagMiktar(s.yag_kg, birim) + " · " + randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")];
+  const parca = [yagMiktar(s.yag_kg, birim) + " · " + (satirDaraBekliyorMu(s) ? "Net tartım bekleniyor" : randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt"))];
   if (s.asit !== null && s.asit !== undefined) {
     parca.push("asit " + asitYazi(s.asit));
   }

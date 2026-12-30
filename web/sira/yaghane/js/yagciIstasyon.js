@@ -1,4 +1,4 @@
-import { satirKg } from "./ortak.js";
+import { bitirOnayi, satirKg } from "./ortak.js";
 // YD16 — Yağcı istasyonu ekranı (Y1–Y5): yalnız cihaz rolü "dolum" ve kabul akışı açıkken çalışır.
 // Kabul kapalıyken (Hasat kuralı) DOM'a hiçbir şey eklemez; mevcut istasyon.js Dolum ekranı olduğu gibi çalışır.
 // Sıfır fiyat ilkesi: dolum cihazı teneke/bidon fiyatı ya da sıkım ücreti görmez ve değiştiremez.
@@ -210,7 +210,12 @@ export function yagciIstasyonKur(b) {
             }
           }
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (!d.adHarita.get(s.ad_sifreli)) {
+            d.adHarita.delete(s.ad_sifreli);
+          }
+        });
     }
   }
 
@@ -363,6 +368,8 @@ export function yagciIstasyonKur(b) {
       teneke16Adet: d.teneke16Adet,
       bidon5Adet: d.bidon5Adet,
       zeytinKg: s ? s.kg : 0,
+      brut_kg: s?.brut_kg,
+      dara_kg: s?.dara_kg,
     });
   }
 
@@ -497,7 +504,7 @@ export function yagciIstasyonKur(b) {
       cizEkran();
       return;
     }
-    const uyari = yagUyarisi(s.kg, yag);
+    const uyari = satirDaraBekliyorMu(s) ? null : yagUyarisi(s.kg, yag);
     if (uyari && !onaylandiMi(d.onay, "yag-" + s.id, String(yag))) {
       d.hata = uyari + " Doğruysa yeniden Devam'a bas.";
       haberVer("uyari");
@@ -521,15 +528,36 @@ export function yagciIstasyonKur(b) {
     cizEkran();
   }
 
-  function onaylaVeGonder() {
+  async function onaylaVeGonder() {
     // YD37: "Devam"a çift dokunuşun ikincisi, aynı yere gelen Onayla'ya basıp özeti okutmadan kaydetmesin.
     if (gercekDokunus() && Date.now() - Number(d.y4Ani || 0) < ONAY_KORUMA_MS) {
       return;
     }
-    const s = satirGetir(d.satirId);
+    const id = d.satirId;
+    const goz = veri()?.goz;
+    if (d.adim !== "y4") {
+      return;
+    }
+    const ilk = satirGetir(id);
+    if (!d.duzenleme && ilk?.durum === "isleniyor" &&
+        goz?.atama?.some(a => a.sira_id === id && a.yag_ms == null)) {
+      if (!await bitirOnayi(ilk, goz, b.adOf, true) || d.adim !== "y4" || d.satirId !== id) {
+        return;
+      }
+    }
+    const s = satirGetir(id);
     const v = veri();
     if (!s || !v) {
       y1eDon("Kayıt bilgisi bulunamadı.");
+      return;
+    }
+    if (!d.duzenleme && s.yag_kg != null) {
+      y1eDon("Bu işin yağı başka bir kayıtta girildi. Üzerine yazılmadı.");
+      return;
+    }
+    const karar = dolumKarari(s).tur;
+    if (d.duzenleme ? karar !== "duzelt" : !["bitir", "yag_yaz"].includes(karar)) {
+      y1eDon("İşin durumu değişti. Yağ kaydedilmedi.");
       return;
     }
     const yag = yagOku(d.tus, s.kg);
@@ -560,7 +588,7 @@ export function yagciIstasyonKur(b) {
     const smsGidecek = !d.duzenleme && smsAcik && Boolean(s.sms_hazir);
     const islemler = dolumIslemleri(s, yag, dolumPayload);
     for (const is of islemler) {
-      const ozet = (is.tur === "baslat" ? "Başlat" : is.tur === "yag" ? "Yağ düzelt" : "Yağ") + " · kod " + s.kod;
+      const ozet = (is.tur === "baslat" ? "Başlat" : d.duzenleme ? "Yağ düzelt" : "Yağ") + " · kod " + s.kod;
       b.islem(is.tur, s.id, is.yol, is.govde, ozet, { zorla: true });
     }
     haberVer("tamam");
@@ -570,12 +598,14 @@ export function yagciIstasyonKur(b) {
       kod: s.kod,
       ad: adYazisi(s),
       kg: s.kg,
+      brut_kg: s.brut_kg,
+      dara_kg: s.dara_kg,
       yagLt: yag,
       dolum: dolumPayload,
       hesap,
       smsGidecek,
       duzenleme: d.duzenleme,
-      bitisMs: Date.now(),
+      bitisMs: s.bitis || Date.now(),
     };
     d.adim = "y5";
     d.hata = "";
@@ -773,7 +803,7 @@ export function yagciIstasyonKur(b) {
         const bilgi = el("div", "yi-satir-bilgi");
         bilgi.append(
           el("div", "yi-satir-ad", ad || "Kod " + s.kod),
-          el("div", "yi-satir-alt", sayiYaz(s.yag_kg, 1) + " lt · " + randimanYazisi(s.kg, s.yag_kg))
+          el("div", "yi-satir-alt", sayiYaz(s.yag_kg, 1) + " lt · " + (satirDaraBekliyorMu(s) ? "Net tartım bekleniyor" : randimanYazisi(s.kg, s.yag_kg)))
         );
         sol.append(bilgi);
         btn.append(sol, el("span", "yi-rozet duzelt", "Düzelt (" + kayit.kalanDk + " dk)"));
@@ -1279,6 +1309,8 @@ export function yagciIstasyonKur(b) {
         fabrika: v && v.yaghane ? v.yaghane.ad : "Yağhane",
         ad,
         kg: s.kg,
+        brut_kg: s.brut_kg,
+        dara_kg: s.dara_kg,
         yagLt: hesap.tankLt,
         kod: s.kod,
         kabulAcik: true,
@@ -1315,7 +1347,8 @@ export function yagciIstasyonKur(b) {
     }
     const basari = el("section", "yi-y5-basari");
     basari.setAttribute("role", "status");
-    const rand = randimanYazisi(k.kg, k.yagLt);
+    const tartim = satirGetir(k.satirId) || k;
+    const rand = satirDaraBekliyorMu(tartim) ? "Net tartım bekleniyor" : randimanYazisi(tartim.kg, k.yagLt);
     basari.append(
       el("h2", null, k.duzenleme ? "✓ Düzeltme kaydedildi" : "✓ Kaydedildi"),
       el("p", null, "Sıra " + (k.siraNo || "–") + " · " + sayiYaz(k.yagLt, 2) + " lt" + (rand ? " · " + rand : ""))

@@ -3919,6 +3919,9 @@ async function kayitDuzelt(env, o, veri, id, simdi, yazilanOlaylar) {
   // "Boş araç · dara al" yolundaki gibi KAYIT_ALINDI SMS'i (gönderilmemişse) kuyruğa alınır.
   const daraIlkKezGirildi =
     tartim.tartimDegisti && tartim.dara !== null && tartim.dara !== undefined && (s.dara_kg === null || s.dara_kg === undefined);
+  if (daraIlkKezGirildi && s.yag_kg != null) {
+    await randimanYaz(env, o, id, simdi, yazilanOlaylar);
+  }
   if (daraIlkKezGirildi && !smsGonderilmisti && !(maskeVar && veri.ad_sifreli)) {
     await smsNetKesinlesti(env, null, o.yaghane_id, id, simdi).catch(() => 0);
   }
@@ -4823,7 +4826,7 @@ async function ciftciDurumu(env, token, simdi) {
     biter: null,
     kasa: s.kasa,
     kap: s.kap || "kasa",
-    kg: s.kg,
+    kg: s.durum === "bitti" && netBekliyor(s) ? null : s.kg,
     ...(netBekliyor(s) ? { brut_kg: s.brut_kg } : {}),
     gelis: saatDakika(Number(s.gelis)),
     yag_kg: s.durum === "bitti" ? s.yag_kg : null,

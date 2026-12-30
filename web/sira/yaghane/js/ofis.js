@@ -1,3 +1,4 @@
+import { satirDaraBekliyorMu } from "./kantar.js";
 import { satirKg } from "./ortak.js";
 import { bitirOnayi } from "./ortak.js";
 import { asama, gozYeri } from "./gozHesap.js";
@@ -1693,7 +1694,7 @@ function yagFormu(s, yol) {
       mesajGoster("Asit 0 ile 10 arasında olmalı (örn. 0,2).", "hata");
       return;
     }
-    const uyari = yagUyarisi(s.kg, yag);
+    const uyari = satirDaraBekliyorMu(s) ? null : yagUyarisi(s.kg, yag);
     if (uyari && !onaylandiMi(durum.onay, "yag-" + s.id, String(yag))) {
       mesajGoster(uyari + " Doğruysa yeniden Kaydet'e bas.", "uyari");
       return;

@@ -640,11 +640,28 @@ const p2 = await istek("POST", "/api/yaghane/personel", { ad_sifreli: await A.pe
   await db.prepare("UPDATE sira SET gun = ?, bitis = ? WHERE id = ?").bind(gunSatir.gun, bitisAsil, mF.body.id).run();
 
   // Köprü modu (SMS_KOPRU_URL) uçtan uca: hitap ("Sayın") atlanır, kg ve lt gider
+  const gec = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 15, kg: 750 }, P);
+  const yol = "/api/yaghane/sira/" + gec.body.id;
+  await istek("POST", yol + "/baslat", { op_id: op() }, havuzCihaz.cerez);
+  const usta = await istek("POST", yol + "/bitti", { op_id: op() }, H);
+  esit(usta.status, 200, "YD72 usta yağsız bitirdi");
+  const biten = await db.prepare("SELECT bitis FROM sira WHERE id = ?").bind(gec.body.id).first();
+  simdi += 11 * DAKIKA;
+  const ilk = { bitis: biten.bitis, eski_yag: null, kg: 750, yag_kg: 150, dolum: { tank_lt: 150 } };
+  const yaz = (cihaz, veri) => istek("POST", yol + "/yag", { op_id: op(), ...veri }, cihaz.cerez);
+  esit((await yaz(dolum1, ilk)).status, 200, "YD72 başka cihazdan 11. dakikada ilk yağ");
+  esit((await yaz(dolum1, ilk)).body.hata, "DUZELTME_SURESI_DOLDU", "YD72 ikinci yazım süreye bağlı");
+  esit((await yaz(dolum2, ilk)).body.hata, "BASKA_CIHAZ", "YD72 ikinci cihaz değiştiremez");
+
+  const takip = await db.prepare("SELECT token FROM sira WHERE id = ?").bind(gec.body.id).first();
+  await db.prepare("UPDATE sira SET brut_kg = kg WHERE id = ?").bind(gec.body.id).run();
+  const sonuc = await istek("GET", "/api/sira/" + takip.token);
+  esit([sonuc.body.kg, sonuc.body.brut_kg], [null, 750], "YD72 bitmiş işte takip net alanına brüt yazmaz");
   const mKopru = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 15, kg: 750, ad_sifreli: await A.adSifrele(adAnahtar, "egeyag", "Fatma Demir") }, P);
   await istek("POST", "/api/yaghane/sira/" + mKopru.body.id + "/baslat", { op_id: op() }, havuzCihaz.cerez);
-  const kSms = await SH.smsKayitGovdesi({
+  const kopruKaydi = siraId => SH.smsKayitGovdesi({
     yaghaneId: 1,
-    siraId: mKopru.body.id,
+    siraId,
     tel: "05331112233",
     izinVerildi: true,
     acik: true,
@@ -652,9 +669,23 @@ const p2 = await istek("POST", "/api/yaghane/personel", { ad_sifreli: await A.pe
     kisaAd: "egeyag",
     turler: ["SIRA_YAKLASTI", "SIKIM_BITTI"],
   });
+  const kSms = await kopruKaydi(mKopru.body.id);
   await istek("POST", "/api/yaghane/sms/kayit", kSms.govde, P);
   env.SMS_KOPRU_URL = "https://kopru.ornek.invalid/gonder";
   await istek("POST", "/api/yaghane/sira/" + mKopru.body.id + "/bitti", { op_id: op(), yag_kg: 150 }, dolum1.cerez);
+  const brut = await istek("POST", "/api/yaghane/sira", { op_id: op(), kasa: 10, kg: 4600 }, P);
+  const brutId = brut.body.id;
+  const brutYol = "/api/yaghane/sira/" + brutId;
+  await db.prepare("UPDATE sira SET brut_kg = kg WHERE id = ?").bind(brutId).run();
+  await istek("POST", brutYol + "/baslat", { op_id: op() }, havuzCihaz.cerez);
+  await istek("POST", "/api/yaghane/sms/kayit", (await kopruKaydi(brutId)).govde, P);
+  const once = gonderilenSmsler.length;
+  await istek("POST", brutYol + "/bitti", { op_id: op(), yag_kg: 400 }, dolum1.cerez);
+  const mesaj = gonderilenSmsler.at(-1).body.mesaj;
+  check(gonderilenSmsler.length === once + 1 && !/ kg| lt/.test(mesaj), "YD72 köprü brütü göndermez");
+  await db.prepare("UPDATE yaghane SET kantar_acik = 1 WHERE id = 1").run();
+  const net = await istek("POST", brutYol + "/tartim", { op_id: op(), dara_kg: 2600 }, P);
+  esit([net.body.kg, gonderilenSmsler.length], [2000, once + 1], "YD72 daradan sonra ikinci SMS yok");
   delete env.SMS_KOPRU_URL;
   const kopruGiden = gonderilenSmsler.find((x) => x.url.includes("kopru.ornek.invalid"));
   check(

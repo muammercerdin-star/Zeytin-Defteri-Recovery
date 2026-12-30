@@ -1,6 +1,7 @@
 // T11 otomatik SMS kuyruğu: şifreli geçici numara kabulü, tek-gönderim kilidi, tetikleme ve temizlik.
 // Düz telefon numarası D1'e, olay tablosuna, loglara ve hata cevaplarına ASLA yazılmaz.
 import { patronItele } from "./patron_bildirim.mjs";
+import { netBekliyor } from "./tahmin.mjs";
 import { gocIstasyonVar, gocKabulVar, gocKantarVar, sutunVar } from "./sema.mjs";
 import { topluVeriSurumArtir, veriSurumArtir } from "./surum.mjs";
 import { yonetimGerekli } from "./yetki.mjs";
@@ -149,7 +150,7 @@ export function sablonMetni(env, yaghane, sira, tur, onunde, ek) {
   const link = ciftciLinki(env, (sira && sira.token) || "123456789012");
   if (tur === "SIKIM_BITTI") {
     const yagLt = sira && sira.yag_kg !== undefined && sira.yag_kg !== null ? Number(sira.yag_kg) : null;
-    if (yaghane && Number(yaghane.kabul_acik) === 1 && yagLt !== null && Number.isFinite(yagLt) && yagLt > 0) {
+    if (yaghane && Number(yaghane.kabul_acik) === 1 && yagLt !== null && Number.isFinite(yagLt) && yagLt > 0 && !netBekliyor(sira)) {
       return sikimBittiLitreliMetin(ad, sira.kg, yagLt, kod, ek && ek.ad);
     }
     if (yaghane && Number(yaghane.istasyon_acik) === 1) {
@@ -682,8 +683,9 @@ async function satirGonder(env, yaghaneId, kuyrukId, tel, simdi, ctx, Hata, ad =
     }
     return { ok: false, hata_kod: "TETIKLENMEDI" };
   }
+  const tartim = await gocKantarVar(env.DB) ? ", brut_kg, dara_kg" : "";
   const s = await env.DB.prepare(
-    "SELECT id, durum, teslim, kod, token, konum, sira_no, gun, kg, yag_kg FROM sira WHERE id = ? AND yaghane_id = ?"
+    "SELECT id, durum, teslim, kod, token, konum, sira_no, gun, kg, yag_kg" + tartim + " FROM sira WHERE id = ? AND yaghane_id = ?"
   )
     .bind(k.sira_id, yaghaneId)
     .first();

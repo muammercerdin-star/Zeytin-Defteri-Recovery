@@ -516,7 +516,7 @@ export function sonucOzeti(s, birim) {
   if (!s || s.yag_kg === null || s.yag_kg === undefined) {
     return "";
   }
-  const parca = [yagMiktar(s.yag_kg, birim) + " · " + randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt")];
+  const parca = [yagMiktar(s.yag_kg, birim) + " · " + (satirDaraBekliyorMu(s) ? "Net tartım bekleniyor" : randiman(s.kg, s.yag_kg) + (birim === "kg" ? " kg/kg" : " kg/lt"))];
   const ucret = sikimUcreti(s);
   const ucretVar = ucret !== null && ucret > 0;
   let hak = "";
@@ -937,6 +937,7 @@ export function randimanHesapla(kayitlar, secenek = {}) {
   let toplamKg = 0;
   let yagliKg = 0;
   let yag = 0;
+  let netYag = 0;
   let yagliSayisi = 0;
   let yagsiz = 0;
   for (const s of liste) {
@@ -951,7 +952,8 @@ export function randimanHesapla(kayitlar, secenek = {}) {
     toplamKg += kgGecerli;
     if (yagVar) {
       yag += y;
-      if (kgGecerli > 0) {
+      if (!satirDaraBekliyorMu(s)) {
+        netYag += y;
         yagliKg += kgGecerli;
       }
       yagliSayisi += 1;
@@ -959,7 +961,7 @@ export function randimanHesapla(kayitlar, secenek = {}) {
       yagsiz += 1;
     }
   }
-  const sonuc = randimanDegerKur(yagliKg, yag, ondalik, minOndalik);
+  const sonuc = randimanDegerKur(yagliKg, netYag, ondalik, minOndalik);
   return {
     deger: sonuc.deger,
     metin: sonuc.metin,
@@ -1165,11 +1167,11 @@ export async function cikisYap(d, kisaAd) {
 
 let bitirAcik = false;
 
-export async function bitirOnayi(s, goz, adOf) {
+export async function bitirOnayi(s, goz, adOf, yagci = false) {
   if (bitirAcik) {
     return false;
   }
-  const gozler = goz?.atama?.filter(a => a.sira_id === s.id).map(a => a.goz_no) || [];
+  const gozler = goz?.atama?.filter(a => a.sira_id === s.id && (!yagci || a.yag_ms == null)).map(a => a.goz_no) || [];
   if (!gozler.length) {
     return true;
   }
@@ -1193,8 +1195,8 @@ export async function bitirOnayi(s, goz, adOf) {
       pencere.remove();
       coz(sonuc);
     };
-    const vazgec = dugme("Vazgeç", "", () => cevapla(false));
-    const kabul = dugme("Evet, bitir", "ana", () => {
+    const vazgec = dugme(yagci ? "HAYIR, BEKLE" : "Vazgeç", "", () => cevapla(false));
+    const kabul = dugme(yagci ? "EVET, HEPSİ ALINDI" : "Evet, bitir", "ana", () => {
       if (!kabul.disabled) {
         cevapla(true);
       }
@@ -1203,7 +1205,11 @@ export async function bitirOnayi(s, goz, adOf) {
     ac = setTimeout(() => {
       kabul.disabled = false;
     }, ONAY_KORUMA_MS);
-    pencere.append(el("p", "", "Göz " + yer + " hâlâ dolu. " + kimin + " sıkımı bitsin mi?"));
+    const soru = yagci
+      ? kimin + " " + yer + " numaralı " + (gozler.length ? "gözleri" : "gözü") +
+        " hâlâ dolu. Yağı yazarsan iş biter ve gözler boş sayılır. Hepsinin yağı alındı mı?"
+      : "Göz " + yer + " hâlâ dolu. " + kimin + " sıkımı bitsin mi?";
+    pencere.append(el("p", "", soru));
     pencere.append(vazgec);
     pencere.append(kabul);
     pencere.addEventListener("cancel", e => {

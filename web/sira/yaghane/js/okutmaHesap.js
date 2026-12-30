@@ -266,7 +266,10 @@ export function dolumKarari(satir) {
   if (satir.teslim) {
     return { tur: "teslim_edildi" };
   }
-  const mevcut = satir.yag_kg === null || satir.yag_kg === undefined ? null : Number(satir.yag_kg);
+  if (satir.durum === "bitti" && satir.yag_kg == null) {
+    return { tur: "yag_yaz" };
+  }
+  const mevcut = Number(satir.yag_kg);
   return { tur: "duzelt", mevcut };
 }
 
@@ -286,6 +289,11 @@ export function dolumIslemleri(satir, yag, dolum) {
   }
   if (satir.durum === "isleniyor") {
     return [{ tur: "bitti", yol: yol + "bitti", govde: yagGovde }];
+  }
+  if (dolumKarari(satir).tur === "yag_yaz") {
+    yagGovde.bitis = satir.bitis;
+    yagGovde.eski_yag = null;
+    yagGovde.kg = satir.kg;
   }
   return [{ tur: "yag", yol: yol + "yag", govde: yagGovde }];
 }

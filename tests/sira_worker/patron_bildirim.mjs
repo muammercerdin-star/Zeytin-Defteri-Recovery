@@ -430,6 +430,13 @@ function icerikDenetle(cagri, etiket) {
   esit(await olaySay("RANDIMAN") - ilk, 0, "RANDIMAN: ortalama 5,0 iken 5,9 → olay yok");
   await db.prepare("UPDATE sira SET bitis = ? WHERE id = ?").bind(T - 8 * GUN_MS, s59).run();
 
+  db.exec(readFileSync(join(dir, "goc-kantar.sql"), "utf8"));
+  const sema = await import(join(dir, "src/sema.mjs"));
+  sema.sutunOnbellegiSifirla();
+  const bekleyen = await satirEkle(Y1, { durum: "isleniyor", kg: 4600, gelis: T, baslama: T });
+  await db.prepare("UPDATE sira SET brut_kg = 4600 WHERE id = ?").bind(bekleyen).run();
+  await istek("POST", yolS(bekleyen, "bitti"), { op_id: op(), yag_kg: 400 }, H);
+  esit(await olaySay("RANDIMAN") - ilk, 0, "YD72 brüte uyarı yok");
   const s6 = await satirEkle(Y1, { durum: "isleniyor", kg: 600, gelis: T, baslama: T });
   const b6 = await istek("POST", yolS(s6, "bitti"), { op_id: op(), yag_kg: 100 }, H);
   esit(b6.status, 200, "RANDIMAN: bitti + yağ 200");
@@ -463,6 +470,12 @@ function icerikDenetle(cagri, etiket) {
   const r = ol.body.olaylar.filter((x) => x.kod === "RANDIMAN");
   esit([r.length, r[0].eski, r[0].yeni, typeof r[0].sira_no], [2, 5, 6, "number"], "RANDIMAN: /olaylar ucunda görünür");
 
+  await db.prepare("UPDATE yaghane SET kantar_acik = 1 WHERE id = ?").bind(Y1).run();
+  const dara = await istek("POST", yolS(bekleyen, "tartim"), { op_id: op(), dara_kg: 1800 }, O);
+  esit([dara.status, dara.body.kg], [200, 2800], "YD72 dara sonrası net");
+  esit(await olaySay("RANDIMAN") - ilk, 3, "YD72 geç darada uyarı");
+  await istek("POST", yolS(bekleyen, "yag"), { op_id: op(), yag_kg: 399 }, O);
+  esit(await olaySay("RANDIMAN") - ilk, 3, "YD72 tek olay");
   check(typeof pb.RANDIMAN_ESIK === "number" && pb.RANDIMAN_ESIK === 1.2, "RANDIMAN: eşik tek yerde 1,2");
   const kaynak = readFileSync(join(dir, "src/patron_bildirim.mjs"), "utf8") + readFileSync(join(dir, "src/api.mjs"), "utf8");
   esit((kaynak.match(/1\.2\b/g) || []).length, 1, "RANDIMAN: 1.2 sabiti kodda yalnız bir kez yazılı");

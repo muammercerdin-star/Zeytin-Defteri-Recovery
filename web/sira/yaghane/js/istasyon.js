@@ -276,7 +276,9 @@ export function istasyonKur(b) {
     }
     const fn = alan === "ad" ? b.adOf : alan === "plaka" ? b.plakaOf : b.yerOf;
     if (typeof fn !== "function") {
-      d.cozum[alan].set(k, "");
+      if (!sif) {
+        d.cozum[alan].set(k, "");
+      }
       return Promise.resolve({ deger: "", degisti: false });
     }
     const isAnahtar = alan + ":" + k;
@@ -290,8 +292,10 @@ export function istasyonKur(b) {
       .then((ham) => {
         d.cozum.suruyor.delete(isAnahtar);
         const deger = String(ham || "").trim();
-        d.cozum[alan].set(k, deger);
-        return { deger, degisti: eski !== deger };
+        if (!sif || deger) {
+          d.cozum[alan].set(k, deger);
+        }
+        return { deger, degisti: (eski ?? "") !== deger };
       });
     d.cozum.suruyor.set(isAnahtar, istek);
     return istek;
@@ -657,7 +661,11 @@ export function istasyonKur(b) {
   }
 
   function onayla() {
-    const s = d.satir;
+    const s = guncelSatirBul(d.satir.id);
+    if (!s || s.durum === "iptal" || s.teslim || (d.mevcut == null && s.yag_kg != null)) {
+      bilgi("Kayıt değişti. Yağ bilgisi üzerine yazılmadı.", "uyari");
+      return;
+    }
     const yag = yagOku(d.tus, s.kg);
     const hata = $("istasyon-hata");
     if (yag === null) {
@@ -666,7 +674,7 @@ export function istasyonKur(b) {
       haberVer("uyari");
       return;
     }
-    const uyari = yagUyarisi(s.kg, yag);
+    const uyari = satirDaraBekliyorMu(s) ? null : yagUyarisi(s.kg, yag);
     if (uyari && !onaylandiMi(d.onay, "yag-" + s.id, String(yag))) {
       hata.textContent = uyari + " Doğruysa yeniden Onayla'ya bas.";
       hata.classList.remove("gizli");

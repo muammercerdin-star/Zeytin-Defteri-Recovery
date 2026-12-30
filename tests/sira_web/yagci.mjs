@@ -215,8 +215,20 @@ function esit(a, b, m) {
 
 // ================================================================ 5) SMS önizlemesi === sunucu sablonMetni (2 sayfa smsSayfaSayisi)
 {
+  const tartim = { kg: 4600, brut_kg: 4600, dara_kg: null, yag_kg: 400, durum: "bitti", gun: "2026-12-14", teslim: 1 };
+  const ozet = () => YH.yagciGunOzeti([tartim], tartim.gun);
+  esit([ozet().toplamYagLt, ozet().ortalamaRandiman, ozet().teslimSayisi], [400, null, 1], "YD72 brüt yalnız orandan çıkar");
+  const karisik = YH.yagciGunOzeti([tartim, { ...tartim, brut_kg: null, kg: 500, yag_kg: 100 }], tartim.gun);
+  esit([karisik.toplamYagLt, karisik.ortalamaRandiman], [500, 5], "YD72 yalnız net yağ oranı");
+  tartim.dara_kg = 2600;
+  tartim.kg = 2000;
+  esit(ozet().ortalamaRandiman, 5, "YD72 dara sonrası oran");
   const envOrnek = { SITE_ORIGIN: "https://sira.zeytindefteri.tr" };
+  const ornek = { ad: "Deneme", fabrika: "Örnek", kg: 4600, yagLt: 400, kod: "1234", kabulAcik: true, brut_kg: 4600 };
   const vakalar = [
+    { ...ornek, dara_kg: null, istasyonAcik: true },
+    { ...ornek, dara_kg: null, istasyonAcik: false, kopru: true },
+    { ...ornek, kg: 2000, dara_kg: 2600 },
     { ad: "Ahmet Yılmaz", fabrika: "Ege Zeytin Yağhanesi", kg: 1400, yagLt: 280, kod: "4821", kabulAcik: true, istasyonAcik: true, kopru: false },
     { ad: "Şükriye Çağlayan Öğütçüoğlu ".repeat(8).trim(), fabrika: "Çok Uzun Örnek Zeytin Yağhanesi", kg: 2450, yagLt: 490, kod: "9102", kabulAcik: true, istasyonAcik: true, kopru: false },
     { ad: "Fatma Demir", fabrika: "Ege Zeytin Yağhanesi", kg: 900, yagLt: 180, kod: "1122", kabulAcik: true, istasyonAcik: true, kopru: true },
@@ -228,11 +240,14 @@ function esit(a, b, m) {
     const sunucuMetin = SM.sablonMetni(
       envOrnek,
       { ad: v.fabrika, kabul_acik: v.kabulAcik ? 1 : 0, istasyon_acik: v.istasyonAcik ? 1 : 0 },
-      { kod: v.kod, kg: v.kg, yag_kg: v.yagLt },
+      { ...v, yag_kg: v.yagLt },
       "SIKIM_BITTI",
       0,
       { ad: v.kopru ? "" : v.ad }
     );
+    if (v.brut_kg) {
+      check(v.dara_kg == null ? !/ kg| lt/.test(webMetin) : webMetin.includes("2.000 kg zeytininizden 400 lt"), "YD72 net SMS");
+    }
     esit(webMetin, sunucuMetin, "SMS önizleme = sunucu sablonMetni (kabul=" + v.kabulAcik + ", kopru=" + v.kopru + ", adLen=" + v.ad.length + ")");
     check(KH.smsSayfaSayisi(webMetin).sayfa <= 2, "SMS <= 2 sayfa (smsSayfaSayisi)");
   }
@@ -451,6 +466,8 @@ function esit(a, b, m) {
         addEventListener(ad, fn) { if (!listeners.has(ad)) listeners.set(ad, []); listeners.get(ad).push(fn); },
         click() { if (o.disabled) return; for (const fn of listeners.get("click") || []) fn({ preventDefault() {}, target: o }); },
         trigger(ad) { for (const fn of listeners.get(ad) || []) fn({ preventDefault() {}, target: o }); },
+        showModal() {},
+        close() {},
         focus() {},
       };
       o.classList = sinifKur(o);
@@ -643,6 +660,15 @@ function esit(a, b, m) {
     check(y4Metin.includes("fiyat ayarlı değil, ofis elle girer"), "Y4'te fiyat ayarı boş notu görünür");
     check(y4Metin.includes("7 adet etiket"), "bidon etiketi sayısı değişmez (7)");
 
+    veri.goz = { atama: [{ sira_id: 21, goz_no: 1, yag_ms: 123 }, { sira_id: 21, goz_no: 2 }] };
+    const once = gonderilenler.length;
+    document.querySelector("#yi-onayla-gonder").click();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    const soru = document.querySelector(".bitir-onay");
+    check(soru.textContent.includes("2 numaralı gözü") && soru.textContent.includes("HAYIR, BEKLE"), "YD72 diğer göz sorulur");
+    soru.childNodes[1].click();
+    esit(gonderilenler.length, once, "YD72 hayır kuyruğa girmez");
+    veri.goz.atama.pop();
     // Onayla ve Y5 doğrulaması
     const gonderOnce = gonderilenler.length;
     globalThis.document.querySelector("#yi-onayla-gonder").click();
@@ -652,6 +678,28 @@ function esit(a, b, m) {
     check(y5Metin.includes("1 × 55 lt yeşil bidon → ofise aktarıldı"), "Y5: 1 × 55 lt yeşil bidon → ofise aktarıldı");
     globalThis.document.querySelector("#yi-y5-siradaki").click();
 
+    const gec = { id: 23, kod: "2300", durum: "bitti", bitis: Date.now(), kg: 4600, brut_kg: 4600 };
+    veri.sira.push(gec);
+    yi.ciz();
+    const etiket = OH.satirBul(veri.sira, OH.okutulanCoz("2300"), veri.gun);
+    esit(OH.dolumKarari(etiket).tur, "yag_yaz", "YD72 yağsız etiket");
+    document.querySelector('[data-yi-satir="23"]').click();
+    esit(yi.durumAl().adim, "y2", "YD72 yağsız satır açılır");
+    gec.durum = "isleniyor";
+    for (const t of ["4", "0", "0"]) {
+      document.querySelector('[data-yi-tus="' + t + '"]').click();
+    }
+    gec.durum = "bitti";
+    yi.ciz();
+    check(document.querySelector("#yi-randiman").textContent.includes("Net tartım bekleniyor"), "YD72 bekleyen net");
+    document.querySelector("#yi-y2-devam").click();
+    if (yi.durumAl().adim === "y2") {
+      document.querySelector("#yi-y2-devam").click();
+    }
+    document.querySelector("#yi-onayla-gonder").click();
+    const son = gonderilenler.at(-1);
+    esit([son.tur, son.govde.yag_kg, son.govde.eski_yag], ["yag", 400, null], "YD72 usta bitirdi litre korundu");
+    document.querySelector("#yi-y5-siradaki").click();
     // "Hayır, çiftçinin" davranışı: 0 bırakır ve kutuyu o kayıt için kapatır
     globalThis.document.querySelector('[data-yi-satir="22"]').click();
     for (let i = 0; i < 7; i++) {

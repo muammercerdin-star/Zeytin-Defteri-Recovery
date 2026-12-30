@@ -6,7 +6,7 @@
 import { bakimDenetle } from "./bakim.mjs";
 import { stokDenetle } from "./stok.mjs";
 import { fcmAcikMi, fcmGonder } from "./fcm.mjs";
-import { gocDurakla2Var, gocIzVar, gocOlayVar, gocPatronVar, patronCihazVar } from "./sema.mjs";
+import { gocKantarVar, gocDurakla2Var, gocIzVar, gocOlayVar, gocPatronVar, patronCihazVar } from "./sema.mjs";
 import { islemEtiketi, olayKimlik } from "./iz.mjs";
 import { DAKIKA, GUN_MS, geceMi } from "./zaman.mjs";
 
@@ -86,7 +86,8 @@ export async function randimanDenetle(db, yaghaneId, siraId, simdi, oturum = nul
   if (!(await gocOlayVar(db))) {
     return false;
   }
-  const s = await db.prepare("SELECT kg, yag_kg, durum FROM sira WHERE id = ? AND yaghane_id = ?")
+  const netKosulu = await gocKantarVar(db) ? " AND (brut_kg IS NULL OR dara_kg IS NOT NULL)" : "";
+  const s = await db.prepare("SELECT kg, yag_kg, durum FROM sira WHERE id = ? AND yaghane_id = ?" + netKosulu)
     .bind(siraId, yaghaneId)
     .first();
   if (!s || s.durum !== "bitti" || !(Number(s.yag_kg) > 0)) {
@@ -94,7 +95,7 @@ export async function randimanDenetle(db, yaghaneId, siraId, simdi, oturum = nul
   }
   const ortSql =
     "SELECT COUNT(*) AS n, COALESCE(SUM(kg), 0) AS k, COALESCE(SUM(yag_kg), 0) AS y FROM sira " +
-    "WHERE yaghane_id = ? AND durum = 'bitti' AND yag_kg > 0 AND bitis >= ? AND id != ?";
+    "WHERE yaghane_id = ? AND durum = 'bitti' AND yag_kg > 0 AND bitis >= ? AND id != ?" + netKosulu;
   const o = await db.prepare(ortSql).bind(yaghaneId, simdi - RANDIMAN_PENCERE_MS, siraId).first();
   if (!o || Number(o.n) < RANDIMAN_EN_AZ_ORNEK || !(Number(o.y) > 0)) {
     return false;

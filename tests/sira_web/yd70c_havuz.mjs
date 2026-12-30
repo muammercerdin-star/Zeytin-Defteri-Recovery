@@ -453,6 +453,17 @@ function kurulum({
 
 // ================================================================ 2) Liste: boş, 1 kişi, 60 kişi, aynı ad, uzun ad, çözülemeyen ad, anahtarsız, geç çözülen isim
 {
+  const adlar = new Map();
+  const gec = kurulum({ sira: [satir(3, "sirada", { ad_sifreli: "s3" })], adlar });
+  gec.ist.ciz();
+  await bekle();
+  const sayi = gec.adCagriSayi;
+  await bekle();
+  esit(gec.adCagriSayi, sayi, "YD72 boş çözüm çizimi tekrarlamaz");
+  adlar.set(3, "Örnek Ada");
+  gec.ist.ciz();
+  await bekle();
+  check(document.getElementById("havuz-siradaki").textContent.includes("Örnek Ada"), "YD72 geç anahtar");
   // Boş liste
   const bos = kurulum({ sira: [] });
   bos.ist.ciz();

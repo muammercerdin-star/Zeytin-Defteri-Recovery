@@ -707,7 +707,7 @@ function yagFormu(s) {
       hata.classList.remove("gizli");
       return;
     }
-    const uyari = yagUyarisi(s.kg, yag);
+    const uyari = satirDaraBekliyorMu(s) ? null : yagUyarisi(s.kg, yag);
     if (uyari && !onaylandiMi(durum.onay, "yag-" + s.id, String(yag))) {
       hata.textContent = uyari + " Doğruysa yeniden Kaydet'e bas.";
       hata.classList.remove("gizli");
