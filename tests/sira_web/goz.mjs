@@ -918,7 +918,7 @@ const T0 = Date.parse("2026-12-27T09:00:00Z");
   const yasakSozler = /sıcaklık|sicaklik|\brpm\b|sensör|sensor|canlı veri|canli veri|dekantör|dekantor/i;
   check(!yasakSozler.test(gozHesapKaynak + gozPanelKaynak), "yasaklı terimler (sıcaklık, RPM, sensör, canlı veri, dekantör) yazılmadı");
 
-  check(swKaynak.includes('const SURUM = "zs-110";'), "sw.js sürüm numarası zs-110 değişmedi");
+  check(swKaynak.includes('const SURUM = "zs-111";'), "sw.js sürüm numarası zs-111 değişmedi");
   check(swKaynak.includes('"/yaghane/js/gozHesap.js"') && swKaynak.includes('"/yaghane/js/gozPanel.js"'), "yeni JS dosyaları sw.js listesinde");
   check(panelCssKaynak.includes("html.yeni-panel .goz-izgara"), "panel.css göz kuralları html.yeni-panel ile başlar");
   check(/\.usta-kart b\s*\{[^}]*min-height:\s*1\.1em/.test(stilCssKaynak), "boş ve dolu usta kartlarının boyu aynı");

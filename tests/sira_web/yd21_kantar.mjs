@@ -562,8 +562,8 @@ globalThis.setTimeout = zamanlayici;
   check(/#kantar-sayfa-kap label[^{]*\{[^}]*font-size: 16px/.test(css), "alan adları en az 16 px");
   check(/#kantar-sayfa-kap button[^{]*\{[^}]*min-height: 48px/.test(css), "düğmeler en az 48 px");
   const SR = await import(pathToFileURL(join(js, "surum.js")).href);
-  esit(SR.SURUM, "zs-110", "surum.js zs-110");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-110";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-110 ve yeni dosya listede");
+  esit(SR.SURUM, "zs-111", "surum.js zs-111");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-111";') && oku(yag, "sw.js").includes('"/yaghane/js/kantarBekleyen.js"'), "sw.js zs-111 ve yeni dosya listede");
 }
 
 // Denetim (tarayıcıda bulundu): açık dara formu her çizimde odağı çekerse yeni aracın kilosu yanlış araca yazılabilir.

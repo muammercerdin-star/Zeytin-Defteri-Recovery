@@ -120,6 +120,29 @@ function esit(a, b, m) {
 
 // ================================================================ 4) Y1 sıralama, rozetler ("Yağ hazır" yok) ve Y3 görünürlüğü
 {
+  const acik = [
+    { id: 1, durum: "isleniyor" },
+    { id: 2, durum: "isleniyor" },
+    { id: 3, durum: "isleniyor" },
+    { id: 4, durum: "sirada" },
+    { id: 5, durum: "bitti", bitis: 200 },
+    { id: 6, durum: "bitti", bitis: 100, gun: "2026-12-13" },
+    { id: 7, durum: "bitti", teslim: 100 },
+    { id: 8, durum: "bitti", yag_kg: 400 },
+  ];
+  const goz = { yag: true, adet: 5, atama: [
+    { sira_id: 1, goz_no: 1, yag_ms: 0 },
+    { sira_id: 1, goz_no: 3 },
+    { sira_id: 2, goz_no: 5, bitis_ms: 1200000 },
+    { sira_id: 2, goz_no: 2, bitis_ms: 1500000 },
+  ] };
+  const bol = YH.yagciBolumleri(acik, goz, 120000);
+  const kim = liste => liste.map(x => x.satir.id);
+  esit([bol.akan.satir.id, bol.akan.dakika, bol.akan.diger], [1, 2, 1], "YD72 akan ve kalan gözler");
+  esit([kim(bol.olculecek), kim(bol.malaksor), kim(bol.bekleyen)], [[6, 5], [2], [3, 4]], "YD72 sıra ve tekillik");
+  esit(bol.malaksor[0].rozet, "Göz 2, 5 · 18 dk kaldı", "YD72 en yakın boşalma");
+  const kapali = YH.yagciBolumleri(acik, null, 120000);
+  esit([kapali.akisAcik, kim(kapali.olculecek), kim(kapali.bekleyen)], [false, [6, 5], [1, 2, 3, 4]], "YD72 gözsüz fabrika");
   const t1 = Date.parse("2026-12-14T07:15:00Z"); // 10:15 TR
   const t2 = Date.parse("2026-12-14T08:05:00Z"); // 11:05 TR
   const liste = YH.yagciBekleyenListesi([
@@ -700,6 +723,20 @@ function esit(a, b, m) {
     const son = gonderilenler.at(-1);
     esit([son.tur, son.govde.yag_kg, son.govde.eski_yag], ["yag", 400, null], "YD72 usta bitirdi litre korundu");
     document.querySelector("#yi-y5-siradaki").click();
+    const cakisma = {
+      status: 409,
+      body: { hata: "CAKISMA" },
+      islem: { ...son, tur: "bitti", yol: "/api/yaghane/sira/23/bitti" },
+    };
+    yi.kuyrukSonucu([cakisma]);
+    document.querySelector('[data-yi-kuyruk-tekrar="CAKISMA"]').click();
+    const tekrar = gonderilenler.at(-1);
+    esit([tekrar.yol, tekrar.govde.yag_kg, tekrar.govde.eski_yag], ["/api/yaghane/sira/23/yag", 400, null], "YD72 geciken kuyruk ilk yağ");
+    gec.yag_kg = 410;
+    yi.kuyrukSonucu([cakisma]);
+    check(!document.querySelector('[data-yi-kuyruk-tekrar="CAKISMA"]') &&
+      document.querySelector(".yi-kuyruk-hata").textContent.includes("Üzerine yazılmadı"), "YD72 başka yağın üstüne yazılmaz");
+    document.querySelector('[data-yi-kuyruk-kapat="CAKISMA"]').click();
     // "Hayır, çiftçinin" davranışı: 0 bırakır ve kutuyu o kayıt için kapatır
     globalThis.document.querySelector('[data-yi-satir="22"]').click();
     for (let i = 0; i < 7; i++) {
@@ -857,6 +894,18 @@ function esit(a, b, m) {
       veri.goz.atama[0].yag_ms = T0 + 1000;
       yi.ciz();
       await new Promise((r) => setTimeout(r, 10));
+      const ekran = document.querySelector("#yagci-istasyon");
+      check(ekran.textContent.includes("ŞU AN YAĞI GELEN") && ekran.textContent.includes("Fatma Demir"), "YD72 akan kart");
+      document.querySelector("#yi-okut-ac").click();
+      const giris = document.querySelector(".okutma-giris");
+      giris.value = "88";
+      document.activeElement = giris;
+      ekran.scrollTop = 122;
+      yi.ciz();
+      check(document.querySelector(".okutma-giris") === giris && giris.value === "88" && ekran.scrollTop === 122, "YD72 yenileme");
+      document.activeElement = null;
+      document.querySelector(".yi-gir").click();
+      esit(yi.durumAl().adim, "y2", "YD72 akan kart yağ girişine gider");
       const serit = globalThis.document.querySelector("#yi-yag-serit");
       check(Boolean(serit) && serit.textContent === "Şu an yağı gelen: Fatma Demir · göz 3", "YD70-B1 yağcı üst şeridi doğru: " + (serit && serit.textContent));
       delete veri.goz;
@@ -873,8 +922,8 @@ function esit(a, b, m) {
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
   const swSurum = (/const SURUM = "(zs-[0-9]+)";/.exec(sw) || [])[1];
-  esit(SURUM, "zs-110", "surum.js SURUM = zs-110");
-  esit(swSurum, "zs-110", "sw.js SURUM = zs-110");
+  esit(SURUM, "zs-111", "surum.js SURUM = zs-111");
+  esit(swSurum, "zs-111", "sw.js SURUM = zs-111");
   for (const dosya of [
     "/yaghane/yagci-istasyon.css",
     "/yaghane/js/yagciHesap.js",

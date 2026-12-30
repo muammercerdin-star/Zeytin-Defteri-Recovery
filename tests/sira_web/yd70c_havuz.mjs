@@ -1075,8 +1075,8 @@ function kurulum({
   const sw = oku(yag, "sw.js");
   const mimari = oku(kok, "docs/yaghane-mimari.md");
 
-  esit(SURUM, "zs-110", "surum.js zs-110");
-  check(sw.includes('const SURUM = "zs-110";'), "sw.js zs-110");
+  esit(SURUM, "zs-111", "surum.js zs-111");
+  check(sw.includes('const SURUM = "zs-111";'), "sw.js zs-111");
   check(mimari.includes("## YD70-C"), "docs/yaghane-mimari.md YD70-C bölümü eklendi");
   check(!/innerHTML|outerHTML|insertAdjacentHTML|\.style\.|setAttribute\("style"/.test(istJs + okHesap + gozPanelJs), "CSP: satır içi stil ve innerHTML yok");
   check(!/console\.|fetch\(|XMLHttpRequest|sendBeacon/.test(istJs + okHesap), "doğrudan ağ ya da günlük çağrısı yok");

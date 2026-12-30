@@ -438,8 +438,8 @@ function esit(a, b, m) {
   check(kdJs.includes('baglanti("#gunsonu", "Gün sonuna git", "dugme-bag panel-gunsonu-bag")') && !kdJs.includes('"Gün sonuna git", "dugme-bag ana"'), "Kasa Gün sonuna git ana renk değil");
   check(panelCss.includes('html.yeni-panel[data-sayfa="teslim-et"] .panel-hesap-alt') && panelCss.includes("min-height: 48px"), "900 px altı sabit teslim çubuğu ve >= 48 px dokunma hedefi");
   check(v6Css.includes('data-arama-aktif="1"') && v6Css.includes("#v6-teslim-ust") && v6Css.includes("#v6-bitenler-ust"), "arama aktifken Teslim ve Bitenler özeti gizlenir");
-  esit(SR.SURUM, "zs-110", "surum.js = zs-110");
-  check(swJs.includes('const SURUM = "zs-110";'), "sw.js = zs-110");
+  esit(SR.SURUM, "zs-111", "surum.js = zs-111");
+  check(swJs.includes('const SURUM = "zs-111";'), "sw.js = zs-111");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD46 teslim hız, fiş, yuvarlama, arama ve ekranlar (web)");

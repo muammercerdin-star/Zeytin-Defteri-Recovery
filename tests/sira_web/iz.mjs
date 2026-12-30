@@ -555,8 +555,8 @@ function esit(a, b, m) {
   check(!kantarKaynak.includes("etiketYazdir"), "YD12.1 kuralı korundu: kantarIstasyon.js içinde etiketYazdir yok");
 
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
-  esit(SR.SURUM, "zs-110", "surum.js SURUM = zs-110");
-  check(sw.includes('const SURUM = "zs-110";'), "sw.js SURUM = zs-110");
+  esit(SR.SURUM, "zs-111", "surum.js SURUM = zs-111");
+  check(sw.includes('const SURUM = "zs-111";'), "sw.js SURUM = zs-111");
   for (const d of ["izHesap.js", "personelPanel.js", "nobetEkran.js", "izPanel.js"]) {
     check(sw.includes('"/yaghane/js/' + d + '",'), "sw.js önbellek listesinde " + d);
     const kaynak = readFileSync(join(js, d), "utf8");

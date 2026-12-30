@@ -968,6 +968,7 @@ export function randimanHesapla(kayitlar, secenek = {}) {
     toplamKg,
     yagliKg,
     yag,
+    netYag,
     yagliSayisi,
     yagsiz,
   };
@@ -984,6 +985,7 @@ export function randimanGunlerden(gunler, secenek = {}) {
   let toplamKg = 0;
   let yagliKg = 0;
   let yag = 0;
+  let netYag = 0;
   let yagsiz = 0;
   for (const g of liste) {
     if (!g) {
@@ -998,13 +1000,14 @@ export function randimanGunlerden(gunler, secenek = {}) {
     }
     if (Number.isFinite(yDeger) && yDeger > 0 && Number.isFinite(yKg) && yKg > 0) {
       yag += yDeger;
+      netYag += g.netYag ?? yDeger;
       yagliKg += yKg;
     }
     if (Number.isFinite(yagsizN) && yagsizN > 0) {
       yagsiz += Math.round(yagsizN);
     }
   }
-  const sonuc = randimanDegerKur(yagliKg, yag, ondalik, minOndalik);
+  const sonuc = randimanDegerKur(yagliKg, netYag, ondalik, minOndalik);
   return {
     deger: sonuc.deger,
     metin: sonuc.metin,

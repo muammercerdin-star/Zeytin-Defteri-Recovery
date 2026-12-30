@@ -19,7 +19,7 @@ import {
   partiNoOlustur,
   randimanYazisi,
   sikimBittiSmsMetni,
-  yagciBekleyenListesi,
+  yagciBolumleri,
   yagciGunOzeti,
   yagciIstasyonAcikMi,
   yagciSonKayitlarim,
@@ -242,6 +242,7 @@ export function yagciIstasyonKur(b) {
   function y2Ac(satir, duzenleme = false) {
     kameraKapat();
     d.adim = "y2";
+    d.okutKart = null;
     d.okutAcik = false;
     d.uyari = "";
     d.hata = "";
@@ -632,12 +633,34 @@ export function yagciIstasyonKur(b) {
     for (const s of sonuclar) {
       const karar = kuyrukHataKarari(s);
       if (karar) {
+        if (ilkYagCakismasi(karar) && d.adim === "y5" && d.sonKayit?.satirId === karar.siraId) {
+          y1eDon();
+        }
         kuyrukHataEkle(karar);
       }
     }
   }
 
+  // Onay ile sunucuya ulaşma arasında usta bitirmiş olabilir.
+  function ilkYagCakismasi(kayit) {
+    return kayit.hataKod === "CAKISMA" && kayit.islem.tur === "bitti" &&
+      kayit.islem.govde?.yag_kg != null;
+  }
+
   function kuyrukHataTekrarla(kayit) {
+    if (ilkYagCakismasi(kayit)) {
+      const satir = satirGetir(kayit.siraId);
+      if (dolumKarari(satir).tur !== "yag_yaz") {
+        cizEkran();
+        return;
+      }
+      const { yag_kg, dolum } = kayit.islem.govde;
+      const [is] = dolumIslemleri(satir, yag_kg, dolum);
+      d.kuyrukHatalari = d.kuyrukHatalari.filter(x => x.anahtar !== kayit.anahtar);
+      b.islem(is.tur, satir.id, is.yol, is.govde, kayit.islem.ozet, { zorla: true });
+      cizEkran();
+      return;
+    }
     d.kuyrukHatalari = d.kuyrukHatalari.filter((x) => x.anahtar !== kayit.anahtar);
     const yeniGovde =
       kayit.tur === "fark_onay"
@@ -659,10 +682,18 @@ export function yagciIstasyonKur(b) {
       kart.dataset.hataKod = h.hataKod;
       const satir = satirGetir(h.siraId);
       const onEk = satir ? "Sıra " + (satir.sira_no || "–") + " · " : "";
-      kart.append(el("p", "yi-kuyruk-hata-metin", onEk + h.mesaj));
+      const cakisma = ilkYagCakismasi(h);
+      const ilkYag = cakisma && dolumKarari(satir).tur === "yag_yaz";
+      let mesaj = h.mesaj;
+      if (ilkYag) {
+        mesaj = "İş bitirildi. Girdiğiniz " + sayiYaz(h.islem.govde.yag_kg, 2) + " lt henüz kaydedilmedi.";
+      } else if (cakisma && satir?.yag_kg != null) {
+        mesaj = "Bu işin yağı zaten girilmiş. Üzerine yazılmadı.";
+      }
+      kart.append(el("p", "yi-kuyruk-hata-metin", onEk + mesaj));
       const dugmeler = el("div", "yi-kuyruk-hata-dugmeler");
-      if (h.yenidenDenebilir) {
-        const tekrar = dugme(h.yenidenDeneMetni, "ana", () => kuyrukHataTekrarla(h));
+      if (ilkYag || (!cakisma && h.yenidenDenebilir)) {
+        const tekrar = dugme(ilkYag ? "Yağı kaydet" : h.yenidenDeneMetni, "ana", () => kuyrukHataTekrarla(h));
         tekrar.dataset.yiKuyrukTekrar = h.hataKod;
         dugmeler.append(tekrar);
       }
@@ -709,7 +740,86 @@ export function yagciIstasyonKur(b) {
     return kart;
   }
 
+  function listeCiz(kolon, baslik, liste, v) {
+    if (!liste.length) {
+      return;
+    }
+    const listeKart = el("section", "yi-kart");
+    listeKart.append(el("h2", "yi-kart-baslik", baslik));
+    const listEl = el("div", "yi-liste");
+    for (const item of liste) {
+      const s = item.satir;
+      const ad = adYazisi(s);
+      const btn = el("button", "yi-satir " + item.rozetSinif);
+      btn.type = "button";
+      btn.dataset.yiSatir = String(s.id);
+      btn.dataset.yiDurum = s.durum;
+      const sol = el("div", "yi-satir-sol");
+      sol.append(el("div", "yi-sira-no", String(s.sira_no || "–")));
+      const bilgi = el("div", "yi-satir-bilgi");
+      bilgi.append(
+        el("div", "yi-satir-ad", ad || "Kod " + s.kod),
+        el("div", "yi-satir-alt", gunNotu(s, v) + tartimYazi(s.kap, s.kasa, s.kg, s) + (ad ? " · Kod " + s.kod : ""))
+      );
+      sol.append(bilgi);
+      btn.append(sol, el("span", "yi-rozet " + item.rozetSinif, item.rozet));
+      btn.addEventListener("click", () => {
+        if (!item.acilabilir) {
+          d.ekran.scrollTop = 0;
+          d.uyari = "Sıra " + (s.sira_no || "–") + " henüz havuzda başlatılmamış; önce havuz istasyonunda okutulmalı.";
+          haberVer("uyari");
+          cizEkran();
+          return;
+        }
+        y2Ac(s, false);
+      });
+      listEl.append(btn);
+    }
+    listeKart.append(listEl);
+    kolon.append(listeKart);
+  }
+
+  function akanKart(akan) {
+    const kart = el("section", "yi-kart yi-akan");
+    if (!akan) {
+      kart.append(el("p", "not", "Şu an yağ akmıyor"));
+      return kart;
+    }
+    const s = akan.satir;
+    const detay = "Göz " + akan.gozNo + " · " + akan.dakika + " dk önce başladı";
+    kart.append(
+      el("h2", "yi-kart-baslik", "ŞU AN YAĞI GELEN"),
+      el("strong", "yi-akan-ad", adYazisi(s) || "Kod " + s.kod),
+      el("div", "yi-akan-detay", detay),
+      el("div", "yi-satir-alt", "Sıra " + s.sira_no + " · " + satirKg(s))
+    );
+    if (akan.diger) {
+      kart.append(el("strong", "yi-diger", akan.diger + " gözü daha var"));
+    }
+    const gir = dugme("YAĞINI GİR", "ana yi-gir", () => y2Ac(s, false));
+    gir.dataset.yiSatir = String(s.id);
+    kart.append(gir);
+    return kart;
+  }
+
   function y1Ciz(govde, v) {
+    govde.classList.add("yi-y1");
+    const tumListe = liste();
+    adlariCozVeGuncelle(tumListe);
+    const gruplar = yagciBolumleri(tumListe, v?.goz, simdiMs());
+    const alan = el("div", "yi-bolumler");
+    const sol = el("div", "yi-kolon");
+    const sag = el("div", "yi-kolon");
+    if (gruplar.akisAcik) {
+      sol.append(akanKart(gruplar.akan));
+    }
+    listeCiz(sol, "YAĞI ÖLÇÜLECEK", gruplar.olculecek, v);
+    listeCiz(sag, "MALAKSÖRDE", gruplar.malaksor, v);
+    listeCiz(sag, "SIRADA / HAVUZDA", gruplar.bekleyen, v);
+    if (!gruplar.akan && !gruplar.olculecek.length && !sag.childNodes.length) {
+      sag.append(el("p", "yi-kart not", "Makinede ya da sırada bekleyen mal yok."));
+    }
+    alan.append(sol, sag);
     if (d.uyari) {
       const bant = el("div", "yi-uyari-bant", d.uyari);
       bant.setAttribute("role", "alert");
@@ -717,11 +827,13 @@ export function yagciIstasyonKur(b) {
       govde.append(bant);
     }
 
-    const okutBtn = dugme(d.okutAcik ? "Etiket okutmayı gizle" : "Etiketi okut", "ana yi-okut-ana", () => {
+    govde.append(alan);
+    const okutBtn = dugme(d.okutAcik ? "Etiket okutmayı gizle" : "Etiketi okut", "yi-okut-ana", () => {
       d.okutAcik = !d.okutAcik;
       d.uyari = "";
       if (!d.okutAcik) {
         kameraKapat();
+        d.okutKart = null;
       }
       cizEkran();
     });
@@ -729,7 +841,7 @@ export function yagciIstasyonKur(b) {
     okutBtn.dataset.yiOkutAc = "1";
     govde.append(okutBtn);
 
-    if (d.okutAcik) {
+    if (d.okutAcik && !d.okutKart) {
       const okutKart = el("section", "yi-kart yi-okut-panel");
       const kutu = okutmaKutusu({ etiket: "Etiket (QR) ya da 4 haneli kod", ipucu: "Kod", sayisal: true, okut });
       okutKart.append(kutu.kutu);
@@ -741,52 +853,17 @@ export function yagciIstasyonKur(b) {
       if (d.kamera) {
         okutKart.append(d.kamera.kap);
       }
-      govde.append(okutKart);
+      d.okutKart = okutKart;
       setTimeout(() => kutu.odakla(), 0);
     }
 
-    const tumListe = liste();
-    adlariCozVeGuncelle(tumListe);
-
-    const bekleyenler = yagciBekleyenListesi(tumListe);
-    const listeKart = el("section", "yi-kart");
-    listeKart.append(el("h2", "yi-kart-baslik", "Yağı bekleyenler"));
-    if (bekleyenler.length === 0) {
-      listeKart.append(el("p", "not", "Makinede ya da sırada bekleyen mal yok."));
+    if (d.okutAcik) {
+      govde.append(d.okutKart);
     } else {
-      const listEl = el("div", "yi-liste");
-      for (const item of bekleyenler) {
-        const s = item.satir;
-        const ad = adYazisi(s);
-        const btn = el("button", "yi-satir " + item.rozetSinif);
-        btn.type = "button";
-        btn.dataset.yiSatir = String(s.id);
-        btn.dataset.yiDurum = s.durum;
-        const sol = el("div", "yi-satir-sol");
-        sol.append(el("div", "yi-sira-no", String(s.sira_no || "–")));
-        const bilgi = el("div", "yi-satir-bilgi");
-        bilgi.append(
-          el("div", "yi-satir-ad", ad || "Kod " + s.kod),
-          el("div", "yi-satir-alt", gunNotu(s, v) + tartimYazi(s.kap, s.kasa, s.kg, s) + (ad ? " · Kod " + s.kod : ""))
-        );
-        sol.append(bilgi);
-        btn.append(sol, el("span", "yi-rozet " + item.rozetSinif, item.rozet));
-        btn.addEventListener("click", () => {
-          if (!item.acilabilir) {
-            d.uyari = "Sıra " + (s.sira_no || "–") + " henüz havuzda başlatılmamış; önce havuz istasyonunda okutulmalı.";
-            haberVer("uyari");
-            cizEkran();
-            return;
-          }
-          y2Ac(s, false);
-        });
-        listEl.append(btn);
-      }
-      listeKart.append(listEl);
+      d.okutKart = null;
     }
-    govde.append(listeKart);
 
-    const sonKayitlar = yagciSonKayitlarim(tumListe, v ? v.cihaz : null, simdiMs());
+    const sonKayitlar = yagciSonKayitlarim(tumListe.filter(s => s?.yag_kg != null), v ? v.cihaz : null, simdiMs());
     if (sonKayitlar.length > 0) {
       const sonKart = el("section", "yi-kart");
       sonKart.id = "yi-son-kayitlar";
@@ -1447,9 +1524,15 @@ export function yagciIstasyonKur(b) {
       return;
     }
     const v = veri();
+    const yenile = d.adim === "y1" && d.ekran.querySelector(".yi-y1");
+    const kaydirma = yenile ? d.ekran.scrollTop : 0;
+    const odak = document.activeElement;
+    const secim = odak?.dataset;
+    const etiket = d.okutKart?.querySelector(".okutma-giris");
+    const imlec = etiket && odak === etiket ? [etiket.selectionStart, etiket.selectionEnd] : null;
     d.ekran.textContent = "";
     d.ekran.append(ustCiz(v));
-    const serit = yagSeridiCiz(v);
+    const serit = d.adim === "y1" ? null : yagSeridiCiz(v);
     if (serit) {
       d.ekran.append(serit);
     }
@@ -1474,6 +1557,25 @@ export function yagciIstasyonKur(b) {
     if (altCubuk.childNodes.length > 0) {
       d.ekran.append(altCubuk);
     }
+    if (yenile) {
+      let hedef = odak;
+      if (secim?.yiSatir) {
+        hedef = govde.querySelector('[data-yi-satir="' + secim.yiSatir + '"]');
+      } else if (secim?.yiDuzelt) {
+        hedef = govde.querySelector('[data-yi-duzelt="' + secim.yiDuzelt + '"]');
+      } else if (secim?.yiOkutAc) {
+        hedef = govde.querySelector("#yi-okut-ac");
+      }
+      if (hedef && (hedef !== odak || imlec)) {
+        hedef.focus?.({ preventScroll: true });
+      }
+      if (imlec) {
+        etiket.setSelectionRange?.(...imlec);
+      }
+      d.ekran.scrollTop = kaydirma;
+    } else if (d.adim === "y1") {
+      d.ekran.scrollTop = 0;
+    }
     // YD38: basık ekranda uyarı ya da bidon sorusu alttaki düğme çubuğunun arkasında kalmasın.
     const gorunsun = d.adim === "y2" ? d.ekran.querySelector("#yi-hata") || d.ekran.querySelector("#yi-yesil-soru:not(.gizli)") : null;
     if (gorunsun && typeof gorunsun.scrollIntoView === "function") {
@@ -1486,6 +1588,7 @@ export function yagciIstasyonKur(b) {
       return;
     }
     d.aktif = false;
+    d.okutKart = null;
     kameraKapat();
     uyanik.birak();
     if (d.ekran) {

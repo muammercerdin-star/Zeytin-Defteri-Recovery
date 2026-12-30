@@ -35,6 +35,13 @@ function esit(a, b, m) {
 // ===================================================================== P1: Tek ortak randıman fonksiyonu ve tüm ekranlar
 {
   // 13 Aralık: 7.251 kg toplam zeytin (780 kg yağlı / 150 lt yağ + 6.471 kg yağı yazılmamış 3 kayıt)
+  const gun = "2026-12-13";
+  const sira = [
+    { gun, durum: "bitti", kg: 4600, brut_kg: 4600, yag_kg: 400 },
+    { gun, durum: "bitti", kg: 500, yag_kg: 100 },
+  ];
+  const canli = Z.bugunToplami({ gun, sira, ozet: { yag_kg: 500 } });
+  esit([canli.yag_kg, O.randimanGunlerden([canli]).deger], [500, 5], "YD72 gösterge karışık gün");
   const aralik13 = [
     { id: 1, durum: "bitti", gun: "2026-12-13", kg: 780, yag_kg: 150 },
     { id: 2, durum: "bitti", gun: "2026-12-13", kg: 3000, yag_kg: null },
@@ -623,8 +630,8 @@ function esit(a, b, m) {
 
   // Sürüm zs-110
   const sw = readFileSync(join(root, "web/sira/yaghane/sw.js"), "utf8");
-  esit(SR.SURUM, "zs-110", "YD18.3 sürüm: surum.js = zs-110");
-  check(sw.includes('const SURUM = "zs-110";'), "YD18.3 sürüm: sw.js = zs-110");
+  esit(SR.SURUM, "zs-111", "YD18.3 sürüm: surum.js = zs-111");
+  check(sw.includes('const SURUM = "zs-111";'), "YD18.3 sürüm: sw.js = zs-111");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.4 (web)");

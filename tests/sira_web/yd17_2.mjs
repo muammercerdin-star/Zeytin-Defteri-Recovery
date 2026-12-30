@@ -388,8 +388,8 @@ function yorumsuzMetinVarMi(kaynak, aranan) {
   );
 
   // Sürüm zs-110
-  esit(SR.SURUM, "zs-110", "surum.js SURUM = zs-110");
-  check(oku(yag, "sw.js").includes('const SURUM = "zs-110";'), "sw.js SURUM = zs-110");
+  esit(SR.SURUM, "zs-111", "surum.js SURUM = zs-111");
+  check(oku(yag, "sw.js").includes('const SURUM = "zs-111";'), "sw.js SURUM = zs-111");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.2 metin sadeleştirme, hızlı kazanımlar ve düzeltmeler");

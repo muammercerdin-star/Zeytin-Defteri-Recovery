@@ -3,6 +3,7 @@
 // TV 60 sn sıralı çağrı hesabı, 10 dk düzeltme penceresi ve çevrimdışı kuyruk hata kararı.
 // DOM, ağ ve depolama yok; tarayıcı ve Node testleri aynı kodu çalıştırır.
 import { fabrikaKisalt, smsAdTemizle, smsKgBicimi, smsSayfaSayisi } from "./kabulHesap.js";
+import { yagaGidenGoz, yagSureDakika } from "./gozHesap.js";
 import { satirDaraBekliyorMu } from "./kantar.js";
 import { randimanHesapla } from "./ortak.js";
 import { gununBiteni } from "./gunHesap.js";
@@ -442,6 +443,48 @@ export function yagciBekleyenListesi(sira) {
     .sort((a, b) => a.bitis - b.bitis || a.id - b.id)
     .map(satir => ({ satir, acilabilir: true, rozetSinif: "makinede", rozet: "Yağı ölçülecek" }));
   return [...olculecek, ...isleniyor, ...sirada];
+}
+
+/** Bir iş yalnız bir bölümde görünür. Süre, ilk boşalacak göz içindir. */
+export function yagciBolumleri(sira, goz, simdi) {
+  const panel = Array.isArray(goz?.atama) && goz.adet !== 0;
+  const gelen = panel ? yagaGidenGoz(goz, sira) : null;
+  const bolumler = {
+    akisAcik: panel && (goz.yag === true || Boolean(gelen)),
+    akan: null,
+    olculecek: [],
+    malaksor: [],
+    bekleyen: [],
+  };
+  for (const item of yagciBekleyenListesi(sira)) {
+    const s = item.satir;
+    if (s.durum === "bitti") {
+      bolumler.olculecek.push(item);
+      continue;
+    }
+    const gozler = panel && s.durum === "isleniyor"
+      ? goz.atama.filter(a => a.sira_id === s.id).sort((a, b) => a.goz_no - b.goz_no)
+      : [];
+    if (s === gelen?.satir) {
+      bolumler.akan = {
+        satir: s,
+        gozNo: gelen.atama.goz_no,
+        dakika: yagSureDakika(gelen.atama, simdi),
+        diger: gozler.length - 1,
+      };
+    } else if (gozler.length) {
+      const bitisler = gozler.map(a => a.bitis_ms).filter(Number.isFinite);
+      const kalan = Math.ceil((Math.min(...bitisler) - simdi) / 60000);
+      let rozet = "Göz " + gozler.map(a => a.goz_no).join(", ");
+      if (bitisler.length) {
+        rozet += kalan > 0 ? " · " + kalan + " dk kaldı" : " · Süresi doldu";
+      }
+      bolumler.malaksor.push({ ...item, rozet });
+    } else {
+      bolumler.bekleyen.push(item);
+    }
+  }
+  return bolumler;
 }
 
 /** Y1 alt özet şeridi: bugünün toplam yağı (lt), ağırlıklı ortalama randımanı (yalnız yağı yazılmışlar) ve teslim sayısı. */

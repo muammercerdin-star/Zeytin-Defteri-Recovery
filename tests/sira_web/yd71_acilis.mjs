@@ -208,8 +208,8 @@ function miniDomKur({ ekranVar = true, metinBaslangic = "" } = {}) {
   const gorunum = readFileSync(join(js, "gorunum.js"), "utf8");
   const mimari = readFileSync(join(kok, "docs/yaghane-mimari.md"), "utf8");
 
-  esit(SURUM, "zs-110", "surum.js = zs-110");
-  check(sw.includes('const SURUM = "zs-110";'), "sw.js = zs-110");
+  esit(SURUM, "zs-111", "surum.js = zs-111");
+  check(sw.includes('const SURUM = "zs-111";'), "sw.js = zs-111");
   check(sw.includes('"/yaghane/js/havuzcuAcilis.js"'), "sw.js havuzcuAcilis.js içerir");
   check(mimari.includes("## YD71"), "yaghane-mimari.md YD71 güncellendi");
 

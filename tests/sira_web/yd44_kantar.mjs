@@ -640,9 +640,9 @@ const $ = (s) => kok.querySelector(s);
   const kiCss = oku(yag, "kantar-istasyon.css");
   check(kiCss.includes("flex: 1 1 auto;") && kiCss.includes("min-height: 0;"), "nöbet çubuğu ana ekranı taşırmaz (flex düzeni)");
   check(kiCss.includes(".ki-kg,"), "kilo ile kg satır kırılması engeli (.ki-kg)");
-  esit(SR.SURUM, "zs-110", "surum.js = zs-110");
+  esit(SR.SURUM, "zs-111", "surum.js = zs-111");
   const sw = oku(yag, "sw.js");
-  check(sw.includes('const SURUM = "zs-110";') && sw.includes('"/yaghane/js/tekSeferGonder.js"'), "sw.js zs-110 ve tekSeferGonder.js listede");
+  check(sw.includes('const SURUM = "zs-111";') && sw.includes('"/yaghane/js/tekSeferGonder.js"'), "sw.js zs-111 ve tekSeferGonder.js listede");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD44 kantar istasyonu (web)");

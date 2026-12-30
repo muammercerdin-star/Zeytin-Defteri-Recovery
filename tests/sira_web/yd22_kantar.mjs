@@ -203,8 +203,8 @@ const oku = (...p) => readFileSync(join(root, ...p), "utf8");
 }
 
 // ===================================================================== Sürüm
-esit(SURUM, "zs-110", "surum.js = zs-110");
-check(oku("web/sira/yaghane/sw.js").includes('const SURUM = "zs-110";'), "sw.js = zs-110");
+esit(SURUM, "zs-111", "surum.js = zs-111");
+check(oku("web/sira/yaghane/sw.js").includes('const SURUM = "zs-111";'), "sw.js = zs-111");
 
 // ===================================================================== DOM akışları (ayrı süreç)
 function akisCalistir(dosya, ekEnv) {

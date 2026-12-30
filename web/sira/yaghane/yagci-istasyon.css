@@ -683,3 +683,102 @@ html.nobet-cubuk-acik .yi-ekran {
     font-size: 15px;
   }
 }
+
+/* YD72 · Yağcı açılışı */
+.yi-y1 {
+  max-width: 1200px;
+  overflow-wrap: anywhere;
+}
+
+.yi-bolumler,
+.yi-kolon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+}
+
+.yi-kolon:empty {
+  display: none;
+}
+
+.yi-akan {
+  border: 2px solid #2E7D32;
+  background: #F4FBF5;
+}
+
+.yi-akan .not {
+  margin: 0;
+}
+
+.yi-akan-ad {
+  display: block;
+  font-size: clamp(24px, 4vw, 32px);
+  line-height: 1.2;
+  color: #1B4D2B;
+}
+
+.yi-akan-detay {
+  font-weight: 700;
+  font-size: 18px;
+  margin: 10px 0 4px;
+}
+
+.yi-diger {
+  display: block;
+  margin-top: 8px;
+  color: #874000;
+}
+
+.yi-y1 .yi-gir {
+  margin-top: 16px;
+  width: 100%;
+  min-height: 64px;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.yi-y1 .yi-okut-ana {
+  align-self: center;
+  width: auto;
+  min-height: 48px;
+  font-size: 16px;
+  border: 1px solid #2E7D32;
+  color: #1B4D2B;
+  background: white;
+}
+
+.yi-y1 .yi-rozet {
+  white-space: normal;
+  max-width: 46%;
+  box-sizing: border-box;
+}
+
+.yi-y1 button,
+.yi-y1 input {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+@media (min-width: 760px) {
+  .yi-bolumler {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yi-kolon:empty {
+    display: grid;
+  }
+}
+
+@media (max-width: 1050px) {
+  .yi-y1 .yi-satir {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .yi-y1 .yi-rozet {
+    align-self: flex-start;
+    max-width: 100%;
+  }
+}

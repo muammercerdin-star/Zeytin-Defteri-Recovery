@@ -47,8 +47,8 @@ function esit(a, b, m) {
 // ===================================================================== 1) Saf yardımcılar ve sürüm zs-110
 {
   const sw = readFileSync(join(yag, "sw.js"), "utf8");
-  esit(SURUM, "zs-110", "surum.js = zs-110");
-  check(sw.includes('const SURUM = "zs-110";'), "sw.js = zs-110");
+  esit(SURUM, "zs-111", "surum.js = zs-111");
+  check(sw.includes('const SURUM = "zs-111";'), "sw.js = zs-111");
 
   for (const rol of ["kantar", "havuz", "dolum"]) {
     esit(CE.etkinCihaz({ destek: true, cihaz: { id: 1, rol } }), null, "etkinCihaz destek=true iken " + rol + " kilidini atlar");

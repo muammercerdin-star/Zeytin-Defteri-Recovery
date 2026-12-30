@@ -300,6 +300,7 @@ export function bugunToplami(veri) {
     islenen_kg: sayi(ozet.islenen_kg),
     yag_kg: sayi(ozet.yag_kg),
     yagli_kg: hesap.yagliKg,
+    ...(hesap.netYag !== hesap.yag ? { netYag: hesap.netYag } : {}),
     yagsiz: hesap.yagsiz,
   };
 }

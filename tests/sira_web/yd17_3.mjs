@@ -434,7 +434,7 @@ function esit(a, b, m) {
   // Sürüm zs-110
   const sw = oku(yag, "sw.js");
   const surumJs = oku(js, "surum.js");
-  check(sw.includes('const SURUM = "zs-110";') && surumJs.includes('SURUM = "zs-110"'), "YD18.3 sürümü zs-110 (sw.js ve surum.js)");
+  check(sw.includes('const SURUM = "zs-111";') && surumJs.includes('SURUM = "zs-111"'), "YD18.3 sürümü zs-111 (sw.js ve surum.js)");
 }
 
 console.log((bad ? "FAIL " : "PASS ") + (n - bad) + "/" + n + " YD17.3 pilot öncesi düzeltmeler (web)");
